@@ -93,6 +93,33 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/probe-url", deps.withPerm("sandboxes.create")(http.HandlerFunc(handlers.ProbeSandboxURL)), &docs.Route{
+		Summary:     "Probe una URL MCP remota (sin persistir)",
+		Description: "Handshake MCP initialize contra la URL; usado por el formulario New sandbox (remote URL).",
+		OperationID: "probeSandboxURL",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultado del probe (reachable/unreachable)", Value: docs.GenericObject()},
+			http.StatusBadRequest:   {Description: "URL ausente o inválida", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/probe", deps.withPerm("sandboxes.update")(http.HandlerFunc(handlers.ProbeSandbox)), &docs.Route{
+		Summary:     "Probe del sandbox remoto y persistencia del estado",
+		Description: "Comprueba internal_base_url (handshake MCP) y guarda el resultado en config.probe.",
+		OperationID: "probeSandbox",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Resultado del probe + sandbox actualizado", Value: docs.GenericObject()},
+			http.StatusBadRequest:   {Description: "Sandbox sin URL remota", Value: docs.ErrorSchema()},
+			http.StatusNotFound:     {Description: "Sandbox inexistente", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/publish", deps.withPerm("sandboxes.publish")(http.HandlerFunc(handlers.PublishSandbox)), &docs.Route{
 		Summary:     "Publicar sandbox",
 		Description: "Genera snapshot de comandos habilitados para el runner MCP.",

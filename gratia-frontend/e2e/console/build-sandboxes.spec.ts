@@ -34,8 +34,30 @@ test.describe('v2 build sandboxes', () => {
     );
   });
 
-  test('creates a sandbox and cancels delete via gmConfirm', async ({ page }) => {
+  test('remote URL form: probe button reports unreachable target cleanly', async ({ page }) => {
+    await page.getByTestId('v2-sandboxes-new').click();
+    const form = page.getByRole('dialog', { name: 'Sandbox form' });
+    await expect(form).toBeVisible();
+    const urlInput = page.getByTestId('v2-sandboxes-form-url');
+    await expect(urlInput).toBeVisible();
+    // Port 1 → connection refused, deterministic and CI-safe.
+    await urlInput.fill('http://127.0.0.1:1/mcp');
+    const probePromise = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/sandboxes/probe-url') && r.request().method() === 'POST',
+    );
+    await page.getByTestId('v2-sandboxes-form-probe').click();
+    const probeResp = await probePromise;
+    expect(probeResp.ok()).toBeTruthy();
+    const body = await probeResp.json();
+    expect(body.probe.reachable).toBe(false);
+    const badge = page.getByTestId('v2-sandboxes-form-probe-result');
+    await expect(badge).toBeVisible();
+    await expect(badge).toContainText(/Unreachable/i);
+  });
+
+  test('creates, persists and clears a remote URL, then cancels delete via gmConfirm', async ({ page }) => {
     const name = `e2e-sb-${Date.now()}`;
+    const remoteUrl = 'http://127.0.0.1:9100/mcp';
     await page.getByTestId('v2-sandboxes-new').click();
     const form = page.getByRole('dialog', { name: 'Sandbox form' });
     await expect(form).toBeVisible();
@@ -43,6 +65,7 @@ test.describe('v2 build sandboxes', () => {
     await page.getByTestId('v2-sandboxes-form-runtime').selectOption('python');
     await page.getByTestId('v2-sandboxes-form-script-policy').selectOption('standard');
     await page.getByTestId('v2-sandboxes-form-egress').selectOption('web');
+    await page.getByTestId('v2-sandboxes-form-url').fill(remoteUrl);
 
     const createPromise = page.waitForResponse(
       (r) => r.url().includes('/api/v1/sandboxes') && r.request().method() === 'POST',
@@ -52,9 +75,11 @@ test.describe('v2 build sandboxes', () => {
     expect(createResp.ok()).toBeTruthy();
     const createBody = createResp.request().postDataJSON() as {
       config?: { script_policy?: string; egress?: string };
+      internal_base_url?: string;
     };
     expect(createBody.config?.script_policy).toBe('standard');
     expect(createBody.config?.egress).toBe('web');
+    expect(createBody.internal_base_url).toBe(remoteUrl);
     await expect(form).toBeHidden();
     // Refresh avoids racing an in-flight init() load() that can overwrite the post-create list.
     const listPromise = page.waitForResponse(
@@ -71,6 +96,21 @@ test.describe('v2 build sandboxes', () => {
     await expect(page.locator('.g2-cell-name', { hasText: name })).toBeVisible({ timeout: 30000 });
 
     const row = page.locator('tbody tr', { hasText: name });
+    await expect(row).toContainText(remoteUrl);
+    await row.getByTestId('v2-sandboxes-actions').click();
+    await row.locator('.g2-menu__item', { hasText: /Edit sandbox/i }).click();
+    await expect(page.getByTestId('v2-sandboxes-form-url')).toHaveValue(remoteUrl);
+    await page.getByTestId('v2-sandboxes-form-url').fill('');
+    const updatePromise = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/sandboxes/') && r.request().method() === 'PUT',
+    );
+    await page.getByTestId('v2-sandboxes-save').click();
+    const updateResp = await updatePromise;
+    expect(updateResp.ok()).toBeTruthy();
+    expect((updateResp.request().postDataJSON() as { internal_base_url?: string }).internal_base_url).toBe('');
+    await expect(form).toBeHidden();
+    await expect(row).not.toContainText(remoteUrl);
+
     await row.getByTestId('v2-sandboxes-actions').click();
     await row.locator('.g2-menu__item', { hasText: /Delete sandbox/i }).click();
     await expect(page.locator('#app-confirm-dialog')).toBeVisible();

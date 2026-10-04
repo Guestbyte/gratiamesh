@@ -1,6 +1,6 @@
 # PLAN_BARE_METAL_DEPLOY.md — Retorno a despliegue por binario (sin k8s obligatorio)
 
-> **Estado:** F0 **parcialmente implementado** (2026-09-08) — `deploy/bare/` + `make bare-compose-up` (**DEV: Air + bind-mount**) / `bare-compose-prod` (imágenes estáticas) / `bare-dev` (host) / restore desde `.bare-migrate/`. Caddy default `:443` (Docker host network).  
+> **Estado (2026-10-04):** F0 + F1 + F2 **completados** — bare compose/systemd deps, binarios Linux amd64/arm64, sandbox remoto por URL + probe MCP en admin. El probe no añade autenticación ni envía el secreto MCP compartido; endpoints que la exijan requieren un diseño seguro de credenciales por endpoint. Siguiente wave aprobada: R3/G-1 (kill-switch global + circuit breaker Bifrost), en [`PLAN_PRODUCTION_READINESS.md`](PLAN_PRODUCTION_READINESS.md) §4.
 > **Naturaleza:** simplificar entrega OSS y self-host: **procesos binario** (`api` + `worker`), deps por env (misma VM o remotas), sandboxes MCP opcionales por **URL + probe**.  
 > **Relacionado:** [`DEPLOY.md`](DEPLOY.md) · [`../deploy/bare/README.md`](../deploy/bare/README.md) · [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) · [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §12.4 · [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)
 
@@ -28,7 +28,7 @@ bin/gratia   GRATIA_ROLE=worker
 - Sandboxes bare: **New → URL → probe** (sin register/heartbeat obligatorio).
 - Cuello intensivo: **PG + Bifrost**, no el binario Go.
 
-### Orden de ejecución (cuando se implemente)
+### Orden de ejecución (roadmap; F0–F2 implementados)
 
 1. **F0** — `deploy/bare/` (systemd + Caddy + compose deps **PG18 pin/AIO** + profile observability scrape `:8080`/`:9091`) + docs `DEPLOY` bare-first.
 2. **F1** — release binarios Linux amd64/arm64 (Go 1.26.8, `CGO=0`).
