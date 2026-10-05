@@ -7,6 +7,16 @@
 
 ---
 
+## Reasoning effort (LLM + Agent) — cerrado 2026-10-05
+
+| Ítem | Nota |
+|------|------|
+| `reasoning_effort` en LLM + Agent (agent > LLM > omit; NULL ≠ `none`) | Implementado (mig `00053`, `llmgateway`, UI v2 models/agents) |
+| Smoke manual (2026-10-05) | ✅ contra OpenRouter `openai/gpt-oss-20b`: low=289 vs high=718 completion tokens (prompt idéntico) — effort llega upstream; override agente `none` → 400 upstream ("Reasoning is mandatory") — override efectivo |
+| Hallazgo derivado | El `reasoning` del body del cliente NO se reenvía en el path `agent:` (§3.3 del plan) — item nuevo `S` en backlog privado |
+
+---
+
 ## Seguridad (audit 2026-07-16)
 
 *Informe:* [`audits/security-audit-2026-07-16.md`](audits/security-audit-2026-07-16.md)
