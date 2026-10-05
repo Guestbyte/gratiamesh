@@ -7,6 +7,15 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Verified
+- **Smoke reasoning effort (2026-10-05):** verificación manual end-to-end contra OpenRouter
+  (`openai/gpt-oss-20b` vía Bifrost): `reasoning_effort` low vs high produce 289 vs 718
+  completion tokens en prompt idéntico (el effort llega upstream); el override del agente
+  (`none` sobre LLM `high`) provoca el 400 upstream esperado ("Reasoning is mandatory"),
+  confirmando la precedencia agente > LLM. Hallazgo conocido documentado: el bloque
+  `reasoning` del body del cliente no se reenvía en el path `agent:` (§3.3 del plan) —
+  item `S` en backlog.
+
 ### Added
 - **Fuzzing F1–F2 (2026-10-04):** propiedades deterministas (`testing/quick`) + campañas Go fuzz acotadas para sanitización del protocolo de chat, ruteo MIME, extracción UTF-8/Tika y prioridades de jobs. `make fuzz` es independiente de Postgres; `test-all` lo incluye. Sin dependencias nuevas ni cambios de runtime.
 - **R3 follow-ups (2026-10-04):** códigos de error diferenciados en el gate de
