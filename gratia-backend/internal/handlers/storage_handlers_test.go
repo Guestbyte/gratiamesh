@@ -57,6 +57,17 @@ func (m *memStoreHarness) Get(_ context.Context, key string) ([]byte, string, er
 	return b, m.mimes[key], nil
 }
 
+func (m *memStoreHarness) GetLimited(ctx context.Context, key string, maxBytes int64) ([]byte, string, error) {
+	b, ct, err := m.Get(ctx, key)
+	if err != nil {
+		return nil, "", err
+	}
+	if maxBytes < 0 || int64(len(b)) > maxBytes {
+		return nil, "", storage.ErrObjectTooLarge
+	}
+	return b, ct, nil
+}
+
 func (m *memStoreHarness) Delete(_ context.Context, key string) error {
 	delete(m.objects, key)
 	return nil

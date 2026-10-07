@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"mime/multipart"
@@ -10,7 +11,34 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"gratia/internal/storage"
 )
+
+func TestConfigImportS3ObjectUsesBoundedReadAndReturns413(t *testing.T) {
+	store := &configImportLimitedReadTestStore{}
+	w := httptest.NewRecorder()
+	body, ok := loadConfigImportS3Object(w, httptest.NewRequest(http.MethodPost, "/", nil), store, "bundle")
+	if ok || body != nil {
+		t.Fatalf("oversized object accepted: ok=%v body=%d bytes", ok, len(body))
+	}
+	if w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status=%d, want %d", w.Code, http.StatusRequestEntityTooLarge)
+	}
+	if store.limit != maxConfigImportBytes {
+		t.Fatalf("read limit=%d, want %d", store.limit, maxConfigImportBytes)
+	}
+}
+
+type configImportLimitedReadTestStore struct {
+	storage.Store
+	limit int64
+}
+
+func (s *configImportLimitedReadTestStore) GetLimited(_ context.Context, _ string, maxBytes int64) ([]byte, string, error) {
+	s.limit = maxBytes
+	return nil, "", storage.ErrObjectTooLarge
+}
 
 func TestParseConfigImportMultipartParsesSmallMetadataWithZeroMemoryThreshold(t *testing.T) {
 	var body bytes.Buffer
