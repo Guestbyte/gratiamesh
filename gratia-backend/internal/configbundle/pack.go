@@ -13,6 +13,32 @@ import (
 	"time"
 )
 
+const (
+	maxBundleCompressedBytes = 64 << 20
+	maxBundleExpandedBytes   = 128 << 20
+	maxBundleEntries         = 256
+	maxBundleFileBytes       = 32 << 20
+)
+
+type boundedCountingReader struct {
+	reader io.Reader
+	limit  int64
+	read   int64
+}
+
+func (r *boundedCountingReader) Read(p []byte) (int, error) {
+	remaining := r.limit - r.read
+	if remaining <= 0 {
+		return 0, io.EOF
+	}
+	if int64(len(p)) > remaining {
+		p = p[:remaining]
+	}
+	n, err := r.reader.Read(p)
+	r.read += int64(n)
+	return n, err
+}
+
 // Pack builds a gzip-compressed tar from a path→content map.
 // Paths should be relative (e.g. "gratia-bundle-v1/manifest.yaml").
 func Pack(files map[string][]byte) ([]byte, error) {
@@ -60,22 +86,45 @@ func Pack(files map[string][]byte) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// Unpack reads a .tar.gz into a path→content map.
+// Unpack reads a bounded .tar.gz into a path→content map.
 func Unpack(data []byte) (map[string][]byte, error) {
+	return unpackWithLimits(data, maxBundleCompressedBytes, maxBundleExpandedBytes, maxBundleEntries, maxBundleFileBytes)
+}
+
+func unpackWithLimits(data []byte, maxCompressed, maxExpanded int64, maxEntries int, maxFile int64) (map[string][]byte, error) {
+	if maxCompressed < 0 || maxExpanded < 0 || maxEntries < 0 || maxFile < 0 {
+		return nil, fmt.Errorf("configbundle: invalid archive limits")
+	}
+	if int64(len(data)) > maxCompressed {
+		return nil, fmt.Errorf("configbundle: compressed archive exceeds limit")
+	}
 	gr, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("configbundle: gzip open: %w", err)
 	}
 	defer gr.Close()
-	tr := tar.NewReader(gr)
+	if maxExpanded == int64(^uint64(0)>>1) {
+		return nil, fmt.Errorf("configbundle: invalid archive expanded limit")
+	}
+	bounded := &boundedCountingReader{reader: gr, limit: maxExpanded + 1}
+	tr := tar.NewReader(bounded)
 	out := map[string][]byte{}
+	var expanded int64
+	entries := 0
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
+			if bounded.read > maxExpanded {
+				return nil, fmt.Errorf("configbundle: expanded archive exceeds limit")
+			}
 			return nil, fmt.Errorf("configbundle: tar next: %w", err)
+		}
+		entries++
+		if entries > maxEntries {
+			return nil, fmt.Errorf("configbundle: archive has too many entries")
 		}
 		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != 0 {
 			continue
@@ -84,18 +133,32 @@ func Unpack(data []byte) (map[string][]byte, error) {
 		if strings.HasPrefix(name, "..") || strings.HasPrefix(name, "/") {
 			return nil, fmt.Errorf("configbundle: unsafe path %q", hdr.Name)
 		}
-		const maxFile = 32 << 20 // 32 MiB per file
-		if hdr.Size > maxFile {
+		if hdr.Size < 0 || hdr.Size > maxFile {
 			return nil, fmt.Errorf("configbundle: file too large %s", name)
 		}
-		body, err := io.ReadAll(io.LimitReader(tr, maxFile+1))
+		remaining := maxExpanded - expanded
+		if remaining < 0 || hdr.Size > remaining {
+			return nil, fmt.Errorf("configbundle: expanded archive exceeds limit")
+		}
+		readLimit := maxFile
+		if remaining < readLimit {
+			readLimit = remaining
+		}
+		body, err := io.ReadAll(io.LimitReader(tr, readLimit+1))
 		if err != nil {
 			return nil, fmt.Errorf("configbundle: read %s: %w", name, err)
 		}
-		if int64(len(body)) > maxFile {
-			return nil, fmt.Errorf("configbundle: file too large %s", name)
+		if int64(len(body)) > readLimit {
+			return nil, fmt.Errorf("configbundle: expanded archive exceeds limit")
 		}
+		expanded += int64(len(body))
 		out[name] = body
+	}
+	if _, err := io.Copy(io.Discard, bounded); err != nil {
+		return nil, fmt.Errorf("configbundle: drain archive: %w", err)
+	}
+	if bounded.read > maxExpanded {
+		return nil, fmt.Errorf("configbundle: expanded archive exceeds limit")
 	}
 	return out, nil
 }

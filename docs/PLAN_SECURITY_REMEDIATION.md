@@ -1,10 +1,10 @@
 # Plan de implementación: remediación de seguridad
 
-> **Estado:** propuesta técnica detallada; documentación únicamente. No autoriza ni representa cambios de código.
+> **Estado:** ola 1 ejecutada localmente y ola 2 (W4 data plane) parcialmente implementada; QA independiente y publicación pendientes. No se desplegaron cambios en Helm/producción. Véanse §§10–11.
 >
-> **Auditoría base:** revisión de seguridad de GratiaMesh del 2026-10-07, junto con hallazgos abiertos de `docs/audits/security-audit-2026-07-16.md` y del backlog P0. Los hallazgos que en la auditoría nueva quedaron parciales o dependientes de configuración llevan una puerta de confirmación antes de implementarse.
+> **Auditoría base:** revisión de seguridad de GratiaMesh del 2026-10-07, junto con hallazgos abiertos de `docs/audits/security-audit-2026-07-16.md` y del backlog P0. Los hallazgos que quedaron parciales o dependientes de configuración siguen sujetos a confirmación antes de las siguientes olas.
 >
-> **Prioridad:** propuesta como excepción de seguridad intercalable; todavía no se altera el orden activo del backlog ni se desplaza la wave bare-metal. El PO confirma prioridad antes de crear wave de implementación.
+> **Prioridad:** el PO autorizó ejecutar una primera ola de seguridad. Esta ola no cambia el orden general del roadmap ni desplaza por sí sola la wave bare-metal.
 
 ## 1. Objetivo
 
@@ -346,9 +346,73 @@ Las fases 1 y 2 pueden organizarse como tarjetas paralelas si cada una tiene QA 
 
 ## 9. Decisiones que el PO debe confirmar antes del código
 
-1. ¿Autorizar esta remediación como excepción de seguridad por delante de la siguiente wave de bare-metal o solo intercalarla tras cerrar esa wave?
+1. **Cerrado para la ola 1:** el PO autorizó iniciar remediación de seguridad local. Antes de desplazar el bare-metal del roadmap, confirmar el orden de ejecución de las próximas olas.
 2. ¿Mantener el alcance en hallazgos confirmados P0/P1 y tratar M3/M7/M9 como tarjetas separadas ya presentes en TODO, o cerrar también esos carryovers en la misma wave?
-3. ¿Cuál será el comportamiento de producción para los Ingress de administración: retirados por defecto (recomendado) o protegidos por un middleware/auth/IP allowlist?
+3. Para Ingress de administración, mantener el patrón recomendado: servicios internos sin host público; cualquier acceso excepcional exige auth/IP allowlist y revisión de red.
 4. Para webhooks, ¿aceptar versión de firma v2 con período de transición finito y fecha de retirada v1?
 
-La aprobación de este documento autoriza únicamente a mantener la especificación; no autoriza por sí sola la implementación de código, rotación de credenciales ni cambios en producción.
+La autorización del PO cubre la ola 1 de código/config local descrita en §10. No autoriza rotar credenciales de un entorno productivo ni aplicar charts en producción.
+
+## 10. Ejecución — ola 1 (2026-10-07)
+
+### Cambios implementados en el árbol local
+
+- **AUTH-01, mitigación central:** se exige `chat.execute` en agent run, playground/chat session run, `/v1/chat/completions` y `POST /v1/responses`. `PlatformTool.Run` comprueba el permiso efectivo asignado a la acción antes de ejecutar; el catálogo contiene política para las 161 acciones registradas y una acción desconocida queda denegada. Se dejó `ui.admin_access` solo como gate de shell, sin usarlo como policy de herramienta. Algunas acciones de gestión sin permiso dedicado usan conservadoramente `users.manage`.
+- **Exposición de config MCP:** los resúmenes de platform tools ya no devuelven `mcp_servers.config`.
+- **JWT y Compose:** `NewTokenService` rechaza marcadores de valores de desarrollo/placeholder además de secretos cortos; Compose dev/prod requiere `JWT_SECRET`. `make bare-env` ahora genera 32 bytes CSPRNG si falta o es débil, preserva el secreto válido en `.env` local y aplica modo `0600`. Se rotó el JWT local ignorado por Git; API/worker se recrearon y `/health` volvió a 200. Esto invalida sesiones previas del entorno local.
+- **Ingress prod:** `values-prod.yaml` ya no enruta Bifrost, SeaweedFS ni Tika; permanece solo el host principal de GratiaMesh.
+- **XSS frontend:** el renderer del asistente valida esquemas y deniega URL ejecutables/ambiguas antes de `x-html`; el Toast construye nodos y asigna mensajes con `textContent`, y limita el tipo a variantes conocidas.
+- Se ejecutó `make frontend-embed` para sincronizar la UI al `go:embed`; el API local se reinició durante Air y se verificó health después de recrear el contenedor.
+
+### Verificación de la ola 1
+
+- `go test -count=1 ./internal/auth ./internal/tools/platform ./internal/server ./internal/rbac` pasó. Un full `go test -count=1 ./...` anterior pasó; el rerun final tuvo un único fallo ambiental en `internal/autoscaling/TestReconcileWorkerDryRunWritesEvent` (`desired=4 want 2`) con 12 jobs `pending` en la DB compartida; todos los demás paquetes pasaron. Repetir el full suite con background jobs quiescentes.
+- Pruebas del generador de `.env`: 3/3 pasaron; pruebas frontend de esquema seguro y Toast: 5/5 pasaron.
+- `npm run build` pasó (52 páginas Astro); `docker compose config --quiet` pasó para overlays dev y prod.
+- `helm lint` pasó y el render del Ingress de `values-prod.yaml` contiene solo `gratiamesh.prod.local`.
+- API local: `/health` respondió HTTP 200 tras recrear el contenedor con el JWT fuerte.
+
+### Pendiente después de la ola 1
+
+- **W1 parcial:** falta una prueba de integración con roles analyst/readonly que llame las rutas y la tool registry a través de auth real; también revisar autorización por owner/recurso en lecturas/compactación de sesiones. No afirmar cobertura de ACL por recurso.
+- **W2 parcial:** los values prod aún contienen placeholders para JWT, Postgres, Bifrost, S3 y MCP; no hay `existingSecret` completo ni validación de Helm que impida renderizar esos defaults. La app rechazará el JWT débil al arrancar, pero el chart y los demás secretos siguen pendientes. No se desplegó Helm prod ni se rotaron credenciales externas.
+- **W3:** RBAC Kubernetes del API/worker, aislamiento de sandbox namespace, SecurityContext/PSA y NetworkPolicies.
+- **W4 pendiente:** inventario y guard SSRF de todos los clientes egress, políticas de DNS/redirect, read-only/statement timeout, DuckDB M9 y límites HTTP de import previo al buffer. DSN PostgreSQL, merge por destino, límite de Tika y caps de `configbundle.Unpack` se implementaron en la ola 2 parcial (§11).
+- **W5 residual:** adjuntos/documentos inline, CSP, CDN/SRI, no-store.
+- **W6–W8:** firma/replay y trusted proxies; sesiones M3/Argon2 M7/telemetría; upgrades de dependencias/CI y escaneo completo de historial Git.
+- QA independiente y commit/push de la ola aún pendientes en el momento de esta anotación.
+
+La ola 2 continúa W4 con el inventario/guard egress y DuckDB; al terminar la revisión se publican los cambios acumulados en una ola verificable. Las credenciales/Ingress reales de producción requieren despliegue coordinado y verificación, no se modifican automáticamente.
+
+## 11. Ejecución — ola 2 parcial, W4 data plane (2026-10-07)
+
+### Cambios implementados localmente
+
+- `internal/datasources/probe.go`: el DSN PostgreSQL se construye como URI `postgres://` usando `url.UserPassword`, `url.PathEscape`, `net.JoinHostPort` y query encoding; campos `user`, `password`, `database` ya no pueden inyectar `host`, `port` o `sslmode`.
+- `internal/datasources/config_secrets.go`: `MergeSecrets` conserva credenciales solo si la identidad de destino coincide. Compara endpoint/host/database/repository/site/tenant/client anidados; incluye `endpoint_url` y bucket S3; al cambiar o no poder comprobar identidad, descarta secretos heredados. La regla también afecta import de config bundle.
+- `internal/extraction/tika.go`: lectura del response limitada a 64 MiB por defecto; `LimitReader` corta salida mayor y devuelve error sin procesarla.
+- `internal/configbundle/pack.go`: límites de 64 MiB comprimido, 128 MiB del stream tar expandido (incluye headers/PAX/GNU metadata), 256 entradas visibles y 32 MiB por archivo, conservando validación de paths.
+- `internal/tools/platform`: las comprobaciones legacy `requireAdmin` dentro de acciones revalidan el permiso HTTP-equivalente establecido por `PlatformTool.Run`; invocación directa mantiene fallback `ui.admin_access`.
+
+**Follow-up de revisión independiente:** se corrigieron el `endpoint_url` S3 ausente del identificador de destino y el bypass de límite por metadatos PAX/GNU. Las comprobaciones internas ya revalidan el permiso de la acción, pero el descubrimiento explícito de otro agente conserva `ui.admin_access` y no hereda `tools.read`. Hay tests de regresión para los tres casos; queda revisión independiente de estos follow-ups.
+
+### Verificación
+
+- RED→GREEN: parser DSN offline demuestra que opciones metidas en user/password/database no cambian host/port; merge conserva secretos en el mismo destino y los descarta al cambiar host/client identity o endpoint S3.
+- RED→GREEN: tests Tika para response en el límite y sobre el límite; tests configbundle para bytes comprimidos, expansión total, número de entradas y PAX metadata.
+- `go test ./internal/datasources ./internal/configbundle ./internal/extraction ./internal/tools/platform` pasó.
+- El full suite sin filtros volvió a fallar únicamente en `internal/autoscaling/TestReconcileWorkerDryRunWritesEvent` (`desired=4 want 2`); la DB compartida tenía 12 jobs `pending`, ruido conocido por estado global. Un rerun `go test -count=1 -skip '^TestReconcileWorkerDryRunWritesEvent$' ./...` pasó en todos los paquetes; el test omitido no fue cambiado.
+
+### Pendiente de W4
+
+Inventariar y aplicar `internal/ssrf` a todos los clientes egress/redirecciones; incluir límites a cuerpos HTTP multipart antes de bufferizar; imponer transaction read-only y timeout en probe/extract-schema; endurecer DuckDB (external access, extensiones y path jail). No se han hecho probes a destinos externos ni se ha cambiado la configuración de conectores existentes.
+
+## 12. Decisiones posteriores
+
+
+1. External Secret contract para Helm (`existingSecret` y claves requeridas) antes de habilitar un install prod usable; hasta entonces la protección es parcial.
+2. Si M3/M7/M9 se cierran dentro de una misma wave o siguen tarjetas P0 independientes.
+3. Protocolo de transición versionado para la firma webhook v2 y fecha de retirada v1.
+4. Alcance del escaneo Gitleaks histórico (ramas, tags y mirrors) y política de revocación ante secreto real.
+
+La documentación y los cambios locales de las olas 1–2 no aplican cambios a un despliegue productivo.

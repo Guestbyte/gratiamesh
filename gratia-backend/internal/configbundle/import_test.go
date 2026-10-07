@@ -91,15 +91,15 @@ func TestValidateReplacementsEmptyFrom(t *testing.T) {
 	}
 }
 
-func TestSecretsOmitMergeDoesNotWipeExisting(t *testing.T) {
+func TestSecretsOmitDoesNotCarrySecretToNewDatasourceTarget(t *testing.T) {
 	incoming := []byte(`{"host":"db.prod","password":""}`)
-	existing := []byte(`{"host":"db.dev","password":"keep-me"}`)
+	existing := []byte(`{"host":"db.dev","password":"old-secret"}`)
 	merged, err := datasources.MergeSecrets(incoming, existing)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(merged), "keep-me") {
-		t.Fatalf("password lost: %s", merged)
+	if strings.Contains(string(merged), "old-secret") {
+		t.Fatalf("secret carried to a different destination: %s", merged)
 	}
 	if !strings.Contains(string(merged), "db.prod") {
 		t.Fatalf("host not updated: %s", merged)

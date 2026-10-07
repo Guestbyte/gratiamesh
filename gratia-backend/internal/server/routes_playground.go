@@ -98,7 +98,7 @@ func (s *Server) registerPlaygroundRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/playground/sessions/{id}/run", deps.withAuth(http.HandlerFunc(handlers.RunChatSession)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/playground/sessions/{id}/run", deps.withPerm("chat.execute")(http.HandlerFunc(handlers.RunChatSession)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/playground/sessions/{id}/messages", deps.withAuth(http.HandlerFunc(handlers.PostChatMessage)), &docs.Route{
 		Summary:     "Post message",
