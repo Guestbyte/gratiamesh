@@ -7,6 +7,22 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Security
+- **MEM-0 (2026-10-07): el cliente MCP ya no filtra `X-Gratia-MCP-Key` a servidores
+  externos.** Antes el api adjuntaba el secreto de plataforma (`GRATIA_MCP_PUBLISH_KEY`)
+  a cualquier servidor MCP registrado y a los sandboxes remotos por URL; un servidor
+  de terceros podía reutilizarlo contra los runners de sandbox y el endpoint de
+  snapshot. Ahora solo se envía a runners del operator (forma exacta
+  `http://<name>.<GRATIA_K8S_NAMESPACE>.svc[.cluster.local]:8080`), a hosts en
+  `GRATIA_MCP_PLATFORM_KEY_HOSTS` o con `mcp_servers.config.auth_type = "gratia_key"`;
+  `none`/`bearer`/desconocido lo bloquean (fail-closed). El cliente MCP **ya no sigue
+  redirecciones** (Go reenviaba la cabecera al destino de un 3xx, incluso a otro host):
+  un 3xx es error y hay que registrar la URL final. Logs saneados (`scheme://host`).
+  El handshake `initialize` se cachea por modo de auth, y los servidores externos
+  funcionan sin `GRATIA_MCP_PUBLISH_KEY`. **Acción si usas runners de GratiaMesh fuera del clúster**
+  (bare metal F2): añade su host a `GRATIA_MCP_PLATFORM_KEY_HOSTS` (el log
+  `event=platform_key_withheld` lo señala). Doc: `docs/SANDBOX_ADMIN.md`.
+
 ### Docs
 - **PLAN_AI_MEMORY v2 (2026-10-07):** plan de memoria persistente de agentes con
   `akitaonrails/ai-memory` reescrito y validado con un spike real contra 2.6.0

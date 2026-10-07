@@ -44,10 +44,10 @@ func TestDoMCPRequest_InitializeAndToolsCall(t *testing.T) {
 	defer srv.Close()
 
 	mcpHTTPClient = srv.Client()
-	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+	t.Cleanup(func() { mcpHTTPClient = newMCPHTTPClient() })
 
 	ctx := context.Background()
-	if err := initializeMCP(ctx, "test", srv.URL); err != nil {
+	if err := initializeMCP(ctx, "test", srv.URL, true); err != nil {
 		t.Fatalf("initialize: %v", err)
 	}
 
@@ -60,7 +60,7 @@ func TestDoMCPRequest_InitializeAndToolsCall(t *testing.T) {
 			"name":      "add",
 			"arguments": map[string]interface{}{"a": 3, "b": 5},
 		},
-	}, &result); err != nil {
+	}, &result, true); err != nil {
 		t.Fatalf("tools/call: %v", err)
 	}
 	if result.IsError || len(result.Content) == 0 {
@@ -88,13 +88,13 @@ func TestDoMCPRequest_RPCError(t *testing.T) {
 	defer srv.Close()
 
 	mcpHTTPClient = srv.Client()
-	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+	t.Cleanup(func() { mcpHTTPClient = newMCPHTTPClient() })
 
 	err := doMCPRequest(context.Background(), srv.URL, mcpJSONRPCRequest{
 		JSONRPC: "2.0",
 		ID:      "1",
 		Method:  "tools/call",
-	}, nil)
+	}, nil, true)
 	if err == nil || !strings.Contains(err.Error(), "mcp rpc error") {
 		t.Fatalf("err=%v", err)
 	}
@@ -108,13 +108,13 @@ func TestDoMCPRequest_HTTPError(t *testing.T) {
 	defer srv.Close()
 
 	mcpHTTPClient = srv.Client()
-	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+	t.Cleanup(func() { mcpHTTPClient = newMCPHTTPClient() })
 
 	err := doMCPRequest(context.Background(), srv.URL, mcpJSONRPCRequest{
 		JSONRPC: "2.0",
 		ID:      "1",
 		Method:  "tools/call",
-	}, nil)
+	}, nil, true)
 	if err == nil || !strings.Contains(err.Error(), "mcp http status 502") {
 		t.Fatalf("err=%v", err)
 	}
@@ -129,7 +129,7 @@ func TestDoMCPRequest_Timeout(t *testing.T) {
 	defer srv.Close()
 
 	mcpHTTPClient = srv.Client()
-	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+	t.Cleanup(func() { mcpHTTPClient = newMCPHTTPClient() })
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -138,7 +138,7 @@ func TestDoMCPRequest_Timeout(t *testing.T) {
 		JSONRPC: "2.0",
 		ID:      "1",
 		Method:  "tools/call",
-	}, nil)
+	}, nil, true)
 	if err == nil {
 		t.Fatal("expected timeout error")
 	}
@@ -153,14 +153,14 @@ func TestDoMCPRequest_ToolIsError(t *testing.T) {
 	defer srv.Close()
 
 	mcpHTTPClient = srv.Client()
-	t.Cleanup(func() { mcpHTTPClient = http.DefaultClient })
+	t.Cleanup(func() { mcpHTTPClient = newMCPHTTPClient() })
 
 	var result mcpCallResult
 	if err := doMCPRequest(context.Background(), srv.URL, mcpJSONRPCRequest{
 		JSONRPC: "2.0",
 		ID:      "tools-call",
 		Method:  "tools/call",
-	}, &result); err != nil {
+	}, &result, true); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if !result.IsError {
