@@ -173,7 +173,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/v1/chat/completions", deps.withChatAuth(http.HandlerFunc(handlers.ChatCompletions)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/v1/chat/completions", deps.withChatPerm("chat.execute")(http.HandlerFunc(handlers.ChatCompletions)), &docs.Route{
 		Summary:     "Proxy chat completions",
 		Description: "Proxy OpenAI-compatible hacia Bifrost. Requiere Bearer JWT o API key de usuario (sl_*).",
 		OperationID: "proxyChatCompletions",
@@ -187,7 +187,7 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/v1/responses", deps.withChatAuth(http.HandlerFunc(handlers.CreateResponse)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/v1/responses", deps.withChatPerm("chat.execute")(http.HandlerFunc(handlers.CreateResponse)), &docs.Route{
 		Summary:     "Create response (OpenAI Responses API)",
 		Description: "LLM passthrough via Bifrost or native agent execution. Bearer JWT or sl_* API key.",
 		OperationID: "createResponse",
@@ -210,8 +210,8 @@ func (s *Server) registerProviderRoutes(deps routeDeps) {
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{respIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusOK:        {Description: "Response object", Value: docs.GenericObject()},
-			http.StatusNotFound:  {Description: "Not found", Value: docs.ErrorSchema()},
+			http.StatusOK:         {Description: "Response object", Value: docs.GenericObject()},
+			http.StatusNotFound:   {Description: "Not found", Value: docs.ErrorSchema()},
 			http.StatusBadGateway: docs.BifrostBadGateway(),
 		},
 	})

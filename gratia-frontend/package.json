@@ -8,6 +8,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "test:e2e": "playwright test",
+    "test:security": "node --test tests/security/*.test.cjs",
     "test:e2e:install": "playwright install chromium",
     "test:e2e:ui": "playwright test --ui"
   },

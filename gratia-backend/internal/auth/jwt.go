@@ -39,13 +39,26 @@ func NewTokenService(secret string) (*TokenService, error) {
 	switch {
 	case secret == "":
 		return nil, errors.New("JWT_SECRET is required")
-	case secret == devJWTSecret:
-		return nil, errors.New("JWT_SECRET must not use the known development default")
 	case len(secret) < MinJWTSecretLength:
 		return nil, fmt.Errorf("JWT_SECRET must be at least %d characters", MinJWTSecretLength)
+	case isWeakJWTSecret(secret):
+		return nil, errors.New("JWT_SECRET must not use a known development or placeholder value")
 	default:
 		return &TokenService{secret: []byte(secret)}, nil
 	}
+}
+
+func isWeakJWTSecret(secret string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(secret))
+	if normalized == devJWTSecret {
+		return true
+	}
+	for _, marker := range []string{"change-me", "changeme", "change-in-prod", "dev-secret", "prod-local", "example", "placeholder", "replace-this"} {
+		if strings.Contains(normalized, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // GenerateToken crea un JWT de acceso para el usuario indicado.

@@ -54,7 +54,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/run", deps.withAuth(http.HandlerFunc(handlers.RunAgent)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/run", deps.withPerm("chat.execute")(http.HandlerFunc(handlers.RunAgent)), &docs.Route{
 		Summary:     "Ejecutar agente",
 		Description: "Ejecuta un turno del agente con memoria, tools y posible delegaci?n a sub-agentes. Con async=true devuelve 202 y run_id.",
 		OperationID: "runAgent",

@@ -18,7 +18,7 @@ services:
     environment:
       GRATIA_ROLE: api
       PORT: "8080"
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-prod-xxxxxxxxxx}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
       BIFROST_BASE_URL: http://bifrost:8080
       BIFROST_ENCRYPTION_KEY: changeme
@@ -54,7 +54,7 @@ services:
     environment:
       GRATIA_ROLE: worker
       METRICS_PORT: "9091"
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-prod-xxxxxxxxxx}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
       BIFROST_BASE_URL: http://bifrost:8080
       BIFROST_ENCRYPTION_KEY: changeme
