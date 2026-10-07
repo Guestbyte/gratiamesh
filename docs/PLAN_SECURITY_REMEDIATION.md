@@ -334,15 +334,16 @@ Las fases 1 y 2 pueden organizarse como tarjetas paralelas si cada una tiene QA 
 
 ## 8. Checklist de cierre
 
-- [ ] W1: `chat.execute`, permiso por acción en runtime, permisos efectivos; roles readonly/analyst preservan solo lo aprobado.
-- [ ] W2: producción falla con placeholders; no passwords en values/ConfigMaps; servicios internos fuera de Ingress público.
-- [ ] W3: API/worker no pueden escalar a secrets/host; policies cubren data stores; app/Bifrost sin superuser.
-- [ ] W4: DSN estructurado; cambios de destino invalidan secrets; egress y parser limits verificados; DuckDB fail-closed.
-- [ ] W5: XSS renderer/Toast cerrados; archivos seguros; CSP progresiva; caché sensible no-store.
-- [ ] W6: firma liga timestamp/key/body; replay e IP spoof probados.
-- [ ] W7: M3/M7/M9 y telemetría revisados con pruebas y matriz de compatibilidad.
-- [ ] W8: advisories alcanzables resueltos/exceptuados con owner/expiry; CI escanea artefactos correctos; Gitleaks historia terminado.
-- [ ] QA independiente aprobó diff y verificaciones; changelog/backlog/status actualizados; commit/push inmediato conforme al flujo del proyecto.
+- [ ] W1 parcial: gates `chat.execute` y permiso por acción implementados; faltan pruebas integrales con roles analyst/readonly y revisión ACL owner/recurso.
+- [ ] W2 pendiente: contrato `existingSecret`, rechazo de todos los placeholders y ausencia de secretos en values/ConfigMaps; no validar todavía un install productivo.
+- [ ] W3 pendiente: RBAC least-privilege API/worker, aislamiento de sandbox, SecurityContext/PSA y NetworkPolicies.
+- [ ] W4 parcial: tranche 1 y tranche 2 implementadas y publicadas; faltan matriz egress completa y cierre de residuos DuckDB/stores descritos en §12; sin rollout.
+- [ ] W5 parcial: renderer Markdown y Toast mitigados; adjuntos/archivos, CSP, CDN/SRI y caché sensible no-store pendientes.
+- [ ] W6 pendiente: firma vinculada a timestamp/key/body; pruebas replay e IP spoof.
+- [ ] W7 pendiente: decisiones y compatibilidad para M3/M7/M9 y telemetría.
+- [ ] W8 pendiente: advisories alcanzables, CI escaneando artefactos correctos y Gitleaks de historia completo.
+- [ ] QA independiente global del alcance completo y todas las suites herméticas; actualmente las revisiones W4 tranche 1–2 pasaron sin bloqueos, con exclusiones anotadas.
+- [x] Para W4 tranche 2: documentación, seguimiento, revisión independiente, verificaciones disponibles y commit/push actualizados.
 
 ## 9. Decisiones que el PO debe confirmar antes del código
 
@@ -374,13 +375,13 @@ La autorización del PO cubre la ola 1 de código/config local descrita en §10.
 
 ### Pendiente después de la ola 1
 
-- **W1 parcial:** falta una prueba de integración con roles analyst/readonly que llame las rutas y la tool registry a través de auth real; también revisar autorización por owner/recurso en lecturas/compactación de sesiones. No afirmar cobertura de ACL por recurso.
-- **W2 parcial:** los values prod aún contienen placeholders para JWT, Postgres, Bifrost, S3 y MCP; no hay `existingSecret` completo ni validación de Helm que impida renderizar esos defaults. La app rechazará el JWT débil al arrancar, pero el chart y los demás secretos siguen pendientes. No se desplegó Helm prod ni se rotaron credenciales externas.
-- **W3:** RBAC Kubernetes del API/worker, aislamiento de sandbox namespace, SecurityContext/PSA y NetworkPolicies.
-- **W4 en ejecución:** tranche 1 (DSN estructurado, merge por destino, límites Tika/configbundle y permisos) se revisó y publicó en `2e9c4364`; tranche 2 y sus pruebas se registran en §12.
-- **W5 residual:** adjuntos/documentos inline, CSP, CDN/SRI, no-store.
+- **W1 parcial:** falta una prueba integral con roles analyst/readonly a través de auth real; revisar autorización owner/recurso en lecturas y compactación de sesiones.
+- **W2 parcial:** values prod aún tienen placeholders; falta contrato `existingSecret` y validación Helm que bloquee defaults inseguros. No se desplegó Helm prod ni se rotaron credenciales externas.
+- **W3 pendiente:** RBAC Kubernetes least-privilege API/worker, aislamiento de sandbox namespace, SecurityContext/PSA y NetworkPolicies.
+- **W4 parcial, tranche 1 y 2 publicadas:** queda completar la matriz de egress, separar bootstrap DuckDB de consultas para que external access pueda apagarse, y limitar memoria de stores no-S3 sin `GetLimited`; ver §12. No se hizo rollout.
+- **W5 residual:** adjuntos/documentos inline, CSP, CDN/SRI y `no-store`.
 - **W6–W8:** firma/replay y trusted proxies; sesiones M3/Argon2 M7/telemetría; upgrades de dependencias/CI y escaneo completo de historial Git.
-- Las dos primeras olas están committeadas en `main`; no se desplegó Helm/producción. Las credenciales/Ingress reales requieren despliegue coordinado y verificación, no se modifican automáticamente.
+- Las mitigaciones locales están committeadas en `main`; la producción y credenciales reales requieren coordinación y verificación operativa, no se modifican automáticamente.
 
 ## 11. Ejecución — ola 2 W4 tranche 1, commit `2e9c4364` (2026-10-07)
 
