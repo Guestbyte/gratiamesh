@@ -407,7 +407,7 @@ Inventario egress/SSRF, cuerpo multipart antes de bufferizar, read-only/timeout 
 
 ## 12. Ejecución — ola 2 W4 tranche 2 (2026-10-07, sin rollout productivo)
 
-### Cambios implementados localmente
+### Cambios implementados y verificados (commit en main; sin rollout)
 
 - PostgreSQL probe: conexión `pgx` construida desde URL; `default_transaction_read_only=on`, `statement_timeout=5000ms`, context timeout de conexión 10s y `ssrf.SafeDialContext` que resuelve/pinea la IP pública al conectar.
 - Imports multipart y S3-key: body total multipart capado a 65 MiB antes de parsear; file parts van a disco (`maxMemory=0`), con reserva Go de hasta 10 MiB para non-file fields; artifact cap 64 MiB. El path S3 usa `GetLimited(max+1)` y devuelve 413 antes de parsear bundles oversize; el fallback de otros stores rechaza `len>64MiB`.
