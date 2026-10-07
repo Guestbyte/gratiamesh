@@ -9,6 +9,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Security
 - **Seguridad olas 1–2 / W4 tranche 2 (2026-10-07; sin despliegue productivo):** autorización de tools/chat, JWT y XSS; DSN PostgreSQL con read-only/statement timeout y dial SSRF-safe; credenciales ligadas al destino; límites Tika/configbundle/multipart y S3-key imports; allowlist y DNS pinning para MCP/S3; DuckDB fail-closed con path jail y validación en el backend. Tranche 2 implementada y revisada; residuos y límites de verificación en `docs/PLAN_SECURITY_REMEDIATION.md` §§10–12.
+- **W4 tranche 2 — follow-up de límites (2026-10-07):** `storage.Store` exige `GetLimited`; imports por S3 devuelven 413 con lectura acotada; DuckDB separa el bootstrap CSV/Parquet con external access del runtime de consultas, que vuelve a abrir con external access apagado. Revisión independiente aprobada; suite Go pasa excluyendo dos pruebas sensibles a estado/contención de la BD compartida (paquete `jobs` revalidado completo) y el E2E import/export dirigido pasa (2 pruebas). Sin rollout productivo; queda riesgo limitado durante la lectura bootstrap de fuentes allowlisted.
 - **MEM-0 (2026-10-07): el cliente MCP ya no filtra `X-Gratia-MCP-Key` a servidores
   externos.** Antes el api adjuntaba el secreto de plataforma (`GRATIA_MCP_PUBLISH_KEY`)
   a cualquier servidor MCP registrado y a los sandboxes remotos por URL; un servidor

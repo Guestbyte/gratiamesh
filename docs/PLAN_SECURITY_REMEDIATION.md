@@ -1,6 +1,6 @@
 # Plan de implementación: remediación de seguridad
 
-> **Estado:** ola 1 ejecutada localmente y ola 2 (W4 data plane) parcialmente implementada; QA independiente y publicación pendientes. No se desplegaron cambios en Helm/producción. Véanse §§10–11.
+> **Estado:** ola 1 y W4 data plane tranche 2 implementadas; follow-up W4 revisado independientemente y verificado localmente. No se desplegaron cambios en Helm/producción. Véanse §§10–12.
 >
 > **Auditoría base:** revisión de seguridad de GratiaMesh del 2026-10-07, junto con hallazgos abiertos de `docs/audits/security-audit-2026-07-16.md` y del backlog P0. Los hallazgos que quedaron parciales o dependientes de configuración siguen sujetos a confirmación antes de las siguientes olas.
 >
@@ -378,7 +378,7 @@ La autorización del PO cubre la ola 1 de código/config local descrita en §10.
 - **W1 parcial:** falta una prueba integral con roles analyst/readonly a través de auth real; revisar autorización owner/recurso en lecturas y compactación de sesiones.
 - **W2 parcial:** values prod aún tienen placeholders; falta contrato `existingSecret` y validación Helm que bloquee defaults inseguros. No se desplegó Helm prod ni se rotaron credenciales externas.
 - **W3 pendiente:** RBAC Kubernetes least-privilege API/worker, aislamiento de sandbox namespace, SecurityContext/PSA y NetworkPolicies.
-- **W4 parcial, tranche 1 y 2 publicadas:** queda completar la matriz de egress, separar bootstrap DuckDB de consultas para que external access pueda apagarse, y limitar memoria de stores no-S3 sin `GetLimited`; ver §12. No se hizo rollout.
+- **W4 parcial, tranche 1 y 2 publicadas:** queda completar la matriz de egress y, al incorporarse, aplicar el hardening read-only a `extract-schema` (hoy no existe ese job/route). Follow-up en curso separa DuckDB bootstrap/query y hace obligatorio `GetLimited` para todos los stores; aún requiere review/commit. No se hizo rollout.
 - **W5 residual:** adjuntos/documentos inline, CSP, CDN/SRI y `no-store`.
 - **W6–W8:** firma/replay y trusted proxies; sesiones M3/Argon2 M7/telemetría; upgrades de dependencias/CI y escaneo completo de historial Git.
 - Las mitigaciones locales están committeadas en `main`; la producción y credenciales reales requieren coordinación y verificación operativa, no se modifican automáticamente.
@@ -411,26 +411,28 @@ Inventario egress/SSRF, cuerpo multipart antes de bufferizar, read-only/timeout 
 ### Cambios implementados y verificados (commit en main; sin rollout)
 
 - PostgreSQL probe: conexión `pgx` construida desde URL; `default_transaction_read_only=on`, `statement_timeout=5000ms`, context timeout de conexión 10s y `ssrf.SafeDialContext` que resuelve/pinea la IP pública al conectar.
-- Imports multipart y S3-key: body total multipart capado a 65 MiB antes de parsear; file parts van a disco (`maxMemory=0`), con reserva Go de hasta 10 MiB para non-file fields; artifact cap 64 MiB. El path S3 usa `GetLimited(max+1)` y devuelve 413 antes de parsear bundles oversize; el fallback de otros stores rechaza `len>64MiB`.
+- Imports multipart y S3-key: body total multipart capado a 65 MiB antes de parsear; file parts van a disco (`maxMemory=0`), con reserva Go de hasta 10 MiB para non-file fields; artifact cap 64 MiB. El contrato `storage.Store` exige `GetLimited`; S3 lee como máximo `limit+1` y devuelve 413 antes de parsear. Tests verifican límite, selección de API y 413.
 - SSRF: `SafeHTTPClient` no usa proxy ambiental, revisa redirects y fija DNS; allowlist privada exacta `host:port` (puerto obligatorio) disponible solo para excepciones operativas. Inline S3 recibe dicho client safe. MCP invoke/probe usa fetch safe, bloquea URL userinfo y redirects, bloquea destinos privados no autorizados, limita respuesta MCP a 4 MiB y probe a 1 MiB. `GRATIA_MCP_ALLOWED_PRIVATE_HOSTS` se expone en Compose y Helm API como excepción vacía por defecto; runners del operator `:8080` se permiten por su forma exacta.
-- DuckDB (solo build tag `duckdb`): `DUCKDB_ENABLE_EXTERNAL_ACCESS` queda false salvo opt-in explícito; fuentes CSV/Parquet se permiten solo dentro de `DUCKDB_SOURCE_PATH` tras resolver symlinks y verificar archivo regular. El backend vuelve a validar SQL en `Query` (solo tabla `data`, sin subqueries ni funciones file/network), aplica expression-depth, memory/thread caps y `lock_configuration`. Helm mantiene el source desactivado por defecto y permite un PVC source opcional montado `readOnly`; `sourcePath` debe igualar el mount path.
+- DuckDB (solo build tag `duckdb`): `DUCKDB_ENABLE_EXTERNAL_ACCESS` habilita una conexión bootstrap corta para CSV/Parquet bajo `DUCKDB_SOURCE_PATH`; tras materializar y cerrar, el backend reabre la base con external access desactivado para consultas. Si el path configurado es `:memory:`, usa un archivo temporal y lo elimina al cerrar. SQL sigue validándose en `Query` (solo tabla `data`, sin subqueries ni funciones file/network); Helm mantiene source desactivado por defecto y permite un PVC opcional `readOnly` con `sourcePath == mountPath`. Tests tagged comprueban estado false tras bootstrap y cleanup del archivo temporal.
 
-**Revisión independiente final:** PASS, sin bloqueos. Se cerraron los hallazgos de funciones DuckDB anidadas y entradas duplicadas Helm; se añadió mount PVC read-only opcional; el límite multipart se documenta con la reserva real de Go; y el import S3 por key usa `GetLimited` con tope de 64 MiB. Residuos no bloqueantes: el acceso externo de DuckDB permanece activo durante una instancia si el operador lo habilita; y stores no-S3 sin `GetLimited` usan fallback `Get` antes de validar el tamaño retornado.
+**Revisión independiente de tranche 2 y follow-up:** PASS, sin hallazgos bloqueantes. Esta follow-up añade límite obligatorio `GetLimited` a cada `storage.Store`, cobertura handler 413, bootstrap DuckDB separado del query runtime y lifecycle del timeout de `Rows`.
 
 ### Verificación
 
 - RED→GREEN: DSN PostgreSQL `pgx.ParseConfig` confirma opciones read-only/timeout y el dialer SSRF-safe; body multipart oversize se rechaza antes de parsear y sus temporales se limpian; S3-key import lee como máximo `limit+1` y rechaza artefactos >64 MiB antes de parsearlos.
 - RED→GREEN: allowlist SSRF bloquea IP privadas por defecto, solo acepta endpoints exactos autorizados; pruebas MCP cubren bloqueo, excepción, probe y redirects.
 - RED→GREEN: pruebas DuckDB con `CGO_ENABLED=1 go test -tags duckdb ./internal/dataagent -run '^TestDuckDBBackend_' -skip '^TestDuckDBBackend_E2E_ClusterSmoke$'` pasaron. El E2E cluster smoke no se ejecutó por el schema de PG local sin `llms.api_key`; no es una prueba de producción.
-- `DATABASE_URL=… go test -count=1 -skip '^TestReconcileWorkerDryRunWritesEvent$' ./...` pasó en todos los paquetes. El único omitido sigue leyendo estado global de jobs autoscaling.
+- Suite Go: `go test -count=1 -skip '^(TestReconcileWorkerDryRunWritesEvent|TestClaimPriorityOrder)$' ./...` pasó en todos los paquetes; `./internal/jobs` pasó en una ejecución aislada sin omitir pruebas. Ambos casos omitidos son sensibles al estado/contención de la BD compartida; `TestReconcileWorkerDryRunWritesEvent` ya estaba documentado como no hermético.
+- E2E dirigido `e2e/console/import-export.spec.ts`: 2/2 pasó. La suite amplia `make test-e2e-bare` superó el límite de ejecución del entorno; no se reporta como pasada.
 - `helm lint` pasó; se renderizaron 26 objetos con parser que rechaza claves duplicadas y se comprobó unicidad de `env`; el PVC opcional sale `readOnly` y mismatch `sourcePath`/mount hace fallar el render. Compose bare dev/prod `config --quiet` pasó.
 - API local `/health`: HTTP 200; sin despliegue/rollout.
 
 ### Riesgos residuales W4
 
-- `DUCKDB_ENABLE_EXTERNAL_ACCESS=true` habilita el acceso externo durante la vida de esa instancia, necesario hoy para materializar CSV/Parquet; la whitelist/validator reduce el riesgo pero no equivale a apagarlo. Mantener false en producción hasta implementar bootstrap separado/preload que permita servir consultas con external access desactivado.
+- `DUCKDB_ENABLE_EXTERNAL_ACCESS=true` habilita acceso externo solo en la conexión bootstrap durante la carga CSV/Parquet; el query connection posterior reabre con el flag false. El riesgo residual es la exposición del worker durante esa fase de carga, reducida por root allowlist y montaje read-only; no habilitar sources no confiables.
 - Revisar la matriz completa de egress del proceso frente a la topología del despliegue (destinos operator-configured como Bifrost/Tika/Prometheus/Langfuse/TextGraph usan DNS privado deliberadamente). MCP privados exigen excepción exacta; no habilitar rangos.
-- Stores no-S3 que no implementen `GetLimited` pasan por fallback `Get` y check de longitud posterior; su memoria transitoria depende del backend. El store S3 por defecto sí limita a `max+1` durante lectura.
+- El contrato `storage.Store` ya exige `GetLimited`; S3 implementa límite durante streaming. Implementaciones en memoria validan tamaño sobre el objeto existente, sin lectura de red adicional.
+- `SchemaExtractJob` / `extract-schema` no aparece implementado en el repositorio actual; el probe está protegido. Repetir auditoría y usar sesión read-only/timeout en cuanto se incorpore el extractor.
 - No se validó el contrato completo de External Secrets/Helm ni se rotaron secretos productivos.
 
 ## 13. Decisiones posteriores

@@ -60,6 +60,69 @@ func TestDuckDBBackend_ParquetAndQuery(t *testing.T) {
 	}
 }
 
+func TestDuckDBBackendDisablesExternalAccessAfterSourceBootstrap(t *testing.T) {
+	root := t.TempDir()
+	csv := filepath.Join(root, "source.csv")
+	if err := os.WriteFile(csv, []byte("id,value\n1,loaded\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(duckDBExternalAccessEnv, "true")
+	t.Setenv(duckDBSourcePathEnv, root)
+	t.Setenv("DUCKDB_DATA_PATH", t.TempDir())
+	t.Setenv("GRATIA_DUCKDB_PATH", "")
+	row := db.GratiaDataAgent{ID: uuid.New(), SourceType: "csv", SourceConfig: []byte(`{"path":"` + csv + `"}`)}
+	backend, err := newDuckDBBackend(row)
+	if err != nil {
+		t.Fatalf("newDuckDBBackend: %v", err)
+	}
+	defer backend.Close()
+	b := backend.(*DuckDBBackend)
+
+	var enabled string
+	if err := b.conn.QueryRow("SELECT current_setting('enable_external_access')").Scan(&enabled); err != nil {
+		t.Fatal(err)
+	}
+	if strings.EqualFold(enabled, "true") {
+		t.Fatalf("external access remains enabled after source materialisation: %q", enabled)
+	}
+	rows, err := b.Query(context.Background(), "SELECT COUNT(*) AS n FROM data")
+	if err != nil {
+		t.Fatalf("query materialised table: %v", err)
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		t.Fatalf("materialised source is unavailable after reopen: %v", rows.Err())
+	}
+}
+
+func TestDuckDBBackendTemporaryBootstrapFileRemovedOnClose(t *testing.T) {
+	root := t.TempDir()
+	csv := filepath.Join(root, "source.csv")
+	if err := os.WriteFile(csv, []byte("id,value\n1,loaded\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(duckDBExternalAccessEnv, "true")
+	t.Setenv(duckDBSourcePathEnv, root)
+	t.Setenv("DUCKDB_DATA_PATH", "")
+	t.Setenv("GRATIA_DUCKDB_PATH", "")
+	row := db.GratiaDataAgent{ID: uuid.New(), SourceType: "csv", SourceConfig: []byte(`{"path":"` + csv + `"}`)}
+	backend, err := newDuckDBBackend(row)
+	if err != nil {
+		t.Fatalf("newDuckDBBackend: %v", err)
+	}
+	b := backend.(*DuckDBBackend)
+	tempDir := b.tempDir
+	if tempDir == "" {
+		t.Fatal("expected temporary persistent path for bootstrap")
+	}
+	if err := backend.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(tempDir); !os.IsNotExist(err) {
+		t.Fatalf("temporary DuckDB path remains after Close: %v", err)
+	}
+}
+
 func TestDuckDBBackend_RejectNonSelectDirectly(t *testing.T) {
 	row := db.GratiaDataAgent{
 		ID:         uuid.New(),
