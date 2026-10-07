@@ -7,6 +7,17 @@
 
 ---
 
+## MEM-0 — clave de plataforma MCP solo a runners propios — cerrado 2026-10-07
+
+| Ítem | Nota |
+|------|------|
+| `X-Gratia-MCP-Key` ya no se envía a servidores MCP externos / sandboxes remotos por URL | `internal/tools/mcp_auth.go` · regla: runner del operator (`http`, `:8080`, `*.<ns>.svc[.cluster.local]`), `GRATIA_MCP_PLATFORM_KEY_HOSTS`, o `config.auth_type=gratia_key`; resto fail-closed · commit `c049315e` |
+| Cliente MCP sin redirecciones | Go reenvía cabeceras propias en 302/307/308 cross-host (verificado por QA) |
+| Verificación | unit + test e2e `MCPTool→callMCPTool` contra Postgres · smoke en stack bare (externo sin clave, `gratia_key` con clave, 307 no seguido) · QA independiente (4 SHOULD-FIX resueltos) |
+| Plan | [`PLAN_AI_MEMORY.md`](PLAN_AI_MEMORY.md) §7.1 / §12 (MEM-1…7 siguen propuestas) |
+
+---
+
 ## Reasoning effort (LLM + Agent) — cerrado 2026-10-05
 
 | Ítem | Nota |
