@@ -3,6 +3,7 @@ package storage
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -19,8 +20,28 @@ type s3Store struct {
 	client *s3.Client
 }
 
+var ErrObjectTooLarge = errors.New("storage: object exceeds size limit")
+
+func readLimitedObject(body io.Reader, maxBytes int64) ([]byte, error) {
+	if maxBytes < 0 || maxBytes == int64(^uint64(0)>>1) {
+		return nil, fmt.Errorf("storage: invalid object size limit")
+	}
+	data, err := io.ReadAll(io.LimitReader(body, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > maxBytes {
+		return nil, ErrObjectTooLarge
+	}
+	return data, nil
+}
+
 // NewS3Store creates an S3-compatible client (SeaweedFS / MinIO).
 func NewS3Store(cfg Config) (Store, error) {
+	return newS3Store(cfg, nil)
+}
+
+func newS3Store(cfg Config, httpClient awsconfig.HTTPClient) (Store, error) {
 	endpoint := strings.TrimRight(cfg.Endpoint, "/")
 	resolver := aws.EndpointResolverWithOptionsFunc(func(service, region string, _ ...interface{}) (aws.Endpoint, error) {
 		if service == s3.ServiceID {
@@ -28,11 +49,15 @@ func NewS3Store(cfg Config) (Store, error) {
 		}
 		return aws.Endpoint{}, fmt.Errorf("unknown service %s", service)
 	})
-	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background(),
+	loadOptions := []func(*awsconfig.LoadOptions) error{
 		awsconfig.WithRegion(cfg.Region),
 		awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, "")),
 		awsconfig.WithEndpointResolverWithOptions(resolver),
-	)
+	}
+	if httpClient != nil {
+		loadOptions = append(loadOptions, awsconfig.WithHTTPClient(httpClient))
+	}
+	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background(), loadOptions...)
 	if err != nil {
 		return nil, err
 	}
@@ -71,6 +96,12 @@ func (s *s3Store) Put(ctx context.Context, objectKey, contentType string, body [
 }
 
 func (s *s3Store) Get(ctx context.Context, objectKey string) ([]byte, string, error) {
+	return s.GetLimited(ctx, objectKey, 100<<20)
+}
+
+// GetLimited retrieves at most maxBytes, detecting overflow after reading only
+// maxBytes+1 so callers can enforce endpoint-specific artifact limits.
+func (s *s3Store) GetLimited(ctx context.Context, objectKey string, maxBytes int64) ([]byte, string, error) {
 	objectKey = strings.TrimPrefix(objectKey, "/")
 	out, err := s.client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: aws.String(s.cfg.Bucket),
@@ -80,7 +111,10 @@ func (s *s3Store) Get(ctx context.Context, objectKey string) ([]byte, string, er
 		return nil, "", err
 	}
 	defer out.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(out.Body, 100<<20))
+	if out.ContentLength != nil && *out.ContentLength > maxBytes {
+		return nil, "", ErrObjectTooLarge
+	}
+	data, err := readLimitedObject(out.Body, maxBytes)
 	if err != nil {
 		return nil, "", err
 	}

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -89,7 +90,16 @@ func configImportToResponse(row db.GratiaConfigImport, applied bool) configImpor
 	return out
 }
 
-const maxConfigImportBytes = 64 << 20 // 64 MiB
+const (
+	maxConfigImportBytes        = 64 << 20 // 64 MiB artifact limit
+	maxConfigImportRequestBytes = maxConfigImportBytes + 1<<20
+	maxConfigImportFormMemory   = 0 // file parts spill to disk; Go reserves up to 10 MiB for non-file fields.
+)
+
+func parseConfigImportMultipart(w http.ResponseWriter, r *http.Request, maxRequestBytes, maxMemory int64) error {
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
+	return r.ParseMultipartForm(maxMemory)
+}
 
 // CreateConfigImport POST /api/v1/admin/config-imports
 // Multipart field "file" OR JSON body with s3_key. Passphrase only in-memory (D10).
@@ -107,9 +117,17 @@ func CreateConfigImport(w http.ResponseWriter, r *http.Request) {
 	)
 	ct := r.Header.Get("Content-Type")
 	if strings.HasPrefix(ct, "multipart/form-data") {
-		if err := r.ParseMultipartForm(maxConfigImportBytes); err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, "invalid multipart")
+		if err := parseConfigImportMultipart(w, r, maxConfigImportRequestBytes, maxConfigImportFormMemory); err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				httpx.WriteError(w, http.StatusRequestEntityTooLarge, "multipart request too large")
+			} else {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid multipart")
+			}
 			return
+		}
+		if r.MultipartForm != nil {
+			defer r.MultipartForm.RemoveAll()
 		}
 		req.DryRun = r.FormValue("dry_run") == "true" || r.FormValue("dry_run") == "1"
 		req.SecretsMode = configbundle.SecretsMode(r.FormValue("secrets_mode"))
@@ -174,7 +192,22 @@ func CreateConfigImport(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusServiceUnavailable, "object storage disabled")
 			return
 		}
-		body, _, err := store.Get(r.Context(), s3Key)
+		var body []byte
+		var err error
+		if limited, ok := store.(interface {
+			GetLimited(context.Context, string, int64) ([]byte, string, error)
+		}); ok {
+			body, _, err = limited.GetLimited(r.Context(), s3Key, maxConfigImportBytes)
+		} else {
+			body, _, err = store.Get(r.Context(), s3Key)
+			if err == nil && int64(len(body)) > maxConfigImportBytes {
+				err = storage.ErrObjectTooLarge
+			}
+		}
+		if errors.Is(err, storage.ErrObjectTooLarge) {
+			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "s3 object too large")
+			return
+		}
 		if err != nil {
 			httpx.WriteError(w, http.StatusBadGateway, "could not read s3 object")
 			return

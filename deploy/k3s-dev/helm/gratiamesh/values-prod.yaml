@@ -74,6 +74,7 @@ ingress:
 
 apiConfig:
   logLevel: info
+  mcpAllowedPrivateHosts: ""
   jwt:
     secret: "prod-local-change-me-before-real-deploy"
     ttlHours: 24
@@ -126,6 +127,11 @@ workerConfig:
   grpcPort: 8081
   healthzPath: "/health"
   duckdb:
+    sourceVolume:
+      enabled: false
+      claimName: ""
+      mountPath: "/mnt/gratiamesh/data-sources"
+    sourcePath: ""
     memoryLimitPercent: 70
     defaultThreads: 1
     lruCacheBytes: "256Mi"

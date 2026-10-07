@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -11,6 +12,15 @@ import (
 )
 
 const validInitializeReply = `{"jsonrpc":"2.0","id":"probe","result":{"protocolVersion":"2025-03-26","capabilities":{},"serverInfo":{"name":"mock","version":"1.0"}}}`
+
+func allowPrivateMCPTestURL(t *testing.T, raw string) {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GRATIA_MCP_ALLOWED_PRIVATE_HOSTS", u.Host)
+}
 
 func TestProbeMCPServer_ReachableInitializeWithoutSharedSecrets(t *testing.T) {
 	t.Setenv("GRATIA_MCP_PUBLISH_KEY", "test-probe-key")
@@ -27,12 +37,24 @@ func TestProbeMCPServer_ReachableInitializeWithoutSharedSecrets(t *testing.T) {
 		_, _ = w.Write([]byte(validInitializeReply))
 	}))
 	defer srv.Close()
+	allowPrivateMCPTestURL(t, srv.URL)
 
 	if err := ProbeMCPServer(context.Background(), srv.URL, 2*time.Second); err != nil {
 		t.Fatalf("expected reachable, got error: %v", err)
 	}
 	if !seen {
 		t.Fatal("probe request was not received")
+	}
+}
+
+func TestProbeMCPServerRejectsOversizedResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("x", mcpProbeMaxResponseBytes+1)))
+	}))
+	defer server.Close()
+	allowPrivateMCPTestURL(t, server.URL)
+	if err := ProbeMCPServer(context.Background(), server.URL, time.Second); err == nil || !strings.Contains(err.Error(), "response too large") {
+		t.Fatalf("expected response limit error, got %v", err)
 	}
 }
 
@@ -51,6 +73,7 @@ func TestProbeMCPServer_InvalidInitializeResponses(t *testing.T) {
 				_, _ = w.Write([]byte(reply))
 			}))
 			defer srv.Close()
+			allowPrivateMCPTestURL(t, srv.URL)
 			if err := ProbeMCPServer(context.Background(), srv.URL, time.Second); err == nil {
 				t.Fatal("expected malformed initialize response to fail")
 			}
@@ -83,6 +106,7 @@ func TestProbeMCPServer_DoesNotFollowRedirects(t *testing.T) {
 		w.WriteHeader(http.StatusFound)
 	}))
 	defer redirect.Close()
+	allowPrivateMCPTestURL(t, redirect.URL)
 
 	err := ProbeMCPServer(context.Background(), redirect.URL, time.Second)
 	if err == nil || !strings.Contains(err.Error(), "HTTP status 302") {

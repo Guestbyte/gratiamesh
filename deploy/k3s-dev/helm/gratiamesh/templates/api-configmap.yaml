@@ -11,6 +11,7 @@ data:
   LOG_LEVEL: {{ .Values.apiConfig.logLevel | default "info" | quote }}
   HTTP_PORT: {{ .Values.apiConfig.httpPort | default 8080 | quote }}
   HEALTHZ_PATH: {{ .Values.apiConfig.healthzPath | default "/healthz" | quote }}
+  GRATIA_MCP_ALLOWED_PRIVATE_HOSTS: {{ .Values.apiConfig.mcpAllowedPrivateHosts | default "" | quote }}
 
   # Bifrost (LLM gateway)
   BIFROST_BASE_URL: {{ (.Values.apiConfig.bifrost.baseUrl | default (printf "http://%s-bifrost:%v" (include "gratiamesh.fullname" .) (.Values.bifrost.service.port | default 8080))) | quote }}

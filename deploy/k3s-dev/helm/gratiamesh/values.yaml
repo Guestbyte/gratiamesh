@@ -130,6 +130,9 @@ apiConfig:
   # Puerto HTTP del api
   httpPort: 8080
 
+  # Exact host[:port] entries explicitly permitted for private MCP egress.
+  mcpAllowedPrivateHosts: ""
+
   # gRPC port del worker (expuesto en el service del worker)
   workerGrpcPort: 8081
 
@@ -196,8 +199,15 @@ workerConfig:
     lruCacheBytes: "2Gi"
     # Threshold para HTTP Range Requests (bytes)
     rangeRequestThresholdBytes: "1.5Gi"
-    # Path del emptyDir Memory
+    # Path del emptyDir Memory para bases DuckDB
     dataPath: "/tmp/data-agent"
+    # Operator-mounted read-only source PVC; file sources stay disabled by default.
+    sourceVolume:
+      enabled: false
+      claimName: ""
+      mountPath: "/mnt/gratiamesh/data-sources"
+    # Must equal sourceVolume.mountPath when sourceVolume.enabled=true.
+    sourcePath: ""
 
   # Health check
   healthzPath: "/health"

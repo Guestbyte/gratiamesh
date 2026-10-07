@@ -25,6 +25,22 @@ func TestValidate_AllowsWithCTE(t *testing.T) {
 	}
 }
 
+func TestValidate_RejectsNonDataTablesAndExternalTableFunctions(t *testing.T) {
+	for _, query := range []string{
+		"SELECT * FROM secrets",
+		"SELECT * FROM read_csv('/etc/passwd')",
+		"SELECT read_text('/etc/passwd') FROM data",
+		"SELECT read_future_extension('/etc/passwd') FROM data",
+		"SELECT (SELECT file_name FROM parquet_metadata('/outside/root/file.parquet')) FROM data",
+		"SELECT * FROM data JOIN information_schema.tables ON true",
+		"SELECT (SELECT password FROM secrets) FROM data",
+	} {
+		if _, err := Validate(query, DefaultConfig()); err == nil {
+			t.Errorf("expected query source to be rejected: %s", query)
+		}
+	}
+}
+
 func TestValidate_RejectsDrop(t *testing.T) {
 	cases := []string{
 		"DROP TABLE users",
