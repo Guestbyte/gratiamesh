@@ -808,7 +808,8 @@ const docTitleKey = i18nKeyOf(title);
       </div>
     </div>
 
-    <!-- ASSISTANT WIDGET SCRIPT -->
+    <!-- ASSISTANT WIDGET: URL allowlist must load before the renderer. -->
+    <script src="/lib/v2/markdown-safety.js" is:inline></script>
     <script src="/lib/v2/assistant-widget.js" is:inline></script>
   </body>
 </html>

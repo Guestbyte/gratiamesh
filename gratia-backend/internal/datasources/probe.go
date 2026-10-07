@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
+	"net"
+	"net/url"
+	"strconv"
 	"time"
 
 	"gratia/internal/ssrf"
@@ -65,6 +67,21 @@ func Probe(ctx context.Context, kind string, configJSON []byte) ProbeResult {
 	}
 }
 
+func postgresDSN(cfg sqlConfig, port int, sslMode string) string {
+	encodedDatabase := url.PathEscape(cfg.Database)
+	u := url.URL{
+		Scheme:  "postgres",
+		User:    url.UserPassword(cfg.user(), cfg.Password),
+		Host:    net.JoinHostPort(cfg.Host, strconv.Itoa(port)),
+		Path:    "/" + cfg.Database,
+		RawPath: "/" + encodedDatabase,
+	}
+	query := url.Values{}
+	query.Set("sslmode", sslMode)
+	u.RawQuery = query.Encode()
+	return u.String()
+}
+
 func probePostgres(ctx context.Context, configJSON []byte, driver string) ProbeResult {
 	var cfg sqlConfig
 	if err := json.Unmarshal(configJSON, &cfg); err != nil {
@@ -81,9 +98,7 @@ func probePostgres(ctx context.Context, configJSON []byte, driver string) ProbeR
 	if ssl == "" {
 		ssl = "disable"
 	}
-	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
-		cfg.Host, port, cfg.user(), cfg.Password, cfg.Database, ssl)
-	db, err := sql.Open("pgx", dsn)
+	db, err := sql.Open("pgx", postgresDSN(cfg, port, ssl))
 	if err != nil {
 		return ProbeResult{OK: false, Message: err.Error()}
 	}

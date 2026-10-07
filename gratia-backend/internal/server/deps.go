@@ -20,6 +20,7 @@ type routeDeps struct {
 	withAdmin      func(http.Handler) http.Handler
 	withPerm       func(permission string) func(http.Handler) http.Handler
 	withChatAuth   func(http.Handler) http.Handler
+	withChatPerm   func(permission string) func(http.Handler) http.Handler
 	withAPIKeyOnly func(http.Handler) http.Handler
 }
 
@@ -46,6 +47,12 @@ func newRouteDeps(queries *db.Queries, tokenSvc *auth.TokenService, rbacSvc *rba
 		withPerm:  withPerm,
 		withChatAuth: func(h http.Handler) http.Handler {
 			return auth.ChatAuthMiddleware(queries, tokenSvc)(h)
+		},
+		withChatPerm: func(permission string) func(http.Handler) http.Handler {
+			return func(h http.Handler) http.Handler {
+				authorized := rbac.RequirePermission(rbacSvc, queries, permission)(h)
+				return auth.ChatAuthMiddleware(queries, tokenSvc)(authorized)
+			}
 		},
 		withAPIKeyOnly: func(h http.Handler) http.Handler {
 			return auth.APIKeyOnlyMiddleware(queries)(h)

@@ -99,7 +99,7 @@ func (s *Server) registerChatRoutes(deps routeDeps) {
 		},
 	})
 
-	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/run", deps.withAuth(http.HandlerFunc(handlers.RunChatSession)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/run", deps.withPerm("chat.execute")(http.HandlerFunc(handlers.RunChatSession)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/attachments", deps.withAuth(http.HandlerFunc(handlers.UploadChatAttachment)), nil)
 

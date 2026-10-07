@@ -7,6 +7,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/platformassist"
+	"gratia/internal/rbac"
 
 	"github.com/google/uuid"
 )
@@ -48,6 +49,13 @@ func TestDiscoverResultShape(t *testing.T) {
 	names := agents.ParseDiscoverInjectableNames(string(b))
 	if len(names) != 1 || names[0] != "gm_sandbox_logs" {
 		t.Fatalf("%v", names)
+	}
+}
+
+func TestCrossAgentDiscoverRequiresAdminNotActionPermission(t *testing.T) {
+	ctx := withPlatformActionPermission(context.Background(), "tools.read")
+	if got := crossAgentDiscoverRequiredPermission(ctx); got != rbac.PermUIAdminAccess {
+		t.Fatalf("cross-agent discovery permission=%q, want %q", got, rbac.PermUIAdminAccess)
 	}
 }
 
