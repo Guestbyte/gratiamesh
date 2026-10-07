@@ -378,7 +378,7 @@ La autorización del PO cubre la ola 1 de código/config local descrita en §10.
 - **W1 parcial:** falta una prueba integral con roles analyst/readonly a través de auth real; revisar autorización owner/recurso en lecturas y compactación de sesiones.
 - **W2 parcial:** values prod aún tienen placeholders; falta contrato `existingSecret` y validación Helm que bloquee defaults inseguros. No se desplegó Helm prod ni se rotaron credenciales externas.
 - **W3 pendiente:** RBAC Kubernetes least-privilege API/worker, aislamiento de sandbox namespace, SecurityContext/PSA y NetworkPolicies.
-- **W4 parcial, tranche 1 y 2 publicadas:** queda completar la matriz de egress y, al incorporarse, aplicar el hardening read-only a `extract-schema` (hoy no existe ese job/route). Follow-up en curso separa DuckDB bootstrap/query y hace obligatorio `GetLimited` para todos los stores; aún requiere review/commit. No se hizo rollout.
+- **W4 parcial, tranche 1–2 y follow-up publicados (`74c4d4f6`):** queda completar la matriz de egress y, al incorporarse, aplicar el hardening read-only a `extract-schema` (hoy no existe ese job/route). DuckDB mantiene external access solo durante bootstrap de fuentes allowlisted. No se hizo rollout.
 - **W5 residual:** adjuntos/documentos inline, CSP, CDN/SRI y `no-store`.
 - **W6–W8:** firma/replay y trusted proxies; sesiones M3/Argon2 M7/telemetría; upgrades de dependencias/CI y escaneo completo de historial Git.
 - Las mitigaciones locales están committeadas en `main`; la producción y credenciales reales requieren coordinación y verificación operativa, no se modifican automáticamente.
