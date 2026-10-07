@@ -7,6 +7,18 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Docs
+- **PLAN_AI_MEMORY v2 (2026-10-07):** plan de memoria persistente de agentes con
+  `akitaonrails/ai-memory` reescrito y validado con un spike real contra 2.6.0
+  (protocolo MCP, ACL por proyecto, aislamiento A/B, grants de equipo, mensajería
+  claim-once, sanitizador, latencia). Corrige la v1 (versión 2.6.0 en vez de 1.30,
+  ACL por proyecto ya existente, 23 tools, solape con graph memory). Detalla la
+  infraestructura (compose con perfil `memory`, Helm `aiMemory.enabled` con
+  `Recreate`/securityContext/NetworkPolicy/backup), el código (`internal/agentmemory`,
+  migs 00097–00098), el modelo de amenazas y las fases MEM-0…MEM-7 (solo propuestas).
+  Hallazgo de seguridad documentado: el cliente MCP envía `X-Gratia-MCP-Key` a cualquier
+  servidor MCP registrado y no soporta Streamable HTTP autenticado (401/406).
+
 ### Verified
 - **Smoke reasoning effort (2026-10-05):** verificación manual end-to-end contra OpenRouter
   (`openai/gpt-oss-20b` vía Bifrost): `reasoning_effort` low vs high produce 289 vs 718
