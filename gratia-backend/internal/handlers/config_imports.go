@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -101,6 +100,19 @@ func parseConfigImportMultipart(w http.ResponseWriter, r *http.Request, maxReque
 	return r.ParseMultipartForm(maxMemory)
 }
 
+func loadConfigImportS3Object(w http.ResponseWriter, r *http.Request, store storage.Store, key string) ([]byte, bool) {
+	body, _, err := store.GetLimited(r.Context(), key, maxConfigImportBytes)
+	if errors.Is(err, storage.ErrObjectTooLarge) {
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "s3 object too large")
+		return nil, false
+	}
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadGateway, "could not read s3 object")
+		return nil, false
+	}
+	return body, true
+}
+
 // CreateConfigImport POST /api/v1/admin/config-imports
 // Multipart field "file" OR JSON body with s3_key. Passphrase only in-memory (D10).
 func CreateConfigImport(w http.ResponseWriter, r *http.Request) {
@@ -192,24 +204,8 @@ func CreateConfigImport(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusServiceUnavailable, "object storage disabled")
 			return
 		}
-		var body []byte
-		var err error
-		if limited, ok := store.(interface {
-			GetLimited(context.Context, string, int64) ([]byte, string, error)
-		}); ok {
-			body, _, err = limited.GetLimited(r.Context(), s3Key, maxConfigImportBytes)
-		} else {
-			body, _, err = store.Get(r.Context(), s3Key)
-			if err == nil && int64(len(body)) > maxConfigImportBytes {
-				err = storage.ErrObjectTooLarge
-			}
-		}
-		if errors.Is(err, storage.ErrObjectTooLarge) {
-			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "s3 object too large")
-			return
-		}
-		if err != nil {
-			httpx.WriteError(w, http.StatusBadGateway, "could not read s3 object")
+		body, ok := loadConfigImportS3Object(w, r, store, s3Key)
+		if !ok {
 			return
 		}
 		artifact = body
