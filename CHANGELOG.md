@@ -24,6 +24,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `event=platform_key_withheld` lo señala). Doc: `docs/SANDBOX_ADMIN.md`.
 
 ### Docs
+- **PLAN_SECURITY_REMEDIATION (2026-10-07):** documento de implementación detallado para la auditoría de seguridad: enforcement RBAC en chat/tools, fail-closed de secretos y despliegues, SSRF/datasources, XSS/archivos, webhooks, hardening Kubernetes, dependencias, pruebas, rollout y rollback. Es una propuesta técnica; no implementa ni prioriza cambios de código.
 - **PLAN_AI_MEMORY v2 (2026-10-07):** plan de memoria persistente de agentes con
   `akitaonrails/ai-memory` reescrito y validado con un spike real contra 2.6.0
   (protocolo MCP, ACL por proyecto, aislamiento A/B, grants de equipo, mensajería
