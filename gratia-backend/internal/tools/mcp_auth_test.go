@@ -12,12 +12,55 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"gratia/internal/db"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func TestMCPHTTPClientBlocksPrivateHostsUnlessExplicitlyAllowed(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	t.Setenv("GRATIA_MCP_ALLOWED_PRIVATE_HOSTS", "")
+
+	request, err := http.NewRequest(http.MethodGet, server.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := newMCPHTTPClientForURL(server.URL, time.Second).Do(request); err == nil {
+		t.Fatal("expected private MCP endpoint to be blocked by default")
+	}
+
+	t.Setenv("GRATIA_MCP_ALLOWED_PRIVATE_HOSTS", request.URL.Host)
+	response, err := newMCPHTTPClientForURL(server.URL, time.Second).Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("status=%d, want 204", response.StatusCode)
+	}
+}
+
+func TestMCPHTTPClientRequiresExactHostPortForPrivateAllowlist(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	request, err := http.NewRequest(http.MethodGet, server.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := strings.Split(request.URL.Host, ":")[0]
+	t.Setenv(envAllowedPrivateMCPHosts, host)
+	if _, err := newMCPHTTPClientForURL(server.URL, time.Second).Do(request); err == nil {
+		t.Fatal("host-only exception must not permit private endpoints on arbitrary ports")
+	}
+}
 
 func TestMCPAuthTypeFromConfig(t *testing.T) {
 	cases := map[string]string{
@@ -269,6 +312,7 @@ func TestDoMCPRequest_DoesNotFollowRedirects(t *testing.T) {
 		redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, target.URL+"/mcp", code)
 		}))
+		t.Setenv(envAllowedPrivateMCPHosts, strings.TrimPrefix(redirector.URL, "http://"))
 		resetMCPClientState(t, newMCPHTTPClient())
 
 		err := initializeMCP(context.Background(), "redir", redirector.URL, true)
@@ -302,7 +346,39 @@ func resetWithheldLog(t *testing.T) {
 	platformKeyWithheldMu.Unlock()
 }
 
-// Direct-URL invocations must not log userinfo, path or query of the URL.
+// MCP response bodies have a hard memory bound.
+func TestDoMCPRequestRejectsOversizedResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("x", mcpMaxResponseBytes+1)))
+	}))
+	defer server.Close()
+	resetMCPClientState(t, server.Client())
+	request := mcpJSONRPCRequest{JSONRPC: "2.0", ID: "oversize", Method: "tools/call"}
+	err := doMCPRequest(context.Background(), server.URL, request, nil, false)
+	if err == nil || !strings.Contains(err.Error(), "response too large") {
+		t.Fatalf("expected response limit error, got %v", err)
+	}
+}
+
+func TestInvokeMCPToolAtURLRejectsUserinfo(t *testing.T) {
+	t.Setenv("APP_ENV", "test")
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"call","result":{}}`))
+	}))
+	defer srv.Close()
+	resetMCPClientState(t, srv.Client())
+	withUserInfo := strings.Replace(srv.URL, "http://", "http://alice:secret@", 1)
+	if _, err := InvokeMCPToolAtURL(context.Background(), withUserInfo, "echo", nil, 1000); err == nil {
+		t.Fatal("expected URL userinfo to be rejected")
+	}
+	if called {
+		t.Fatal("userinfo-bearing URL must not reach the MCP server")
+	}
+}
+
+// Direct-URL invocations must not log path or query values.
 func TestInvokeMCPToolAtURL_WithheldLogIsSanitized(t *testing.T) {
 	t.Setenv("APP_ENV", "test")
 	t.Setenv(envPlatformKeyHosts, "")
@@ -311,7 +387,7 @@ func TestInvokeMCPToolAtURL_WithheldLogIsSanitized(t *testing.T) {
 	resetWithheldLog(t)
 	buf := captureLog(t)
 
-	u := strings.Replace(srv.URL, "http://", "http://alice:s3cr3tpw@", 1) + "/private/path?token=abc123"
+	u := srv.URL + "/private/path?token=abc123"
 	if _, err := InvokeMCPToolAtURL(context.Background(), u, "echo", nil, 2000); err != nil {
 		t.Fatalf("invoke: %v", err)
 	}
@@ -319,7 +395,7 @@ func TestInvokeMCPToolAtURL_WithheldLogIsSanitized(t *testing.T) {
 	if !strings.Contains(out, "event=platform_key_withheld") {
 		t.Fatalf("expected withheld log line, got %q", out)
 	}
-	for _, secret := range []string{"alice", "s3cr3tpw", "private", "token=abc123"} {
+	for _, secret := range []string{"private", "token=abc123"} {
 		if strings.Contains(out, secret) {
 			t.Fatalf("log leaked %q: %q", secret, out)
 		}

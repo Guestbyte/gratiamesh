@@ -10,6 +10,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -28,10 +29,10 @@ func TestDuckDBBackend_E2E_ClusterSmoke(t *testing.T) {
 		t.Skip("DATABASE_URL not set; cluster port-forward needed")
 	}
 
-	// Use a fixed path outside t.TempDir() so we can verify the
-	// materialise path resolution independently of the test runner's
-	// temp dir cleanup.
-	csv := "/tmp/data-agent-smoke/sales.csv"
+	// Use a per-test source root so DuckDB's file-source path jail is
+	// exercised without relying on shared host directories.
+	sourceRoot := t.TempDir()
+	csv := filepath.Join(sourceRoot, "sales.csv")
 	want := []byte("id,product,amount\n1,alpha,100\n2,beta,250\n3,gamma,175\n4,delta,300\n5,epsilon,425\n")
 	if err := os.WriteFile(csv, want, 0o644); err != nil {
 		t.Fatal(err)
@@ -97,6 +98,8 @@ VALUES ($1, $2, 'openrouter', 'smoke/model', 'https://openrouter.ai/api/v1', 'sm
 	// the integration end-to-end (the test was already skipping
 	// when env GRATIA_DATA_AGENT_BACKEND is unset; explicit is safer).
 	t.Setenv("GRATIA_DATA_AGENT_BACKEND", "duckdb")
+	t.Setenv(duckDBExternalAccessEnv, "true")
+	t.Setenv(duckDBSourcePathEnv, sourceRoot)
 	// Pin a per-test persistent DuckDB file so we are not at the
 	// mercy of :memory: connection sharing semantics inside the
 	// sql.DB pool. Each test gets a fresh path.

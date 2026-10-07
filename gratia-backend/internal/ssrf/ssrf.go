@@ -94,6 +94,17 @@ func IsBlockedIP(ip net.IP) bool {
 // SafeHTTPClient returns an HTTP client that re-checks redirects and dials
 // only after pinning a resolved public IP (mitigates DNS rebinding).
 func SafeHTTPClient(timeout time.Duration) *http.Client {
+	return safeHTTPClient(timeout, nil)
+}
+
+// SafeHTTPClientWithAllowedPrivateHosts is for explicit operator-trusted
+// private endpoints. Each entry is an exact hostname or exact host:port; DNS
+// is still resolved and pinned before dialing, and redirects are rechecked.
+func SafeHTTPClientWithAllowedPrivateHosts(timeout time.Duration, endpoints []string) *http.Client {
+	return safeHTTPClient(timeout, normalizeAllowedEndpoints(endpoints))
+}
+
+func safeHTTPClient(timeout time.Duration, allowed map[string]map[string]struct{}) *http.Client {
 	if timeout <= 0 {
 		timeout = 30 * time.Second
 	}
@@ -104,7 +115,8 @@ func SafeHTTPClient(timeout time.Duration) *http.Client {
 	} else {
 		transport = &http.Transport{}
 	}
-	transport.DialContext = pinnedSafeDialContext((&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext)
+	transport.Proxy = nil // ambient proxies bypass direct-host SSRF checks.
+	transport.DialContext = pinnedSafeDialContextWithAllowedHosts((&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext, allowed)
 
 	return &http.Client{
 		Timeout:   timeout,
@@ -113,7 +125,7 @@ func SafeHTTPClient(timeout time.Duration) *http.Client {
 			if len(via) >= 10 {
 				return fmt.Errorf("too many redirects")
 			}
-			if err := AssertSafeHTTPURL(req.URL.String()); err != nil {
+			if err := assertSafeHTTPURLWithAllowedHosts(req.URL, allowed); err != nil {
 				return err
 			}
 			return nil
@@ -121,9 +133,65 @@ func SafeHTTPClient(timeout time.Duration) *http.Client {
 	}
 }
 
+func normalizeAllowedEndpoints(endpoints []string) map[string]map[string]struct{} {
+	out := make(map[string]map[string]struct{})
+	for _, endpoint := range endpoints {
+		host := strings.TrimSpace(endpoint)
+		port := ""
+		if parsedHost, parsedPort, err := net.SplitHostPort(host); err == nil {
+			host, port = parsedHost, parsedPort
+		}
+		host = normalizeHost(host)
+		if host == "" {
+			continue
+		}
+		if out[host] == nil {
+			out[host] = make(map[string]struct{})
+		}
+		out[host][port] = struct{}{}
+	}
+	return out
+}
+
+func normalizeHost(host string) string {
+	host = strings.TrimSpace(strings.ToLower(host))
+	return strings.TrimSuffix(strings.TrimPrefix(strings.TrimSuffix(host, "]"), "["), ".")
+}
+
+func allowedPrivateEndpoint(host, port string, allowed map[string]map[string]struct{}) bool {
+	ports, ok := allowed[normalizeHost(host)]
+	if !ok {
+		return false
+	}
+	if _, ok := ports[port]; ok {
+		return true
+	}
+	_, anyPort := ports[""]
+	return anyPort
+}
+
+func assertSafeHTTPURLWithAllowedHosts(u *url.URL, allowed map[string]map[string]struct{}) error {
+	if u == nil || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return fmt.Errorf("invalid or unsupported HTTP URL")
+	}
+	if allowedPrivateEndpoint(u.Hostname(), u.Port(), allowed) {
+		return nil
+	}
+	return AssertSafeHTTPURL(u.String())
+}
+
 type dialContextFunc func(ctx context.Context, network, addr string) (net.Conn, error)
 
+// SafeDialContext resolves and pins a public IP for one outbound TCP dial.
+func SafeDialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	return pinnedSafeDialContext(nil)(ctx, network, addr)
+}
+
 func pinnedSafeDialContext(fallback dialContextFunc) dialContextFunc {
+	return pinnedSafeDialContextWithAllowedHosts(fallback, nil)
+}
+
+func pinnedSafeDialContextWithAllowedHosts(fallback dialContextFunc, allowed map[string]map[string]struct{}) dialContextFunc {
 	base := fallback
 	if base == nil {
 		d := &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}
@@ -134,8 +202,11 @@ func pinnedSafeDialContext(fallback dialContextFunc) dialContextFunc {
 		if err != nil {
 			return nil, err
 		}
-		if err := AssertSafeHost(host); err != nil {
-			return nil, err
+		allowPrivate := allowedPrivateEndpoint(host, port, allowed)
+		if !allowPrivate {
+			if err := AssertSafeHost(host); err != nil {
+				return nil, err
+			}
 		}
 		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
 		if err != nil {
@@ -143,7 +214,7 @@ func pinnedSafeDialContext(fallback dialContextFunc) dialContextFunc {
 		}
 		var dialErr error
 		for _, ipa := range ips {
-			if IsBlockedIP(ipa.IP) {
+			if !allowPrivate && IsBlockedIP(ipa.IP) {
 				dialErr = fmt.Errorf("blocked IP %s for host %q", ipa.IP.String(), host)
 				continue
 			}

@@ -11,7 +11,8 @@ import (
 
 	"gratia/internal/ssrf"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 )
 
 type ProbeResult struct {
@@ -78,8 +79,19 @@ func postgresDSN(cfg sqlConfig, port int, sslMode string) string {
 	}
 	query := url.Values{}
 	query.Set("sslmode", sslMode)
+	query.Set("default_transaction_read_only", "on")
+	query.Set("statement_timeout", "5000ms")
 	u.RawQuery = query.Encode()
 	return u.String()
+}
+
+func postgresConnectionConfig(cfg sqlConfig, port int, sslMode string) (*pgx.ConnConfig, error) {
+	parsed, err := pgx.ParseConfig(postgresDSN(cfg, port, sslMode))
+	if err != nil {
+		return nil, err
+	}
+	parsed.DialFunc = ssrf.SafeDialContext
+	return parsed, nil
 }
 
 func probePostgres(ctx context.Context, configJSON []byte, driver string) ProbeResult {
@@ -98,10 +110,11 @@ func probePostgres(ctx context.Context, configJSON []byte, driver string) ProbeR
 	if ssl == "" {
 		ssl = "disable"
 	}
-	db, err := sql.Open("pgx", postgresDSN(cfg, port, ssl))
+	connConfig, err := postgresConnectionConfig(cfg, port, ssl)
 	if err != nil {
-		return ProbeResult{OK: false, Message: err.Error()}
+		return ProbeResult{OK: false, Message: "invalid postgres connection config"}
 	}
+	db := sql.OpenDB(stdlib.GetConnector(*connConfig))
 	defer db.Close()
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()

@@ -8,7 +8,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 ## [Unreleased]
 
 ### Security
-- **Olas seguridad 1–2 (2026-10-07; sin despliegue productivo):** gates `chat.execute` en ejecuciones, permisos por acción en platform tools fail-closed y summaries MCP sin config; JWT placeholder deny + Compose `JWT_SECRET` requerido y generado localmente por `bare-env`; retirados los Ingress prod de Bifrost/SeaweedFS/Tika; links Markdown del widget allowlist y Toast usa `textContent`; DSN PostgreSQL escapado y secrets no se heredan al cambiar destino; responses Tika y config bundles con límites. Plan, verificación y pendientes: `docs/PLAN_SECURITY_REMEDIATION.md` §§10–11.
+- **Seguridad olas 1–2 / W4 tranche 2 (2026-10-07; sin despliegue productivo):** autorización de tools/chat, JWT y XSS; DSN PostgreSQL con read-only/statement timeout y dial SSRF-safe; credenciales ligadas al destino; límites Tika/configbundle/multipart y S3-key imports; allowlist y DNS pinning para MCP/S3; DuckDB fail-closed con path jail y validación en el backend. Tranche 2 implementada y revisada; residuos y límites de verificación en `docs/PLAN_SECURITY_REMEDIATION.md` §§10–12.
 - **MEM-0 (2026-10-07): el cliente MCP ya no filtra `X-Gratia-MCP-Key` a servidores
   externos.** Antes el api adjuntaba el secreto de plataforma (`GRATIA_MCP_PUBLISH_KEY`)
   a cualquier servidor MCP registrado y a los sandboxes remotos por URL; un servidor

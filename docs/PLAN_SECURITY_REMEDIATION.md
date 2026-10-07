@@ -377,16 +377,14 @@ La autorización del PO cubre la ola 1 de código/config local descrita en §10.
 - **W1 parcial:** falta una prueba de integración con roles analyst/readonly que llame las rutas y la tool registry a través de auth real; también revisar autorización por owner/recurso en lecturas/compactación de sesiones. No afirmar cobertura de ACL por recurso.
 - **W2 parcial:** los values prod aún contienen placeholders para JWT, Postgres, Bifrost, S3 y MCP; no hay `existingSecret` completo ni validación de Helm que impida renderizar esos defaults. La app rechazará el JWT débil al arrancar, pero el chart y los demás secretos siguen pendientes. No se desplegó Helm prod ni se rotaron credenciales externas.
 - **W3:** RBAC Kubernetes del API/worker, aislamiento de sandbox namespace, SecurityContext/PSA y NetworkPolicies.
-- **W4 pendiente:** inventario y guard SSRF de todos los clientes egress, políticas de DNS/redirect, read-only/statement timeout, DuckDB M9 y límites HTTP de import previo al buffer. DSN PostgreSQL, merge por destino, límite de Tika y caps de `configbundle.Unpack` se implementaron en la ola 2 parcial (§11).
+- **W4 en ejecución:** tranche 1 (DSN estructurado, merge por destino, límites Tika/configbundle y permisos) se revisó y publicó en `2e9c4364`; tranche 2 y sus pruebas se registran en §12.
 - **W5 residual:** adjuntos/documentos inline, CSP, CDN/SRI, no-store.
 - **W6–W8:** firma/replay y trusted proxies; sesiones M3/Argon2 M7/telemetría; upgrades de dependencias/CI y escaneo completo de historial Git.
-- QA independiente y commit/push de la ola aún pendientes en el momento de esta anotación.
+- Las dos primeras olas están committeadas en `main`; no se desplegó Helm/producción. Las credenciales/Ingress reales requieren despliegue coordinado y verificación, no se modifican automáticamente.
 
-La ola 2 continúa W4 con el inventario/guard egress y DuckDB; al terminar la revisión se publican los cambios acumulados en una ola verificable. Las credenciales/Ingress reales de producción requieren despliegue coordinado y verificación, no se modifican automáticamente.
+## 11. Ejecución — ola 2 W4 tranche 1, commit `2e9c4364` (2026-10-07)
 
-## 11. Ejecución — ola 2 parcial, W4 data plane (2026-10-07)
-
-### Cambios implementados localmente
+### Cambios verificados y publicados
 
 - `internal/datasources/probe.go`: el DSN PostgreSQL se construye como URI `postgres://` usando `url.UserPassword`, `url.PathEscape`, `net.JoinHostPort` y query encoding; campos `user`, `password`, `database` ya no pueden inyectar `host`, `port` o `sslmode`.
 - `internal/datasources/config_secrets.go`: `MergeSecrets` conserva credenciales solo si la identidad de destino coincide. Compara endpoint/host/database/repository/site/tenant/client anidados; incluye `endpoint_url` y bucket S3; al cambiar o no poder comprobar identidad, descarta secretos heredados. La regla también afecta import de config bundle.
@@ -394,7 +392,7 @@ La ola 2 continúa W4 con el inventario/guard egress y DuckDB; al terminar la re
 - `internal/configbundle/pack.go`: límites de 64 MiB comprimido, 128 MiB del stream tar expandido (incluye headers/PAX/GNU metadata), 256 entradas visibles y 32 MiB por archivo, conservando validación de paths.
 - `internal/tools/platform`: las comprobaciones legacy `requireAdmin` dentro de acciones revalidan el permiso HTTP-equivalente establecido por `PlatformTool.Run`; invocación directa mantiene fallback `ui.admin_access`.
 
-**Follow-up de revisión independiente:** se corrigieron el `endpoint_url` S3 ausente del identificador de destino y el bypass de límite por metadatos PAX/GNU. Las comprobaciones internas ya revalidan el permiso de la acción, pero el descubrimiento explícito de otro agente conserva `ui.admin_access` y no hereda `tools.read`. Hay tests de regresión para los tres casos; queda revisión independiente de estos follow-ups.
+**Revisiones independientes:** se corrigieron el `endpoint_url` S3 ausente del identificador de destino, el bypass PAX/GNU y el permiso cross-agent que heredaba `tools.read`. Las revisiones posteriores no encontraron bloqueos; el control cross-agent usa `requirePerm(..., ui.admin_access)` explícito. El test añadido cubre la selección del permiso, no el flujo completo con un usuario/DB real.
 
 ### Verificación
 
@@ -403,11 +401,38 @@ La ola 2 continúa W4 con el inventario/guard egress y DuckDB; al terminar la re
 - `go test ./internal/datasources ./internal/configbundle ./internal/extraction ./internal/tools/platform` pasó.
 - El full suite sin filtros volvió a fallar únicamente en `internal/autoscaling/TestReconcileWorkerDryRunWritesEvent` (`desired=4 want 2`); la DB compartida tenía 12 jobs `pending`, ruido conocido por estado global. Un rerun `go test -count=1 -skip '^TestReconcileWorkerDryRunWritesEvent$' ./...` pasó en todos los paquetes; el test omitido no fue cambiado.
 
-### Pendiente de W4
+### Pendiente identificado al cerrar tranche 1
 
-Inventariar y aplicar `internal/ssrf` a todos los clientes egress/redirecciones; incluir límites a cuerpos HTTP multipart antes de bufferizar; imponer transaction read-only y timeout en probe/extract-schema; endurecer DuckDB (external access, extensiones y path jail). No se han hecho probes a destinos externos ni se ha cambiado la configuración de conectores existentes.
+Inventario egress/SSRF, cuerpo multipart antes de bufferizar, read-only/timeout y DuckDB M9 quedaron para la tranche 2. Los cambios verificados se detallan a continuación; ningún endpoint de producción se probó ni se cambió.
 
-## 12. Decisiones posteriores
+## 12. Ejecución — ola 2 W4 tranche 2 (2026-10-07, sin rollout productivo)
+
+### Cambios implementados localmente
+
+- PostgreSQL probe: conexión `pgx` construida desde URL; `default_transaction_read_only=on`, `statement_timeout=5000ms`, context timeout de conexión 10s y `ssrf.SafeDialContext` que resuelve/pinea la IP pública al conectar.
+- Imports multipart y S3-key: body total multipart capado a 65 MiB antes de parsear; file parts van a disco (`maxMemory=0`), con reserva Go de hasta 10 MiB para non-file fields; artifact cap 64 MiB. El path S3 usa `GetLimited(max+1)` y devuelve 413 antes de parsear bundles oversize; el fallback de otros stores rechaza `len>64MiB`.
+- SSRF: `SafeHTTPClient` no usa proxy ambiental, revisa redirects y fija DNS; allowlist privada exacta `host:port` (puerto obligatorio) disponible solo para excepciones operativas. Inline S3 recibe dicho client safe. MCP invoke/probe usa fetch safe, bloquea URL userinfo y redirects, bloquea destinos privados no autorizados, limita respuesta MCP a 4 MiB y probe a 1 MiB. `GRATIA_MCP_ALLOWED_PRIVATE_HOSTS` se expone en Compose y Helm API como excepción vacía por defecto; runners del operator `:8080` se permiten por su forma exacta.
+- DuckDB (solo build tag `duckdb`): `DUCKDB_ENABLE_EXTERNAL_ACCESS` queda false salvo opt-in explícito; fuentes CSV/Parquet se permiten solo dentro de `DUCKDB_SOURCE_PATH` tras resolver symlinks y verificar archivo regular. El backend vuelve a validar SQL en `Query` (solo tabla `data`, sin subqueries ni funciones file/network), aplica expression-depth, memory/thread caps y `lock_configuration`. Helm mantiene el source desactivado por defecto y permite un PVC source opcional montado `readOnly`; `sourcePath` debe igualar el mount path.
+
+**Revisión independiente final:** PASS, sin bloqueos. Se cerraron los hallazgos de funciones DuckDB anidadas y entradas duplicadas Helm; se añadió mount PVC read-only opcional; el límite multipart se documenta con la reserva real de Go; y el import S3 por key usa `GetLimited` con tope de 64 MiB. Residuos no bloqueantes: el acceso externo de DuckDB permanece activo durante una instancia si el operador lo habilita; y stores no-S3 sin `GetLimited` usan fallback `Get` antes de validar el tamaño retornado.
+
+### Verificación
+
+- RED→GREEN: DSN PostgreSQL `pgx.ParseConfig` confirma opciones read-only/timeout y el dialer SSRF-safe; body multipart oversize se rechaza antes de parsear y sus temporales se limpian; S3-key import lee como máximo `limit+1` y rechaza artefactos >64 MiB antes de parsearlos.
+- RED→GREEN: allowlist SSRF bloquea IP privadas por defecto, solo acepta endpoints exactos autorizados; pruebas MCP cubren bloqueo, excepción, probe y redirects.
+- RED→GREEN: pruebas DuckDB con `CGO_ENABLED=1 go test -tags duckdb ./internal/dataagent -run '^TestDuckDBBackend_' -skip '^TestDuckDBBackend_E2E_ClusterSmoke$'` pasaron. El E2E cluster smoke no se ejecutó por el schema de PG local sin `llms.api_key`; no es una prueba de producción.
+- `DATABASE_URL=… go test -count=1 -skip '^TestReconcileWorkerDryRunWritesEvent$' ./...` pasó en todos los paquetes. El único omitido sigue leyendo estado global de jobs autoscaling.
+- `helm lint` pasó; se renderizaron 26 objetos con parser que rechaza claves duplicadas y se comprobó unicidad de `env`; el PVC opcional sale `readOnly` y mismatch `sourcePath`/mount hace fallar el render. Compose bare dev/prod `config --quiet` pasó.
+- API local `/health`: HTTP 200; sin despliegue/rollout.
+
+### Riesgos residuales W4
+
+- `DUCKDB_ENABLE_EXTERNAL_ACCESS=true` habilita el acceso externo durante la vida de esa instancia, necesario hoy para materializar CSV/Parquet; la whitelist/validator reduce el riesgo pero no equivale a apagarlo. Mantener false en producción hasta implementar bootstrap separado/preload que permita servir consultas con external access desactivado.
+- Revisar la matriz completa de egress del proceso frente a la topología del despliegue (destinos operator-configured como Bifrost/Tika/Prometheus/Langfuse/TextGraph usan DNS privado deliberadamente). MCP privados exigen excepción exacta; no habilitar rangos.
+- Stores no-S3 que no implementen `GetLimited` pasan por fallback `Get` y check de longitud posterior; su memoria transitoria depende del backend. El store S3 por defecto sí limita a `max+1` durante lectura.
+- No se validó el contrato completo de External Secrets/Helm ni se rotaron secretos productivos.
+
+## 13. Decisiones posteriores
 
 
 1. External Secret contract para Helm (`existingSecret` y claves requeridas) antes de habilitar un install prod usable; hasta entonces la protección es parcial.

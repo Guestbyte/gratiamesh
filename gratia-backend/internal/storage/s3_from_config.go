@@ -3,7 +3,9 @@ package storage
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
+	"time"
 
 	"gratia/internal/ssrf"
 
@@ -23,6 +25,12 @@ type InlineS3Config struct {
 	ForcePathStyle     *bool  `json:"force_path_style"`
 }
 
+// inlineS3HTTPClient pins public DNS results and blocks private targets for
+// user-configured S3-compatible endpoints.
+func inlineS3HTTPClient() *http.Client {
+	return ssrf.SafeHTTPClient(30 * time.Second)
+}
+
 // StoreFromInlineConfig builds an S3-compatible store from inline credentials (AWS, MinIO, etc.).
 func StoreFromInlineConfig(cfg InlineS3Config) (Store, error) {
 	region := strings.TrimSpace(cfg.AWSRegion)
@@ -38,7 +46,7 @@ func StoreFromInlineConfig(cfg InlineS3Config) (Store, error) {
 		if err := ssrf.AssertSafeHTTPURL(endpoint); err != nil {
 			return nil, fmt.Errorf("unsafe endpoint_url: %w", err)
 		}
-		return NewS3Store(Config{
+		return newS3Store(Config{
 			Enabled:        true,
 			Endpoint:       endpoint,
 			AccessKey:      strings.TrimSpace(cfg.AWSAccessKeyID),
@@ -46,7 +54,7 @@ func StoreFromInlineConfig(cfg InlineS3Config) (Store, error) {
 			Region:         region,
 			Bucket:         strings.TrimSpace(cfg.BucketName),
 			ForcePathStyle: forcePath,
-		})
+		}, inlineS3HTTPClient())
 	}
 	awsCfg, err := awsconfig.LoadDefaultConfig(context.Background(),
 		awsconfig.WithRegion(region),
