@@ -59,6 +59,28 @@ func TestPlatformToolBuildsEvalList(t *testing.T) {
 	}
 }
 
+func TestPlatformToolDeniesUnauthenticatedInvocation(t *testing.T) {
+	tool, err := PlatformTool(context.Background(), nil, db.GratiaTool{
+		ID:       uuid.New(),
+		Name:     "gm_get_mcp_server",
+		ToolType: "platform",
+		Config:   []byte(`{"action":"mcp.get"}`),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := tool.Run(context.Background(), json.RawMessage(`{"name":"external"}`))
+	if err == nil {
+		t.Fatalf("unauthenticated tool call succeeded: %s", out)
+	}
+}
+
+func TestMCPSummaryDoesNotExposeConfig(t *testing.T) {
+	summary := mcpSummary(db.GratiaMCPServer{Config: []byte(`{"headers":{"Authorization":"sensitive"}}`)})
+	if _, ok := summary["config"]; ok {
+		t.Fatal("MCP config must not be returned to an LLM/tool invocation")
+	}
+}
 
 func TestClampLimit(t *testing.T) {
 	if clampLimit(0) != defaultListLimit {

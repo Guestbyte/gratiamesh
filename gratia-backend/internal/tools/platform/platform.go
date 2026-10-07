@@ -22,6 +22,19 @@ const (
 	maxListLimit     = 50
 )
 
+type platformActionPermissionKey struct{}
+
+func withPlatformActionPermission(ctx context.Context, permission string) context.Context {
+	return context.WithValue(ctx, platformActionPermissionKey{}, permission)
+}
+
+func permissionForNestedAdminCheck(ctx context.Context) string {
+	if permission, ok := ctx.Value(platformActionPermissionKey{}).(string); ok && permission != "" {
+		return permission
+	}
+	return rbac.PermUIAdminAccess
+}
+
 // Config is stored in gratia.tools.config for tool_type=platform.
 type Config struct {
 	Action      string                 `json:"action"`
@@ -53,10 +66,38 @@ func KnownActions() []string {
 }
 
 // actionRequiredPerm maps platform actions to the HTTP-equivalent permission.
-// Empty / missing → require ui.admin_access (legacy requireAdmin).
+// Empty means the action has no policy and must be denied.
 func actionRequiredPerm(action string) string {
 	switch {
+	case action == "platform.actions":
+		return "platform_assistant.use"
+	case action == "system.health":
+		return "metrics.view"
+	case action == "sessions.compact" || strings.HasPrefix(action, "quotas."):
+		// No dedicated chat-session/quota management permission exists yet.
+		// Use an existing write-level permission rather than shell access.
+		return "users.manage"
+	case strings.HasPrefix(action, "storage."):
+		return "knowledge.read"
+	case action == "sandboxes.commands" || action == "sandboxes.commands.get" || action == "sandboxes.runtime_stats":
+		return "sandboxes.read"
+	case action == "sandboxes.commands.test":
+		return "sandboxes.invoke"
+	case action == "sandboxes.logs":
+		return "sandboxes.logs"
+	case action == "sandboxes.stop" || action == "sandboxes.restart":
+		return "sandboxes.runtime"
+	case action == "sandboxes.publish":
+		return "sandboxes.publish"
+	case strings.HasPrefix(action, "sandboxes.commands."):
+		return "sandboxes.commands"
 	case strings.HasPrefix(action, "agents."):
+		switch action {
+		case "agents.create":
+			return "agents.create"
+		case "agents.delete":
+			return "agents.delete"
+		}
 		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") {
 			return "agents.read"
 		}
@@ -71,25 +112,30 @@ func actionRequiredPerm(action string) string {
 		if action == "knowledge.sync" {
 			return "knowledge.sync"
 		}
+		if action == "knowledge.create" {
+			return "knowledge.create"
+		}
+		if action == "knowledge.delete" {
+			return "knowledge.delete"
+		}
 		return "knowledge.update"
+	case strings.HasPrefix(action, "llms.providers."):
+		return "providers.manage"
 	case strings.HasPrefix(action, "llms."):
+		switch action {
+		case "llms.create":
+			return "llms.create"
+		case "llms.delete":
+			return "llms.delete"
+		}
 		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") || action == "llms.catalog" || action == "llms.analyze" || action == "llms.recommendations" || action == "llms.sync_status" {
 			return "llms.read"
 		}
 		return "llms.update"
-	case strings.HasPrefix(action, "tools.") || strings.HasPrefix(action, "tool_groups.") || strings.HasPrefix(action, "tags."):
-		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") {
-			return "tools.read"
-		}
-		return "tools.update"
-	case strings.HasPrefix(action, "sandboxes."):
-		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") || action == "sandboxes.logs" || action == "sandboxes.commands" {
-			return "sandboxes.read"
-		}
-		if strings.Contains(action, "deploy") || strings.Contains(action, "publish") || strings.Contains(action, "stop") || strings.Contains(action, "restart") {
-			return "sandboxes.deploy"
-		}
-		return "sandboxes.update"
+	case action == "datasources.create":
+		return "datasources.create"
+	case action == "datasources.delete":
+		return "datasources.delete"
 	case strings.HasPrefix(action, "datasources."):
 		if action == "datasources.list" || action == "datasources.get" {
 			return "datasources.read"
@@ -98,6 +144,44 @@ func actionRequiredPerm(action string) string {
 			return "datasources.probe"
 		}
 		return "datasources.update"
+	case action == "tools.create" || action == "tool_groups.create":
+		return "tools.create"
+	case action == "tools.delete" || action == "tool_groups.delete":
+		return "tools.delete"
+	case action == "tools.discover":
+		return "tools.read"
+	case action == "tools.http.get" || action == "tools.http.update":
+		return "tools.http_expose"
+	case strings.HasPrefix(action, "tools.") || strings.HasPrefix(action, "tool_groups.") || strings.HasPrefix(action, "tags."):
+		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") {
+			return "tools.read"
+		}
+		return "tools.update"
+	case action == "mcp.create":
+		return "tools.create"
+	case action == "mcp.delete":
+		return "tools.delete"
+	case strings.HasPrefix(action, "mcp."):
+		if action == "mcp.list" || action == "mcp.get" {
+			return "tools.read"
+		}
+		return "tools.update"
+	case strings.HasPrefix(action, "sandboxes."):
+		switch action {
+		case "sandboxes.create":
+			return "sandboxes.create"
+		case "sandboxes.delete":
+			return "sandboxes.delete"
+		case "sandboxes.runtime_stats":
+			return "sandboxes.runtime"
+		}
+		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") || action == "sandboxes.logs" {
+			return "sandboxes.read"
+		}
+		if strings.Contains(action, "deploy") || strings.Contains(action, "publish") || strings.Contains(action, "stop") || strings.Contains(action, "restart") {
+			return "sandboxes.deploy"
+		}
+		return "sandboxes.update"
 	case strings.HasPrefix(action, "users."):
 		if action == "users.list" || action == "users.get" {
 			return "users.read"
@@ -129,21 +213,21 @@ func actionRequiredPerm(action string) string {
 			return "settings.read"
 		}
 		return "settings.manage"
-	case strings.HasPrefix(action, "mcp."):
-		if action == "mcp.list" || action == "mcp.get" {
-			return "tools.read"
-		}
-		return "tools.update"
-	case action == "audit.search" || strings.HasPrefix(action, "tool_invocations.") || strings.HasPrefix(action, "usage.") || strings.HasPrefix(action, "dashboard.") || strings.HasPrefix(action, "metrics."):
-		if action == "audit.search" {
-			return rbac.PermAuditRead
-		}
+	case action == "audit.search" || strings.HasPrefix(action, "tool_invocations."):
+		return rbac.PermAuditRead
+	case strings.HasPrefix(action, "usage.") || strings.HasPrefix(action, "dashboard.") || strings.HasPrefix(action, "metrics."):
 		return "metrics.view"
-	case action == "system.health" || action == "platform.actions" || action == "sessions.compact" || strings.HasPrefix(action, "storage.") || strings.HasPrefix(action, "quotas."):
-		return rbac.PermUIAdminAccess
 	default:
-		return rbac.PermUIAdminAccess
+		return ""
 	}
+}
+
+func authorizePlatformAction(ctx context.Context, queries *db.Queries, action string) error {
+	permission := actionRequiredPerm(action)
+	if permission == "" {
+		return fmt.Errorf("platform action %q has no permission policy", action)
+	}
+	return requirePerm(ctx, queries, permission)
 }
 
 // KnownActionsForUser returns actions the caller may invoke given effective permissions.
@@ -168,6 +252,9 @@ func KnownActionsForUser(ctx context.Context, queries *db.Queries) ([]string, er
 	out := make([]string, 0, len(registry))
 	for action := range registry {
 		need := actionRequiredPerm(action)
+		if need == "" {
+			continue
+		}
 		if _, ok := set[need]; ok {
 			out = append(out, action)
 		}
@@ -206,6 +293,10 @@ func PlatformTool(_ context.Context, queries *db.Queries, row db.GratiaTool) (ag
 		Description: description,
 		Parameters:  schema,
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
+			if err := authorizePlatformAction(ctx, queries, action); err != nil {
+				return "", err
+			}
+			ctx = withPlatformActionPermission(ctx, actionRequiredPerm(action))
 			ctx = agents.WithToolExecMeta(ctx, agents.ToolExecMeta{
 				Backend:  "platform",
 				ToolType: toolType,

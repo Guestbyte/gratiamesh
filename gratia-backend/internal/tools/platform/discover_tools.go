@@ -10,12 +10,17 @@ import (
 	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/db"
 	"gratia/internal/platformassist"
+	"gratia/internal/rbac"
 
 	"github.com/google/uuid"
 )
 
 func init() {
 	register("tools.discover", actionDiscoverTools)
+}
+
+func crossAgentDiscoverRequiredPermission(context.Context) string {
+	return rbac.PermUIAdminAccess
 }
 
 func actionDiscoverTools(ctx context.Context, q *db.Queries, args json.RawMessage) (string, error) {
@@ -38,7 +43,10 @@ func actionDiscoverTools(ctx context.Context, q *db.Queries, args json.RawMessag
 		return "", err
 	}
 	if crossAgent {
-		if err := requireAdmin(ctx, q); err != nil {
+		// Cross-agent discovery is intentionally stricter than the caller's
+		// tools.read action permission; do not inherit the action permission
+		// context used by nested requireAdmin checks.
+		if err := requirePerm(ctx, q, crossAgentDiscoverRequiredPermission(ctx)); err != nil {
 			return "", fmt.Errorf("cross-agent discover requires admin: %w", err)
 		}
 	}

@@ -24,7 +24,7 @@ services:
       GOMODCACHE: /go/pkg/mod
       GOCACHE: /root/.cache/go-build
       GOFLAGS: "-mod=mod"
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-prod-xxxxxxxxxx}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required; run make bare-env}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
       BIFROST_BASE_URL: http://bifrost:8080
       BIFROST_ENCRYPTION_KEY: changeme
@@ -77,7 +77,7 @@ services:
       GOMODCACHE: /go/pkg/mod
       GOCACHE: /root/.cache/go-build
       GOFLAGS: "-mod=mod"
-      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-prod-xxxxxxxxxx}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required; run make bare-env}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
       BIFROST_BASE_URL: http://bifrost:8080
       BIFROST_ENCRYPTION_KEY: changeme

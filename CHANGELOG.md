@@ -8,6 +8,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 ## [Unreleased]
 
 ### Security
+- **Olas seguridad 1–2 (2026-10-07; sin despliegue productivo):** gates `chat.execute` en ejecuciones, permisos por acción en platform tools fail-closed y summaries MCP sin config; JWT placeholder deny + Compose `JWT_SECRET` requerido y generado localmente por `bare-env`; retirados los Ingress prod de Bifrost/SeaweedFS/Tika; links Markdown del widget allowlist y Toast usa `textContent`; DSN PostgreSQL escapado y secrets no se heredan al cambiar destino; responses Tika y config bundles con límites. Plan, verificación y pendientes: `docs/PLAN_SECURITY_REMEDIATION.md` §§10–11.
 - **MEM-0 (2026-10-07): el cliente MCP ya no filtra `X-Gratia-MCP-Key` a servidores
   externos.** Antes el api adjuntaba el secreto de plataforma (`GRATIA_MCP_PUBLISH_KEY`)
   a cualquier servidor MCP registrado y a los sandboxes remotos por URL; un servidor
@@ -24,7 +25,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `event=platform_key_withheld` lo señala). Doc: `docs/SANDBOX_ADMIN.md`.
 
 ### Docs
-- **PLAN_SECURITY_REMEDIATION (2026-10-07):** documento de implementación detallado para la auditoría de seguridad: enforcement RBAC en chat/tools, fail-closed de secretos y despliegues, SSRF/datasources, XSS/archivos, webhooks, hardening Kubernetes, dependencias, pruebas, rollout y rollback. Es una propuesta técnica; no implementa ni prioriza cambios de código.
+- **PLAN_SECURITY_REMEDIATION (2026-10-07):** documento técnico de implementación y seguimiento de las olas de seguridad: RBAC, secretos, SSRF/datasources, XSS, webhooks, Kubernetes, dependencias, pruebas, rollout y rollback.
 - **PLAN_AI_MEMORY v2 (2026-10-07):** plan de memoria persistente de agentes con
   `akitaonrails/ai-memory` reescrito y validado con un spike real contra 2.6.0
   (protocolo MCP, ACL por proyecto, aislamiento A/B, grants de equipo, mensajería

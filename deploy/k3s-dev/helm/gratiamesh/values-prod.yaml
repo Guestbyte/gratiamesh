@@ -63,29 +63,9 @@ ingress:
       paths:
         - path: /
           pathType: Prefix
-    - host: bifrost.gratiamesh.prod.local
-      service: bifrost
-      port: 8080
-      paths:
-        - path: /
-          pathType: Prefix
-    - host: seaweedfs.gratiamesh.prod.local
-      service: seaweedfs
-      port: 8333
-      paths:
-        - path: /
-          pathType: Prefix
-    - host: tika.gratiamesh.prod.local
-      service: tika
-      port: 9998
-      paths:
-        - path: /
-          pathType: Prefix
   tls:
     - hosts:
         - gratiamesh.prod.local
-        - "*.gratiamesh.prod.local"
-        - "*.gratiamesh.local"
       secretName: gratiamesh-local-tls
 
 # ----------------------------------------------------------------------------

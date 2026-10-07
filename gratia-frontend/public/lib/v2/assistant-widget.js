@@ -130,7 +130,11 @@ document.addEventListener('alpine:init', () => {
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/__([^_]+)__/g, '<strong>$1</strong>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label, href) => {
+          const safety = window.GratiaMarkdownSafety;
+          if (!safety || !safety.isSafeMarkdownHref(href)) return label;
+          return '<a href="' + href + '" target="_blank" rel="noopener noreferrer nofollow">' + label + '</a>';
+        });
     },
 
     get canSend() {
