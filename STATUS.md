@@ -1,6 +1,7 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-10-04**
+> Última actualización: **2026-10-07**
+- **MEM-0 seguridad MCP ✅ (2026-10-07):** el cliente MCP ya no envía `X-Gratia-MCP-Key` a servidores externos ni a sandboxes remotos por URL (solo runners del operator `http://*.<ns>.svc[.cluster.local]:8080`, `GRATIA_MCP_PLATFORM_KEY_HOSTS` o `auth_type=gratia_key`) · sin redirecciones · logs saneados · commit `c049315e` · QA independiente + smoke en stack bare · doc [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · contexto [`PLAN_AI_MEMORY.md`](docs/PLAN_AI_MEMORY.md) (MEM-1…7 solo propuestas)
 - **R3 Kill-switch + circuit breaker ✅ (2026-10-04):** gate de ejecución fail-closed (`app_settings` runtime-config, `POST /api/v1/agents/{id}/run` → 503 disabled) + circuit breaker de Bifrost (open/half-open/closed, probe único, métricas `gratiamesh_bifrost_breaker_*`, config live por PATCH admin) · migración `00096` · UI Settings → Runtime · QA end-to-end aprobado
 - **R3 follow-ups ✅ (2026-10-04):** códigos diferenciados disabled/unavailable (503 con mensajes distintos en todas las rutas de chat/responses) + fix nil chat model (`ErrNoChatModel`, sin panic) + auditoría de cambios de runtime/breaker + binarios regenerados
 > Migraciones Goose: **00092** · Stack: Go 1.26 + Bifrost + PostgreSQL **18.6** (`0.8.6-pg18`, `io_method=worker`, uuidv7 defaults) + Tika + SeaweedFS
