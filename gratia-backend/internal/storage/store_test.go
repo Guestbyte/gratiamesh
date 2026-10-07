@@ -53,6 +53,17 @@ func (m *memStore) Get(_ context.Context, key string) ([]byte, string, error) {
 	return b, m.mimes[key], nil
 }
 
+func (m *memStore) GetLimited(ctx context.Context, key string, maxBytes int64) ([]byte, string, error) {
+	b, ct, err := m.Get(ctx, key)
+	if err != nil {
+		return nil, "", err
+	}
+	if maxBytes < 0 || int64(len(b)) > maxBytes {
+		return nil, "", ErrObjectTooLarge
+	}
+	return b, ct, nil
+}
+
 func (m *memStore) Delete(_ context.Context, key string) error {
 	delete(m.objects, key)
 	delete(m.mimes, key)

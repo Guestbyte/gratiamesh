@@ -535,7 +535,7 @@ func (a *DataAgent) Boot(ctx context.Context) error {
 }
 ```
 
-> **Estado de seguridad del backend experimental (2026-10-07):** `internal/dataagent/backend_duckdb.go` (build tag `duckdb`) cierra `DUCKDB_ENABLE_EXTERNAL_ACCESS` por defecto. Para cargar CSV/Parquet, el operador debe habilitarlo explícitamente y montar un árbol read-only en `DUCKDB_SOURCE_PATH`; el chart admite un PVC opcional con `workerConfig.duckdb.sourceVolume.enabled` y exige que `sourcePath` coincida con `mountPath`. Cada archivo se canonicaliza y debe permanecer dentro de ese root. El backend vuelve a validar SQL (solo tabla `data`, sin subqueries ni funciones de fichero/red) antes de DuckDB. Si se habilita la lectura externa para materializar el source, el flag queda activo durante esa instancia: es un riesgo residual; no desplegar el tag/opt-in sin revisar aislamiento de proceso.
+> **Estado de seguridad del backend experimental (2026-10-07):** `internal/dataagent/backend_duckdb.go` (build tag `duckdb`) deja `DUCKDB_ENABLE_EXTERNAL_ACCESS` apagado por defecto. Para cargar CSV/Parquet, el operador debe habilitarlo explícitamente y montar un árbol read-only en `DUCKDB_SOURCE_PATH`; el chart admite un PVC opcional con `workerConfig.duckdb.sourceVolume.enabled` y exige que `sourcePath` coincida con `mountPath`. Cada archivo se canonicaliza y debe quedar dentro de ese root. El bootstrap abre una conexión temporal con external access para materializar el archivo, la cierra y reabre el DuckDB con external access desactivado antes de servir consultas; el backend además revalida SQL (solo tabla `data`, sin subqueries ni funciones de fichero/red). Riesgo residual: la conexión de bootstrap del worker tiene acceso externo mientras lee el archivo allowlisted; no usar fuentes no confiables.
 
 **6 flags / settings que se aplican al boot** (todos en el código de ejemplo arriba):
 
@@ -1289,6 +1289,8 @@ Un objeto que no encaja en los cinco **no se inserta** en `data_products`. El kn
 #### 4.3.1 Hardening de sesión PostgreSQL (probe + extract → DP)
 
 > **Origen (2026-08-09):** SchemaScribe / "AI Agents Can't Read Your Database". El discovery de DP desde un datasource **nunca** debe escribir ni dejar transacciones abiertas en la DB del cliente.
+>
+> **Estado actual (2026-10-07):** solo existe el probe PostgreSQL; `SchemaExtractJob` / `extract-schema` no está implementado en este árbol. Este contrato es requisito de aceptación si se agrega ese extractor, no una afirmación de cobertura actual.
 
 Cuando `source_type` implica lectura de un **datasource PostgreSQL** externo (`sql_query` sobre datasource, o futuro `datasource_schema`), **tanto** `POST /datasources/{id}/probe` **como** `SchemaExtractJob` / `extract-schema` deben aplicar:
 

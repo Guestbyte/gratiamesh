@@ -26,8 +26,9 @@ import (
 // is created on NewDuckDBBackend and closed on Close; queries are
 // read-only thanks to the validator in agent.go.
 type DuckDBBackend struct {
-	conn *sql.DB
-	path string // empty for :memory:
+	conn    *sql.DB
+	path    string // persistent path or empty for :memory:
+	tempDir string // owned only when two-phase file bootstrap starts from :memory:
 }
 
 // newDuckDBBackend opens a DuckDB instance and loads the source. The
@@ -51,53 +52,93 @@ func newDuckDBBackend(row db.GratiaDataAgent) (Backend, error) {
 			dbPath = filepath.Join(dataRoot, "agent-"+row.ID.String()+".duckdb")
 		}
 	}
-	dsn := dbPath
 	if dbPath != ":memory:" && !strings.HasPrefix(dbPath, "file:") {
 		if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
 			return nil, fmt.Errorf("duckdb: mkdir: %w", err)
 		}
-		dsn = dbPath
 	}
 
-	// enable_external_access is immutable after open. It is disabled unless
-	// an operator explicitly enables file-backed sources; those paths are
-	// separately confined to DUCKDB_SOURCE_PATH before reading.
-	allowExternal := duckDBExternalAccessEnabled()
-	dsn = buildDuckDBDSN(dbPath, allowExternal)
+	sourceType := strings.ToLower(row.SourceType)
+	bootstrapExternal := duckDBExternalAccessEnabled() && (sourceType == "csv" || sourceType == "parquet")
+	tempDir := ""
+	if bootstrapExternal && dbPath == ":memory:" {
+		// A second, external-access-disabled connection must reopen the
+		// materialised table. A transient file preserves the historical
+		// in-memory default while allowing this two-phase bootstrap.
+		var err error
+		tempDir, err = os.MkdirTemp("", "gratia-duckdb-bootstrap-")
+		if err != nil {
+			return nil, fmt.Errorf("duckdb: create temporary bootstrap path: %w", err)
+		}
+		dbPath = filepath.Join(tempDir, "agent.duckdb")
+	}
+	cleanupTemp := func() {
+		if tempDir != "" {
+			_ = os.RemoveAll(tempDir)
+		}
+	}
+	open := func(externalAccess bool) (*sql.DB, error) {
+		conn, err := sql.Open("duckdb", buildDuckDBDSN(dbPath, externalAccess))
+		if err != nil {
+			return nil, err
+		}
+		conn.SetMaxOpenConns(1)
+		conn.SetMaxIdleConns(1)
+		conn.SetConnMaxLifetime(0)
+		return conn, nil
+	}
 
-	conn, err := sql.Open("duckdb", dsn)
+	if bootstrapExternal {
+		bootstrapConn, err := open(true)
+		if err != nil {
+			cleanupTemp()
+			return nil, fmt.Errorf("duckdb: open bootstrap: %w", err)
+		}
+		bootstrap := &DuckDBBackend{conn: bootstrapConn, path: dbPath}
+		if err := bootstrap.applyHardening(); err != nil {
+			_ = bootstrapConn.Close()
+			cleanupTemp()
+			return nil, err
+		}
+		if err := bootstrap.materialise(row); err != nil {
+			_ = bootstrapConn.Close()
+			cleanupTemp()
+			return nil, err
+		}
+		if err := bootstrapConn.Close(); err != nil {
+			cleanupTemp()
+			return nil, fmt.Errorf("duckdb: close bootstrap: %w", err)
+		}
+	}
+
+	// File access is needed only for the bootstrap connection. The live
+	// query connection always opens with external access disabled.
+	conn, err := open(false)
 	if err != nil {
-		return nil, fmt.Errorf("duckdb: open: %w", err)
+		cleanupTemp()
+		return nil, fmt.Errorf("duckdb: open query connection: %w", err)
 	}
-	// DuckDB is single-writer; serialise queries to keep the
-	// connection pool simple. With MaxOpenConns=1 we trade a little
-	// concurrency for a much smaller surface area.
-	conn.SetMaxOpenConns(1)
-	conn.SetMaxIdleConns(1)
-	conn.SetConnMaxLifetime(0)
-
-	b := &DuckDBBackend{conn: conn, path: dbPath}
-
-	// 4 of 5 hardening flags from DATA_AGENT_PLAN §F0.3. The fifth
-	// (enable_external_access) is set via DSN above.
+	b := &DuckDBBackend{conn: conn, path: dbPath, tempDir: tempDir}
 	if err := b.applyHardening(); err != nil {
 		_ = conn.Close()
+		cleanupTemp()
 		return nil, err
 	}
-
-	// Materialise the source as a single 'data' table so the validator
-	// and the rest of the agent can use a stable name.
-	if err := b.materialise(row); err != nil {
-		_ = conn.Close()
-		return nil, err
+	if !bootstrapExternal {
+		// Non-file sources do not need a privileged bootstrap; file-backed
+		// sources with external access off fail closed here.
+		if err := b.materialise(row); err != nil {
+			_ = conn.Close()
+			cleanupTemp()
+			return nil, err
+		}
 	}
-
 	return b, nil
 }
 
-// applyHardening sets 4 of the 5 DuckDB pragmas defined in
-// DATA_AGENT_PLAN §F0.3. enable_external_access is set in the DSN by
-// newDuckDBBackend because DuckDB rejects post-open changes to it.
+// applyHardening applies per-connection limits. enable_external_access is
+// selected in the DSN: only the short-lived bootstrap connection may enable
+// it, while the long-lived query connection always disables it.
 func (b *DuckDBBackend) applyHardening() error {
 	pragmas := []string{
 		// No new persistent databases from this connection.
@@ -200,11 +241,17 @@ func (b *DuckDBBackend) materialise(row db.GratiaDataAgent) error {
 
 func (b *DuckDBBackend) Name() string { return "duckdb" }
 func (b *DuckDBBackend) Close() error {
-	if b.conn == nil {
-		return nil
+	var err error
+	if b.conn != nil {
+		err = b.conn.Close()
+		b.conn = nil
 	}
-	err := b.conn.Close()
-	b.conn = nil
+	if b.tempDir != "" {
+		if cleanupErr := os.RemoveAll(b.tempDir); err == nil {
+			err = cleanupErr
+		}
+		b.tempDir = ""
+	}
 	return err
 }
 
@@ -221,20 +268,22 @@ func (b *DuckDBBackend) Query(ctx context.Context, q string) (Rows, error) {
 	}
 
 	// Defensive 30s ceiling in case the caller's query time config is not
-	// propagated; the data-agent validator also bounds rows.
+	// propagated; the data-agent validator also bounds rows. Keep the context
+	// alive with the returned rows and cancel it only when the cursor closes.
 	c, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
 
 	rows, err := b.conn.QueryContext(c, validated)
 	if err != nil {
+		cancel()
 		return nil, fmt.Errorf("duckdb: query: %w", err)
 	}
 	cols, err := rows.Columns()
 	if err != nil {
 		_ = rows.Close()
+		cancel()
 		return nil, fmt.Errorf("duckdb: columns: %w", err)
 	}
-	return &duckDBRows{rows: rows, cols: cols}, nil
+	return &duckDBRows{rows: rows, cols: cols, cancel: cancel}, nil
 }
 
 type duckDBRows struct {
@@ -242,6 +291,7 @@ type duckDBRows struct {
 	cols    []string
 	cur     map[string]any
 	scanErr error
+	cancel  context.CancelFunc
 }
 
 func (r *duckDBRows) Columns() []string { return r.cols }
@@ -251,7 +301,14 @@ func (r *duckDBRows) Err() error {
 	}
 	return r.rows.Err()
 }
-func (r *duckDBRows) Close() error { return r.rows.Close() }
+func (r *duckDBRows) Close() error {
+	err := r.rows.Close()
+	if r.cancel != nil {
+		r.cancel()
+		r.cancel = nil
+	}
+	return err
+}
 
 func (r *duckDBRows) Next() bool {
 	if !r.rows.Next() {
