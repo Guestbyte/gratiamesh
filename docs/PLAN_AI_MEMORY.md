@@ -237,7 +237,7 @@ Nuevo `templates/ai-memory.yaml` siguiendo el patrón de `tika.yaml` / `observab
 | Cambio | Fichero | Detalle |
 |---|---|---|
 | `Accept: application/json, text/event-stream` | `internal/tools/mcp.go` → nuevo `mcp_transport.go` | obligatorio por la spec Streamable HTTP (406 si falta) |
-| Auth por servidor | mig `00097_mcp_server_auth.sql` | `mcp_servers.auth_type TEXT NOT NULL DEFAULT 'gratia_key' CHECK (auth_type IN ('none','gratia_key','bearer'))`, `auth_secret_enc BYTEA` (AES-GCM con el helper de `internal/webhooks/secret.go`, extraído a `internal/secrets`) |
+| Auth por servidor | mig `00097_mcp_server_auth.sql` | `mcp_servers.auth_type TEXT NULL CHECK (auth_type IN ('none','gratia_key','bearer'))` (**NULL por defecto** = regla de host de MEM-0; un default `'gratia_key'` reabriría la fuga para filas de terceros existentes), `auth_secret_enc BYTEA` (AES-GCM con el helper de `internal/webhooks/secret.go`, extraído a `internal/secrets`) |
 | **No filtrar `X-Gratia-MCP-Key`** | `mcp_transport.go` | enviarlo solo si `auth_type='gratia_key'` (sandboxes de plataforma); hoy se envía a cualquier URL registrada → **fix de seguridad independiente** |
 | Respuestas SSE | `mcp_transport.go` | si `Content-Type: text/event-stream`, parsear los eventos `data:` y quedarse con la respuesta JSON-RPC del `id` pedido (servidores stateful u otros) |
 | `Mcp-Session-Id` | idem | capturar en `initialize`, reenviar; reinicializar ante 404 de sesión |

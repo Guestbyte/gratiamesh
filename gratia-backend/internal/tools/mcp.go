@@ -24,6 +24,7 @@ import (
 )
 
 // HeaderMCPKey is the shared API↔MCP auth header (snapshot fetch + invoke).
+// It is only attached for platform-operated runners; see mcp_auth.go.
 const HeaderMCPKey = "X-Gratia-MCP-Key"
 
 const (
@@ -69,7 +70,7 @@ type mcpHTTPDoer interface {
 
 var (
 	mcpInitCache  sync.Map
-	mcpHTTPClient mcpHTTPDoer = http.DefaultClient
+	mcpHTTPClient mcpHTTPDoer = newMCPHTTPClient()
 )
 
 func MCPTool(ctx context.Context, queries *db.Queries, row db.GratiaTool) (agents.Tool, error) {
@@ -133,6 +134,8 @@ func parseMCPToolConfig(raw []byte) (MCPToolConfig, error) {
 }
 
 // InvokeMCPToolAtURL calls tools/call on an MCP server URL (admin test / direct invoke).
+// The platform key is attached only when serverURL is a platform runner
+// (shouldSendPlatformKey with no server config).
 func InvokeMCPToolAtURL(ctx context.Context, serverURL, toolName string, args json.RawMessage, timeoutMS int) (string, error) {
 	if timeoutMS <= 0 {
 		timeoutMS = defaultMCPToolTimeoutMS
@@ -140,7 +143,11 @@ func InvokeMCPToolAtURL(ctx context.Context, serverURL, toolName string, args js
 	callCtx, cancel := context.WithTimeout(ctx, time.Duration(timeoutMS+mcpClientTimeoutGraceMS)*time.Millisecond)
 	defer cancel()
 
-	if err := initializeMCP(callCtx, serverURL, serverURL); err != nil {
+	sendKey := shouldSendPlatformKey(serverURL, nil)
+	if !sendKey {
+		logPlatformKeyWithheld(mcpLogTarget(serverURL), serverURL, nil)
+	}
+	if err := initializeMCP(callCtx, mcpLogTarget(serverURL), serverURL, sendKey); err != nil {
 		return "", err
 	}
 
@@ -163,7 +170,7 @@ func InvokeMCPToolAtURL(ctx context.Context, serverURL, toolName string, args js
 			"name":      toolName,
 			"arguments": decodedArgs,
 		},
-	}, &mcpResult); err != nil {
+	}, &mcpResult, sendKey); err != nil {
 		return "", err
 	}
 	if mcpResult.IsError {
@@ -205,7 +212,11 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	if err := initializeMCP(callCtx, server.Name, server.URL); err != nil {
+	sendKey := shouldSendPlatformKey(server.URL, server.Config)
+	if !sendKey {
+		logPlatformKeyWithheld(server.Name, server.URL, server.Config)
+	}
+	if err := initializeMCP(callCtx, server.Name, server.URL, sendKey); err != nil {
 		return "", err
 	}
 
@@ -230,7 +241,7 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 			"name":      cfg.MCPToolName,
 			"arguments": decodedArgs,
 		},
-	}, &mcpResult); err != nil {
+	}, &mcpResult, sendKey); err != nil {
 		return "", err
 	}
 
@@ -385,8 +396,13 @@ func truncateLogJSON(raw []byte, max int) string {
 	return s[:max] + "…"
 }
 
-func initializeMCP(ctx context.Context, serverName, serverURL string) error {
+func initializeMCP(ctx context.Context, serverName, serverURL string, sendPlatformKey bool) error {
+	// The auth mode is part of the key: flipping auth_type must not reuse an
+	// initialize handshake performed under the previous credentials.
 	cacheKey := serverName + "|" + serverURL
+	if sendPlatformKey {
+		cacheKey += "|platform-key"
+	}
 	if _, ok := mcpInitCache.Load(cacheKey); ok {
 		return nil
 	}
@@ -402,7 +418,7 @@ func initializeMCP(ctx context.Context, serverName, serverURL string) error {
 				"version": "dev",
 			},
 		},
-	}, nil); err != nil {
+	}, nil, sendPlatformKey); err != nil {
 		return fmt.Errorf("initialize mcp server %q: %w", serverName, err)
 	}
 	mcpInitCache.Store(cacheKey, struct{}{})
@@ -427,7 +443,10 @@ func resolveMCPInvokeKey() (string, error) {
 	}
 }
 
-func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCRequest, out interface{}) error {
+// doMCPRequest POSTs one JSON-RPC message. sendPlatformKey must come from
+// shouldSendPlatformKey; when false the platform secret is neither resolved nor
+// sent, so external servers also work on installs without GRATIA_MCP_PUBLISH_KEY.
+func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCRequest, out interface{}, sendPlatformKey bool) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("marshal mcp request: %w", err)
@@ -437,11 +456,13 @@ func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCReque
 		return fmt.Errorf("build mcp request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
-	key, keyErr := resolveMCPInvokeKey()
-	if keyErr != nil {
-		return fmt.Errorf("mcp invoke auth: %w", keyErr)
+	if sendPlatformKey {
+		key, keyErr := resolveMCPInvokeKey()
+		if keyErr != nil {
+			return fmt.Errorf("mcp invoke auth: %w", keyErr)
+		}
+		req.Header.Set(HeaderMCPKey, key)
 	}
-	req.Header.Set(HeaderMCPKey, key)
 
 	resp, err := mcpHTTPClient.Do(req)
 	if err != nil {
@@ -450,6 +471,9 @@ func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCReque
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+			return fmt.Errorf("mcp http status %d (redirects are not followed; register the final MCP URL)", resp.StatusCode)
+		}
 		return fmt.Errorf("mcp http status %d", resp.StatusCode)
 	}
 

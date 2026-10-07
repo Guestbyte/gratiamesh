@@ -119,7 +119,10 @@ Example:
 Sin operator K8s, un sandbox MCP se registra **por URL**: el operador levanta su
 runner MCP (proceso propio, sidecar docker, otra VM…) y pega su URL MCP
 (`http://host:port/mcp`) en el sandbox. El backend habla MCP igual que con los
-pods K8s (`internal_base_url` + header `X-Gratia-MCP-Key` en llamadas MCP).
+pods K8s (`internal_base_url`), pero **no** adjunta `X-Gratia-MCP-Key` a hosts
+arbitrarios (ver [Clave de plataforma en llamadas MCP](#clave-de-plataforma-en-llamadas-mcp-x-gratia-mcp-key)).
+Si el runner remoto es el runner de GratiaMesh (valida la clave), añade su host a
+`GRATIA_MCP_PLATFORM_KEY_HOSTS`.
 
 - **Formulario:** en `/v2/build/sandboxes`, campo **Remote MCP URL (bare metal)**
   en New/Edit + botón **Probe** que hace un handshake MCP `initialize` (timeout 5 s)
@@ -146,6 +149,38 @@ pods K8s (`internal_base_url` + header `X-Gratia-MCP-Key` en llamadas MCP).
 - **Lista:** badge *Reachable* / *Unreachable* por sandbox (estado del último probe) + acción **Probe URL** en el menú.
 - **Sin K8s:** el operator degrada a noop (`GRATIA_SANDBOX_OPERATOR` vacío) — Deploy/Stop/Logs responden `501` sin crashear ni spamear logs; el path por URL funciona igual.
 - El probe es **on-demand** (no heartbeat continuo). Probe periódico ligero = P1 ([`PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md) §9).
+
+## Clave de plataforma en llamadas MCP (`X-Gratia-MCP-Key`)
+
+`X-Gratia-MCP-Key` lleva el secreto de plataforma (`GRATIA_MCP_PUBLISH_KEY`) que
+validan los runners de sandbox y el endpoint de snapshot. Desde **MEM-0
+(2026-10-07)** el cliente MCP del api **solo** la envía a runners que opera la
+propia plataforma; nunca a servidores MCP de terceros ni a URLs arbitrarias.
+
+| Orden | Regla | Resultado |
+|---|---|---|
+| 1 | `mcp_servers.config.auth_type = "gratia_key"` | se envía |
+| 1 | `auth_type` = `"none"`, `"bearer"` o cualquier otro valor | **no** se envía (fail-closed) |
+| 2 | runner del operator: `http://<name>.<GRATIA_K8S_NAMESPACE>.svc[.cluster.local]:8080/…` (forma exacta de `operator.InternalMCPURL`; `ns` por defecto `gratiamesh`). Otros servicios del namespace en otros puertos/esquemas (p. ej. ai-memory en `:49374`) **no** cuentan | se envía |
+| 2 | host listado en `GRATIA_MCP_PLATFORM_KEY_HOSTS` (lista separada por comas: `host`, `host:port`, `[ipv6]` o sufijo `.dominio`) | se envía |
+| 3 | cualquier otro host | **no** se envía |
+
+- Aplica a tools MCP de agentes (por `mcp_servers.config`) y a las invocaciones
+  directas por URL (test de comandos de sandbox, asistente de plataforma), que
+  usan solo la regla de host.
+- Si un runner propio deja de responder con `401` tras el cambio, el log del api
+  muestra una vez `event=platform_key_withheld mcp_server=… target=scheme://host`:
+  añade `"auth_type": "gratia_key"` en la config del servidor MCP o su host a
+  `GRATIA_MCP_PLATFORM_KEY_HOSTS`.
+- Los servidores externos ya no necesitan que `GRATIA_MCP_PUBLISH_KEY` exista
+  (la clave ni se resuelve si no se envía).
+- **Sin redirecciones:** el cliente MCP no sigue `3xx` (Go reenvía cabeceras
+  propias como `X-Gratia-MCP-Key` al destino de una redirección, incluso a otro
+  host). Una respuesta `3xx` es un error `mcp http status 30x (redirects are not
+  followed; register the final MCP URL)`: registra la URL final del servidor.
+- Los logs solo muestran `scheme://host` (nunca usuario, path ni query de la URL).
+- Auth propia por servidor (`Authorization: Bearer`, cifrada) llega con MEM-1
+  ([`PLAN_AI_MEMORY.md`](PLAN_AI_MEMORY.md) §7.1).
 
 ## Command ↔ tool sync
 
