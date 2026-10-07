@@ -26,6 +26,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `event=platform_key_withheld` lo señala). Doc: `docs/SANDBOX_ADMIN.md`.
 
 ### Docs
+- **PLAN_SECURITY_REMEDIATION (2026-10-07):** reconciliado el estado de W4 con el follow-up publicado en `74c4d4f6` y sus residuales operativos.
 - **PLAN_SECURITY_REMEDIATION (2026-10-07):** documento técnico de implementación y seguimiento de las olas de seguridad: RBAC, secretos, SSRF/datasources, XSS, webhooks, Kubernetes, dependencias, pruebas, rollout y rollback.
 - **PLAN_AI_MEMORY v2 (2026-10-07):** plan de memoria persistente de agentes con
   `akitaonrails/ai-memory` reescrito y validado con un spike real contra 2.6.0
