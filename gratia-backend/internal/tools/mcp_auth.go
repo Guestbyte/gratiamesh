@@ -9,6 +9,9 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
+
+	"gratia/internal/ssrf"
 )
 
 // Platform-key policy (MEM-0, docs/PLAN_AI_MEMORY.md §7.1).
@@ -40,9 +43,10 @@ import (
 const (
 	mcpAuthTypeGratiaKey = "gratia_key"
 
-	envPlatformKeyHosts = "GRATIA_MCP_PLATFORM_KEY_HOSTS"
-	envK8sNamespace     = "GRATIA_K8S_NAMESPACE"
-	defaultK8sNamespace = "gratiamesh"
+	envPlatformKeyHosts       = "GRATIA_MCP_PLATFORM_KEY_HOSTS"
+	envAllowedPrivateMCPHosts = "GRATIA_MCP_ALLOWED_PRIVATE_HOSTS"
+	envK8sNamespace           = "GRATIA_K8S_NAMESPACE"
+	defaultK8sNamespace       = "gratiamesh"
 
 	// operatorRunnerPort is the port in operator.InternalMCPURL.
 	operatorRunnerPort = "8080"
@@ -51,15 +55,68 @@ const (
 	maxWithheldLogEntries = 1024
 )
 
-// newMCPHTTPClient returns the client used for outbound MCP calls: it returns
-// 3xx responses as-is (doMCPRequest turns them into errors) instead of
-// following them. Timeouts come from the request context (callers always set one).
+// newMCPHTTPClient returns a policy transport that blocks private targets
+// unless they are operator-allowlisted, pins DNS results, and does not follow
+// redirects. Callers bound requests with their own context deadlines.
 func newMCPHTTPClient() *http.Client {
 	return &http.Client{
+		Transport: &mcpPolicyRoundTripper{transports: make(map[string]http.RoundTripper)},
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}
+}
+
+func newMCPHTTPClientForURL(raw string, timeout time.Duration) *http.Client {
+	client := ssrf.SafeHTTPClientWithAllowedPrivateHosts(timeout, mcpAllowedPrivateEndpoints(raw))
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	return client
+}
+
+func mcpAllowedPrivateEndpoints(raw string) []string {
+	seen := make(map[string]struct{})
+	var endpoints []string
+	add := func(endpoint string) {
+		endpoint = strings.TrimSpace(endpoint)
+		if endpoint == "" {
+			return
+		}
+		if _, ok := seen[endpoint]; ok {
+			return
+		}
+		seen[endpoint] = struct{}{}
+		endpoints = append(endpoints, endpoint)
+	}
+	for _, endpoint := range strings.Split(os.Getenv(envAllowedPrivateMCPHosts), ",") {
+		host, port, err := net.SplitHostPort(strings.TrimSpace(endpoint))
+		if err == nil && port != "" {
+			add(net.JoinHostPort(host, port))
+		}
+	}
+	if u, err := url.Parse(strings.TrimSpace(raw)); err == nil && u.Port() == operatorRunnerPort && isOperatorRunner(u, normalizeHost(u.Hostname())) {
+		add(u.Host)
+	}
+	return endpoints
+}
+
+type mcpPolicyRoundTripper struct {
+	mu         sync.Mutex
+	transports map[string]http.RoundTripper
+}
+
+func (t *mcpPolicyRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	endpoints := mcpAllowedPrivateEndpoints(req.URL.String())
+	key := strings.Join(endpoints, "|")
+	t.mu.Lock()
+	transport := t.transports[key]
+	if transport == nil {
+		transport = ssrf.SafeHTTPClientWithAllowedPrivateHosts(30*time.Second, endpoints).Transport
+		t.transports[key] = transport
+	}
+	t.mu.Unlock()
+	return transport.RoundTrip(req)
 }
 
 // mcpAuthTypeFromConfig returns the normalised `auth_type` of an mcp_servers

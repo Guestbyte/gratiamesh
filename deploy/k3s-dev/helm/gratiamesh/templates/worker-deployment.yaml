@@ -1,3 +1,6 @@
+{{- if and .Values.workerConfig.duckdb.sourceVolume.enabled (ne .Values.workerConfig.duckdb.sourcePath .Values.workerConfig.duckdb.sourceVolume.mountPath) }}
+{{- fail "workerConfig.duckdb.sourcePath must equal sourceVolume.mountPath when the read-only source volume is enabled" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -66,6 +69,8 @@ spec:
               value: {{ .Values.workerConfig.duckdb.rangeRequestThresholdBytes | default "1.5Gi" | quote }}
             - name: DUCKDB_DATA_PATH
               value: {{ .Values.workerConfig.duckdb.dataPath | default "/tmp/data-agent" | quote }}
+            - name: DUCKDB_SOURCE_PATH
+              value: {{ .Values.workerConfig.duckdb.sourcePath | default "" | quote }}
             - name: DUCKDB_ENABLE_EXTERNAL_ACCESS
               value: {{ .Values.workerConfig.hardening.enableExternalAccess | default false | quote }}
             - name: DUCKDB_LOCK_CONFIGURATION
@@ -120,6 +125,11 @@ spec:
           volumeMounts:
             - name: data-cache
               mountPath: {{ .Values.workerConfig.duckdb.dataPath | default "/tmp/data-agent" }}
+            {{- if .Values.workerConfig.duckdb.sourceVolume.enabled }}
+            - name: duckdb-source
+              mountPath: {{ required "workerConfig.duckdb.sourceVolume.mountPath is required" .Values.workerConfig.duckdb.sourceVolume.mountPath | quote }}
+              readOnly: true
+            {{- end }}
             {{- if and .Values.worker.dev .Values.worker.dev.enabled }}
             - name: source-code
               mountPath: /app
@@ -163,6 +173,11 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: {{ .Values.workerConfig.duckdb.lruCacheBytes | default "2Gi" }}
+        {{- if .Values.workerConfig.duckdb.sourceVolume.enabled }}
+        - name: duckdb-source
+          persistentVolumeClaim:
+            claimName: {{ required "workerConfig.duckdb.sourceVolume.claimName is required" .Values.workerConfig.duckdb.sourceVolume.claimName | quote }}
+        {{- end }}
         {{- if and .Values.worker.dev .Values.worker.dev.enabled }}
         - name: source-code
           hostPath:

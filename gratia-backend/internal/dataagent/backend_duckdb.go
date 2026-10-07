@@ -59,12 +59,10 @@ func newDuckDBBackend(row db.GratiaDataAgent) (Backend, error) {
 		dsn = dbPath
 	}
 
-	// enable_external_access must be set in the DSN — DuckDB rejects
-	// changes to it after the DB is open. Default true (the data
-	// agent typically loads its source from a CSV/Parquet on disk);
-	// set GRATIA_DUCKDB_ALLOW_EXTERNAL=false in production-like
-	// deployments where the source is preloaded by Go.
-	allowExternal := !strings.EqualFold(os.Getenv("GRATIA_DUCKDB_ALLOW_EXTERNAL"), "false")
+	// enable_external_access is immutable after open. It is disabled unless
+	// an operator explicitly enables file-backed sources; those paths are
+	// separately confined to DUCKDB_SOURCE_PATH before reading.
+	allowExternal := duckDBExternalAccessEnabled()
 	dsn = buildDuckDBDSN(dbPath, allowExternal)
 
 	conn, err := sql.Open("duckdb", dsn)
@@ -107,11 +105,14 @@ func (b *DuckDBBackend) applyHardening() error {
 		// Bound memory; 256 MB is generous for the V1 sources we
 		// expect and stops a runaway query from eating the pod.
 		"SET memory_limit = '256MB'",
-		// Cap thread workers to keep CPU bounded under contention.
+		// Cap expression depth and thread workers under contention.
+		"SET max_expression_depth = 1000",
 		"SET threads TO 2",
 		// Object cache off: each query rebuilds the catalog from
 		// scratch. Cheap for our scale, no stale plan bugs.
 		"SET enable_object_cache = false",
+		// Lock settings after safe values are applied.
+		"SET lock_configuration = true",
 	}
 	for _, p := range pragmas {
 		if _, err := b.conn.Exec(p); err != nil {
@@ -140,8 +141,13 @@ func (b *DuckDBBackend) materialise(row db.GratiaDataAgent) error {
 		if cfg.Path == "" {
 			return fmt.Errorf("duckdb: parquet source requires source_config.path")
 		}
+		safePath, err := validateDuckDBFileSource(cfg.Path)
+		if err != nil {
+			return err
+		}
+		cfg.Path = safePath
 		// DuckDB's read_parquet auto-detects schema and column types.
-		_, err := b.conn.Exec(fmt.Sprintf(
+		_, err = b.conn.Exec(fmt.Sprintf(
 			"CREATE OR REPLACE TABLE data AS SELECT * FROM read_parquet(%s)",
 			quoteString(cfg.Path),
 		))
@@ -150,6 +156,11 @@ func (b *DuckDBBackend) materialise(row db.GratiaDataAgent) error {
 		if cfg.Path == "" {
 			return fmt.Errorf("duckdb: csv source requires source_config.path")
 		}
+		safePath, err := validateDuckDBFileSource(cfg.Path)
+		if err != nil {
+			return err
+		}
+		cfg.Path = safePath
 		delim := cfg.Delimiter
 		if delim == "" {
 			delim = ","
@@ -159,7 +170,7 @@ func (b *DuckDBBackend) materialise(row db.GratiaDataAgent) error {
 			quoteString(cfg.Path),
 			quoteString(delim),
 		)
-		_, err := b.conn.Exec(stmt)
+		_, err = b.conn.Exec(stmt)
 		if err != nil {
 			return err
 		}
@@ -202,13 +213,19 @@ func (b *DuckDBBackend) Close() error {
 // after the SQL is run, so we don't need a hard LIMIT here; the
 // validator's own LIMIT clause is honoured.
 func (b *DuckDBBackend) Query(ctx context.Context, q string) (Rows, error) {
-	// Defensive 30s ceiling in case the validator's MaxQueryTimeMs is
-	// not propagated (e.g. older config). The validator is the primary
-	// guard; this is belt-and-braces.
+	// Validate again at the engine boundary so direct calls and any future
+	// execution path cannot bypass the Agent-level validator.
+	validated, err := Validate(q, DefaultConfig())
+	if err != nil {
+		return nil, fmt.Errorf("duckdb: query rejected: %w", err)
+	}
+
+	// Defensive 30s ceiling in case the caller's query time config is not
+	// propagated; the data-agent validator also bounds rows.
 	c, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
-	rows, err := b.conn.QueryContext(c, q)
+	rows, err := b.conn.QueryContext(c, validated)
 	if err != nil {
 		return nil, fmt.Errorf("duckdb: query: %w", err)
 	}
