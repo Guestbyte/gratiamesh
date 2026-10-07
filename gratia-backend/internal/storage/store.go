@@ -28,6 +28,7 @@ type Store interface {
 	EnsureBucket(ctx context.Context) error
 	Put(ctx context.Context, objectKey, contentType string, body []byte) error
 	Get(ctx context.Context, objectKey string) ([]byte, string, error)
+	GetLimited(ctx context.Context, objectKey string, maxBytes int64) ([]byte, string, error)
 	Delete(ctx context.Context, objectKey string) error
 }
 
@@ -211,6 +212,10 @@ func (n *noopStore) Put(context.Context, string, string, []byte) error {
 }
 
 func (n *noopStore) Get(context.Context, string) ([]byte, string, error) {
+	return nil, "", ErrDisabled
+}
+
+func (n *noopStore) GetLimited(context.Context, string, int64) ([]byte, string, error) {
 	return nil, "", ErrDisabled
 }
 
