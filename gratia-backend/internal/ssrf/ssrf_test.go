@@ -1,8 +1,12 @@
 package ssrf
 
 import (
+	"context"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestIsBlockedIP(t *testing.T) {
@@ -50,5 +54,49 @@ func TestAssertSafeHost_literal(t *testing.T) {
 	}
 	if err := AssertSafeHost("8.8.8.8"); err != nil {
 		t.Fatalf("8.8.8.8: %v", err)
+	}
+}
+
+func TestSafeHTTPClientBlocksPrivateAddressByDefault(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+	request, err := http.NewRequest(http.MethodGet, server.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SafeHTTPClient(time.Second).Do(request); err == nil {
+		t.Fatal("expected private address to be blocked")
+	}
+}
+
+func TestSafeDialContextRejectsPrivateTargets(t *testing.T) {
+	if _, err := SafeDialContext(context.Background(), "tcp", "127.0.0.1:5432"); err == nil {
+		t.Fatal("expected private address to be blocked")
+	}
+}
+
+func TestSafeHTTPClientAllowsExplicitPrivateHost(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer server.Close()
+	request, err := http.NewRequest(http.MethodGet, server.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, _, err := net.SplitHostPort(request.URL.Host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := SafeHTTPClientWithAllowedPrivateHosts(time.Second, []string{host})
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("status=%d, want 204", response.StatusCode)
 	}
 }

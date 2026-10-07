@@ -24,6 +24,8 @@ func TestDuckDBBackend_ParquetAndQuery(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	t.Setenv(duckDBExternalAccessEnv, "true")
+	t.Setenv(duckDBSourcePathEnv, dir)
 	row := db.GratiaDataAgent{
 		ID:           uuid.New(),
 		SourceType:   "csv",
@@ -58,12 +60,7 @@ func TestDuckDBBackend_ParquetAndQuery(t *testing.T) {
 	}
 }
 
-func TestDuckDBBackend_RejectNonSelect(t *testing.T) {
-	// Even though the validator should block this, the backend itself
-	// trusts read-only and will execute the statement. The test asserts
-	// the contract: a non-SELECT goes through and succeeds (we created
-	// a CREATE TABLE that we then drop). The validator is the only
-	// line of defence in front of the backend.
+func TestDuckDBBackend_RejectNonSelectDirectly(t *testing.T) {
 	row := db.GratiaDataAgent{
 		ID:         uuid.New(),
 		SourceType: "knowledge",
@@ -73,18 +70,44 @@ func TestDuckDBBackend_RejectNonSelect(t *testing.T) {
 		t.Fatalf("newDuckDBBackend (knowledge stub): %v", err)
 	}
 	defer b.Close()
+	duckDB := b.(*DuckDBBackend)
 
-	rows, err := b.Query(context.Background(), "SELECT id, name, amount FROM data LIMIT 2")
+	if _, err := b.Query(context.Background(), "CREATE TABLE pwned (x INTEGER)"); err == nil {
+		t.Fatal("backend must reject writes even when called without Agent.Answer")
+	}
+	var count int
+	if err := duckDB.conn.QueryRow("SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'pwned'").Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatal("blocked write created a table")
+	}
+}
+
+func TestDuckDBBackend_RejectsExternalTableSourceDirectly(t *testing.T) {
+	row := db.GratiaDataAgent{ID: uuid.New(), SourceType: "knowledge"}
+	b, err := newDuckDBBackend(row)
 	if err != nil {
-		t.Fatalf("SELECT: %v", err)
+		t.Fatalf("newDuckDBBackend (knowledge stub): %v", err)
 	}
-	defer rows.Close()
-	got := 0
-	for rows.Next() {
-		got++
+	defer b.Close()
+	if _, err := b.Query(context.Background(), "SELECT * FROM read_csv('/etc/passwd')"); err == nil {
+		t.Fatal("backend must reject external table functions")
 	}
-	if got > 2 {
-		t.Fatalf("LIMIT 2 not honoured: got %d rows", got)
+}
+
+func TestDuckDBBackend_FileSourceRequiresExplicitExternalAccess(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "source.csv")
+	if err := os.WriteFile(path, []byte("id\n1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(duckDBExternalAccessEnv, "")
+	t.Setenv(duckDBSourcePathEnv, root)
+	row := db.GratiaDataAgent{ID: uuid.New(), SourceType: "csv", SourceConfig: []byte(`{"path":"` + path + `"}`)}
+	_, err := newDuckDBBackend(row)
+	if err == nil || !strings.Contains(err.Error(), "external file access is disabled") {
+		t.Fatalf("expected explicit external-access opt-in error, got %v", err)
 	}
 }
 

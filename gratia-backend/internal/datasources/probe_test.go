@@ -35,6 +35,17 @@ func TestProbe_s3MissingCredentials(t *testing.T) {
 	}
 }
 
+func TestPostgresConnectionConfigPinsSafeDialer(t *testing.T) {
+	cfg := sqlConfig{Host: "db.example", Database: "app", User: "reader", Password: "secret"}
+	parsed, err := postgresConnectionConfig(cfg, 5432, "disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.DialFunc == nil {
+		t.Fatal("postgres connector must use the pinned SSRF-safe dialer")
+	}
+}
+
 func TestPostgresDSNEscapesConnectionFields(t *testing.T) {
 	cfg := sqlConfig{
 		Host:     "db.example",
@@ -51,5 +62,11 @@ func TestPostgresDSNEscapesConnectionFields(t *testing.T) {
 	}
 	if parsed.User != cfg.user() || parsed.Password != cfg.Password || parsed.Database != cfg.Database {
 		t.Fatalf("connection fields changed: user=%q database=%q", parsed.User, parsed.Database)
+	}
+	if parsed.RuntimeParams["default_transaction_read_only"] != "on" {
+		t.Fatalf("default_transaction_read_only=%q, want on", parsed.RuntimeParams["default_transaction_read_only"])
+	}
+	if parsed.RuntimeParams["statement_timeout"] != "5000ms" {
+		t.Fatalf("statement_timeout=%q, want 5000ms", parsed.RuntimeParams["statement_timeout"])
 	}
 }

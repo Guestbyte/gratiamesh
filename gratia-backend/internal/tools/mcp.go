@@ -10,6 +10,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -67,6 +68,8 @@ type mcpCallResult struct {
 type mcpHTTPDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
+
+const mcpMaxResponseBytes = 4 << 20
 
 var (
 	mcpInitCache  sync.Map
@@ -451,7 +454,11 @@ func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCReque
 	if err != nil {
 		return fmt.Errorf("marshal mcp request: %w", err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(serverURL, "/"), bytes.NewReader(body))
+	u, err := url.Parse(strings.TrimSpace(serverURL))
+	if err != nil || u.User != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("invalid mcp server URL")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(u.String(), "/"), bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("build mcp request: %w", err)
 	}
@@ -477,9 +484,12 @@ func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCReque
 		return fmt.Errorf("mcp http status %d", resp.StatusCode)
 	}
 
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, mcpMaxResponseBytes+1))
 	if err != nil {
 		return fmt.Errorf("read mcp response: %w", err)
+	}
+	if len(respBody) > mcpMaxResponseBytes {
+		return fmt.Errorf("mcp response too large")
 	}
 
 	var rpcResp mcpJSONRPCResponse

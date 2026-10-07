@@ -179,6 +179,8 @@ propia plataforma; nunca a servidores MCP de terceros ni a URLs arbitrarias.
   host). Una respuesta `3xx` es un error `mcp http status 30x (redirects are not
   followed; register the final MCP URL)`: registra la URL final del servidor.
 - Los logs solo muestran `scheme://host` (nunca usuario, path ni query de la URL).
+- **SSRF / destinos privados:** las llamadas MCP se resuelven y fijan a IP; por defecto se bloquean loopback, LAN, link-local y metadata, y no se usa proxy ambiental. Solo el runner del operator (`http://<name>.<ns>.svc[.cluster.local]:8080`) está permitido automáticamente. Si un servidor propio necesita otro destino privado, configura `GRATIA_MCP_ALLOWED_PRIVATE_HOSTS` como lista separada por comas de entradas exactas `host:port` (sin sufijos/wildcards); es una excepción de red distinta de `GRATIA_MCP_PLATFORM_KEY_HOSTS` (autorización del secreto). No habilites rangos enteros.
+- Respuestas MCP quedan limitadas a 4 MiB por llamada y 1 MiB por probe.
 - Auth propia por servidor (`Authorization: Bearer`, cifrada) llega con MEM-1
   ([`PLAN_AI_MEMORY.md`](PLAN_AI_MEMORY.md) §7.1).
 
