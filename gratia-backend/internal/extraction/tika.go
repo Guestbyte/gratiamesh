@@ -15,15 +15,17 @@ import (
 )
 
 const (
-	defaultTikaTimeout = 5 * time.Minute
-	minTikaTimeout     = 30 * time.Second
-	maxTikaTimeout     = 15 * time.Minute
+	defaultTikaTimeout       = 5 * time.Minute
+	minTikaTimeout           = 30 * time.Second
+	maxTikaTimeout           = 15 * time.Minute
+	defaultTikaResponseLimit = 64 << 20
 )
 
 type TikaClient struct {
-	baseURL string
-	client  *http.Client
-	timeout time.Duration
+	baseURL          string
+	client           *http.Client
+	timeout          time.Duration
+	maxResponseBytes int64
 }
 
 // TikaHTTPTimeout returns the configured HTTP timeout for Tika extraction.
@@ -59,9 +61,10 @@ func NewTikaClient() *TikaClient {
 	}
 	timeout := TikaHTTPTimeout()
 	return &TikaClient{
-		baseURL: base,
-		timeout: timeout,
-		client:  &http.Client{Timeout: timeout},
+		baseURL:          base,
+		timeout:          timeout,
+		client:           &http.Client{Timeout: timeout},
+		maxResponseBytes: defaultTikaResponseLimit,
 	}
 }
 
@@ -99,8 +102,17 @@ func (t *TikaClient) Extract(ctx context.Context, contentType, fileName string, 
 		attribute.Int64("tika.duration_ms", time.Since(start).Milliseconds()),
 	)
 
-	b, err := io.ReadAll(resp.Body)
+	limit := t.maxResponseBytes
+	if limit <= 0 {
+		limit = defaultTikaResponseLimit
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
+		span.RecordError(err)
+		return "", err
+	}
+	if int64(len(b)) > limit {
+		err := fmt.Errorf("tika: response exceeds limit of %d bytes", limit)
 		span.RecordError(err)
 		return "", err
 	}

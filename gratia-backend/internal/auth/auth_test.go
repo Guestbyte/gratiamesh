@@ -78,6 +78,9 @@ func TestNewTokenServiceRejectsWeakSecrets(t *testing.T) {
 		"",
 		"short-secret",
 		"gratia-dev-secret",
+		"dev-secret-change-in-prod-xxxxxxxxxx",
+		"prod-local-change-me-before-real-deploy",
+		"example-production-signing-secret-value",
 	}
 	for _, secret := range tests {
 		if _, err := NewTokenService(secret); err == nil {

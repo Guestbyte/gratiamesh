@@ -31,7 +31,7 @@ func actionGetMCP(ctx context.Context, queries *db.Queries, args json.RawMessage
 	if err != nil {
 		return "", err
 	}
-	return encodeJSON(mcpSummary(srv, true))
+	return encodeJSON(mcpSummary(srv))
 }
 
 func actionCreateMCP(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
@@ -73,7 +73,7 @@ func actionCreateMCP(ctx context.Context, queries *db.Queries, args json.RawMess
 		ResourceID: srv.ID.String(), ResourceName: srv.Name,
 		Summary: "created MCP server via platform assistant",
 	})
-	return encodeJSON(map[string]interface{}{"created": true, "mcpServer": mcpSummary(srv, true)})
+	return encodeJSON(map[string]interface{}{"created": true, "mcpServer": mcpSummary(srv)})
 }
 
 func actionUpdateMCP(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
@@ -131,7 +131,7 @@ func actionUpdateMCP(ctx context.Context, queries *db.Queries, args json.RawMess
 		ResourceID: srv.ID.String(), ResourceName: srv.Name,
 		Summary: "updated MCP server via platform assistant",
 	})
-	return encodeJSON(map[string]interface{}{"updated": true, "mcpServer": mcpSummary(srv, true)})
+	return encodeJSON(map[string]interface{}{"updated": true, "mcpServer": mcpSummary(srv)})
 }
 
 func actionDeleteMCP(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
@@ -202,15 +202,9 @@ func mergeMCPConfig(cfg json.RawMessage, allowed *[]string) []byte {
 	return out
 }
 
-func mcpSummary(s db.GratiaMCPServer, withConfig bool) map[string]interface{} {
+func mcpSummary(s db.GratiaMCPServer) map[string]interface{} {
 	out := map[string]interface{}{
 		"id": s.ID.String(), "name": s.Name, "url": s.URL, "enabled": s.Enabled,
-	}
-	if withConfig && len(s.Config) > 0 {
-		var cfg interface{}
-		if json.Unmarshal(s.Config, &cfg) == nil {
-			out["config"] = cfg
-		}
 	}
 	if s.UpdatedAt.Valid {
 		out["updatedAt"] = s.UpdatedAt.Time.UTC().Format(timeRFC3339)

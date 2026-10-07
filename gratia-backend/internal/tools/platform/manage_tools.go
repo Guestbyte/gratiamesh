@@ -29,25 +29,11 @@ func init() {
 	register("platform.actions", actionListPlatformActions)
 }
 
+// requireAdmin preserves the legacy admin-only fallback for direct internal
+// invocation, but platform-tool actions recheck the permission already mapped
+// and authorized by PlatformTool.Run.
 func requireAdmin(ctx context.Context, queries *db.Queries) error {
-	uid, err := auth.CurrentUserID(ctx)
-	if err != nil {
-		return fmt.Errorf("admin required: not authenticated")
-	}
-	id, err := uuid.Parse(uid)
-	if err != nil {
-		return fmt.Errorf("admin required: invalid user")
-	}
-	user, err := queries.GetUserByID(ctx, id)
-	if err != nil || !user.Enabled {
-		return fmt.Errorf("admin required: user not found")
-	}
-	svc := rbac.New(queries)
-	ok, err := svc.HasPermission(ctx, id, rbac.PermUIAdminAccess)
-	if err != nil || !ok {
-		return fmt.Errorf("admin required")
-	}
-	return nil
+	return requirePerm(ctx, queries, permissionForNestedAdminCheck(ctx))
 }
 
 func requirePerm(ctx context.Context, queries *db.Queries, code string) error {

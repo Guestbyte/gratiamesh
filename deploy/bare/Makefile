@@ -35,13 +35,7 @@ help:
 	@echo "  make -C deploy/bare bare-migrate-export  # snapshot from live k3s"
 
 bare-env:
-	@cp $(BARE)/env.dev.example $(BARE)/.env
-	@if [[ -f $(ROOT)/.env ]]; then \
-	  echo "" >> $(BARE)/.env; \
-	  echo "# --- merged from repo .env (keys) ---" >> $(BARE)/.env; \
-	  grep -E '^(OPENROUTER|OPENAI|ANTHROPIC|GOOGLE|LANGSMITH|LANGFUSE)_' $(ROOT)/.env >> $(BARE)/.env || true; \
-	fi
-	@echo "[bare-env] $(BARE)/.env ready"
+	@python3 $(BARE)/scripts/prepare_env.py
 
 bare-hosts:
 	@$(MAKE_CMD) -C $(ROOT)/deploy/k3s-dev hosts-add || \

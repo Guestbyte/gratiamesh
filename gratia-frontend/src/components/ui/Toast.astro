@@ -101,6 +101,7 @@
   }
 </style>
 
+<script src="/lib/ui/toast-dom.js" is:inline></script>
 <script is:inline>
 (function() {
   const stack = document.getElementById('toast-stack');
@@ -143,21 +144,10 @@
       stack.removeChild(stack.firstChild);
     }
 
-    const toast = document.createElement('div');
-    toast.className = 'gm-toast gm-toast--' + type;
-
-    const icons = { success: '✓', error: '✕', warning: '⚠', info: 'ℹ' };
-
-    toast.innerHTML = `
-      <span class="gm-toast__icon">${icons[type] || icons.info}</span>
-      <span style="flex:1;min-width:0;">${message}</span>
-      <button class="gm-toast__close" onclick="this.parentElement.remove()">×</button>
-      <div class="gm-toast__progress" style="width:100%"></div>
-    `;
-
+    const toastParts = window.GratiaToastDOM.createToast(document, type, message);
+    const toast = toastParts.toast;
+    const progress = toastParts.progress;
     stack.appendChild(toast);
-
-    const progress = toast.querySelector('.gm-toast__progress');
     if (progress && duration > 0) {
       requestAnimationFrame(() => {
         progress.style.transition = `width ${duration}ms linear`;
