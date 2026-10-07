@@ -13,7 +13,10 @@ import (
 )
 
 // mcpProbeDefaultTimeout caps the admin sandbox probe handshake.
-const mcpProbeDefaultTimeout = 5 * time.Second
+const (
+	mcpProbeDefaultTimeout   = 5 * time.Second
+	mcpProbeMaxResponseBytes = 1 << 20
+)
 
 // SanitizeMCPProbeURL removes URL components that commonly carry credentials.
 // Invalid input is never returned verbatim.
@@ -73,18 +76,7 @@ func ProbeMCPServer(ctx context.Context, serverURL string, timeout time.Duration
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	transport := &http.Transport{Proxy: nil}
-	if defaultTransport, ok := http.DefaultTransport.(*http.Transport); ok {
-		transport = defaultTransport.Clone()
-		transport.Proxy = nil // avoid ambient proxy credentials on untrusted destinations
-	}
-	client := &http.Client{
-		Timeout:   timeout,
-		Transport: transport,
-		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	client := newMCPHTTPClientForURL(requestURL, timeout)
 	defer client.CloseIdleConnections()
 	resp, err := client.Do(req)
 	if err != nil {
@@ -96,9 +88,12 @@ func ProbeMCPServer(ctx context.Context, serverURL string, timeout time.Duration
 		return fmt.Errorf("mcp probe HTTP status %d", resp.StatusCode)
 	}
 
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, mcpProbeMaxResponseBytes+1))
 	if err != nil {
 		return fmt.Errorf("could not read mcp probe response")
+	}
+	if int64(len(respBody)) > mcpProbeMaxResponseBytes {
+		return fmt.Errorf("mcp probe response too large")
 	}
 	var reply struct {
 		JSONRPC string          `json:"jsonrpc"`

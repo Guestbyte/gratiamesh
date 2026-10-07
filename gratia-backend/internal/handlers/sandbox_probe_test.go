@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,15 @@ type fakeSandboxProber struct {
 func (f *fakeSandboxProber) ProbeMCP(_ context.Context, url string, _ time.Duration) error {
 	f.url = url
 	return f.err
+}
+
+func allowPrivateMCPTestURL(t *testing.T, raw string) {
+	t.Helper()
+	u, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GRATIA_MCP_ALLOWED_PRIVATE_HOSTS", u.Host)
 }
 
 func withFakeProber(t *testing.T, f *fakeSandboxProber) {
@@ -160,6 +170,7 @@ func TestProbeSandboxURL_RealProber(t *testing.T) {
 		_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"probe","result":{"protocolVersion":"2025-03-26","capabilities":{},"serverInfo":{"name":"mock","version":"1"}}}`))
 	}))
 	defer srv.Close()
+	allowPrivateMCPTestURL(t, srv.URL)
 	result := decodeProbeResponse(t, doProbeURLRequest(t, srv.URL))
 	if !result.Reachable || result.LatencyMs < 0 {
 		t.Fatalf("expected reachable via real prober, got %+v", result)
@@ -181,6 +192,7 @@ func TestProbeSandboxURL_SanitizesStoredURLAndError(t *testing.T) {
 		http.Error(w, "failed at https://remote.invalid/?token=server-secret", http.StatusBadGateway)
 	}))
 	defer srv.Close()
+	allowPrivateMCPTestURL(t, srv.URL)
 
 	inputURL := strings.Replace(srv.URL, "http://", "http://"+secretURLUser+":"+secretURLPassword+"@", 1) + "/mcp?token=" + secretQuery
 	result := decodeProbeResponse(t, doProbeURLRequest(t, inputURL))

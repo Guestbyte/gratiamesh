@@ -535,6 +535,8 @@ func (a *DataAgent) Boot(ctx context.Context) error {
 }
 ```
 
+> **Estado de seguridad del backend experimental (2026-10-07):** `internal/dataagent/backend_duckdb.go` (build tag `duckdb`) cierra `DUCKDB_ENABLE_EXTERNAL_ACCESS` por defecto. Para cargar CSV/Parquet, el operador debe habilitarlo explícitamente y montar un árbol read-only en `DUCKDB_SOURCE_PATH`; el chart admite un PVC opcional con `workerConfig.duckdb.sourceVolume.enabled` y exige que `sourcePath` coincida con `mountPath`. Cada archivo se canonicaliza y debe permanecer dentro de ese root. El backend vuelve a validar SQL (solo tabla `data`, sin subqueries ni funciones de fichero/red) antes de DuckDB. Si se habilita la lectura externa para materializar el source, el flag queda activo durante esa instancia: es un riesgo residual; no desplegar el tag/opt-in sin revisar aislamiento de proceso.
+
 **6 flags / settings que se aplican al boot** (todos en el código de ejemplo arriba):
 
 1. `enable_external_access = false` — bloquea filesystem, red, INSTALL/LOAD extensions, COPY, ATTACH.

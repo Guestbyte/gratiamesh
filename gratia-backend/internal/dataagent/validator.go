@@ -7,13 +7,13 @@
 // destroys the data, reads files outside the source, or runs forever.
 // The validator enforces:
 //
-//   * Read-only — only SELECT / WITH ... SELECT statements.
-//   * Single statement — no stacked ';'.
-//   * Blocked keywords — DROP, DELETE, INSERT, UPDATE, ATTACH, COPY,
+//   - Read-only — only SELECT / WITH ... SELECT statements.
+//   - Single statement — no stacked ';'.
+//   - Blocked keywords — DROP, DELETE, INSERT, UPDATE, ATTACH, COPY,
 //     INSTALL, LOAD, PRAGMA read-write, CALL, SET.
-//   * Bounded result set — every query has a LIMIT; the cap is
+//   - Bounded result set — every query has a LIMIT; the cap is
 //     configurable per data agent.
-//   * Bounded runtime — enforced by the engine (max_query_time_ms).
+//   - Bounded runtime — enforced by the engine (max_query_time_ms).
 //
 // The validator is intentionally a parser, not a regex: a single '\n'
 // in the query is enough to defeat naive regex. We use vitess/sqlparser
@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 
 	"github.com/xwb1989/sqlparser"
 )
@@ -38,6 +39,10 @@ var ErrMultipleStatements = fmt.Errorf("dataagent: only a single statement is al
 
 // ErrEmpty is returned for empty input.
 var ErrEmpty = fmt.Errorf("dataagent: empty query")
+
+// ErrUnsafeSource is returned when a SELECT references any table except the
+// materialized per-agent source table.
+var ErrUnsafeSource = fmt.Errorf("dataagent: only the data table may be queried")
 
 // ValidatorConfig mirrors the JSONB column data_agents.sql_validator_config
 // (with sensible defaults if the column is empty).
@@ -59,6 +64,86 @@ var blockedKeyword = []string{
 	"DROP", "DELETE", "INSERT", "UPDATE",
 	"ATTACH", "DETACH", "COPY", "EXPORT",
 	"INSTALL", "LOAD", "PRAGMA", "CALL", "SET ",
+}
+
+var blockedExternalFunctions = []string{
+	"CSV_SCAN", "PARQUET_SCAN", "GLOB", "LIST_FILES",
+	"SQLITE_SCAN", "POSTGRES_SCAN", "MYSQL_SCAN", "ICEBERG_SCAN", "DELTA_SCAN",
+}
+
+var blockedExternalFunctionPrefixes = []string{"READ_", "WRITE_", "HTTP_", "S3_", "AWS_", "PARQUET_"}
+
+func containsSQLFunctionPrefixCall(query, prefix string) bool {
+	for offset := 0; offset < len(query); {
+		relative := strings.Index(query[offset:], prefix)
+		if relative < 0 {
+			return false
+		}
+		start := offset + relative
+		if start > 0 && isSQLIdentifierChar(query[start-1]) {
+			offset = start + len(prefix)
+			continue
+		}
+		end := start
+		for end < len(query) && isSQLIdentifierChar(query[end]) {
+			end++
+		}
+		next := end
+		for next < len(query) && unicode.IsSpace(rune(query[next])) {
+			next++
+		}
+		if next < len(query) && query[next] == '(' {
+			return true
+		}
+		if end <= offset {
+			offset = start + len(prefix)
+		} else {
+			offset = end
+		}
+	}
+	return false
+}
+
+func containsUnsafeExternalFunction(query string) bool {
+	for _, fn := range blockedExternalFunctions {
+		if containsSQLFunctionCall(query, fn) {
+			return true
+		}
+	}
+	for _, prefix := range blockedExternalFunctionPrefixes {
+		if containsSQLFunctionPrefixCall(query, prefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func containsSQLFunctionCall(query, name string) bool {
+	for offset := 0; offset < len(query); {
+		relative := strings.Index(query[offset:], name)
+		if relative < 0 {
+			return false
+		}
+		start := offset + relative
+		end := start + len(name)
+		beforeOK := start == 0 || !isSQLIdentifierChar(query[start-1])
+		afterOK := end == len(query) || !isSQLIdentifierChar(query[end])
+		if beforeOK && afterOK {
+			next := end
+			for next < len(query) && strings.ContainsRune(" 	\r\n", rune(query[next])) {
+				next++
+			}
+			if next < len(query) && query[next] == '(' {
+				return true
+			}
+		}
+		offset = end
+	}
+	return false
+}
+
+func isSQLIdentifierChar(c byte) bool {
+	return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
 // Validate returns nil if the query is safe to run. Otherwise it returns
@@ -84,17 +169,59 @@ func Validate(query string, cfg ValidatorConfig) (string, error) {
 			return "", fmt.Errorf("dataagent: blocked keyword %q", kw)
 		}
 	}
+	if containsUnsafeExternalFunction(upper) {
+		return "", fmt.Errorf("dataagent: external file/network functions are blocked")
+	}
 
 	parsed, err := sqlparser.Parse(stmt)
 	if err != nil {
 		return "", fmt.Errorf("dataagent: parse: %w", err)
 	}
-	if _, ok := parsed.(*sqlparser.Select); !ok {
+	selectStmt, ok := parsed.(*sqlparser.Select)
+	if !ok {
 		return "", ErrNotReadOnly
+	}
+	if err := validateSelectSources(selectStmt); err != nil {
+		return "", err
+	}
+	if err := validateNoSubqueries(selectStmt); err != nil {
+		return "", err
 	}
 
 	// Ensure LIMIT is present and bounded.
 	return ensureLimit(stmt, cfg.MaxRows), nil
+}
+
+func validateNoSubqueries(stmt sqlparser.SQLNode) error {
+	return sqlparser.Walk(func(node sqlparser.SQLNode) (bool, error) {
+		if _, ok := node.(*sqlparser.Subquery); ok {
+			return false, ErrUnsafeSource
+		}
+		return true, nil
+	}, stmt)
+}
+
+func validateSelectSources(stmt *sqlparser.Select) error {
+	for _, source := range stmt.From {
+		aliased, ok := source.(*sqlparser.AliasedTableExpr)
+		if !ok {
+			return ErrUnsafeSource
+		}
+		table, ok := aliased.Expr.(sqlparser.TableName)
+		if !ok {
+			return ErrUnsafeSource
+		}
+		if table.IsEmpty() { // scalar SELECT without a FROM clause
+			continue
+		}
+		if table.Name.String() == "dual" && table.Qualifier.String() == "" {
+			continue
+		}
+		if table.Qualifier.String() != "" || !strings.EqualFold(table.Name.String(), "data") {
+			return ErrUnsafeSource
+		}
+	}
+	return nil
 }
 
 var (
