@@ -1,7 +1,7 @@
 # PLAN_AI_MEMORY — Memoria persistente de agentes con `ai-memory` (akitaonrails)
 
-> **Estado:** propuesta v2 (2026-10-07) — **validada con spike técnico real** contra `ai-memory 2.6.0`.
-> Pendiente de aprobación PO. **Nada aplicado en `TODO.md`** (§12 son tareas *propuestas*).
+> **Estado:** propuesta v2 (2026-10-07) — **validada con spike técnico real** contra `ai-memory 2.6.0`; MEM-0 de seguridad completado por separado (`c049315e`).
+> **F1 sigue pendiente de aprobación PO.** MEM-1…7 continúan como propuestas; nada se ha añadido a `TODO.md` ni se ha implementado de F1 en adelante.
 > **Sustituye** a la v1 (2026-10-05, commit `b1fc3a0c`), que contenía errores de hecho (ver §1).
 > **Relacionado:** [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) · [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) ·
 > [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · [`PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md) · [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md)
@@ -13,7 +13,7 @@
 | Pregunta | Respuesta |
 |---|---|
 | ¿Beneficio real? | **Sí.** Cubre un hueco que GratiaMesh no tiene: memoria **episódica/procedimental por agente entre runs**, traspaso entre agentes y **aislamiento con ACL por proyecto** — sin construirlo desde cero. |
-| ¿Funciona hoy con GratiaMesh? | **No, sin cambios de código.** Verificado: el cliente MCP de GratiaMesh recibe **401** (no envía `Authorization: Bearer`) y **406** (no envía `Accept: application/json, text/event-stream`). El arreglo es pequeño y beneficia a todo MCP externo. |
+| ¿Funciona hoy con GratiaMesh? | **No, sin cambios adicionales.** ai-memory responde **401** sin `Authorization: Bearer` y **406** sin `Accept: application/json, text/event-stream`; esos dos requisitos siguen pendientes en el cliente. El leak previo de `X-Gratia-MCP-Key` a MCP externos se corrigió en MEM-0 (`c049315e`). |
 | ¿Aislada por agente o compartida? | **Las dos, verificadas en el spike:** 1 usuario + API key `aim_` por agente + proyecto `restricted`; memoria de equipo = proyecto compartido con *grants* `read`/`write`. |
 | ¿Riesgo principal? | Proyecto beta con releases casi diarias (solo la última recibe parches de seguridad) + **memory poisoning** (el texto almacenado vuelve crudo al LLM). Ambos mitigables (§8, §9). |
 | Recomendación | Aprobar **F1 (PoC funcional, `S–M`)** con la integración detrás de una **abstracción `agentmemory.Backend`** para no casarse con el proveedor. Intercalable con la wave tsvector RRF (superficies distintas). |
@@ -28,7 +28,7 @@
 | "Sin RBAC por página; scopes = solo inyección" | **ACL por proyecto implementada** (#708: `project_grants`, `access_mode open/restricted`, `new_projects_restricted`). `SECURITY.md` está **desactualizado** en este punto. Verificado en el spike. | `docs/design-per-project-authz.md`, spike §4 |
 | 19 tools MCP | **23 tools** (incluye mensajería y mantenimiento destructivo). | `tools/list` real |
 | "GratiaMesh no tiene memoria" | **Falso.** Ya tiene historial de chat persistente (`chat_sessions`, `chat_memory_limit`), **memoria en grafo compartida** (Fases 1–4 ✅, `mutate_graph`) y una evaluación previa de wiki Markdown (sin implementar). ai-memory **complementa**, no sustituye (§3). | `GRAPH_MEMORY_PLAN.md`, migs `00001`/`00023` |
-| "Registrar como MCP server y listo" | El cliente MCP de GratiaMesh **no es compatible** con Streamable HTTP autenticado (401/406). Además envía el secreto interno `X-Gratia-MCP-Key` a **cualquier** URL MCP registrada (hallazgo de seguridad preexistente). | `internal/tools/mcp.go`, spike §4 |
+| "Registrar como MCP server y listo" | El cliente MCP de GratiaMesh **no es compatible todavía** con Streamable HTTP autenticado (401/406). El leak de `X-Gratia-MCP-Key` que existía hacia URLs externas ya fue corregido de forma independiente por MEM-0; hay que conservar su política y regresiones. | `internal/tools/mcp.go`, `internal/tools/mcp_auth.go`, spike §4, commit `c049315e` |
 | Handoff para pasar contexto entre agentes | Los handoffs son **por propietario**: B no puede reclamar el de A. Para agente→agente hay que usar **mensajería** (`memory_message_*`, claim-once). | spike §4 (casos 10–18) |
 | "Coste de embeddings vía Bifrost" | En 2.x los embeddings son **locales por defecto** (MiniLM 384-d en proceso, ~87 MB descargados al primer arranque). Sin egress de datos. Requiere egress *una vez* o pre-seed del modelo. | `docs/local-embeddings.md` |
 | Backup = tar del volumen | `db/` contiene **datos no derivables** (usuarios, API keys, grants, handoffs, mensajes, auditoría). Hay que usar `ai-memory backup --to` + espejo git del wiki. | `docs/backup.md`, `docs/MIGRATION-2.0.md` |
@@ -232,13 +232,13 @@ Nuevo `templates/ai-memory.yaml` siguiendo el patrón de `tika.yaml` / `observab
 
 ## 7. Implementación de código (GratiaMesh)
 
-### 7.1 Prerrequisito: endurecer el cliente MCP (beneficia a todo MCP externo)
+### 7.1 Prerrequisito: completar compatibilidad Streamable HTTP del cliente MCP
 
 | Cambio | Fichero | Detalle |
 |---|---|---|
 | `Accept: application/json, text/event-stream` | `internal/tools/mcp.go` → nuevo `mcp_transport.go` | obligatorio por la spec Streamable HTTP (406 si falta) |
 | Auth por servidor | mig `00097_mcp_server_auth.sql` | `mcp_servers.auth_type TEXT NULL CHECK (auth_type IN ('none','gratia_key','bearer'))` (**NULL por defecto** = regla de host de MEM-0; un default `'gratia_key'` reabriría la fuga para filas de terceros existentes), `auth_secret_enc BYTEA` (AES-GCM con el helper de `internal/webhooks/secret.go`, extraído a `internal/secrets`) |
-| **No filtrar `X-Gratia-MCP-Key`** | `mcp_transport.go` | enviarlo solo si `auth_type='gratia_key'` (sandboxes de plataforma); hoy se envía a cualquier URL registrada → **fix de seguridad independiente** |
+| **Política de `X-Gratia-MCP-Key` (MEM-0 ✅)** | `internal/tools/mcp_auth.go`, `internal/tools/mcp.go` | Completado en `c049315e`: solo operator runners con forma exacta, hosts de `GRATIA_MCP_PLATFORM_KEY_HOSTS` o `auth_type='gratia_key'`; `none`/`bearer` bloquean la clave y el cliente no sigue redirects. Mantener tests de regresión; no reimplementar este fix en F1. |
 | Respuestas SSE | `mcp_transport.go` | si `Content-Type: text/event-stream`, parsear los eventos `data:` y quedarse con la respuesta JSON-RPC del `id` pedido (servidores stateful u otros) |
 | `Mcp-Session-Id` | idem | capturar en `initialize`, reenviar; reinicializar ante 404 de sesión |
 | `notifications/initialized` | idem | tras `initialize` (spec) |
@@ -319,7 +319,7 @@ type Backend interface {
 | Robo de la API key de un agente | BD | `api_key_enc` AES-GCM; rotación (`api-key rotate`); revoke al borrar el agente |
 | Pérdida del pepper | redeploy sin el secret | backup del Secret; documentar que invalida todas las keys |
 | Fuga de secretos a la memoria | el agente guarda credenciales | sanitizador de ai-memory (verificado) + no exponer `memory_read_session_observations` |
-| Leak del secreto de plataforma | `X-Gratia-MCP-Key` hacia MCP de terceros (hoy) | fix §7.1 (MEM-0) |
+| Leak del secreto de plataforma | `X-Gratia-MCP-Key` hacia MCP de terceros | Mitigado por MEM-0 (`c049315e`): política fail-closed + sin redirects; F1 conserva regresiones para `none`/`bearer` y hosts externos. |
 | Tokens en claro por la red | HTTP interno | red interna + NetworkPolicy; TLS de proxy para `/web`; mTLS si hay service mesh |
 | DNS rebinding / exposición | `/web` publicado | `ALLOWED_HOSTS`, `SECURE_COOKIE`, solo `/web` en el Ingress |
 | Herramientas destructivas | `delete_page`, `forget_sweep`… | nunca expuestas al LLM (allowlist en dos capas: `agentmemory` + `mcp_servers.allowed_tools`) |
@@ -349,7 +349,7 @@ type Backend interface {
 
 **Objetivo:** demostrar en el stack bare, con un agente real de GratiaMesh, memoria entre runs + aislamiento + equipo.
 
-1. Cliente MCP: `Accept` dual + `auth_type=bearer` por servidor (§7.1 en su versión mínima, con tests).
+1. Cliente MCP: añadir `Accept` dual + `auth_type=bearer` por servidor (§7.1 mínimo, con tests); incluir regresiones que confirmen que la política MEM-0 sigue reteniendo la clave de plataforma ante `none`/`bearer` y redirects.
 2. `make memory-secrets && make memory-up`; health OK.
 3. Provisión **manual** (CLI dentro del contenedor): usuarios `agent-soporte-a` y `agent-soporte-b`, API keys, proyecto de equipo `team-soporte` con grants.
 4. Registrar 2 servidores MCP (uno por agente, cada uno con su key) y las tools curadas (`memory_query`, `memory_write_page`, `memory_recent`, `memory_message_send/pop`), con `workspace/project` fijados en la config del tool (inyección mínima).
@@ -369,7 +369,7 @@ type Backend interface {
 | Fase | Contenido | Complejidad | Verificación |
 |---|---|---|---|
 | **F0: spike técnico** | protocolo, ACL, mensajería, sanitizador, latencia | ✅ hecho (2026-10-07) | §4 |
-| **F1: PoC funcional (gate)** | §7.1 mínimo (Accept + bearer + no-leak) · compose perfil `memory` · provisión manual · 2 agentes demo · `make memory-smoke` | `S–M` / ~250 LOC / bajo | §10 |
+| **F1: PoC funcional (gate; pendiente aprobación)** | §7.1 mínimo (Accept + bearer; conservar no-leak de MEM-0) · compose perfil `memory` · provisión manual · 2 agentes demo · `make memory-smoke` | `S–M` / ~250 LOC / bajo | §10 |
 | **F2: integración de producto (backend)** | §7.1 completo (SSE, sesión, UI de auth) · `internal/agentmemory` · migs 00097–00098 · jobs de provisión · inyección de scope · envelope · presupuesto · métricas · auditoría · kill-switch | `L` / ~1.2–1.5k LOC / medio | unit + integración + cobertura ≥ 80 % |
 | **F3: UI + k3s + operación** | Settings / Agent editor / Teams · chart `aiMemory.enabled` · NetworkPolicy · CronJob de backup · doc de operación `MEMORY_ADMIN.md` | `M` / ~600 LOC + chart / bajo | E2E Playwright · `make dev` con memoria activa |
 | **F4: gobierno** | TTL por defecto, purga al borrar el agente, export DSAR, HITL en escrituras de equipo (con L2 gates), resumen de fin de run opt-in, LLM de consolidación vía Bifrost con `require_approval` | `M` / ~500 LOC / medio | tests + eval suite de memoria |
@@ -377,9 +377,9 @@ type Backend interface {
 
 ---
 
-## 12. Tareas propuestas para `TODO.md` (SOLO propuesta, no aplicadas)
+## 12. Tareas propuestas para `TODO.md` (SOLO propuesta, no aplicadas; MEM-0 se cerró aparte)
 
-- [ ] **MEM-0 · Fix de seguridad MCP: no enviar `X-Gratia-MCP-Key` a servidores externos**: `S` / ~60 LOC / bajo · *independiente del resto; recomendado ya*
+- [x] **MEM-0 · Fix de seguridad MCP: no enviar `X-Gratia-MCP-Key` a servidores externos**: completado por separado en `c049315e`; no requiere reimplementación como tarea de ai-memory.
 - [ ] **MEM-1 · Cliente MCP Streamable HTTP: `Accept` dual + auth bearer por servidor (mig 00097, cifrado)**: `S–M` / ~200 LOC / bajo
 - [ ] **MEM-2 · PoC ai-memory (perfil compose `memory`, provisión manual, 2 agentes, `make memory-smoke`), GATE**: `S` / ~100 LOC + compose / bajo
 - [ ] **MEM-3 · `internal/agentmemory` + mig 00098 + jobs de provisión + inyección de scope + envelope + presupuesto + métricas**: `L` / ~1.2k LOC / medio
@@ -388,17 +388,16 @@ type Backend interface {
 - [ ] **MEM-6 · Gobierno (TTL, purga, DSAR, HITL de equipo, LLM de consolidación vía Bifrost)**: `M` / ~500 LOC / medio
 - [ ] **MEM-7 · (opcional) Backend nativo PG / plugin Hermes**: `L`
 
-**Orden sugerido:** MEM-0 como *excepción de seguridad* inmediata → MEM-1 + MEM-2 intercalados con la wave tsvector RRF → decisión de gate → MEM-3…MEM-6 como bloque del roadmap.
+**Orden sugerido:** MEM-0 ya está cerrado → tras aprobación PO, MEM-1 + MEM-2 intercalados con la wave tsvector RRF → gate de valor/seguridad → solo si pasa, MEM-3…MEM-6 como bloque del roadmap.
 
 ---
 
 ## 13. Decisiones solicitadas al PO
 
-1. **¿Aprobar MEM-0 ya?** (fix de seguridad independiente de ai-memory). *Recomendación: sí.*
-2. **¿Aprobar F1 (MEM-1 + MEM-2, PoC con gate)?** *Recomendación: sí.*
-3. **Modo por defecto** al activar la memoria en un agente: `isolated+shared` (privado + equipo), *recomendado*, o solo `isolated`.
-4. **Embeddings:** `local` (sin egress de datos, ~87 MB de modelo), *recomendado*, o `none` (solo FTS) en entornos air-gapped.
-5. **LLM de consolidación / auto-improve:** desactivado hasta F4. *Recomendado.*
+1. **¿Aprobar F1 (MEM-1 + MEM-2, PoC con gate)?** *Recomendación: sí; es opt-in, limitado al entorno bare y no implica adopción de producto antes de pasar el gate.*
+2. **Modo por defecto** al activar la memoria en un agente: `isolated+shared` (privado + equipo), *recomendado*, o solo `isolated`.
+3. **Embeddings:** `local` (sin egress de datos, ~87 MB de modelo), *recomendado*, o `none` (solo FTS) en entornos air-gapped.
+4. **LLM de consolidación / auto-improve:** desactivado hasta F4. *Recomendado.*
 
 ---
 
