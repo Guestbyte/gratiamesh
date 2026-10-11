@@ -13,6 +13,17 @@ import (
 // including branding avatar management. The public /api/v1/branding and
 // /api/v1/branding/avatar live in routes_system.go.
 func (s *Server) registerSettingsRoutes(deps routeDeps) {
+	s.registerRoute(http.MethodGet, "/api/v1/app-settings/model-prices", deps.withPerm("settings.read")(http.HandlerFunc(handlers.GetModelPrices)), &docs.Route{
+		Summary: "Read model price table", Description: "Administrator-maintained USD per million token rates; no provider synchronization is performed.",
+		OperationID: "getModelPrices", Tags: []string{"Settings"}, Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Configured exact model-name price map", Value: docs.GenericObject()}, http.StatusForbidden: docs.AdminRequired()},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/app-settings/model-prices", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PutModelPrices)), &docs.Route{
+		Summary: "Replace model price table", Description: "Rates are USD per million tokens and must be supplied/updated explicitly by an administrator.",
+		OperationID: "putModelPrices", Tags: []string{"Settings"}, Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Map from exact llms.model_name values to input/output USD per million tokens", Required: true, Value: docs.GenericObject()},
+		Responses:   map[int]docs.Response{http.StatusOK: {Description: "Updated price table", Value: docs.GenericObject()}, http.StatusBadRequest: docs.BadRequest(), http.StatusForbidden: docs.AdminRequired()},
+	})
 	s.registerRoute(http.MethodGet, "/api/v1/app-settings", deps.withPerm("settings.read")(http.HandlerFunc(handlers.GetAppSettings)), &docs.Route{
 		Summary:     "Configuraci?n de aplicaci?n",
 		Description: "Ajustes globales (solo admin).",

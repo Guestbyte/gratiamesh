@@ -306,7 +306,7 @@ export const prerender = true;
               <div x-show="form.hasRunBudget" class="g2-form-grid">
                 <label class="g2-field">
                   <span class="g2-field__label" x-text="t('agents.maxTokensPerRun', 'Max tokens per run')"></span>
-                  <input x-model.number="form.maxTokensPerRun" type="number" min="1" :placeholder="t('common.egTokens', 'e.g. 50000')" class="g2-input" @input="checkDirty()" />
+                  <input x-model.number="form.maxTokensPerRun" type="number" min="1" :placeholder="t('common.egTokens', 'e.g. 50000')" class="g2-input" data-testid="v2-agent-edit-max-tokens" @input="checkDirty()" />
                 </label>
                 <label class="g2-field">
                   <span class="g2-field__label" x-text="t('agents.maxLlmCalls', 'Max LLM calls')"></span>
@@ -474,6 +474,23 @@ export const prerender = true;
             </div>
           </div>
         </div>
+
+        <!-- Cost estimate: configured cap + administrator-maintained exact-model rates. -->
+        <section class="g2-aedit__side-sec" data-testid="v2-agent-edit-cost-estimator">
+          <h3 class="g2-aedit__side-title" x-text="t('agents.costPerRun', 'Cost/run estimate')"></h3>
+          <div class="g2-aedit__side-body">
+            <p x-show="costEstimateLoading" class="g2-field__hint" role="status" x-text="t('common.loading', 'Loading…')"></p>
+            <p x-show="!form.llmId && !costEstimateLoading" class="g2-field__hint" x-text="t('agents.costChooseModel', 'Choose a model to estimate cost.')"></p>
+            <template x-if="costEstimate && costEstimate.pricing_available">
+              <div data-testid="v2-agent-edit-cost">
+                <strong x-text="'$' + Number(costEstimate.estimated_cost_usd).toFixed(6)"></strong>
+                <p class="g2-field__hint" x-text="t('agents.costTokenSplit', 'Estimated {input} input + {output} output tokens per run').replace('{input}', String(costEstimate.estimated_input_tokens)).replace('{output}', String(costEstimate.estimated_output_tokens))"></p>
+              </div>
+            </template>
+            <p x-show="costEstimate && !costEstimate.pricing_available" class="g2-field__hint" data-testid="v2-agent-edit-cost-unknown" x-text="costEstimate?.pricing_message || t('agents.costUnavailable', 'Cost estimate unavailable.')"></p>
+            <p class="g2-field__hint" x-text="t('agents.costDisclaimer', 'Projection only: uses the system prompt and per-run token cap. Prices are administrator-maintained, not live provider prices.')"></p>
+          </div>
+        </section>
 
         <!-- Version history (entering-live snapshots; plan §7) -->
         <details class="g2-aedit__side-sec g2-aedit__side-details" x-show="editing" x-cloak
