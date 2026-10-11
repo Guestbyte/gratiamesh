@@ -86,6 +86,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
     [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) §Remote sandboxes.
 
 ### Fixed
+- **Reasoning body passthrough en agentes:** el `reasoning` explícito del cliente prevalece sobre los valores configurados de agente/LLM; si falta, se mantiene la precedencia agente > LLM. Aplicado a ejecución streaming y no-streaming; pruebas focalizadas Go verificadas.
 - `deploy/k3s-dev/install.sh`: export correcto de `INSTALL_K3S_EXEC`/`INSTALL_K3S_VERSION`
   (rompía con `set -u`) y sustitución del flag `--no-deploy` (eliminado en k3s ≥ 1.33)
   por `--disable`.

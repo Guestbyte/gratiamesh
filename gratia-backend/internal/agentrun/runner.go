@@ -6,6 +6,7 @@ import (
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/go-chi/chi/v5/middleware"
@@ -19,6 +20,9 @@ type Options struct {
 	SessionID uuid.UUID
 	RunID     uuid.UUID
 	Store     memory.Store
+	// Reasoning, when non-nil, is the reasoning object supplied by the chat
+	// client and overrides the agent/LLM configured default.
+	Reasoning *llmgateway.ChatReasoning
 	// Stream asks the runner to deliver intermediate chunks (assistant
 	// text deltas) when the underlying agent supports streaming.
 	// Emit, when non-nil, is called for every chunk the runner produces.
