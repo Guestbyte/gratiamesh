@@ -26,6 +26,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `event=platform_key_withheld` lo señala). Doc: `docs/SANDBOX_ADMIN.md`.
 
 ### Docs
+- **NASA/JPL Power of Ten — investigación y plan para GratiaMesh:** distingue las 10 reglas JPL, la adaptación de 12 reglas de `LordMoMa/Ai_skills` y las obligaciones NASA reales; propone aplicación Go basada en riesgo, sin declarar compliance ni abrir implementación.
 - **PLAN_AI_MEMORY (2026-10-07):** marcado MEM-0 como completado en `c049315e`, corregidos los riesgos ya mitigados y aclarado que F1 sigue pendiente de aprobación; no se inicia la integración.
 - **PLAN_SECURITY_REMEDIATION (2026-10-07):** reconciliado el estado de W4 con el follow-up publicado en `74c4d4f6` y sus residuales operativos.
 - **PLAN_SECURITY_REMEDIATION (2026-10-07):** documento técnico de implementación y seguimiento de las olas de seguridad: RBAC, secretos, SSRF/datasources, XSS, webhooks, Kubernetes, dependencias, pruebas, rollout y rollback.
