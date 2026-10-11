@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -15,6 +16,19 @@ import (
 
 	"github.com/google/uuid"
 )
+
+// updatePasswordHashIfCurrent upgrades a password hash only if the verified hash
+// is still current, so a concurrent password reset cannot be overwritten.
+func updatePasswordHashIfCurrent(ctx context.Context, id uuid.UUID, currentHash, nextHash string) (bool, error) {
+	tag, err := db.Pool.Exec(ctx, `
+		UPDATE gratia.users
+		SET password_hash = $3, updated_at = now()
+		WHERE id = $1 AND password_hash = $2`, id, currentHash, nextHash)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}
 
 // AuthRequest representa login/register payload.
 type AuthRequest struct {
@@ -240,6 +254,49 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			alerts.MaybeLoginFailed(r.Context(), db.New(db.Pool), gratiamiddleware.LoginOutcomeUserDisabled, user.ID.String())
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
+		}
+
+		needsRehash, err := auth.PasswordNeedsRehash(user.PasswordHash)
+		if err != nil {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.UserID = user.ID.String()
+				audit.Outcome = gratiamiddleware.LoginOutcomeHashError
+			}
+			httpx.WriteError(w, http.StatusInternalServerError, "Failed to update password hash")
+			return
+		}
+		if needsRehash {
+			updatedHash, err := auth.HashPassword(req.Password)
+			if err != nil {
+				if audit != nil {
+					audit.Email = emailForAudit
+					audit.UserID = user.ID.String()
+					audit.Outcome = gratiamiddleware.LoginOutcomeHashError
+				}
+				httpx.WriteError(w, http.StatusInternalServerError, "Failed to update password hash")
+				return
+			}
+			updated, err := updatePasswordHashIfCurrent(r.Context(), user.ID, user.PasswordHash, updatedHash)
+			if err != nil {
+				if audit != nil {
+					audit.Email = emailForAudit
+					audit.UserID = user.ID.String()
+					audit.Outcome = gratiamiddleware.LoginOutcomeHashError
+				}
+				httpx.WriteError(w, http.StatusInternalServerError, "Failed to update password hash")
+				return
+			}
+			if !updated {
+				if audit != nil {
+					audit.Email = emailForAudit
+					audit.UserID = user.ID.String()
+					audit.Outcome = gratiamiddleware.LoginOutcomeInvalidPassword
+				}
+				httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
+				return
+			}
+			user.PasswordHash = updatedHash
 		}
 		user.PasswordHash = ""
 
