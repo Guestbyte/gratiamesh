@@ -50,6 +50,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   item `S` en backlog.
 
 ### Added
+- **Agent run-detail nativo (R4/R9, 2026-10-11):** listado `/v2/operate/runs` y traza por run (steps/tools, knowledge hits, latencia y error class) con acceso del propietario, redacción de secretos y límites de almacenamiento · migration 00098 · run traces persistidos por defecto; export OTel de spans con payloads sigue opt-in para no volcar prompts/tool data a logs.
 - **Búsqueda híbrida full-text:** tercera rama PostgreSQL `tsvector` + `ts_rank_cd` en RRF (pgvector + pg_trgm + FTS), con columna `search_vector` generada e índice GIN (mig. 00097). Tests de ID exacto y ramas léxicas vacías.
 - **Fuzzing F1–F2 (2026-10-04):** propiedades deterministas (`testing/quick`) + campañas Go fuzz acotadas para sanitización del protocolo de chat, ruteo MIME, extracción UTF-8/Tika y prioridades de jobs. `make fuzz` es independiente de Postgres; `test-all` lo incluye. Sin dependencias nuevas ni cambios de runtime.
 - **R3 follow-ups (2026-10-04):** códigos de error diferenciados en el gate de

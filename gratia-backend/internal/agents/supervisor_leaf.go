@@ -7,6 +7,7 @@ import (
 	"log"
 	"sort"
 	"strings"
+	"time"
 
 	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/guardrails"
@@ -309,14 +310,16 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 				}
 			}
 			observability.AnnotateObservationIO(toolSpan, args, "")
+			toolStarted := time.Now()
 			result, err := t.Run(toolCtx, json.RawMessage(args))
 			if err != nil {
 				toolSpan.RecordError(err)
 				errContent := fmt.Sprintf(`{"ok":false,"error":%q}`, err.Error())
 				RecordToolExecution(toolCtx, ToolExecutionHit{
-					Name:   toolName,
-					Args:   args,
-					Result: truncateForTelemetry(errContent, 500),
+					Name:      toolName,
+					Args:      args,
+					Result:    truncateForTelemetry(errContent, 500),
+					LatencyMS: time.Since(toolStarted).Milliseconds(),
 				})
 				observability.AnnotateObservationIO(toolSpan, args, errContent)
 				toolSpan.End()
@@ -330,9 +333,10 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 				break
 			}
 			RecordToolExecution(toolCtx, ToolExecutionHit{
-				Name:   toolName,
-				Args:   args,
-				Result: truncateForTelemetry(result, 500),
+				Name:      toolName,
+				Args:      args,
+				Result:    truncateForTelemetry(result, 500),
+				LatencyMS: time.Since(toolStarted).Milliseconds(),
 			})
 			observability.AnnotateObservationIO(toolSpan, args, result)
 			toolSpan.End()

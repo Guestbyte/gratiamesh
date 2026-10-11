@@ -1,8 +1,8 @@
 # Plan: Producción readiness — gap analysis “9 reglas de ingeniería IA”
 
-> **Estado:** gap analysis (2026-09-17); **G-1 (R3) wave activa/aprobada (2026-10-04)** tras cierre de bare-metal F0–F2 · **Fuente:** artículo de Divy Yadav — *“9 reglas de ingeniería de IA”* (demos impresionantes ≠ sistemas robustos en producción; las fallas vienen de la infraestructura, no del modelo).
+> **Estado:** gap analysis actualizado 2026-10-11 · **G-1/R3 cerrado** · **G-2/R4+R9 run-detail implementado** · quedan G-3/G-4/G-5 · **Fuente:** artículo de Divy Yadav — *“9 reglas de ingeniería de IA”* (demos impresionantes ≠ sistemas robustos en producción; las fallas vienen de la infraestructura, no del modelo).
 > **Tesis aplicada a GratiaMesh:** producto = **plataforma de contexto gobernado** (madurez L1→L2); las 9 reglas no son requisito nuevo, sino criterio de auditoría de lo ya construido.
-> **Veredicto global:** cobertura ~80 % **ya implementado** (eval, context policy, guardrails, versionado de agentes, usage). Los gaps se concentran en **máster switch, observabilidad por defecto y puente producción→eval**.
+> **Veredicto global:** cobertura mayoritaria ya implementada; G-1 (kill-switch/breaker) y G-2 (run-detail + telemetría local por defecto) cerrados. Los gaps accionables restantes son proyección de costo (G-3), validación formal de tool calls (G-4) y continuous eval/ingest (G-5).
 > **Referencias:** [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) · [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) · [`PLAN_ALERTS.md`](PLAN_ALERTS.md) · [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) · [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) · [`PLAN_PROMPT_AUTO_IMPROVE.md`](PLAN_PROMPT_AUTO_IMPROVE.md) · [`PLAN_RETRIEVAL_TESTING_TOOL.md`](PLAN_RETRIEVAL_TESTING_TOOL.md) · [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md)
 
 ---
@@ -21,13 +21,13 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 |----|------------------|-----------|-------------------------------|
 | R1 | Eval primero, funcionalidad después | 🟢 Implementado | Eval Suite MVP cerrado (datasets versionados, judges, compare, soft/hard gate) |
 | R2 | Contexto como presupuesto | 🟢 Implementado | Context policy F0–F3 cerrado (`internal/agents/contextpolicy`) |
-| R3 | Límites de autonomía antes de producción | 🟡 Parcial | Guardrails FinOps + doom-loop + DLQ ✅ · **sin kill-switch global ni circuit breaker** |
-| R4 | Logging para debug a ciegas 2 a.m. | 🟡 Parcial | OTel spans de calidad **pero opt-in** · **sin run-detail nativo con steps/tools** |
+| R3 | Límites de autonomía antes de producción | 🟢 Implementado (G-1) | Guardrails FinOps + doom-loop + DLQ + kill-switch global y circuit breaker Bifrost (`00096`) |
+| R4 | Logging para debug a ciegas 2 a.m. | 🟢 Implementado (G-2) | Run-detail nativo `/v2/operate/runs` con tools, knowledge hits y error class; traza interna persistida por defecto · export OTel de payloads sigue opt-in por privacidad |
 | R5 | Escalera prompt → RAG → fine-tune | 🟢 Implementado | Prompt auto-improve + RAG hybrid + harness `precision@k` · sin fine-tune por diseño |
 | R6 | Cerebro separado de manos | 🟡 Parcial | Harness determinista ✅ · **sin contrato explícito ni validación formal de la tool call** |
 | R7 | Versionar prompts como código | 🟢 Implementado | `agent_versions` (mig `00095`) + hard gate + sello `target_agent_version` |
 | R8 | Costo por función antes de programarla | 🟡 Parcial | usage_log top-class ✅ · **sin proyección pre-build · `USDPerToken` hardcodeado** |
-| R9 | Investigar fallos como detective | 🟡 Parcial | Piezas todas presentes · **sin run-detail unificado (escritorio del detective)** |
+| R9 | Investigar fallos como detective | 🟢 Implementado (G-2) | Listado y traza por ejecución propia; reúne steps/tools, knowledge hits y clasificación de error en un escritorio |
 
 ---
 
@@ -77,9 +77,9 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 
 | Gap | Detalle | Prioridad |
 |-----|---------|-----------|
-| **🔴 Telemetría opt-in por defecto** | `observability.enabled=false` en Helm por defecto; Langfuse/LangSmith/Jaeger son OTLP opt-in. “A las 2 a.m.” no hay nada si no se configuró antes. | **Alta** |
-| **🔴 Sin run-detail nativo (steps/tools)** | Existe `GET /api/v1/agent-runs/{id}` (`handlers/agent_run.go:570`, `routes_agents.go:73`) pero devuelve solo `{status, input, output, tokens, error}` — **sin steps, tool-calls ni error clasificado por run**. El detalle de tools vive en telemetría de sesión (`chatmedia.SetLastAssistantTelemetry`), no es consultable por run. No hay página `/v2/operate/runs` (solo `jobs.astro` y `eval-runs.astro`). | **Alta** |
-| 🟡 Argumentos de tools truncados para debug | `args_hash` es bueno para auditoría, malo para replicar un fallo; el trace completo solo está en backends externos opt-in | Media |
+| ✅ Run traces internos por defecto (G-2) | Los steps/tools/knowledge/error se persisten en `agent_run_traces` con redacción y límites. Exportar spans con prompts/payloads a stdout u OTLP continúa opt-in. | Cerrado; datos locales del run disponibles sin colector externo |
+| ✅ Run-detail nativo (G-2, 2026-10-11) | `/api/v1/agent-runs` + `/api/v1/agent-runs/{id}/trace` y `/v2/operate/runs`; trazas limitadas/redactadas y filtradas por propietario. Queda pendiente un probe manual con un run fallido real en una instancia operativa. | Cerrado con residual de smoke |
+| 🟡 Captura limitada de argumentos/resultados | Run-detail guarda args/results redactados y truncados (2 KiB por campo); el probe de reproducción del fallo sigue requiriendo un flujo manual. | Media |
 
 ---
 
@@ -135,7 +135,7 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 
 **Cubierto (las 4 hipótesis del detective tienen herramienta):** *datos obsoletos* → vistas RO `v_usage_daily/v_jobs_status/v_knowledge_health/v_eval_runs_summary/v_audit_*` (mig `00082–00084`) + `rag_retrieval_*` · *tools que fallaron en silencio* → `ToolExecutionHit{Result,Backend}` + `tool_invocations` · *límites de reintentos* → `classifyError` (`transient_timeout|transient_connection|transient_rate_limit|transient_5xx|permanent_unsupported`) en DLQ (`internal/jobs/dlq_middleware.go:22-50`) + reaper · *evidencia antes de tocar prompt* → eval suite + compare + `gm_audit_search` (`PLATFORM_ASSISTANT.md`).
 
-**Gap:** 🟡 **sin escritorio único** — la investigación es multi-consulta manual (Grafana + eval + jobs + usage en sitios separados). El run-detail de R4 es el mismo gap visto desde R9.
+**Estado:** ✅ G-2 cerró el gap del escritorio único: `/v2/operate/runs` enlaza la ejecución con su traza y error class. No sustituye las vistas agregadas de Grafana/eval/jobs/usage.
 
 ---
 
@@ -147,10 +147,11 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 - Kill-switch global: flag `app_settings.runtime_config.enabled` (patrón del autoscaler: `autoscaling_config.enabled/dry_run`); `SupervisorGraph.Invoke` y run async consultan el flag antes de iniciar; endpoint admin para activar/desactivar; UI ConfirmDialog (`gmConfirm`) en Settings.
 - Circuit breaker: tri-state cerrado/abierto/media-open en `llmgateway` ante 5xx/timeouts de Bifrost (p. ej. `sony/gobreaker` o custom con ventana deslizante), umbral en `app_settings`, métrica Prometheus `gratiamesh_bifrost_breaker_*`, alerta opcional.
 
-**G-2 · Agent run-detail nativo (escritorio del detective)** — `M` / ~500 LOC (backend + Astro) / `medio` / `handlers/agent_run.go` + persistencia de steps (`agentrun.Result.ToolExecutions`/`KnowledgeHits` ya existen) + `agent_telemetry` + página `/v2/operate/runs` / verificación: E2E `operate-runs.spec.ts` + probe manual con run fallido.
-- Persistir por run: steps (tool name, args, resultado truncado, latencia), knowledge hits, error clasificado por `classifyError`.
-- ENDPOINT `GET /api/v1/agent-runs/{id}/trace` (o extender el run actual sin romper el contrato).
-- Elevar **telemetría por defecto**: mover el toggle de OTel de opt-in a default-on con provider `stdout`/interno (mantener opt-out).
+**G-2 · Agent run-detail nativo (escritorio del detective) — ✅ cerrado 2026-10-11** — Complejidad `M` / backend + Astro / riesgo medio.
+- Persistencia `agent_run_traces`: hasta 50 tools, args/result truncados y redaccionados, knowledge hits y `error_class`; límite de almacenamiento conservador.
+- API autenticada y filtrada por propietario: `GET /api/v1/agent-runs` + `GET /api/v1/agent-runs/{id}/trace`; UI `/v2/operate/runs` con paginación y modal de detalle.
+- Las trazas nativas del run se guardan localmente por defecto. Exportar spans que pueden contener prompts/args/resultados a stdout u OTLP sigue opt-in para evitar exposición accidental en logs.
+- Verificación: suites Go focalizadas pasan en serie; `npm run build` genera 53 páginas; Playwright `operate-runs.spec.ts` pasa con 1 worker. Smoke de un run fallido real no ejecutado.
 
 **G-3 · Proyección de costo por función en el editor de agente** — `S–M` / ~200–300 LOC / `bajo` / `frontend agent-edit` + endpoint `POST /api/v1/agents/estimate-cost` (usa `EstimateInputTokens` + tabla de precios por modelo) / verificación: manual + E2E `agent-edit.spec.ts`.
 - Tabla de precios por modelo en `app_settings` (sustituye `USDPerToken` como *default*, sin romper `evalrunner`).
@@ -183,7 +184,7 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 ## 6. Verificación de cierre del plan
 
 - G-1: `make test-race` + test unitario de breaker (abre/cierra/media-open) + smoke: cortar Bifrost → runs fallan con error clasificado, no 90 s de backoff ciego.
-- G-2: E2E `operate-runs.spec.ts` (detalle de run con steps y error) + ver telemetría por defecto en `/metrics`.
+- G-2: ✅ cerrado 2026-10-11 — tests Go owner/persistencia/redacción/clasificación; Astro build; Playwright `operate-runs.spec.ts` (1 worker). Smoke live de run fallido queda pendiente.
 - G-3: E2E `agent-edit.spec.ts` (estimador visible) + manual: crear agente con run_budget alto y ver cost proyectado real por modelo.
 - G-4: unit test: tool call con `{"q": 123}` → rechazo formal + feedback al modelo (sin ejecutar).
 - G-5: run de eval con dataset importado desde trace real + suite `ci_gate` en CI local.

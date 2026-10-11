@@ -69,6 +69,32 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/agent-runs", deps.withAuth(http.HandlerFunc(handlers.ListAgentRuns)), &docs.Route{
+		Summary:     "Listar ejecuciones de agentes",
+		Description: "Devuelve las ejecuciones del usuario autenticado, paginadas y sin contenidos de entrada/salida.",
+		OperationID: "listAgentRuns",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Ejecuciones del usuario", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/agent-runs/{id}/trace", deps.withAuth(http.HandlerFunc(handlers.GetAgentRunTrace)), &docs.Route{
+		Summary:     "Traza de ejecuci?n de agente",
+		Description: "Devuelve tools, knowledge hits y clasificaci?n de error de una ejecuci?n propia.",
+		OperationID: "getAgentRunTrace",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{docs.PathParam("id", "Identificador del agent run")},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Traza del run", Value: docs.GenericObject()},
+			http.StatusForbidden:    {Description: "Run de otro usuario", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/agent-runs/{id}", deps.withAuth(http.HandlerFunc(handlers.GetAgentRun)), &docs.Route{
 		Summary:     "Estado de ejecuci?n async",
 		Description: "Consulta el estado de un agent run encolado (pending/running/completed/failed).",
