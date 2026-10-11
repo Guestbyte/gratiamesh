@@ -38,8 +38,13 @@ type Options struct {
 
 // Run executes one synchronous agent invocation based on orchestration mode
 // via SupervisorGraph (leaf, supervisor, chain).
-func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options) (Result, error) {
-	ctx, _ = agents.WithRunTrace(ctx)
+func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options) (result Result, runErr error) {
+	ctx, trace := agents.WithRunTrace(ctx)
+	defer func() {
+		result.KnowledgeHits = trace.KnowledgeHitsCopy()
+		result.KnowledgeIDs = trace.KnowledgeIDsCopy()
+		result.ToolExecutions = trace.ToolExecutionsCopy()
+	}()
 	scope := agents.ToolInvocationScope{
 		AgentID:   agent.ID,
 		RunID:     opts.RunID,
