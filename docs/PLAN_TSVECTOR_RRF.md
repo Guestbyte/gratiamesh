@@ -1,6 +1,6 @@
 # Plan: tsvector / 3ª rama RRF en hybrid retrieval
 
-> **Estado:** listo para implementar · **Prioridad:** **próxima tarea ejecutable** (excepción mejora `S`–`M`; intercalable antes de roadmap #1)  
+> **Estado:** ✅ implementado y verificado (2026-10-11) · **Prioridad:** cerrado
 > **Decisión:** 2026-08-10 — quick win lexical sin salir de PostgreSQL.  
 > **No es:** BM25 Lucene/ParadeDB, metadata filters, Qdrant, reranker wiring (otros planes).
 
@@ -44,7 +44,7 @@ Tabla `gratia.knowledge_chunks` (`00001_init.sql`):
 - `FULL OUTER JOIN` + RRF `1/(60+rank)` por rama
 - Filtro: `knowledge_id = ANY($3)`, `embedding_model = $2`
 
-`EinoHybridRetriever` llama a ese método; **no hay tests dedicados** en `vectorrepo/` hoy → esta tarea debe añadirlos.
+`EinoHybridRetriever` llama a ese método. Esta wave añade tests de integración en `vectorrepo/` para ID exacto fuera de los pools dense/trigram y para la rama léxica vacía.
 
 ---
 
@@ -68,7 +68,7 @@ Tabla `gratia.knowledge_chunks` (`00001_init.sql`):
 
 ## 4. Migración Goose
 
-**Fichero:** `gratia-backend/migrations/00037_chunk_search_vector.sql` (siguiente número tras `00036_…`).
+**Fichero implementado:** `gratia-backend/migrations/00097_chunk_search_vector.sql` (siguiente migración disponible al implementar).
 
 ```sql
 -- +goose Up
@@ -213,14 +213,14 @@ Si se toca `metrics` en el mismo PR y cabe en ~30 LOC:
 ## 9. Checklist de implementación
 
 ```text
-[ ] 1. Crear migrations/00037_chunk_search_vector.sql (up/down)
-[ ] 2. Arrancar / migrar local (make dev o test DB) — columna + índice presentes
-[ ] 3. Reescribir CTE en vectorrepo.SearchHybridChunks (3 ramas)
-[ ] 4. Tests integración repo_hybrid_test.go (código exacto + filtro knowledge)
-[ ] 5. go test ./internal/repository/vectorrepo/ … (+ retrieval si hay smoke)
-[ ] 6. Smoke manual: knowledge con ID en texto → search_knowledge / agent RAG
-[ ] 7. Actualizar RAG_ARCHITECTURES_ANALYSIS § “Qué tiene GM hoy” (lexical = trgm+fts)
-[ ] 8. Mover ítem a TODO_DONE; quitar de “próxima tarea” / deferred BM25 genérico
+[x] 1. Crear migration `migrations/00097_chunk_search_vector.sql` (up/down)
+[x] 2. Migrar Postgres de pruebas; columna generada + índice GIN presentes
+[x] 3. Reescribir CTE en vectorrepo.SearchHybridChunks (3 ramas)
+[x] 4. Tests integración `repo_hybrid_test.go` (ID exacto fuera de pools dense/trigram + rama lexical vacía; el filtro `knowledge_id` también aplica en la rama FTS)
+[x] 5. `go test ./internal/repository/vectorrepo ./internal/retrieval -count=1` (serial, Postgres local)
+[~] 6. Smoke manual API/agent no ejecutado; la integración repo prueba la búsqueda exacta por ID
+[x] 7. Actualizar `RAG_ARCHITECTURES_ANALYSIS.md` (lexical = trgm + FTS)
+[x] 8. Mover ítem a TODO_DONE y cerrar como próxima tarea
 ```
 
 ---
@@ -239,7 +239,7 @@ Si se toca `metrics` en el mismo PR y cabe en ~30 LOC:
 ## 11. Orden relativo a otras mejoras RAG
 
 ```text
-1. ESTE PLAN — tsvector 3ª rama          ← próxima ejecución
+1. tsvector 3ª rama — ✅ completada 2026-10-11
 2. Metadata B0+B1 (document_id, page, filter API)
 3. Reranker wiring (PLAN_RERANKER_WIRING)
 4. Metadata tagging B2 / auto-filter B3
@@ -252,3 +252,4 @@ Si se toca `metrics` en el mismo PR y cabe en ~30 LOC:
 | Fecha | Cambio |
 |-------|--------|
 | 2026-08-10 | Plan creado; marcado como próxima tarea ejecutable en `TODO.md` |
+| 2026-10-11 | Implementado como tercera rama de `SearchHybridChunks`; mig. 00097, tests Postgres y documentación RAG. Smoke manual de servicio queda fuera de esta verificación. |
