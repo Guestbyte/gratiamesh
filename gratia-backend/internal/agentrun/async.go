@@ -157,10 +157,16 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		Store:     store,
 	})
 	if err != nil {
-		if errors.Is(err, ErrExternalAgent) {
-			return markRunFailed(ctx, q, runID, in, err)
+		if errors.Is(err, ErrExternalAgent) || errors.Is(err, ErrPermanentRun) {
+			return markRunFailed(ctx, q, runID, in, err, result)
+		}
+		if traceErr := persistRunTrace(ctx, runID, result.ToolExecutions, result.KnowledgeHits, err); traceErr != nil {
+			return traceErr
 		}
 		return fmt.Errorf("agent run: %w", err)
+	}
+	if err := persistRunTrace(ctx, runID, result.ToolExecutions, result.KnowledgeHits, nil); err != nil {
+		return err
 	}
 	if result.GuardrailKind != "" {
 		alerts.MaybeAgentGuardrailHit(ctx, q, runID, agent.ID, result.GuardrailKind)
@@ -259,7 +265,16 @@ func toolExecutionsInput(hits []agents.ToolExecutionHit) []map[string]string {
 	return chatmedia.ResolveToolExecutions(inputs)
 }
 
-func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, in AsyncRunInput, err error) error {
+func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, in AsyncRunInput, err error, results ...Result) error {
+	var tools []agents.ToolExecutionHit
+	var hits []agents.KnowledgeHit
+	if len(results) > 0 {
+		tools = results[0].ToolExecutions
+		hits = results[0].KnowledgeHits
+	}
+	if traceErr := persistRunTrace(ctx, runID, tools, hits, err); traceErr != nil {
+		return traceErr
+	}
 	msg := err.Error()
 	_, _ = q.UpdateAgentRunStatus(ctx, db.UpdateAgentRunStatusParams{
 		ID:          runID,
