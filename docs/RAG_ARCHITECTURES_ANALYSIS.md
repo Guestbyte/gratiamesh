@@ -10,7 +10,7 @@
 
 El artículo compara cuatro arquitecturas RAG en un corpus real (~50k documentos) y concluye que **Hybrid RAG + Reranking** es la que mejor sobrevive en producción: buen equilibrio entre precisión, latencia y complejidad operativa. Recomienda **Agentic RAG** solo para el ~30% de consultas complejas y **GraphRAG** para dominios con relaciones estables y preguntas multi-hop.
 
-**GratiaMesh hoy** ya supera el *Naive RAG* del artículo (tiene híbrido vector + léxico + RRF en PostgreSQL), pero **aún no tiene reranker**, el agente RAG es **parcialmente agéntico** (pre-inyección obligatoria + un round de tools), y **GraphRAG pragmático está en MVP** (grafo compartido en PostgreSQL, tools sync/async, sin pre-inyección automática — ver [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md)).
+**GratiaMesh hoy** ya supera el *Naive RAG* del artículo (tiene híbrido vector + léxico — `pg_trgm` y full-text PostgreSQL (`tsvector`) — + RRF), pero **aún no tiene reranker**, el agente RAG es **parcialmente agéntico** (pre-inyección obligatoria + un round de tools), y **GraphRAG pragmático está en MVP** (grafo compartido en PostgreSQL, tools sync/async, sin pre-inyección automática — ver [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md)).
 
 | Arquitectura (artículo) | Estado en GratiaMesh | Ajuste recomendado |
 |-------------------------|----------------------|--------------------|
@@ -77,7 +77,7 @@ flowchart TD
     B --> C[BuildRetriever]
     C --> D[EinoHybridRetriever]
     D --> E[vectorrepo.SearchHybridChunks]
-    E --> F["pgvector cosine + pg_trgm + RRF (k=60)"]
+    E --> F["pgvector cosine + pg_trgm + tsvector/ts_rank_cd + RRF (k=60)"]
     F --> G[SupervisorGraph.Invoke]
     G --> H["Pre-inject: Retrieved context (top-K=10)"]
     H --> I[LLM Generate]
@@ -92,7 +92,7 @@ flowchart TD
 | Top-K retrieval | 10 | `retrieval/eino_adapter.go` |
 | Pool candidatos RRF | 2× top-K por rama | `vectorrepo/repo.go` |
 | RRF constant k | 60 | SQL embebido |
-| Lexical | pg_trgm (`%`, `similarity`) | No BM25; **próximo:** + `tsvector`/`ts_rank_cd` 3ª rama — [`PLAN_TSVECTOR_RRF.md`](PLAN_TSVECTOR_RRF.md) |
+| Lexical | pg_trgm (`%`, `similarity`) + `tsvector` (`plainto_tsquery('simple')`, `ts_rank_cd`) | Dos ramas léxicas fusionadas con la vectorial por RRF; no BM25 |
 | Reranker | **No existe** | — |
 | HNSW index | Settings en `app_settings`, **sin índice creado** | — |
 | Pre-inyección RAG | **Siempre** si hay `knowledge_ids` | `agents/supervisor.go` |
@@ -124,7 +124,7 @@ chain = RetrievalQA.from_chain_type(llm=llm, retriever=retriever)
 GratiaMesh **nunca implementó Naive RAG puro**. Desde el POC ([`.sisyphus/plans/gratiamesh-v2-go-bifrost-poc-mejorado.md`](../.sisyphus/plans/gratiamesh-v2-go-bifrost-poc-mejorado.md) §D8) la decisión fue **híbrido obligatorio**:
 
 ```27:60:gratia-backend/internal/repository/vectorrepo/repo.go
-// vector_results (cosine) FULL OUTER JOIN trigram_results → RRF score
+// vector_results (cosine) FULL OUTER JOIN trigram_results FULL OUTER JOIN fts_results → RRF score
 ```
 
 Equivalente Go del flujo naive (solo vector) sería trivial — una query `ORDER BY embedding <=> $query LIMIT k` — pero **no es el path de producción**.
@@ -165,7 +165,7 @@ Es la arquitectura que **sobrevivió en producción** del artículo: −60% resp
 | Capa | Artículo | GratiaMesh | Gap |
 |------|----------|------------|-----|
 | Dense | ✅ | ✅ pgvector cosine | HNSW no aplicado en índice |
-| Sparse | BM25 | pg_trgm | Diferente ranking; OK para muchos casos |
+| Sparse | BM25 | pg_trgm + PostgreSQL full-text (`tsvector`) | Léxico complementario; no equivale a BM25 |
 | Fusión | RRF | ✅ RRF k=60 en una CTE | Constantes hardcoded |
 | Rerank | Cross-encoder | ❌ | **Gap principal** |
 | Candidatos → final | 20 → 5 | 20 → 10 (2×10) | Ampliar pool pre-rerank |
@@ -209,7 +209,7 @@ type Reranker interface {
 // 2. reranker.Rerank(ctx, query, chunks, topN=10)
 ```
 
-#### Opción B — BM25 nativo en Postgres
+#### Opción B — Full-text `tsvector` nativo en Postgres (no BM25)
 
 Sustituir o complementar trigram con `tsvector` + `ts_rank_cd`:
 
@@ -221,7 +221,7 @@ ALTER TABLE gratia.knowledge_chunks
 CREATE INDEX ON gratia.knowledge_chunks USING gin (search_vector);
 ```
 
-Tercera rama en la CTE RRF: `vector | trigram | bm25`. Complejidad **media**.
+Tercera rama en la CTE RRF: `vector | trigram | fts`. GratiaMesh usa `ts_rank_cd` con `plainto_tsquery('simple')`; es búsqueda full-text nativa y no debe describirse como BM25. Complejidad **media**.
 
 #### Opción C — ColBERT / late interaction
 

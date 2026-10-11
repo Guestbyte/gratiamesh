@@ -48,13 +48,27 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 			ORDER BY similarity(kc.content, $5) DESC
 			LIMIT $4 * 2
 		),
+		fts_results AS (
+			SELECT kc.id, kc.knowledge_id, kc.content,
+				ts_rank_cd(kc.search_vector, plainto_tsquery('simple', $5)) AS score,
+				ROW_NUMBER() OVER (
+					ORDER BY ts_rank_cd(kc.search_vector, plainto_tsquery('simple', $5)) DESC
+				) AS rank
+			FROM gratia.knowledge_chunks kc
+			WHERE ($3::uuid[] IS NULL OR kc.knowledge_id = ANY($3))
+			  AND kc.search_vector @@ plainto_tsquery('simple', $5)
+			ORDER BY score DESC
+			LIMIT $4 * 2
+		),
 		combined AS (
 			SELECT id, knowledge_id, content,
 				COALESCE(1.0 / (60 + vr.rank), 0) +
-				COALESCE(1.0 / (60 + tr.rank), 0) AS rrf_score,
+				COALESCE(1.0 / (60 + tr.rank), 0) +
+				COALESCE(1.0 / (60 + fr.rank), 0) AS rrf_score,
 				COALESCE(vr.score, 0) AS vector_score
 			FROM vector_results vr
 			FULL OUTER JOIN trigram_results tr USING (id, knowledge_id, content)
+			FULL OUTER JOIN fts_results fr USING (id, knowledge_id, content)
 		)
 		SELECT id, knowledge_id, content, rrf_score, vector_score
 		FROM combined
