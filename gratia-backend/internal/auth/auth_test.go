@@ -10,6 +10,20 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestHashPasswordUsesCurrentTimeCost(t *testing.T) {
+	hash, err := HashPassword("time-cost-test")
+	if err != nil {
+		t.Fatalf("hash password: %v", err)
+	}
+	params, _, _, err := decodePHCString(hash)
+	if err != nil {
+		t.Fatalf("decode generated hash: %v", err)
+	}
+	if params.Time < 2 {
+		t.Fatalf("generated Argon2id time cost = %d, want at least 2", params.Time)
+	}
+}
+
 func TestHashAndVerifyPassword(t *testing.T) {
 	hash, err := HashPassword("secret-value")
 	if err != nil {
