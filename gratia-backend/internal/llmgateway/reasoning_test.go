@@ -38,6 +38,35 @@ func TestEffectiveReasoningEffort(t *testing.T) {
 	}
 }
 
+func TestResolveChatReasoningRequestOverridesAgentAndLLM(t *testing.T) {
+	agent := pgtype.Text{String: "none", Valid: true}
+	llm := pgtype.Text{String: "high", Valid: true}
+	maxTokens := 128
+	requested := &ChatReasoning{Effort: "low", MaxTokens: &maxTokens}
+
+	got := ResolveChatReasoning(agent, llm, requested)
+	if got == nil || got.Effort != "low" || got.MaxTokens == nil || *got.MaxTokens != maxTokens {
+		t.Fatalf("request reasoning = %#v, want caller config to override agent and LLM", got)
+	}
+}
+
+func TestResolveChatReasoningWithoutRequestKeepsAgentOverLLM(t *testing.T) {
+	agent := pgtype.Text{String: "none", Valid: true}
+	llm := pgtype.Text{String: "high", Valid: true}
+
+	got := ResolveChatReasoning(agent, llm, nil)
+	if got == nil || got.Effort != "none" {
+		t.Fatalf("default reasoning = %#v, want agent none to override LLM high", got)
+	}
+}
+
+func TestResolveChatReasoningEmptyRequestObjectSuppressesDefaults(t *testing.T) {
+	got := ResolveChatReasoning(pgtype.Text{String: "none", Valid: true}, pgtype.Text{String: "high", Valid: true}, &ChatReasoning{})
+	if got == nil || got.Effort != "" || got.MaxTokens != nil {
+		t.Fatalf("empty caller object = %#v, want empty reasoning object to win", got)
+	}
+}
+
 func TestInjectReasoningIfAbsent(t *testing.T) {
 	effort := "medium"
 	p := map[string]any{"model": "x"}
