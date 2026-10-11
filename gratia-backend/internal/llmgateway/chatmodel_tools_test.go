@@ -95,6 +95,31 @@ func TestBifrostChatModelToolMessage_PropagatesToolCallIDAndName(t *testing.T) {
 	require.Equal(t, "do_thing", toolMsg.Name, "name must be forwarded alongside tool_call_id")
 }
 
+func TestBifrostChatModelWithReasoningConfig(t *testing.T) {
+	gw := &captureGateway{}
+	maxTokens := 128
+	model := llmgateway.NewBifrostChatModel(gw, "gpt-4").WithReasoningConfig(llmgateway.ChatReasoning{
+		Effort:    "low",
+		MaxTokens: &maxTokens,
+	})
+	_, err := model.Generate(context.Background(), []*schema.Message{{Role: schema.User, Content: "hi"}})
+	require.NoError(t, err)
+	require.NotNil(t, gw.lastReq.Reasoning)
+	require.Equal(t, "low", gw.lastReq.Reasoning.Effort)
+	require.NotNil(t, gw.lastReq.Reasoning.MaxTokens)
+	require.Equal(t, maxTokens, *gw.lastReq.Reasoning.MaxTokens)
+}
+
+func TestBifrostChatModelWithEmptyReasoningConfig(t *testing.T) {
+	gw := &captureGateway{}
+	model := llmgateway.NewBifrostChatModel(gw, "gpt-4").WithReasoningConfig(llmgateway.ChatReasoning{})
+	_, err := model.Generate(context.Background(), []*schema.Message{{Role: schema.User, Content: "hi"}})
+	require.NoError(t, err)
+	require.NotNil(t, gw.lastReq.Reasoning, "an explicit empty reasoning object must be forwarded")
+	require.Empty(t, gw.lastReq.Reasoning.Effort)
+	require.Nil(t, gw.lastReq.Reasoning.MaxTokens)
+}
+
 func TestBifrostChatModelWithReasoning(t *testing.T) {
 	gw := &captureGateway{}
 	m := llmgateway.NewBifrostChatModel(gw, "gpt-4").WithReasoning("high")

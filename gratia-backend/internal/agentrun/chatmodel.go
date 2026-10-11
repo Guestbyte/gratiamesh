@@ -34,6 +34,12 @@ import (
 // Callers must handle nil explicitly (the supervisor accepts a nil model
 // and falls back to a "no-llm" answer).
 func BuildChatModel(ctx context.Context, queries *db.Queries, agent db.GratiaAgent) *llmgateway.BifrostChatModel {
+	return BuildChatModelWithReasoning(ctx, queries, agent, nil)
+}
+
+// BuildChatModelWithReasoning builds the configured chat model, allowing a
+// request-provided reasoning object to override the agent/LLM defaults.
+func BuildChatModelWithReasoning(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, requested *llmgateway.ChatReasoning) *llmgateway.BifrostChatModel {
 	if !agent.LLMID.Valid {
 		return nil
 	}
@@ -48,8 +54,8 @@ func BuildChatModel(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 	}
 	m := llmgateway.NewBifrostChatModel(gateway, mid).
 		WithTemperature(llmgateway.EffectiveTemperature(agent.Temperature, llm.Temperature))
-	if effort := llmgateway.EffectiveReasoningEffort(agent.ReasoningEffort, llm.ReasoningEffort); effort != nil {
-		m = m.WithReasoning(*effort)
+	if reasoning := llmgateway.ResolveChatReasoning(agent.ReasoningEffort, llm.ReasoningEffort, requested); reasoning != nil {
+		m = m.WithReasoningConfig(*reasoning)
 	}
 	return m
 }
