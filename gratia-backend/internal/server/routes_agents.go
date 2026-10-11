@@ -15,6 +15,13 @@ import (
 func (s *Server) registerAgentRoutes(deps routeDeps) {
 	agentIDParam := docs.PathParam("id", "Identificador del agente")
 
+	s.registerRoute(http.MethodPost, "/api/v1/agents/estimate-cost", deps.withPerm("agents.read")(http.HandlerFunc(handlers.EstimateAgentCost)), &docs.Route{
+		Summary: "Estimate agent cost per run", Description: "Non-binding projection using the administrator-maintained app_settings.model_prices table; no provider price feed is implied.",
+		OperationID: "estimateAgentCost", Tags: []string{"Agents"}, Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Model, prompt and configured run/token caps", Required: true, Value: docs.GenericObject()},
+		Responses:   map[int]docs.Response{http.StatusOK: {Description: "Estimate or explicit unavailable-pricing result", Value: docs.GenericObject()}, http.StatusBadRequest: docs.BadRequest(), http.StatusUnauthorized: docs.AuthRequired()},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/agents", deps.withPerm("agents.read")(http.HandlerFunc(handlers.ListAgents)), &docs.Route{
 		Summary:     "Listar agentes",
 		Description: "Devuelve la lista paginada de agentes.",
