@@ -21,7 +21,7 @@ type Argon2Params struct {
 }
 
 var defaultParams = Argon2Params{
-	Time:    1,
+	Time:    2,
 	Memory:  64 * 1024, // 64 MB en KiB
 	Threads: 4,
 	KeyLen:  32,
@@ -62,6 +62,20 @@ func VerifyPassword(password, encoded string) (bool, error) {
 		return true, nil
 	}
 	return false, nil
+}
+
+// PasswordNeedsRehash reports whether a valid PHC hash uses any Argon2id
+// parameter below the current policy. It does not reveal the encoded hash.
+func PasswordNeedsRehash(encoded string) (bool, error) {
+	params, _, _, err := decodePHCString(encoded)
+	if err != nil {
+		return false, err
+	}
+	return params.Time < defaultParams.Time ||
+		params.Memory < defaultParams.Memory ||
+		params.Threads < defaultParams.Threads ||
+		params.KeyLen < defaultParams.KeyLen ||
+		params.SaltLen < defaultParams.SaltLen, nil
 }
 
 func encodePHCString(params Argon2Params, salt, hash []byte) string {
