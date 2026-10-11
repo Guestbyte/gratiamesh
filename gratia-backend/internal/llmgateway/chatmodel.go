@@ -22,9 +22,10 @@ type BifrostChatModel struct {
 	tools       []*schema.ToolInfo
 	temperature float64
 	setTemp     bool
-	// reasoningEffort, when setReasoning is true, is sent as reasoning.effort.
-	reasoningEffort string
-	setReasoning    bool
+	// reasoning, when setReasoning is true, is sent as the caller's reasoning
+	// object or the resolved agent/LLM default.
+	reasoning    ChatReasoning
+	setReasoning bool
 	// toolChoice, when non-empty, overrides the default "auto". The router
 	// ADK sets this to "required" so the supervisor model always
 	// delegates (rather than answering in prose). OpenAI's accepted
@@ -66,8 +67,21 @@ func (m *BifrostChatModel) WithReasoning(effort string) *BifrostChatModel {
 	if v == "" {
 		return m
 	}
+	return m.WithReasoningConfig(ChatReasoning{Effort: v})
+}
+
+// WithReasoningConfig returns a copy that sends the supplied reasoning object
+// on each request, including an explicitly empty object from a caller.
+func (m *BifrostChatModel) WithReasoningConfig(reasoning ChatReasoning) *BifrostChatModel {
+	if m == nil {
+		return nil
+	}
 	out := *m
-	out.reasoningEffort = v
+	out.reasoning = reasoning
+	if reasoning.MaxTokens != nil {
+		maxTokens := *reasoning.MaxTokens
+		out.reasoning.MaxTokens = &maxTokens
+	}
 	out.setReasoning = true
 	return &out
 }
@@ -80,14 +94,14 @@ func (m *BifrostChatModel) WithTools(tools []*schema.ToolInfo) (model.ToolCallin
 		return m, nil
 	}
 	return &BifrostChatModel{
-		gateway:         m.gateway,
-		modelID:         m.modelID,
-		tools:           tools,
-		temperature:     m.temperature,
-		setTemp:         m.setTemp,
-		reasoningEffort: m.reasoningEffort,
-		setReasoning:    m.setReasoning,
-		toolChoice:      m.toolChoice,
+		gateway:      m.gateway,
+		modelID:      m.modelID,
+		tools:        tools,
+		temperature:  m.temperature,
+		setTemp:      m.setTemp,
+		reasoning:    m.reasoning,
+		setReasoning: m.setReasoning,
+		toolChoice:   m.toolChoice,
 	}, nil
 }
 

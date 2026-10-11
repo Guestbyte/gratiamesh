@@ -123,7 +123,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 	)
 	defer span.End()
 
-	chatModel := BuildChatModel(ctx, queries, agent)
+	chatModel := BuildChatModelWithReasoning(ctx, queries, agent, opts.Reasoning)
 
 	retriever, err := BuildRetriever(ctx, queries, agent, opts.ExtraUserKnowledgeIDs)
 	if err != nil {
@@ -197,7 +197,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 	)
 	defer supSpan.End()
 
-	chatModel := BuildChatModel(ctx, queries, agent)
+	chatModel := BuildChatModelWithReasoning(ctx, queries, agent, opts.Reasoning)
 
 	retriever, err := BuildRetriever(ctx, queries, agent, opts.ExtraUserKnowledgeIDs)
 	if err != nil {

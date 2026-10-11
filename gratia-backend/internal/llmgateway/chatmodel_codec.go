@@ -132,7 +132,12 @@ func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) C
 		req.Temperature = &t
 	}
 	if m.setReasoning {
-		req.Reasoning = &ChatReasoning{Effort: m.reasoningEffort}
+		reasoning := m.reasoning
+		if reasoning.MaxTokens != nil {
+			maxTokens := *reasoning.MaxTokens
+			reasoning.MaxTokens = &maxTokens
+		}
+		req.Reasoning = &reasoning
 	}
 
 	return req
