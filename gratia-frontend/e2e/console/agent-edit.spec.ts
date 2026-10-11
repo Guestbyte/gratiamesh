@@ -89,6 +89,31 @@ test.describe('v2 agent edit page', () => {
     await expect(page.locator('.g2-cell-name', { hasText: name })).toHaveCount(0, { timeout: 15000 });
   });
 
+  test('shows per-run estimate when model and token budget change', async ({ page }) => {
+    let estimateRequests = 0;
+    await page.route('**/api/v1/agents/estimate-cost', async (route) => {
+      estimateRequests++;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          model_name: 'test/model', estimated_input_tokens: 10,
+          estimated_output_tokens: 990, estimated_cost_usd: 0.0123,
+          pricing_available: true, pricing_source: 'app_settings.model_prices',
+        }),
+      });
+    });
+    await page.goto('/v2/build/agents/edit/?id=new');
+    const model = page.getByTestId('v2-agent-edit-llm');
+    await expect(model.locator('option:not([value=""])').first()).toBeAttached({ timeout: 15000 });
+    await model.selectOption({ index: 1 });
+    await page.getByTestId('v2-agent-edit-advanced').locator('summary').click();
+    await page.getByTestId('v2-agent-edit-advanced').locator('.g2-switch__track').first().click();
+    await page.getByTestId('v2-agent-edit-max-tokens').fill('1000');
+    await expect(page.getByTestId('v2-agent-edit-cost')).toContainText('$0.0123', { timeout: 10000 });
+    expect(estimateRequests).toBeGreaterThan(0);
+  });
+
   test('dirty tracking: edit prompt marks unsaved, discard reverts', async ({ page }) => {
     await page.getByTestId('v2-agents-new').click();
     await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
