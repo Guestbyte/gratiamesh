@@ -69,7 +69,7 @@ Validación en handler (y/o CHECK SQL). Bifrost traduce a la forma del provider.
 
 ### 3.4 Override por request body (API)
 
-**Confirmado:** si el cliente ya envía `reasoning` en el body de `/v1/chat/completions` o `/v1/responses`, **gana el body** (no se pisa con la ficha). Paridad con temperature en passthrough de agentes (`payload["temperature"]` solo si falta).
+**Confirmado e implementado (2026-10-11):** si el cliente ya envía `reasoning` en `/v1/chat/completions` o `/v1/responses`, **gana el body**. En el path `agent:` se conserva también el objeto del request para runs streaming y no-streaming; un objeto explícito vacío suprime los defaults, mientras que omitirlo mantiene agente > LLM. Tests unitarios focalizados del decode, resolución y wire pasan.
 
 Paths internos sin body de cliente (`agentrun` / Eino) siempre usan `EffectiveReasoningEffort`.
 

@@ -71,6 +71,24 @@ func EffectiveReasoningEffort(agent, llm pgtype.Text) *string {
 	return nil
 }
 
+// ResolveChatReasoning gives a caller-provided reasoning object precedence over
+// the agent/LLM defaults. When the caller omits the object, it resolves the
+// configured agent override followed by the linked LLM default; nil means omit.
+func ResolveChatReasoning(agent, llm pgtype.Text, requested *ChatReasoning) *ChatReasoning {
+	if requested != nil {
+		resolved := *requested
+		if requested.MaxTokens != nil {
+			maxTokens := *requested.MaxTokens
+			resolved.MaxTokens = &maxTokens
+		}
+		return &resolved
+	}
+	if effort := EffectiveReasoningEffort(agent, llm); effort != nil {
+		return &ChatReasoning{Effort: *effort}
+	}
+	return nil
+}
+
 // InjectReasoningIfAbsent adds reasoning.effort to an OpenAI-compatible payload
 // when the client did not already supply a reasoning object.
 func InjectReasoningIfAbsent(payload map[string]any, effort *string) {

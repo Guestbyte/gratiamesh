@@ -246,7 +246,7 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 	if message, allowed := agentExecutionGateMessage(ctx); !allowed {
 		return nil, http.StatusServiceUnavailable, errors.New(message)
 	}
-	agent, messages, publicModelID, err := prepareAgentChatRun(ctx, rawBody)
+	agent, messages, publicModelID, reasoning, err := prepareAgentChatRun(ctx, rawBody)
 	if err != nil {
 		return nil, http.StatusBadRequest, err
 	}
@@ -263,6 +263,7 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 		SessionID: uuid.New(),
 		RunID:     uuid.New(),
 		Store:     memory.NewSliceMessageStore(messages),
+		Reasoning: reasoning,
 	})
 	if err != nil {
 		if message, blocked := agentExecutionErrorMessage(err); !blocked {
@@ -292,29 +293,43 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 	return body, http.StatusOK, nil
 }
 
-func prepareAgentChatRun(ctx context.Context, rawBody []byte) (db.GratiaAgent, []*schema.Message, string, error) {
+func prepareAgentChatRun(ctx context.Context, rawBody []byte) (db.GratiaAgent, []*schema.Message, string, *llmgateway.ChatReasoning, error) {
 	var payload struct {
 		Model string `json:"model"`
 	}
 	if err := json.Unmarshal(rawBody, &payload); err != nil {
-		return db.GratiaAgent{}, nil, "", fmt.Errorf("invalid JSON body: %w", err)
+		return db.GratiaAgent{}, nil, "", nil, fmt.Errorf("invalid JSON body: %w", err)
+	}
+	reasoning, err := decodeAgentChatReasoning(rawBody)
+	if err != nil {
+		return db.GratiaAgent{}, nil, "", nil, err
 	}
 
 	queries := db.New(db.Pool)
 	target, err := resolveChatTarget(ctx, queries, payload.Model)
 	if err != nil {
-		return db.GratiaAgent{}, nil, "", err
+		return db.GratiaAgent{}, nil, "", nil, err
 	}
 	if target.kind != chatTargetAgent {
-		return db.GratiaAgent{}, nil, "", errors.New("not an agent target")
+		return db.GratiaAgent{}, nil, "", nil, errors.New("not an agent target")
 	}
 
 	rawMessages, _, err := parseOpenAIChatMessages(rawBody)
 	if err != nil {
-		return db.GratiaAgent{}, nil, "", err
+		return db.GratiaAgent{}, nil, "", nil, err
 	}
 	messages := chatprotocol.SanitizeOpenAIAgentMessages(rawMessages)
-	return target.agent, messages, normalizeChatModelID(payload.Model), nil
+	return target.agent, messages, normalizeChatModelID(payload.Model), reasoning, nil
+}
+
+func decodeAgentChatReasoning(rawBody []byte) (*llmgateway.ChatReasoning, error) {
+	var payload struct {
+		Reasoning *llmgateway.ChatReasoning `json:"reasoning"`
+	}
+	if err := json.Unmarshal(rawBody, &payload); err != nil {
+		return nil, fmt.Errorf("invalid JSON body: %w", err)
+	}
+	return payload.Reasoning, nil
 }
 
 func marshalAgentChatCompletion(agent db.GratiaAgent, result agentrun.Result, publicModelID string, usageAcc *llmgateway.UsageAccumulator) ([]byte, error) {
@@ -369,7 +384,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	if message, allowed := agentExecutionGateMessage(ctx); !allowed {
 		return &agentStreamHTTPError{Code: http.StatusServiceUnavailable, Err: errors.New(message)}
 	}
-	agent, messages, _, err := prepareAgentChatRun(ctx, rawBody)
+	agent, messages, _, reasoning, err := prepareAgentChatRun(ctx, rawBody)
 	if err != nil {
 		return &agentStreamHTTPError{Code: http.StatusBadRequest, Err: err}
 	}
@@ -393,6 +408,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 		SessionID: uuid.New(),
 		RunID:     uuid.New(),
 		Store:     memory.NewSliceMessageStore(messages),
+		Reasoning: reasoning,
 		Stream:    true,
 		Emit: func(m *schema.Message) {
 			if m == nil || m.Content == "" {
