@@ -62,6 +62,7 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   Operate: [
     { id: 'Overview', label: 'Overview', href: '/v2/operate/overview', available: true, perm: null },
     { id: 'Jobs', label: 'Jobs', href: '/v2/operate/jobs', available: true, perm: 'jobs.read' },
+    { id: 'Runs', label: 'Agent runs', href: '/v2/operate/runs', available: true, perm: 'agents.read' },
     { id: 'Webhooks', label: 'Webhooks', href: '/v2/operate/webhooks', available: true, perm: 'webhooks.read' },
     { id: 'Alerts', label: 'Alerts', href: '/v2/operate/alerts', available: true, perm: ['settings.read', 'eval.read'] },
     { id: 'Autoscaling', label: 'Autoscaling', href: '/v2/operate/autoscaling', available: true, perm: 'autoscaling.read' },

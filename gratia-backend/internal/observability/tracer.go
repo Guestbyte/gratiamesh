@@ -23,6 +23,11 @@ var (
 )
 
 func InitTracer(serviceName string) func() {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("OTEL_SDK_DISABLED")), "true") || strings.EqualFold(strings.TrimSpace(os.Getenv("OTEL_TRACES_EXPORTER")), "none") {
+		tracer = otel.Tracer(serviceName)
+		return func() {}
+	}
+
 	// Prefer LangSmith when LANGSMITH_TRACING + API key are set (platform UI vars).
 	if cfg := langsmithOTLPConfigFromEnv(); cfg != nil {
 		if err := initOTLPTracer(serviceName, cfg.TracesURL, cfg.Headers); err != nil {
@@ -51,7 +56,8 @@ func InitTracer(serviceName string) func() {
 		}
 	}
 
-	if strings.EqualFold(os.Getenv("OTEL_TRACES_EXPORTER"), "stdout") {
+	exporter := strings.TrimSpace(os.Getenv("OTEL_TRACES_EXPORTER"))
+	if strings.EqualFold(exporter, "stdout") {
 		return initStdoutTracer(serviceName)
 	}
 

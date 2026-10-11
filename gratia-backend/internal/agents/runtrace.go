@@ -36,6 +36,7 @@ type ToolExecutionHit struct {
 	Name       string `json:"name"`
 	Args       string `json:"args,omitempty"`
 	Result     string `json:"result,omitempty"`
+	LatencyMS  int64  `json:"latency_ms,omitempty"`
 	Backend    string `json:"backend,omitempty"`
 	ToolType   string `json:"tool_type,omitempty"`
 	MCPServer  string `json:"mcp_server,omitempty"`
@@ -66,11 +67,11 @@ func ToolExecMetaFromContext(ctx context.Context) (ToolExecMeta, bool) {
 // RunTrace accumulates knowledge collections that meaningfully contributed
 // chunks during one agent invocation (pre-inject RAG and/or search_knowledge).
 type RunTrace struct {
-	mu             sync.Mutex
-	hits           map[string]*KnowledgeHit
-	order          []string
-	toolExecutions []ToolExecutionHit
-	doomLastFP     string
+	mu              sync.Mutex
+	hits            map[string]*KnowledgeHit
+	order           []string
+	toolExecutions  []ToolExecutionHit
+	doomLastFP      string
 	doomConsecutive int
 }
 

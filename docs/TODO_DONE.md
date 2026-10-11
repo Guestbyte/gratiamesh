@@ -7,6 +7,17 @@
 
 ---
 
+## Agent run-detail — escritorio del detective R4/R9 — cerrado 2026-10-11
+
+| Ítem | Nota |
+|------|------|
+| UI / API | `/v2/operate/runs`, `GET /api/v1/agent-runs`, `GET /api/v1/agent-runs/{id}/trace`; solo runs del propietario autenticado |
+| Traza | Migration 00098; tools y knowledge hits con args/result truncados y secretos redactados; clasificación de error; límite DB conservador |
+| Verificación | Suites Go focalizadas pasan con `-p 1`; paquete `server` compila; Astro build 53 páginas; Playwright `operate-runs.spec.ts` pasa con 1 worker · smoke de fallo real no realizado |
+| Plan | [`PLAN_PRODUCTION_READINESS.md`](PLAN_PRODUCTION_READINESS.md) G-2 |
+
+---
+
 ## tsvector — tercera rama FTS de RRF — cerrado 2026-10-11
 
 | Ítem | Nota |
