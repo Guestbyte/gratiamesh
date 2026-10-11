@@ -50,6 +50,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   item `S` en backlog.
 
 ### Added
+- **Búsqueda híbrida full-text:** tercera rama PostgreSQL `tsvector` + `ts_rank_cd` en RRF (pgvector + pg_trgm + FTS), con columna `search_vector` generada e índice GIN (mig. 00097). Tests de ID exacto y ramas léxicas vacías.
 - **Fuzzing F1–F2 (2026-10-04):** propiedades deterministas (`testing/quick`) + campañas Go fuzz acotadas para sanitización del protocolo de chat, ruteo MIME, extracción UTF-8/Tika y prioridades de jobs. `make fuzz` es independiente de Postgres; `test-all` lo incluye. Sin dependencias nuevas ni cambios de runtime.
 - **R3 follow-ups (2026-10-04):** códigos de error diferenciados en el gate de
   ejecución (503 `agent execution is disabled` vs `runtime configuration

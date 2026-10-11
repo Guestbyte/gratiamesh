@@ -7,6 +7,16 @@
 
 ---
 
+## tsvector — tercera rama FTS de RRF — cerrado 2026-10-11
+
+| Ítem | Nota |
+|------|------|
+| `SearchHybridChunks` | Añadida rama PostgreSQL FTS con `tsvector` generado (`simple`), GIN y `ts_rank_cd` en RRF junto a pgvector + pg_trgm · migration 00097 |
+| Verificación | Tests de ID exacto fuera de pools dense/trigram y rama léxica vacía; `go test -p 1` en `vectorrepo` + `retrieval` pasa con Postgres · smoke de API no realizado |
+| Plan | [`PLAN_TSVECTOR_RRF.md`](PLAN_TSVECTOR_RRF.md) |
+
+---
+
 ## MEM-0 — clave de plataforma MCP solo a runners propios — cerrado 2026-10-07
 
 | Ítem | Nota |
