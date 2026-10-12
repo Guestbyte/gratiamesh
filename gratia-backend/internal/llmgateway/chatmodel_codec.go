@@ -84,8 +84,8 @@ func (m *BifrostChatModel) toChatRequest(input []*schema.Message, stream bool) C
 						continue
 					}
 					calls = append(calls, map[string]interface{}{
-						"id":       tc.ID,
-						"type":     "function",
+						"id":   tc.ID,
+						"type": "function",
 						"function": map[string]interface{}{
 							"name":      tc.Function.Name,
 							"arguments": tc.Function.Arguments,
@@ -161,10 +161,15 @@ func einoMessageContent(msg *schema.Message) interface{} {
 // parseChatCompletion decodes a non-streaming Bifrost response. We take
 // the first choice only; the tool_calls field round-trips verbatim
 // because eino's schema.ToolCall already matches the OpenAI shape.
+const maxChatCompletionBodyBytes = 16 << 20
+
 func parseChatCompletion(r io.Reader) (*schema.Message, int32, int32, error) {
-	raw, err := io.ReadAll(r)
+	raw, err := io.ReadAll(io.LimitReader(r, maxChatCompletionBodyBytes+1))
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("read completion: %w", err)
+	}
+	if len(raw) > maxChatCompletionBodyBytes {
+		return nil, 0, 0, fmt.Errorf("completion response exceeds the 16 MiB limit")
 	}
 	return parseChatCompletionBytes(raw)
 }
