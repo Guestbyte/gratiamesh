@@ -2,6 +2,8 @@ package agents
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -199,6 +201,37 @@ func TestRepeatedInvalidToolArgumentsConsumeDoomLoopBudget(t *testing.T) {
 	}
 }
 
+func TestOversizedInvalidToolArgumentsSkipDoomLoopCanonicalization(t *testing.T) {
+	largeArgs := `{"amount":"` + strings.Repeat("x", maxToolArgumentsLen+1) + `"}`
+	model := &schemaValidationModel{arguments: largeArgs, repeatArguments: largeArgs, repeatToolCall: true}
+	executions := 0
+	graph := NewSupervisorGraph(SupervisorConfig{
+		MessageStore: memory.NewSliceMessageStore([]*schema.Message{{Role: schema.User, Content: "charge"}}),
+		ChatModel:    model,
+		RunBudget:    &guardrails.RunBudget{DoomLoopThreshold: 2, DoomLoopThresholdSet: true},
+		Tools:        []Tool{sideEffectingChargeTool(&executions)},
+	})
+	ctx, trace := WithRunTrace(context.Background())
+	_, err := graph.Invoke(ctx, SupervisorInput{SessionID: uuid.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if executions != 0 {
+		t.Fatalf("oversized invalid arguments executed tool %d times", executions)
+	}
+	var feedback map[string]interface{}
+	if err := json.Unmarshal([]byte(model.feedback), &feedback); err != nil {
+		t.Fatalf("feedback is not structured JSON: %q (%v)", model.feedback, err)
+	}
+	errInfo := feedback["error"].(map[string]interface{})
+	if errInfo["loop_detected"] != false {
+		t.Fatalf("oversized args should skip doom-loop canonicalization, got %v", errInfo["loop_detected"])
+	}
+	if len(trace.ToolExecutionsCopy()) != 2 {
+		t.Fatal("both rejected calls should remain observable")
+	}
+}
+
 func TestToolArgumentAndSchemaSizesAreBounded(t *testing.T) {
 	largeArgs := `{"value":"` + strings.Repeat("a", (1<<20)+1) + `"}`
 	if err := ValidateToolArguments(nil, largeArgs); err == nil {
@@ -231,6 +264,66 @@ func TestToolSchemaRejectsExternalReferences(t *testing.T) {
 	}, `{}`)
 	if err == nil {
 		t.Fatal("external schema reference should fail closed")
+	}
+}
+
+func TestToolSchemaRejectsExtremeNumberExponentWithoutPanic(t *testing.T) {
+	if err := ValidateToolArguments(map[string]interface{}{
+		"type": "object",
+		"properties": map[string]interface{}{
+			"value": map[string]interface{}{"type": "number", "maximum": 10},
+		},
+	}, `{"value":1e1000001}`); err == nil {
+		t.Fatal("extreme numeric exponent should be rejected before schema validation")
+	}
+}
+
+func TestToolSchemaRejectsExtremeSchemaNumberExponent(t *testing.T) {
+	if err := ValidateToolArguments(map[string]interface{}{
+		"type": "object",
+		"properties": map[string]interface{}{
+			"value": map[string]interface{}{"type": "number", "maximum": json.Number("1e1000001")},
+		},
+	}, `{"value":1}`); err == nil {
+		t.Fatal("extreme schema exponent should be rejected before compilation")
+	}
+}
+
+func TestToolSchemaPreservesIntegerPrecision(t *testing.T) {
+	err := ValidateToolArguments(map[string]interface{}{
+		"type": "object",
+		"properties": map[string]interface{}{
+			"value": map[string]interface{}{
+				"type": "integer", "maximum": int64(9007199254740992),
+			},
+		},
+	}, `{"value":9007199254740993}`)
+	if err == nil {
+		t.Fatal("integer above maximum must be rejected without float64 rounding")
+	}
+}
+
+func TestToolSchemaEnforcesUnevaluatedPropertiesAcrossAllOf(t *testing.T) {
+	err := ValidateToolArguments(map[string]interface{}{
+		"type": "object",
+		"allOf": []interface{}{
+			map[string]interface{}{"properties": map[string]interface{}{
+				"allowed": map[string]interface{}{"type": "string"},
+			}},
+		},
+		"unevaluatedProperties": false,
+	}, `{"allowed":"yes","extra":true}`)
+	if err == nil {
+		t.Fatal("unevaluated property must be rejected by the original Draft 2020-12 schema")
+	}
+}
+
+func TestHashToolArgumentsBoundsBytesProcessed(t *testing.T) {
+	large := strings.Repeat("x", maxToolArgumentsLen+1)
+	got := hashToolArguments(large)
+	prefixHash := sha256.Sum256([]byte(large[:maxToolArgumentsLen]))
+	if got != hex.EncodeToString(prefixHash[:]) {
+		t.Fatalf("oversized argument hash should cover only the bounded prefix")
 	}
 }
 

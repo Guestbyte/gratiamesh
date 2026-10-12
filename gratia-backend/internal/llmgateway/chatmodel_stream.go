@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"runtime/debug"
 	"strings"
@@ -32,6 +33,8 @@ import (
 // To produce a single coherent message the stream consumer would have to
 // aggregate. Instead we accumulate in-flight tool_calls here and emit
 // one ToolCall per chunk index, filling fields across chunks.
+const maxStreamToolArgumentsBytes = 1 << 20
+
 func (m *BifrostChatModel) Stream(ctx context.Context, input []*schema.Message, opts ...model.Option) (*schema.StreamReader[*schema.Message], error) {
 	if m == nil {
 		return nil, ErrNoChatModel
@@ -55,11 +58,17 @@ func (m *BifrostChatModel) Stream(ctx context.Context, input []*schema.Message, 
 		defer writer.Close()
 
 		var lastPrompt, lastCompletion int32
-		scanner := bufio.NewScanner(body)
+		streamBody := &io.LimitedReader{R: body, N: maxChatCompletionBodyBytes + 1}
+		scanner := bufio.NewScanner(streamBody)
+		scanner.Buffer(make([]byte, 64*1024), maxChatCompletionBodyBytes+1)
 		// Accumulators keyed by tool-call index so multi-chunk
 		// tool_calls are assembled before being emitted.
 		tcByIdx := make(map[int]*schema.ToolCall)
 		for scanner.Scan() {
+			if streamBody.N == 0 {
+				writer.Send(nil, fmt.Errorf("stream response exceeds the 16 MiB limit"))
+				return
+			}
 			line := scanner.Text()
 			if !strings.HasPrefix(line, "data: ") {
 				continue
@@ -104,7 +113,12 @@ func (m *BifrostChatModel) Stream(ctx context.Context, input []*schema.Message, 
 						// chunk carries its own _idx/args pair, so
 						// we extract just the `args` field and
 						// concatenate.
-						existing.Function.Arguments += extractArgsPayload(newCall.Function.Arguments)
+						argsPayload := extractArgsPayload(newCall.Function.Arguments)
+						if len(existing.Function.Arguments)+len(argsPayload) > maxStreamToolArgumentsBytes {
+							writer.Send(nil, fmt.Errorf("streamed tool arguments exceed the 1 MiB limit"))
+							return
+						}
+						existing.Function.Arguments += argsPayload
 					}
 				}
 				// Build the assembled message using the current snapshot.
@@ -120,6 +134,14 @@ func (m *BifrostChatModel) Stream(ctx context.Context, input []*schema.Message, 
 			if writer.Send(msg, nil) {
 				return
 			}
+		}
+		if err := scanner.Err(); err != nil {
+			if streamBody.N == 0 {
+				writer.Send(nil, fmt.Errorf("stream response exceeds the 16 MiB limit"))
+			} else {
+				writer.Send(nil, fmt.Errorf("read stream: %w", err))
+			}
+			return
 		}
 		RecordUsage(ctx, lastPrompt, lastCompletion)
 	}()
@@ -140,8 +162,8 @@ func decodeStreamChunk(data string) (*schema.Message, bool) {
 		Choices []struct {
 			FinishReason string `json:"finish_reason"`
 			Delta        struct {
-				Role    string `json:"role"`
-				Content string `json:"content"`
+				Role      string `json:"role"`
+				Content   string `json:"content"`
 				ToolCalls []struct {
 					Index    int    `json:"index"`
 					ID       string `json:"id"`
@@ -172,27 +194,27 @@ func decodeStreamChunk(data string) (*schema.Message, bool) {
 	if delta.Role != "" {
 		msg.Role = schema.RoleType(delta.Role)
 	}
-if len(delta.ToolCalls) > 0 {
-			calls := make([]schema.ToolCall, 0, len(delta.ToolCalls))
-			for _, tc := range delta.ToolCalls {
-				// Encode the OpenAI `index` field into the Arguments
-				// prefix so the stream accumulator can rebuild a
-				// complete call. The Arguments field is JSON, but
-				// since schema.ToolCall has no dedicated Index field
-				// we hijack the prefix. The accumulator parses and
-				// strips it. This is intentional — we never pass this
-				// ToolCall up the stack without first reassembling.
-				calls = append(calls, schema.ToolCall{
-					ID: tc.ID,
-					Function: schema.FunctionCall{
-						Name:      tc.Function.Name,
-						Arguments: fmt.Sprintf(`{"_idx":%d,"args":%s}`, tc.Index, jsonString(tc.Function.Arguments)),
-					},
-				})
-			}
-			msg.ToolCalls = calls
+	if len(delta.ToolCalls) > 0 {
+		calls := make([]schema.ToolCall, 0, len(delta.ToolCalls))
+		for _, tc := range delta.ToolCalls {
+			// Encode the OpenAI `index` field into the Arguments
+			// prefix so the stream accumulator can rebuild a
+			// complete call. The Arguments field is JSON, but
+			// since schema.ToolCall has no dedicated Index field
+			// we hijack the prefix. The accumulator parses and
+			// strips it. This is intentional — we never pass this
+			// ToolCall up the stack without first reassembling.
+			calls = append(calls, schema.ToolCall{
+				ID: tc.ID,
+				Function: schema.FunctionCall{
+					Name:      tc.Function.Name,
+					Arguments: fmt.Sprintf(`{"_idx":%d,"args":%s}`, tc.Index, jsonString(tc.Function.Arguments)),
+				},
+			})
 		}
-		return msg, true
+		msg.ToolCalls = calls
+	}
+	return msg, true
 }
 
 // newCallIndex extracts the OpenAI tool_call index previously encoded

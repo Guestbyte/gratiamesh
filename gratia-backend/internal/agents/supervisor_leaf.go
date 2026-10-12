@@ -253,7 +253,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 		if validateArgs {
 			if err := ValidateToolArguments(parameters, args); err != nil {
 				loopDetected := false
-				if trace := RunTraceFromContext(ctx); trace != nil {
+				if trace := RunTraceFromContext(ctx); trace != nil && len(args) <= maxToolArgumentsLen {
 					threshold := guardrails.EffectiveDoomLoopThreshold(g.effectiveRunBudget())
 					if blocked, _ := trace.CheckDoomLoop(toolName, args, threshold); blocked {
 						guardrails.IncDoomLoopDetected()
