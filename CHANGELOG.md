@@ -8,6 +8,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 ## [Unreleased]
 
 ### Security
+- **Rehash Argon2id al iniciar sesión:** un login correcto actualiza hashes con parámetros inferiores a la política vigente (`t=2`) mediante compare-and-swap, sin sobrescribir un cambio concurrente de contraseña; los intentos fallidos no rehashean.
 - **Seguridad olas 1–2 / W4 tranche 2 (2026-10-07; sin despliegue productivo):** autorización de tools/chat, JWT y XSS; DSN PostgreSQL con read-only/statement timeout y dial SSRF-safe; credenciales ligadas al destino; límites Tika/configbundle/multipart y S3-key imports; allowlist y DNS pinning para MCP/S3; DuckDB fail-closed con path jail y validación en el backend. Tranche 2 implementada y revisada; residuos y límites de verificación en `docs/PLAN_SECURITY_REMEDIATION.md` §§10–12.
 - **W4 tranche 2 — follow-up de límites (2026-10-07):** `storage.Store` exige `GetLimited`; imports por S3 devuelven 413 con lectura acotada; DuckDB separa el bootstrap CSV/Parquet con external access del runtime de consultas, que vuelve a abrir con external access apagado. Revisión independiente aprobada; suite Go pasa excluyendo dos pruebas sensibles a estado/contención de la BD compartida (paquete `jobs` revalidado completo) y el E2E import/export dirigido pasa (2 pruebas). Sin rollout productivo; queda riesgo limitado durante la lectura bootstrap de fuentes allowlisted.
 - **MEM-0 (2026-10-07): el cliente MCP ya no filtra `X-Gratia-MCP-Key` a servidores
@@ -26,6 +27,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   `event=platform_key_withheld` lo señala). Doc: `docs/SANDBOX_ADMIN.md`.
 
 ### Docs
+- **Piloto NASA/JPL:** se documentan el hallazgo acotado de autenticación, la corrección y sus pruebas; queda explícito que datasource/SSRF, extracción y jobs/reintentos siguen sin auditar y que GratiaMesh no está certificado por NASA.
 - **NASA/JPL Power of Ten — investigación y plan para GratiaMesh:** distingue las 10 reglas JPL, la adaptación de 12 reglas de `LordMoMa/Ai_skills` y las obligaciones NASA reales; propone aplicación Go basada en riesgo, sin declarar compliance ni abrir implementación.
 - **PLAN_AI_MEMORY (2026-10-07):** marcado MEM-0 como completado en `c049315e`, corregidos los riesgos ya mitigados y aclarado que F1 sigue pendiente de aprobación; no se inicia la integración.
 - **PLAN_SECURITY_REMEDIATION (2026-10-07):** reconciliado el estado de W4 con el follow-up publicado en `74c4d4f6` y sus residuales operativos.
