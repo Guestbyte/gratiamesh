@@ -35,6 +35,7 @@ type KnowledgeHit struct {
 type ToolExecutionHit struct {
 	Name       string `json:"name"`
 	Args       string `json:"args,omitempty"`
+	ArgsHash   string `json:"args_hash,omitempty"`
 	Result     string `json:"result,omitempty"`
 	LatencyMS  int64  `json:"latency_ms,omitempty"`
 	Backend    string `json:"backend,omitempty"`

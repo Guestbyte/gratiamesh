@@ -231,6 +231,64 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 		toolName := tc.Function.Name
 		args := tc.Function.Arguments
 
+		var registeredTool *Tool
+		for i := range g.config.Tools {
+			if g.config.Tools[i].Name == toolName {
+				registeredTool = &g.config.Tools[i]
+				break
+			}
+		}
+		var parameters map[string]interface{}
+		validateArgs := registeredTool != nil
+		if registeredTool != nil {
+			parameters = registeredTool.Parameters
+		} else if _, ok := g.config.SubAgents[toolName]; ok {
+			validateArgs = true
+			parameters = map[string]interface{}{
+				"type": "object",
+				"properties": map[string]interface{}{
+					"query": map[string]interface{}{"type": "string"},
+				},
+			}
+		}
+		if validateArgs {
+			if err := ValidateToolArguments(parameters, args); err != nil {
+				loopDetected := false
+				if trace := RunTraceFromContext(ctx); trace != nil && len(args) <= maxToolArgumentsLen {
+					threshold := guardrails.EffectiveDoomLoopThreshold(g.effectiveRunBudget())
+					if blocked, _ := trace.CheckDoomLoop(toolName, args, threshold); blocked {
+						guardrails.IncDoomLoopDetected()
+						loopDetected = true
+					}
+				}
+				feedback := invalidToolArgumentsFeedback(loopDetected)
+				toolCtx, toolSpan := observability.StartSpan(ctx, "tool."+toolName,
+					attribute.String("langfuse.trace.name", "tool."+toolName),
+					attribute.String("langsmith.trace.name", "tool."+toolName),
+					attribute.String("langfuse.observation.type", "tool"),
+					attribute.String("langsmith.span.kind", "tool"),
+					attribute.String("gen_ai.tool.name", toolName),
+				)
+				toolSpan.RecordError(fmt.Errorf("invalid tool arguments"))
+				argsHash := hashToolArguments(args)
+				RecordToolExecution(toolCtx, ToolExecutionHit{
+					Name:     toolName,
+					ArgsHash: argsHash,
+					Result:   feedback,
+				})
+				observability.AnnotateObservationIO(toolSpan, "sha256:"+argsHash, feedback)
+				toolSpan.End()
+				history = append(history, &schema.Message{
+					Role:       schema.Tool,
+					Content:    feedback,
+					ToolCallID: tc.ID,
+					Name:       toolName,
+				})
+				toolExecuted = true
+				continue
+			}
+		}
+
 		if sub, ok := g.config.SubAgents[toolName]; ok {
 			displayName := strings.TrimSpace(sub.Name)
 			if displayName == "" {
