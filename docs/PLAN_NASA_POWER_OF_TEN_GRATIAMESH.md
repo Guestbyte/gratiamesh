@@ -87,6 +87,14 @@ Este plan propone un perfil GratiaMesh inspirado en NASA/JPL; **no declara confo
 4. Triage de los hallazgos de dependencias/Trivy existentes; solo después decidir si el gate es bloqueante o inicialmente informativo.
 5. Ejecutar ajustes de código en serie y con el flujo existente de TDD, QA, docs, commit y push.
 
+### Hallazgo del piloto local — autenticación (2026-10-12)
+
+| Área | Hallazgo y riesgo | Acción | Verificación | Estado |
+|---|---|---|---|---|
+| Login Argon2id | Los hashes válidos de Argon2id con `t=1` seguían usándose indefinidamente tras autenticar; si se filtraba la base, conservaban una política más débil. Prioridad P1; impacto medio-alto en la resistencia ante robo de hashes. | Rehash solo después de verificar correctamente, con política actual `t=2`; escritura compare-and-swap para no pisar un cambio/reset concurrente. | Test de hash actual, login válido, contraseña inválida y carrera de actualización; `go test` focalizado en `internal/auth` y `internal/handlers`. | Corregido en el piloto; no implica conformidad NASA. |
+
+Este piloto revisó solo login/auth y la validación nueva de tool calls indicada en la wave. No es auditoría completa: datasource/SSRF, upload/extraction y jobs/retries siguen pendientes de revisar en código. Mantener la prioridad de esos flujos conforme a la tabla de esta propuesta y actualizar el estado cuando se auditen; no inferir que están conformes.
+
 ## Límites y advertencias
 
 - Los Power of Ten originales se diseñaron principalmente para C safety-critical; las restricciones de preprocesador, pointers y dynamic allocation no se copian a Go.[4]
