@@ -1,6 +1,7 @@
 # Estado Actual — GratiaMesh
 
 > Última actualización: **2026-10-12**
+- **Login seguro ✅:** al iniciar sesión correctamente, los hashes Argon2id antiguos se actualizan a la política vigente; una actualización concurrente de contraseña no se pisa. Pruebas de login válido/inválido y compare-and-swap.
 - **Estimador orientativo de costo por ejecución:** el editor muestra una proyección con precios exactos cargados por administración; requiere tope por ejecución y deja claro que no es tarifa en vivo. Sin precios configurados, no muestra un costo inventado.
 - **Run-detail R4/R9 ✅ (2026-10-11):** `/v2/operate/runs` y API de listado/traza autenticadas por propietario; persistencia interna por ejecución de tools/knowledge/error class con redacción y límites · migración 00098 · export OTel de payloads sigue opt-in · suites Go focalizadas + build Astro (53 páginas) + Playwright de 1 test/1 worker pasan. Sin smoke de run fallido real.
 - **RRF full-text ✅ (2026-10-11):** búsqueda híbrida incorpora FTS PostgreSQL (`search_vector` GENERATED + GIN, `plainto_tsquery('simple')`, `ts_rank_cd`) como tercera rama junto a pgvector y pg_trgm · migración 00097 · tests de repo/retrieval pasan.
