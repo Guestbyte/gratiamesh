@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
+	"strconv"
+	"strings"
 
-	einojsonschema "github.com/eino-contrib/jsonschema"
 	jsonschema "github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -15,6 +17,7 @@ const (
 	toolSchemaResource  = "https://gratiamesh.invalid/tool-schema.json"
 	maxToolArgumentsLen = 1 << 20
 	maxToolSchemaLen    = 256 << 10
+	maxNumberExponent   = 10_000
 )
 
 func invalidToolArgumentsFeedback(loopDetected bool) string {
@@ -31,8 +34,39 @@ func invalidToolArgumentsFeedback(loopDetected bool) string {
 }
 
 func hashToolArguments(args string) string {
+	if len(args) > maxToolArgumentsLen {
+		args = args[:maxToolArgumentsLen]
+	}
 	sum := sha256.Sum256([]byte(args))
 	return hex.EncodeToString(sum[:])
+}
+
+func validateJSONNumberExponents(value interface{}) error {
+	switch value := value.(type) {
+	case json.Number:
+		raw := value.String()
+		exponentIndex := strings.IndexAny(raw, "eE")
+		if exponentIndex < 0 {
+			return nil
+		}
+		exponent, err := strconv.ParseInt(raw[exponentIndex+1:], 10, 64)
+		if err != nil || exponent > maxNumberExponent || exponent < -maxNumberExponent {
+			return fmt.Errorf("numeric exponent exceeds the supported safety limit")
+		}
+	case map[string]interface{}:
+		for _, child := range value {
+			if err := validateJSONNumberExponents(child); err != nil {
+				return err
+			}
+		}
+	case []interface{}:
+		for _, child := range value {
+			if err := validateJSONNumberExponents(child); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // ValidateToolArguments requires an object even for legacy tools without a
@@ -45,12 +79,20 @@ func ValidateToolArguments(parameters map[string]interface{}, args string) error
 	if len(args) > maxToolArgumentsLen {
 		return fmt.Errorf("tool arguments exceed the %d-byte limit", maxToolArgumentsLen)
 	}
+	argumentDecoder := json.NewDecoder(strings.NewReader(args))
+	argumentDecoder.UseNumber()
 	var instance map[string]interface{}
-	if err := json.Unmarshal([]byte(args), &instance); err != nil || instance == nil {
+	if err := argumentDecoder.Decode(&instance); err != nil || instance == nil {
 		return fmt.Errorf("arguments must be a JSON object")
+	}
+	if err := argumentDecoder.Decode(new(interface{})); err != io.EOF {
+		return fmt.Errorf("arguments must contain exactly one JSON object")
 	}
 	if len(parameters) == 0 {
 		return nil
+	}
+	if err := validateJSONNumberExponents(instance); err != nil {
+		return err
 	}
 
 	schemaBytes, err := json.Marshal(parameters)
@@ -60,22 +102,15 @@ func ValidateToolArguments(parameters map[string]interface{}, args string) error
 	if len(schemaBytes) > maxToolSchemaLen {
 		return fmt.Errorf("registered tool schema exceeds the %d-byte limit", maxToolSchemaLen)
 	}
-	// Use the schema type already used by Eino tool binding to ensure registered
-	// schemas are compatible with the exact schema representation advertised.
-	var einoSchema einojsonschema.Schema
-	if err := json.Unmarshal(schemaBytes, &einoSchema); err != nil {
-		return fmt.Errorf("decode registered schema: %w", err)
-	}
-	schemaBytes, err = einoSchema.MarshalJSON()
-	if err != nil {
-		return fmt.Errorf("encode registered schema: %w", err)
-	}
 
-	var document any
+	var document interface{}
 	decoder := json.NewDecoder(bytes.NewReader(schemaBytes))
 	decoder.UseNumber()
 	if err := decoder.Decode(&document); err != nil {
 		return fmt.Errorf("decode registered schema: %w", err)
+	}
+	if err := validateJSONNumberExponents(document); err != nil {
+		return fmt.Errorf("invalid registered tool schema: %w", err)
 	}
 	compiler := jsonschema.NewCompiler()
 	compiler.DefaultDraft(jsonschema.Draft2020)

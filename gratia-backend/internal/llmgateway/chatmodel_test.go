@@ -143,6 +143,71 @@ func TestBifrostChatModelToolCalls(t *testing.T) {
 	assert.Equal(t, "search", msg.ToolCalls[0].Function.Name)
 }
 
+func TestBifrostChatModelStreamHandlesLargeSSEEvent(t *testing.T) {
+	content := strings.Repeat("a", 70<<10)
+	respBody := `data: {"choices":[{"delta":{"role":"assistant","content":"` + content + `"}}]}` + "\ndata: [DONE]\n"
+	gw := &mockGateway{chatResp: io.NopCloser(strings.NewReader(respBody))}
+	m := llmgateway.NewBifrostChatModel(gw, "gpt-4")
+	reader, err := m.Stream(context.Background(), []*schema.Message{{Role: schema.User, Content: "hi"}})
+	require.NoError(t, err)
+	defer reader.Close()
+	chunk, err := reader.Recv()
+	require.NoError(t, err)
+	assert.Len(t, chunk.Content, len(content))
+	_, err = reader.Recv()
+	assert.ErrorIs(t, err, io.EOF)
+}
+
+func TestBifrostChatModelStreamRejectsOversizedBody(t *testing.T) {
+	respBody := strings.Repeat("data: {}\n", (16<<20)/8+1)
+	gw := &mockGateway{chatResp: io.NopCloser(strings.NewReader(respBody))}
+	m := llmgateway.NewBifrostChatModel(gw, "gpt-4")
+	reader, err := m.Stream(context.Background(), []*schema.Message{{Role: schema.User, Content: "hi"}})
+	require.NoError(t, err)
+	defer reader.Close()
+	_, err = reader.Recv()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "16 MiB")
+}
+
+func TestBifrostChatModelStreamRejectsCRLFOverLimit(t *testing.T) {
+	respBody := strings.Repeat("data: {}\r\n", (16<<20)/10+1)
+	gw := &mockGateway{chatResp: io.NopCloser(strings.NewReader(respBody))}
+	m := llmgateway.NewBifrostChatModel(gw, "gpt-4")
+	reader, err := m.Stream(context.Background(), []*schema.Message{{Role: schema.User, Content: "hi"}})
+	require.NoError(t, err)
+	defer reader.Close()
+	_, err = reader.Recv()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "16 MiB")
+}
+
+func TestBifrostChatModelStreamRejectsOversizedToolArguments(t *testing.T) {
+	const prefix = `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call","type":"function","function":{"name":"tool","arguments":"`
+	const suffix = `"}}]}}]}`
+	var body strings.Builder
+	for i := 0; i < 33; i++ {
+		body.WriteString(prefix)
+		body.WriteString(strings.Repeat("x", 32<<10))
+		body.WriteString(suffix)
+		body.WriteByte('\n')
+	}
+	body.WriteString("data: [DONE]\n")
+	gw := &mockGateway{chatResp: io.NopCloser(strings.NewReader(body.String()))}
+	m := llmgateway.NewBifrostChatModel(gw, "gpt-4")
+	reader, err := m.Stream(context.Background(), []*schema.Message{{Role: schema.User, Content: "hi"}})
+	require.NoError(t, err)
+	defer reader.Close()
+	for {
+		_, err = reader.Recv()
+		if err != nil {
+			break
+		}
+	}
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "tool arguments")
+}
+
 func TestBifrostChatModelStreamInvalidJSON(t *testing.T) {
 	respBody := "data: not-json\ndata: [DONE]"
 	gw := &mockGateway{chatResp: io.NopCloser(strings.NewReader(respBody))}
