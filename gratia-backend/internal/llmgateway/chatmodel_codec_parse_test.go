@@ -2,6 +2,7 @@ package llmgateway
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -10,6 +11,13 @@ func TestParseChatCompletionFinishReasonError(t *testing.T) {
 	_, _, _, err := parseChatCompletionBytes(raw)
 	if !errors.Is(err, ErrUpstreamEmptyCompletion) {
 		t.Fatalf("got %v want ErrUpstreamEmptyCompletion", err)
+	}
+}
+
+func TestParseChatCompletionRejectsOversizedUpstreamBody(t *testing.T) {
+	_, _, _, err := parseChatCompletion(strings.NewReader(strings.Repeat("x", (16<<20)+1)))
+	if err == nil || !strings.Contains(err.Error(), "exceeds the 16 MiB limit") {
+		t.Fatalf("oversized completion error=%v, want bounded-body rejection", err)
 	}
 }
 
