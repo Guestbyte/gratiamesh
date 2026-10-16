@@ -63,6 +63,7 @@ De la investigación (Martians/AppSignal +14% activación, Orbix hero SaaS 2026,
 | 2 | **RAG híbrido trazable** — pgvector + pg_trgm + RRF en una sola query PostgreSQL; citas, reindex por documento | `internal/retrieval`, `vectorrepo` |
 | 3 | **Agentes con guardrails** — eino graphs, cuotas por usuario/aula, allowlists, presets educativos listos | `internal/agents`, `presets/education/` |
 | 4 | **Soberanía + FinOps** — un solo PostgreSQL 18 (datos+vectores+cola), self-host, atribución de coste por agente | migraciones, `usage_log`, Prometheus |
+| 5 | **Evaluación con tus datos** — datasets, suites, judges y runs sobre los agentes reales de la plataforma; baseline y gates antes de publicar | Operate eval · [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) · copy: [`GTM_POSITIONING.md`](GTM_POSITIONING.md) |
 
 ### 3.3 Tono de voz
 

@@ -28,7 +28,8 @@ Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifr
 |----------------------------------------|----------------------------------------|----------------|
 | "Publico el conocimiento de mi equipo y el agente responde con citas verificables" | RAG híbrido (pgvector + pg_trgm + RRF) + `require_rag_citation` | ✅ |
 | "Controlo cuánto gasta cada agente y quién lo usa, sin sorpresas en la factura" | FinOps: `token_quota`, `agents.run_budget`, `usage_log` por agente/usuario | ✅ |
-| "Pruebo un agente contra un dataset antes de llevarlo a producción" | Agent/Model evaluation: suites, judges, runs async, soft gate | ✅ MVP |
+| "Pruebo un agente contra un dataset antes de llevarlo a producción" | Agent/Model evaluation: suites, judges, runs async, soft gate — **mismo runtime** que producción (no un eval desacoplado) | ✅ MVP · GTM: [`GTM_POSITIONING.md`](GTM_POSITIONING.md) |
+| "En 30 minutos tengo GratiaMesh corriendo en mi máquina sin clonar el repo" | `try.sh` / docker try + wizard (P0/P1) | 📋 [`PLAN_ADOPTION_ONE_COMMAND.md`](PLAN_ADOPTION_ONE_COMMAND.md) |
 | "Un copiloto administra la plataforma, no solo chatea" | `gratia-assistant` + tools `tool_type=platform` (`gm_*`) + `audit_events` | ✅ |
 | "Despliego en mi propio entorno sin depender de una nube ajena" | Self-host k3s-dev + plan bare-metal/binario (P0) | ⏳ |
 | "Integro mis herramientas actuales como fuentes" | Conectores knowledge: files/s3/drive/git/web/rss/graph/microsoft365 | ✅ |
