@@ -32,6 +32,8 @@ En este VPS, la misma contraseña aplica para login SSH y `sudo`.
 | SO | Ubuntu 26.04.1 LTS, kernel 7.0.0-28-generic |
 | Docker / Compose | **Docker CE 29.x** + **Compose v2** (`docker compose`; instalado 2026-10-16) |
 | Swap | **4 Gi** (`/swapfile`, `vm.swappiness=10`) |
+| Toolchain build | **Go 1.26.8** → `~/sdk/go1.26.8` · **Node 22.12** (nvm) · `make`, `git`, `build-essential`, `rsync` |
+| Código | `~/gratiamesh/` (sync con `rsync` desde el agente; el repo GitHub es privado) |
 | Carga | load ~0,1; máquina casi vacía (solo servicios base) |
 | Red / firewall | UFW inactivo; solo SSH (22) escuchando en público |
 | Acceso | SSH y `sudo` OK desde el entorno de agente (`sshpass` + `.secrets/vps-ovh-test.env`) |
@@ -57,6 +59,18 @@ Preparación en el VPS (hecho 2026-10-16):
 Sí: el VPS es **linux/amd64** y encaja con `make build-binaries` / despliegue bare ([`RELEASE_BINARIES.md`](RELEASE_BINARIES.md)). Útil para validar el artefacto en el mismo host donde se ejecutará, sin depender del pod del agente Cursor.
 
 - Regla Cursor (cuándo y cómo): [`.cursor/rules/vps-remote-build.mdc`](../.cursor/rules/vps-remote-build.mdc)
+
+Toolchain en `~/.bashrc` (bloque `gratia-toolchain`): PATH a Go y Node.
+
+```bash
+# Go (descarga directa IPv4; go.dev vía IPv6 puede devolver 404 en este host)
+wget -4 -O /tmp/go.tgz https://dl.google.com/go/go1.26.8.linux-amd64.tar.gz
+# Tras nvm: node -v → v22.12.0
+
+cd ~/gratiamesh && GOARCHES=amd64 make build-binaries
+```
+
+Verificado 2026-10-16: `gratia-api-linux-amd64` y `gratia-worker-linux-amd64` (~112 MiB c/u); `make frontend-install && make frontend-build` OK.
 - En el agente suele seguir siendo más rápido: `make test`, `frontend-embed` y E2E; el VPS compensa en **paridad de destino** y smoke bare.
 
 Pendiente antes de `make bare-compose-up` remoto:

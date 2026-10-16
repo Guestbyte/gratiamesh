@@ -19,12 +19,13 @@ Host documentado en [`docs/TEST_VPS_OVH.md`](../docs/TEST_VPS_OVH.md). Credencia
 
 **No** sustituye CI ni el flujo habitual del agente: el VPS es **opcional** para compilar/ejecutar en destino bare, no el único lugar de build.
 
-## Requisitos en el VPS (una vez)
+## Requisitos en el VPS (instalados 2026-10-16)
 
-- Docker ya instalado (deps compose); para **compilar** hace falta además:
-  - **Go ≥ 1.26.8** (`make go-version` / tarball oficial o `~/sdk/go1.26.8`)
-  - **Node ≥ 22.12** solo si en el VPS se corre `make frontend-embed` (ver `frontend-embed.mdc`)
-  - Clone del repo (o `rsync` desde el agente)
+- Docker CE + Compose v2, swap 4 Gi
+- **Go 1.26.8** en `~/sdk/go1.26.8` — descargar con `wget -4 https://dl.google.com/go/go1.26.8.linux-amd64.tar.gz` (el redirect de `go.dev` por IPv6 falló con 404 en este host)
+- **Node 22.12.0** vía nvm
+- `make`, `git`, `build-essential`, `rsync`
+- Repo en `~/gratiamesh/` — **rsync desde el agente** (`sshpass -e rsync …`); `git clone` HTTPS falla si el repo es privado
 
 Recursos: 2 vCPU / ~4 Gi RAM + swap — builds **lentos** pero viables; limitar `GOARCHES=amd64` si solo desplegáis amd64.
 
