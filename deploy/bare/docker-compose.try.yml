@@ -1,0 +1,24 @@
+# Overlay for try/eval: build api+worker from repo (no pre-built images).
+#   docker compose -f docker-compose.deps.yml -f docker-compose.api.yml -f docker-compose.try.yml up -d --build
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        ROLE: api
+    image: gratiamesh-api:try
+    environment:
+      TIKA_BASE_URL: ""
+      GRATIA_COOKIE_SECURE: "false"
+
+  worker:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        ROLE: worker
+    image: gratiamesh-worker:try
+    environment:
+      TIKA_BASE_URL: ""

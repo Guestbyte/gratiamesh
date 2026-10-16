@@ -14,7 +14,25 @@ Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 18**): **
 - **Frontend**: Astro static embedded in binary
 - **Extraction**: Apache Tika via REST
 
-## Quick start (local development — k3s)
+## Quick start — try GratiaMesh (one command)
+
+**Requirements:** Docker Compose v2, ~4 GiB RAM, ~20 GiB disk (Linux or Docker Desktop on macOS/WSL).
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/scripts/try-gratia.sh | bash
+```
+
+From a clone:
+
+```bash
+make try-gratia
+# Console: http://127.0.0.1:8080/v2/login  (root / root — rotate in non-dev)
+make try-gratia-down
+```
+
+Stack: Postgres + Bifrost + SeaweedFS + api/worker containers (no Tika by default). Details: [`docs/PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) · [`deploy/bare/README.md`](deploy/bare/README.md).
+
+## Quick start (contributors — k3s + hot reload)
 
 Local environment: **k3s + Helm** in `deploy/k3s-dev/`.
 
