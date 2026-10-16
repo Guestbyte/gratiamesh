@@ -52,6 +52,13 @@ Preparación en el VPS (hecho 2026-10-16):
 1. Docker Engine + Compose v2 — script oficial `get.docker.com` (suite `resolute`).
 2. Swap **4 Gi** en `/swapfile` + `vm.swappiness=10`.
 
+## Compilar binarios en el VPS (opcional)
+
+Sí: el VPS es **linux/amd64** y encaja con `make build-binaries` / despliegue bare ([`RELEASE_BINARIES.md`](RELEASE_BINARIES.md)). Útil para validar el artefacto en el mismo host donde se ejecutará, sin depender del pod del agente Cursor.
+
+- Regla Cursor (cuándo y cómo): [`.cursor/rules/vps-remote-build.mdc`](../.cursor/rules/vps-remote-build.mdc)
+- En el agente suele seguir siendo más rápido: `make test`, `frontend-embed` y E2E; el VPS compensa en **paridad de destino** y smoke bare.
+
 Pendiente antes de `make bare-compose-up` remoto:
 
 1. Valorar **upgrade OVH a 8 Gi RAM** si queréis stack completo + indexación + margen.
