@@ -485,3 +485,21 @@ Usar siempre estas dimensiones:
 - **`internal/static/web/dist`** se considera **artefacto de build**, no fuente. La fuente es `gratia-frontend/src/`.
 - **Reglas Cursor (`.cursor/rules/go-*.mdc`)** del repo padre aplican aquí: build, módulos, errors, concurrencia, formato, idiomatic, performance, security, structure.
 - Si vas a tocar varias áreas en paralelo, declara las suposiciones explícitas antes de implementar (ver `general-cursor-rules`: "Think Before Coding" + "Simplicity First" + "Surgical Changes" + "Goal-Driven Execution").
+
+---
+
+## Cursor Cloud specific instructions
+
+Cloud Agent VMs use the **bare Compose** stack (`make bare-compose-up`), not k3s. Postgres 18, Bifrost, SeaweedFS, Tika, Prometheus, Grafana, and the Air api/worker containers are started on boot.
+
+- Go **1.26.8** is `/usr/local/bin/go`. Node **22** is `/usr/local/bin/node` (Astro needs ≥ 22.12). `staticcheck` is `/usr/local/bin/staticcheck`.
+- UI: `https://gratiamesh.local/login` with `root` / `root`. Direct API: `http://127.0.0.1:8080/health` (also checks db, Bifrost, and SeaweedFS).
+- Tests need the published Postgres port:
+
+```bash
+DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode=disable&search_path=gratia,public' make test
+```
+
+- `make lint` runs `go vet`. `staticcheck ./...` currently reports existing findings and the Makefile treats a non-zero staticcheck exit as “not installed”.
+- A cold Air compile inside `gratiamesh-api` / `gratiamesh-worker` can take several minutes before `/health` succeeds. Logs: `docker logs gratiamesh-api`. Dockerd log: `/var/log/dockerd.log`.
+- mkcert certs live in `~/certs`. Do not install k3s for this environment.
