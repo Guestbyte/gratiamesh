@@ -28,10 +28,10 @@ En este VPS, la misma contraseña aplica para login SSH y `sudo`.
 |---------|--------|
 | vCPU | 2 (Intel Haswell, 1 thread/core, KVM) |
 | RAM | 3,8 Gi total (~3,2 Gi disponible en idle) |
-| Swap | ninguno |
 | Disco | 40 Gi (`/dev/sda1` ~38 Gi, **~35 Gi libres**, 8 % usado) |
 | SO | Ubuntu 26.04.1 LTS, kernel 7.0.0-28-generic |
-| Docker / Compose | no instalado |
+| Docker / Compose | **Docker CE 29.x** + **Compose v2** (`docker compose`; instalado 2026-10-16) |
+| Swap | **4 Gi** (`/swapfile`, `vm.swappiness=10`) |
 | Carga | load ~0,1; máquina casi vacía (solo servicios base) |
 | Red / firewall | UFW inactivo; solo SSH (22) escuchando en público |
 | Acceso | SSH y `sudo` OK desde el entorno de agente (`sshpass` + `.secrets/vps-ovh-test.env`) |
@@ -47,12 +47,16 @@ Referencia de consumo (stack prod-like en k3s, [`DEPLOY.md`](DEPLOY.md)): ~450 m
 | **Solo binarios api/worker** + deps en otro sitio | OK si Postgres/Bifrost/S3 son externos |
 | **Disco** | OK para entorno de prueba (decenas de Gi libres; reservar volumen PG/object storage) |
 
-Recomendaciones antes del primer `make bare-compose-up` en el VPS:
+Preparación en el VPS (hecho 2026-10-16):
 
-1. Instalar Docker Engine + Compose v2 (`apt` o script oficial).
-2. Añadir **2–4 Gi de swap** (mitiga picos de Tika/indexación; no sustituye RAM real).
-3. Valorar **upgrade OVH a 8 Gi RAM** si queréis stack completo + indexación + algo de margen.
-4. No usar k3s en esta talla; priorizar [`deploy/bare/`](../deploy/bare/).
+1. Docker Engine + Compose v2 — script oficial `get.docker.com` (suite `resolute`).
+2. Swap **4 Gi** en `/swapfile` + `vm.swappiness=10`.
+
+Pendiente antes de `make bare-compose-up` remoto:
+
+1. Valorar **upgrade OVH a 8 Gi RAM** si queréis stack completo + indexación + margen.
+2. No usar k3s en esta talla; priorizar [`deploy/bare/`](../deploy/bare/).
+3. Clonar repo + `.env` / `make secrets-init` en el host (o despliegue tarball según bare plan).
 
 ## Despliegue sugerido
 
