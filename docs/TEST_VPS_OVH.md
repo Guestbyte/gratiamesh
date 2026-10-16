@@ -22,6 +22,38 @@ ssh "${VPS_TEST_SSH_USER}@${VPS_TEST_HOST}"
 
 En este VPS, la misma contraseña aplica para login SSH y `sudo`.
 
+## Inventario (comprobado 2026-10-16)
+
+| Recurso | Valor |
+|---------|--------|
+| vCPU | 2 (Intel Haswell, 1 thread/core, KVM) |
+| RAM | 3,8 Gi total (~3,2 Gi disponible en idle) |
+| Swap | ninguno |
+| Disco | 40 Gi (`/dev/sda1` ~38 Gi, **~35 Gi libres**, 8 % usado) |
+| SO | Ubuntu 26.04.1 LTS, kernel 7.0.0-28-generic |
+| Docker / Compose | no instalado |
+| Carga | load ~0,1; máquina casi vacía (solo servicios base) |
+| Red / firewall | UFW inactivo; solo SSH (22) escuchando en público |
+| Acceso | SSH y `sudo` OK desde el entorno de agente (`sshpass` + `.secrets/vps-ovh-test.env`) |
+
+## ¿Recursos suficientes para GratiaMesh?
+
+Referencia de consumo (stack prod-like en k3s, [`DEPLOY.md`](DEPLOY.md)): ~450 m CPU en *requests*, ~1,2 Gi RAM en *requests*, límites hasta ~3,5 vCPU / ~3,2 Gi en pods; Tika `latest-full` es el componente más pesado (hasta ~768 Mi límite). Bare mínimo documentado: **~4 Gi** si Tika está off o S3 remoto ([`PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md) §12); **~8 Gi** “cómodo” con stack completo + margen.
+
+| Escenario | Veredicto en este VPS |
+|-----------|------------------------|
+| **k3s-dev / Helm completo** | No recomendado (RAM insuficiente; docs apuntan a ~8 Gi en nodo) |
+| **bare compose** (Postgres + Bifrost + Seaweed + api/worker + Caddy) | **Ajustado**: 2 vCPU alcanzan; RAM queda por debajo del mínimo “cómodo” de 4 Gi — viable para **smoke / pruebas ligeras** si se limita Tika (internal/off), no se indexa corpus grande y se vigila `free` |
+| **Solo binarios api/worker** + deps en otro sitio | OK si Postgres/Bifrost/S3 son externos |
+| **Disco** | OK para entorno de prueba (decenas de Gi libres; reservar volumen PG/object storage) |
+
+Recomendaciones antes del primer `make bare-compose-up` en el VPS:
+
+1. Instalar Docker Engine + Compose v2 (`apt` o script oficial).
+2. Añadir **2–4 Gi de swap** (mitiga picos de Tika/indexación; no sustituye RAM real).
+3. Valorar **upgrade OVH a 8 Gi RAM** si queréis stack completo + indexación + algo de margen.
+4. No usar k3s en esta talla; priorizar [`deploy/bare/`](../deploy/bare/).
+
 ## Despliegue sugerido
 
 Seguir [`deploy/bare/README.md`](../deploy/bare/README.md) y [`docs/PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md): deps en Docker, API/worker bare o compose prod-like, TLS con dominio propio o Caddy en el host.
