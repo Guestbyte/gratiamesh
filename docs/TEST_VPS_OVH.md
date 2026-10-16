@@ -78,6 +78,11 @@ Verificado 2026-10-16: `gratia-api-linux-amd64` y `gratia-worker-linux-amd64` (~
 Sin Tika (perfil `tika` no levantado). Postgres + Bifrost + SeaweedFS en Docker; api/worker con `make build-binaries` (`CGO=0` api, `CGO=1` worker).
 
 ```bash
+# Desde el repo (agente / portátil), con .secrets/vps-ovh-test.env:
+make vps-sync              # solo rsync
+make vps-deploy            # rsync + frontend-embed + build-binaries + bare-host-restart
+VPS_DEPLOY_EMBED=0 make vps-deploy   # solo Go (UI ya embebida en el sync)
+
 # En deploy/bare/.env (make bare-env):
 # BARE_USE_RELEASE_BINARIES=1
 # GRATIA_PUBLIC_HOST=vps-78b52581.vps.ovh.net

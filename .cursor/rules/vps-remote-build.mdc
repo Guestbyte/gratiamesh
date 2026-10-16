@@ -35,11 +35,10 @@ Recursos: 2 vCPU / ~4 Gi RAM + swap — builds **lentos** pero viables; limitar 
 # En el agente (repo root)
 set -a && source .secrets/vps-ovh-test.env && set +a
 
-# Sincronizar fuente (ejemplo; ajustar ruta remota)
-rsync -az --delete \
-  --exclude .git --exclude node_modules --exclude gratia-frontend/dist \
-  --exclude bin --exclude .gocache --exclude .gomodcache \
-  ./ "${VPS_TEST_SSH}:~/gratiamesh/"
+# Sincronizar (preferido)
+make vps-sync
+# o despliegue completo en host:
+make vps-deploy
 
 # Build release en el VPS (mismo Makefile)
 sshpass -e ssh "${VPS_TEST_SSH}" 'cd ~/gratiamesh && \
