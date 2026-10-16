@@ -6,6 +6,10 @@ ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 BARE="$ROOT/deploy/bare"
 BIN="$ROOT/bin/gratia"
 PIDDIR="$BARE/run"
+ARCH="amd64"
+case "$(uname -m)" in
+  aarch64|arm64) ARCH=arm64 ;;
+esac
 LOGDIR="$BARE/logs"
 ENV_FILE="${BARE_ENV_FILE:-$BARE/.env}"
 
@@ -29,10 +33,37 @@ set +a
 : "${DATABASE_URL:?DATABASE_URL required}"
 : "${BIFROST_BASE_URL:?BIFROST_BASE_URL required}"
 
-if [[ ! -x "$BIN" ]]; then
-  echo "[bare-run] building bin/gratia…"
-  /usr/bin/gmake -C "$ROOT" build
-fi
+bin_for_role() {
+  local role="$1"
+  local custom=""
+  if [[ "$role" == api ]]; then
+    custom="${GRATIA_API_BIN:-}"
+  else
+    custom="${GRATIA_WORKER_BIN:-}"
+  fi
+  if [[ -n "$custom" && -x "$custom" ]]; then
+    echo "$custom"
+    return
+  fi
+  local rel="$ROOT/bin/gratia-${role}-linux-${ARCH}"
+  if [[ "${BARE_USE_RELEASE_BINARIES:-0}" == 1 ]]; then
+    if [[ ! -x "$rel" ]]; then
+      echo "ERROR: missing $rel — run: GOARCHES=$ARCH make build-binaries" >&2
+      exit 1
+    fi
+    echo "$rel"
+    return
+  fi
+  if [[ -x "$rel" ]]; then
+    echo "$rel"
+    return
+  fi
+  if [[ ! -x "$BIN" ]]; then
+    echo "[bare-run] building bin/gratia…"
+    make -C "$ROOT" build
+  fi
+  echo "$BIN"
+}
 
 stop_one() {
   local name="$1"
@@ -54,13 +85,17 @@ start_one() {
   local role="$1"
   local logfile="$LOGDIR/$role.log"
   local pidfile="$PIDDIR/$role.pid"
+  local exe
+  exe="$(bin_for_role "$role")"
   stop_one "$role"
-  echo "[bare-run] starting GRATIA_ROLE=$role → $logfile"
+  echo "[bare-run] starting GRATIA_ROLE=$role ($exe) → $logfile"
 
   # Own session so IDE/agent shell teardown does not reap the process.
   setsid bash -c "
     cd \"$ROOT/gratia-backend\"
     export GRATIA_ROLE=\"$role\"
+    export GRATIA_COOKIE_SECURE=\"${GRATIA_COOKIE_SECURE:-}\"
+    export TIKA_BASE_URL=\"${TIKA_BASE_URL:-}\"
     export JWT_SECRET=\"$JWT_SECRET\"
     export DATABASE_URL=\"$DATABASE_URL\"
     export BIFROST_BASE_URL=\"$BIFROST_BASE_URL\"
@@ -79,7 +114,7 @@ start_one() {
     if [[ \"$role\" == \"worker\" ]]; then
       export METRICS_PORT=\"${METRICS_PORT:-9091}\"
     fi
-    nohup \"$BIN\" >>\"$logfile\" 2>&1 &
+    nohup \"$exe\" >>\"$logfile\" 2>&1 &
     echo \$! > \"$pidfile\"
   "
   sleep 0.3

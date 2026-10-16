@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -210,13 +210,19 @@ dev-reset:
 # BARE / COMPOSE LOCAL (api+worker host or containers; deps in Docker)
 # =============================================================================
 
-bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export:
+bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export bare-host-up bare-host-restart bare-host-down:
 	$(MAKE_CMD) -C $(BARE_DEV) $@
 
 test-e2e-bare: frontend-embed
 	@echo "[test-e2e-bare] Playwright → http://127.0.0.1:8080 (bare api must be up)"
 	@curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/health >/dev/null
 	@cd $(FRONT) && PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080 npx playwright test $(E2E_ARGS)
+
+GRATIA_PUBLIC_URL ?= https://vps.example.com
+test-e2e-vps: frontend-install
+	@echo "[test-e2e-vps] Playwright → $(GRATIA_PUBLIC_URL)"
+	@curl -fsSk --retry 15 --retry-delay 3 "$(GRATIA_PUBLIC_URL)/health" >/dev/null
+	@cd $(FRONT) && PLAYWRIGHT_BASE_URL="$(GRATIA_PUBLIC_URL)" npx playwright test $(E2E_ARGS)
 
 # =============================================================================
 # TESTING (requires PostgreSQL running on localhost:5432)
@@ -342,17 +348,29 @@ build-binaries: check-go $(BUILD_TARGETS) ## Build static Linux api+worker binar
 build-binaries-api: $(foreach arch,$(GOARCHES),build-binaries-api-$(arch)) ## Build api binaries only
 build-binaries-worker: $(foreach arch,$(GOARCHES),build-binaries-worker-$(arch)) ## Build worker binaries only
 
-define BINARIES_RULE # $(1)=role $(2)=arch
-build-binaries-$(1)-$(2):
-	@echo "[build-binaries-$(1)-$(2)] Building gratia-$(1)-linux-$(2) ($(BUILD_VERSION))..."
+define BINARIES_RULE_API # $(1)=arch
+build-binaries-api-$(1):
+	@echo "[build-binaries-api-$(1)] Building gratia-api-linux-$(1) ($(BUILD_VERSION))..."
 	@mkdir -p $(BIN)
-	cd $(BACK) && CGO_ENABLED=0 GOOS=linux GOARCH=$(2) $$(GO) build \
-		-tags $(1) \
+	cd $(BACK) && CGO_ENABLED=0 GOOS=linux GOARCH=$(1) $$(GO) build \
+		-tags api \
 		-ldflags '$$(LDFLAGS)' \
 		-trimpath \
-		-o $$(BIN)/gratia-$(1)-linux-$(2) .
+		-o $$(BIN)/gratia-api-linux-$(1) .
 endef
-$(foreach arch,$(GOARCHES),$(foreach role,api worker,$(eval $(call BINARIES_RULE,$(role),$(arch)))))
+
+define BINARIES_RULE_WORKER # $(1)=arch
+build-binaries-worker-$(1):
+	@echo "[build-binaries-worker-$(1)] Building gratia-worker-linux-$(1) (CGO_ENABLED=1, $(BUILD_VERSION))..."
+	@mkdir -p $(BIN)
+	cd $(BACK) && CGO_ENABLED=1 GOOS=linux GOARCH=$(1) $$(GO) build \
+		-tags worker \
+		-ldflags '$$(LDFLAGS)' \
+		-trimpath \
+		-o $$(BIN)/gratia-worker-linux-$(1) .
+endef
+$(foreach arch,$(GOARCHES),$(eval $(call BINARIES_RULE_API,$(arch))))
+$(foreach arch,$(GOARCHES),$(eval $(call BINARIES_RULE_WORKER,$(arch))))
 
 # Local k3s-dev images only (not the real production CI/CD path):
 #   gratiamesh-api:latest     — distroless, CGO=0, sin DuckDB
