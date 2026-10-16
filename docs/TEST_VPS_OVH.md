@@ -73,6 +73,20 @@ cd ~/gratiamesh && GOARCHES=amd64 make build-binaries
 Verificado 2026-10-16: `gratia-api-linux-amd64` y `gratia-worker-linux-amd64` (~112 MiB c/u); `make frontend-install && make frontend-build` OK.
 - En el agente suele seguir siendo más rápido: `make test`, `frontend-embed` y E2E; el VPS compensa en **paridad de destino** y smoke bare.
 
+## Stack P0 try (`try-gratia.sh`)
+
+Tras `make vps-sync`, en el VPS:
+
+```bash
+cd ~/gratiamesh && GRATIA_TRY_REPO_PATH=$HOME/gratiamesh bash scripts/try-gratia.sh up
+```
+
+- **~10 min** primer `up` (build Docker api+worker en 2 vCPU).
+- UI: `http://vps-78b52581.vps.ovh.net:8080/v2/login` (sin Caddy/HTTPS del stack bare-host).
+- RAM ~3,2 Gi + **4 Gi swap**: el script admite swap (preflight).
+
+Verificado 2026-10-16: `DONE:0`, `/health`, login `root`/`root`, E2E `e2e/console/login.spec.ts` contra `:8080`.
+
 ## Stack host (deps Docker, api/worker binarios, TLS público)
 
 Sin Tika (perfil `tika` no levantado). Postgres + Bifrost + SeaweedFS en Docker; api/worker con `make build-binaries` (`CGO=0` api, `CGO=1` worker).
