@@ -12,7 +12,7 @@
 | # | Área | Experiencia que desbloquea | Estado |
 |---|------|---------------------------|--------|
 | — | **Fuzzing / property-based testing** (palanca de verificación; `fuzz` judge en Eval) | "La plataforma aguanta entradas inesperadas sin romperse y sin gastar LLM" | 📋 propuesto — [`PLAN_FUZZING_PROPERTY_TESTS.md`](docs/PLAN_FUZZING_PROPERTY_TESTS.md) · prioridad alta |
-| — | **Try GratiaMesh** (un comando + wizard; bare/docker; sin clone) | "En media hora tengo la plataforma y pruebo un agente con mis datos" — adopción OSS | **P0/P1 activo** — [`PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) · bare F4 wizard |
+| — | **Try GratiaMesh** (un comando + wizard; bare/docker; sin clone) | "En media hora tengo la plataforma y pruebo un agente con mis datos" — adopción OSS | **P0** ✅ `try-gratia.sh` · **P1** wizard — [`PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) |
 | — | **Bare-metal / binary deploy** (Linux api+worker, deps compose, sin k8s obligatorio) | "Despliego en mi propio servidor sin k8s" — la soberanía se vuelve real para PYME/educación | **P0 activo** — [`PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md) · F0–F2 ✅ |
 | — | **RBAC** (permisos, user groups, gate Admin UI) | "Cada persona ve y hace solo lo que le corresponde" — gobernanza fluida para CISO/platform | ⏸ pausado (retomar tras bare F0–F2) — [`PLAN_RBAC_AND_KEYCLOAK.md`](docs/PLAN_RBAC_AND_KEYCLOAK.md) |
 | 1 | L2 gates (pause-HITL + ARS-1 + G3 schema) | "El sistema se detiene y pide aprobación humana antes de actuar" | Planificado |

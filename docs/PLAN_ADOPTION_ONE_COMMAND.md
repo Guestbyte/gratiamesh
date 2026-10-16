@@ -19,7 +19,7 @@ k3s-dev queda como **advanced / contributors**, no como puerta de entrada OSS.
 
 | # | Camino | Audiencia | Estado |
 |---|--------|-----------|--------|
-| **A** | `curl -fsSL …/try.sh \| sh` | Evaluador OSS, laptop Linux/macOS (WSL) | 📋 diseño |
+| **A** | `curl -fsSL …/try-gratia.sh \| bash` | Evaluador OSS, laptop Linux/macOS (WSL) | ✅ `scripts/try-gratia.sh` |
 | **B** | `docker run …` (imagen “try” o compose embebido) | Quien ya usa Docker | 📋 diseño |
 | **C** | `gratiamesh platform install --mode=bare` | Mismo que A, segunda iteración | 📋 revisar [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) — **pivot D2** de k3s-only a **bare default** |
 | **D** | `git clone` + `make bare-host-up` | Maintainers, tu VPS OVH | ✅ viable hoy |
@@ -121,4 +121,5 @@ Se comunican en roadmap como “production hardening”, no en el primer comando
 
 - VPS OVH: `make vps-sync` / `vps-deploy` / `bare-host-up` — validación interna ✅  
 - Eval MVP: Operate `/v2/operate/eval-*` ✅  
-- Falta: script público + wizard + README/landing alineados
+- P0 ✅ `scripts/try-gratia.sh` + `make try-gratia` + README quickstart  
+- Falta: wizard (P1) + landing `#quickstart` + binarios release sin clone

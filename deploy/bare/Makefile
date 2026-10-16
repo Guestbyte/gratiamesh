@@ -17,12 +17,14 @@ comma := ,
 COMPOSE_DEPS := -f docker-compose.deps.yml
 COMPOSE_DEV  := $(COMPOSE_DEPS) -f docker-compose.api.dev.yml
 COMPOSE_PROD := $(COMPOSE_DEPS) -f docker-compose.api.yml
+COMPOSE_TRY  := $(COMPOSE_DEPS) -f docker-compose.api.yml -f docker-compose.try.yml
 
 .PHONY: help bare-env bare-deps-up bare-deps-down bare-caddy-up bare-caddy-down \
 	bare-build bare-run bare-stop bare-status bare-dev bare-down bare-restore \
 	bare-migrate-export bare-hosts bare-logs bare-compose-build bare-compose-up \
 	bare-compose-prod bare-compose-down bare-wait-health bare-wait-api \
-	bare-host-up bare-host-restart bare-host-down bare-caddy-public-up bare-caddy-public-down
+	bare-host-up bare-host-restart bare-host-down bare-caddy-public-up bare-caddy-public-down \
+	bare-try-up bare-try-down
 
 help:
 	@echo "Bare / Compose local (see $(BARE)/README.md)"
@@ -34,6 +36,7 @@ help:
 	@echo "  make -C deploy/bare bare-down         # stop host processes + caddy + deps"
 	@echo "  make -C deploy/bare bare-restore      # load .bare-migrate into postgres"
 	@echo "  make -C deploy/bare bare-migrate-export  # snapshot from live k3s"
+	@echo "  make -C deploy/bare bare-try-up           # P0 try: deps + build api/worker (HTTP :8080)"
 
 bare-env:
 	@python3 $(BARE)/scripts/prepare_env.py
@@ -250,3 +253,12 @@ bare-compose-down: bare-caddy-down
 	@cd $(BARE) && docker compose $(COMPOSE_DEV) --env-file .env down --remove-orphans 2>/dev/null || true
 	@cd $(BARE) && docker compose $(COMPOSE_PROD) --env-file .env down --remove-orphans 2>/dev/null || true
 	@echo "[bare-compose] down (volumes kept)"
+
+# P0 adoption: Docker-only try stack (no mkcert, no Tika). See scripts/try-gratia.sh
+bare-try-up: bare-env
+	@chmod +x $(ROOT)/scripts/try-gratia.sh
+	@GRATIA_TRY_REPO_PATH=$(ROOT) $(ROOT)/scripts/try-gratia.sh up
+
+bare-try-down:
+	@chmod +x $(ROOT)/scripts/try-gratia.sh
+	@GRATIA_TRY_REPO_PATH=$(ROOT) $(ROOT)/scripts/try-gratia.sh down
