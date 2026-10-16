@@ -8,7 +8,10 @@
 make build-binaries
 ```
 
-Genera 4 binarios **estáticos** (`CGO_ENABLED=0`, `GOOS=linux`, `-trimpath`, `ldflags '-s -w'`) en `bin/`:
+Genera 4 binarios Linux (`GOOS=linux`, `-trimpath`, `ldflags '-s -w'`) en `bin/`:
+
+- **api:** `CGO_ENABLED=0`, tag `api` (sin DuckDB).
+- **worker:** `CGO_ENABLED=1`, tag `worker` (paridad con imagen `gratiamesh-worker`).
 
 | Fichero | Rol | Build tag |
 |---|---|---|

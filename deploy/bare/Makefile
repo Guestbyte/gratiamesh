@@ -21,7 +21,8 @@ COMPOSE_PROD := $(COMPOSE_DEPS) -f docker-compose.api.yml
 .PHONY: help bare-env bare-deps-up bare-deps-down bare-caddy-up bare-caddy-down \
 	bare-build bare-run bare-stop bare-status bare-dev bare-down bare-restore \
 	bare-migrate-export bare-hosts bare-logs bare-compose-build bare-compose-up \
-	bare-compose-prod bare-compose-down bare-wait-health bare-wait-api
+	bare-compose-prod bare-compose-down bare-wait-health bare-wait-api \
+	bare-host-up bare-host-restart bare-host-down bare-caddy-public-up bare-caddy-public-down
 
 help:
 	@echo "Bare / Compose local (see $(BARE)/README.md)"
@@ -123,6 +124,35 @@ bare-dev: bare-deps-up bare-build bare-run bare-caddy-up
 
 bare-down: bare-stop bare-caddy-down bare-deps-down
 	@echo "[bare-down] done"
+
+# Deps in Docker (no Tika/observability profiles); api/worker as release binaries on host.
+bare-host-up: bare-env bare-deps-up
+	@echo "[bare-host] building frontend embed + linux binaries (GOARCHES=amd64)…"
+	@$(MAKE_CMD) -C $(ROOT) frontend-embed GOARCHES=amd64 build-binaries
+	@chmod +x $(BARE)/scripts/run-processes.sh
+	@BARE_USE_RELEASE_BINARIES=1 $(BARE)/scripts/run-processes.sh start
+	@$(MAKE_CMD) bare-caddy-public-up
+	@echo ""
+	@echo "[bare-host] ready:"
+	@grep -E '^GRATIA_PUBLIC_HOST=' $(BARE)/.env | sed 's/^/  Public  https:/' | sed 's/GRATIA_PUBLIC_HOST=//' || echo "  Public  (set GRATIA_PUBLIC_HOST in deploy/bare/.env)"
+	@echo "  API     http://127.0.0.1:8080/health"
+	@echo "  logs    tail -f $(BARE)/logs/api.log $(BARE)/logs/worker.log"
+	@echo "  E2E     make test-e2e-vps GRATIA_PUBLIC_URL=https://\$$GRATIA_PUBLIC_HOST"
+
+bare-host-restart:
+	@BARE_USE_RELEASE_BINARIES=1 $(BARE)/scripts/run-processes.sh restart
+
+bare-host-down: bare-caddy-public-down
+	@BARE_USE_RELEASE_BINARIES=1 $(BARE)/scripts/run-processes.sh stop || true
+	@$(MAKE_CMD) bare-deps-down
+
+bare-caddy-public-up:
+	@chmod +x $(BARE)/scripts/caddy-public-up.sh
+	@set -a && . $(BARE)/.env && set +a && $(BARE)/scripts/caddy-public-up.sh
+
+bare-caddy-public-down:
+	@chmod +x $(BARE)/scripts/caddy-public-down.sh
+	@$(BARE)/scripts/caddy-public-down.sh
 
 bare-restore:
 	@chmod +x $(BARE)/scripts/restore-from-migrate.sh

@@ -73,7 +73,25 @@ cd ~/gratiamesh && GOARCHES=amd64 make build-binaries
 Verificado 2026-10-16: `gratia-api-linux-amd64` y `gratia-worker-linux-amd64` (~112 MiB c/u); `make frontend-install && make frontend-build` OK.
 - En el agente suele seguir siendo más rápido: `make test`, `frontend-embed` y E2E; el VPS compensa en **paridad de destino** y smoke bare.
 
-Pendiente antes de `make bare-compose-up` remoto:
+## Stack host (deps Docker, api/worker binarios, TLS público)
+
+Sin Tika (perfil `tika` no levantado). Postgres + Bifrost + SeaweedFS en Docker; api/worker con `make build-binaries` (`CGO=0` api, `CGO=1` worker).
+
+```bash
+# En deploy/bare/.env (make bare-env):
+# BARE_USE_RELEASE_BINARIES=1
+# GRATIA_PUBLIC_HOST=vps-78b52581.vps.ovh.net
+# GRATIA_COOKIE_SECURE=true
+
+make bare-host-up          # deps + build + procesos host + Caddy LE
+make bare-host-restart     # tras rsync + rebuild
+make bare-host-down
+
+# E2E desde el agente / portátil:
+make test-e2e-vps GRATIA_PUBLIC_URL=https://vps-78b52581.vps.ovh.net
+```
+
+Pendiente opcional:
 
 1. Valorar **upgrade OVH a 8 Gi RAM** si queréis stack completo + indexación + margen.
 2. No usar k3s en esta talla; priorizar [`deploy/bare/`](../deploy/bare/).

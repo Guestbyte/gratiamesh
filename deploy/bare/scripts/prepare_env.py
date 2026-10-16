@@ -72,12 +72,30 @@ def _provider_lines(root_env: Path) -> list[str]:
     ]
 
 
+_PRESERVE_ENV_KEYS = (
+    "GRATIA_PUBLIC_HOST",
+    "BARE_USE_RELEASE_BINARIES",
+    "GRATIA_COOKIE_SECURE",
+)
+
+
+def _merge_preserved_keys(text: str, target: Path) -> str:
+    if not target.is_file():
+        return text
+    for key in _PRESERVE_ENV_KEYS:
+        val = _read_env_value(target, key)
+        if val:
+            text = _put_env_value(text, key, val)
+    return text
+
+
 def prepare_env(example: Path, target: Path, root_env: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     existing = _read_env_value(target, "JWT_SECRET")
     jwt_secret = existing if is_strong_jwt_secret(existing) else secrets.token_urlsafe(32)
 
     text = _put_env_value(example.read_text(), "JWT_SECRET", jwt_secret)
+    text = _merge_preserved_keys(text, target)
     providers = _provider_lines(root_env)
     if providers:
         text += "\n# --- merged from repo .env (provider keys) ---\n"

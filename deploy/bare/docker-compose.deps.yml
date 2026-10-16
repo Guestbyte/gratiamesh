@@ -61,12 +61,14 @@ services:
       - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
 
   tika:
+    profiles: [tika]
     image: apache/tika:latest-full
     container_name: gratiamesh-tika
     ports:
       - "9998:9998"
 
   prometheus:
+    profiles: [observability]
     image: prom/prometheus:v2.55.1
     container_name: gratiamesh-prometheus
     ports:
@@ -77,6 +79,7 @@ services:
 
   # One-shot: RO role for Official PG panels (gratia_metrics views).
   grafana-pg-bootstrap:
+    profiles: [observability]
     image: pgvector/pgvector:0.8.6-pg18
     container_name: gratiamesh-grafana-pg-bootstrap
     restart: "no"
@@ -96,6 +99,7 @@ services:
     entrypoint: ["/bin/bash", "/bootstrap.sh"]
 
   grafana:
+    profiles: [observability]
     image: grafana/grafana:11.3.1
     container_name: gratiamesh-grafana
     ports:
