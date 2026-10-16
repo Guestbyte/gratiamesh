@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps vps-sync vps-deploy test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -88,6 +88,9 @@ help: check-go
 	@echo "  make bare-restore      Restore .bare-migrate SQL into bare postgres"
 	@echo "  make bare-migrate-export  Snapshot k3s PG + config-bundle → .bare-migrate/"
 	@echo "  make test-e2e-bare     Playwright against http://127.0.0.1:8080 (no k3s pf)"
+	@echo "  make vps-sync          Rsync repo → OVH test VPS (.secrets/vps-ovh-test.env)"
+	@echo "  make vps-deploy        vps-sync + build + bare-host-restart on VPS"
+	@echo "  make test-e2e-vps      Playwright against GRATIA_PUBLIC_URL (default OVH host)"
 	@echo "  Docs: deploy/bare/README.md"
 	@echo "  cd deploy/k3s-dev && make help   More k3s targets (logs, port-forward, …)"
 	@echo "  cd deploy/k3s-dev && make prod   Local prod-like ns (not real CI/CD prod)"
@@ -219,6 +222,14 @@ test-e2e-bare: frontend-embed
 	@cd $(FRONT) && PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080 npx playwright test $(E2E_ARGS)
 
 GRATIA_PUBLIC_URL ?= https://vps.example.com
+vps-sync:
+	@chmod +x $(ROOT)/scripts/vps-sync.sh
+	@$(ROOT)/scripts/vps-sync.sh
+
+vps-deploy:
+	@chmod +x $(ROOT)/scripts/vps-sync.sh $(ROOT)/scripts/vps-deploy.sh
+	@$(ROOT)/scripts/vps-deploy.sh
+
 test-e2e-vps: frontend-install
 	@echo "[test-e2e-vps] Playwright → $(GRATIA_PUBLIC_URL)"
 	@curl -fsSk --retry 15 --retry-delay 3 "$(GRATIA_PUBLIC_URL)/health" >/dev/null
