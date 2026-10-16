@@ -18,7 +18,7 @@ if [[ "${ACTION}" != "up" && "${ACTION}" != "down" && "${ACTION}" != "status" ]]
   exit 2
 fi
 
-log() { echo "[try-gratia] $*"; }
+log() { echo "[try-gratia] $*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
 
 need_cmd() {
@@ -42,10 +42,15 @@ preflight() {
         log "WARN: untested OS (${os}); Linux is recommended"
         ;;
     esac
-    local ram_mb
+    local ram_mb swap_mb effective_mb
     ram_mb="$(awk '/MemAvailable:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
-    if [[ "${ram_mb}" -gt 0 && "${ram_mb}" -lt "${GRATIA_TRY_MIN_RAM_MB}" ]]; then
-      die "need at least ${GRATIA_TRY_MIN_RAM_MB} MiB available RAM (MemAvailable≈${ram_mb} MiB). Add swap or free memory."
+    swap_mb="$(awk '/SwapFree:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
+    effective_mb=$((ram_mb + swap_mb / 2))
+    if [[ "${ram_mb}" -gt 0 && "${effective_mb}" -lt "${GRATIA_TRY_MIN_RAM_MB}" ]]; then
+      die "need at least ${GRATIA_TRY_MIN_RAM_MB} MiB effective memory (RAM≈${ram_mb} MiB + half swap≈$((swap_mb / 2)) MiB). Add swap or free memory."
+    fi
+    if [[ "${ram_mb}" -gt 0 && "${ram_mb}" -lt "${GRATIA_TRY_MIN_RAM_MB}" && "${swap_mb}" -ge 1024 ]]; then
+      log "RAM below ${GRATIA_TRY_MIN_RAM_MB} MiB (≈${ram_mb} MiB) but swap free ≈${swap_mb} MiB — continuing (Docker build may be slow)"
     fi
     local avail_gb
     avail_gb="$(df -BG --output=avail "${HOME}" 2>/dev/null | tail -1 | tr -dc '0-9' || echo 99)"
