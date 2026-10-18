@@ -223,6 +223,32 @@ export const prerender = true;
               <span class="g2-kpi__value" x-text="fmtCost(detail?.total_cost_usd)"></span>
             </div>
           </div>
+
+          <div class="g2-card" style="padding:0.85rem 1rem;margin-top:1rem;border:1px solid var(--g2-border);border-radius:0.5rem;background:var(--g2-surface-2)"
+            x-show="judgeSummaryRows(detail).length" data-testid="v2-eval-runs-judge-summary">
+            <h3 style="font-size:1rem;margin:0 0 0.5rem;font-weight:600" x-text="t('eval.judgeSummary', 'Judge aggregates')"></h3>
+            <table class="g2-table g2-table--compact">
+              <thead>
+                <tr>
+                  <th x-text="t('eval.judge', 'Judge')"></th>
+                  <th x-text="t('eval.avgScore', 'Avg score')"></th>
+                  <th x-text="t('eval.passRate', 'Pass rate')"></th>
+                  <th x-text="t('eval.deltaPp', 'Δ pp')"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="row in judgeSummaryRows(detail)" :key="row.key">
+                  <tr>
+                    <td class="g2-cell-mono" x-text="row.key"></td>
+                    <td x-text="row.avg"></td>
+                    <td x-text="row.pass"></td>
+                    <td x-text="row.delta"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+
           <dl class="g2-dl" style="margin-top:0.75rem">
             <div><dt x-text="t('eval.baseline', 'Baseline run')"></dt><dd class="g2-cell-mono" x-text="detail?.baseline_run_id || '—'"></dd></div>
             <div><dt x-text="t('eval.triggeredBy', 'Triggered by')"></dt><dd x-text="detail?.triggered_by || '—'"></dd></div>
@@ -435,6 +461,28 @@ export const prerender = true;
         isRegression(row) {
           const c = this.comparisonOf(row);
           return !!(c && c.regression === true);
+        },
+        judgeSummaryRows(row) {
+          const s = this.summaryOf(row);
+          const judges = s?.judges;
+          if (!judges || typeof judges !== 'object') return [];
+          const comp = this.comparisonOf(row);
+          const deltas = comp?.judge_deltas && typeof comp.judge_deltas === 'object' ? comp.judge_deltas : {};
+          return Object.keys(judges).sort().map((key) => {
+            const j = judges[key] || {};
+            const d = deltas[key] || {};
+            let delta = '—';
+            if (d.delta_pp != null) {
+              const n = Number(d.delta_pp);
+              delta = (n >= 0 ? '+' : '') + n.toFixed(1);
+            }
+            return {
+              key,
+              avg: j.avg_score != null ? Number(j.avg_score).toFixed(2) : '—',
+              pass: j.pass_rate != null ? (Number(j.pass_rate) * 100).toFixed(1) + '%' : '—',
+              delta,
+            };
+          });
         },
         suiteName(id) {
           if (!id) return '—';

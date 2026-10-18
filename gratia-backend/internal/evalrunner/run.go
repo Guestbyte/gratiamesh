@@ -150,6 +150,8 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 		scoredCount  int64
 		skippedCount int64
 		cancelReason string
+		judgeAcc     = eval.NewJudgeAccumulator()
+		latencyAcc   eval.LatencyAccumulator
 	)
 
 	g, gctx := errgroup.WithContext(ctx)
@@ -216,6 +218,8 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 				if res.Passed {
 					passedCount++
 				}
+				judgeAcc.AddCaseScores(res.JudgeScores)
+				latencyAcc.Add(res.LatencyMs)
 			}
 			if budgets.MaxTokens != nil && totalTokens >= *budgets.MaxTokens {
 				cancelReason = "max_tokens exceeded"
@@ -260,6 +264,12 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 		"pass_rate":      eval.Round3(passRate),
 		"total_tokens":   totalTokens,
 		"total_cost_usd": eval.Round3(totalCost),
+	}
+	if jm := judgeAcc.JudgesSummaryMap(); len(jm) > 0 {
+		summary["judges"] = jm
+	}
+	for k, v := range latencyAcc.SummaryFields() {
+		summary[k] = v
 	}
 	summaryJSON, _ := json.Marshal(summary)
 
