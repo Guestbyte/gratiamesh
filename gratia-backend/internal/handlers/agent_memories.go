@@ -26,8 +26,9 @@ type agentMemoryRequest struct {
 }
 
 type agentMemoryMemberReq struct {
-	AgentID string `json:"agent_id"`
-	Access  string `json:"access"`
+	AgentID  string `json:"agent_id"`
+	MemoryID string `json:"memory_id"`
+	Access   string `json:"access"`
 }
 
 func ListAgentMemories(w http.ResponseWriter, r *http.Request) {
@@ -177,6 +178,71 @@ func PutAgentMemoryMembers(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{"members": members})
 }
 
+func ListAgentMemoryBindings(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	q := db.New(db.Pool)
+	items, err := q.ListAgentMemoryMembershipsForAgent(r.Context(), id)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/agent_memories", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{"items": items})
+}
+
+func PutAgentMemoryBindings(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var body struct {
+		Bindings []agentMemoryMemberReq `json:"bindings"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	q := db.New(db.Pool)
+	if _, err := q.GetAgentByID(r.Context(), id); err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "agent not found")
+		return
+	}
+	if err := q.DeleteAgentMemoryMembersForAgent(r.Context(), id); err != nil {
+		httpx.WriteInternalError(w, "handlers/agent_memories", err)
+		return
+	}
+	seenMem := map[uuid.UUID]struct{}{}
+	for _, b := range body.Bindings {
+		mid, err := uuid.Parse(strings.TrimSpace(b.MemoryID))
+		if err != nil {
+			continue
+		}
+		if _, ok := seenMem[mid]; ok {
+			continue
+		}
+		seenMem[mid] = struct{}{}
+		access := strings.ToLower(strings.TrimSpace(b.Access))
+		if access != "write" {
+			access = "read"
+		}
+		if err := q.UpsertAgentMemoryMember(r.Context(), db.UpsertAgentMemoryMemberParams{
+			MemoryID: mid,
+			AgentID:  id,
+			Access:   access,
+		}); err != nil {
+			httpx.WriteInternalError(w, "handlers/agent_memories", err)
+			return
+		}
+		_ = jobs.Enqueue(r.Context(), q, jobs.KindAgentMemorySync, jobs.AgentMemorySyncJobArgs{MemoryID: mid.String()}, 3)
+	}
+	items, _ := q.ListAgentMemoryMembershipsForAgent(r.Context(), id)
+	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{"items": items})
+}
+
 func ListAgentMemoriesForAgent(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -200,10 +266,13 @@ func GetMemoryHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfg, _ := agentmemory.ParseRuntimeConfig(raw)
+	base := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(cfg.BackendURL), "/"), "/mcp")
 	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"enabled":      cfg.Enabled,
-		"backend_url":  agentmemory.MCPURL(cfg.BackendURL),
-		"has_root_token": cfg.HasRootToken,
+		"enabled":          cfg.Enabled,
+		"backend_url":      base,
+		"mcp_url":          agentmemory.MCPURL(cfg.BackendURL),
+		"docker_container": cfg.DockerContainer,
+		"has_root_token":   cfg.HasRootToken,
 	})
 }
 

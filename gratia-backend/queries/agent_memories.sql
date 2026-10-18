@@ -75,3 +75,13 @@ SELECT memory_config FROM gratia.app_settings LIMIT 1;
 
 -- name: UpdateMemoryConfig :exec
 UPDATE gratia.app_settings SET memory_config = $1::jsonb, updated_at = now();
+
+-- name: ListAgentMemoryMembershipsForAgent :many
+SELECT m.memory_id, m.agent_id, m.access, m.created_at, mem.slug, mem.name, mem.status AS memory_status
+FROM gratia.agent_memory_members m
+JOIN gratia.agent_memories mem ON mem.id = m.memory_id
+WHERE m.agent_id = $1
+ORDER BY mem.name;
+
+-- name: DeleteAgentMemoryMembersForAgent :exec
+DELETE FROM gratia.agent_memory_members WHERE agent_id = $1;

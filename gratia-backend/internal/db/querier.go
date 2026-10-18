@@ -171,6 +171,7 @@ type Querier interface {
 	DeleteAgent(ctx context.Context, id uuid.UUID) error
 	DeleteAgentMemory(ctx context.Context, id uuid.UUID) error
 	DeleteAgentMemoryMembers(ctx context.Context, memoryID uuid.UUID) error
+	DeleteAgentMemoryMembersForAgent(ctx context.Context, agentID uuid.UUID) error
 	DeleteAgentRun(ctx context.Context, id uuid.UUID) error
 	DeleteAgentTool(ctx context.Context, arg DeleteAgentToolParams) error
 	DeleteAgentToolGroup(ctx context.Context, arg DeleteAgentToolGroupParams) error
@@ -347,6 +348,7 @@ type Querier interface {
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
 	ListAgentMemories(ctx context.Context) ([]GratiaAgentMemory, error)
 	ListAgentMemoryMembers(ctx context.Context, memoryID uuid.UUID) ([]ListAgentMemoryMembersRow, error)
+	ListAgentMemoryMembershipsForAgent(ctx context.Context, agentID uuid.UUID) ([]ListAgentMemoryMembershipsForAgentRow, error)
 	ListAgentToolGroups(ctx context.Context, agentID uuid.UUID) ([]GratiaToolGroup, error)
 	// Eval aggregates per agent version (passive stamping, plan §6).
 	ListAgentVersionEvals(ctx context.Context, targetAgentID uuid.NullUUID) ([]ListAgentVersionEvalsRow, error)

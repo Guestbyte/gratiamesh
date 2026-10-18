@@ -21,51 +21,37 @@ type MCPServerRequest struct {
 }
 
 type mcpServerPublic struct {
-	ID           uuid.UUID       `json:"id"`
-	Name         string          `json:"name"`
-	URL          string          `json:"url"`
-	Enabled      bool            `json:"enabled"`
-	Config       json.RawMessage `json:"config"`
-	AllowedTools *[]string       `json:"allowed_tools"`
-	CreatedAt    interface{}     `json:"createdAt"`
-	UpdatedAt    interface{}     `json:"updatedAt"`
+	ID            uuid.UUID       `json:"id"`
+	Name          string          `json:"name"`
+	URL           string          `json:"url"`
+	Enabled       bool            `json:"enabled"`
+	Config        json.RawMessage `json:"config"`
+	AllowedTools  *[]string       `json:"allowed_tools"`
+	AuthType      string          `json:"auth_type,omitempty"`
+	HasAuthSecret bool            `json:"has_auth_secret"`
+	CreatedAt     interface{}     `json:"createdAt"`
+	UpdatedAt     interface{}     `json:"updatedAt"`
 }
 
 func mcpServerToPublic(srv db.GratiaMCPServer) mcpServerPublic {
-	cfg := json.RawMessage(`{}`)
-	if len(srv.Config) > 0 {
-		cfg = json.RawMessage(srv.Config)
-	}
+	publicCfg, authType, hasSecret := publicMCPServerConfig(srv.Config)
 	g := tools.ParseMCPServerGate(srv.Config)
 	return mcpServerPublic{
-		ID:           srv.ID,
-		Name:         srv.Name,
-		URL:          srv.URL,
-		Enabled:      srv.Enabled,
-		Config:       cfg,
-		AllowedTools: g.AllowedTools,
-		CreatedAt:    srv.CreatedAt,
-		UpdatedAt:    srv.UpdatedAt,
+		ID:            srv.ID,
+		Name:          srv.Name,
+		URL:           srv.URL,
+		Enabled:       srv.Enabled,
+		Config:        publicCfg,
+		AllowedTools:  g.AllowedTools,
+		AuthType:      authType,
+		HasAuthSecret: hasSecret,
+		CreatedAt:     srv.CreatedAt,
+		UpdatedAt:     srv.UpdatedAt,
 	}
 }
 
 func mergeMCPServerConfig(cfg json.RawMessage, allowed *[]string) json.RawMessage {
-	base := map[string]interface{}{}
-	if len(cfg) > 0 {
-		_ = json.Unmarshal(cfg, &base)
-	}
-	if allowed != nil {
-		if len(*allowed) == 0 {
-			delete(base, "allowed_tools")
-		} else {
-			base["allowed_tools"] = *allowed
-		}
-	}
-	out, err := json.Marshal(base)
-	if err != nil || len(out) == 0 {
-		return []byte("{}")
-	}
-	return out
+	return mergeMCPServerConfigWithSecret(nil, cfg, allowed)
 }
 
 func writeMCPServerJSON(w http.ResponseWriter, status int, srv db.GratiaMCPServer) {
@@ -153,11 +139,11 @@ func UpdateMCPServer(w http.ResponseWriter, r *http.Request) {
 	if req.Enabled != nil {
 		enabled = *req.Enabled
 	}
-	baseCfg := json.RawMessage(existing.Config)
+	patch := json.RawMessage(existing.Config)
 	if len(req.Config) > 0 {
-		baseCfg = req.Config
+		patch = req.Config
 	}
-	cfg := mergeMCPServerConfig(baseCfg, req.AllowedTools)
+	cfg := mergeMCPServerConfigWithSecret(existing.Config, patch, req.AllowedTools)
 	srv, err := db.New(db.Pool).UpdateMCPServer(r.Context(), db.UpdateMCPServerParams{
 		ID: id, Name: name, URL: url, Enabled: enabled, Config: cfg,
 	})
