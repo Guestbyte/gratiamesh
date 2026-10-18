@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/metrics"
 	"gratia/internal/webhooks"
 
 	"github.com/google/uuid"
@@ -34,6 +35,7 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 			Status: "failed",
 			LastError: pgtype.Text{String: "memory.enabled is false", Valid: true},
 		})
+		metrics.IncMemorySync("disabled")
 		return fmt.Errorf("memory disabled")
 	}
 
@@ -53,6 +55,7 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 			BackendProject: pgtype.Text{String: project, Valid: true},
 			LastError:     pgtype.Text{String: err.Error(), Valid: true},
 		})
+		metrics.IncMemorySync("failed")
 		return err
 	}
 
@@ -104,7 +107,15 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 		BackendProject:  pgtype.Text{String: project, Valid: true},
 		LastError:       lastErr,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if status == "ready" {
+		metrics.IncMemorySync("ready")
+	} else {
+		metrics.IncMemorySync("failed")
+	}
+	return nil
 }
 
 // PatchMemoryConfig merges settings from admin UI.

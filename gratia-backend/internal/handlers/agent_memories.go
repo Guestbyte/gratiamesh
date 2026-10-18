@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gratia/internal/agentmemory"
+	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/jobs"
@@ -74,6 +75,11 @@ func CreateAgentMemory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = jobs.Enqueue(r.Context(), q, jobs.KindAgentMemorySync, jobs.AgentMemorySyncJobArgs{MemoryID: mem.ID.String()}, 3)
+	audit.Record(r.Context(), q, audit.Event{
+		Action: "create", ResourceType: "agent_memory",
+		ResourceID: mem.ID.String(), ResourceName: mem.Slug,
+		Summary: "created shared agent memory",
+	})
 	httpx.WriteJSON(w, http.StatusCreated, mem)
 }
 
@@ -119,6 +125,11 @@ func UpdateAgentMemory(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, err.Error())
 		return
 	}
+	audit.Record(r.Context(), q, audit.Event{
+		Action: "update", ResourceType: "agent_memory",
+		ResourceID: mem.ID.String(), ResourceName: mem.Slug,
+		Summary: "updated shared agent memory",
+	})
 	httpx.WriteJSON(w, http.StatusOK, mem)
 }
 
@@ -129,10 +140,20 @@ func DeleteAgentMemory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := db.New(db.Pool)
+	mem, memErr := q.GetAgentMemoryByID(r.Context(), id)
 	if err := q.DeleteAgentMemory(r.Context(), id); err != nil {
 		httpx.WriteInternalError(w, "handlers/agent_memories", err)
 		return
 	}
+	name := id.String()
+	if memErr == nil {
+		name = mem.Slug
+	}
+	audit.Record(r.Context(), q, audit.Event{
+		Action: "delete", ResourceType: "agent_memory",
+		ResourceID: id.String(), ResourceName: name,
+		Summary: "deleted shared agent memory",
+	})
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -175,6 +196,11 @@ func PutAgentMemoryMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = jobs.Enqueue(r.Context(), q, jobs.KindAgentMemorySync, jobs.AgentMemorySyncJobArgs{MemoryID: id.String()}, 3)
 	members, _ := q.ListAgentMemoryMembers(r.Context(), id)
+	audit.Record(r.Context(), q, audit.Event{
+		Action: "update", ResourceType: "agent_memory",
+		ResourceID: id.String(), ResourceName: id.String(),
+		Summary: "updated shared memory members",
+	})
 	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{"members": members})
 }
 
@@ -240,6 +266,11 @@ func PutAgentMemoryBindings(w http.ResponseWriter, r *http.Request) {
 		_ = jobs.Enqueue(r.Context(), q, jobs.KindAgentMemorySync, jobs.AgentMemorySyncJobArgs{MemoryID: mid.String()}, 3)
 	}
 	items, _ := q.ListAgentMemoryMembershipsForAgent(r.Context(), id)
+	audit.Record(r.Context(), q, audit.Event{
+		Action: "update", ResourceType: "agent",
+		ResourceID: id.String(), ResourceName: id.String(),
+		Summary: "updated agent shared memory bindings",
+	})
 	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{"items": items})
 }
 
@@ -255,7 +286,8 @@ func ListAgentMemoriesForAgent(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/agent_memories", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{"items": items})
+	diag, _ := agentmemory.DiagnosticsForAgent(r.Context(), q, id)
+	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{"items": items, "diagnostics": diag})
 }
 
 func GetMemoryHealth(w http.ResponseWriter, r *http.Request) {
@@ -267,12 +299,19 @@ func GetMemoryHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg, _ := agentmemory.ParseRuntimeConfig(raw)
 	base := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(cfg.BackendURL), "/"), "/mcp")
+	statusCounts := map[string]int64{}
+	if rows, err := q.CountAgentMemoriesByStatus(r.Context()); err == nil {
+		for _, row := range rows {
+			statusCounts[row.Status] = row.Count
+		}
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"enabled":          cfg.Enabled,
 		"backend_url":      base,
 		"mcp_url":          agentmemory.MCPURL(cfg.BackendURL),
 		"docker_container": cfg.DockerContainer,
 		"has_root_token":   cfg.HasRootToken,
+		"memory_status":    statusCounts,
 	})
 }
 
@@ -296,5 +335,10 @@ func PatchMemorySettings(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/agent_memories", err)
 		return
 	}
+	audit.Record(r.Context(), q, audit.Event{
+		Action: "update", ResourceType: "memory_settings",
+		ResourceID: "app_settings", ResourceName: "agent_memory",
+		Summary: "updated shared agent memory sidecar settings",
+	})
 	GetMemoryHealth(w, r)
 }
