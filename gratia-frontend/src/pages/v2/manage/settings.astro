@@ -564,6 +564,65 @@ export const prerender = true;
           </div>
         </section>
 
+        <!-- ============ AGENT MEMORY ============ -->
+        <section id="section-memory" data-sec="memory" class="g2-sec" data-testid="v2-settings-memory">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon" aria-hidden="true">🧠</span>
+            <div class="g2-sec__head-text">
+              <h2 class="g2-sec__title">Agent memory (ai-memory)</h2>
+              <p class="g2-sec__desc">Sidecar MCP for shared agent memories. Disable to stop attaching memory tools (fail-closed).</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Enable shared memory</span>
+                <small>When off, agents do not receive memory_* MCP tools at runtime.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="memoryForm.enabled" :disabled="!memoryLoaded || memorySaving" data-testid="v2-settings-memory-enabled" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Backend URL</span>
+                <small>Base URL of ai-memory (without /mcp). Loopback or internal DNS only.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="memoryForm.backend_url" type="url" class="g2-input g2-cell-mono" placeholder="http://127.0.0.1:49374" data-testid="v2-settings-memory-url" :disabled="!memoryLoaded || memorySaving" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Docker container</span>
+                <small>Name of the ai-memory container for provision jobs (bare metal / VPS).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="memoryForm.docker_container" type="text" class="g2-input g2-cell-mono" placeholder="gratiamesh-ai-memory" data-testid="v2-settings-memory-docker" :disabled="!memoryLoaded || memorySaving" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Root token</span>
+                <small x-text="memoryForm.has_root_token ? 'A token is stored. Leave blank to keep it.' : 'Required for provisioning per-memory API keys.'"></small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="memoryForm.root_token" type="password" class="g2-input" autocomplete="new-password" data-testid="v2-settings-memory-root-token" :disabled="!memoryLoaded || memorySaving" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label"></div>
+              <div class="g2-row__control">
+                <button type="button" class="g2-btn g2-btn--primary" @click="saveMemorySettings()" :disabled="!memoryLoaded || memorySaving" data-testid="v2-settings-memory-save" x-text="memorySaving ? 'Saving…' : 'Save memory settings'"></button>
+              </div>
+            </div>
+            <p x-show="memoryError" x-cloak class="g2-error" role="alert" x-text="memoryError" data-testid="v2-settings-memory-error"></p>
+          </div>
+        </section>
+
         <!-- ============ KNOWLEDGE SYNC ============ -->
         <section id="section-knowledge" data-sec="knowledge" class="g2-sec">
           <header class="g2-sec__head">
