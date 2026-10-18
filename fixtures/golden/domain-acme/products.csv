@@ -1,0 +1,8 @@
+sku,name,category,list_price_eur,billing,active
+HW-1001,Router mesh Pro,hardware,149.99,one_shot,true
+HW-1002,Switch 8 puertos PoE,hardware,89.90,one_shot,false
+LIC-202,Licencia Pro anual,licencia,240.00,annual,true
+SRV-CONS,Servicio de consultoría día,servicios,450.00,one_shot,true
+PLAN-STARTER,Plan SaaS Starter,saas,0.00,monthly,true
+PLAN-PRO,Plan SaaS Pro,saas,24.00,monthly,true
+PLAN-ENT,Plan SaaS Enterprise,saas,0.00,custom,true

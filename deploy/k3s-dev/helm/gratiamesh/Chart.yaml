@@ -1,0 +1,19 @@
+apiVersion: v2
+name: gratiamesh
+description: GratiaMesh — AI gateway con self-contained data agents
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+home: https://github.com/Guestbyte/gratiamesh
+sources:
+  - https://github.com/Guestbyte/gratiamesh
+keywords:
+  - ai
+  - llm
+  - data-agent
+  - duckdb
+  - mcp
+maintainers:
+  - name: Fernando Ortiz
+    email: fernortiz@gratiamesh.dev
+icon: https://raw.githubusercontent.com/guestbyte/gratiamesh/main/docs/assets/icon.png
