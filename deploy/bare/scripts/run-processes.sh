@@ -65,6 +65,21 @@ bin_for_role() {
   echo "$BIN"
 }
 
+stop_port_listener() {
+  local port="${1:-8080}"
+  if ! command -v ss >/dev/null 2>&1; then
+    return 0
+  fi
+  local pid
+  pid="$(ss -tlnp "sport = :$port" 2>/dev/null | sed -n 's/.*pid=\([0-9]*\).*/\1/p' | head -1)"
+  if [[ -n "${pid:-}" ]] && kill -0 "$pid" 2>/dev/null; then
+    echo "[bare-run] stopping orphan listener on :$port pid=$pid"
+    kill "$pid" 2>/dev/null || true
+    sleep 0.3
+    kill -9 "$pid" 2>/dev/null || true
+  fi
+}
+
 stop_one() {
   local name="$1"
   local pidfile="$PIDDIR/$name.pid"
