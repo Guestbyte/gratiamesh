@@ -1,0 +1,111 @@
+# DEV overlay: api + worker with Air + bind-mount (make bare-compose-up).
+# Combine with deps:
+#   docker compose -f docker-compose.deps.yml -f docker-compose.api.dev.yml up -d
+#
+# Prod-like static images: docker-compose.api.yml (make bare-compose-prod)
+
+services:
+  api:
+    image: ${GRATIA_GOLANG_IMAGE:-golang:1.26-alpine}
+    container_name: gratiamesh-api
+    working_dir: /app
+    entrypoint: ["/bin/sh", "/entrypoint/air-entrypoint.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bifrost:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+    environment:
+      GRATIA_ROLE: api
+      PORT: "8080"
+      AIR_VERSION: ${AIR_VERSION:-v1.65.0}
+      GOMODCACHE: /go/pkg/mod
+      GOCACHE: /root/.cache/go-build
+      GOFLAGS: "-mod=mod"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required; run make bare-env}
+      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_ENCRYPTION_KEY: changeme
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: gratia
+      S3_SECRET_KEY: gratia_dev_secret
+      S3_BUCKET: gratia
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+      TIKA_BASE_URL: ${TIKA_BASE_URL:-http://tika:9998}
+      GRATIA_PROMETHEUS_URL: ${GRATIA_PROMETHEUS_URL:-http://prometheus:9090}
+      GRATIA_GRAFANA_PUBLIC_URL: ${GRATIA_GRAFANA_PUBLIC_URL:-https://grafana.gratiamesh.local}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GRATIA_MCP_PUBLISH_KEY: ${GRATIA_MCP_PUBLISH_KEY:-dev-mcp-key}
+      GRATIA_MCP_ALLOWED_PRIVATE_HOSTS: ${GRATIA_MCP_ALLOWED_PRIVATE_HOSTS:-}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../../gratia-backend:/app
+      - ./scripts/air-entrypoint.sh:/entrypoint/air-entrypoint.sh:ro
+      - bare_gomod:/go/pkg/mod
+      - bare_gobuild_api:/root/.cache/go-build
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/livez >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 36
+      start_period: 240s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  worker:
+    image: ${GRATIA_GOLANG_IMAGE:-golang:1.26-alpine}
+    container_name: gratiamesh-worker
+    working_dir: /app
+    entrypoint: ["/bin/sh", "/entrypoint/air-entrypoint.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bifrost:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+    environment:
+      GRATIA_ROLE: worker
+      METRICS_PORT: "9091"
+      AIR_VERSION: ${AIR_VERSION:-v1.65.0}
+      GOMODCACHE: /go/pkg/mod
+      GOCACHE: /root/.cache/go-build
+      GOFLAGS: "-mod=mod"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required; run make bare-env}
+      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_ENCRYPTION_KEY: changeme
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: gratia
+      S3_SECRET_KEY: gratia_dev_secret
+      S3_BUCKET: gratia
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+      TIKA_BASE_URL: ${TIKA_BASE_URL:-http://tika:9998}
+      GRATIA_PROMETHEUS_URL: ${GRATIA_PROMETHEUS_URL:-http://prometheus:9090}
+      GRATIA_GRAFANA_PUBLIC_URL: ${GRATIA_GRAFANA_PUBLIC_URL:-https://grafana.gratiamesh.local}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+    ports:
+      - "9091:9091"
+    volumes:
+      - ../../gratia-backend:/app
+      - ./scripts/air-entrypoint.sh:/entrypoint/air-entrypoint.sh:ro
+      - bare_gomod:/go/pkg/mod
+      - bare_gobuild_worker:/root/.cache/go-build
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  bare_gomod:
+  bare_gobuild_api:
+  bare_gobuild_worker:

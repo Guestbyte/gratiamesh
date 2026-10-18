@@ -1,0 +1,57 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "migrations/"
+    queries: "queries/"
+    gen:
+      go:
+        package: "db"
+        out: "internal/db"
+        sql_package: "pgx/v5"
+        emit_json_tags: true
+        emit_db_tags: true
+        emit_interface: true
+        emit_empty_slices: true
+        json_tags_case_style: camel
+        # Uppercase these tokens when generating Go identifiers, per Go
+        # style guide. "id" is the sqlc default; we extend with our own
+        # domain initialisms. Affects struct field names AND struct names
+        # (e.g. gratia.mcp_servers → GratiaMCPServer, api_key → APIKey).
+        # JSON tags remain camelCase (apiKey, baseUrl, etc).
+        initialisms:
+          - id
+          - api
+          - url
+          - uri
+          - http
+          - https
+          - json
+          - sql
+          - llm
+          - mcp
+          - jwt
+          - tls
+          - ip
+          - dlq
+        overrides:
+          - go_type: "github.com/pgvector/pgvector-go.Vector"
+            db_type: "pg_catalog.vector"
+          - go_type: "github.com/google/uuid.UUID"
+            db_type: "uuid"
+            nullable: false
+          - go_type: "github.com/google/uuid.NullUUID"
+            db_type: "uuid"
+            nullable: true
+          # INET / INET[] → string / []string (CIDR text); validated in handlers.
+          - go_type: "string"
+            db_type: "inet"
+            nullable: false
+          - go_type:
+              type: "string"
+              pointer: true
+            db_type: "inet"
+            nullable: true
+          - go_type:
+              type: "string"
+              slice: true
+            db_type: "_inet"

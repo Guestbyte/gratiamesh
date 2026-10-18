@@ -1,0 +1,146 @@
+.card {
+  display: block;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+  overflow: hidden;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.card:hover {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+}
+
+.card-body {
+  padding: var(--ui-card-padding);
+}
+
+@media (max-width: 640px) {
+  .card-body {
+    padding: 0.75rem 0.875rem;
+  }
+}
+
+.alert-error {
+  border-radius: var(--radius, 8px);
+  border: 1px solid color-mix(in srgb, var(--danger) 42%, var(--border));
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  color: color-mix(in srgb, var(--danger) 55%, var(--text));
+  padding: 0.65rem 0.85rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+html[data-theme="light"] .alert-error {
+  background: color-mix(in srgb, var(--gm-error) 12%, var(--gm-white));
+  color: #b91c1c;
+  border-color: color-mix(in srgb, var(--gm-error) 38%, var(--gm-border-gray));
+}
+
+.form-param-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  padding: 0.75rem 1rem;
+  margin: 0.5rem 0;
+  min-width: 0;
+}
+
+.form-param-group > legend {
+  padding: 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.gm-toolbar-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+  row-gap: 0.5rem;
+  margin-bottom: var(--ui-gap-section);
+}
+
+.gm-toolbar-filters .input-field,
+.gm-toolbar-filters .form-input {
+  width: auto;
+  min-width: 8rem;
+}
+
+.gm-toolbar-filters .input-field[type="search"],
+.gm-toolbar-filters input[type="search"].input-field {
+  flex: 1 1 12rem;
+  max-width: 20rem;
+}
+
+.gm-jobs-kinds-menu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.gm-jobs-kinds-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.gm-jobs-kinds-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gm-jobs-kinds-menu__trigger::after {
+  content: '';
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-left: 0.35rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+  opacity: 0.7;
+  vertical-align: middle;
+}
+
+.gm-jobs-kinds-menu[open] .gm-jobs-kinds-menu__trigger::after {
+  transform: rotate(-135deg) translateY(1px);
+}
+
+.gm-jobs-kinds-menu__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.35rem);
+  z-index: 50;
+  min-width: min(40rem, calc(100vw - 2rem));
+  max-width: 40rem;
+  max-height: min(70vh, 28rem);
+  overflow: auto;
+  padding: 0.75rem 1rem;
+  background: var(--card-bg, var(--bg));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 0.5rem);
+  box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, 0.12));
+}
+
+/* Icon-only row actions (LLMs, agents, datasources) */
+.llm-row-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0.375rem;
+  line-height: 1;
+}
+
+.llm-row-icon-btn svg {
+  display: block;
+}
+
+.llm-row-icon-btn:focus-visible {
+  outline: 2px solid var(--ring, #0ea5e9);
+  outline-offset: 1px;
+}

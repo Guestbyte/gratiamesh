@@ -1,0 +1,161 @@
+# GratiaMesh bare deps (Postgres 18 + Bifrost + SeaweedFS + Tika).
+# Gratia api/worker run on the host via `make bare-dev` (not in this file).
+# Full stack (api+worker in containers): docker-compose.yml
+
+name: gratiamesh-bare
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg18
+    container_name: gratiamesh-postgres
+    command: ["postgres", "-c", "io_method=worker"]
+    environment:
+      POSTGRES_USER: gratiamesh
+      POSTGRES_PASSWORD: gratiamesh
+      POSTGRES_DB: gratiamesh
+    ports:
+      - "5432:5432"
+    volumes:
+      - bare_pgdata:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gratiamesh -d gratiamesh"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  bifrost:
+    image: maximhq/bifrost:v2.1.1
+    container_name: gratiamesh-bifrost
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BIFROST_ENCRYPTION_KEY: changeme
+      BIFROST_DB_PASSWORD: gratiamesh
+      LOG_LEVEL: info
+    ports:
+      - "18080:8080"
+    volumes:
+      - ./bifrost/config.json:/app/data/config.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/v1/models >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    container_name: gratiamesh-seaweedfs
+    command:
+      - server
+      - -dir=/data
+      - -master.volumeSizeLimitMB=512
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "8333:8333"
+    volumes:
+      - bare_seaweed:/data
+      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  tika:
+    profiles: [tika]
+    image: apache/tika:latest-full
+    container_name: gratiamesh-tika
+    ports:
+      - "9998:9998"
+
+  # Opt-in agent long-term memory sidecar. See docs/PLAN_AI_MEMORY.md §6.1
+  # and docs/PLAN_SHARED_AGENT_MEMORY.md. Not wired to agents until MEM-1/MEM-2.
+  ai-memory:
+    profiles: [memory]
+    image: akitaonrails/ai-memory:2.6.0@sha256:058d9f149d9a8213d993b63cd6baf4805428fcdefa61303b364d7a093abb76fb
+    container_name: gratiamesh-ai-memory
+    restart: unless-stopped
+    command: ["serve", "--transport", "http", "--bind", "0.0.0.0:49374", "--enable-web"]
+    environment:
+      AI_MEMORY_AUTH_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?run make memory-secrets}
+      AI_MEMORY_AUTH__TOKEN_PEPPER: ${AI_MEMORY_TOKEN_PEPPER:?run make memory-secrets}
+      AI_MEMORY_AUTH__NEW_PROJECTS_RESTRICTED: "true"
+      AI_MEMORY_ALLOWED_HOSTS: "ai-memory,gratiamesh-ai-memory,localhost,127.0.0.1,memory.gratiamesh.local"
+      AI_MEMORY_EMBEDDING_PROVIDER: ${AI_MEMORY_EMBEDDING_PROVIDER:-none}
+      AI_MEMORY_BACKUP_DIR: /data/backups
+      RUST_LOG: ai_memory=info,ai_memory_mcp=info
+    ports:
+      - "127.0.0.1:49374:49374"
+    volumes:
+      - bare_ai_memory:/data
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ai-memory", "status"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v2.55.1
+    container_name: gratiamesh-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - bare_prom:/prometheus
+
+  # One-shot: RO role for Official PG panels (gratia_metrics views).
+  grafana-pg-bootstrap:
+    profiles: [observability]
+    image: pgvector/pgvector:0.8.6-pg18
+    container_name: gratiamesh-grafana-pg-bootstrap
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: gratiamesh
+      PGADMIN_USER: gratiamesh
+      PGPASSWORD: gratiamesh
+      GF_PG_USER: gratiamesh_grafana
+      GF_POSTGRES_PASSWORD: ${GF_POSTGRES_PASSWORD:-gratiamesh_grafana_dev}
+    volumes:
+      - ./grafana/bootstrap-pg.sh:/bootstrap.sh:ro
+    entrypoint: ["/bin/bash", "/bootstrap.sh"]
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:11.3.1
+    container_name: gratiamesh-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SERVER_ROOT_URL: https://grafana.gratiamesh.local
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_POSTGRES_PASSWORD: ${GF_POSTGRES_PASSWORD:-gratiamesh_grafana_dev}
+      # Expand ${GF_POSTGRES_PASSWORD} inside provisioned datasources.yaml
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+    volumes:
+      - bare_grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/dashboards:/var/lib/grafana/dashboards/official:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+      grafana-pg-bootstrap:
+        condition: service_completed_successfully
+
+volumes:
+  bare_pgdata:
+  bare_seaweed:
+  bare_prom:
+  bare_grafana:
+  bare_ai_memory:

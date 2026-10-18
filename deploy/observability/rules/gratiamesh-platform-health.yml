@@ -1,0 +1,72 @@
+# Reference Prometheus / Grafana Unified Alerting expressions for GratiaMesh ops seed.
+# Source of truth for provisioned rules: Helm ConfigMap in
+# deploy/k3s-dev/helm/gratiamesh/templates/observability-grafana.yaml (rules.yaml).
+# Contact points externos (Slack/webhook) = post-MVP; firings visibles en Grafana UI.
+#
+# Not in this seed: SpendAnomaly (F8 / PLAN_PROMETHEUS_GRAFANA).
+
+groups:
+  - name: gratiamesh-platform-health
+    rules:
+      - alert: GratiaMeshMemoryHigh
+        expr: max(gratia_memory_alloc_bytes) > 536870912
+        for: 5m
+        labels: { severity: warning, source: gratiamesh-official }
+        annotations:
+          summary: GratiaMesh memory allocation above 512Mi
+
+      - alert: GratiaMeshJobsPendingHigh
+        expr: sum(background_jobs_pending) > 50
+        for: 10m
+        labels: { severity: warning, source: gratiamesh-official }
+        annotations:
+          summary: GratiaMesh pending background jobs above 50
+
+      - alert: GratiaMeshHighErrorRate
+        expr: sum(rate(gratia_http_requests_total{status=~"5.."}[5m])) > 0.1
+        for: 2m
+        labels: { severity: warning, source: gratiamesh-official }
+        annotations:
+          summary: HTTP 5xx rate above 0.1 req/s
+
+      - alert: GratiaMeshDLQGrowing
+        expr: sum(gratia_failed_jobs_total) > 50
+        for: 10m
+        labels: { severity: warning, source: gratiamesh-official }
+        annotations:
+          summary: Failed background jobs (DLQ counters) above 50
+
+      - alert: GratiaMeshAutoscalerDryRunActive
+        expr: sum(gratiamesh_autoscaling_events_outcome_24h{result="dry_run"}) > 0
+        for: 1h
+        labels: { severity: info, source: gratiamesh-official }
+        annotations:
+          summary: Autoscaler dry-run events in last 24h
+
+      - alert: GratiaMeshAutoscalerApplied
+        expr: sum(gratiamesh_autoscaling_events_outcome_24h{result="applied"}) > 5
+        for: 15m
+        labels: { severity: warning, source: gratiamesh-official }
+        annotations:
+          summary: Autoscaler applied more than 5 scale events in 24h
+
+      - alert: GratiaMeshEmbeddingCoverageLow
+        expr: max(gratia_knowledge_embedding_coverage) < 0.85 and max(gratia_knowledge_chunks_total) > 0
+        for: 15m
+        labels: { severity: warning, source: gratiamesh-official }
+        annotations:
+          summary: Knowledge embedding coverage below 85%
+
+      - alert: GratiaMeshIngestFailSpike
+        expr: sum(rate(gratia_failed_jobs_total{kind=~"Ingest.*|Sync.*|Reindex.*"}[5m])) > 0.05
+        for: 10m
+        labels: { severity: warning, source: gratiamesh-official }
+        annotations:
+          summary: Data ingest/sync/reindex jobs failing into DLQ
+
+      - alert: GratiaMeshPostgresSizeHigh
+        expr: max(gratia_pg_database_bytes) > 32212254720
+        for: 30m
+        labels: { severity: warning, source: gratiamesh-official }
+        annotations:
+          summary: PostgreSQL database size above 30Gi

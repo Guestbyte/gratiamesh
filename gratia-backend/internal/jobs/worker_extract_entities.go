@@ -1,0 +1,164 @@
+// Package jobs — Fase 4 (docs/GRAPH_MEMORY_PLAN.md §T4.3).
+
+package jobs
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"strings"
+	"time"
+
+	"gratia/internal/db"
+	"gratia/internal/graphsvc"
+	"gratia/internal/llmgateway"
+	"gratia/internal/metrics"
+	"gratia/internal/textgraphsvc"
+
+	"github.com/google/uuid"
+)
+
+// ExtractEntitiesJobArgs is the background_jobs payload.
+type ExtractEntitiesJobArgs struct {
+	GraphKnowledgeID  uuid.UUID `json:"graph_knowledge_id"`
+	SourceKnowledgeID uuid.UUID `json:"source_knowledge_id"`
+	ChunkID           uuid.UUID `json:"chunk_id"`
+}
+
+// extractEntitiesWorker runs one chunk through the extractor pipeline and
+// enqueues a GraphMutationJob with the resulting ops.
+type extractEntitiesWorker struct {
+	q    *db.Queries
+	load func(ctx context.Context, graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID) (chunkText, knowledgeName, schemaHint, promptTemplate, extractionLLMID string, entityTypes, relTypes []string, err error)
+	llm  func() textgraphsvc.LLMClient
+}
+
+func newExtractEntitiesWorker(q *db.Queries) *extractEntitiesWorker {
+	return &extractEntitiesWorker{
+		q:    q,
+		load: loadChunkForExtraction,
+		llm:  defaultExtractLLMClient,
+	}
+}
+
+func defaultExtractLLMClient() textgraphsvc.LLMClient {
+	base := llmgateway.BifrostHTTPBase()
+	key := strings.TrimSpace(os.Getenv("BIFROST_API_KEY"))
+	return textgraphsvc.NewHTTPLLMClient(base, key)
+}
+
+// Work runs one extraction run.
+func (w *extractEntitiesWorker) Work(ctx context.Context, job *Job) error {
+	var args ExtractEntitiesJobArgs
+	if err := json.Unmarshal(job.Args, &args); err != nil {
+		return fmt.Errorf("%w: unmarshal args: %w", ErrPermanent, err)
+	}
+	if args.GraphKnowledgeID == uuid.Nil || args.ChunkID == uuid.Nil {
+		return fmt.Errorf("%w: graph_knowledge_id and chunk_id required", ErrPermanent)
+	}
+	sourceID := args.SourceKnowledgeID
+	if sourceID == uuid.Nil {
+		sourceID = args.GraphKnowledgeID
+	}
+
+	start := time.Now()
+	chunkText, knowledgeName, schemaHint, promptTemplate, extractionLLMID, entityTypes, relTypes, err := w.load(
+		ctx, args.GraphKnowledgeID, sourceID, args.ChunkID,
+	)
+	if err != nil {
+		return fmt.Errorf("%w: load chunk: %v", ErrPermanent, err)
+	}
+
+	systemPrompt := promptTemplate
+	if strings.TrimSpace(systemPrompt) == "" {
+		systemPrompt = textgraphsvc.RenderDefaultPrompt(knowledgeName, schemaHint, entityTypes, relTypes)
+	}
+	userPrompt := textgraphsvc.RenderUserMessage(promptTemplate, knowledgeName, schemaHint, entityTypes, relTypes, chunkText)
+
+	modelID := resolveEntityExtractionModel(ctx, w.q, extractionLLMID)
+	llmClient := w.llm()
+	result, resp, err := textgraphsvc.Extract(ctx, llmClient, textgraphsvc.CompletionRequest{
+		SystemPrompt: systemPrompt,
+		UserPrompt:   userPrompt,
+		Model:        modelID,
+		JSONMode:     true,
+		Temperature:  0.0,
+	})
+	if err != nil {
+		classifyAndCount(err)
+		log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s model=%s err=%v elapsed=%s",
+			job.ID, args.GraphKnowledgeID, args.ChunkID, modelID, err, time.Since(start).Round(time.Millisecond))
+		if textgraphsvc.IsPermanent(err) {
+			return fmt.Errorf("%w: %v", ErrPermanent, err)
+		}
+		return fmt.Errorf("transient: %w", err)
+	}
+
+	metrics.AddGraphExtractionOk()
+	metrics.AddGraphExtractionTokensIn(resp.TokensIn)
+	metrics.AddGraphExtractionTokensOut(resp.TokensOut)
+
+	ops := textgraphsvc.BuildOps(result)
+	if len(ops) == 0 {
+		log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s empty elapsed=%s",
+			job.ID, args.GraphKnowledgeID, args.ChunkID, time.Since(start).Round(time.Millisecond))
+		return nil
+	}
+	input := textgraphsvc.ExtractionJobInput{
+		KnowledgeID: args.GraphKnowledgeID,
+		ChunkID:     args.ChunkID,
+		Ops:         ops,
+	}
+	if _, err := textgraphsvc.EnqueueExtraction(ctx, w.q, input); err != nil {
+		return fmt.Errorf("enqueue extraction: %w", err)
+	}
+
+	log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s ops=%d in=%d out=%d model=%s elapsed=%s",
+		job.ID, args.GraphKnowledgeID, args.ChunkID,
+		len(ops), resp.TokensIn, resp.TokensOut, modelID,
+		time.Since(start).Round(time.Millisecond))
+	return nil
+}
+
+func classifyAndCount(err error) {
+	switch {
+	case err == nil:
+		return
+	case errors.Is(err, textgraphsvc.ErrLLMOutput),
+		errors.Is(err, textgraphsvc.ErrLLMResponseTooLarge):
+		metrics.AddGraphExtractionInvalidJSON()
+	case textgraphsvc.IsPermanent(err):
+		metrics.AddGraphExtractionInvalidJSON()
+	default:
+		metrics.AddGraphExtractionTransient()
+	}
+}
+
+func loadChunkForExtraction(
+	ctx context.Context,
+	graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID,
+) (chunkText, knowledgeName, schemaHint, promptTemplate, extractionLLMID string, entityTypes, relTypes []string, err error) {
+	q := db.New(db.Pool)
+	if q == nil {
+		return "", "", "", "", "", nil, nil, fmt.Errorf("db not configured")
+	}
+	graphKnow, err := q.GetKnowledgeByID(ctx, graphKnowledgeID)
+	if err != nil {
+		return "", "", "", "", "", nil, nil, fmt.Errorf("get graph knowledge: %w", err)
+	}
+	if graphKnow.SourceType != "graph" {
+		return "", "", "", "", "", nil, nil, fmt.Errorf("not a graph collection")
+	}
+	cfg := graphsvc.ParseConfig(graphKnow.GraphConfig)
+	chunk, err := q.GetChunkByID(ctx, chunkID)
+	if err != nil {
+		return "", "", "", "", "", nil, nil, fmt.Errorf("load chunk: %w", err)
+	}
+	if chunk.KnowledgeID != sourceKnowledgeID {
+		return "", "", "", "", "", nil, nil, fmt.Errorf("chunk knowledge mismatch")
+	}
+	return chunk.Content, graphKnow.Name, cfg.SchemaHint, cfg.PromptTemplate, cfg.ExtractionLLMID, cfg.AllowedEntityTypes, cfg.AllowedRelTypes, nil
+}

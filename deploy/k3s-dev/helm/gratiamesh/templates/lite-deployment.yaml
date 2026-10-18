@@ -1,0 +1,55 @@
+{{- if .Values.lite.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-lite
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: lite
+spec:
+  replicas: {{ .Values.lite.replicas }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: lite
+  template:
+    metadata:
+      labels:
+        {{- include "gratiamesh.labels" . | nindent 8 }}
+        app.kubernetes.io/component: lite
+    spec:
+      containers:
+        - name: lite
+          image: "{{ .Values.lite.image.repository }}:{{ .Values.lite.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.apiConfig.httpPort | default 8080 }}
+          env:
+            - name: GRATIA_ROLE
+              value: "api"
+          envFrom:
+            - configMapRef:
+                name: {{ include "gratiamesh.fullname" . }}-api-config
+            - secretRef:
+                name: {{ include "gratiamesh.fullname" . }}-api-secret
+          resources:
+            {{- toYaml .Values.lite.resources | nindent 12 }}
+          volumeMounts:
+            - name: data-cache
+              mountPath: /tmp/data-agent
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.apiConfig.healthzPath | default "/healthz" }}
+              port: {{ .Values.apiConfig.httpPort | default 8080 }}
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: data-cache
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.workerConfig.duckdb.lruCacheBytes | default "1Gi" }}
+{{- end }}

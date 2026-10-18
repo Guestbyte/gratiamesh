@@ -1,0 +1,47 @@
+{{- if and .Values.worker.enabled .Values.worker.autoscaling.enabled }}
+{{- $pgUser := .Values.postgres.auth.username | default "gratiamesh" }}
+{{- $pgDb := .Values.postgres.auth.database | default "gratiamesh" }}
+{{- $pgHost := printf "%s-postgres" (include "gratiamesh.fullname" .) }}
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-worker-pg-auth
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: {{ include "gratiamesh.fullname" . }}-api-secret
+      key: DB_PASSWORD
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-worker
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: worker
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "gratiamesh.fullname" . }}-worker
+  pollingInterval: {{ .Values.worker.autoscaling.pollingInterval }}
+  cooldownPeriod: {{ .Values.worker.autoscaling.cooldownPeriod }}
+  minReplicaCount: {{ .Values.worker.autoscaling.minReplicas }}
+  maxReplicaCount: {{ .Values.worker.autoscaling.maxReplicas }}
+  triggers:
+    - type: postgresql
+      name: background-jobs-depth
+      authenticationRef:
+        name: {{ include "gratiamesh.fullname" . }}-worker-pg-auth
+      metadata:
+        host: {{ $pgHost | quote }}
+        port: "5432"
+        userName: {{ $pgUser | quote }}
+        dbName: {{ $pgDb | quote }}
+        sslmode: "disable"
+        query: {{ .Values.worker.autoscaling.query | quote }}
+        targetQueryValue: {{ .Values.worker.autoscaling.targetQueryValue | quote }}
+{{- end }}

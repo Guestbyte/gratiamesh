@@ -1,0 +1,103 @@
+package llmgateway
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"gratia/internal/db"
+)
+
+const llmProbeTimeout = 45 * time.Second
+
+// ProbeLLM syncs the LLM credentials to Bifrost and performs a minimal upstream
+// call (chat completion or embedding) through the gateway.
+func (c *BifrostClient) ProbeLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM, embedding bool) error {
+	if c == nil {
+		return fmt.Errorf("bifrost client not available")
+	}
+	ctx, cancel := context.WithTimeout(ctx, llmProbeTimeout)
+	defer cancel()
+
+	if err := c.SyncLLM(ctx, q, llm); err != nil {
+		return fmt.Errorf("bifrost sync: %w", err)
+	}
+
+	modelName := EffectiveModelName(llm.ModelName, llm.Name)
+	if modelName == "" {
+		return fmt.Errorf("model_name is required")
+	}
+
+	if embedding {
+		modelID := NormalizeBifrostEmbeddingModel(BifrostModelID(llm.Provider, modelName))
+		embedder := NewBifrostEmbedder(c, modelID)
+		if embedder == nil {
+			return fmt.Errorf("embedder not configured")
+		}
+		if _, err := embedder.Embed(ctx, "ping"); err != nil {
+			return err
+		}
+		return nil
+	}
+
+	bifrostModel, err := chatModelID(llm)
+	if err != nil {
+		return err
+	}
+	temp := 0.0
+	body, err := c.ChatCompletions(ctx, ChatRequest{
+		Model:    bifrostModel,
+		Messages: []ChatMessage{{Role: "user", Content: "ping"}},
+		Stream:   false,
+		Temperature: &temp,
+	})
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	_, _ = io.Copy(io.Discard, body)
+	return nil
+}
+
+func chatModelID(llm db.GratiaLLM) (string, error) {
+	modelName := EffectiveModelName(llm.ModelName, llm.Name)
+	if modelName == "" {
+		return "", fmt.Errorf("model_name is required")
+	}
+	id := BifrostModelID(llm.Provider, modelName)
+	if id == "" {
+		return "", fmt.Errorf("invalid provider/model")
+	}
+	return id, nil
+}
+
+// FriendlyProbeError maps upstream failures to short user-facing messages.
+func FriendlyProbeError(err error, embedding bool) string {
+	if err == nil {
+		return ""
+	}
+	raw := err.Error()
+	s := strings.ToLower(raw)
+	switch {
+	case strings.Contains(s, "bifrost sync"):
+		return raw
+	case strings.Contains(s, "api key"), strings.Contains(s, "authentication"), strings.Contains(s, "unauthorized"), strings.Contains(s, "401"):
+		return "API key rejected by the provider. Check the key and provider."
+	case strings.Contains(s, "not found"), strings.Contains(s, "404"):
+		if embedding {
+			return "Embedding model not found (404). Verify provider and model name match the provider catalogue."
+		}
+		return "Model not found (404). Verify provider and model name."
+	case strings.Contains(s, "embeddings:"):
+		return "Embedding probe failed via Bifrost: " + raw
+	case strings.Contains(s, "chat completions:"):
+		return "Chat probe failed via Bifrost: " + raw
+	default:
+		if embedding {
+			return "Embedding probe failed: " + raw
+		}
+		return "Connection probe failed: " + raw
+	}
+}

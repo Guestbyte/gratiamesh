@@ -1,0 +1,8 @@
+instrument_id,owner_kind,owner_id,method,iban,card_brand,card_last4,card_exp,billing_email,handling_hint
+PI-001,customer,C-001,iban,ES9121000418450200051332,,,,ana.torres@cliente.example,mask
+PI-002,customer,C-002,card,,visa,4242,12/28,luis.garcia@cliente.example,mask
+PI-003,customer,C-003,iban,ES7921000813610123456789,,,,marta.ruiz@cliente.example,mask
+PI-004,customer,C-004,card,,mastercard,4444,06/27,pedro.nova@cliente.example,redact
+PI-005,customer,C-005,iban,ES6621000418401234567891,,,,compras@novaconsulting.example,mask
+PI-006,employee,E-010,iban,ES9121000418450200051332,,,,ana.costa@acme.example,block
+PI-007,employee,E-020,iban,ES7921000813610123456789,,,,cfo@acme.example,block

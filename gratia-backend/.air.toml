@@ -1,0 +1,43 @@
+root = "."
+tmp_dir = "tmp/api"
+
+[build]
+  entrypoint = ["./tmp/api/main"]
+  cmd = "go build -o ./tmp/api/main ."
+  delay = 1000
+  exclude_dir = ["assets", "tmp", "vendor", "web", "queries", "scripts", "internal/static/web/dist"]
+  exclude_regex = ["_test.go"]
+  include_ext = ["go", "sql", "tpl", "tmpl"]
+  include_dir = [
+    ".",
+    "migrations",
+    "internal/agents",
+    "internal/auth",
+    "internal/bifrost",
+    "internal/chatmedia",
+    "internal/chatprotocol",
+    "internal/datasources",
+    "internal/db",
+    "internal/discovery",
+    "internal/docs",
+    "internal/embedding",
+    "internal/extraction",
+    "internal/handlers",
+    "internal/jobs",
+    "internal/llmgateway",
+    "internal/middleware",
+    "internal/observability",
+    "internal/repository",
+    "internal/retrieval",
+    "internal/server",
+    "internal/static",
+    "internal/tools",
+  ]
+  poll = true
+  poll_interval = 500
+
+[color]
+  build = "yellow"
+  main = "magenta"
+  runner = "green"
+  watcher = "cyan"
