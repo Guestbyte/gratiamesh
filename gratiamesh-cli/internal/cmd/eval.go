@@ -318,9 +318,12 @@ var evalSuitesRunCmd = &cobra.Command{
 		if err != nil {
 			die(err)
 		}
-		var final any
-		_ = c.GetJSON(context.Background(), "/api/v1/eval/runs/"+runID, &final)
+		var final map[string]any
+		if err := c.GetJSON(context.Background(), "/api/v1/eval/runs/"+runID, &final); err != nil {
+			die(err)
+		}
 		printValue(final)
+		enforceEvalRunCI(cmd, final)
 	},
 }
 
@@ -527,9 +530,12 @@ var evalRunsWaitCmd = &cobra.Command{
 		if err != nil {
 			die(err)
 		}
-		var final any
-		_ = c.GetJSON(context.Background(), "/api/v1/eval/runs/"+id, &final)
+		var final map[string]any
+		if err := c.GetJSON(context.Background(), "/api/v1/eval/runs/"+id, &final); err != nil {
+			die(err)
+		}
 		printValue(final)
+		enforceEvalRunCI(cmd, final)
 	},
 }
 
@@ -680,6 +686,8 @@ func init() {
 	evalSuitesCmd.AddCommand(evalSuitesScheduleCmd)
 	evalSuitesRunCmd.Flags().BoolVar(&evalWait, "wait", false, "Wait until the run reaches a terminal status")
 	evalSuitesRunCmd.Flags().DurationVar(&evalWaitTimeout, "timeout", 30*time.Minute, "Timeout for --wait / wait")
+	evalSuitesRunCmd.Flags().BoolVar(&evalFailOnRegression, "fail-on-regression", false, "With --wait: exit 1 if comparison.regression is true")
+	evalSuitesRunCmd.Flags().Float64Var(&evalMinPassRate, "min-pass-rate", -1, "With --wait: exit 1 if summary.pass_rate is below this (0-1); -1 disables")
 	evalSuitesScheduleCmd.Flags().Bool("enable", false, "Enable schedule")
 	evalSuitesScheduleCmd.Flags().Bool("disable", false, "Disable schedule")
 	evalSuitesScheduleCmd.Flags().String("cron", "7d", "Day preset: 1d|2d|3d|7d|14d|30d")
@@ -696,6 +704,8 @@ func init() {
 	evalRunsListCmd.Flags().IntVar(&evalLimit, "limit", 50, "Page size")
 	evalRunsReportCmd.Flags().StringVar(&evalReportOut, "out", "", "Output PDF path (default: eval-run-<id>.pdf)")
 	evalRunsWaitCmd.Flags().DurationVar(&evalWaitTimeout, "timeout", 30*time.Minute, "Timeout")
+	evalRunsWaitCmd.Flags().BoolVar(&evalFailOnRegression, "fail-on-regression", false, "Exit 1 if comparison.regression is true")
+	evalRunsWaitCmd.Flags().Float64Var(&evalMinPassRate, "min-pass-rate", -1, "Exit 1 if summary.pass_rate is below this (0-1); -1 disables")
 
 	evalPromptImproveCmd.AddCommand(evalPromptImproveStartCmd)
 	evalPromptImproveCmd.AddCommand(evalPromptImproveListCmd)

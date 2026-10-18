@@ -42,6 +42,8 @@ func finishCaseJudges(
 	scoresJSON, _ := eval.MarshalJudgeScores(judgement.Scores)
 	_ = persistResult(ctx, q, run.ID, row.ID, respJSON, scoresJSON, judgement.Passed, latency, tokens, cost, "")
 	out.Passed = judgement.Passed
+	out.LatencyMs = latency
+	out.JudgeScores = judgement.Scores
 	return out
 }
 
