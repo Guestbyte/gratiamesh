@@ -1,0 +1,124 @@
+{{- if .Values.aiMemory.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-ai-memory
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ai-memory
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.aiMemory.service.port | default 49374 }}
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: ai-memory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-ai-memory
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ai-memory
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: {{ .Values.aiMemory.persistence.size | default "2Gi" | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gratiamesh.fullname" . }}-ai-memory
+  labels:
+    {{- include "gratiamesh.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ai-memory
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "gratiamesh.name" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: ai-memory
+  template:
+    metadata:
+      labels:
+        {{- include "gratiamesh.labels" . | nindent 8 }}
+        app.kubernetes.io/component: ai-memory
+    spec:
+      securityContext:
+        fsGroup: 999
+      containers:
+        - name: ai-memory
+          image: "{{ .Values.aiMemory.image.repository }}@{{ .Values.aiMemory.image.digest }}"
+          imagePullPolicy: {{ .Values.aiMemory.image.pullPolicy | default .Values.image.pullPolicy }}
+          command: ["serve", "--transport", "http", "--bind", "0.0.0.0:49374", "--enable-web"]
+          ports:
+            - name: http
+              containerPort: {{ .Values.aiMemory.service.port | default 49374 }}
+          env:
+            - name: AI_MEMORY_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gratiamesh.fullname" . }}-api-secret
+                  key: AI_MEMORY_ROOT_TOKEN
+            - name: AI_MEMORY_AUTH__TOKEN_PEPPER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "gratiamesh.fullname" . }}-api-secret
+                  key: AI_MEMORY_TOKEN_PEPPER
+            - name: AI_MEMORY_AUTH__NEW_PROJECTS_RESTRICTED
+              value: "true"
+            - name: AI_MEMORY_ALLOWED_HOSTS
+              value: {{ include "gratiamesh.aiMemoryAllowedHosts" . | quote }}
+            - name: AI_MEMORY_EMBEDDING_PROVIDER
+              value: {{ .Values.aiMemory.embeddingProvider | default "none" | quote }}
+            - name: AI_MEMORY_BACKUP_DIR
+              value: /data/backups
+            - name: RUST_LOG
+              value: {{ .Values.aiMemory.logLevel | default "ai_memory=info,ai_memory_mcp=info" | quote }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.aiMemory.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 999
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            exec:
+              command: ["/usr/local/bin/ai-memory", "status"]
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            exec:
+              command: ["/usr/local/bin/ai-memory", "status"]
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+          startupProbe:
+            exec:
+              command: ["/usr/local/bin/ai-memory", "status"]
+            failureThreshold: 24
+            periodSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "gratiamesh.fullname" . }}-ai-memory
+        - name: tmp
+          emptyDir: {}
+{{- end }}

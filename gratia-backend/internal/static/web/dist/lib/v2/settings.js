@@ -47,7 +47,7 @@
         memoryLoaded: false,
         memorySaving: false,
         memoryError: '',
-        memoryForm: { enabled: false, backend_url: '', docker_container: '', root_token: '', has_root_token: false },
+        memoryForm: { enabled: false, backend_url: '', docker_container: '', provision_mode: 'http_admin', root_token: '', has_root_token: false },
         smtpTestTo: '',
         smtpTesting: false,
         smtpTestMsg: '',
@@ -205,6 +205,7 @@
               enabled: h.enabled === true,
               backend_url: h.backend_url || '',
               docker_container: h.docker_container || '',
+              provision_mode: h.provision_mode_effective || h.provision_mode || 'http_admin',
               root_token: '',
               has_root_token: h.has_root_token === true,
             };
@@ -223,6 +224,7 @@
               enabled: !!this.memoryForm.enabled,
               backend_url: String(this.memoryForm.backend_url || '').trim(),
               docker_container: String(this.memoryForm.docker_container || '').trim(),
+              provision_mode: String(this.memoryForm.provision_mode || 'http_admin').trim(),
             };
             if (String(this.memoryForm.root_token || '').trim()) {
               body.root_token = this.memoryForm.root_token.trim();
@@ -238,6 +240,7 @@
             this.memoryForm.enabled = data.enabled === true;
             this.memoryForm.backend_url = data.backend_url || '';
             this.memoryForm.docker_container = data.docker_container || '';
+            this.memoryForm.provision_mode = data.provision_mode_effective || data.provision_mode || 'http_admin';
             this.memoryForm.has_root_token = data.has_root_token === true;
             this.memoryForm.root_token = '';
             window.gmToast && window.gmToast({ message: this.t('settings.memorySaved', 'Memory settings saved'), type: 'success' });

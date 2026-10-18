@@ -91,7 +91,7 @@ Stale api/worker on `:8080` / `:8081` after deploy → `make bare-host-restart` 
 | Console creates memory, agents never see it | Old API process still on `:8080` after deploy — restart api (`make bare-host-restart`). |
 | Memory stays **pending** forever | **Worker** not running background jobs (stale worker on `:8081`/`:9091`) — `make bare-host-restart` (script stops orphan listeners). |
 | Settings save returns **403** | Needs `settings.manage` (admin role); fixed in routes for memory settings PUT. |
-| Works on VPS, not in k3s | Provision today uses **docker exec** on the host; k3s workers without that path need deferred HTTP admin provision. |
+| Works on VPS, not in k3s | Enable chart `aiMemory.enabled` + set `aiMemory.rootToken` / `tokenPepper`; worker uses **http_admin** (`GRATIA_AI_MEMORY_URL` → cluster Service). |
 
 ---
 

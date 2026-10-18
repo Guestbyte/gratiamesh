@@ -12,8 +12,9 @@ make memory-smoke     # gate G2 (6 scenarios)
 
 Set on the **api/worker host** (see `deploy/bare/.env`):
 
-- `GRATIA_AI_MEMORY_URL=http://127.0.0.1:49374`
-- `GRATIA_AI_MEMORY_DOCKER_CONTAINER=gratiamesh-ai-memory` (provision job uses `docker exec`)
+- `GRATIA_AI_MEMORY_URL=http://127.0.0.1:49374` (or `http://ai-memory:49374` from compose worker)
+- `GRATIA_MEMORY_PROVISION_MODE=http_admin` (default) — worker calls `/admin/*` with root token
+- `GRATIA_AI_MEMORY_DOCKER_CONTAINER=gratiamesh-ai-memory` — only when `provision_mode=docker_cli`
 
 Never expose `/mcp` or `/admin` on the public internet; only loopback or cluster internal DNS.
 
