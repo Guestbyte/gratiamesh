@@ -46,6 +46,32 @@ func ensureAgentCredential(ctx context.Context, dockerContainer, principal strin
 	return key, nil
 }
 
+func ensureMemoryProject(ctx context.Context, dockerContainer, workspace, project string) error {
+	container := strings.TrimSpace(dockerContainer)
+	if container == "" {
+		container = strings.TrimSpace(os.Getenv("GRATIA_AI_MEMORY_DOCKER_CONTAINER"))
+	}
+	token := dockerEnvToken()
+	if container == "" || token == "" {
+		return fmt.Errorf("docker container or AI_MEMORY_ROOT_TOKEN missing")
+	}
+	_, err := dockerCLI(ctx, container, token, "write-page",
+		"--workspace", workspace,
+		"--project", project,
+		"--path", "_gratia_provision.md",
+		"--body", "GratiaMesh shared memory scope (auto-created).",
+	)
+	if err != nil {
+		return err
+	}
+	_, _ = dockerCLI(ctx, container, token, "project", "access",
+		"--workspace", workspace,
+		"--project", project,
+		"--mode", "restricted",
+	)
+	return nil
+}
+
 func grantProject(ctx context.Context, dockerContainer, principal, workspace, project, level string) error {
 	container := strings.TrimSpace(dockerContainer)
 	if container == "" {
