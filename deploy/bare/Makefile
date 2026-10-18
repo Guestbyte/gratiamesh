@@ -291,3 +291,10 @@ memory-backup:
 memory-smoke: memory-secrets
 	@chmod +x $(BARE)/scripts/memory-smoke.sh
 	@GRATIA_AI_MEMORY_DOCKER_CONTAINER=gratiamesh-ai-memory $(BARE)/scripts/memory-smoke.sh
+
+memory-product-happy-path:
+	@chmod +x $(BARE)/scripts/memory-product-happy-path.sh
+	@GRATIA_URL="$(GRATIA_URL)" $(BARE)/scripts/memory-product-happy-path.sh
+
+memory-happy-path: memory-smoke memory-product-happy-path
+	@echo "[memory-happy-path] sidecar + product API OK"

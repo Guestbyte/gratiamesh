@@ -35,4 +35,6 @@ Console → Settings → Memory, or `PUT /api/v1/admin/memory/settings` with `"e
 - `PUT /api/v1/agent-memories/{id}/members` — bind agents (read/write)
 - `GET /api/v1/agents/{id}/memories` — agent view
 
+**Operator happy path and troubleshooting:** [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md).
+
 See [`PLAN_SHARED_AGENT_MEMORY_EXECUTION.md`](PLAN_SHARED_AGENT_MEMORY_EXECUTION.md) for gates and deferred work (Helm chart, E2E, HITL).
