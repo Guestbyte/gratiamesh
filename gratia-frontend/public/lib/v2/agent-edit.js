@@ -27,6 +27,7 @@ document.addEventListener('alpine:init', () => {
     agents: [],
     llms: [],
     knowledge: [],
+    sharedMemories: [],
     dataProducts: [],
     glossaryTerms: [],
     tools: [],
@@ -55,7 +56,7 @@ document.addEventListener('alpine:init', () => {
     avatarError: '',
     editingAgentIndicator: '',
 
-    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
     /* ── Init: resolve mode from URL and load everything ────────────── */
     async init() {
@@ -103,7 +104,7 @@ document.addEventListener('alpine:init', () => {
       }
     },
     async loadPickers() {
-      await Promise.all([this.loadLLMs(), this.loadKnowledge(), this.loadTools(), this.loadDataProducts(), this.loadGlossary()]);
+      await Promise.all([this.loadLLMs(), this.loadKnowledge(), this.loadSharedMemories(), this.loadTools(), this.loadDataProducts(), this.loadGlossary()]);
     },
     async loadLLMs() {
       try {
@@ -119,6 +120,31 @@ document.addEventListener('alpine:init', () => {
         this.knowledge = (res.ok ? await res.json() : []) || [];
       } catch (_e) {
         this.knowledge = [];
+      }
+    },
+    async loadSharedMemories() {
+      try {
+        const res = await fetch('/api/v1/agent-memories', { credentials: 'include' });
+        const data = res.ok ? await res.json() : {};
+        this.sharedMemories = data.items || [];
+      } catch (_e) {
+        this.sharedMemories = [];
+      }
+    },
+    async loadMemoryBindings(agentId) {
+      try {
+        const res = await fetch('/api/v1/agents/' + encodeURIComponent(agentId) + '/memory-bindings', { credentials: 'include' });
+        if (!res.ok) {
+          this.form.memoryBindings = [];
+          return;
+        }
+        const data = await res.json();
+        this.form.memoryBindings = (data.items || []).map((row) => ({
+          memory_id: this.normUUID(row.memory_id || row.memoryId),
+          access: row.access === 'write' ? 'write' : 'read',
+        })).filter((b) => b.memory_id);
+      } catch (_e) {
+        this.form.memoryBindings = [];
       }
     },
     // Loads only production/published data products so the picker can only
@@ -161,7 +187,7 @@ document.addEventListener('alpine:init', () => {
 
     /* ── Form population ────────────────────────────────────────────── */
     emptyForm() {
-      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
     },
     openCreate() {
       this.editing = false;
@@ -191,6 +217,7 @@ document.addEventListener('alpine:init', () => {
         systemPrompt: a.systemPrompt || '',
         enabled: a.enabled !== false,
         knowledgeIds: Array.isArray(a.knowledgeIds) ? a.knowledgeIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
+        memoryBindings: [],
         dataProductIds: Array.isArray(a.dataProductIds) ? a.dataProductIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
         glossaryIds: Array.isArray(a.glossaryIds) ? a.glossaryIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
         toolIds: Array.isArray(a.toolIds) ? a.toolIds.map((id) => this.normUUID(id)).filter(Boolean) : [],
@@ -248,6 +275,7 @@ document.addEventListener('alpine:init', () => {
       this.editingAgentIndicator = agent.indicator || agent.Indicator || '';
       this.avatarUrl = this.agentAvatarUrl(agent);
       this.form = this.formFromAgent(agent, false);
+      await this.loadMemoryBindings(agent.id);
       this.toolPickerQuery = '';
       this.expandedToolGroups = {};
       await this.refreshVersions();
@@ -579,6 +607,49 @@ document.addEventListener('alpine:init', () => {
       const cur = this.form.knowledgeIds || [];
       this.form.knowledgeIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
     },
+    isMemoryBound(memoryId) {
+      const mid = this.normUUID(memoryId);
+      return (this.form.memoryBindings || []).some((b) => b.memory_id === mid);
+    },
+    memoryAccess(memoryId) {
+      const mid = this.normUUID(memoryId);
+      const b = (this.form.memoryBindings || []).find((x) => x.memory_id === mid);
+      return b ? b.access : 'read';
+    },
+    toggleFormMemory(memoryId, checked) {
+      const mid = this.normUUID(memoryId);
+      let next = [...(this.form.memoryBindings || [])];
+      if (!checked) {
+        next = next.filter((b) => b.memory_id !== mid);
+      } else if (!next.some((b) => b.memory_id === mid)) {
+        next.push({ memory_id: mid, access: 'read' });
+      }
+      this.form.memoryBindings = next;
+      this.checkDirty();
+    },
+    setFormMemoryAccess(memoryId, access) {
+      const mid = this.normUUID(memoryId);
+      this.form.memoryBindings = (this.form.memoryBindings || []).map((b) => (
+        b.memory_id === mid ? { ...b, access: access === 'write' ? 'write' : 'read' } : b
+      ));
+      this.checkDirty();
+    },
+    async saveMemoryBindings(agentId) {
+      const bindings = (this.form.memoryBindings || []).map((b) => ({
+        memory_id: b.memory_id,
+        access: b.access === 'write' ? 'write' : 'read',
+      }));
+      const res = await fetch('/api/v1/agents/' + encodeURIComponent(agentId) + '/memory-bindings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ bindings }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || ('HTTP ' + res.status));
+      }
+    },
     toggleFormDataProduct(id) {
       const cur = this.form.dataProductIds || [];
       this.form.dataProductIds = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
@@ -834,6 +905,15 @@ document.addEventListener('alpine:init', () => {
           window.history.replaceState({}, '', url.pathname + url.search + url.hash);
           this.editing = true;
           this.editingId = saved.id;
+        }
+        const agentIdForMemory = this.editingId || (saved && saved.id);
+        if (agentIdForMemory) {
+          try {
+            await this.saveMemoryBindings(agentIdForMemory);
+          } catch (memErr) {
+            this.error = (memErr && memErr.message) || 'Agent saved but memory bindings failed.';
+            return;
+          }
         }
         this.editEvalWarning = (saved && saved.evalWarning && saved.evalWarning.message) ? saved.evalWarning : null;
         if (saved && saved.avatarUrl) this.avatarUrl = saved.avatarUrl;

@@ -179,6 +179,18 @@ export const prerender = true;
                 </template>
               </select>
             </label>
+            <label class="g2-field" x-show="form.mcpServer">
+              <span class="g2-field__label" x-text="t('tools.mcpAuthType', 'MCP auth')"></span>
+              <select x-model="form.mcpAuthType" class="g2-input g2-input--select" data-testid="v2-tools-form-mcp-auth-type">
+                <option value="none" x-text="t('tools.mcpAuthNone', 'None')"></option>
+                <option value="bearer" x-text="t('tools.mcpAuthBearer', 'Bearer token')"></option>
+                <option value="gratia_key" x-text="t('tools.mcpAuthGratiaKey', 'Gratia MCP key')"></option>
+              </select>
+            </label>
+            <label class="g2-field" x-show="form.mcpServer && form.mcpAuthType === 'bearer'">
+              <span class="g2-field__label" x-text="t('tools.mcpAuthSecret', 'Bearer secret')"></span>
+              <input x-model="form.mcpAuthSecret" type="password" class="g2-input" autocomplete="new-password" data-testid="v2-tools-form-mcp-auth-secret" :placeholder="form.mcpHasAuthSecret ? t('tools.secretKeep', 'Leave blank to keep') : ''" />
+            </label>
             <label class="g2-field g2-field--span" x-show="form.mcpServer">
               <span class="g2-field__label" x-text="t('tools.mcpGate', 'Admin gate (allowed MCP commands)')"></span>
               <input
@@ -428,7 +440,7 @@ export const prerender = true;
         tryArgsText: '{}',
         tryResult: '',
         trying: false,
-        form: { name: '', type: 'mcp', description: '', enabled: true, groupId: '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', timeoutSec: 60, schemaText: '', configText: '{}' },
+        form: { name: '', type: 'mcp', description: '', enabled: true, groupId: '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', mcpAuthType: 'none', mcpAuthSecret: '', mcpHasAuthSecret: false, timeoutSec: 60, schemaText: '', configText: '{}' },
 
         httpEnabledFor(toolId) {
           return (this.httpSummaries || []).some((h) => String(h.tool_id || h.toolId) === String(toolId) && h.enabled);
@@ -730,11 +742,21 @@ export const prerender = true;
           const srv = this.mcpServers.find((m) => m.name === this.form.mcpServer);
           const list = srv?.allowed_tools ?? srv?.allowedTools;
           this.form.mcpAllowedTools = Array.isArray(list) ? list.join(', ') : '';
+          this.form.mcpAuthType = srv?.auth_type || srv?.authType || 'none';
+          this.form.mcpHasAuthSecret = !!(srv?.has_auth_secret || srv?.hasAuthSecret);
+          this.form.mcpAuthSecret = '';
         },
         onMcpServerChange() {
           this.mcpCommands = this.commandsForMcp(this.form.mcpServer);
           this.fillMcpGateFromServer();
           if (!this.mcpCommands.some((c) => c.name === this.form.mcpCommand)) this.form.mcpCommand = '';
+        },
+        mcpAuthConfigPayload() {
+          const authType = (this.form.mcpAuthType || 'none').trim();
+          const cfg = { auth_type: authType };
+          const secret = String(this.form.mcpAuthSecret || '').trim();
+          if (authType === 'bearer' && secret) cfg.auth_secret = secret;
+          return cfg;
         },
         async onTypeChange() {
           await this.mountEditors();
@@ -742,7 +764,7 @@ export const prerender = true;
 
         blankForm() {
           const ungrouped = (this.toolGroups || []).find((g) => g.slug === 'ungrouped');
-          return { name: '', type: 'mcp', description: '', enabled: true, groupId: ungrouped?.id || '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}' };
+          return { name: '', type: 'mcp', description: '', enabled: true, groupId: ungrouped?.id || '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', mcpAuthType: 'none', mcpAuthSecret: '', mcpHasAuthSecret: false, timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}' };
         },
         async openCreate() {
           this.editing = false;
@@ -850,7 +872,11 @@ export const prerender = true;
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
-                body: JSON.stringify({ allowed_tools: allowed, enabled: srv.enabled !== false }),
+                body: JSON.stringify({
+                  allowed_tools: allowed,
+                  enabled: srv.enabled !== false,
+                  config: this.mcpAuthConfigPayload(),
+                }),
               });
               if (!gateRes.ok) {
                 const data = await gateRes.json().catch(() => ({}));

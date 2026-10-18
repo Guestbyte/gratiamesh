@@ -27,6 +27,7 @@ test.describe('v2 build tools', () => {
     if (optCount > 1) {
       await server.selectOption({ index: 1 });
       await expect(page.getByTestId('v2-tools-form-mcp-gate')).toBeVisible();
+      await expect(page.getByTestId('v2-tools-form-mcp-auth-type')).toBeVisible();
     }
   });
 

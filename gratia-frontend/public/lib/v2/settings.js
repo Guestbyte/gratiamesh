@@ -38,11 +38,16 @@
           { id: 'autoscaling', labelKey: 'settings.navAutoscaling', label: 'Autoscaling' },
           { id: 'extraction', labelKey: 'settings.navExtraction', label: 'Extraction' },
           { id: 'chunking', labelKey: 'settings.navChunking', label: 'Chunking' },
+          { id: 'memory', label: 'Agent memory' },
           { id: 'knowledge', labelKey: 'settings.navKnowledge', label: 'Knowledge sync' },
           { id: 'quota', labelKey: 'settings.navQuota', label: 'Token quotas' },
           { id: 'smtp', labelKey: 'settings.navSmtp', label: 'SMTP' },
           { id: 'observability', labelKey: 'settings.navObservability', label: 'Observability' },
         ],
+        memoryLoaded: false,
+        memorySaving: false,
+        memoryError: '',
+        memoryForm: { enabled: false, backend_url: '', docker_container: '', root_token: '', has_root_token: false },
         smtpTestTo: '',
         smtpTesting: false,
         smtpTestMsg: '',
@@ -182,11 +187,65 @@
 
         async init() {
           this.loadRuntimeSafety();
+          this.loadMemorySettings();
           await this.load();
           // Dirty tracking: cualquier cambio en form (via x-model) marca cambios sin guardar.
           this.$watch('form', () => {
             this.dirty = !this.loaded || JSON.stringify(this.serialize()) !== this.orig;
           }, { deep: true });
+        },
+
+        async loadMemorySettings() {
+          this.memoryError = '';
+          try {
+            const res = await fetch('/api/v1/admin/memory/health', { credentials: 'include' });
+            if (!res.ok) throw new Error('Memory settings unavailable (HTTP ' + res.status + ')');
+            const h = await res.json();
+            this.memoryForm = {
+              enabled: h.enabled === true,
+              backend_url: h.backend_url || '',
+              docker_container: h.docker_container || '',
+              root_token: '',
+              has_root_token: h.has_root_token === true,
+            };
+            this.memoryLoaded = true;
+          } catch (e) {
+            this.memoryLoaded = false;
+            this.memoryError = String(e?.message || e);
+          }
+        },
+        async saveMemorySettings() {
+          if (!this.memoryLoaded || this.memorySaving) return;
+          this.memorySaving = true;
+          this.memoryError = '';
+          try {
+            const body = {
+              enabled: !!this.memoryForm.enabled,
+              backend_url: String(this.memoryForm.backend_url || '').trim(),
+              docker_container: String(this.memoryForm.docker_container || '').trim(),
+            };
+            if (String(this.memoryForm.root_token || '').trim()) {
+              body.root_token = this.memoryForm.root_token.trim();
+            }
+            const res = await fetch('/api/v1/admin/memory/settings', {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.memoryForm.enabled = data.enabled === true;
+            this.memoryForm.backend_url = data.backend_url || '';
+            this.memoryForm.docker_container = data.docker_container || '';
+            this.memoryForm.has_root_token = data.has_root_token === true;
+            this.memoryForm.root_token = '';
+            window.gmToast && window.gmToast({ message: this.t('settings.memorySaved', 'Memory settings saved'), type: 'success' });
+          } catch (e) {
+            this.memoryError = String(e?.message || e);
+          } finally {
+            this.memorySaving = false;
+          }
         },
 
         async loadRuntimeSafety() {

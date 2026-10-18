@@ -191,6 +191,29 @@ export const prerender = true;
                 <span x-show="!dataProducts.length" class="g2-field__hint" x-text="t('agents.noDataProducts', 'No certified data products yet. Promote findings in Knowledge → Certified catalog.')"></span>
               </div>
             </div>
+            <div class="g2-field" data-testid="v2-agent-edit-memories">
+              <span class="g2-field__label" x-text="t('agents.sharedMemories', 'Shared memories')"></span>
+              <p class="g2-field__hint" x-text="t('agents.sharedMemoriesHint', 'Team memory (ai-memory sidecar). Agents get memory_* tools when enabled in Settings and bound here.')"></p>
+              <div class="g2-chipbox">
+                <template x-if="sharedMemories.length">
+                  <template x-for="mem in sharedMemories" :key="mem.id">
+                    <div class="g2-chip g2-chip--row">
+                      <label>
+                        <input type="checkbox" class="g2-checkbox" :checked="isMemoryBound(mem.id)" @change="toggleFormMemory(mem.id, $event.target.checked)" data-testid="v2-agent-memory-bind" />
+                        <span x-text="mem.name"></span>
+                        <span class="g2-badge g2-badge--neutral" x-text="mem.slug"></span>
+                      </label>
+                      <select x-show="isMemoryBound(mem.id)" class="g2-input g2-input--select" style="max-width:7rem;margin-left:0.5rem"
+                        :value="memoryAccess(mem.id)" @change="setFormMemoryAccess(mem.id, $event.target.value)" data-testid="v2-agent-memory-access">
+                        <option value="read" x-text="t('memories.accessRead', 'read')"></option>
+                        <option value="write" x-text="t('memories.accessWrite', 'write')"></option>
+                      </select>
+                    </div>
+                  </template>
+                </template>
+                <span x-show="!sharedMemories.length" class="g2-field__hint" x-text="t('agents.noSharedMemories', 'No shared memories. Create one under Discover → Memorias.')"></span>
+              </div>
+            </div>
             <div class="g2-field">
               <span class="g2-field__label" x-text="t('agents.glossaryBind', 'Certified glossary')"></span>
               <p class="g2-field__hint" x-text="t('agents.glossaryBindHint', 'Bind production glossary terms so the agent can call lookup_definition and declare gaps when a term is not modeled.')"></p>
