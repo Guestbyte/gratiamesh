@@ -398,7 +398,7 @@ export const prerender = true;
               <template x-for="c in parseImproveCycles(improveJob)" :key="c.index">
                 <li style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem">
                   <span class="g2-badge g2-badge--neutral" x-text="'#' + c.index"></span>
-                  <span class="g2-cell-muted" style="font-size:0.8rem" x-text="(c.strategy || '—') + ' · ' + Number(c.pass_rate || 0).toFixed(3)"></span>
+                  <span class="g2-cell-muted" style="font-size:0.8rem" x-text="(c.strategy || '—') + ' · ' + Number(c.pass_rate || 0).toFixed(3) + formatImproveJudgeHint(c)"></span>
                   <span class="g2-badge g2-badge--success" x-show="c.accepted" x-text="t('eval.cycleKept', 'kept')"></span>
                   <span class="g2-badge g2-badge--warn" x-show="c.regression && !c.accepted" x-text="t('eval.cycleReverted', 'reverted')"></span>
                   <button type="button" class="g2-btn g2-btn--sm" x-show="canAcceptImprove() && c.proposed_prompt"

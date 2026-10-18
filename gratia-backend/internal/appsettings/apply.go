@@ -48,6 +48,8 @@ type Patch struct {
 	DefaultEvalJudgeLLMID *json.RawMessage `json:"default_eval_judge_llm_id"`
 	// EvalHardGateEnabled blocks agent Update (409) when linked suite soft-gate fails.
 	EvalHardGateEnabled *bool `json:"eval_hard_gate_enabled"`
+	// EvalOperationalConfig global eval caps (max_cost_usd_per_run, max_concurrency).
+	EvalOperationalConfig *json.RawMessage `json:"eval_operational_config"`
 	AutoscalingConfig   *json.RawMessage `json:"autoscaling_config"`
 	BrandTheme          *json.RawMessage `json:"brand_theme"`
 	ShowPoweredBy       *bool            `json:"show_powered_by"`

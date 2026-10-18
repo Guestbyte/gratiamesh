@@ -117,8 +117,8 @@ func (e *RunExecutor) Execute(ctx context.Context, improveID uuid.UUID) error {
 	bestRunID = uuid.NullUUID{UUID: baseRun.ID, Valid: true}
 	cycles = append(cycles, CycleRecord{
 		Index: 0, Strategy: "baseline", ProposedPrompt: baselinePrompt,
-		EvalRunID: baseRun.ID.String(), PassRate: bestPass, Accepted: true,
-		Reason: "baseline measurement",
+		EvalRunID: baseRun.ID.String(), PassRate: bestPass, JudgeSummary: eval.JudgesFromSummary(baseRun.Summary),
+		Accepted: true, Reason: "baseline measurement",
 	})
 	_ = e.saveProgress(ctx, improveID, baselinePrompt, bestPrompt, bestRunID, bestPass, cycles)
 
@@ -169,6 +169,7 @@ func (e *RunExecutor) Execute(ctx context.Context, improveID uuid.UUID) error {
 		rec := CycleRecord{
 			Index: i, Strategy: prop.Strategy, Hypothesis: prop.Hypothesis,
 			ProposedPrompt: candidate, EvalRunID: run.ID.String(), PassRate: rate,
+			JudgeSummary: eval.JudgesFromSummary(run.Summary),
 			Accepted: dec.Accepted, Regression: dec.Regression, Reason: dec.Reason, Risks: prop.Risks,
 		}
 		if dec.Accepted {

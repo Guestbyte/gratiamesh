@@ -177,14 +177,14 @@ func StartEvalSuiteRun(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, aerr.Error())
 			return
 		}
-		snapshot = eval.BuildTargetSnapshot(agent)
+		snapshot = eval.AttachRunMetadata(eval.BuildTargetSnapshot(agent), suite)
 	} else if suite.TargetKind == eval.TargetKindLLM {
 		_, llm, ov, lerr := eval.ResolveTargetLLM(r.Context(), queries, suite)
 		if lerr != nil {
 			httpx.WriteError(w, http.StatusBadRequest, lerr.Error())
 			return
 		}
-		snapshot = eval.BuildLLMTargetSnapshot(llm, ov)
+		snapshot = eval.AttachRunMetadata(eval.BuildLLMTargetSnapshot(llm, ov), suite)
 	} else {
 		httpx.WriteError(w, http.StatusBadRequest, "unsupported target_kind")
 		return
