@@ -63,6 +63,12 @@ Uses gratia-backend/.air.toml from the bind-mounted source tree (poll=true).
 {{- .Values.devRuntime.golangImage | default "golang:1.26-alpine" -}}
 {{- end -}}
 
+{{- define "gratiamesh.aiMemoryAllowedHosts" -}}
+{{- $name := include "gratiamesh.fullname" . -}}
+{{- $ns := .Release.Namespace -}}
+{{- printf "%s-ai-memory,%s-ai-memory.%s,%s-ai-memory.%s.svc,%s-ai-memory.%s.svc.cluster.local,localhost,127.0.0.1" $name $name $ns $name $ns $name $ns -}}
+{{- end -}}
+
 {{- define "gratiamesh.devAirStartupScript" -}}
 set -e
 # poppler-utils: pdftotext (CID/ToUnicode PDF extract) + pdftoppm (scanned OCR raster)

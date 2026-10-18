@@ -9,11 +9,13 @@ import (
 
 // RuntimeConfig is stored in gratia.app_settings.memory_config.
 type RuntimeConfig struct {
-	Enabled       bool   `json:"enabled"`
-	BackendURL    string `json:"backend_url"`
-	HasRootToken  bool   `json:"has_root_token"`
-	RootTokenEnc  string `json:"root_token_enc,omitempty"`
+	Enabled         bool   `json:"enabled"`
+	BackendURL      string `json:"backend_url"`
+	HasRootToken    bool   `json:"has_root_token"`
+	RootTokenEnc    string `json:"root_token_enc,omitempty"`
 	DockerContainer string `json:"docker_container,omitempty"`
+	// ProvisionMode: http_admin (default), docker_cli, or auto.
+	ProvisionMode string `json:"provision_mode,omitempty"`
 }
 
 func ParseRuntimeConfig(raw []byte) (RuntimeConfig, error) {

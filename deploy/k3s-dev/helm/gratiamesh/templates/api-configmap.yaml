@@ -39,6 +39,11 @@ data:
   TIKA_TIMEOUT_SECONDS: "300"
   {{- end }}
 
+  {{- if .Values.aiMemory.enabled }}
+  GRATIA_AI_MEMORY_URL: {{ printf "http://%s-ai-memory:%v" (include "gratiamesh.fullname" .) (.Values.aiMemory.service.port | default 49374) | quote }}
+  GRATIA_MEMORY_PROVISION_MODE: "http_admin"
+  {{- end }}
+
   {{- if .Values.api.sandboxOperator.enabled }}
   GRATIA_SANDBOX_OPERATOR: "k8s"
   GRATIA_K8S_NAMESPACE: {{ .Release.Namespace | quote }}

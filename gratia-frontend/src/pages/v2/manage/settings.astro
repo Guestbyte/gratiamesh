@@ -597,8 +597,21 @@ export const prerender = true;
             </div>
             <div class="g2-row">
               <div class="g2-row__label">
+                <span>Provision mode</span>
+                <small><code>http_admin</code> (Docker Compose / k8s) calls ai-memory <code>/admin/*</code>. <code>docker_cli</code> uses <code>docker exec</code> on the host (legacy VPS).</small>
+              </div>
+              <div class="g2-row__control">
+                <select x-model="memoryForm.provision_mode" class="g2-input" data-testid="v2-settings-memory-provision-mode" :disabled="!memoryLoaded || memorySaving">
+                  <option value="http_admin">http_admin</option>
+                  <option value="docker_cli">docker_cli</option>
+                  <option value="auto">auto</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
                 <span>Docker container</span>
-                <small>Name of the ai-memory container for provision jobs (bare metal / VPS).</small>
+                <small>Only for <code>docker_cli</code> provision mode.</small>
               </div>
               <div class="g2-row__control">
                 <input x-model="memoryForm.docker_container" type="text" class="g2-input g2-cell-mono" placeholder="gratiamesh-ai-memory" data-testid="v2-settings-memory-docker" :disabled="!memoryLoaded || memorySaving" />
