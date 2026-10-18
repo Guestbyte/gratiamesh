@@ -69,6 +69,15 @@ func (q *Queries) DeleteAgentMemoryMembers(ctx context.Context, memoryID uuid.UU
 	return err
 }
 
+const deleteAgentMemoryMembersForAgent = `-- name: DeleteAgentMemoryMembersForAgent :exec
+DELETE FROM gratia.agent_memory_members WHERE agent_id = $1
+`
+
+func (q *Queries) DeleteAgentMemoryMembersForAgent(ctx context.Context, agentID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAgentMemoryMembersForAgent, agentID)
+	return err
+}
+
 const getAgentMemoryByID = `-- name: GetAgentMemoryByID :one
 SELECT id, slug, name, description, write_budget_per_run, status, backend_workspace, backend_project, last_error, created_at, updated_at FROM gratia.agent_memories WHERE id = $1
 `
@@ -215,6 +224,52 @@ func (q *Queries) ListAgentMemoryMembers(ctx context.Context, memoryID uuid.UUID
 			&i.CreatedAt,
 			&i.AgentName,
 			&i.AgentIndicator,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAgentMemoryMembershipsForAgent = `-- name: ListAgentMemoryMembershipsForAgent :many
+SELECT m.memory_id, m.agent_id, m.access, m.created_at, mem.slug, mem.name, mem.status AS memory_status
+FROM gratia.agent_memory_members m
+JOIN gratia.agent_memories mem ON mem.id = m.memory_id
+WHERE m.agent_id = $1
+ORDER BY mem.name
+`
+
+type ListAgentMemoryMembershipsForAgentRow struct {
+	MemoryID     uuid.UUID          `db:"memory_id" json:"memoryId"`
+	AgentID      uuid.UUID          `db:"agent_id" json:"agentId"`
+	Access       string             `db:"access" json:"access"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	Slug         string             `db:"slug" json:"slug"`
+	Name         string             `db:"name" json:"name"`
+	MemoryStatus string             `db:"memory_status" json:"memoryStatus"`
+}
+
+func (q *Queries) ListAgentMemoryMembershipsForAgent(ctx context.Context, agentID uuid.UUID) ([]ListAgentMemoryMembershipsForAgentRow, error) {
+	rows, err := q.db.Query(ctx, listAgentMemoryMembershipsForAgent, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAgentMemoryMembershipsForAgentRow{}
+	for rows.Next() {
+		var i ListAgentMemoryMembershipsForAgentRow
+		if err := rows.Scan(
+			&i.MemoryID,
+			&i.AgentID,
+			&i.Access,
+			&i.CreatedAt,
+			&i.Slug,
+			&i.Name,
+			&i.MemoryStatus,
 		); err != nil {
 			return nil, err
 		}
