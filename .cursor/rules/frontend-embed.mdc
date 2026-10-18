@@ -1,0 +1,35 @@
+---
+description: Ejecutar make frontend-embed tras cada cambio en el frontend embebido
+alwaysApply: true
+---
+
+# Frontend embebido (gratiamesh)
+
+La UI servida en producción/dev sale de `gratia-backend/internal/static/web/dist/` (artefacto `go:embed`), **no** de `gratia-frontend/dist/` en caliente.
+
+## Regla obligatoria
+
+Tras **cualquier** cambio en:
+
+- `gratia-frontend/src/` (páginas, componentes, estilos, i18n)
+- `gratia-frontend/public/`
+
+ejecuta **siempre** al cerrar la tarea (sin esperar a que el usuario lo pida):
+
+```bash
+export PATH="$HOME/.nvm/versions/node/v22.12.0/bin:$PATH"  # Astro requiere Node ≥ 22.12
+make frontend-embed
+```
+
+Si `frontend-build` falla por versión de Node, usa `nvm use 22.12.0` (o la 22.x disponible en `~/.nvm/versions/node/`) antes de reintentar.
+
+## No hacer
+
+- ❌ Dar por terminado un cambio de UI sin `make frontend-embed`
+- ❌ Editar solo `gratia-backend/internal/static/web/dist/` a mano (es artefacto de build)
+- ❌ Asumir que el usuario verá los cambios con solo guardar `.astro`
+
+## Verificación
+
+- El comando debe terminar con `[frontend-embed]` y sync a `internal/static/web/dist/`
+- Menciona en el resumen que el embed se ejecutó (o el error si falló)

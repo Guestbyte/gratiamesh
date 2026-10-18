@@ -1,0 +1,126 @@
+# ============================================================================
+# values-dev.yaml — Modo dev con air + bind mounts + hot reload + TLS.
+# ============================================================================
+# Override de values.yaml. Se aplica con `helm upgrade --install -f values.yaml -f values-dev.yaml`.
+
+deploymentMode: "all"
+
+config:
+  # Allow insecure publish-key fallback only in local air/dev.
+  appEnv: development
+
+# ----------------------------------------------------------------------------
+# Runtime dev compartido (golang:1.26-alpine + air, sin imagen custom)
+# ----------------------------------------------------------------------------
+
+devRuntime:
+  golangImage: golang:1.26-alpine
+  airVersion: v1.65.0
+  imagePullPolicy: IfNotPresent
+  # sourcePath, goModCachePath, goBuildCachePath{Api,Worker}: set by `make dev` via --set
+  # (repo-relative bind-mounts; no machine-specific paths in git).
+  # startupProbe: air install + cold go build can exceed 2 min; liveness waits until startup ok.
+  probes:
+    startup:
+      periodSeconds: 10
+      failureThreshold: 36
+      timeoutSeconds: 3
+
+# ----------------------------------------------------------------------------
+# API y worker en modo dev (bind-mount + air)
+# ----------------------------------------------------------------------------
+
+api:
+  enabled: true
+  replicas: 1
+  dev:
+    enabled: true
+  sandboxOperator:
+    enabled: true
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+worker:
+  enabled: true
+  replicas: 1
+  dev:
+    enabled: true
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+# ----------------------------------------------------------------------------
+# Ingress con TLS (cert autofirmado via mkcert)
+# ----------------------------------------------------------------------------
+
+ingress:
+  enabled: true
+  className: traefik
+  # Cada host declara service (suffix del Service K8s) y port.
+  # API + UI: gratiamesh.local. Resto: debug HTTP de dependencias.
+  # Postgres/worker/minio: solo cluster-internal o port-forward.
+  hosts:
+    - host: gratiamesh.local
+      service: api
+      port: 8080
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: bifrost.gratiamesh.local
+      service: bifrost
+      port: 8080
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: seaweedfs.gratiamesh.local
+      service: seaweedfs
+      port: 8333
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: tika.gratiamesh.local
+      service: tika
+      port: 9998
+      paths:
+        - path: /
+          pathType: Prefix
+  # TLS con cert autofirmado generado por mkcert.
+  # Ejecuta `make mkcert-generate` antes de instalar el chart.
+  tls:
+    - hosts:
+        - gratiamesh.local
+        - "*.gratiamesh.local"
+      secretName: gratiamesh-local-tls
+
+# ----------------------------------------------------------------------------
+# Secrets en dev (no usar en producción)
+# ----------------------------------------------------------------------------
+
+apiConfig:
+  jwt:
+    secret: "dev-only-not-secure-change-in-prod"
+    ttlHours: 168
+  logLevel: "debug"
+  # databaseUrl / bifrost.baseUrl: derivados del release en api-configmap template
+
+bifrost:
+  encryptionKey: "changeme"
+  # Usuario gratiamesh en Postgres (mismo que postgres.auth); schema bifrost vía init SQL.
+  dbPassword: "gratiamesh"
+
+workerConfig:
+  logLevel: "debug"
+  # Dev all-in-one: mismo binario que api, HTTP en 8080 (no gRPC 8081 aún).
+  grpcPort: 8080
+  healthzPath: "/health"
+  duckdb:
+    memoryLimitPercent: 70
+    defaultThreads: 2
+    lruCacheBytes: "1Gi"
+    rangeRequestThresholdBytes: "1Gi"
+
+# Sin NetworkPolicy en dev: el api necesita egress a proxy.golang.org para
+# `go install air` en el primer arranque del pod.
+networkPolicy:
+  enabled: false

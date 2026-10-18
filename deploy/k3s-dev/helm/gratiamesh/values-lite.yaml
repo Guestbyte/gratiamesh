@@ -1,0 +1,54 @@
+# ============================================================================
+# values-lite.yaml — Modo Lite: un solo pod con todo (api + worker + DuckDB).
+# ============================================================================
+# Para edge/educación/dev. Cero overhead operacional, todo en un binario.
+# La imagen DEBE ser gratiamesh-worker (con DuckDB).
+
+deploymentMode: "lite"
+
+lite:
+  enabled: true
+  replicas: 1
+  image:
+    repository: gratiamesh-worker
+    tag: latest  # con DuckDB embebido
+  dev:
+    enabled: false
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+# api y worker NO se despliegan en modo lite
+api:
+  enabled: false
+
+worker:
+  enabled: false
+
+apiConfig:
+  logLevel: "info"
+  jwt:
+    secret: "lite-default-secret-change-me"
+    ttlHours: 720  # 30 días
+
+workerConfig:
+  logLevel: "info"
+  duckdb:
+    memoryLimitPercent: 80
+    defaultThreads: 2
+    lruCacheBytes: "1Gi"
+    rangeRequestThresholdBytes: "1Gi"
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: gratiamesh.localhost
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Network policy más permisivo en lite (un solo pod)
+networkPolicy:
+  enabled: false

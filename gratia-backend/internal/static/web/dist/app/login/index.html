@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="en" data-theme="dark" data-astro-cid-onzgwtur> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#1a1a1a"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><script>
+      (function () {
+        try {
+          var v = localStorage.getItem('gratia-mesh-theme');
+          document.documentElement.setAttribute('data-theme', v === 'light' ? 'light' : 'dark');
+        } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }
+      })();
+    </script><title>Sign in — GratiaMesh</title><link rel="stylesheet" href="/_astro/FaviconLinks.DZJtKChn.css">
+<link rel="stylesheet" href="/_astro/gratia-theme.Cerdg8Yj.css">
+<style>.app-login-body[data-astro-cid-onzgwtur]{background:var(--bg);color:var(--text)}.app-login[data-astro-cid-onzgwtur]{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem 1.5rem}.app-login__card[data-astro-cid-onzgwtur]{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:2rem}.app-login__brand[data-astro-cid-onzgwtur]{display:flex;align-items:center;justify-content:center;gap:.6rem;margin-bottom:.5rem;font-weight:800}.app-login__avatar[data-astro-cid-onzgwtur]{width:44px;height:44px;border-radius:var(--radius-sm);object-fit:cover}.app-login__logo[data-astro-cid-onzgwtur]{width:44px;height:44px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-size:1.25rem}.app-login__name[data-astro-cid-onzgwtur]{font-size:1.3rem}.app-login__sub[data-astro-cid-onzgwtur]{text-align:center;color:var(--text-muted);font-size:.85rem;margin:0 0 1.5rem}.app-login__form[data-astro-cid-onzgwtur]{display:flex;flex-direction:column;gap:1rem}.app-field[data-astro-cid-onzgwtur]{display:flex;flex-direction:column;gap:.35rem}.app-field__label[data-astro-cid-onzgwtur]{font-size:.72rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-muted)}.app-field__input[data-astro-cid-onzgwtur]{padding:.6rem .75rem;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text);font-size:.95rem;outline:none;transition:border-color .15s var(--ease-standard),box-shadow .15s var(--ease-standard),background-color .15s var(--ease-standard)}.app-field__input[data-astro-cid-onzgwtur]::placeholder{color:var(--text-muted)}.app-field__input[data-astro-cid-onzgwtur]:hover:not(:focus){border-color:color-mix(in srgb,var(--border) 70%,var(--text-muted))}.app-field__input[data-astro-cid-onzgwtur]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--input-focus-ring);background:var(--input-bg-focus)}.app-login__error[data-astro-cid-onzgwtur]{margin:0;font-size:.85rem;color:var(--danger)}.app-login__submit[data-astro-cid-onzgwtur]{padding:.65rem;border:none;border-radius:var(--radius-sm);background:var(--accent);color:#fff;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background-color .15s var(--ease-standard),opacity .15s var(--ease-standard)}.app-login__submit[data-astro-cid-onzgwtur]:hover:not(:disabled){background:var(--accent-hover)}.app-login__submit[data-astro-cid-onzgwtur]:focus-visible{outline:none;box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--accent)}.app-login__submit[data-astro-cid-onzgwtur]:disabled{opacity:.6;cursor:not-allowed}.app-login__spinner[data-astro-cid-onzgwtur]{width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:appSpin .7s linear infinite}@keyframes appSpin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.app-login__spinner[data-astro-cid-onzgwtur]{animation-duration:1.4s}}[data-astro-cid-onzgwtur][x-cloak]{display:none!important}
+</style><script type="module" src="/_astro/page.lQInjubX.js"></script></head> <body class="app-login-body" data-astro-cid-onzgwtur> <script>/** Public branding for login, sidebar and document title (no auth). */
+(function applyGratiaBranding() {
+  function setBrandName(name) {
+    const label = name && String(name).trim() ? String(name).trim() : 'GratiaMesh';
+    document.querySelectorAll('[data-gm-brand-name]').forEach((el) => {
+      el.textContent = label;
+    });
+    const parts = document.title.split(' — ');
+    if (parts.length >= 2) {
+      document.title = parts[0] + ' — ' + label;
+    }
+  }
+
+  function setBrandAvatar(avatarUrl) {
+    const url = avatarUrl ? String(avatarUrl) + '?t=' + Date.now() : '';
+    document.querySelectorAll('[data-gm-brand-avatar]').forEach((img) => {
+      if (url) {
+        img.src = url;
+        img.hidden = false;
+      } else {
+        img.removeAttribute('src');
+        img.hidden = true;
+      }
+    });
+    document.querySelectorAll('[data-gm-brand-fallback]').forEach((el) => {
+      el.hidden = !!url;
+    });
+  }
+
+  function setBrandTheme(theme) {
+    if (!theme || typeof theme !== 'object') return;
+    const root = document.documentElement;
+    if (theme.accent && /^#[0-9a-fA-F]{6}$/.test(String(theme.accent))) {
+      root.style.setProperty('--accent', String(theme.accent));
+    }
+    if (theme.radius) {
+      const map = { sm: '6px', md: '10px', lg: '14px' };
+      if (map[theme.radius]) root.style.setProperty('--app-radius', map[theme.radius]);
+    }
+  }
+
+  window.gmApplyBranding = function gmApplyBranding(data) {
+    if (!data) return;
+    setBrandName(data.app_display_name);
+    setBrandAvatar(data.avatar_url);
+    setBrandTheme(data.brand_theme);
+  };
+
+  /** Agent avatar image URL ('' when the agent has no custom avatar). */
+  window.gmAgentAvatarUrl = function gmAgentAvatarUrl(agent) {
+    if (!agent) return '';
+    const url = agent.avatarUrl || agent.avatar_url || '';
+    return url ? String(url) : '';
+  };
+
+  fetch('/api/v1/branding', { credentials: 'omit', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d) => window.gmApplyBranding(d))
+    .catch(() => {});
+})();
+</script> <div class="app-login" x-data="gAppLogin()" data-astro-cid-onzgwtur> <div class="app-login__card" data-astro-cid-onzgwtur> <div class="app-login__brand" data-astro-cid-onzgwtur> <img class="app-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden data-astro-cid-onzgwtur> <span class="app-login__logo" data-gm-brand-fallback aria-hidden="true" data-astro-cid-onzgwtur>G</span> <span class="app-login__name" data-gm-brand-name data-astro-cid-onzgwtur>GratiaMesh</span> </div> <p class="app-login__sub" data-astro-cid-onzgwtur>Sign in to continue</p> <form class="app-login__form" @submit.prevent="doLogin" data-testid="app-login-form" data-astro-cid-onzgwtur> <label class="app-field" data-astro-cid-onzgwtur> <span class="app-field__label" data-astro-cid-onzgwtur>Email</span> <input x-model="email" type="text" class="app-field__input" placeholder="Email or username" autocomplete="username" required data-testid="app-login-email" data-astro-cid-onzgwtur> </label> <label class="app-field" data-astro-cid-onzgwtur> <span class="app-field__label" data-astro-cid-onzgwtur>Password</span> <input x-model="password" type="password" class="app-field__input" placeholder="Password" autocomplete="current-password" required data-testid="app-login-password" data-astro-cid-onzgwtur> </label> <p x-show="error" x-cloak class="app-login__error" role="alert" data-testid="app-login-error" x-text="error" data-astro-cid-onzgwtur></p> <button type="submit" class="app-login__submit" :disabled="loading || !email || !password" data-testid="app-login-submit" data-astro-cid-onzgwtur> <span x-show="!loading" data-astro-cid-onzgwtur>Sign in</span> <span x-show="loading" class="app-login__spinner" aria-hidden="true" data-astro-cid-onzgwtur></span> </button> </form> </div> </div> <script>
+      document.addEventListener('alpine:init', () => {
+        window.Alpine.data('gAppLogin', () => ({
+          email: '',
+          password: '',
+          loading: false,
+          error: '',
+          async doLogin() {
+            this.error = '';
+            this.loading = true;
+            try {
+              const res = await fetch('/api/v1/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ email: this.email, password: this.password }),
+              });
+              if (res.ok) {
+                window.location.href = '/app/';
+                return;
+              }
+              this.error = 'Invalid credentials';
+            } catch (_e) {
+              this.error = 'Connection error';
+            } finally {
+              this.loading = false;
+            }
+          },
+        }));
+      });
+    </script> </body> </html>

@@ -1,0 +1,415 @@
+package handlers
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"gratia/internal/agentversions"
+	"gratia/internal/audit"
+	"gratia/internal/dataproducts"
+	"gratia/internal/db"
+	"gratia/internal/eval"
+	"gratia/internal/httpx"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+)
+
+// Agent CRUD handlers. All payload/conversion logic lives in
+// agents_params.go so this file only does HTTP plumbing.
+
+func CreateAgent(w http.ResponseWriter, r *http.Request) {
+	var req CreateAgentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+
+	if req.TokenQuota.Set && !requirePermission(w, r, queries, "agents.quota") {
+		return
+	}
+
+	indicator, err := resolveUniqueIndicator(ctx, queries, req.Name, req.Indicator)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/agents", err)
+		return
+	}
+
+	params, err := buildCreateAgentParams(indicator, req)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	agent, err := queries.CreateAgent(ctx, params)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/agents", err)
+		return
+	}
+
+	if req.ToolIDs != nil {
+		if err := applyAgentToolBindings(ctx, agent.ID, req.ToolIDs); err != nil {
+			if err == ErrInvalidToolID {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_id")
+				return
+			}
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+	if req.ToolGroupIDs != nil {
+		if err := applyAgentToolGroupBindings(ctx, agent.ID, req.ToolGroupIDs); err != nil {
+			if err == ErrInvalidToolGroupID {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_group_id")
+				return
+			}
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+
+	softWarn := ""
+	if req.DataProductIDs != nil || req.GlossaryIDs != nil {
+		dpIDs := agent.DataProductIds
+		glIDs := agent.GlossaryIds
+		if req.DataProductIDs != nil {
+			parsed, perr := parseKnowledgeIDs(*req.DataProductIDs)
+			if perr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_ids")
+				return
+			}
+			if verr, vwarn := validateDataProductBindings(ctx, queries, parsed); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				return
+			} else if vwarn != "" {
+				softWarn = vwarn
+			}
+			dpIDs = parsed
+		}
+		if req.GlossaryIDs != nil {
+			parsed, perr := parseKnowledgeIDs(*req.GlossaryIDs)
+			if perr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid glossary_ids")
+				return
+			}
+			if verr := validateGlossaryBindings(ctx, queries, parsed); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				return
+			}
+			glIDs = parsed
+		}
+		var berr error
+		agent, berr = queries.UpdateAgentCatalogBindings(ctx, db.UpdateAgentCatalogBindingsParams{
+			ID:             agent.ID,
+			DataProductIds: dpIDs,
+			GlossaryIds:    glIDs,
+		})
+		if berr != nil {
+			httpx.WriteInternalError(w, "handlers/agents", berr)
+			return
+		}
+	}
+
+	audit.Record(ctx, queries, audit.Event{
+		Action: "create", ResourceType: "agent",
+		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
+		Summary: "created agent via API",
+	})
+	// v1 snapshot: agent creation is the first version (entering-live).
+	if _, verr := queries.CreateAgentVersion(ctx, db.CreateAgentVersionParams{
+		AgentID:        agent.ID,
+		VersionNumber:  1,
+		ConfigSnapshot: agentversions.Marshal(agentversions.SnapshotFromAgent(agent)),
+		Source:         agentversions.SourceCreate,
+	}); verr != nil {
+		httpx.WriteInternalError(w, "handlers/agents", verr)
+		return
+	}
+	if softWarn != "" {
+		writeAgentJSONWithWarn(w, http.StatusCreated, r.Context(), agent, softWarn)
+		return
+	}
+	writeAgentJSON(w, http.StatusCreated, r.Context(), agent)
+}
+
+func GetAgent(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseAgentID(w, r)
+	if !ok {
+		return
+	}
+
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+
+	agent, err := queries.GetAgentByID(ctx, id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+
+	writeAgentJSON(w, http.StatusOK, r.Context(), agent)
+}
+
+func UpdateAgent(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseAgentID(w, r)
+	if !ok {
+		return
+	}
+
+	var req UpdateAgentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	softWarn := ""
+
+	if req.TokenQuota.Set && !requirePermission(w, r, queries, "agents.quota") {
+		return
+	}
+
+	existing, err := queries.GetAgentByID(ctx, id)
+	if err != nil {
+		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+
+	if warn, herr := eval.HardGateWarning(ctx, queries, existing); herr != nil {
+		httpx.WriteInternalError(w, "handlers/agents", herr)
+		return
+	} else if warn != nil {
+		httpx.WriteJSON(w, http.StatusConflict, map[string]any{
+			"error":        eval.FormatHardGateError(warn),
+			"code":         "eval_hard_gate",
+			"eval_warning": warn,
+		})
+		return
+	}
+
+	params, err := buildUpdateAgentParams(id, req, existing.TokenQuota, existing.RunBudget, existing.ContextPolicy, existing.RequireRagCitation)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	// avatar_url is managed exclusively by the dedicated avatar endpoints
+	// (POST/DELETE /api/v1/agents/{id}/avatar); the CRUD update must not
+	// touch it, so preserve the existing value in the params.
+	params.AvatarURL = existing.AvatarURL
+	agent, err := queries.UpdateAgent(ctx, params)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/agents", err)
+		return
+	}
+
+	if req.DataProductIDs != nil || req.GlossaryIDs != nil {
+		dpIDs := agent.DataProductIds
+		glIDs := agent.GlossaryIds
+		if req.DataProductIDs != nil {
+			parsed, perr := parseKnowledgeIDs(*req.DataProductIDs)
+			if perr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_ids")
+				return
+			}
+			if verr, vwarn := validateDataProductBindings(ctx, queries, parsed); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				return
+			} else if vwarn != "" {
+				softWarn = vwarn
+			}
+			dpIDs = parsed
+		}
+		if req.GlossaryIDs != nil {
+			parsed, perr := parseKnowledgeIDs(*req.GlossaryIDs)
+			if perr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid glossary_ids")
+				return
+			}
+			if verr := validateGlossaryBindings(ctx, queries, parsed); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				return
+			}
+			glIDs = parsed
+		}
+		agent, err = queries.UpdateAgentCatalogBindings(ctx, db.UpdateAgentCatalogBindingsParams{
+			ID:             id,
+			DataProductIds: dpIDs,
+			GlossaryIds:    glIDs,
+		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+
+	if req.ToolIDs != nil {
+		if err := applyAgentToolBindings(ctx, id, req.ToolIDs); err != nil {
+			if err == ErrInvalidToolID {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_id")
+				return
+			}
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+	if req.ToolGroupIDs != nil {
+		if err := applyAgentToolGroupBindings(ctx, id, req.ToolGroupIDs); err != nil {
+			if err == ErrInvalidToolGroupID {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_group_id")
+				return
+			}
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+
+	audit.Record(ctx, queries, audit.Event{
+		Action: "update", ResourceType: "agent",
+		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
+		Summary: "updated agent via API",
+	})
+	// Legacy direct update: keep the current live version snapshot honest
+	// (plan §5) so eval stamping reflects the real served config.
+	agentversions.LegacyUpdate(ctx, queries, agent)
+	if softWarn != "" {
+		writeAgentJSONWithWarn(w, http.StatusOK, r.Context(), agent, softWarn)
+		return
+	}
+	writeAgentJSON(w, http.StatusOK, r.Context(), agent)
+}
+
+func DeleteAgent(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseAgentID(w, r)
+	if !ok {
+		return
+	}
+
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+
+	existing, _ := queries.GetAgentByID(ctx, id)
+	// The platform assistant agent is boot-managed (platformassist.Ensure):
+	// deleting it would break the admin copilot until the next restart.
+	if existing.Indicator == assistantAgentIndicator {
+		httpx.WriteError(w, http.StatusForbidden, "the GratiaMesh Assistant agent is managed by the platform and cannot be deleted")
+		return
+	}
+	if err := queries.DeleteAgent(ctx, id); err != nil {
+		httpx.WriteInternalError(w, "handlers/agents", err)
+		return
+	}
+	name := id.String()
+	if existing.Indicator != "" {
+		name = existing.Indicator
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action: "delete", ResourceType: "agent",
+		ResourceID: id.String(), ResourceName: name,
+		Summary: "deleted agent via API",
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func ListAgents(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+
+	agents, err := queries.ListAgents(ctx, db.ListAgentsParams{
+		Limit:  100,
+		Offset: 0,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/agents", err)
+		return
+	}
+
+	writeAgentsJSON(w, ctx, agents)
+}
+
+// parseAgentID extracts the {id} URL parameter and writes a 400 on
+// failure. Returns ok=false to signal the caller should bail out.
+func parseAgentID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// applyAgentToolBindings replaces the agent's direct tool bindings when the
+// request includes tool_ids. A clear-then-add keeps the set in sync.
+func applyAgentToolBindings(ctx context.Context, agentID uuid.UUID, raw []string) error {
+	ids, err := parseToolIDs(raw)
+	if err != nil {
+		return err
+	}
+	queries := db.New(db.Pool)
+	if err := queries.ClearAgentTools(ctx, agentID); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := queries.AddAgentTool(ctx, db.AddAgentToolParams{AgentID: agentID, ToolID: id}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func applyAgentToolGroupBindings(ctx context.Context, agentID uuid.UUID, raw []string) error {
+	ids, err := parseToolGroupIDs(raw)
+	if err != nil {
+		return err
+	}
+	queries := db.New(db.Pool)
+	if err := queries.ClearAgentToolGroups(ctx, agentID); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if err := queries.AddAgentToolGroup(ctx, db.AddAgentToolGroupParams{AgentID: agentID, GroupID: id}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateDataProductBindings enforces the data contract binding policy
+// (PLAN_DATA_CONTRACTS.md §4.2): every bound data product must exist and be
+// in production/published. Returns a soft warning when a bound product's
+// contract is currently failing, so the UI can surface it without blocking.
+func validateDataProductBindings(ctx context.Context, queries *db.Queries, ids []uuid.UUID) (error, string) {
+	warn := ""
+	for _, id := range ids {
+		dp, err := queries.GetDataProductByID(ctx, id)
+		if err != nil {
+			return err, ""
+		}
+		if !dataproducts.IsProductionStatus(dp.Status) {
+			return errors.New("data_product_ids must be production/published"), ""
+		}
+		if dp.ValidationStatus == "failed" && warn == "" {
+			warn = "bound data product '" + dp.DisplayName + "' has a failing data contract"
+		}
+	}
+	return nil, warn
+}
+
+func validateGlossaryBindings(ctx context.Context, queries *db.Queries, ids []uuid.UUID) error {
+	for _, id := range ids {
+		g, err := queries.GetGlossaryByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if g.Status != "production" {
+			return errors.New("glossary_ids must be production")
+		}
+	}
+	return nil
+}

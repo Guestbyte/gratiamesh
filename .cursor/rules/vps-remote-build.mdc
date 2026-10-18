@@ -1,0 +1,64 @@
+---
+description: Compilar binarios GratiaMesh en el VPS OVH de pruebas (bare-metal) en lugar del pod del agente
+globs: Makefile,gratia-backend/**,docs/TEST_VPS_OVH.md,docs/RELEASE_BINARIES.md
+alwaysApply: false
+---
+
+# Build remoto en VPS OVH (entorno de pruebas)
+
+Host documentado en [`docs/TEST_VPS_OVH.md`](../docs/TEST_VPS_OVH.md). Credenciales SSH en `.secrets/vps-ovh-test.env` (gitignored).
+
+## Cuándo usar el VPS como builder
+
+| Preferir **VPS** | Preferir **agente Cursor / local** |
+|------------------|-------------------------------------|
+| Validar `make build-binaries` en **linux/amd64** igual al despliegue bare | Iteración en PR: `make test`, `make lint`, cambios pequeños |
+| Smoke del binario en la misma máquina donde correrá api/worker | `make frontend-embed` tras tocar UI (más rápido con caché local del agente) |
+| Evitar dudas de arquitectura (p. ej. agente en arm64) | `make test-e2e`, Playwright, port-forward k3s-dev |
+| Release tarball / F1 bare en host real | `make verify-release` completo (tests + docker) |
+
+**No** sustituye CI ni el flujo habitual del agente: el VPS es **opcional** para compilar/ejecutar en destino bare, no el único lugar de build.
+
+## Requisitos en el VPS (instalados 2026-10-16)
+
+- Docker CE + Compose v2, swap 4 Gi
+- **Go 1.26.8** en `~/sdk/go1.26.8` — descargar con `wget -4 https://dl.google.com/go/go1.26.8.linux-amd64.tar.gz` (el redirect de `go.dev` por IPv6 falló con 404 en este host)
+- **Node 22.12.0** vía nvm
+- `make`, `git`, `build-essential`, `rsync`
+- Repo en `~/gratiamesh/` — **rsync desde el agente** (`sshpass -e rsync …`); `git clone` HTTPS falla si el repo es privado
+
+Recursos: 2 vCPU / ~4 Gi RAM + swap — builds **lentos** pero viables; limitar `GOARCHES=amd64` si solo desplegáis amd64.
+
+## Flujo recomendado (agente → VPS)
+
+```bash
+# En el agente (repo root)
+set -a && source .secrets/vps-ovh-test.env && set +a
+
+# Sincronizar (preferido)
+make vps-sync
+# o despliegue completo en host:
+make vps-deploy
+
+# Build release en el VPS (mismo Makefile)
+sshpass -e ssh "${VPS_TEST_SSH}" 'cd ~/gratiamesh && \
+  export PATH="$HOME/sdk/go1.26.8/bin:$PATH" && \
+  GOARCHES=amd64 make build-binaries'
+
+# Opcional: traer binarios al agente
+rsync -az "${VPS_TEST_SSH}:~/gratiamesh/bin/gratia-*-linux-amd64" ./bin/
+```
+
+Si la UI **no** cambió en el commit, se puede sincronizar solo `gratia-backend/` y el `internal/static/web/dist` ya embebido desde el agente (`make frontend-embed` local + rsync del `dist`), y en el VPS solo `GOARCHES=amd64 make build-binaries` sin Node.
+
+## Qué no hacer
+
+- No commitear contraseñas ni pegar `vps-ovh-test.env` en reglas o docs.
+- No asumir que el VPS tiene k3s; bare compose o binarios + systemd.
+- No correr `make test-all` pesado en el VPS salvo que el usuario lo pida (RAM limitada).
+
+## Referencias
+
+- `make build` / `make build-binaries` — raíz `Makefile`
+- `docs/RELEASE_BINARIES.md` — roles api/worker y tags de build
+- `go-build.mdc` — flags `-trimpath`, `CGO_ENABLED=0`, `-ldflags`

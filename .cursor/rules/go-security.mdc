@@ -1,0 +1,145 @@
+---
+description: Go security practices - XSS, auth, race conditions, deps
+globs: **/*.go
+alwaysApply: false
+---
+
+# Go: prácticas de seguridad
+
+Aplica a todo el backend Go. Relacionado: `go-modules.mdc`, `go-concurrency.mdc`, `go-errors.mdc`.
+
+## Sanitiza la salida (anti-XSS)
+
+Si renderizas HTML, **usa `html/template`** — escapa automáticamente. Nunca uses `text/template` ni concatenes strings para producir HTML.
+
+```go
+// ✅ BIEN — html/template escapa <, >, &, ", ' por defecto
+import "html/template"
+
+func handler(w http.ResponseWriter, r *http.Request) {
+    tmpl := template.Must(template.New("index").Parse("<h1>Hello {{.}}</h1>"))
+    if err := tmpl.Execute(w, r.FormValue("name")); err != nil {
+        http.Error(w, "internal", http.StatusInternalServerError)
+        return
+    }
+}
+
+// ❌ EVITAR — text/template NO escapa, vulnerable a XSS
+import "text/template"
+```
+
+Reglas adicionales:
+
+- Para JSON usa siempre `json.Marshal` / `json.NewEncoder(w).Encode(...)`. Nunca `fmt.Fprintf(w, ...)` con datos de usuario.
+- Setea `Content-Type: application/json; charset=utf-8` para evitar MIME sniffing.
+- Añade headers de seguridad en el middleware: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, CSP estricta para HTML.
+
+## Autenticación segura
+
+### Hashing de contraseñas con bcrypt
+
+Usa **`golang.org/x/crypto/bcrypt`** (o `argon2id` si quieres aún más fuerte). Nunca SHA-256/SHA-512 a secas, MD5, ni "homegrown".
+
+```go
+import "golang.org/x/crypto/bcrypt"
+
+// Al crear/actualizar el usuario
+hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+if err != nil {
+    return fmt.Errorf("hash password: %w", err)
+}
+
+// Al verificar login
+if err := bcrypt.CompareHashAndPassword(hashed, []byte(input)); err != nil {
+    return ErrInvalidCredentials  // no expongas si era usuario o pass
+}
+```
+
+Reglas:
+
+- **Nunca** loguees ni serialices la password en claro ni el hash.
+- `bcrypt.DefaultCost` (10) está OK para 2025+; sube a 12 si el hardware lo permite.
+- Aplica rate limit / lockout tras N intentos fallidos (ver middleware).
+
+### Sesiones con JWT (o cookies firmadas)
+
+Para sesiones stateless, JWT firmado con HMAC (HS256/HS512) o asimétrico (RS/ES256).
+
+```go
+// ✅ BIEN
+- Algoritmo explícito (rechaza "none").
+- Claims mínimos: sub, iat, exp, jti (si quieres revocar).
+- TTL corto (15 min) + refresh token rotatorio.
+- Firma con secret >= 32 bytes desde env/secret manager, NO hardcoded.
+
+// ❌ EVITAR
+- alg "none" o aceptar cualquier algoritmo del header.
+- Secrets en código o en docker-compose.yml.
+- JWT en localStorage para apps con XSS surface; prefiere cookies HttpOnly + SameSite=Strict.
+```
+
+### Cookies
+
+```go
+http.SetCookie(w, &http.Cookie{
+    Name:     "session",
+    Value:    token,
+    Path:     "/",
+    HttpOnly: true,
+    Secure:   true,                  // sólo HTTPS en prod
+    SameSite: http.SameSiteStrictMode,
+    MaxAge:   3600,
+})
+```
+
+## Inputs: valida y parsea, no confíes
+
+- Valida tipos, longitudes y rangos en el handler (no en el frontend solamente).
+- Usa parámetros de query/path tipados (`int64`, `uuid.UUID`) — nunca interpoles strings en SQL.
+- Para SQL: **`pgx` con parámetros `$1`, `$2`** o `sqlc` (ya en el proyecto). Nunca `fmt.Sprintf` en queries.
+- Para `exec.Command`: pasa argumentos separados, nunca un string con shell.
+
+```go
+// ❌ EVITAR — SQL injection
+q := fmt.Sprintf("SELECT * FROM users WHERE email = '%s'", email)
+
+// ✅ BIEN
+q := `SELECT * FROM users WHERE email = $1`
+rows, err := db.QueryContext(ctx, q, email)
+```
+
+## Race conditions y datos compartidos
+
+Ver `go-concurrency.mdc`. Resumen:
+
+- Protege estado compartido con `sync.Mutex` / `sync.RWMutex`.
+- Coordina goroutines con canales o `sync.WaitGroup`.
+- Corre `go test -race ./...` en CI y antes de mergear cambios sensibles.
+
+## Dependencias y vulnerabilidades
+
+Ver `go-modules.mdc`. Adicional para seguridad:
+
+```bash
+go list -u -m all          # qué tiene update
+govulncheck ./...          # vulnerabilidades conocidas (golang.org/x/vuln/cmd/govulncheck)
+go mod tidy
+```
+
+El Makefile expone `make trivy-fs` / `make trivy-container` — úsalos antes de release.
+
+## Secrets
+
+- Nunca commitees secrets. Usa `.env` (gitignored), Docker secrets (`.secrets/`), o secret manager.
+- Rota tokens y claves periódicamente; tras filtración asume comprometido.
+- Loguea identificadores, NUNCA payloads de auth, headers `Authorization`, ni bodies con passwords.
+
+## Checklist mínimo de PR sensible
+
+- [ ] Inputs validados y tipados
+- [ ] Queries parametrizadas
+- [ ] HTML con `html/template`
+- [ ] Errores no exponen stack ni detalles internos al cliente
+- [ ] `go test -race` pasa
+- [ ] `govulncheck` limpio
+- [ ] Ningún secret hardcoded (verifica con `git diff`)

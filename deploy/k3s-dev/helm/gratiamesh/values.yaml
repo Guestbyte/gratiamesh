@@ -1,0 +1,438 @@
+# ============================================================================
+# values.yaml — Defaults del chart de gratia.
+# ============================================================================
+# Este archivo contiene los defaults. Los modos (dev, prod, prod-api, prod-worker,
+# lite) se aplican con -f values-<mode>.yaml en el Makefile.
+
+# ----------------------------------------------------------------------------
+# Configuración global
+# ----------------------------------------------------------------------------
+
+nameOverride: ""
+fullnameOverride: ""
+
+# ----------------------------------------------------------------------------
+# Modo de despliegue
+# ----------------------------------------------------------------------------
+# Opciones:
+#   - "all"        → api + worker (producción normal, default)
+#   - "api"        → solo api (worker existe pero no se despliega)
+#   - "worker"     → solo worker (api existe pero no se despliega)
+#   - "lite"       → single pod con todo (lite mode, sin DuckDB en api)
+# Modo dev usa "all" + bind mounts.
+# ----------------------------------------------------------------------------
+
+deploymentMode: "all"
+
+# ----------------------------------------------------------------------------
+# Imágenes (ver DATA_AGENT_PLAN.md §2.1 y §2.7)
+# ----------------------------------------------------------------------------
+# Convención de nomenclatura (monorepo, 1 binario, 2 imágenes por build tag):
+#
+#   gratiamesh-api:[VERSION]      → distroless, CGO=0, sin DuckDB. El binario
+#                                   se compila con `-tags api`. Sirve HTTP
+#                                   en :8080, valida tokens, habla con Bifrost
+#                                   y PG. NO carga DuckDB.
+#
+#   gratiamesh-worker:[VERSION]   → debian-slim, CGO=1, CON DuckDB. El binario
+#                                   se compila con `-tags worker`. Sirve gRPC
+#                                   en :8081, ejecuta queries de DuckDB sobre
+#                                   SeaweedFS / HTTP Range Requests.
+#
+#   gratiamesh-dev:[TAG]          → golang:1.26-alpine + air (live reload).
+#                                   Solo se usa en dev con bind-mount del código
+#                                   del host. Se importa a k3s manualmente
+#                                   con `sudo ./import-image.sh gratiamesh-dev:dev`.
+#
+# VERSION sigue semver (e.g. 0.1.0). El chart no impone la versión; el CI
+# la sustituye en el momento del build.
+
+image:
+  # Default image settings. En values-prod-api / values-lite / values-dev
+  # se sobrescriben según el modo.
+  pullPolicy: IfNotPresent
+
+# ----------------------------------------------------------------------------
+# Modo de cada pod (api/worker/lite)
+# ----------------------------------------------------------------------------
+
+# Valores: "api", "worker", "lite"
+# En modo "all" se despliegan 2 deployments (api + worker).
+# En modo "lite" se despliega 1 deployment con ambos roles.
+api:
+  role: api
+  enabled: true
+  replicas: 2
+  image:
+    repository: gratiamesh-api
+    tag: latest
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+  autoscaling:
+    enabled: false  # K1: HPA CPU para api
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+  sandboxOperator:
+    enabled: false
+    mcpPublishKey: "dev-mcp-key"
+    # CIDR allowed for kube-apiserver egress when operator is enabled.
+    # k3s maps kubernetes.default ClusterIP → node:6443 (not a pod), so NetworkPolicy
+    # must use ipBlock. Override to a tighter range in hardened clusters.
+    kubeAPIEgressCIDR: "0.0.0.0/0"
+
+worker:
+  role: worker
+  enabled: true
+  replicas: 1
+  image:
+    repository: gratiamesh-worker
+    tag: latest
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+  autoscaling:
+    enabled: false  # K2: KEDA ScaledObject para worker
+    minReplicas: 1
+    maxReplicas: 5
+    pollingInterval: 15
+    cooldownPeriod: 60
+    targetQueryValue: "2"  # jobs pendientes por worker replica
+    query: "SELECT COUNT(*) FROM gratia.background_jobs WHERE status IN ('pending', 'queued', 'running')"
+  podDisruptionBudget:
+    enabled: false
+    minAvailable: 1
+
+# ----------------------------------------------------------------------------
+# Lite mode (single-binary con DuckDB)
+# ----------------------------------------------------------------------------
+
+lite:
+  enabled: false  # true solo si deploymentMode: "lite"
+  replicas: 1
+  image:
+    # Lite usa la imagen del worker (que tiene DuckDB embebido).
+    repository: gratiamesh-worker
+    tag: latest
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits:   { cpu: 2, memory: 2Gi }
+
+# ----------------------------------------------------------------------------
+# Configuración del api
+# ----------------------------------------------------------------------------
+
+apiConfig:
+  # Puerto HTTP del api
+  httpPort: 8080
+
+  # Exact host[:port] entries explicitly permitted for private MCP egress.
+  mcpAllowedPrivateHosts: ""
+
+  # gRPC port del worker (expuesto en el service del worker)
+  workerGrpcPort: 8081
+
+  # DATABASE_URL, BIFROST_BASE_URL, GRPC_WORKER_ADDRESS: derivados del release
+  # en templates/api-configmap.yaml (override opcional aquí).
+
+  # Bifrost (LLM gateway) — override opcional
+  bifrost:
+    baseUrl: ""
+
+  # JWT
+  jwt:
+    secret: "dev-secret-change-in-prod"
+    ttlHours: 24
+
+  # Logging
+  logLevel: "info"
+
+  # Health check
+  healthzPath: "/health"
+
+  # Object storage (SeaweedFS S3) + Tika — required for knowledge upload/reindex
+  storage:
+    accessKey: "gratia"
+    secretKey: "gratia_dev_secret"
+    bucket: "gratia"
+    region: "us-east-1"
+    forcePathStyle: true
+
+  tika:
+    baseUrl: ""  # default: http://{release}-tika:9998 (set in template)
+
+  # gRPC client al worker — override opcional
+  worker:
+    address: ""
+    timeoutSeconds: 30
+
+  # LangSmith OTLP traces (opt-in). API key goes to Secret; never commit real keys.
+  langsmith:
+    tracing: false
+    endpoint: "https://api.smith.langchain.com"
+    project: ""
+    apiKey: ""
+
+# ----------------------------------------------------------------------------
+# Configuración del worker
+# ----------------------------------------------------------------------------
+
+workerConfig:
+  # gRPC port (interno, no se expone al exterior)
+  grpcPort: 8081
+
+  # Prometheus scrape (worker-only HTTP; default :9091)
+  metricsPort: 9091
+
+  # Resource limits para DuckDB
+  duckdb:
+    # Porcentaje del pod memory que DuckDB puede usar
+    memoryLimitPercent: 80
+    # Threads = K8S_POD_CPU_LIMIT_MILLICORES / 1000 (Downward API divisor must be 1m)
+    # Detectado via Downward API automáticamente
+    defaultThreads: 2
+    # LRU cache size (bytes) en emptyDir Memory
+    lruCacheBytes: "2Gi"
+    # Threshold para HTTP Range Requests (bytes)
+    rangeRequestThresholdBytes: "1.5Gi"
+    # Path del emptyDir Memory para bases DuckDB
+    dataPath: "/tmp/data-agent"
+    # Operator-mounted read-only source PVC; file sources stay disabled by default.
+    sourceVolume:
+      enabled: false
+      claimName: ""
+      mountPath: "/mnt/gratiamesh/data-sources"
+    # Must equal sourceVolume.mountPath when sourceVolume.enabled=true.
+    sourcePath: ""
+
+  # Health check
+  healthzPath: "/health"
+
+  # Logging
+  logLevel: "info"
+
+  # SetMaxOpenConns (connection pool cap en Go)
+  maxOpenConns: 8
+  maxIdleConns: 4
+  connMaxLifetimeSeconds: 3600
+  connMaxIdleSeconds: 600
+
+  # Hardening flags del motor (defense in depth)
+  hardening:
+    enableExternalAccess: false
+    lockConfiguration: true
+    maxExpressionDepth: 1000
+
+# ----------------------------------------------------------------------------
+# Configuración común
+# ----------------------------------------------------------------------------
+
+config:
+  logLevel: "info"
+  appEnv: "production"
+
+# ----------------------------------------------------------------------------
+# Postgres (subchart o incluido aquí para dev)
+# ----------------------------------------------------------------------------
+
+postgres:
+  enabled: true
+  image:
+    repository: pgvector/pgvector
+    # Pin exacto PG18 + pgvector (ver docs/PLAN_POSTGRES_18.md). No usar tag flotante "pg18".
+    tag: "0.8.6-pg18"
+  # PG18 async I/O (fase B). worker = portable; io_uring solo bare/kernel reciente.
+  # Passed as postgres -c … via container args (official image entrypoint).
+  ioMethod: worker
+  auth:
+    username: gratiamesh
+    password: gratiamesh
+    database: gratiamesh
+  persistence:
+    enabled: true
+    size: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { cpu: 500m, memory: 1Gi }
+
+# ----------------------------------------------------------------------------
+# Bifrost (LLM gateway)
+# ----------------------------------------------------------------------------
+
+bifrost:
+  enabled: true
+  image:
+    repository: maximhq/bifrost
+    tag: "v1.5.0"
+  service:
+    port: 8080
+  # Alineado con bifrost_config.json + docker-compose (sin providers por env).
+  encryptionKey: "changeme"
+  # Password del usuario Postgres para config_store (por defecto = postgres.auth.password).
+  dbPassword: ""
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+
+# ----------------------------------------------------------------------------
+# SeaweedFS (S3-compatible)
+# ----------------------------------------------------------------------------
+
+seaweedfs:
+  enabled: true
+  image:
+    repository: chrislusf/seaweedfs
+    tag: "3.80"
+  service:
+    s3Port: 8333
+    httpPort: 8333
+  s3:
+    accessKey: "gratia"
+    secretKey: "gratia_dev_secret"
+  # Cap each volume .dat file (default upstream is huge). Dev-friendly.
+  volumeSizeLimitMB: 512
+  persistence:
+    enabled: true
+    # Greenfield only — Bound PVCs cannot shrink in-place; recreate with make dev-clean.
+    size: 5Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+
+# ----------------------------------------------------------------------------
+# MinIO (alternativa S3, opcional)
+# ----------------------------------------------------------------------------
+
+minio:
+  enabled: false
+  image:
+    repository: minio/minio
+    tag: latest
+  auth:
+    rootUser: minioadmin
+    rootPassword: minioadmin
+  service:
+    apiPort: 9000
+    consolePort: 9001
+  persistence:
+    enabled: true
+    size: 20Gi
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+
+# ----------------------------------------------------------------------------
+# Tika (text extraction sidecar)
+#
+# DEFAULT ON. Keep enabled until Settings → Extraction uses mode "internal"
+# for all collections that matter and ingest success looks healthy
+# (see docs/DEPLOY.md § "Tika opcional" and docs/OPERATIONS.md).
+#
+# To run internal-only (saves ~500m–1Gi RAM):
+#   helm upgrade ... --set tika.enabled=false
+# Then set app_settings.extraction_mode=internal (and per-knowledge overrides)
+# BEFORE disabling the sidecar, or uploads with mode=tika will fail.
+# ----------------------------------------------------------------------------
+
+tika:
+  enabled: true
+  image:
+    repository: apache/tika
+    tag: latest-full
+  service:
+    port: 9998
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits:   { cpu: 500m, memory: 1Gi }
+
+# ----------------------------------------------------------------------------
+# Redis (opcional, para V2)
+# ----------------------------------------------------------------------------
+
+redis:
+  enabled: false
+  image:
+    repository: redis
+    tag: "7-alpine"
+  service:
+    port: 6379
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits:   { cpu: 200m, memory: 256Mi }
+
+# ----------------------------------------------------------------------------
+# Observability (Prometheus + Grafana) — opt-in, see docs/PLAN_PROMETHEUS_GRAFANA.md
+# ----------------------------------------------------------------------------
+
+observability:
+  enabled: false
+  mode: bundled  # bundled | external
+  # Scrape Bearer for /metrics (GRATIA_METRICS_SCRAPE_TOKEN). Required when enabled.
+  scrapeToken: ""
+  # F3: Grafana → Postgres RO (views in gratia_metrics). Password required when enabled.
+  postgres:
+    username: gratiamesh_grafana
+    password: ""
+    database: ""  # default = postgres.auth.database
+    maxOpenConns: 4
+    maxIdleConns: 2
+  grafana:
+    image:
+      repository: grafana/grafana
+      tag: "11.5.2"
+    adminUser: admin
+    # Required when observability.enabled=true. Set on fresh install, e.g.:
+    #   --set observability.grafana.adminPassword='changeme'
+    # or in a private values overlay (do not commit real passwords).
+    # Synced into Grafana on every pod start (admin-pass-sync initContainer).
+    # Reveal / notes: Settings → Observability · reset: make observability-grafana-reset-password
+    adminPassword: ""
+    host: grafana.gratiamesh.local
+    publicURL: https://grafana.gratiamesh.local
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits:   { cpu: 500m, memory: 512Mi }
+    persistence:
+      enabled: true
+      size: 2Gi
+  prometheus:
+    image:
+      repository: prom/prometheus
+      tag: v3.2.1
+    retention: 15d
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits:   { cpu: 500m, memory: 768Mi }
+    persistence:
+      enabled: true
+      size: 5Gi
+
+# ----------------------------------------------------------------------------
+# Ingress
+# ----------------------------------------------------------------------------
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  hosts:
+    - host: gratiamesh.localhost
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []  # sin TLS en dev
+
+# ----------------------------------------------------------------------------
+# Network Policies (k3s-dev, dev/prod-api/prod-worker pueden variarlas)
+# ----------------------------------------------------------------------------
+
+networkPolicy:
+  enabled: true
+  # API solo acepta ingress de Traefik (Ingress controller).
+  # API solo puede hablar con postgres, bifrost, worker.
+  # Worker solo acepta ingress de la API.
+  # Worker puede hablar con postgres, seaweedfs, minio.

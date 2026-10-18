@@ -1,0 +1,196 @@
+---
+description: Idiomatic Go naming, style and readability standards
+globs: **/*.go
+alwaysApply: false
+---
+
+# Idiomatic Go: Naming & Style
+
+Aplicar estas convenciones en todo el código Go (`gratia-backend/`).
+Reglas relacionadas: `go-formatting.mdc`, `go-errors.mdc`, `go-modules.mdc`, `go-performance.mdc`, `go-concurrency.mdc`.
+
+## Nombres cortos y descriptivos
+
+Usar nombres concisos pero descriptivos. Prefiere abreviaturas idiomáticas comunes:
+
+- `err` para errores
+- `cfg` para configuración
+- `ctx` para `context.Context`
+- `db` para handles de base de datos
+- `r` / `w` para `io.Reader` / `io.Writer`
+- `i`, `k`, `v` en loops cortos
+
+```go
+// ✅ BIEN
+for i, v := range items { /*...*/ }
+if err != nil { return err }
+
+// ❌ EVITAR
+for index, value := range items { /*...*/ }
+if errorReturnedFromCall != nil { return errorReturnedFromCall }
+```
+
+## Evitar abreviaturas innecesarias
+
+Mantén las abreviaturas intuitivas; no inventes acrónimos opacos.
+
+- `auth` ✅ en vez de `authentication` ❌
+- `ctx` ✅ en vez de `c` ❌ (demasiado genérico)
+- `userID` ✅ en vez de `usrIdentifier` ❌
+
+## Exportado vs no exportado
+
+- **Exportado** (público al paquete): `PascalCase` (`User`, `NewUser`, `HTTPClient`).
+- **No exportado** (privado al paquete): `camelCase` (`user`, `newUser`, `httpClient`).
+- Acrónimos van en mayúsculas/minúsculas como bloque: `URL`, `ID`, `HTTP`, `JSON` → `userID`, `parseURL`, `HTTPServer`.
+
+```go
+// ✅ BIEN
+type User struct { ID string; Name string }
+func NewUser(name string) *User { /*...*/ }
+func validateEmail(e string) error { /*...*/ }
+
+// ❌ EVITAR
+func CreateNewUserInstance(name string) *User { /*...*/ }
+func ValidateEmailAddressForUser(e string) error { /*...*/ }  // ya estás dentro del paquete user
+type userId struct{}  // debería ser userID o UserID
+```
+
+## Composite literals vs constructores `New`
+
+Prefiere **composite literals** cuando el struct es un contenedor de datos sin invariantes:
+
+```go
+// ✅ BIEN — datos planos, claridad inmediata
+person := Person{
+    FirstName: "John",
+    LastName:  "Doe",
+    Age:       30,
+}
+```
+
+Usa un constructor `New(...)` **sólo** cuando el tipo necesita:
+
+- validación o defaults no triviales,
+- inicialización de campos no exportados,
+- inyección de dependencias (`*sql.DB`, `*http.Client`),
+- asignación de recursos (goroutines, canales internos).
+
+```go
+// ✅ BIEN — invariantes a respetar (validación + dep injection)
+func NewUser(db *sql.DB, name string) (*User, error) {
+    if name == "" {
+        return nil, ErrEmptyName
+    }
+    return &User{db: db, name: name}, nil
+}
+
+// ❌ EVITAR — constructor innecesario para datos planos
+func NewPerson(first, last string, age int) Person {
+    return Person{FirstName: first, LastName: last, Age: age}
+}
+```
+
+Regla práctica: si el cuerpo del constructor sólo asigna campos uno-a-uno, bórralo y usa composite literal.
+
+## Interfaces de un método
+
+Sufijo `-er` para interfaces de un solo método: `Reader`, `Writer`, `Stringer`, `Closer`.
+
+## Constantes en lugar de "magic values"
+
+Nunca dejes números o strings con significado dispersos por el código. Define constantes (`const`) con nombre descriptivo cerca del uso o en el paquete.
+
+```go
+// ✅ BIEN
+const (
+    MaxRetries     = 3
+    DefaultTimeout = 30 * time.Second
+)
+
+for retries := 0; retries < MaxRetries; retries++ { /*...*/ }
+
+// ❌ EVITAR — ¿por qué 3? ¿por qué 30?
+for retries := 0; retries < 3; retries++ { /*...*/ }
+ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+```
+
+Strings repetidos también: claves de headers HTTP, nombres de claims JWT, códigos de error → `const`.
+
+## Evitar variables globales
+
+Las globales mutables esconden dependencias, complican tests y crean acoplamiento. Pasa el estado por parámetros o inyéctalo en un struct (`Server`, `Service`, `Handler`).
+
+```go
+// ❌ EVITAR
+var db *sql.DB
+
+func GetUser(id string) (*User, error) {
+    return queryUser(db, id)
+}
+
+// ✅ BIEN
+type UserService struct { db *sql.DB }
+
+func (s *UserService) Get(ctx context.Context, id string) (*User, error) {
+    return queryUser(s.db, id)
+}
+```
+
+Excepciones aceptables: `const`, errores sentinela (`var ErrNotFound = ...`), loggers/metrics inicializados una vez.
+
+## Return explícito vs named returns
+
+Prefiere `return value` explícito. Los named returns son útiles sólo en funciones cortas con defer que muta el error, o cuando documentan la semántica de varios valores.
+
+```go
+// ✅ BIEN — claro y explícito
+func sum(a, b int) int {
+    return a + b
+}
+
+// ⚠️ Aceptable — defer + wrap del error con named return
+func loadConfig(path string) (cfg Config, err error) {
+    defer func() {
+        if err != nil {
+            err = fmt.Errorf("loadConfig %s: %w", path, err)
+        }
+    }()
+    // ...
+    return cfg, nil
+}
+
+// ❌ EVITAR — "naked return" en funciones largas
+func compute(x, y int) (result int) {
+    result = x + y
+    return
+}
+```
+
+## Defer para limpieza de recursos
+
+Usa `defer` justo después de adquirir el recurso para garantizar liberación, incluso ante panics o returns múltiples.
+
+```go
+f, err := os.Open(path)
+if err != nil { return err }
+defer f.Close()
+
+mu.Lock()
+defer mu.Unlock()
+
+rows, err := db.QueryContext(ctx, q)
+if err != nil { return err }
+defer rows.Close()
+```
+
+Cuidado: el argumento del defer se evalúa al hacer `defer`; el cuerpo, al volver. Y no abuses de `defer` en bucles calientes (overhead).
+
+## Consistencia
+
+Mantén el mismo estilo en todo el codebase: si el paquete usa `ctx` como primer parámetro, no introduzcas `c` en otro fichero. Si los servicios devuelven `(*T, error)`, no devuelvas `(T, error)` sin razón.
+
+## Manejo de errores
+
+Ver `go-errors.mdc` para la guía completa (errores sentinela, tipos custom, wrapping y panics).
+En resumen: devuelve `error` como último valor, no enmascares con `_`, y envuelve con `fmt.Errorf("...: %w", err)` cuando añadas contexto.

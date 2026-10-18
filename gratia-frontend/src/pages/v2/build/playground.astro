@@ -1,0 +1,991 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Playground" activeSection="Build" activeRail="Playground">
+  <PageStyles />
+  <!-- Playground v2 — conversa con agentes o LLMs. -->
+  <div class="g2-page" x-data="g2Playground()" x-init="load()">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" x-text="t('playground.title', 'Playground')"></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-playground-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
+        <p class="g2-page__sub" x-text="t('playground.subtitle', 'Converse with agents or LLMs using your knowledge base.')"></p>
+      </div>
+    </header>
+
+    <!-- Target selector -->
+    <div class="g2-toolbar">
+      <span class="g2-toolbar__icon">🎯</span>
+      <select x-model="targetId" class="g2-input g2-input--select g2-input--grow" data-testid="v2-playground-target">
+        <option value="" x-text="t('playground.selectTarget', 'Select agent or LLM…')"></option>
+        <optgroup :label="t('playground.optgroupAgents', 'Agents')">
+          <template x-for="a in agents" :key="a.id">
+            <option :value="'agent:' + a.id" x-text="t('playground.agentOption', '{name} (agent)', { name: a.name })"></option>
+          </template>
+        </optgroup>
+        <optgroup :label="t('playground.optgroupModels', 'Models')">
+          <template x-for="l in llms" :key="l.id">
+            <option :value="'llm:' + l.id" x-text="`${l.name} — ${l.provider}`"></option>
+          </template>
+        </optgroup>
+      </select>
+      <button type="button" class="g2-btn g2-btn--primary" @click="startConversation()" :disabled="!!(!targetId || busy || loadingSessions)" data-testid="v2-playground-new">
+        <span x-text="'+ ' + t('playground.newConversation', 'New conversation')"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-btn g2-btn--ghost"
+        x-show="targetId"
+        x-cloak
+        @click="editSelectedTarget()"
+        :disabled="!!busy"
+        data-testid="v2-playground-edit-target"
+        x-text="editTargetLabel()"
+      ></button>
+    </div>
+    <p x-show="chatError && !currentId" x-cloak class="g2-error" x-text="chatError" data-testid="v2-playground-start-error"></p>
+
+    <div class="g2-pg-layout">
+      <!-- Sidebar: sessions -->
+      <div class="g2-pg-side">
+        <div class="g2-block-title" x-text="t('playground.conversations', 'Conversations')"></div>
+        <div class="g2-session-list">
+          <template x-for="s in sessions" :key="s.id">
+            <div
+              class="g2-session-item"
+              :class="s.id === currentId ? 'g2-session-item--active' : ''"
+              data-testid="v2-playground-session"
+            >
+              <button type="button" class="g2-session-item__main" @click="openSession(s)">
+                <span class="g2-session-item__title" x-text="truncate(s.title || t('playground.untitled', 'Untitled'), 32)"></span>
+                <span class="g2-session-item__meta" x-text="targetOf(s)"></span>
+              </button>
+              <button
+                type="button"
+                class="g2-session-item__del"
+                :title="t('playground.deleteConversation', 'Delete conversation')"
+                :aria-label="t('playground.deleteConversation', 'Delete conversation')"
+                @click.stop="deleteSession(s)"
+                :disabled="!!busy"
+                data-testid="v2-playground-session-delete"
+              >🗑</button>
+            </div>
+          </template>
+          <p x-show="!loadingSessions && !sessions.length" class="g2-empty" x-text="t('playground.noConversations', 'No conversations yet.')"></p>
+          <div x-show="loadingSessions" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+        </div>
+      </div>
+
+      <!-- Main chat -->
+      <div class="g2-pg-main">
+        <div x-show="!currentId" class="g2-empty" x-text="t('playground.emptyHint', 'Select an agent or model and click New conversation, or open one from the list.')">
+        </div>
+
+        <template x-if="currentId">
+          <div class="g2-pg-chat-bar">
+            <div class="g2-pg-chat-bar__info" style="display:flex;align-items:center;gap:0.5rem;min-width:0">
+              <img class="g2-row-avatar" x-show="targetAvatarUrl(currentSession() || {})"
+                :src="targetAvatarUrl(currentSession() || {})" alt="" width="28" height="28"
+                @error="$el.hidden = true" />
+              <span class="g2-row-avatar g2-row-avatar--fallback" x-show="!targetAvatarUrl(currentSession() || {})"
+                x-text="(targetOf(currentSession() || {}) || '?').replace(/^.*— /, '').slice(0,1).toUpperCase()"></span>
+              <div style="min-width:0">
+                <span class="g2-pg-chat-bar__title" x-text="truncate(currentSession()?.title || t('playground.untitled', 'Untitled'), 48)"></span>
+                <span class="g2-pg-chat-bar__meta" x-text="targetOf(currentSession() || {})"></span>
+              </div>
+            </div>
+            <div class="g2-pg-chat-bar__actions">
+              <button
+                type="button"
+                class="g2-btn g2-btn--ghost g2-btn--sm"
+                @click="editCurrentTarget()"
+                :disabled="!!(!sessionEditHref() || busy)"
+                data-testid="v2-playground-edit-current"
+                x-text="editCurrentLabel()"
+              ></button>
+              <button
+                type="button"
+                class="g2-btn g2-btn--ghost g2-btn--sm"
+                @click="compactSession()"
+                :disabled="!!busy"
+                data-testid="v2-playground-compact"
+                x-text="t('playground.compactContext', 'Compact context')"
+              ></button>
+              <button
+                type="button"
+                class="g2-btn g2-btn--danger g2-btn--sm"
+                @click="deleteSession(currentSession())"
+                :disabled="!!busy"
+                data-testid="v2-playground-delete-current"
+                x-text="t('playground.delete', 'Delete')"
+              ></button>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="currentId">
+          <div class="g2-thread">
+            <template x-for="(m, mi) in messages" :key="m.id || ('msg-' + mi)">
+              <div class="g2-msg" :class="m.role === 'user' ? 'g2-msg--user' : 'g2-msg--assistant'">
+                <span class="g2-msg__role" x-show="!targetAvatarUrl(currentSession() || {}) || m.role === 'user'" x-text="m.role === 'user' ? t('playground.you', 'You') : (m.role || 'assistant')"></span>
+                <img class="g2-row-avatar" x-show="m.role !== 'user' && targetAvatarUrl(currentSession() || {})"
+                  :src="targetAvatarUrl(currentSession() || {})" alt="" width="28" height="28"
+                  @error="$el.hidden = true" />
+                <template x-if="m.role === 'assistant'">
+                  <div class="g2-msg__meta" x-show="m.tokens || m.latency_ms != null || (m.tools && m.tools.length) || (m.knowledges && m.knowledges.length) || m.reasoningContent || msgModel(m) || msgEffort(m)">
+                    <div class="g2-msg__meta-row">
+                      <span class="g2-meta-badge" x-show="m.tokens" x-text="tokensLabel(m)"></span>
+                      <span class="g2-meta-badge" x-show="m.latency_ms != null" x-text="latencyLabel(m)"></span>
+                      <button type="button" class="g2-meta-toggle" x-show="m.tools && m.tools.length" :class="mDetOpen(m, 'tools') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'tools')">
+                        <span x-text="'🛠 ' + t('playground.tools', 'Tools ({n})', { n: (m.tools || []).length })"></span>
+                      </button>
+                      <span class="g2-meta-badge" x-show="msgModel(m)" :title="t('playground.modelUsed', 'Model used')" x-text="msgModel(m)"></span>
+                      <span class="g2-meta-badge" x-show="msgEffort(m)" :title="t('playground.reasoningEffort', 'Reasoning effort')" x-text="t('playground.effortChip', 'effort: {v}', { v: msgEffort(m) })"></span>
+                      <button type="button" class="g2-meta-toggle" x-show="m.knowledges && m.knowledges.length" :class="mDetOpen(m, 'kb') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'kb')">
+                        <span x-text="'📚 ' + t('playground.knowledge', 'Knowledge ({n})', { n: (m.knowledges || []).length })"></span>
+                      </button>
+                      <button type="button" class="g2-meta-toggle" x-show="m.reasoningContent" :class="mDetOpen(m, 'think') ? 'g2-meta-toggle--open' : ''" @click="toggleDet(m.id, 'think')">
+                        <span x-text="'🧠 ' + t('playground.thinking', 'Thinking')"></span>
+                      </button>
+                    </div>
+                    <!-- Tools panel sits directly under the Tools toggle (not below the message body). -->
+                    <div class="g2-msg__detail" x-show="mDetOpen(m, 'tools')" x-cloak>
+                      <template x-for="(tool, ti) in (m.tools || [])" :key="toolRowKey(m, tool, ti)">
+                        <div class="g2-tool-item">
+                          <div class="g2-tool-item__head">
+                            <span class="g2-cell-mono" x-text="toolTitle(tool, ti)"></span>
+                            <span class="g2-cell-muted" x-text="tool.backend || tool.tool_type || tool.mcp_server || ''"></span>
+                          </div>
+                          <div class="g2-pre" x-show="tool.args" x-text="tool.args"></div>
+                          <div class="g2-pre" x-show="tool.result" x-text="tool.result"></div>
+                        </div>
+                      </template>
+                    </div>
+                    <div class="g2-msg__detail" x-show="mDetOpen(m, 'kb')" x-cloak>
+                      <template x-for="(k, ki) in (m.knowledges || [])" :key="(m.id || 'm') + '-kb-' + ki">
+                        <div class="g2-tool-item">
+                          <div class="g2-tool-item__head">
+                            <span class="g2-cell-name" x-text="k.name || k.collection || k.collection_id || k.id"></span>
+                            <span class="g2-cell-muted" x-text="kbMeta(k)"></span>
+                          </div>
+                          <div class="g2-cell-muted" x-show="k.chunks != null" x-text="t('playground.chunksVia', '{n} chunks · via {via}', { n: k.chunks, via: k.via || 'RAG' })"></div>
+                        </div>
+                      </template>
+                    </div>
+                    <div class="g2-msg__detail" x-show="mDetOpen(m, 'think')" x-cloak>
+                      <div class="g2-pre" x-text="m.reasoningContent"></div>
+                    </div>
+                  </div>
+                </template>
+                <div class="g2-msg__atts" x-show="msgAttachments(m).length" x-cloak>
+                  <template x-for="(att, ai) in msgAttachments(m)" :key="(att.id || att.file_name || 'a') + '-' + ai">
+                    <a :href="attachmentURL(att)" target="_blank" rel="noopener" class="g2-msg__att">
+                      <img x-show="isImageAtt(att)" :src="attachmentURL(att)" :alt="att.file_name || att.fileName || att.name || 'file'" loading="lazy" />
+                      <span x-show="!isImageAtt(att)" class="g2-msg__att-name" x-text="att.file_name || att.fileName || att.name || 'file'"></span>
+                    </a>
+                  </template>
+                </div>
+                <div class="g2-msg__text" x-text="blockText(m)" x-show="blockText(m)"></div>
+              </div>
+            </template>
+            <div
+              x-show="busy"
+              x-cloak
+              class="g2-msg g2-msg--assistant g2-msg--pending"
+              aria-live="polite"
+              aria-busy="true"
+              data-testid="v2-playground-pending-reply"
+            >
+              <span class="g2-msg__role" x-text="pendingReplyRole()"></span>
+              <div class="g2-msg__text g2-msg__text--pending">
+                <span class="g2-typing-dots" aria-hidden="true"><span>·</span><span>·</span><span>·</span></span>
+                <span x-text="t('playground.waitingReply', 'Waiting for response')"></span>
+              </div>
+            </div>
+            <p x-show="!loadingMessages && !messages.length && !busy" class="g2-empty" x-text="t('playground.noMessages', 'No messages yet. Send the first one below.')"></p>
+            <div x-show="loadingMessages" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+          </div>
+        </template>
+
+        <template x-if="currentId">
+          <div class="g2-composer-wrap">
+            <div class="g2-pending-atts" x-show="pendingAttachments.length" x-cloak data-testid="v2-playground-pending">
+              <template x-for="(att, i) in pendingAttachments" :key="att.id || i">
+                <span class="g2-pending-att">
+                  <img x-show="att.preview" :src="att.preview" alt="" />
+                  <span class="g2-pending-att__name" x-text="att.name"></span>
+                  <button type="button" class="g2-pending-att__rm" :title="t('playground.removeAttachment', 'Remove')" @click="removePending(i)" :disabled="!!busy">×</button>
+                </span>
+              </template>
+            </div>
+            <form class="g2-composer" @submit.prevent="send()">
+              <input
+                type="file"
+                class="g2-visually-hidden"
+                accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+                multiple
+                x-ref="fileInput"
+                @change="onFilesSelected($event)"
+                data-testid="v2-playground-file-input"
+              />
+              <button
+                type="button"
+                class="g2-btn g2-btn--ghost g2-btn--icon"
+                :disabled="!!busy"
+                @click="pickFiles()"
+                :title="t('playground.attachImage', 'Attach image')"
+                :aria-label="t('playground.attachImage', 'Attach image')"
+                data-testid="v2-playground-attach"
+              >📎</button>
+              <textarea
+                x-model="draft"
+                rows="2"
+                :placeholder="t('playground.inputPlaceholder', 'Type your message… Enter to send, Ctrl+Enter for a new line')"
+                class="g2-input"
+                style="resize:none;"
+                data-testid="v2-playground-input"
+                @keydown.enter="onComposerEnter($event)"
+              ></textarea>
+              <button
+                type="submit"
+                class="g2-btn g2-btn--primary"
+                :disabled="!!(busy || (!draft.trim() && !pendingAttachments.length))"
+                data-testid="v2-playground-send"
+                x-text="t('playground.send', 'Send')"
+              ></button>
+            </form>
+            <p x-show="chatError" x-cloak class="g2-error" x-text="chatError" data-testid="v2-playground-chat-error"></p>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-playground-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="playground-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="playground-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-playground-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Playground', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'playground.helpPageTitle', title: 'About Playground',
+            intros: [{ key: 'playground.helpPageIntro', fallback: 'Converse with agents or LLMs using the platform knowledge base, with streaming, tool and RAG traceability.' }],
+            fields: [
+              { labelKey: 'playground.selectTarget', label: 'Target', textKey: 'playground.helpTarget', fallback: 'switch between any enabled agent or routed LLM.' },
+              { labelKey: 'playground.compactContext', label: 'Compact context', textKey: 'playground.helpCompact', fallback: 'appends a summary of older turns; full history stays in the database.' },
+              { labelKey: 'playground.attachImage', label: 'Attach image', textKey: 'playground.helpAttach', fallback: 'adds images (PNG, JPEG, WebP, GIF, ≤25 MB) for multimodal models.' },
+              { labelKey: 'playground.newConversation', label: 'New conversation', textKey: 'playground.helpNew', fallback: 'starts a fresh session with the selected target.' },
+            ],
+            noteKey: 'playground.helpNote', noteFallback: 'Meta badges expand per message: tools used, knowledge chunks, reasoning and model.',
+          },
+        },
+
+        agents: [],
+        llms: [],
+        sessions: [],
+        messages: [],
+        targetId: '',
+        currentId: '',
+        draft: '',
+        busy: false,
+        chatError: '',
+        loadingSessions: true,
+        loadingMessages: false,
+        providers: {},
+        openDets: {},
+        pendingAttachments: [],
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
+        },
+        notify(message, type) {
+          if (window.gmToast) {
+            window.gmToast({ message, type: type || 'info' });
+            return;
+          }
+          if (window.gmConfirm) {
+            window.gmConfirm({ title: this.t('playground.notice', 'Notice'), message, infoOnly: true, danger: type === 'error' });
+          }
+        },
+        attachmentURL(att) {
+          if (!att) return '';
+          return att.download_url || att.url || (att.id ? '/api/v1/playground/attachments/' + att.id : '');
+        },
+        isImageAtt(att) {
+          const ct = String(att.content_type || att.contentType || att.type || '').toLowerCase();
+          if (ct.startsWith('image/')) return true;
+          const name = String(att.file_name || att.fileName || att.name || '').toLowerCase();
+          return /\.(png|jpe?g|gif|webp)$/.test(name);
+        },
+        msgAttachments(m) {
+          return (m && (m.attachments || m.Attachments)) || [];
+        },
+        clearPending() {
+          (this.pendingAttachments || []).forEach((a) => {
+            if (a && a.preview) URL.revokeObjectURL(a.preview);
+          });
+          this.pendingAttachments = [];
+        },
+        removePending(i) {
+          const gone = this.pendingAttachments.splice(i, 1)[0];
+          if (gone && gone.preview) URL.revokeObjectURL(gone.preview);
+        },
+        async onFilesSelected(ev) {
+          const input = ev && ev.target;
+          const files = input && input.files ? [...input.files] : [];
+          if (files.length) await this.uploadFiles(files);
+          if (input) input.value = '';
+        },
+        pickFiles() {
+          const el = (this.$refs && this.$refs.fileInput)
+            || document.querySelector('[data-testid="v2-playground-file-input"]');
+          if (el) el.click();
+        },
+        async uploadFiles(fileList) {
+          if (!this.currentId || this.busy) return;
+          for (const file of fileList) {
+            if (!file.type || !file.type.startsWith('image/')) {
+              this.notify(this.t('playground.imagesOnly', 'Only images are supported (PNG, JPEG, WebP, GIF).'), 'warning');
+              continue;
+            }
+            if (file.size > 25 * 1024 * 1024) {
+              this.notify(this.t('playground.fileTooLarge', 'File too large: {name} (max 25 MB)', { name: file.name }), 'warning');
+              continue;
+            }
+            const fd = new FormData();
+            fd.append('file', file);
+            try {
+              const res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/attachments', {
+                method: 'POST',
+                body: fd,
+                credentials: 'include',
+              });
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.error || res.statusText || 'upload failed');
+              }
+              const data = await res.json();
+              this.pendingAttachments.push({
+                id: data.id,
+                name: data.file_name || file.name,
+                type: data.content_type || file.type,
+                preview: URL.createObjectURL(file),
+                download_url: data.download_url,
+              });
+            } catch (err) {
+              this.notify(
+                this.t('playground.uploadFailed', 'Failed to upload {name}: {error}', {
+                  name: file.name,
+                  error: (err && err.message) || String(err),
+                }),
+                'error',
+              );
+            }
+          }
+        },
+        targetOf(s) {
+          const agentId = s.agentId || s.agent_id;
+          if (agentId) {
+            const a = this.agents.find((x) => x.id === agentId);
+            return this.t('playground.targetAgent', 'Agent — {name}', { name: a ? a.name : agentId });
+          }
+          const llmId = s.llmId || s.llm_id;
+          if (llmId) {
+            const l = this.llms.find((x) => x.id === llmId);
+            return this.t('playground.targetModel', 'Model — {name}', { name: l ? l.name : llmId });
+          }
+          return '—';
+        },
+        // Avatar of the session target (agent or LLM); '' when unset.
+        targetAvatarUrl(s) {
+          if (!s) return '';
+          const agentId = s.agentId || s.agent_id;
+          if (agentId) {
+            const a = this.agents.find((x) => x.id === agentId);
+            if (!a) return '';
+            if (String(a.indicator || '') === 'gratia-assistant') return '/api/v1/agents/' + a.id + '/avatar';
+            return a.avatarUrl || a.avatar_url || '';
+          }
+          const llmId = s.llmId || s.llm_id;
+          if (llmId) {
+            const l = this.llms.find((x) => x.id === llmId);
+            return l ? (l.avatarUrl || l.avatar_url || '') : '';
+          }
+          return '';
+        },
+        blockText(m) {
+          if (typeof m.content === 'string') return m.content;
+          if (Array.isArray(m.content)) {
+            return m.content.map((b) => typeof b === 'string' ? b : (b.text || '')).filter(Boolean).join('\n');
+          }
+          return '';
+        },
+        truncate(s, n) {
+          if (!s) return this.t('playground.untitled', 'Untitled');
+          const str = String(s);
+          return str.length > n ? str.slice(0, n) + '…' : str;
+        },
+
+        tokensLabel(m) {
+          const tok = m.tokens;
+          if (!tok) return '';
+          const input = tok.input ?? tok.input_tokens ?? tok.prompt_tokens ?? tok.prompt;
+          const output = tok.output ?? tok.output_tokens ?? tok.completion_tokens ?? tok.completion;
+          const total = tok.total ?? tok.total_tokens;
+          if (input == null && output == null) {
+            return total != null ? this.t('playground.tokensTotal', '{n} tokens', { n: total }) : '';
+          }
+          if (output == null) return this.t('playground.tokensIn', '{n} in', { n: input });
+          return this.t('playground.tokensInOut', '{in} in · {out} out', {
+            in: this.fmtNum(input),
+            out: this.fmtNum(output),
+          });
+        },
+        latencyLabel(m) {
+          const ms = m.latency_ms;
+          if (ms == null) return '';
+          return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+        },
+        msgModel(m) {
+          if (!m || m.role === 'user') return '';
+          return String(m.modelUsed || m.model_used || '').trim();
+        },
+        msgEffort(m) {
+          if (!m || m.role === 'user') return '';
+          return String(m.reasoningEffort || m.reasoning_effort || '').trim();
+        },
+        kbMeta(k) {
+          const bits = [];
+          if (k.best_score != null) bits.push(this.t('playground.score', 'score {n}', { n: Number(k.best_score).toFixed(2) }));
+          if (k.via) bits.push(k.via);
+          return bits.filter(Boolean).join(' · ');
+        },
+        mDetOpen(m, kind) {
+          const key = m.id + ':' + kind;
+          return !!this.openDets[key];
+        },
+        toggleDet(id, kind) {
+          const key = id + ':' + kind;
+          this.openDets[key] = !this.openDets[key];
+        },
+        toolRowKey(m, t, ti) {
+          // Unique per invocation — same tool name can appear many times in one turn.
+          return String(m && m.id ? m.id : 'm') + '-tool-' + ti + '-' + String((t && t.name) || 'tool');
+        },
+        toolTitle(t, ti) {
+          const name = (t && t.name) || 'tool';
+          return `#${ti + 1} ${name}`;
+        },
+        fmtNum(n) {
+          const v = Number(n);
+          return Number.isFinite(v) ? v.toLocaleString() : '';
+        },
+        jstr(v) {
+          try { return JSON.stringify(v, null, 2); } catch (_e) { return String(v); }
+        },
+
+        async load() {
+          const params = new URLSearchParams(window.location.search);
+          const presetAgent = params.get('agent');
+          const presetLlm = params.get('llm');
+          try {
+            const ares = await fetch('/api/v1/agents', { credentials: 'include' });
+            this.agents = (ares.ok ? await ares.json() : []) || [];
+          } catch (_e) { this.agents = []; }
+          try {
+            const lres = await fetch('/api/v1/llm', { credentials: 'include' });
+            this.llms = (lres.ok ? await lres.json() : []) || [];
+          } catch (_e) { this.llms = []; }
+          this.loadSessions();
+          if (presetAgent) {
+            this.targetId = 'agent:' + presetAgent;
+          } else if (presetLlm) {
+            this.targetId = 'llm:' + presetLlm;
+          }
+        },
+        async loadSessions() {
+          this.loadingSessions = true;
+          try {
+            const res = await fetch('/api/v1/playground/sessions', { credentials: 'include' });
+            const data = res.ok ? await res.json() : {};
+            this.sessions = Array.isArray(data) ? data : (data.sessions || []);
+          } catch (_e) {
+            this.sessions = [];
+          } finally {
+            this.loadingSessions = false;
+          }
+        },
+
+        async startConversation() {
+          if (!this.targetId || this.busy) return;
+          const [kind, id] = this.targetId.split(':');
+          if (!kind || !id) {
+            this.chatError = this.t('playground.selectValid', 'Select a valid agent or model.');
+            return;
+          }
+          const body = kind === 'agent' ? { agent_id: id } : { llm_id: id };
+          const a = kind === 'agent' ? this.agents.find((x) => x.id === id) : null;
+          const l = kind === 'llm' ? this.llms.find((x) => x.id === id) : null;
+          if (a) body.title = a.name;
+          if (l) body.title = l.name;
+          this.busy = true;
+          this.chatError = '';
+          try {
+            const res = await fetch('/api/v1/playground/sessions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.chatError = data.error || this.t('playground.startFailed', 'Could not start the conversation.');
+              return;
+            }
+            const newId = data.session_id || data.id;
+            if (newId) {
+              this.currentId = newId;
+              this.clearPending();
+              await this.loadSessions();
+              await this.loadMessages();
+            } else {
+              this.chatError = this.t('playground.startFailed', 'Could not start the conversation.');
+            }
+          } catch (_e) {
+            this.chatError = this.t('playground.connectionError', 'Connection error.');
+          } finally {
+            this.busy = false;
+          }
+        },
+        openSession(s) {
+          const id = typeof s === 'string' ? s : (s && s.id);
+          if (!id) return;
+          this.currentId = id;
+          this.draft = '';
+          this.chatError = '';
+          this.clearPending();
+          const session = typeof s === 'string' ? this.sessions.find((x) => x.id === id) : s;
+          if (session) {
+            const agentId = session.agentId || session.agent_id;
+            const llmId = session.llmId || session.llm_id;
+            if (agentId) this.targetId = 'agent:' + agentId;
+            else if (llmId) this.targetId = 'llm:' + llmId;
+          }
+          this.loadMessages();
+        },
+        async loadMessages() {
+          if (!this.currentId) return;
+          this.loadingMessages = true;
+          try {
+            const res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/messages', { credentials: 'include' });
+            const data = res.ok ? await res.json() : [];
+            this.messages = Array.isArray(data) ? data : (data.messages || []);
+          } catch (_e) {
+            this.messages = [];
+          } finally {
+            this.loadingMessages = false;
+          }
+        },
+        currentSession() {
+          return this.sessions.find((s) => s.id === this.currentId) || null;
+        },
+        pendingReplyRole() {
+          const s = this.currentSession();
+          if (this.sessionAgentId(s)) {
+            return this.t('playground.assistantResponding', 'Assistant · responding…');
+          }
+          return this.t('playground.modelResponding', 'Model · responding…');
+        },
+        scrollThreadToEnd() {
+          this.$nextTick(() => {
+            const el = this.$el && this.$el.querySelector
+              ? this.$el.querySelector('.g2-thread')
+              : document.querySelector('.g2-thread');
+            if (el) el.scrollTop = el.scrollHeight;
+          });
+        },
+        sessionAgentId(s) {
+          if (!s) return '';
+          return String(s.agentId || s.agent_id || '');
+        },
+        sessionLlmId(s) {
+          if (!s) return '';
+          return String(s.llmId || s.llm_id || '');
+        },
+        editTargetLabel() {
+          if (!this.targetId) return this.t('playground.edit', 'Edit');
+          return this.targetId.startsWith('agent:')
+            ? this.t('playground.editAgent', 'Edit agent')
+            : this.t('playground.editModel', 'Edit model');
+        },
+        editCurrentLabel() {
+          const s = this.currentSession();
+          if (this.sessionAgentId(s)) return this.t('playground.editAgent', 'Edit agent');
+          if (this.sessionLlmId(s)) return this.t('playground.editModel', 'Edit model');
+          return this.t('playground.edit', 'Edit');
+        },
+        sessionEditHref(s) {
+          const session = s || this.currentSession();
+          const agentId = this.sessionAgentId(session);
+          if (agentId) return '/v2/build/agents/?edit=' + encodeURIComponent(agentId);
+          const llmId = this.sessionLlmId(session);
+          if (llmId) return '/v2/build/models/?edit=' + encodeURIComponent(llmId);
+          return '';
+        },
+        editSelectedTarget() {
+          if (!this.targetId) return;
+          const [kind, id] = this.targetId.split(':');
+          if (!kind || !id) return;
+          const href = kind === 'agent'
+            ? '/v2/build/agents/?edit=' + encodeURIComponent(id)
+            : '/v2/build/models/?edit=' + encodeURIComponent(id);
+          window.location.assign(href);
+        },
+        editCurrentTarget() {
+          const href = this.sessionEditHref();
+          if (!href) return;
+          window.location.assign(href);
+        },
+        async compactSession() {
+          if (!this.currentId || this.busy) return;
+          const ok = window.gmConfirm
+            ? await window.gmConfirm({
+                title: this.t('playground.compactTitle', 'Compact context'),
+                message: this.t('playground.compactConfirm', 'Append a summary for older turns? Full history stays in the database.'),
+                confirmText: this.t('playground.compactContext', 'Compact context'),
+              })
+            : false;
+          if (!ok) return;
+          this.busy = true;
+          this.chatError = '';
+          try {
+            const res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/compact', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.chatError = data.error || this.t('playground.compactFailed', 'Could not compact the session.');
+              return;
+            }
+            await this.loadMessages();
+          } catch (_e) {
+            this.chatError = this.t('playground.compactConnectionError', 'Connection error while compacting.');
+          } finally {
+            this.busy = false;
+          }
+        },
+        async deleteSession(s) {
+          const id = s && s.id;
+          if (!id || this.busy) return;
+          const title = this.truncate(s.title || this.t('playground.untitled', 'Untitled'), 40);
+          const ok = window.gmConfirm
+            ? await window.gmConfirm({
+                title: this.t('playground.deleteConversation', 'Delete conversation'),
+                message: this.t('playground.deleteConfirm', 'Delete "{title}"? This cannot be undone.', { title }),
+                confirmText: this.t('common.delete', 'Delete'),
+                danger: true,
+              })
+            : false;
+          if (!ok) return;
+          this.busy = true;
+          this.chatError = '';
+          try {
+            const res = await fetch('/api/v1/playground/sessions/' + id, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok && res.status !== 204) {
+              const data = await res.json().catch(() => ({}));
+              this.chatError = data.error || this.t('playground.deleteFailed', 'Could not delete the conversation.');
+              return;
+            }
+            if (this.currentId === id) {
+              this.currentId = '';
+              this.messages = [];
+              this.draft = '';
+              this.clearPending();
+            }
+            await this.loadSessions();
+          } catch (_e) {
+            this.chatError = this.t('playground.deleteConnectionError', 'Connection error while deleting.');
+          } finally {
+            this.busy = false;
+          }
+        },
+        onComposerEnter(e) {
+          // Enter → send; Ctrl/Cmd+Enter → newline (default).
+          if (e.ctrlKey || e.metaKey) return;
+          e.preventDefault();
+          this.send();
+        },
+        async send() {
+          const text = this.draft.trim();
+          const attIds = this.pendingAttachments.map((a) => a.id).filter(Boolean);
+          if (!this.currentId || (!text && !attIds.length) || this.busy) return;
+          this.busy = true;
+          this.chatError = '';
+          this.draft = '';
+          const pendingSnap = [...this.pendingAttachments];
+          this.pendingAttachments = [];
+          const optimistic = {
+            role: 'user',
+            content: text,
+            _optimistic: true,
+            attachments: pendingSnap.map((a) => ({
+              id: a.id,
+              file_name: a.name,
+              content_type: a.type,
+              download_url: a.download_url || a.preview,
+            })),
+          };
+          try {
+            this.messages.push(optimistic);
+            this.scrollThreadToEnd();
+            const session = this.currentSession();
+            const agentId = this.sessionAgentId(session);
+            const body = { message: text || ' ', attachment_ids: attIds };
+            let res;
+            if (agentId) {
+              // Agent sessions must use the agent run endpoint (same as v1 playground).
+              res = await fetch('/api/v1/agents/' + agentId + '/run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ session_id: this.currentId, ...body }),
+              });
+            } else {
+              res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/run', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify(body),
+              });
+            }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.chatError = data.error || this.t('playground.runFailed', 'The run failed.');
+              this.messages = this.messages.filter((m) => m !== optimistic);
+              this.draft = text;
+              this.pendingAttachments = pendingSnap;
+              return;
+            }
+            pendingSnap.forEach((a) => { if (a.preview) URL.revokeObjectURL(a.preview); });
+            // Releer el hilo enriquecido (tokens/tools/knowledge/reasoning/latencia).
+            await this.loadMessages();
+            await this.loadSessions();
+          } catch (_e) {
+            this.chatError = this.t('playground.sendConnectionError', 'Connection error while sending.');
+            this.messages = this.messages.filter((m) => m !== optimistic);
+            this.draft = text;
+            this.pendingAttachments = pendingSnap;
+          } finally {
+            this.busy = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-pg-layout {
+      display: grid;
+      grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+      gap: 1rem;
+      align-items: stretch;
+      min-height: min(70vh, 720px);
+    }
+    @media (max-width: 900px) {
+      .g2-pg-layout { grid-template-columns: 1fr; min-height: 0; }
+    }
+    .g2-input--grow { flex: 1; min-width: 220px; }
+    .g2-pg-side {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0.85rem; display: flex; flex-direction: column; gap: 0.4rem; min-height: 0;
+    }
+    .g2-session-list { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; overflow-y: auto; min-height: 12rem; }
+    .g2-session-item {
+      display: flex; align-items: stretch; gap: 0.15rem;
+      background: transparent; border: 1px solid transparent; border-radius: 6px;
+      color: var(--g2-text-1);
+    }
+    .g2-session-item:hover { background: var(--g2-surface-2); }
+    .g2-session-item--active { background: var(--g2-surface-2); border-color: var(--g2-ring); }
+    .g2-session-item__main {
+      flex: 1; min-width: 0; background: transparent; border: 0; color: inherit;
+      text-align: left; padding: 0.5rem 0.4rem 0.5rem 0.6rem; cursor: pointer; font: inherit;
+    }
+    .g2-session-item__title { display: block; font-weight: 500; font-size: 0.85rem; }
+    .g2-session-item__meta { display: block; font-size: 0.72rem; color: var(--g2-text-3); }
+    .g2-session-item__del {
+      flex: 0 0 auto; align-self: center; margin-right: 0.25rem;
+      background: transparent; border: 0; border-radius: 4px; cursor: pointer;
+      color: var(--g2-text-3); font-size: 0.85rem; line-height: 1; padding: 0.35rem 0.4rem;
+    }
+    .g2-session-item__del:hover { color: var(--g2-danger, #c44); background: color-mix(in srgb, var(--g2-danger, #c44) 12%, transparent); }
+    .g2-session-item__del:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .g2-pg-main {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+      display: flex; flex-direction: column; min-height: 0;
+    }
+    .g2-pg-chat-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+      padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--g2-border);
+    }
+    .g2-pg-chat-bar__info { min-width: 0; }
+    .g2-pg-chat-bar__title { display: block; font-weight: 600; font-size: 0.9rem; }
+    .g2-pg-chat-bar__meta { display: block; font-size: 0.72rem; color: var(--g2-text-3); }
+    .g2-pg-chat-bar__actions { display: flex; flex-wrap: wrap; gap: 0.35rem; flex-shrink: 0; }
+    .g2-btn--sm { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
+    .g2-thread { display: flex; flex-direction: column; gap: 0.6rem; flex: 1; overflow-y: auto; padding: 0.9rem; min-height: 16rem; }
+    .g2-msg { background: var(--g2-surface-2); border: 1px solid var(--g2-border); border-radius: 8px; padding: 0.6rem 0.8rem; }
+    .g2-msg .g2-row-avatar { float: right; margin-left: 0.5rem; }
+    .g2-msg--user { background: color-mix(in srgb, var(--g2-brand) 12%, transparent); border-color: color-mix(in srgb, var(--g2-brand) 40%, transparent); }
+    .g2-msg__role { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--g2-text-3); }
+    .g2-msg__text { font-size: 0.875rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin-top: 0.3rem; }
+    .g2-composer-wrap { border-top: 1px solid var(--g2-border); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.45rem; }
+    .g2-composer { display: flex; gap: 0.5rem; align-items: flex-end; }
+    .g2-composer .g2-input { flex: 1; }
+    .g2-btn--icon { padding: 0.45rem 0.55rem; line-height: 1; flex-shrink: 0; }
+    .g2-visually-hidden {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
+    .g2-pending-atts { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .g2-pending-att {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.25rem 0.5rem; border: 1px solid var(--g2-border); border-radius: 6px;
+      background: var(--g2-surface-2); font-size: 0.75rem; max-width: 12rem;
+    }
+    .g2-pending-att img { width: 1.75rem; height: 1.75rem; object-fit: cover; border-radius: 4px; }
+    .g2-pending-att__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .g2-pending-att__rm {
+      border: 0; background: transparent; cursor: pointer; color: var(--g2-text-3);
+      font-size: 1rem; line-height: 1; padding: 0 0.15rem;
+    }
+    .g2-pending-att__rm:hover { color: var(--g2-danger, #c44); }
+    .g2-msg__atts { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem; }
+    .g2-msg__att img {
+      max-width: min(280px, 100%); max-height: 200px; object-fit: contain;
+      border-radius: 6px; border: 1px solid var(--g2-border);
+    }
+    .g2-msg__att-name { font-size: 0.75rem; text-decoration: underline; color: var(--g2-text-2); }
+    .g2-msg--pending { opacity: 0.92; }
+    .g2-msg__text--pending {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      font-style: italic; color: var(--g2-text-2);
+    }
+    .g2-typing-dots { display: inline-flex; gap: 0.05rem; letter-spacing: 0.05em; }
+    .g2-typing-dots span {
+      animation: g2-pg-blink 1.2s infinite both;
+      opacity: 0.35;
+      font-weight: 700;
+      font-size: 1.15em;
+      line-height: 1;
+    }
+    .g2-typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .g2-typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes g2-pg-blink {
+      0%, 80%, 100% { opacity: 0.25; }
+      40% { opacity: 1; }
+    }
+    .g2-msg__meta { display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.35rem; }
+    .g2-msg__meta-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+    .g2-meta-badge {
+      font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px;
+      background: var(--g2-surface-3); color: var(--g2-text-2); border: 1px solid var(--g2-border);
+    }
+    .g2-meta-toggle {
+      font-size: 0.7rem; font-weight: 600; padding: 0.15rem 0.55rem; border-radius: 999px; cursor: pointer;
+      background: transparent; border: 1px solid var(--g2-border); color: var(--g2-text-2);
+    }
+    .g2-meta-toggle:hover { background: var(--g2-surface-2); }
+    .g2-meta-toggle--open { background: color-mix(in srgb, var(--g2-brand) 15%, transparent); border-color: var(--g2-ring); color: var(--g2-brand); }
+    .g2-msg__detail { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+    .g2-tool-item {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 6px;
+      padding: 0.5rem 0.6rem; display: flex; flex-direction: column; gap: 0.3rem;
+    }
+    .g2-tool-item__head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+  </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
+</V2Layout>

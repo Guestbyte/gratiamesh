@@ -1,0 +1,30 @@
+{
+	auto_https disable_redirects
+	https_port {$CADDY_HTTPS_PORT}
+	http_port {$CADDY_HTTP_PORT}
+}
+
+gratiamesh.local {
+	tls {env.HOME}/certs/gratiamesh.pem {env.HOME}/certs/gratiamesh-key.pem
+	reverse_proxy 127.0.0.1:8080
+}
+
+bifrost.gratiamesh.local {
+	tls {env.HOME}/certs/gratiamesh.pem {env.HOME}/certs/gratiamesh-key.pem
+	reverse_proxy 127.0.0.1:18080
+}
+
+seaweedfs.gratiamesh.local {
+	tls {env.HOME}/certs/gratiamesh.pem {env.HOME}/certs/gratiamesh-key.pem
+	reverse_proxy 127.0.0.1:8333
+}
+
+tika.gratiamesh.local {
+	tls {env.HOME}/certs/gratiamesh.pem {env.HOME}/certs/gratiamesh-key.pem
+	reverse_proxy 127.0.0.1:9998
+}
+
+grafana.gratiamesh.local {
+	tls {env.HOME}/certs/gratiamesh.pem {env.HOME}/certs/gratiamesh-key.pem
+	reverse_proxy 127.0.0.1:3000
+}

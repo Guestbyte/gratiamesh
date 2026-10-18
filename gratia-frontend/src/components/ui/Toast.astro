@@ -1,0 +1,164 @@
+---
+// Toast container — mounted once in V2Layout / AppLayout
+// Exposes window.gmToast({ message, type?, duration? })
+---
+
+<!--
+  Toast stack lives in a non-modal <dialog> so it can enter the browser
+  top layer via dialog.show(). Without this, any modal <dialog> opened by
+  gmConfirm() renders above the toast stack regardless of z-index,
+  because the top layer always wins over the CSS stacking context.
+-->
+<dialog id="toast-stack" class="flex flex-col gap-2 max-w-xs w-full" aria-label="Notifications"></dialog>
+
+<style is:inline>
+  #toast-stack {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    left: auto;
+    bottom: auto;
+    max-height: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    pointer-events: none;
+  }
+  #toast-stack[open] {
+    display: flex;
+  }
+  #toast-stack > .gm-toast {
+    pointer-events: auto;
+  }
+  #toast-stack::backdrop {
+    display: none;
+    background: transparent;
+  }
+  .gm-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-lg);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    animation: toastIn 0.2s var(--ease-enter);
+    position: relative;
+    overflow: hidden;
+  }
+  .gm-toast--success { border-left: 3px solid var(--gm-success); }
+  .gm-toast--error   { border-left: 3px solid var(--gm-error); }
+  .gm-toast--warning { border-left: 3px solid var(--gm-core-amber); }
+  .gm-toast--info    { border-left: 3px solid var(--gm-mesh-teal); }
+  .gm-toast__progress {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0.5;
+    transition: width linear;
+  }
+  .gm-toast__icon {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+  }
+  .gm-toast__close {
+    flex-shrink: 0;
+    margin-left: auto;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+  }
+  .gm-toast__close:hover { opacity: 1; }
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(1rem); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes toastOut {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(1rem); }
+  }
+  .gm-toast--out {
+    animation: toastOut 0.2s var(--ease-exit) forwards;
+  }
+</style>
+
+<script src="/lib/ui/toast-dom.js" is:inline></script>
+<script is:inline>
+(function() {
+  const stack = document.getElementById('toast-stack');
+  const MAX_TOASTS = 5;
+
+  // promoteToTopLayer re-enters the top layer on every toast so the stack
+  // sits above any modal <dialog> that may have been opened after page load.
+  // close() + show() forces a fresh top-layer entry; calling show() on an
+  // already-open dialog is a no-op in the spec.
+  function promoteToTopLayer() {
+    if (!stack) return;
+    try {
+      if (stack.open) stack.close();
+      stack.show();
+    } catch (_) { /* InvalidStateError if mid-transition; safe to ignore */ }
+  }
+
+  // Block ESC and outside clicks from closing the toast container.
+  if (stack) {
+    stack.addEventListener('cancel', (e) => e.preventDefault());
+    promoteToTopLayer();
+  }
+
+  window.gmToast = function(arg, typeArg, durationArg) {
+    let message, type, duration;
+    if (typeof arg === 'string') {
+      message = arg;
+      type = typeArg || 'info';
+      duration = durationArg == null ? 4000 : durationArg;
+    } else if (arg && typeof arg === 'object') {
+      message = arg.message;
+      type = arg.type || 'info';
+      duration = arg.duration == null ? 4000 : arg.duration;
+    } else {
+      return;
+    }
+    if (!stack || !message) return;
+    promoteToTopLayer();
+    while (stack.children.length >= MAX_TOASTS) {
+      stack.removeChild(stack.firstChild);
+    }
+
+    const toastParts = window.GratiaToastDOM.createToast(document, type, message);
+    const toast = toastParts.toast;
+    const progress = toastParts.progress;
+    stack.appendChild(toast);
+    if (progress && duration > 0) {
+      requestAnimationFrame(() => {
+        progress.style.transition = `width ${duration}ms linear`;
+        progress.style.width = '0%';
+      });
+    }
+
+    setTimeout(() => {
+      toast.classList.add('gm-toast--out');
+      setTimeout(() => toast.remove(), 200);
+    }, duration);
+  };
+})();
+</script>

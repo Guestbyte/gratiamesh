@@ -1,0 +1,78 @@
+# Prod-like overlay: static api/worker images. Combine with deps:
+#   docker compose -f docker-compose.deps.yml -f docker-compose.api.yml up -d
+#
+# Or: make bare-compose-prod
+# DEV (Air): docker-compose.api.dev.yml via make bare-compose-up
+
+services:
+  api:
+    image: ${GRATIA_API_IMAGE:-gratiamesh-api:local}
+    container_name: gratiamesh-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bifrost:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+    environment:
+      GRATIA_ROLE: api
+      PORT: "8080"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_ENCRYPTION_KEY: changeme
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: gratia
+      S3_SECRET_KEY: gratia_dev_secret
+      S3_BUCKET: gratia
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+      TIKA_BASE_URL: ${TIKA_BASE_URL:-http://tika:9998}
+      GRATIA_PROMETHEUS_URL: ${GRATIA_PROMETHEUS_URL:-http://prometheus:9090}
+      GRATIA_GRAFANA_PUBLIC_URL: ${GRATIA_GRAFANA_PUBLIC_URL:-https://grafana.gratiamesh.local}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GRATIA_MCP_PUBLISH_KEY: ${GRATIA_MCP_PUBLISH_KEY:?GRATIA_MCP_PUBLISH_KEY is required}
+      GRATIA_MCP_ALLOWED_PRIVATE_HOSTS: ${GRATIA_MCP_ALLOWED_PRIVATE_HOSTS:-}
+    ports:
+      - "8080:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  worker:
+    image: ${GRATIA_WORKER_IMAGE:-gratiamesh-worker:local}
+    container_name: gratiamesh-worker
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bifrost:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+    environment:
+      GRATIA_ROLE: worker
+      METRICS_PORT: "9091"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_ENCRYPTION_KEY: changeme
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: gratia
+      S3_SECRET_KEY: gratia_dev_secret
+      S3_BUCKET: gratia
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+      TIKA_BASE_URL: ${TIKA_BASE_URL:-http://tika:9998}
+      GRATIA_PROMETHEUS_URL: ${GRATIA_PROMETHEUS_URL:-http://prometheus:9090}
+      GRATIA_GRAFANA_PUBLIC_URL: ${GRATIA_GRAFANA_PUBLIC_URL:-https://grafana.gratiamesh.local}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+    ports:
+      - "9091:9091"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

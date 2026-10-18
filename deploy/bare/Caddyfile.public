@@ -1,0 +1,8 @@
+# Public TLS (Let's Encrypt). Set GRATIA_PUBLIC_HOST before starting Caddy.
+#   export GRATIA_PUBLIC_HOST=vps-78b52581.vps.ovh.net
+#   caddy run --config deploy/bare/Caddyfile.public
+
+{$GRATIA_PUBLIC_HOST} {
+	encode gzip
+	reverse_proxy 127.0.0.1:8080
+}

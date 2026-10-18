@@ -1,0 +1,67 @@
+# --- OpenCode Ignore File ---
+
+# Dependencias y paquetes
+node_modules/
+bower_components/
+vendor/
+.venv/
+venv/
+env/
+__pycache__/
+.pytest_cache/
+
+# Entornos y Secretos (CRÍTICO por seguridad)
+.env
+.env.*
+*.pem
+*.key
+.secret
+.auth
+auth.json
+
+# Binarios y compilados
+*.exe
+*.dll
+*.so
+*.dylib
+*.o
+*.obj
+*.class
+*.pyc
+*.pyo
+*.bin
+
+# Directorios de Build / Salida
+dist/
+build/
+out/
+target/
+.next/
+.nuxt/
+
+# IDEs y Editores
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs y Bases de Datos
+*.log
+*.sqlite
+*.db
+*.sql
+dump.rdb
+
+# Control de versiones (Normalmente opencode ya lo omite, pero por seguridad)
+.git/
+.svn/
+.hg/
+
+# Documentación pesada o generada
+site/
+_build/
+coverage/
+.nyc_output/
+
