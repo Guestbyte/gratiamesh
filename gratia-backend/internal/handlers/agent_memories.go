@@ -306,12 +306,14 @@ func GetMemoryHealth(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"enabled":          cfg.Enabled,
-		"backend_url":      base,
-		"mcp_url":          agentmemory.MCPURL(cfg.BackendURL),
-		"docker_container": cfg.DockerContainer,
-		"has_root_token":   cfg.HasRootToken,
-		"memory_status":    statusCounts,
+		"enabled":           cfg.Enabled,
+		"backend_url":       base,
+		"mcp_url":           agentmemory.MCPURL(cfg.BackendURL),
+		"docker_container":  cfg.DockerContainer,
+		"provision_mode":    cfg.ProvisionMode,
+		"provision_mode_effective": agentmemory.ResolveProvisionMode(cfg),
+		"has_root_token":    cfg.HasRootToken,
+		"memory_status":     statusCounts,
 	})
 }
 
@@ -320,13 +322,18 @@ func PatchMemorySettings(w http.ResponseWriter, r *http.Request) {
 		Enabled         *bool  `json:"enabled"`
 		BackendURL      string `json:"backend_url"`
 		DockerContainer string `json:"docker_container"`
+		ProvisionMode   string `json:"provision_mode"`
 		RootToken       string `json:"root_token"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	patch := agentmemory.RuntimeConfig{BackendURL: body.BackendURL, DockerContainer: body.DockerContainer}
+	patch := agentmemory.RuntimeConfig{
+		BackendURL:      body.BackendURL,
+		DockerContainer: body.DockerContainer,
+		ProvisionMode:   body.ProvisionMode,
+	}
 	if body.Enabled != nil {
 		patch.Enabled = *body.Enabled
 	}
