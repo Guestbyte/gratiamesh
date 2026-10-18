@@ -59,9 +59,9 @@ func ToolsForAgent(ctx context.Context, q *db.Queries, agentID uuid.UUID) ([]age
 		if !mem.BackendProject.Valid || project == "" {
 			project = "memory-" + mem.Slug
 		}
-		workspace := mem.BackendWorkspace
+		workspace := strings.TrimSpace(mem.BackendWorkspace)
 		if workspace == "" {
-			workspace = "gratia"
+			workspace = "default"
 		}
 		memoryID := mem.MemoryID.String()
 		memoryName := mem.Name
