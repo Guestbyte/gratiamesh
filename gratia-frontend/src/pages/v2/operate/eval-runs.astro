@@ -7,6 +7,12 @@ export const prerender = true;
 
 <V2Layout title="Eval runs" activeSection="Operate" activeRail="EvalRuns">
   <PageStyles />
+  <style is:global>
+    .g2-heat { font-weight: 600; padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
+    .g2-heat--bad { background: color-mix(in srgb, var(--g2-danger, #b91c1c) 18%, transparent); color: var(--g2-danger, #b91c1c); }
+    .g2-heat--warn { background: color-mix(in srgb, var(--g2-warn, #d97706) 18%, transparent); color: var(--g2-warn, #d97706); }
+    .g2-heat--good { background: color-mix(in srgb, var(--g2-success, #15803d) 18%, transparent); color: var(--g2-success, #15803d); }
+  </style>
   <div class="g2-page" x-data="g2EvalRuns()" x-init="boot()">
     <header class="g2-page__header">
       <div class="g2-page__head-main">
@@ -242,7 +248,7 @@ export const prerender = true;
                     <td class="g2-cell-mono" x-text="row.key"></td>
                     <td x-text="row.avg"></td>
                     <td x-text="row.pass"></td>
-                    <td x-text="row.delta"></td>
+                    <td :class="judgeDeltaHeatClass(row.delta)" x-text="row.delta"></td>
                   </tr>
                 </template>
               </tbody>
@@ -461,6 +467,15 @@ export const prerender = true;
         isRegression(row) {
           const c = this.comparisonOf(row);
           return !!(c && c.regression === true);
+        },
+        judgeDeltaHeatClass(deltaText) {
+          if (!deltaText || deltaText === '—') return '';
+          const n = Number(String(deltaText).replace('+', ''));
+          if (Number.isNaN(n)) return '';
+          if (n <= -5) return 'g2-heat g2-heat--bad';
+          if (n < 0) return 'g2-heat g2-heat--warn';
+          if (n >= 5) return 'g2-heat g2-heat--good';
+          return '';
         },
         judgeSummaryRows(row) {
           const s = this.summaryOf(row);

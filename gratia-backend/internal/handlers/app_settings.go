@@ -9,6 +9,7 @@ import (
 	"gratia/internal/appsettings"
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/eval"
 	"gratia/internal/extraction"
 	"gratia/internal/httpx"
 	"gratia/internal/rbac"
@@ -47,6 +48,7 @@ type AppSettingsResponse struct {
 	EntityExtractionLLMID string          `json:"entity_extraction_llm_id,omitempty"`
 	DefaultEvalJudgeLLMID string          `json:"default_eval_judge_llm_id,omitempty"`
 	EvalHardGateEnabled   bool            `json:"eval_hard_gate_enabled"`
+	EvalOperationalConfig json.RawMessage `json:"eval_operational_config"`
 	AutoscalingConfig     json.RawMessage `json:"autoscaling_config"`
 	BrandTheme            json.RawMessage `json:"brand_theme,omitempty"`
 	ShowPoweredBy         bool            `json:"show_powered_by"`
@@ -101,6 +103,7 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		BrandTheme:                emptyJSONB(row.BrandTheme),
 		ShowPoweredBy:             row.ShowPoweredBy,
 		EvalHardGateEnabled:       row.EvalHardGateEnabled,
+		EvalOperationalConfig:     emptyJSONB(row.EvalOperationalConfig),
 		SMTPHost:                  row.SmtpHost,
 		SMTPPort: func() int32 {
 			if row.SmtpPort > 0 {
@@ -289,6 +292,23 @@ func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/app_settings", err)
 		return
+	}
+
+	if patch.EvalOperationalConfig != nil {
+		norm, nerr := eval.NormalizeOperationalConfigJSON(*patch.EvalOperationalConfig)
+		if nerr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, nerr.Error())
+			return
+		}
+		if _, serr := queries.SetEvalOperationalConfig(r.Context(), norm); serr != nil {
+			httpx.WriteInternalError(w, "handlers/app_settings", serr)
+			return
+		}
+		updated, err = queries.GetAppSettings(r.Context())
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/app_settings", err)
+			return
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
