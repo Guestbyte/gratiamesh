@@ -20,6 +20,10 @@ export const prerender = true;
 
     <div class="g2-card card-body" style="margin-bottom:1rem" data-testid="v2-memories-health">
       <p x-show="health" x-text="healthSummary()"></p>
+      <p x-show="health && healthStatusLine()" class="g2-cell-muted" x-text="healthStatusLine()"></p>
+      <p x-show="health" class="g2-cell-muted">
+        <a href="/v2/operate/jobs?kind=AgentMemorySyncJob" data-testid="v2-memories-sync-jobs-link" x-text="t('memories.viewSyncJobs', 'View AgentMemorySyncJob in Operate → Jobs')"></a>
+      </p>
       <p x-show="!health && !loading" class="text-muted" x-text="t('memories.healthUnknown', 'Could not load sidecar health.')"></p>
     </div>
 
