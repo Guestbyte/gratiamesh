@@ -24,7 +24,7 @@ COMPOSE_TRY  := $(COMPOSE_DEPS) -f docker-compose.api.yml -f docker-compose.try.
 	bare-migrate-export bare-hosts bare-logs bare-compose-build bare-compose-up \
 	bare-compose-prod bare-compose-down bare-wait-health bare-wait-api \
 	bare-host-up bare-host-restart bare-host-down bare-caddy-public-up bare-caddy-public-down \
-	bare-try-up bare-try-down
+	bare-try-up bare-try-down memory-secrets memory-up memory-down memory-status memory-backup
 
 help:
 	@echo "Bare / Compose local (see $(BARE)/README.md)"
@@ -37,6 +37,7 @@ help:
 	@echo "  make -C deploy/bare bare-restore      # load .bare-migrate into postgres"
 	@echo "  make -C deploy/bare bare-migrate-export  # snapshot from live k3s"
 	@echo "  make -C deploy/bare bare-try-up           # P0 try: deps + build api/worker (HTTP :8080)"
+	@echo "  make -C deploy/bare memory-up             # opt-in: start ai-memory sidecar (profile memory)"
 
 bare-env:
 	@python3 $(BARE)/scripts/prepare_env.py
@@ -53,7 +54,7 @@ bare-deps-up: bare-env
 	@$(MAKE_CMD) bare-wait-health
 
 bare-deps-down:
-	@cd $(BARE) && docker compose -f docker-compose.deps.yml --profile tika --profile observability down
+	@cd $(BARE) && docker compose -f docker-compose.deps.yml --profile tika --profile observability --profile memory down
 
 bare-wait-health:
 	@echo "[bare-deps] waiting for postgres…"
@@ -262,3 +263,27 @@ bare-try-up: bare-env
 bare-try-down:
 	@chmod +x $(ROOT)/scripts/try-gratia.sh
 	@GRATIA_TRY_REPO_PATH=$(ROOT) $(ROOT)/scripts/try-gratia.sh down
+
+# Opt-in ai-memory sidecar (PLAN_AI_MEMORY §6.1). Does not wire agent tools.
+memory-secrets: bare-env
+	@chmod +x $(BARE)/scripts/memory-secrets.sh
+	@$(BARE)/scripts/memory-secrets.sh
+
+memory-up: memory-secrets
+	@$(MAKE_CMD) bare-deps-up PROFILES=memory
+	@$(MAKE_CMD) memory-status
+
+memory-down:
+	@cd $(BARE) && docker compose -f docker-compose.deps.yml --profile memory --env-file .env stop ai-memory 2>/dev/null || true
+	@cd $(BARE) && docker compose -f docker-compose.deps.yml --profile memory --env-file .env rm -f ai-memory 2>/dev/null || true
+	@echo "[memory] sidecar stopped (volume kept)"
+
+memory-status:
+	@docker exec gratiamesh-ai-memory ai-memory status 2>/dev/null || echo "[memory] container not running"
+	@code=$$(curl -sS -o /dev/null -w "%{http_code}" -X POST http://127.0.0.1:49374/mcp -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":"1","method":"initialize"}' 2>/dev/null || echo 000); \
+	 echo "[memory] POST /mcp → HTTP $${code} (401 without Bearer is expected)"
+
+memory-backup:
+	@ts=$$(date -u +%Y%m%dT%H%M%SZ); \
+	 docker exec gratiamesh-ai-memory ai-memory backup --to /data/backups/$${ts}.tar.gz; \
+	 echo "[memory] backup inside volume: /data/backups/$${ts}.tar.gz"
