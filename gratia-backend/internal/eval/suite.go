@@ -18,6 +18,7 @@ const (
 	JudgeContains     = "contains"
 	JudgeSimilarity   = "similarity"
 	JudgeLLMAdherence = "llm_adherence"
+	JudgeLLMRelevance = "llm_relevance"
 	JudgeLLMCustom    = "llm_custom"
 )
 
@@ -109,6 +110,7 @@ var validJudgeKinds = map[string]struct{}{
 	JudgeContains:     {},
 	JudgeSimilarity:   {},
 	JudgeLLMAdherence: {},
+	JudgeLLMRelevance: {},
 	JudgeLLMCustom:    {},
 }
 
