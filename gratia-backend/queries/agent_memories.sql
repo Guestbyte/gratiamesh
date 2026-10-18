@@ -49,11 +49,16 @@ VALUES ($1, $2, $3)
 ON CONFLICT (memory_id, agent_id) DO UPDATE SET access = EXCLUDED.access;
 
 -- name: ListMemoriesForAgent :many
-SELECT m.*, mem.slug, mem.name, mem.description, mem.status AS memory_status, mem.backend_workspace, mem.backend_project
+SELECT m.*, mem.slug, mem.name, mem.description, mem.write_budget_per_run, mem.status AS memory_status, mem.backend_workspace, mem.backend_project
 FROM gratia.agent_memory_members m
 JOIN gratia.agent_memories mem ON mem.id = m.memory_id
 WHERE m.agent_id = $1 AND mem.status = 'ready'
 ORDER BY mem.name;
+
+-- name: CountAgentMemoriesByStatus :many
+SELECT status, count(*)::bigint AS count
+FROM gratia.agent_memories
+GROUP BY status;
 
 -- name: GetAgentMemoryCredential :one
 SELECT * FROM gratia.agent_memory_credentials WHERE agent_id = $1;

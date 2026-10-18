@@ -55,6 +55,31 @@ make memory-happy-path-vps      # product script against GRATIA_PUBLIC_URL
 
 ---
 
+## Post-deploy ops (step 2)
+
+After `vps-deploy`, bare host restart, or enabling memory for the first time:
+
+```bash
+# From repo root (loads deploy/bare/.env when present)
+make memory-ops-check
+
+# Full wiring smoke (sidecar + API product path)
+make memory-happy-path
+```
+
+**Quick Console checks**
+
+| Check | Where |
+|-------|--------|
+| Sidecar enabled + root token | Manage → Settings → Agent memory |
+| Memories **ready** (not pending/failed) | Discover → Memorias |
+| Stuck provision | [Operate → Jobs → `AgentMemorySyncJob`](/v2/operate/jobs?kind=AgentMemorySyncJob) |
+| Prometheus | `gratia_memory_sync_total{outcome="ready"}` on `/metrics` |
+
+Stale api/worker on `:8080` / `:8081` after deploy → `make bare-host-restart` (see symptom table).
+
+---
+
 ## Symptom → likely cause
 
 | Symptom | Check |

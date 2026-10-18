@@ -194,6 +194,7 @@ func sanitizeLabel(s string, max int) string {
 func WriteTrafficPrometheus(w io.Writer) {
 	writeHTTPRequests(w)
 	writeHTTPDuration(w)
+	writeMemorySync(w)
 
 	fmt.Fprintf(w, "# HELP gratia_agent_runs_total Agent run terminal outcomes\n")
 	fmt.Fprintf(w, "# TYPE gratia_agent_runs_total counter\n")
