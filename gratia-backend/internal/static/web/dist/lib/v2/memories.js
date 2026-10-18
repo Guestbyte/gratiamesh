@@ -63,7 +63,17 @@ document.addEventListener('alpine:init', () => {
       const h = this.health || {};
       const on = h.enabled ? this.t('memories.enabled', 'enabled') : this.t('memories.disabled', 'disabled');
       const mcp = h.mcp_url || h.backend_url || '—';
-      return this.t('memories.healthLine', 'Sidecar {state} · MCP {url}', { state: on, url: mcp });
+      const token = h.has_root_token ? this.t('memories.rootTokenSet', 'root token set') : this.t('memories.rootTokenMissing', 'root token missing');
+      return this.t('memories.healthLine', 'Sidecar {state} · MCP {url} · {token}', { state: on, url: mcp, token });
+    },
+
+    healthStatusLine() {
+      const st = (this.health && this.health.memory_status) || {};
+      const parts = Object.keys(st)
+        .sort()
+        .map((k) => `${k}: ${st[k]}`);
+      if (!parts.length) return '';
+      return this.t('memories.statusCounts', 'Memories by status: {counts}', { counts: parts.join(', ') });
     },
 
     slugify(name) {
