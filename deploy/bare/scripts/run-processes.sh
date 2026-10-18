@@ -103,6 +103,13 @@ start_one() {
   local exe
   exe="$(bin_for_role "$role")"
   stop_one "$role"
+  if [[ "$role" == "api" ]]; then
+    stop_port_listener "${PORT:-8080}"
+  fi
+  if [[ "$role" == "worker" ]]; then
+    stop_port_listener "${METRICS_PORT:-9091}"
+    stop_port_listener "${GRPC_PORT:-8081}"
+  fi
   echo "[bare-run] starting GRATIA_ROLE=$role ($exe) → $logfile"
 
   # Own session so IDE/agent shell teardown does not reap the process.
