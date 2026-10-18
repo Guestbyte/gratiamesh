@@ -16,12 +16,13 @@ import (
 )
 
 type caseOutcome struct {
-	Tokens      int
-	CostUSD     float64
-	LatencyMs   int
-	Passed      bool
-	InfraError  bool
-	JudgeScores []eval.JudgeScore
+	Tokens         int
+	CostUSD        float64
+	CostFromPrices bool
+	LatencyMs      int
+	Passed         bool
+	InfraError     bool
+	JudgeScores    []eval.JudgeScore
 }
 
 func runOneCaseAgent(
@@ -33,6 +34,7 @@ func runOneCaseAgent(
 	judgeModel *llmgateway.BifrostChatModel,
 	thresholds eval.ThresholdsSpec,
 	row db.GratiaEvalDatasetRow,
+	prices eval.PriceTable,
 ) caseOutcome {
 	start := time.Now()
 	query := extractQuery(row.Input)
@@ -59,9 +61,11 @@ func runOneCaseAgent(
 	if usageAcc != nil {
 		tokens = int(usageAcc.PromptTokens + usageAcc.CompletionTokens)
 	}
-	cost := float64(tokens) * USDPerToken
+	modelName := resolveAgentModelName(ctx, q, agent)
+	cost, priced := caseCostUSD(prices, modelName, usageAcc)
 	out.Tokens = tokens
 	out.CostUSD = cost
+	out.CostFromPrices = priced
 
 	if run.CreatedBy.Valid && tokens > 0 {
 		recordEvalUsage(ctx, q, run, agent, usageAcc, latency)
@@ -95,6 +99,7 @@ func runOneCaseLLM(
 	judgeModel *llmgateway.BifrostChatModel,
 	thresholds eval.ThresholdsSpec,
 	row db.GratiaEvalDatasetRow,
+	prices eval.PriceTable,
 ) caseOutcome {
 	start := time.Now()
 	query := extractQuery(row.Input)
@@ -125,9 +130,11 @@ func runOneCaseLLM(
 	if usageAcc != nil {
 		tokens = int(usageAcc.PromptTokens + usageAcc.CompletionTokens)
 	}
-	cost := float64(tokens) * USDPerToken
+	modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
+	cost, priced := caseCostUSD(prices, modelName, usageAcc)
 	out.Tokens = tokens
 	out.CostUSD = cost
+	out.CostFromPrices = priced
 
 	if run.CreatedBy.Valid && tokens > 0 {
 		recordEvalUsageLLM(ctx, q, run, llm, usageAcc, latency)

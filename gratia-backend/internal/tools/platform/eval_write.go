@@ -61,13 +61,13 @@ func actionStartEvalSuiteRun(ctx context.Context, queries *db.Queries, args json
 		if aerr != nil {
 			return "", aerr
 		}
-		snapshot = eval.BuildTargetSnapshot(agent)
+		snapshot = eval.AttachRunMetadata(eval.BuildTargetSnapshot(agent), suite)
 	} else if suite.TargetKind == eval.TargetKindLLM {
 		_, llm, ov, lerr := eval.ResolveTargetLLM(ctx, queries, suite)
 		if lerr != nil {
 			return "", lerr
 		}
-		snapshot = eval.BuildLLMTargetSnapshot(llm, ov)
+		snapshot = eval.AttachRunMetadata(eval.BuildLLMTargetSnapshot(llm, ov), suite)
 	} else {
 		return "", fmt.Errorf("unsupported target_kind")
 	}

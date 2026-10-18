@@ -380,6 +380,21 @@
           this.form.as_api_max = Number(api.max_replicas) > 0 ? Number(api.max_replicas) : 6;
           this.form._as_raw = c;
         },
+        hydrateEvalOps(data) {
+          const c = this.parseQuota(data.eval_operational_config) || {};
+          this.form.eval_max_cost_usd_per_run = (c.max_cost_usd_per_run != null && c.max_cost_usd_per_run !== '')
+            ? Number(c.max_cost_usd_per_run) : '';
+          this.form.eval_max_concurrency = (c.max_concurrency != null && c.max_concurrency !== '')
+            ? Number(c.max_concurrency) : '';
+        },
+        buildEvalOperationalConfig() {
+          const out = {};
+          const cost = Number(this.form.eval_max_cost_usd_per_run);
+          if (!Number.isNaN(cost) && cost > 0) out.max_cost_usd_per_run = cost;
+          const conc = parseInt(this.form.eval_max_concurrency, 10);
+          if (!Number.isNaN(conc) && conc > 0) out.max_concurrency = conc;
+          return out;
+        },
         hydrateBrand(data) {
           const bt = this.parseQuota(data.brand_theme) || {};
           this.form.brand_accent = typeof bt.accent === 'string' && bt.accent ? bt.accent : '#6366f1';
@@ -462,6 +477,7 @@
             rate_limit_enabled: !!this.form.rate_limit_enabled,
             rate_limit_per_minute: n(this.form.rate_limit_per_minute, 60),
             eval_hard_gate_enabled: !!this.form.eval_hard_gate_enabled,
+            eval_operational_config: this.buildEvalOperationalConfig(),
             max_concurrent_upstream: n(this.form.max_concurrent_upstream, 8),
             max_concurrent_jobs: n(this.form.max_concurrent_jobs, 4),
             job_retention_days: n(this.form.job_retention_days, 60),
@@ -593,6 +609,7 @@
             this.hydrateAutoscaling(data);
             this.hydrateBrand(data);
             this.hydrateAlerts(data);
+            this.hydrateEvalOps(data);
             await this.loadChatLlms();
             await this.loadFirings();
             await this.loadGrafanaObs();

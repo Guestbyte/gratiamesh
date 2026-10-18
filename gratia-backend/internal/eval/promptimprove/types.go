@@ -39,8 +39,9 @@ type CycleRecord struct {
 	Hypothesis       string   `json:"hypothesis,omitempty"`
 	ProposedPrompt   string   `json:"proposed_prompt"`
 	EvalRunID        string   `json:"eval_run_id,omitempty"`
-	PassRate         float64  `json:"pass_rate"`
-	Accepted         bool     `json:"accepted"`
+	PassRate         float64        `json:"pass_rate"`
+	JudgeSummary     map[string]any `json:"judge_summary,omitempty"`
+	Accepted         bool           `json:"accepted"`
 	Regression       bool     `json:"regression"`
 	Reason           string   `json:"reason,omitempty"`
 	Risks            []string `json:"risks,omitempty"`
