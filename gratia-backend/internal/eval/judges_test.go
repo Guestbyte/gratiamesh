@@ -54,6 +54,12 @@ func TestAggregateCasePass_AdherencePrimary(t *testing.T) {
 	}
 }
 
+func TestIsLLMJudgeKind_Relevance(t *testing.T) {
+	if !eval.IsLLMJudgeKind(eval.JudgeLLMRelevance) {
+		t.Fatal("llm_relevance should be LLM judge")
+	}
+}
+
 func TestCompareSummaries_Regression(t *testing.T) {
 	base, _ := json.Marshal(map[string]any{"pass_rate": 0.90})
 	cur, _ := json.Marshal(map[string]any{"pass_rate": 0.80})

@@ -32,6 +32,17 @@ func JudgeCatalog() []JudgeCatalogEntry {
 			NeedsLLM:    false,
 		},
 		{
+			Kind:        JudgeLLMRelevance,
+			Label:       "LLM relevance",
+			Description: "LLM scores 1–5 how relevant the RESPONSE is to the QUERY (no expected_answer required).",
+			NeedsLLM:    true,
+			ConfigKeys:  []string{"system_prompt"},
+			Example: map[string]any{
+				"kind": JudgeLLMRelevance,
+				"name": "relevance",
+			},
+		},
+		{
 			Kind:        JudgeLLMAdherence,
 			Label:       "LLM adherence",
 			Description: "LLM scores 1–5 how well the response fulfills expected_behavior. Optional config.system_prompt overrides the default rubric.",
