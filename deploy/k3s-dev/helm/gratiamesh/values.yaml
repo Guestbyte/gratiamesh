@@ -350,6 +350,30 @@ tika:
     limits:   { cpu: 500m, memory: 1Gi }
 
 # ----------------------------------------------------------------------------
+# ai-memory (shared agent memory sidecar) — opt-in, see docs/PLAN_AI_MEMORY.md §6.2
+# Provision uses HTTP /admin from worker (GRATIA_MEMORY_PROVISION_MODE=http_admin).
+# ----------------------------------------------------------------------------
+
+aiMemory:
+  enabled: false
+  image:
+    repository: akitaonrails/ai-memory
+    digest: sha256:058d9f149d9a8213d993b63cd6baf4805428fcdefa61303b364d7a093abb76fb
+    pullPolicy: IfNotPresent
+  service:
+    port: 49374
+  persistence:
+    size: 2Gi
+  embeddingProvider: none
+  logLevel: ai_memory=info,ai_memory_mcp=info
+  # Required when enabled (or use existingSecret in a future chart revision).
+  rootToken: ""
+  tokenPepper: ""
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+
+# ----------------------------------------------------------------------------
 # Redis (opcional, para V2)
 # ----------------------------------------------------------------------------
 
