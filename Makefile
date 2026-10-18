@@ -216,8 +216,13 @@ dev-reset:
 # BARE / COMPOSE LOCAL (api+worker host or containers; deps in Docker)
 # =============================================================================
 
-bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export bare-host-up bare-host-restart bare-host-down bare-try-up bare-try-down memory-secrets memory-up memory-down memory-status memory-backup memory-smoke:
+bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export bare-host-up bare-host-restart bare-host-down bare-try-up bare-try-down memory-secrets memory-up memory-down memory-status memory-backup memory-smoke memory-product-happy-path memory-happy-path:
 	$(MAKE_CMD) -C $(BARE_DEV) $@
+
+memory-happy-path-vps:
+	@chmod +x $(ROOT)/deploy/bare/scripts/memory-product-happy-path.sh
+	@curl -fsSk --retry 10 --retry-delay 2 "$(GRATIA_PUBLIC_URL)/health" >/dev/null
+	@GRATIA_URL="$(GRATIA_PUBLIC_URL)" $(ROOT)/deploy/bare/scripts/memory-product-happy-path.sh
 
 try-gratia:
 	@chmod +x $(ROOT)/scripts/try-gratia.sh
