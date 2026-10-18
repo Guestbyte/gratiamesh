@@ -253,3 +253,9 @@ Foundry expone **memory search** única al agente. GM puede mostrar al admin:
 1. P1 + P2 + P3 (mínimo usable admin).  
 2. P4 (confianza en PoC).  
 3. P5–P8 con D3–D5 backend.
+
+---
+
+## 9. Plan de ejecución detallado
+
+Pasos, gates, migraciones (`00100+`), API, jobs, UI y verificación: **[`PLAN_SHARED_AGENT_MEMORY_EXECUTION.md`](PLAN_SHARED_AGENT_MEMORY_EXECUTION.md)**.
