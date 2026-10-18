@@ -48,7 +48,19 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 		workspace = "default"
 	}
 
-	if err := ensureMemoryProject(ctx, cfg.DockerContainer, workspace, project); err != nil {
+	prov, err := NewProvisioner(cfg)
+	if err != nil {
+		_, _ = q.UpdateAgentMemoryProvision(ctx, db.UpdateAgentMemoryProvisionParams{
+			ID:            memoryID,
+			Status:        "failed",
+			BackendProject: pgtype.Text{String: project, Valid: true},
+			LastError:     pgtype.Text{String: err.Error(), Valid: true},
+		})
+		metrics.IncMemorySync("failed")
+		return err
+	}
+
+	if err := prov.EnsureMemoryProject(ctx, workspace, project); err != nil {
 		_, _ = q.UpdateAgentMemoryProvision(ctx, db.UpdateAgentMemoryProvisionParams{
 			ID:            memoryID,
 			Status:        "failed",
@@ -66,7 +78,7 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 	var syncErr error
 	for _, m := range members {
 		principal := agentPrincipal(m.AgentID.String())
-		key, err := ensureAgentCredential(ctx, cfg.DockerContainer, principal)
+		key, err := prov.EnsureAgentCredential(ctx, principal)
 		if err != nil {
 			syncErr = err
 			continue
@@ -75,7 +87,7 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 		if m.Access == "write" {
 			level = "write"
 		}
-		if err := grantProject(ctx, cfg.DockerContainer, principal, workspace, project, level); err != nil {
+		if err := prov.GrantProject(ctx, principal, workspace, project, level); err != nil {
 			syncErr = err
 		}
 		enc, err := webhooks.EncryptSecret(key)
@@ -134,6 +146,9 @@ func PatchMemoryConfig(ctx context.Context, q *db.Queries, patch RuntimeConfig, 
 	cur.Enabled = patch.Enabled
 	if patch.DockerContainer != "" {
 		cur.DockerContainer = patch.DockerContainer
+	}
+	if strings.TrimSpace(patch.ProvisionMode) != "" {
+		cur.ProvisionMode = strings.TrimSpace(patch.ProvisionMode)
 	}
 	if strings.TrimSpace(rootTokenPlain) != "" {
 		enc, err := webhooks.EncryptSecret(rootTokenPlain)
