@@ -86,6 +86,14 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 	_ = json.Unmarshal(suite.Thresholds, &thresholds)
 	thresholds = eval.NormalizeThresholds(thresholds)
 
+	var opCfg eval.OperationalConfig
+	var prices eval.PriceTable
+	if settings, serr := q.GetAppSettings(ctx); serr == nil {
+		opCfg = eval.ParseOperationalConfig(settings.EvalOperationalConfig)
+		prices = eval.ParsePriceTable(settings.ModelPrices)
+	}
+	budgets = eval.ApplyGlobalBudgets(budgets, opCfg)
+
 	rows, err := q.ListEvalDatasetRowsAll(ctx, run.DatasetVersionID)
 	if err != nil {
 		return finishFailed(ctx, q, runID, fmt.Errorf("list rows: %w", err))
@@ -150,8 +158,10 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 		scoredCount  int64
 		skippedCount int64
 		cancelReason string
-		judgeAcc     = eval.NewJudgeAccumulator()
-		latencyAcc   eval.LatencyAccumulator
+		judgeAcc       = eval.NewJudgeAccumulator()
+		latencyAcc     eval.LatencyAccumulator
+		pricedCases    int64
+		unpricedCases  int64
 	)
 
 	g, gctx := errgroup.WithContext(ctx)
@@ -202,9 +212,9 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 
 			var res caseOutcome
 			if suite.TargetKind == eval.TargetKindLLM {
-				res = runOneCaseLLM(cctx, q, run, llmModel, llmRow, llmOverride, judges, judgeModel, thresholds, row)
+				res = runOneCaseLLM(cctx, q, run, llmModel, llmRow, llmOverride, judges, judgeModel, thresholds, row, prices)
 			} else {
-				res = runOneCaseAgent(cctx, q, run, *agentTarget, judges, judgeModel, thresholds, row)
+				res = runOneCaseAgent(cctx, q, run, *agentTarget, judges, judgeModel, thresholds, row, prices)
 			}
 
 			mu.Lock()
@@ -220,12 +230,20 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 				}
 				judgeAcc.AddCaseScores(res.JudgeScores)
 				latencyAcc.Add(res.LatencyMs)
+				if res.CostFromPrices {
+					pricedCases++
+				} else if res.Tokens > 0 {
+					unpricedCases++
+				}
 			}
 			if budgets.MaxTokens != nil && totalTokens >= *budgets.MaxTokens {
 				cancelReason = "max_tokens exceeded"
 			}
 			if budgets.MaxCostUSD > 0 && totalCost >= budgets.MaxCostUSD {
 				cancelReason = "max_cost_usd exceeded"
+			}
+			if eval.EnforceGlobalRunCost(opCfg, totalCost) {
+				cancelReason = "global_max_cost_usd exceeded"
 			}
 			return nil
 		})
@@ -270,6 +288,14 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 	}
 	for k, v := range latencyAcc.SummaryFields() {
 		summary[k] = v
+	}
+	switch {
+	case pricedCases > 0 && unpricedCases == 0:
+		summary["cost_source"] = "model_prices"
+	case pricedCases > 0:
+		summary["cost_source"] = "mixed"
+	default:
+		summary["cost_source"] = "fallback_per_token"
 	}
 	summaryJSON, _ := json.Marshal(summary)
 

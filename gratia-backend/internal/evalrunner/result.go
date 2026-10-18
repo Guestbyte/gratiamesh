@@ -56,8 +56,9 @@ func runOneCase(
 	judgeModel *llmgateway.BifrostChatModel,
 	thresholds eval.ThresholdsSpec,
 	row db.GratiaEvalDatasetRow,
+	prices eval.PriceTable,
 ) caseOutcome {
-	return runOneCaseAgent(ctx, q, run, agent, judges, judgeModel, thresholds, row)
+	return runOneCaseAgent(ctx, q, run, agent, judges, judgeModel, thresholds, row, prices)
 }
 
 func persistResult(
