@@ -216,7 +216,7 @@ dev-reset:
 # BARE / COMPOSE LOCAL (api+worker host or containers; deps in Docker)
 # =============================================================================
 
-bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export bare-host-up bare-host-restart bare-host-down bare-try-up bare-try-down memory-secrets memory-up memory-down memory-status memory-backup:
+bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export bare-host-up bare-host-restart bare-host-down bare-try-up bare-try-down memory-secrets memory-up memory-down memory-status memory-backup memory-smoke:
 	$(MAKE_CMD) -C $(BARE_DEV) $@
 
 try-gratia:

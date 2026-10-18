@@ -287,3 +287,7 @@ memory-backup:
 	@ts=$$(date -u +%Y%m%dT%H%M%SZ); \
 	 docker exec gratiamesh-ai-memory ai-memory backup --to /data/backups/$${ts}.tar.gz; \
 	 echo "[memory] backup inside volume: /data/backups/$${ts}.tar.gz"
+
+memory-smoke: memory-secrets
+	@chmod +x $(BARE)/scripts/memory-smoke.sh
+	@GRATIA_AI_MEMORY_DOCKER_CONTAINER=gratiamesh-ai-memory $(BARE)/scripts/memory-smoke.sh

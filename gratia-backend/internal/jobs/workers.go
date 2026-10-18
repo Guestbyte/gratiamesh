@@ -46,6 +46,7 @@ const (
 	KindEvalRun                   = "EvalRunJob"
 	KindPromptImprove             = "PromptImproveJob"
 	KindQualityCheck              = "QualityCheckJob"
+	KindAgentMemorySync           = "AgentMemorySyncJob"
 )
 
 // ErrPermanent marks an error as non-retryable. Wrap with %w so callers can
