@@ -483,6 +483,18 @@
           if (Array.isArray(raw)) return raw;
           try { return JSON.parse(raw) || []; } catch { return []; }
         },
+        formatImproveJudgeHint(cycle) {
+          const jm = cycle?.judge_summary;
+          if (!jm || typeof jm !== 'object') return '';
+          const keys = Object.keys(jm).filter((k) => k.includes('adherence') || k.includes('relevance')).slice(0, 2);
+          if (!keys.length) return '';
+          const parts = keys.map((k) => {
+            const e = jm[k] || {};
+            const pr = e.pass_rate != null ? (Number(e.pass_rate) * 100).toFixed(0) + '%' : '—';
+            return k + ' ' + pr;
+          });
+          return ' · ' + parts.join(', ');
+        },
         improveStatusClass(status) {
           switch (status) {
             case 'completed': return 'g2-badge--success';

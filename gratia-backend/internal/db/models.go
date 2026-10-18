@@ -239,6 +239,8 @@ type GratiaAppSetting struct {
 	BifrostBreakerConfig []byte `db:"bifrost_breaker_config" json:"bifrostBreakerConfig"`
 	ModelPrices          []byte `db:"model_prices" json:"modelPrices"`
 	MemoryConfig         []byte `db:"memory_config" json:"memoryConfig"`
+	// Global eval caps: max_cost_usd_per_run, max_concurrency (optional hard ceilings).
+	EvalOperationalConfig []byte `db:"eval_operational_config" json:"evalOperationalConfig"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).

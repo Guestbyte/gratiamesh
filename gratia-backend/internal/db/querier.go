@@ -265,6 +265,7 @@ type Querier interface {
 	GetEvalDatasetRowByID(ctx context.Context, id uuid.UUID) (GratiaEvalDatasetRow, error)
 	GetEvalDatasetVersion(ctx context.Context, arg GetEvalDatasetVersionParams) (GratiaEvalDatasetVersion, error)
 	GetEvalDatasetVersionByID(ctx context.Context, id uuid.UUID) (GratiaEvalDatasetVersion, error)
+	GetEvalOperationalConfig(ctx context.Context) ([]byte, error)
 	GetEvalPromptImproveJobByID(ctx context.Context, id uuid.UUID) (GratiaEvalPromptImproveJob, error)
 	GetEvalRunByID(ctx context.Context, id uuid.UUID) (GratiaEvalRun, error)
 	GetEvalSuiteByID(ctx context.Context, id uuid.UUID) (GratiaEvalSuite, error)
@@ -514,6 +515,7 @@ type Querier interface {
 	SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiveVersionNumberParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
 	SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAvatarObjectParams) (GratiaAppSetting, error)
+	SetEvalOperationalConfig(ctx context.Context, evalOperationalConfig []byte) ([]byte, error)
 	// Agent versioning stamp (docs/PLAN_AGENT_VERSIONING.md §6).
 	SetEvalRunTargetAgentVersion(ctx context.Context, arg SetEvalRunTargetAgentVersionParams) (GratiaEvalRun, error)
 	SetLLMAvatarStorageKey(ctx context.Context, arg SetLLMAvatarStorageKeyParams) (GratiaLLM, error)

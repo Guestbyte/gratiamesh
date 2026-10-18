@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/eval"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -40,11 +41,7 @@ func BuildEvalRunDoc(run db.GratiaEvalRun, suiteName string, results []db.Gratia
 	}
 
 	lines = append(lines, "", "Summary")
-	lines = append(lines, prettyJSONLines(run.Summary)...)
-	if len(run.Comparison) > 0 {
-		lines = append(lines, "", "Comparison vs baseline")
-		lines = append(lines, prettyJSONLines(run.Comparison)...)
-	}
+	lines = append(lines, eval.FormatSummaryReportLines(run.Summary, run.Comparison)...)
 
 	if len(results) > 0 {
 		lines = append(lines, "", fmt.Sprintf("Sample results (%d)", len(results)))
