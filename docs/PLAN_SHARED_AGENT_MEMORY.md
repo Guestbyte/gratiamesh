@@ -150,3 +150,106 @@ Embeddings del sidecar: **`none` por defecto** en este VPS (4 Gi RAM). FTS sigue
 Puerto `49374` **solo 127.0.0.1** — no publicar `/mcp` ni `/admin`.
 
 Hasta D1, `curl :49374` sin Bearer → 401 (esperado). El stack api/worker **no** llama aún a ai-memory.
+
+---
+
+## 8. Contraste Microsoft Foundry (inspiración UX)
+
+Referencias: [What is Memory?](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/what-is-memory) · [Memory usage how-to](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/memory-usage) · [What is Foundry IQ?](https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/what-is-foundry-iq) · lab portal IQ (Knowledge → Add → Connect).
+
+### 8.1 Cómo organiza Foundry (tres vías)
+
+| Vía Foundry | Para qué | Ingest / escritura | Compartir entre agentes |
+|-------------|----------|-------------------|-------------------------|
+| **Memory store** + *memory search tool* | Preferencias, resúmenes, procedural; largo plazo | **Automática** (extract → consolidate → debounced `update_memories`) | Store **1:1 agente** por defecto; multi-agente vía scope estático compartido (avanzado) |
+| **Foundry IQ** (knowledge base) | Contenido empresarial, citas, ACL | **Admin**: Blob, SharePoint, indexadores | **1 KB → N agentes** (patrón explícito) |
+| **File search** | Docs ad hoc en la interacción | Usuario/sesión | No |
+
+Foundry documenta un **árbol de decisión** claro: memoria = aprendido del usuario/sesiones; IQ = contenido curado org; file search = docs puntuales.
+
+### 8.2 Tu modelo GM vs Foundry
+
+| Dimensión | Foundry Memory (preview) | Tu expectativa GM | Foundry IQ (referencia UX) |
+|-----------|------------------------|-------------------|----------------------------|
+| Recurso admin | Memory **store** (casi siempre por agente) | **Memoria nombrada** (recurso propio) | **Knowledge base** nombrada |
+| N agentes ↔ 1 memoria | No es el default; scope `{{$userId}}` = **por usuario final** | **N:N agentes ↔ memorias de equipo** | **Varios agentes ↔ 1 KB** ✅ |
+| Quién escribe | Servicio (LLM extract/consolidate) | **Solo agentes** (tools) | Indexadores + fuentes externas |
+| RAG vector | IQ / file search separado | **Knowledge** en paralelo ✅ | Mismo rol que IQ |
+| Tooling | **Una** tool: memory search (read+write implícito) | Varias tools curadas (`query`, `write_page`, …) | Tool de retrieval IQ conectada en Knowledge |
+| Validación | Playground: conv1 → conv2 “¿recuerdas?” | Igual deseable en Console | Playground + citas IQ |
+
+**Conclusión:** el producto GM es **Foundry IQ en forma de recurso compartido** + **semántica de Memory (largo plazo)** + **control explícito por tools** (sin auto-extract del servicio). Foundry **no** ofrece hoy el mismo combo; la UX debe mezclar claridad de IQ (attach N:N) con guardrails de Memory (scope, TTL, forget).
+
+### 8.3 Propuestas UX Console (inspiradas, adaptadas)
+
+**P1 — Tres “pilares” visibles (como el tip de Microsoft Learn)**
+
+En editor de agente y wizard de adopción, tres filas **no mezclables**:
+
+1. **Documentos (RAG)** — colecciones knowledge actuales; upload/reindex.
+2. **Memorias compartidas** — solo agentes enriquecen; sin upload.
+3. **Sesión** — `chat_memory_limit` / context policy (corto plazo).
+
+Icono + una línea de ayuda cada uno (copiar tono Foundry: “use X para Y”).
+
+**P2 — Recurso “Memoria” al estilo Foundry IQ, no al estilo “store por agente”**
+
+- **Discover → Memorias** (lista densa): nombre, slug, agentes vinculados, páginas/items, última escritura, estado sidecar, TTL.
+- **Crear memoria**: nombre, descripción, TTL default, presupuesto escritura/run (no elegir chat/embedding model — eso es interno Bifrost/ sidecar en GM).
+- Detalle: pestaña **Agentes** (read/write), **Contenido** (visor RO wiki), **Probar** (playground embebido).
+
+**P3 — Vincular en agente como “Knowledge → Add”**
+
+En `/v2/build/agents/edit`, sección **Memorias compartidas** separada de Knowledge:
+
+- Botón **Vincular memoria** → modal lista memorias existentes + nivel read/write.
+- Chips con badge R/W; enlace “Crear memoria” abre Discover en nueva pestaña.
+- No mezclar graph/RAG en el mismo multi-select.
+
+**P4 — Playground de validación (patrón Foundry “first success”)**
+
+En detalle de memoria, bloque **Probar en 2 pasos**:
+
+1. Elegir agente vinculado (write).
+2. Run A: “Guarda que ACME factura trimestral” → Run B (sesión nueva): “¿Cómo factura ACME?”
+
+Muestra tool calls + snippet RO (sin confiar en el LLM). Reutilizar playground existente con plantilla.
+
+**P5 — Una “capa tool” simple para el admin**
+
+Foundry expone **memory search** única al agente. GM puede mostrar al admin:
+
+- **Paquete tools** fijo “Shared memory (Soporte)” auto-seleccionado al vincular — el admin no elige 23 tools MCP.
+- Opcional avanzado: toggles query / write / recent (default: query+write+recent).
+
+**P6 — Scope GM (equivalente Foundry `scope`)**
+
+| Scope Foundry | Equivalente GM |
+|---------------|----------------|
+| `{{$userId}}` | **Fase posterior:** memoria particionada por `user_id` Gratia (end-user chat) |
+| Static UUID | **Memoria de equipo** (default): un `memory_id` = un proyecto ai-memory |
+| Store por agente | **Opcional:** “Memoria privada de este agente” = auto-crear memoria + bind solo a él (atajo Foundry-like) |
+
+**P7 — Gobierno visible (best practices Foundry)**
+
+- Settings → Memory: backend health, kill-switch, retención global.
+- Detalle memoria: **Export / purgar** (DSAR), audit `tool_invocations` con filtro `backend=memory`.
+- Copy en UI: contenido de memoria **no confiable** (envelope) — paralelo a advertencias de prompt injection en docs Foundry.
+
+**P8 — Operate**
+
+- KPI: escrituras/run, queries, agentes activos por memoria.
+- Alerta si sidecar down (como health de IQ/indexer).
+
+### 8.4 Qué **no** copiar de Foundry
+
+- Auto-extract/consolidate invisible (contradice “solo agentes enriquecen”).
+- Store obligatorio 1:1 por agente como modelo mental principal.
+- Mezclar IQ ingest en el flujo de “memoria de equipo”.
+- Dependencia de identidad Entra en scope (GM: JWT/`user_id` propio + header opcional más adelante).
+
+### 8.5 Orden de implementación UX
+
+1. P1 + P2 + P3 (mínimo usable admin).  
+2. P4 (confianza en PoC).  
+3. P5–P8 con D3–D5 backend.
