@@ -88,6 +88,7 @@ help: check-go
 	@echo "  make bare-restore      Restore .bare-migrate SQL into bare postgres"
 	@echo "  make bare-migrate-export  Snapshot k3s PG + config-bundle → .bare-migrate/"
 	@echo "  make try-gratia        P0: Docker try stack (HTTP :8080, no k3s/mkcert)"
+	@echo "  make memory-up         Opt-in: ai-memory sidecar (compose profile memory)"
 	@echo "  make try-gratia-down   Stop try stack"
 	@echo "  make test-e2e-bare     Playwright against http://127.0.0.1:8080 (no k3s pf)"
 	@echo "  make vps-sync          Rsync repo → OVH test VPS (.secrets/vps-ovh-test.env)"
@@ -215,7 +216,7 @@ dev-reset:
 # BARE / COMPOSE LOCAL (api+worker host or containers; deps in Docker)
 # =============================================================================
 
-bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export bare-host-up bare-host-restart bare-host-down bare-try-up bare-try-down:
+bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export bare-host-up bare-host-restart bare-host-down bare-try-up bare-try-down memory-secrets memory-up memory-down memory-status memory-backup:
 	$(MAKE_CMD) -C $(BARE_DEV) $@
 
 try-gratia:

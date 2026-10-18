@@ -110,6 +110,18 @@ make bare-host-down
 make test-e2e-vps GRATIA_PUBLIC_URL=https://vps-78b52581.vps.ovh.net
 ```
 
+## Sidecar ai-memory (deps, aún sin tools de agente)
+
+Perfil compose `memory` (loopback `:49374`). Tras `make vps-sync`:
+
+```bash
+# En el VPS:
+cd ~/gratiamesh && make memory-up
+make memory-status
+```
+
+Embeddings `none` (RAM). Producto previsto: [`PLAN_SHARED_AGENT_MEMORY.md`](PLAN_SHARED_AGENT_MEMORY.md). Hasta MEM-1/D1, las peticiones sin Bearer reciben 401.
+
 Pendiente opcional:
 
 1. Valorar **upgrade OVH a 8 Gi RAM** si queréis stack completo + indexación + margen.

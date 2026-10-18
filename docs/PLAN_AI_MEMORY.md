@@ -1,7 +1,8 @@
 # PLAN_AI_MEMORY — Memoria persistente de agentes con `ai-memory` (akitaonrails)
 
 > **Estado:** propuesta v2 (2026-10-07) — **validada con spike técnico real** contra `ai-memory 2.6.0`; MEM-0 de seguridad completado por separado (`c049315e`).
-> **F1 sigue pendiente de aprobación PO.** MEM-1…7 continúan como propuestas; nada se ha añadido a `TODO.md` ni se ha implementado de F1 en adelante.
+> **F1 sigue pendiente de aprobación PO.** MEM-1…7 continúan como propuestas; nada se ha añadido a `TODO.md` ni se ha implementado de F1 en adelante.  
+> **Pivot de producto (2026-10-18):** el admin crea **memorias nombradas** y las vincula N:N a agentes (no “un proyecto por agente”). Ver [`PLAN_SHARED_AGENT_MEMORY.md`](PLAN_SHARED_AGENT_MEMORY.md). El sidecar compose (`make memory-up`) es D0; el mapeo §5 de este doc se sustituye en implementación por ese modelo.
 > **Sustituye** a la v1 (2026-10-05, commit `b1fc3a0c`), que contenía errores de hecho (ver §1).
 > **Relacionado:** [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) · [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) ·
 > [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) · [`PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md) · [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md)

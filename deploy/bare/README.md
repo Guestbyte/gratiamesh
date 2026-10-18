@@ -6,6 +6,7 @@
 | **compose prod-like** | `make bare-compose-prod` | Same deps + **static** api/worker images (smoke / release-like) |
 | **bare-dev (fallback)** | `make bare-dev` | Deps in Docker; **api + worker** as host binaries (no Air) |
 | **try (P0 OSS)** | `make try-gratia` | Deps + **built** api/worker images; HTTP `:8080` (no mkcert/Tika) |
+| **memory sidecar** | `make memory-up` | Opt-in `ai-memory` on `127.0.0.1:49374` (no agent tools yet) |
 
 Tear down k3s first if it holds ports 443/5432: `make dev-down`.
 
