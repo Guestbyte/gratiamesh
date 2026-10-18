@@ -46,6 +46,16 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 		workspace = "default"
 	}
 
+	if err := ensureMemoryProject(ctx, cfg.DockerContainer, workspace, project); err != nil {
+		_, _ = q.UpdateAgentMemoryProvision(ctx, db.UpdateAgentMemoryProvisionParams{
+			ID:            memoryID,
+			Status:        "failed",
+			BackendProject: pgtype.Text{String: project, Valid: true},
+			LastError:     pgtype.Text{String: err.Error(), Valid: true},
+		})
+		return err
+	}
+
 	members, err := q.ListAgentMemoryMembers(ctx, memoryID)
 	if err != nil {
 		return err

@@ -24,5 +24,5 @@ func (s *Server) registerAgentMemoryRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/memory-bindings", deps.withPerm("agents.read")(http.HandlerFunc(handlers.ListAgentMemoryBindings)), nil)
 	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}/memory-bindings", deps.withPerm("agents.update")(http.HandlerFunc(handlers.PutAgentMemoryBindings)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/admin/memory/health", deps.withPerm("settings.read")(http.HandlerFunc(handlers.GetMemoryHealth)), nil)
-	s.registerRoute(http.MethodPut, "/api/v1/admin/memory/settings", deps.withPerm("settings.update")(http.HandlerFunc(handlers.PatchMemorySettings)), nil)
+	s.registerRoute(http.MethodPut, "/api/v1/admin/memory/settings", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PatchMemorySettings)), nil)
 }
