@@ -239,6 +239,7 @@ deploy/k3s-dev/
 - **El pod api se queda en `CrashLoopBackOff`**: probablemente las migraciones no se han ejecutado. `make logs-api` para ver el error.
 - **`make dev-down` deja dangling volumes**: ejecuta `make dev-clean` para limpiar volúmenes huérfanos.
 - **k3s consume demasiada RAM**: puedes desactivar servicios opcionales (bifrost, minio, tika) en `values-dev.yaml`. Para Tika en prod/demo internal-only, ver checklist en `docs/DEPLOY.md` (§ Tika opcional) — primero `extraction_mode=internal`, luego `--set tika.enabled=false`.
+- **Shared agent memory (ai-memory)**: opt-in con `aiMemory.enabled=true` y tokens `aiMemory.rootToken` / `aiMemory.tokenPepper` (mismos que `make memory-secrets` en bare). El worker provisiona vía HTTP (`GRATIA_MEMORY_PROVISION_MODE=http_admin`). Ver `docs/MEMORY_ADMIN.md`.
 
 ## Próximos pasos
 
