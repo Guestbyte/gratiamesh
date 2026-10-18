@@ -16,10 +16,12 @@ import (
 )
 
 type caseOutcome struct {
-	Tokens     int
-	CostUSD    float64
-	Passed     bool
-	InfraError bool
+	Tokens      int
+	CostUSD     float64
+	LatencyMs   int
+	Passed      bool
+	InfraError  bool
+	JudgeScores []eval.JudgeScore
 }
 
 func runOneCaseAgent(

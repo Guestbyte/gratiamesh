@@ -260,8 +260,8 @@ Reutilizar: `internal/agentrun/`, `internal/llmgateway/`, `usage_log` con `sourc
 |-------|------|--------|
 | `exact_match` | Determinista | Respuesta esperada literal |
 | `contains` | Determinista | Substring / keywords |
-| `similarity` | Embedding cosine | Sin LLM extra; barato |
-| `llm_relevance` | LLM-as-judge | Query + response → score 1–5 |
+| `similarity` | Lexical Dice (≥0.5) | Sin LLM extra; barato (no embedding) |
+| `llm_relevance` | LLM-as-judge | ✅ Query + response → score 1–5 |
 | `llm_adherence` | LLM-as-judge | Query + response + `expected_behavior` |
 
 Config judge LLM: `judge_llm_id` en suite (default: modelo económico vía Bifrost).
@@ -335,7 +335,7 @@ Peticiones de ops/admin. Matriz repo (sin estimaciones temporales). **Actualizad
 
 | ID | Ítem | Estado | Notas | Complejidad | ~LOC | Riesgo | Superficie |
 |----|------|--------|-------|-------------|------|--------|------------|
-| **S1** | Alertas email (resultado malo / regresión) | ⬜ | Configurable por suite o settings: destinatarios, disparo si `pass_rate < pass_rate_min` o `comparison.regression`; canal SMTP/instance mail (deps infra) | L | ~400 | medio | suite JSON + jobs notify + settings |
+| **S1** | Alertas email (resultado malo / regresión) | ✅ | `suite.notify` + `alerts.MaybeEvalRunAlert` → SMTP cuando host/from configurados; UI roles/emails en suite | L | ~400 | medio | suite JSON + alerts + settings SMTP |
 | **S2** | Schedule: **cada N días** (sin horas) | ✅ | Presets `1d\|2d\|3d\|7d\|14d\|30d`; legacy `24h`→`1d`; rechaza `15m\|1h\|6h` | M | ~120 | bajo | `eval/schedule`, UI suites, ticker |
 
 #### Run UX (live + cancel)
@@ -425,7 +425,7 @@ Mensaje UI sugerido: *"Recomendado: ≤500 casos por versión. Máximo: 5 000. P
 | `similarity` | Embedding cosine | Proxy barato de similitud semántica |
 | `llm_adherence` | LLM-as-judge | Query + response + `expected_behavior` → score 1–5 + reason |
 
-**Diferidos a Fase 3:** `llm_relevance`, `tool_call_accuracy`, custom prompt judge, catálogo admin.
+**Añadidos post-MVP:** `llm_relevance`, agregados `summary.judges` + `comparison.judge_deltas`, gates CLI `--min-pass-rate` / `--fail-on-regression`. **Pendiente:** `tool_call_accuracy`, similarity embedding opcional.
 
 ### 9.3 Gating (decisión B)
 
