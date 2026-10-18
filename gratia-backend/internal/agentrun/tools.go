@@ -11,6 +11,7 @@ import (
 	"gratia/internal/observability"
 	"gratia/internal/repository/graphrepo"
 	"gratia/internal/retrieval"
+	"gratia/internal/agentmemory"
 	"gratia/internal/tools"
 	"gratia/internal/tools/platform"
 
@@ -114,6 +115,12 @@ func BuildToolset(
 			DataProductIDs: primary.DataProductIds,
 			GlossaryIDs:    primary.GlossaryIds,
 		})...)
+	}
+
+	if queries != nil {
+		if memTools, err := agentmemory.ToolsForAgent(ctx, queries, primary.ID); err == nil && len(memTools) > 0 {
+			toolList = append(toolList, memTools...)
+		}
 	}
 
 	var catalog []catalogItem

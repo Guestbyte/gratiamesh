@@ -41,6 +41,11 @@ document.addEventListener('alpine:init', () => {
     versions: [],
     versionsLoading: false,
     publishing: false,
+    costEstimate: null,
+    costEstimateLoading: false,
+    costEstimateError: '',
+    costEstimateSequence: 0,
+    costEstimateTimer: null,
 
     /* ── Avatar state (same contract as the old modal field) ────────── */
     avatarUrl: '',
@@ -70,6 +75,7 @@ document.addEventListener('alpine:init', () => {
       this.savedFormSnapshot = this.snapshot();
       this.dirty = false;
       this.loading = false;
+      this.queueCostEstimate();
       window.addEventListener('beforeunload', (e) => {
         if (!this.dirty) return;
         e.preventDefault();
@@ -608,6 +614,52 @@ document.addEventListener('alpine:init', () => {
     },
     checkDirty() {
       this.dirty = this.snapshot() !== this.savedFormSnapshot;
+      this.queueCostEstimate();
+    },
+    queueCostEstimate() {
+      if (this.costEstimateTimer) window.clearTimeout(this.costEstimateTimer);
+      this.costEstimateTimer = window.setTimeout(() => this.refreshCostEstimate(), 250);
+    },
+    async refreshCostEstimate() {
+      const sequence = ++this.costEstimateSequence;
+      this.costEstimateError = '';
+      if (!this.form.llmId) {
+        this.costEstimate = null;
+        this.costEstimateLoading = false;
+        return;
+      }
+      const runBudget = {};
+      const maxTokens = Number(this.form.maxTokensPerRun);
+      if (this.form.hasRunBudget && Number.isFinite(maxTokens) && maxTokens > 0) runBudget.max_tokens_per_run = Math.round(maxTokens);
+      const tokenQuota = {};
+      const quotaLimit = Number(this.form.tqLimit);
+      if (this.form.hasTokenQuota && Number.isFinite(quotaLimit) && quotaLimit > 0) tokenQuota.limit_tokens = Math.round(quotaLimit);
+      this.costEstimateLoading = true;
+      this.costEstimate = null;
+      try {
+        const res = await fetch('/api/v1/agents/estimate-cost', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            llm_id: this.form.llmId,
+            system_prompt: this.form.systemPrompt || '',
+            description: this.form.description || '',
+            run_budget: runBudget,
+            token_quota: tokenQuota,
+          }),
+        });
+        if (!res.ok) throw new Error('Estimate unavailable (HTTP ' + res.status + ').');
+        const result = await res.json();
+        if (sequence === this.costEstimateSequence) this.costEstimate = result;
+      } catch (err) {
+        if (sequence === this.costEstimateSequence) {
+          this.costEstimateError = (err && err.message) || 'Estimate unavailable.';
+          this.costEstimate = { pricing_available: false, pricing_message: this.costEstimateError };
+        }
+      } finally {
+        if (sequence === this.costEstimateSequence) this.costEstimateLoading = false;
+      }
     },
     discardChanges() {
       if (!this.savedFormSnapshot) return;

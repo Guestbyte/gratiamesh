@@ -193,6 +193,8 @@ func newHeaderRecordingMCPServer(t *testing.T) (*httptest.Server, func() []strin
 		switch req.Method {
 		case "initialize":
 			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"initialize","result":{}}`))
+		case "notifications/initialized":
+			w.WriteHeader(http.StatusAccepted)
 		case "tools/call":
 			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"admin-test","result":{"content":[{"type":"text","text":"ok"}],"isError":false}}`))
 		default:
@@ -229,8 +231,8 @@ func TestInvokeMCPToolAtURL_ExternalServerDoesNotReceivePlatformKey(t *testing.T
 		t.Fatalf("invoke: out=%q err=%v", out, err)
 	}
 	got := keys()
-	if len(got) != 2 {
-		t.Fatalf("expected initialize + tools/call, got %d requests", len(got))
+	if len(got) != 3 {
+		t.Fatalf("expected initialize + notifications + tools/call, got %d requests", len(got))
 	}
 	for i, k := range got {
 		if k != "" {
@@ -281,13 +283,13 @@ func TestInitializeMCP_CacheKeyIncludesAuthMode(t *testing.T) {
 	ctx := context.Background()
 
 	for _, send := range []bool{false, false, true, true} {
-		if err := initializeMCP(ctx, "srv", srv.URL, send); err != nil {
+		if err := initializeMCP(ctx, "srv", srv.URL, nil, send); err != nil {
 			t.Fatalf("initialize(send=%t): %v", send, err)
 		}
 	}
 	got := keys()
-	if len(got) != 2 || got[0] != "" || got[1] != "k" {
-		t.Fatalf("expected one handshake per auth mode (\"\", \"k\"), got %q", got)
+	if len(got) != 4 || got[0] != "" || got[1] != "" || got[2] != "k" || got[3] != "k" {
+		t.Fatalf("expected init+notify per auth mode (\"\", \"\", \"k\", \"k\"), got %q", got)
 	}
 }
 
@@ -315,7 +317,7 @@ func TestDoMCPRequest_DoesNotFollowRedirects(t *testing.T) {
 		t.Setenv(envAllowedPrivateMCPHosts, strings.TrimPrefix(redirector.URL, "http://"))
 		resetMCPClientState(t, newMCPHTTPClient())
 
-		err := initializeMCP(context.Background(), "redir", redirector.URL, true)
+		err := initializeMCP(context.Background(), "redir", redirector.URL, nil, true)
 		redirector.Close()
 		if err == nil || !strings.Contains(err.Error(), "redirects are not followed") {
 			t.Fatalf("status %d: expected redirect error, got %v", code, err)
@@ -354,7 +356,7 @@ func TestDoMCPRequestRejectsOversizedResponse(t *testing.T) {
 	defer server.Close()
 	resetMCPClientState(t, server.Client())
 	request := mcpJSONRPCRequest{JSONRPC: "2.0", ID: "oversize", Method: "tools/call"}
-	err := doMCPRequest(context.Background(), server.URL, request, nil, false)
+	err := doMCPRequest(context.Background(), server.URL, request, nil, nil, false)
 	if err == nil || !strings.Contains(err.Error(), "response too large") {
 		t.Fatalf("expected response limit error, got %v", err)
 	}
@@ -487,8 +489,8 @@ func TestMCPTool_AuthTypeFromServerConfigReachesHTTPLayer(t *testing.T) {
 				t.Fatalf("run: out=%q err=%v", out, err)
 			}
 			got := keys()[before:]
-			if len(got) != 2 {
-				t.Fatalf("expected initialize + tools/call, got %d requests", len(got))
+			if len(got) != 3 {
+				t.Fatalf("expected initialize + notifications + tools/call, got %d requests", len(got))
 			}
 			for i, k := range got {
 				if k != tc.wantKey {

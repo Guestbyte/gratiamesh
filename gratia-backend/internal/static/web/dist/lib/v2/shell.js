@@ -34,6 +34,7 @@ document.addEventListener('alpine:init', () => {
       { section: 'Product', label: 'My Documents', href: '/v2/product/my-documents', perm: null },
       { section: 'Discover', label: 'Overview', href: '/v2/discover/overview', perm: null },
       { section: 'Discover', label: 'Knowledge', href: '/v2/discover/knowledge', perm: 'knowledge.read' },
+      { section: 'Discover', label: 'Memorias', href: '/v2/discover/memories', perm: 'knowledge.read' },
       { section: 'Discover', label: 'Datasources', href: '/v2/discover/datasources', perm: 'datasources.read' },
       { section: 'Discover', label: 'Data Retrievers', href: '/v2/discover/data-retrievers', perm: 'data_retrievers.read' },
       { section: 'Build', label: 'Overview', href: '/v2/build/overview', perm: null },

@@ -406,6 +406,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&PromptImproveWorker{Queries: r.Queries}).Work
 	case KindQualityCheck:
 		return (&qualityCheckWorker{q: r.Queries}).Work
+	case KindAgentMemorySync:
+		return (&AgentMemorySyncWorker{Queries: r.Queries}).Work
 	default:
 		return nil
 	}

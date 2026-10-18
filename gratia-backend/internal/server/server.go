@@ -153,6 +153,7 @@ func (s *Server) setupRoutes() {
 	s.registerUserRoutes(deps)
 	s.registerRBACRoutes(deps)
 	s.registerKnowledgeRoutes(deps)
+	s.registerAgentMemoryRoutes(deps)
 	s.registerDatasourceRoutes(deps)
 	s.registerDataAgentRoutes(deps)
 	s.registerToolRoutes(deps)

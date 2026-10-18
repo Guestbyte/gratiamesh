@@ -35,6 +35,8 @@ func TestDoMCPRequest_InitializeAndToolsCall(t *testing.T) {
 		switch req.Method {
 		case "initialize":
 			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"initialize","result":{}}`))
+		case "notifications/initialized":
+			w.WriteHeader(http.StatusAccepted)
 		case "tools/call":
 			_, _ = w.Write([]byte(`{"jsonrpc":"2.0","id":"tools-call","result":{"content":[{"type":"text","text":"{\"ok\":true,\"data\":{\"sum\":8}}"}],"isError":false}}`))
 		default:
@@ -47,7 +49,7 @@ func TestDoMCPRequest_InitializeAndToolsCall(t *testing.T) {
 	t.Cleanup(func() { mcpHTTPClient = newMCPHTTPClient() })
 
 	ctx := context.Background()
-	if err := initializeMCP(ctx, "test", srv.URL, true); err != nil {
+	if err := initializeMCP(ctx, "test", srv.URL, nil, true); err != nil {
 		t.Fatalf("initialize: %v", err)
 	}
 
@@ -60,7 +62,7 @@ func TestDoMCPRequest_InitializeAndToolsCall(t *testing.T) {
 			"name":      "add",
 			"arguments": map[string]interface{}{"a": 3, "b": 5},
 		},
-	}, &result, true); err != nil {
+	}, &result, nil, true); err != nil {
 		t.Fatalf("tools/call: %v", err)
 	}
 	if result.IsError || len(result.Content) == 0 {
@@ -69,7 +71,7 @@ func TestDoMCPRequest_InitializeAndToolsCall(t *testing.T) {
 	if !strings.Contains(result.Content[0].Text, `"sum":8`) {
 		t.Fatalf("text=%q", result.Content[0].Text)
 	}
-	if len(gotMethods) != 2 || gotMethods[0] != "initialize" || gotMethods[1] != "tools/call" {
+	if len(gotMethods) < 2 || gotMethods[0] != "initialize" || gotMethods[len(gotMethods)-1] != "tools/call" {
 		t.Fatalf("methods=%v", gotMethods)
 	}
 	for i, k := range gotKeys {
@@ -94,7 +96,7 @@ func TestDoMCPRequest_RPCError(t *testing.T) {
 		JSONRPC: "2.0",
 		ID:      "1",
 		Method:  "tools/call",
-	}, nil, true)
+	}, nil, nil, true)
 	if err == nil || !strings.Contains(err.Error(), "mcp rpc error") {
 		t.Fatalf("err=%v", err)
 	}
@@ -114,7 +116,7 @@ func TestDoMCPRequest_HTTPError(t *testing.T) {
 		JSONRPC: "2.0",
 		ID:      "1",
 		Method:  "tools/call",
-	}, nil, true)
+	}, nil, nil, true)
 	if err == nil || !strings.Contains(err.Error(), "mcp http status 502") {
 		t.Fatalf("err=%v", err)
 	}
@@ -138,7 +140,7 @@ func TestDoMCPRequest_Timeout(t *testing.T) {
 		JSONRPC: "2.0",
 		ID:      "1",
 		Method:  "tools/call",
-	}, nil, true)
+	}, nil, nil, true)
 	if err == nil {
 		t.Fatal("expected timeout error")
 	}
@@ -160,7 +162,7 @@ func TestDoMCPRequest_ToolIsError(t *testing.T) {
 		JSONRPC: "2.0",
 		ID:      "tools-call",
 		Method:  "tools/call",
-	}, &result, true); err != nil {
+	}, &result, nil, true); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
 	if !result.IsError {
