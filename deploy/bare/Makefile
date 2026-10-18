@@ -298,3 +298,7 @@ memory-product-happy-path:
 
 memory-happy-path: memory-smoke memory-product-happy-path
 	@echo "[memory-happy-path] sidecar + product API OK"
+
+memory-ops-check:
+	@chmod +x $(BARE)/scripts/memory-ops-check.sh
+	@GRATIA_URL="$(GRATIA_URL)" $(BARE)/scripts/memory-ops-check.sh

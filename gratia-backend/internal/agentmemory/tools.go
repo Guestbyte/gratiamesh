@@ -63,9 +63,12 @@ func ToolsForAgent(ctx context.Context, q *db.Queries, agentID uuid.UUID) ([]age
 		if workspace == "" {
 			workspace = "default"
 		}
-		memoryID := mem.MemoryID.String()
+		memoryID := mem.MemoryID
+		memoryIDStr := memoryID.String()
 		memoryName := mem.Name
 		canWrite := mem.Access == "write"
+		writeBudget := int(mem.WriteBudgetPerRun)
+		registerWriteBudget(ctx, memoryID, writeBudget)
 
 		toolNames := []string{"memory_query", "memory_write_page", "memory_recent", "memory_message_send", "memory_message_pop"}
 		for _, tn := range toolNames {
@@ -77,13 +80,20 @@ func ToolsForAgent(ctx context.Context, q *db.Queries, agentID uuid.UUID) ([]age
 			}
 			name := fmt.Sprintf("%s__%s", tn, mem.Slug)
 			ws, proj := workspace, project
-			mid, mname := memoryID, memoryName
+			mid, mname := memoryIDStr, memoryName
+			memSlug := mem.Slug
+			budget := writeBudget
 			desc := fmt.Sprintf("Shared agent memory %q (%s): %s", mname, mem.Slug, tn)
 			out = append(out, agents.Tool{
 				Name:        name,
 				Description: desc,
 				Parameters:  memoryToolSchema(mid, mem.Slug),
 				Run: func(ctx context.Context, args json.RawMessage) (string, error) {
+					if isMemoryWriteTool(tn) {
+						if err := consumeWriteBudget(ctx, memoryID, memSlug, budget); err != nil {
+							return "", err
+						}
+					}
 					ctx = agents.WithToolExecMeta(ctx, agents.ToolExecMeta{Backend: "memory", MCPCommand: tn})
 					payload, err := injectMemoryScope(args, mid, ws, proj)
 					if err != nil {

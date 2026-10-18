@@ -455,12 +455,15 @@ Search…
           } catch (_e) { /* non-browser ctx */ }
         },
 
-        // Seed the status filter from ?status= (deep link; unknown values ignored).
+        // Seed filters from ?status= and ?kind= (deep links; unknown values ignored).
         initFromUrl() {
           try {
-            const s = new URLSearchParams(window.location.search).get('status') || '';
+            const params = new URLSearchParams(window.location.search);
+            const s = params.get('status') || '';
             const valid = ['', 'pending', 'running', 'failed', 'completed'];
             if (valid.includes(s)) this.statusFilter = s;
+            const k = (params.get('kind') || '').trim();
+            if (k) this.kindFilter = k;
           } catch (_e) { /* non-browser ctx */ }
         },
 

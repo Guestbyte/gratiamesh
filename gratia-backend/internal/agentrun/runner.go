@@ -3,6 +3,7 @@ package agentrun
 import (
 	"context"
 
+	"gratia/internal/agentmemory"
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
@@ -40,6 +41,7 @@ type Options struct {
 // via SupervisorGraph (leaf, supervisor, chain).
 func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options) (result Result, runErr error) {
 	ctx, trace := agents.WithRunTrace(ctx)
+	ctx = agentmemory.WithWriteBudget(ctx)
 	defer func() {
 		result.KnowledgeHits = trace.KnowledgeHitsCopy()
 		result.KnowledgeIDs = trace.KnowledgeIDsCopy()

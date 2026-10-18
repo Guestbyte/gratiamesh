@@ -12,6 +12,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAgentMemoriesByStatus = `-- name: CountAgentMemoriesByStatus :many
+SELECT status, count(*)::bigint AS count
+FROM gratia.agent_memories
+GROUP BY status
+`
+
+type CountAgentMemoriesByStatusRow struct {
+	Status string `db:"status" json:"status"`
+	Count  int64  `db:"count" json:"count"`
+}
+
+func (q *Queries) CountAgentMemoriesByStatus(ctx context.Context) ([]CountAgentMemoriesByStatusRow, error) {
+	rows, err := q.db.Query(ctx, countAgentMemoriesByStatus)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountAgentMemoriesByStatusRow{}
+	for rows.Next() {
+		var i CountAgentMemoriesByStatusRow
+		if err := rows.Scan(&i.Status, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAgentMemory = `-- name: CreateAgentMemory :one
 INSERT INTO gratia.agent_memories (slug, name, description, write_budget_per_run, backend_project)
 VALUES ($1, $2, $3, $4, $5)
@@ -282,7 +313,7 @@ func (q *Queries) ListAgentMemoryMembershipsForAgent(ctx context.Context, agentI
 }
 
 const listMemoriesForAgent = `-- name: ListMemoriesForAgent :many
-SELECT m.memory_id, m.agent_id, m.access, m.created_at, mem.slug, mem.name, mem.description, mem.status AS memory_status, mem.backend_workspace, mem.backend_project
+SELECT m.memory_id, m.agent_id, m.access, m.created_at, mem.slug, mem.name, mem.description, mem.write_budget_per_run, mem.status AS memory_status, mem.backend_workspace, mem.backend_project
 FROM gratia.agent_memory_members m
 JOIN gratia.agent_memories mem ON mem.id = m.memory_id
 WHERE m.agent_id = $1 AND mem.status = 'ready'
@@ -290,16 +321,17 @@ ORDER BY mem.name
 `
 
 type ListMemoriesForAgentRow struct {
-	MemoryID         uuid.UUID          `db:"memory_id" json:"memoryId"`
-	AgentID          uuid.UUID          `db:"agent_id" json:"agentId"`
-	Access           string             `db:"access" json:"access"`
-	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	Slug             string             `db:"slug" json:"slug"`
-	Name             string             `db:"name" json:"name"`
-	Description      string             `db:"description" json:"description"`
-	MemoryStatus     string             `db:"memory_status" json:"memoryStatus"`
-	BackendWorkspace string             `db:"backend_workspace" json:"backendWorkspace"`
-	BackendProject   pgtype.Text        `db:"backend_project" json:"backendProject"`
+	MemoryID          uuid.UUID          `db:"memory_id" json:"memoryId"`
+	AgentID           uuid.UUID          `db:"agent_id" json:"agentId"`
+	Access            string             `db:"access" json:"access"`
+	CreatedAt         pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	Slug              string             `db:"slug" json:"slug"`
+	Name              string             `db:"name" json:"name"`
+	Description       string             `db:"description" json:"description"`
+	WriteBudgetPerRun int32              `db:"write_budget_per_run" json:"writeBudgetPerRun"`
+	MemoryStatus      string             `db:"memory_status" json:"memoryStatus"`
+	BackendWorkspace  string             `db:"backend_workspace" json:"backendWorkspace"`
+	BackendProject    pgtype.Text        `db:"backend_project" json:"backendProject"`
 }
 
 func (q *Queries) ListMemoriesForAgent(ctx context.Context, agentID uuid.UUID) ([]ListMemoriesForAgentRow, error) {
@@ -319,6 +351,7 @@ func (q *Queries) ListMemoriesForAgent(ctx context.Context, agentID uuid.UUID) (
 			&i.Slug,
 			&i.Name,
 			&i.Description,
+			&i.WriteBudgetPerRun,
 			&i.MemoryStatus,
 			&i.BackendWorkspace,
 			&i.BackendProject,
