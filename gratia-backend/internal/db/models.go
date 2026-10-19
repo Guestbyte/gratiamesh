@@ -530,6 +530,16 @@ type GratiaDataProductReconciliation struct {
 	Notes         pgtype.Text        `db:"notes" json:"notes"`
 }
 
+// Product retention in days. 0 keeps the rows. Jobs stay on app_settings.job_retention_days.
+type GratiaDataRetention struct {
+	ID         bool               `db:"id" json:"id"`
+	ChatDays   int32              `db:"chat_days" json:"chatDays"`
+	UsageDays  int32              `db:"usage_days" json:"usageDays"`
+	AuditDays  int32              `db:"audit_days" json:"auditDays"`
+	ExportDays int32              `db:"export_days" json:"exportDays"`
+	UpdatedAt  pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
 type GratiaDataRetriever struct {
 	ID                  uuid.UUID          `db:"id" json:"id"`
 	Name                string             `db:"name" json:"name"`
@@ -554,9 +564,10 @@ type GratiaDataRetriever struct {
 }
 
 type GratiaDatasource struct {
-	ID             uuid.UUID          `db:"id" json:"id"`
-	Name           string             `db:"name" json:"name"`
-	Kind           string             `db:"kind" json:"kind"`
+	ID   uuid.UUID `db:"id" json:"id"`
+	Name string    `db:"name" json:"name"`
+	Kind string    `db:"kind" json:"kind"`
+	// Non-secret connection fields (host, bucket, tenant). Passwords live in config_secret_enc.
 	Config         []byte             `db:"config" json:"config"`
 	Status         string             `db:"status" json:"status"`
 	LastProbedAt   pgtype.Timestamptz `db:"last_probed_at" json:"lastProbedAt"`
@@ -565,6 +576,8 @@ type GratiaDatasource struct {
 	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 	// Stable logical id for config import/export (unique).
 	Slug string `db:"slug" json:"slug"`
+	// AES-256-GCM JSON of secret fields extracted from config.
+	ConfigSecretEnc []byte `db:"config_secret_enc" json:"configSecretEnc"`
 }
 
 type GratiaDiscoveryFinding struct {
@@ -836,8 +849,13 @@ type GratiaKnowledge struct {
 	// Data Intelligence: off|lite|standard|deep. lite=L0+L1 (no LLM). Post-ingest async discovery.
 	DiscoveryProfile string `db:"discovery_profile" json:"discoveryProfile"`
 	// Stable logical id for config import/export (unique).
-	Slug        string        `db:"slug" json:"slug"`
-	OwnerUserID uuid.NullUUID `db:"owner_user_id" json:"ownerUserId"`
+	Slug                        string        `db:"slug" json:"slug"`
+	OwnerUserID                 uuid.NullUUID `db:"owner_user_id" json:"ownerUserId"`
+	S3InlineSecretEnc           []byte        `db:"s3_inline_secret_enc" json:"s3InlineSecretEnc"`
+	DriveInlineSecretEnc        []byte        `db:"drive_inline_secret_enc" json:"driveInlineSecretEnc"`
+	GitInlineSecretEnc          []byte        `db:"git_inline_secret_enc" json:"gitInlineSecretEnc"`
+	WebInlineSecretEnc          []byte        `db:"web_inline_secret_enc" json:"webInlineSecretEnc"`
+	Microsoft365InlineSecretEnc []byte        `db:"microsoft365_inline_secret_enc" json:"microsoft365InlineSecretEnc"`
 }
 
 type GratiaKnowledgeChunk struct {
@@ -971,8 +989,10 @@ type GratiaLLMProvider struct {
 	LastSyncedAt pgtype.Timestamptz `db:"last_synced_at" json:"lastSyncedAt"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
-	// Shared upstream API key for all LLMs of this provider name; gratia.llms.api_key overrides when set.
+	// Legacy plaintext upstream key. New writes store NULL and seal api_key_enc.
 	APIKey pgtype.Text `db:"api_key" json:"apiKey"`
+	// AES-256-GCM sealed upstream API key (WSE1 legacy or WSE2 with key id).
+	APIKeyEnc []byte `db:"api_key_enc" json:"apiKeyEnc"`
 }
 
 type GratiaMCPServer struct {

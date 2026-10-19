@@ -66,7 +66,7 @@ func (q *Queries) CountKnowledgeByStatus(ctx context.Context) ([]CountKnowledgeB
 const createKnowledge = `-- name: CreateKnowledge :one
 INSERT INTO gratia.knowledge (name, slug, description, content_type, file_name, file_size, source_type, s3_prefix, s3_bucket)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc
 `
 
 type CreateKnowledgeParams struct {
@@ -149,6 +149,11 @@ func (q *Queries) CreateKnowledge(ctx context.Context, arg CreateKnowledgeParams
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
@@ -163,44 +168,56 @@ INSERT INTO gratia.knowledge (
     microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path,
     microsoft365_file_pattern, microsoft365_recursive,
     extraction_mode,
-    discovery_profile
+    discovery_profile,
+    s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc,
+    web_inline_secret_enc, microsoft365_inline_secret_enc
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
     COALESCE(NULLIF($26::text, ''), 'inherit'),
-    COALESCE(NULLIF($27::text, ''), 'off')
+    COALESCE(NULLIF($27::text, ''), 'off'),
+    $28,
+    $29,
+    $30,
+    $31,
+    $32
 )
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc
 `
 
 type CreateKnowledgeCollectionParams struct {
-	Name                       string             `db:"name" json:"name"`
-	Slug                       string             `db:"slug" json:"slug"`
-	Description                pgtype.Text        `db:"description" json:"description"`
-	SourceType                 string             `db:"source_type" json:"sourceType"`
-	S3Prefix                   pgtype.Text        `db:"s3_prefix" json:"s3Prefix"`
-	S3Bucket                   pgtype.Text        `db:"s3_bucket" json:"s3Bucket"`
-	EmbeddingLLMID             uuid.NullUUID      `db:"embedding_llm_id" json:"embeddingLlmId"`
-	S3ConnectionMode           pgtype.Text        `db:"s3_connection_mode" json:"s3ConnectionMode"`
-	DatasourceID               uuid.NullUUID      `db:"datasource_id" json:"datasourceId"`
-	S3InlineConfig             []byte             `db:"s3_inline_config" json:"s3InlineConfig"`
-	SyncSchedule               pgtype.Text        `db:"sync_schedule" json:"syncSchedule"`
-	NextSyncAt                 pgtype.Timestamptz `db:"next_sync_at" json:"nextSyncAt"`
-	DriveConnectionMode        pgtype.Text        `db:"drive_connection_mode" json:"driveConnectionMode"`
-	DriveInlineConfig          []byte             `db:"drive_inline_config" json:"driveInlineConfig"`
-	DriveFolderID              pgtype.Text        `db:"drive_folder_id" json:"driveFolderId"`
-	GitConnectionMode          pgtype.Text        `db:"git_connection_mode" json:"gitConnectionMode"`
-	GitInlineConfig            []byte             `db:"git_inline_config" json:"gitInlineConfig"`
-	GitPathPrefix              pgtype.Text        `db:"git_path_prefix" json:"gitPathPrefix"`
-	GitBranch                  pgtype.Text        `db:"git_branch" json:"gitBranch"`
-	WebInlineConfig            []byte             `db:"web_inline_config" json:"webInlineConfig"`
-	Microsoft365ConnectionMode pgtype.Text        `db:"microsoft365_connection_mode" json:"microsoft365ConnectionMode"`
-	Microsoft365InlineConfig   []byte             `db:"microsoft365_inline_config" json:"microsoft365InlineConfig"`
-	Microsoft365FolderPath     pgtype.Text        `db:"microsoft365_folder_path" json:"microsoft365FolderPath"`
-	Microsoft365FilePattern    string             `db:"microsoft365_file_pattern" json:"microsoft365FilePattern"`
-	Microsoft365Recursive      bool               `db:"microsoft365_recursive" json:"microsoft365Recursive"`
-	ExtractionMode             string             `db:"extraction_mode" json:"extractionMode"`
-	DiscoveryProfile           string             `db:"discovery_profile" json:"discoveryProfile"`
+	Name                        string             `db:"name" json:"name"`
+	Slug                        string             `db:"slug" json:"slug"`
+	Description                 pgtype.Text        `db:"description" json:"description"`
+	SourceType                  string             `db:"source_type" json:"sourceType"`
+	S3Prefix                    pgtype.Text        `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket                    pgtype.Text        `db:"s3_bucket" json:"s3Bucket"`
+	EmbeddingLLMID              uuid.NullUUID      `db:"embedding_llm_id" json:"embeddingLlmId"`
+	S3ConnectionMode            pgtype.Text        `db:"s3_connection_mode" json:"s3ConnectionMode"`
+	DatasourceID                uuid.NullUUID      `db:"datasource_id" json:"datasourceId"`
+	S3InlineConfig              []byte             `db:"s3_inline_config" json:"s3InlineConfig"`
+	SyncSchedule                pgtype.Text        `db:"sync_schedule" json:"syncSchedule"`
+	NextSyncAt                  pgtype.Timestamptz `db:"next_sync_at" json:"nextSyncAt"`
+	DriveConnectionMode         pgtype.Text        `db:"drive_connection_mode" json:"driveConnectionMode"`
+	DriveInlineConfig           []byte             `db:"drive_inline_config" json:"driveInlineConfig"`
+	DriveFolderID               pgtype.Text        `db:"drive_folder_id" json:"driveFolderId"`
+	GitConnectionMode           pgtype.Text        `db:"git_connection_mode" json:"gitConnectionMode"`
+	GitInlineConfig             []byte             `db:"git_inline_config" json:"gitInlineConfig"`
+	GitPathPrefix               pgtype.Text        `db:"git_path_prefix" json:"gitPathPrefix"`
+	GitBranch                   pgtype.Text        `db:"git_branch" json:"gitBranch"`
+	WebInlineConfig             []byte             `db:"web_inline_config" json:"webInlineConfig"`
+	Microsoft365ConnectionMode  pgtype.Text        `db:"microsoft365_connection_mode" json:"microsoft365ConnectionMode"`
+	Microsoft365InlineConfig    []byte             `db:"microsoft365_inline_config" json:"microsoft365InlineConfig"`
+	Microsoft365FolderPath      pgtype.Text        `db:"microsoft365_folder_path" json:"microsoft365FolderPath"`
+	Microsoft365FilePattern     string             `db:"microsoft365_file_pattern" json:"microsoft365FilePattern"`
+	Microsoft365Recursive       bool               `db:"microsoft365_recursive" json:"microsoft365Recursive"`
+	ExtractionMode              string             `db:"extraction_mode" json:"extractionMode"`
+	DiscoveryProfile            string             `db:"discovery_profile" json:"discoveryProfile"`
+	S3InlineSecretEnc           []byte             `db:"s3_inline_secret_enc" json:"s3InlineSecretEnc"`
+	DriveInlineSecretEnc        []byte             `db:"drive_inline_secret_enc" json:"driveInlineSecretEnc"`
+	GitInlineSecretEnc          []byte             `db:"git_inline_secret_enc" json:"gitInlineSecretEnc"`
+	WebInlineSecretEnc          []byte             `db:"web_inline_secret_enc" json:"webInlineSecretEnc"`
+	Microsoft365InlineSecretEnc []byte             `db:"microsoft365_inline_secret_enc" json:"microsoft365InlineSecretEnc"`
 }
 
 func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowledgeCollectionParams) (GratiaKnowledge, error) {
@@ -232,6 +249,11 @@ func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowl
 		arg.Microsoft365Recursive,
 		arg.ExtractionMode,
 		arg.DiscoveryProfile,
+		arg.S3InlineSecretEnc,
+		arg.DriveInlineSecretEnc,
+		arg.GitInlineSecretEnc,
+		arg.WebInlineSecretEnc,
+		arg.Microsoft365InlineSecretEnc,
 	)
 	var i GratiaKnowledge
 	err := row.Scan(
@@ -289,6 +311,11 @@ func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowl
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
@@ -301,7 +328,7 @@ INSERT INTO gratia.knowledge (
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
 )
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc
 `
 
 type CreateKnowledgeForOwnerParams struct {
@@ -388,6 +415,11 @@ func (q *Queries) CreateKnowledgeForOwner(ctx context.Context, arg CreateKnowled
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
@@ -436,7 +468,7 @@ func (q *Queries) ForceReleaseKnowledgeIndexLock(ctx context.Context, id uuid.UU
 }
 
 const getKnowledgeByID = `-- name: GetKnowledgeByID :one
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge WHERE id = $1
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge WHERE id = $1
 `
 
 func (q *Queries) GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKnowledge, error) {
@@ -497,12 +529,17 @@ func (q *Queries) GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKno
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
 
 const getKnowledgeByOwner = `-- name: GetKnowledgeByOwner :one
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge
 WHERE id = $1 AND owner_user_id = $2
 `
 
@@ -569,12 +606,17 @@ func (q *Queries) GetKnowledgeByOwner(ctx context.Context, arg GetKnowledgeByOwn
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
 
 const getKnowledgeBySlug = `-- name: GetKnowledgeBySlug :one
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge WHERE slug = $1
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge WHERE slug = $1
 `
 
 func (q *Queries) GetKnowledgeBySlug(ctx context.Context, slug string) (GratiaKnowledge, error) {
@@ -635,12 +677,17 @@ func (q *Queries) GetKnowledgeBySlug(ctx context.Context, slug string) (GratiaKn
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
 
 const listKnowledge = `-- name: ListKnowledge :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListKnowledgeParams struct {
@@ -712,6 +759,11 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 			&i.DiscoveryProfile,
 			&i.Slug,
 			&i.OwnerUserID,
+			&i.S3InlineSecretEnc,
+			&i.DriveInlineSecretEnc,
+			&i.GitInlineSecretEnc,
+			&i.WebInlineSecretEnc,
+			&i.Microsoft365InlineSecretEnc,
 		); err != nil {
 			return nil, err
 		}
@@ -724,7 +776,7 @@ func (q *Queries) ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([
 }
 
 const listKnowledgeByOwner = `-- name: ListKnowledgeByOwner :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge
 WHERE owner_user_id = $1
 ORDER BY created_at DESC
 LIMIT $2 OFFSET $3
@@ -800,6 +852,11 @@ func (q *Queries) ListKnowledgeByOwner(ctx context.Context, arg ListKnowledgeByO
 			&i.DiscoveryProfile,
 			&i.Slug,
 			&i.OwnerUserID,
+			&i.S3InlineSecretEnc,
+			&i.DriveInlineSecretEnc,
+			&i.GitInlineSecretEnc,
+			&i.WebInlineSecretEnc,
+			&i.Microsoft365InlineSecretEnc,
 		); err != nil {
 			return nil, err
 		}
@@ -812,7 +869,7 @@ func (q *Queries) ListKnowledgeByOwner(ctx context.Context, arg ListKnowledgeByO
 }
 
 const listKnowledgeDueForDriveSync = `-- name: ListKnowledgeDueForDriveSync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge
 WHERE source_type = 'drive'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -884,6 +941,11 @@ func (q *Queries) ListKnowledgeDueForDriveSync(ctx context.Context, limit int32)
 			&i.DiscoveryProfile,
 			&i.Slug,
 			&i.OwnerUserID,
+			&i.S3InlineSecretEnc,
+			&i.DriveInlineSecretEnc,
+			&i.GitInlineSecretEnc,
+			&i.WebInlineSecretEnc,
+			&i.Microsoft365InlineSecretEnc,
 		); err != nil {
 			return nil, err
 		}
@@ -896,7 +958,7 @@ func (q *Queries) ListKnowledgeDueForDriveSync(ctx context.Context, limit int32)
 }
 
 const listKnowledgeDueForGitSync = `-- name: ListKnowledgeDueForGitSync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge
 WHERE source_type = 'git'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -968,6 +1030,11 @@ func (q *Queries) ListKnowledgeDueForGitSync(ctx context.Context, limit int32) (
 			&i.DiscoveryProfile,
 			&i.Slug,
 			&i.OwnerUserID,
+			&i.S3InlineSecretEnc,
+			&i.DriveInlineSecretEnc,
+			&i.GitInlineSecretEnc,
+			&i.WebInlineSecretEnc,
+			&i.Microsoft365InlineSecretEnc,
 		); err != nil {
 			return nil, err
 		}
@@ -980,7 +1047,7 @@ func (q *Queries) ListKnowledgeDueForGitSync(ctx context.Context, limit int32) (
 }
 
 const listKnowledgeDueForMicrosoft365Sync = `-- name: ListKnowledgeDueForMicrosoft365Sync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge
 WHERE source_type = 'microsoft365'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -1052,6 +1119,11 @@ func (q *Queries) ListKnowledgeDueForMicrosoft365Sync(ctx context.Context, limit
 			&i.DiscoveryProfile,
 			&i.Slug,
 			&i.OwnerUserID,
+			&i.S3InlineSecretEnc,
+			&i.DriveInlineSecretEnc,
+			&i.GitInlineSecretEnc,
+			&i.WebInlineSecretEnc,
+			&i.Microsoft365InlineSecretEnc,
 		); err != nil {
 			return nil, err
 		}
@@ -1064,7 +1136,7 @@ func (q *Queries) ListKnowledgeDueForMicrosoft365Sync(ctx context.Context, limit
 }
 
 const listKnowledgeDueForRSSSync = `-- name: ListKnowledgeDueForRSSSync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge
 WHERE source_type = 'rss'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -1136,6 +1208,11 @@ func (q *Queries) ListKnowledgeDueForRSSSync(ctx context.Context, limit int32) (
 			&i.DiscoveryProfile,
 			&i.Slug,
 			&i.OwnerUserID,
+			&i.S3InlineSecretEnc,
+			&i.DriveInlineSecretEnc,
+			&i.GitInlineSecretEnc,
+			&i.WebInlineSecretEnc,
+			&i.Microsoft365InlineSecretEnc,
 		); err != nil {
 			return nil, err
 		}
@@ -1148,7 +1225,7 @@ func (q *Queries) ListKnowledgeDueForRSSSync(ctx context.Context, limit int32) (
 }
 
 const listKnowledgeDueForS3Sync = `-- name: ListKnowledgeDueForS3Sync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge
 WHERE source_type = 's3'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -1220,6 +1297,11 @@ func (q *Queries) ListKnowledgeDueForS3Sync(ctx context.Context, limit int32) ([
 			&i.DiscoveryProfile,
 			&i.Slug,
 			&i.OwnerUserID,
+			&i.S3InlineSecretEnc,
+			&i.DriveInlineSecretEnc,
+			&i.GitInlineSecretEnc,
+			&i.WebInlineSecretEnc,
+			&i.Microsoft365InlineSecretEnc,
 		); err != nil {
 			return nil, err
 		}
@@ -1232,7 +1314,7 @@ func (q *Queries) ListKnowledgeDueForS3Sync(ctx context.Context, limit int32) ([
 }
 
 const listKnowledgeDueForWebSync = `-- name: ListKnowledgeDueForWebSync :many
-SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id FROM gratia.knowledge
+SELECT id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc FROM gratia.knowledge
 WHERE source_type = 'web'
   AND sync_schedule IS NOT NULL AND sync_schedule <> ''
   AND (next_sync_at IS NULL OR next_sync_at <= now())
@@ -1304,6 +1386,11 @@ func (q *Queries) ListKnowledgeDueForWebSync(ctx context.Context, limit int32) (
 			&i.DiscoveryProfile,
 			&i.Slug,
 			&i.OwnerUserID,
+			&i.S3InlineSecretEnc,
+			&i.DriveInlineSecretEnc,
+			&i.GitInlineSecretEnc,
+			&i.WebInlineSecretEnc,
+			&i.Microsoft365InlineSecretEnc,
 		); err != nil {
 			return nil, err
 		}
@@ -1373,7 +1460,7 @@ WHERE id = $2
     index_started_at IS NULL
     OR index_started_at < now() - make_interval(secs => $3::int)
   )
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc
 `
 
 type TryAcquireKnowledgeIndexLockParams struct {
@@ -1440,6 +1527,11 @@ func (q *Queries) TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcqui
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
@@ -1448,7 +1540,7 @@ const updateKnowledge = `-- name: UpdateKnowledge :one
 UPDATE gratia.knowledge
 SET name = $2, description = $3, status = $4, extracted_text = $5, metadata = $6, updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc
 `
 
 type UpdateKnowledgeParams struct {
@@ -1525,6 +1617,11 @@ func (q *Queries) UpdateKnowledge(ctx context.Context, arg UpdateKnowledgeParams
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
@@ -1539,47 +1636,72 @@ SET name = $1,
     s3_bucket = $6,
     embedding_llm_id = $7,
     s3_inline_config = COALESCE($8::jsonb, s3_inline_config),
-    drive_inline_config = COALESCE($9::jsonb, drive_inline_config),
-    drive_folder_id = $10,
-    git_inline_config = COALESCE($11::jsonb, git_inline_config),
-    git_path_prefix = COALESCE($12, git_path_prefix),
-    git_branch = COALESCE($13, git_branch),
-    web_inline_config = COALESCE($14::jsonb, web_inline_config),
-    microsoft365_inline_config = COALESCE($15::jsonb, microsoft365_inline_config),
-    microsoft365_folder_path = COALESCE($16, microsoft365_folder_path),
-    microsoft365_file_pattern = COALESCE($17, microsoft365_file_pattern),
-    microsoft365_recursive = COALESCE($18, microsoft365_recursive),
-    extraction_mode = COALESCE($19, extraction_mode),
-    extraction_ocr_mode = COALESCE($20, extraction_ocr_mode),
-    discovery_profile = COALESCE($21, discovery_profile),
+    s3_inline_secret_enc = CASE
+        WHEN $8::jsonb IS NOT NULL THEN $9::bytea
+        ELSE s3_inline_secret_enc
+    END,
+    drive_inline_config = COALESCE($10::jsonb, drive_inline_config),
+    drive_inline_secret_enc = CASE
+        WHEN $10::jsonb IS NOT NULL THEN $11::bytea
+        ELSE drive_inline_secret_enc
+    END,
+    drive_folder_id = $12,
+    git_inline_config = COALESCE($13::jsonb, git_inline_config),
+    git_inline_secret_enc = CASE
+        WHEN $13::jsonb IS NOT NULL THEN $14::bytea
+        ELSE git_inline_secret_enc
+    END,
+    git_path_prefix = COALESCE($15, git_path_prefix),
+    git_branch = COALESCE($16, git_branch),
+    web_inline_config = COALESCE($17::jsonb, web_inline_config),
+    web_inline_secret_enc = CASE
+        WHEN $17::jsonb IS NOT NULL THEN $18::bytea
+        ELSE web_inline_secret_enc
+    END,
+    microsoft365_inline_config = COALESCE($19::jsonb, microsoft365_inline_config),
+    microsoft365_inline_secret_enc = CASE
+        WHEN $19::jsonb IS NOT NULL THEN $20::bytea
+        ELSE microsoft365_inline_secret_enc
+    END,
+    microsoft365_folder_path = COALESCE($21, microsoft365_folder_path),
+    microsoft365_file_pattern = COALESCE($22, microsoft365_file_pattern),
+    microsoft365_recursive = COALESCE($23, microsoft365_recursive),
+    extraction_mode = COALESCE($24, extraction_mode),
+    extraction_ocr_mode = COALESCE($25, extraction_ocr_mode),
+    discovery_profile = COALESCE($26, discovery_profile),
     updated_at = now()
-WHERE id = $22
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id
+WHERE id = $27
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc
 `
 
 type UpdateKnowledgeCollectionParams struct {
-	Name                     string        `db:"name" json:"name"`
-	Slug                     pgtype.Text   `db:"slug" json:"slug"`
-	Description              pgtype.Text   `db:"description" json:"description"`
-	SourceType               string        `db:"source_type" json:"sourceType"`
-	S3Prefix                 pgtype.Text   `db:"s3_prefix" json:"s3Prefix"`
-	S3Bucket                 pgtype.Text   `db:"s3_bucket" json:"s3Bucket"`
-	EmbeddingLLMID           uuid.NullUUID `db:"embedding_llm_id" json:"embeddingLlmId"`
-	S3InlineConfig           []byte        `db:"s3_inline_config" json:"s3InlineConfig"`
-	DriveInlineConfig        []byte        `db:"drive_inline_config" json:"driveInlineConfig"`
-	DriveFolderID            pgtype.Text   `db:"drive_folder_id" json:"driveFolderId"`
-	GitInlineConfig          []byte        `db:"git_inline_config" json:"gitInlineConfig"`
-	GitPathPrefix            pgtype.Text   `db:"git_path_prefix" json:"gitPathPrefix"`
-	GitBranch                pgtype.Text   `db:"git_branch" json:"gitBranch"`
-	WebInlineConfig          []byte        `db:"web_inline_config" json:"webInlineConfig"`
-	Microsoft365InlineConfig []byte        `db:"microsoft365_inline_config" json:"microsoft365InlineConfig"`
-	Microsoft365FolderPath   pgtype.Text   `db:"microsoft365_folder_path" json:"microsoft365FolderPath"`
-	Microsoft365FilePattern  pgtype.Text   `db:"microsoft365_file_pattern" json:"microsoft365FilePattern"`
-	Microsoft365Recursive    pgtype.Bool   `db:"microsoft365_recursive" json:"microsoft365Recursive"`
-	ExtractionMode           pgtype.Text   `db:"extraction_mode" json:"extractionMode"`
-	ExtractionOcrMode        pgtype.Text   `db:"extraction_ocr_mode" json:"extractionOcrMode"`
-	DiscoveryProfile         pgtype.Text   `db:"discovery_profile" json:"discoveryProfile"`
-	ID                       uuid.UUID     `db:"id" json:"id"`
+	Name                        string        `db:"name" json:"name"`
+	Slug                        pgtype.Text   `db:"slug" json:"slug"`
+	Description                 pgtype.Text   `db:"description" json:"description"`
+	SourceType                  string        `db:"source_type" json:"sourceType"`
+	S3Prefix                    pgtype.Text   `db:"s3_prefix" json:"s3Prefix"`
+	S3Bucket                    pgtype.Text   `db:"s3_bucket" json:"s3Bucket"`
+	EmbeddingLLMID              uuid.NullUUID `db:"embedding_llm_id" json:"embeddingLlmId"`
+	S3InlineConfig              []byte        `db:"s3_inline_config" json:"s3InlineConfig"`
+	S3InlineSecretEnc           []byte        `db:"s3_inline_secret_enc" json:"s3InlineSecretEnc"`
+	DriveInlineConfig           []byte        `db:"drive_inline_config" json:"driveInlineConfig"`
+	DriveInlineSecretEnc        []byte        `db:"drive_inline_secret_enc" json:"driveInlineSecretEnc"`
+	DriveFolderID               pgtype.Text   `db:"drive_folder_id" json:"driveFolderId"`
+	GitInlineConfig             []byte        `db:"git_inline_config" json:"gitInlineConfig"`
+	GitInlineSecretEnc          []byte        `db:"git_inline_secret_enc" json:"gitInlineSecretEnc"`
+	GitPathPrefix               pgtype.Text   `db:"git_path_prefix" json:"gitPathPrefix"`
+	GitBranch                   pgtype.Text   `db:"git_branch" json:"gitBranch"`
+	WebInlineConfig             []byte        `db:"web_inline_config" json:"webInlineConfig"`
+	WebInlineSecretEnc          []byte        `db:"web_inline_secret_enc" json:"webInlineSecretEnc"`
+	Microsoft365InlineConfig    []byte        `db:"microsoft365_inline_config" json:"microsoft365InlineConfig"`
+	Microsoft365InlineSecretEnc []byte        `db:"microsoft365_inline_secret_enc" json:"microsoft365InlineSecretEnc"`
+	Microsoft365FolderPath      pgtype.Text   `db:"microsoft365_folder_path" json:"microsoft365FolderPath"`
+	Microsoft365FilePattern     pgtype.Text   `db:"microsoft365_file_pattern" json:"microsoft365FilePattern"`
+	Microsoft365Recursive       pgtype.Bool   `db:"microsoft365_recursive" json:"microsoft365Recursive"`
+	ExtractionMode              pgtype.Text   `db:"extraction_mode" json:"extractionMode"`
+	ExtractionOcrMode           pgtype.Text   `db:"extraction_ocr_mode" json:"extractionOcrMode"`
+	DiscoveryProfile            pgtype.Text   `db:"discovery_profile" json:"discoveryProfile"`
+	ID                          uuid.UUID     `db:"id" json:"id"`
 }
 
 func (q *Queries) UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowledgeCollectionParams) (GratiaKnowledge, error) {
@@ -1592,13 +1714,18 @@ func (q *Queries) UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowl
 		arg.S3Bucket,
 		arg.EmbeddingLLMID,
 		arg.S3InlineConfig,
+		arg.S3InlineSecretEnc,
 		arg.DriveInlineConfig,
+		arg.DriveInlineSecretEnc,
 		arg.DriveFolderID,
 		arg.GitInlineConfig,
+		arg.GitInlineSecretEnc,
 		arg.GitPathPrefix,
 		arg.GitBranch,
 		arg.WebInlineConfig,
+		arg.WebInlineSecretEnc,
 		arg.Microsoft365InlineConfig,
+		arg.Microsoft365InlineSecretEnc,
 		arg.Microsoft365FolderPath,
 		arg.Microsoft365FilePattern,
 		arg.Microsoft365Recursive,
@@ -1663,6 +1790,11 @@ func (q *Queries) UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowl
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
@@ -1687,7 +1819,7 @@ const updateKnowledgeExtractionOCRMode = `-- name: UpdateKnowledgeExtractionOCRM
 UPDATE gratia.knowledge
 SET extraction_ocr_mode = $2, updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc
 `
 
 type UpdateKnowledgeExtractionOCRModeParams struct {
@@ -1753,6 +1885,11 @@ func (q *Queries) UpdateKnowledgeExtractionOCRMode(ctx context.Context, arg Upda
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }
@@ -1810,7 +1947,7 @@ const updateKnowledgeSyncSchedule = `-- name: UpdateKnowledgeSyncSchedule :one
 UPDATE gratia.knowledge
 SET sync_schedule = $2, next_sync_at = $3, updated_at = now()
 WHERE id = $1
-RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id
+RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc
 `
 
 type UpdateKnowledgeSyncScheduleParams struct {
@@ -1877,6 +2014,11 @@ func (q *Queries) UpdateKnowledgeSyncSchedule(ctx context.Context, arg UpdateKno
 		&i.DiscoveryProfile,
 		&i.Slug,
 		&i.OwnerUserID,
+		&i.S3InlineSecretEnc,
+		&i.DriveInlineSecretEnc,
+		&i.GitInlineSecretEnc,
+		&i.WebInlineSecretEnc,
+		&i.Microsoft365InlineSecretEnc,
 	)
 	return i, err
 }

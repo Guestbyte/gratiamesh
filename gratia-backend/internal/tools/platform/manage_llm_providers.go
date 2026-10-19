@@ -13,7 +13,6 @@ import (
 	"gratia/internal/llmgateway"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func init() {
@@ -92,12 +91,17 @@ func actionCreateLLMProvider(ctx context.Context, queries *db.Queries, args json
 	if params.Config == nil {
 		configJSON = []byte("{}")
 	}
+	sealedKey, sealedEnc, sealErr := llmgateway.SealAPIKey(apiKey)
+	if sealErr != nil {
+		return "", fmt.Errorf("cannot seal api_key")
+	}
 	row, err := queries.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
-		Name:    name,
-		Kind:    kind,
-		Config:  configJSON,
-		Enabled: enabled,
-		APIKey:  pgtype.Text{String: apiKey, Valid: true},
+		Name:      name,
+		Kind:      kind,
+		Config:    configJSON,
+		Enabled:   enabled,
+		APIKey:    sealedKey,
+		APIKeyEnc: sealedEnc,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -157,16 +161,23 @@ func actionUpdateLLMProvider(ctx context.Context, queries *db.Queries, args json
 		}
 	}
 	apiKey := existing.APIKey
+	apiKeyEnc := existing.APIKeyEnc
 	if strings.TrimSpace(params.APIKey) != "" {
-		apiKey = pgtype.Text{String: strings.TrimSpace(params.APIKey), Valid: true}
+		sealed, enc, sealErr := llmgateway.SealAPIKey(params.APIKey)
+		if sealErr != nil {
+			return "", fmt.Errorf("cannot seal api_key")
+		}
+		apiKey = sealed
+		apiKeyEnc = enc
 	}
 	row, err := queries.UpdateLLMProvider(ctx, db.UpdateLLMProviderParams{
-		ID:      existing.ID,
-		Name:    name,
-		Kind:    kind,
-		Config:  configJSON,
-		Enabled: enabled,
-		APIKey:  apiKey,
+		ID:        existing.ID,
+		Name:      name,
+		Kind:      kind,
+		Config:    configJSON,
+		Enabled:   enabled,
+		APIKey:    apiKey,
+		APIKeyEnc: apiKeyEnc,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -246,7 +257,7 @@ func llmProviderSummary(p db.GratiaLLMProvider) map[string]interface{} {
 		"name":        p.Name,
 		"kind":        p.Kind,
 		"enabled":     p.Enabled,
-		"has_api_key": p.APIKey.Valid && strings.TrimSpace(p.APIKey.String) != "",
+		"has_api_key": llmgateway.ProviderHasAPIKey(p),
 	}
 	if p.LastSyncedAt.Valid {
 		out["last_synced_at"] = p.LastSyncedAt.Time.UTC().Format(timeRFC3339)

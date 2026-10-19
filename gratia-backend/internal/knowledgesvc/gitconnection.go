@@ -32,10 +32,14 @@ func ResolveGitConnection(ctx context.Context, q *db.Queries, k db.GratiaKnowled
 
 	switch mode {
 	case "external_inline":
-		if len(k.GitInlineConfig) == 0 {
+		opened, err := openInline(k.GitInlineConfig, k.GitInlineSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("git_inline_config: %w", err)
+		}
+		if len(opened) == 0 {
 			return nil, fmt.Errorf("missing git_inline_config")
 		}
-		cfg, err := ParseGitRepoConfig(k.GitInlineConfig)
+		cfg, err := ParseGitRepoConfig(opened)
 		if err != nil {
 			return nil, err
 		}
@@ -56,7 +60,11 @@ func ResolveGitConnection(ctx context.Context, q *db.Queries, k db.GratiaKnowled
 		if strings.ToLower(strings.TrimSpace(ds.Kind)) != "git" {
 			return nil, fmt.Errorf("datasource kind must be git")
 		}
-		cfg, err := ParseGitRepoConfig(ds.Config)
+		raw, err := openedDatasourceConfig(ds.Config, ds.ConfigSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("datasource config: %w", err)
+		}
+		cfg, err := ParseGitRepoConfig(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -98,7 +106,11 @@ func ResolveGitConnectionFromProbeInput(
 		if err != nil {
 			return nil, err
 		}
-		cfg, err := ParseGitRepoConfig(ds.Config)
+		raw, err := openedDatasourceConfig(ds.Config, ds.ConfigSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("datasource config: %w", err)
+		}
+		cfg, err := ParseGitRepoConfig(raw)
 		if err != nil {
 			return nil, err
 		}

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -8,11 +9,14 @@ import (
 	"gratia/internal/alerts"
 	"gratia/internal/appsettings"
 	"gratia/internal/auth"
+	"gratia/internal/cryptoenvelope"
 	"gratia/internal/db"
 	"gratia/internal/eval"
 	"gratia/internal/extraction"
 	"gratia/internal/httpx"
+	"gratia/internal/jobs"
 	"gratia/internal/rbac"
+	"gratia/internal/retention"
 
 	"github.com/google/uuid"
 )
@@ -24,6 +28,15 @@ type AppSettingsResponse struct {
 	MaxConcurrentUpstream     int32  `json:"max_concurrent_upstream"`
 	MaxConcurrentJobs         int32  `json:"max_concurrent_jobs"`
 	JobRetentionDays          int32  `json:"job_retention_days"`
+	HnswM                     int32  `json:"hnsw_m"`
+	HnswEfConstruction        int32  `json:"hnsw_ef_construction"`
+	HnswEfSearch              int32  `json:"hnsw_ef_search"`
+	ChatRetentionDays         int32  `json:"chat_retention_days"`
+	UsageRetentionDays        int32  `json:"usage_retention_days"`
+	AuditRetentionDays        int32  `json:"audit_retention_days"`
+	ExportRetentionDays       int32  `json:"export_retention_days"`
+	DataSealActive            bool   `json:"data_seal_active"`
+	DataSealMode              string `json:"data_seal_mode"`
 	DefaultChunkSize          int32  `json:"default_chunk_size"`
 	DefaultChunkOverlap       int32  `json:"default_chunk_overlap"`
 	RateLimitEnabled          bool   `json:"rate_limit_enabled"`
@@ -82,6 +95,9 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 			return appsettings.MaxConcurrentJobsDefault
 		}(),
 		JobRetentionDays:          appsettings.NormalizeJobRetentionDays(row.JobRetentionDays),
+		HnswM:                     row.HnswM,
+		HnswEfConstruction:        row.HnswEfConstruction,
+		HnswEfSearch:              row.HnswEfSearch,
 		DefaultChunkSize:          row.DefaultChunkSize,
 		DefaultChunkOverlap:       row.DefaultChunkOverlap,
 		RateLimitEnabled:          row.RateLimitEnabled,
@@ -224,7 +240,7 @@ func GetAppSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(appSettingsFromRow(row))
+	_ = json.NewEncoder(w).Encode(decorateAppSettings(r.Context(), queries, appSettingsFromRow(row)))
 }
 
 func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
@@ -311,6 +327,66 @@ func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if err := applyRetentionPatch(r.Context(), queries, patch); err != nil {
+		httpx.WriteInternalError(w, "handlers/app_settings", err)
+		return
+	}
+
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(appSettingsFromRow(updated))
+	_ = json.NewEncoder(w).Encode(decorateAppSettings(r.Context(), queries, appSettingsFromRow(updated)))
+}
+
+func decorateAppSettings(ctx context.Context, queries *db.Queries, resp AppSettingsResponse) AppSettingsResponse {
+	st := cryptoenvelope.CurrentStatus()
+	resp.DataSealActive = st.Active
+	resp.DataSealMode = st.Mode
+	if row, err := queries.GetDataRetention(ctx); err == nil {
+		resp.ChatRetentionDays = row.ChatDays
+		resp.UsageRetentionDays = row.UsageDays
+		resp.AuditRetentionDays = row.AuditDays
+		resp.ExportRetentionDays = row.ExportDays
+	}
+	return resp
+}
+
+func applyRetentionPatch(ctx context.Context, queries *db.Queries, patch appsettings.Patch) error {
+	if patch.ChatRetentionDays == nil && patch.UsageRetentionDays == nil && patch.AuditRetentionDays == nil && patch.ExportRetentionDays == nil {
+		return nil
+	}
+	current, err := queries.GetDataRetention(ctx)
+	if err != nil {
+		return err
+	}
+	chat, usage, auditDays, exportDays := current.ChatDays, current.UsageDays, current.AuditDays, current.ExportDays
+	if patch.ChatRetentionDays != nil {
+		chat = retention.ClampDays(*patch.ChatRetentionDays)
+	}
+	if patch.UsageRetentionDays != nil {
+		usage = retention.ClampDays(*patch.UsageRetentionDays)
+	}
+	if patch.AuditRetentionDays != nil {
+		auditDays = retention.ClampDays(*patch.AuditRetentionDays)
+	}
+	if patch.ExportRetentionDays != nil {
+		exportDays = retention.ClampDays(*patch.ExportRetentionDays)
+	}
+	_, err = queries.UpdateDataRetention(ctx, db.UpdateDataRetentionParams{
+		ChatDays: chat, UsageDays: usage, AuditDays: auditDays, ExportDays: exportDays,
+	})
+	return err
+}
+
+// PostRebuildHNSW enqueues a background rebuild of the partial HNSW indexes.
+func PostRebuildHNSW(w http.ResponseWriter, r *http.Request) {
+	queries := db.New(db.Pool)
+	if _, ok := requireAdmin(w, r, queries); !ok {
+		return
+	}
+	if err := jobs.Enqueue(r.Context(), queries, jobs.KindRebuildHNSW, map[string]string{}, 1); err != nil {
+		httpx.WriteInternalError(w, "handlers/app_settings", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(map[string]bool{"enqueued": true})
 }
