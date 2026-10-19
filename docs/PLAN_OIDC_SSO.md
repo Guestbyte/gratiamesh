@@ -1,6 +1,6 @@
 # Plan: Login federado (OIDC) — Keycloak / Entra ID / IdP genérico
 
-> **Estado:** propuesta P3 (no implementado) · **Fecha:** 2026-10-19 · **Grill:** JIT+dominio · **híbrido** · **sync IdP→RBAC** · **N IdPs** · sesión GM + SSO silencioso  
+> **Estado:** propuesta P3 (no implementado) · **Fecha:** 2026-10-19 · **Grill:** JIT+dominio · **híbrido** · **sync IdP→RBAC** · **N IdPs** · sesión GM + SSO silencioso · **Keycloak OP (no Gatekeeper)**  
 > **Encaje:** amplía [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §10. RBAC local **ya es** el motor de autorización; este plan **no** lo sustituye.  
 > **No es** [`FEDERATION_PLAN.md`](FEDERATION_PLAN.md) (federación **entre instancias** GratiaMesh). Aquí *federar* = **identidad humana** vía IdP externo.
 
@@ -310,8 +310,46 @@ Maps de grupos/roles son **por provider**: `oidc_group_maps.provider_id`. Un `Gr
 #### Límites de producto
 
 - Sin tope duro; UI de settings lista + form. 10 IdPs es más que suficiente.  
-- IdP-initiated (unsolicited `code`/`id_token` POST al ACS) **fuera de MVP** — solo SP-initiated (§6.1).  
+- IdP-initiated *protocolo* (unsolicited `code`/`id_token` POST al ACS) **fuera de MVP** — solo SP-initiated (§6.1). El atajo de usuario “abro Keycloak y pincho Gratia” **sí** entra: es un deep link a `start` (§6.6).  
 - Mix-up: validar `iss` del `id_token` = `oidc_providers.issuer` de la fila del state.
+
+### 6.6 Usar el login de Keycloak para entrar en Gratia (recomendado)
+
+**Sí se puede. Es el camino enterprise recomendado** cuando el cliente ya tiene Keycloak (o Entra) como IdP corporativo.
+
+El usuario **autentica en la página de Keycloak** (password, MFA, tema, políticas, sesión SSO del realm). Gratia **no** ve esa contraseña. Tras el callback, GM mint su JWT y aplica RBAC local. Eso **es** “aprovechar el login de Keycloak”.
+
+```text
+Recomendado (OIDC Authorization Code + PKCE, SP-initiated)
+  User → https://gratia.ejemplo/v2/login  (botón Keycloak)
+       o  https://gratia.ejemplo/api/v1/auth/oidc/start?provider=keycloak&next=/v2/
+       o  tile "GratiaMesh" en Keycloak Account Console (Root URL = esa start)
+            → 302 authorize Keycloak
+            → si ya hay SSO del realm: Keycloak NO pide password otra vez
+            → callback GM → cookie gratia_access_token
+```
+
+Si el usuario **ya está logado en Keycloak** (intranet, otras apps del mismo realm), el round-trip suele ser invisible: no hay segundo password. Eso cubre “el navegador ya tiene sesión del IdP” (§6.0 capa C) **sin** leer cookies ajenas.
+
+| Cómo lo pide el cliente | ¿Hacerlo? | Cómo |
+|-------------------------|-----------|------|
+| “Que entren con usuario/clave de Keycloak” | **Sí, default** | Provider OIDC + botón / `?idp=keycloak` |
+| “Que no vean el form de Gratia; van al tile de Keycloak” | **Sí** | Client Keycloak: *Root URL* / *Home URL* / *Base URL* = `https://<gm>/api/v1/auth/oidc/start?provider=keycloak&next=/v2/`. El form híbrido sigue existiendo para `root` / break-glass. |
+| “Si ya abrí el correo/intranet Keycloak, Gratia no pregunte” | **Sí** | SSO del realm + `prompt=none` con hint tras la primera vez (§6.0) |
+| “Poner oauth2-proxy / Gatekeeper / Traefik forward-auth **delante** de GM y fiar `X-Forwarded-User`” | **No** | Doble sesión, rompe JWT GM, CLI, `sl_*`, cookie Strict, JIT/RBAC, emergency `root`. El IdP no debe autorizar APIs de Gratia. |
+| “Validar el access_token de Keycloak en cada request GM” | **No** | GM es el STS (§3). Keycloak no sustituye `HasPermission`. |
+| “SAML IdP-initiated (POST unsolicited al ACS)” | **No en P3** | OIDC no tiene ese flujo; el tile → `start` lo cubre en UX. |
+
+**Keycloak Authorization Services / FGAP / fine-grained admin:** no. Los grupos/roles del realm **alimentan** `user_roles` / `user_groups` (§8); la decisión de “¿puede abrir Jobs?” sigue en GM.
+
+Checklist extra (ops, encima de §9.3):
+
+1. Client type **confidential** (o public + PKCE), Standard flow ON, Implicit OFF, Direct access grants OFF.  
+2. Valid redirect URI **exacta**: `https://<gm>/api/v1/auth/oidc/callback`.  
+3. *Root URL* = start URL de GM (tile del account console).  
+4. Web origins: origen de GM (CORS no aplica al code flow de browser redirect, pero evita líos de JS).  
+5. Mapper **email** + **email verified**; Group Membership → `groups` y/o realm roles → `realm_access.roles`.  
+6. No usar *Identity Brokering* de Keycloak **hacia** GM (GM es el RP, Keycloak es el OP). Broker sí es válido **delante** de Keycloak (ADFS/SAML → Keycloak → GM OIDC).
 
 ---
 
@@ -708,10 +746,11 @@ Helm values `oidc:` para k3s-dev (IdP de lab).
 
 **Keycloak**
 
-1. Client confidential, Standard flow ON, Direct access grants OFF.  
-2. Valid redirect URIs exactas.  
-3. Mapper Group Membership → claim `groups`.  
-4. Email as username o claim `email` verificado.
+1. Client confidential, Standard flow ON, Direct access grants OFF, Implicit OFF.  
+2. Valid redirect URI exacta: `https://<gm>/api/v1/auth/oidc/callback`.  
+3. *Root URL* / Home URL = `https://<gm>/api/v1/auth/oidc/start?provider=keycloak&next=/v2/` (tile “entrar a Gratia”).  
+4. Mapper Group Membership → claim `groups`; email + email verified.  
+5. No Gatekeeper / oauth2-proxy delante de GM (§6.6).
 
 **Entra ID (mapeo recomendado)**
 
@@ -786,6 +825,7 @@ E2E: mock OIDC (Dex/Keycloak testcontainers **o** httptest discovery) — no dep
 | **7** | ¿CLI? | Abierto | Rec: password ahora; `--oidc` después |
 | **8** | ¿IdP de referencia lab? | Abierto | Rec: Keycloak en k3s-dev/bare; guía Entra en el mismo doc |
 | **9** | ¿Saltar el form si hay sesión? | **Cerrado 2026-10-19** | **Sí, sesión GM** (`/auth/me` + refresh). IdP solo con `prompt=none` + hint, nunca oliendo cookies ajenas. §6.0 §11.1 |
+| **10** | ¿Login Keycloak como puerta? | **Cerrado 2026-10-19** | **Sí, recomendado** OIDC SP-initiated (+ tile Root URL). No proxy/Gatekeeper ni Bearer Keycloak en APIs GM. §6.6 |
 
 ---
 
@@ -848,6 +888,7 @@ Auditoría: outcomes `oidc_start`, `oidc_success`, `oidc_denied`, `oidc_provisio
 - Impersonación IdP → tool MCP “on behalf of”.  
 - Multi-tenant `tid` como `tenant_id` de producto.  
 - Keycloak Authorization Services / FGAP.  
+- oauth2-proxy, Keycloak Gatekeeper, Traefik forward-auth o validar Bearer Keycloak en `/api` / `/v1`.  
 - Password grant / ROPC.  
 - Social login (Google personal) como primer IdP de referencia.
 

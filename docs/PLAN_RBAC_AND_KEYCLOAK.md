@@ -632,7 +632,7 @@ Implementación: mapear cada `gm_*` → **el mismo permiso** que la ruta HTTP de
 Resumen:
 
 - Libraries: `coreos/go-oidc/v3`; secrets cifrados (`PLAN_ENCRYPTION_AT_REST` / key en `make secrets-init`).
-- Login **híbrido** (SSO + password local; grill 2026-10-19).
+- Login **híbrido** (SSO + password local; grill 2026-10-19). Keycloak/Entra como **OP OIDC** (tile → `oidc/start`); no Gatekeeper delante de GM.
 - **N IdPs** simultáneos; grants `source=oidc` aislados por `provider_id`.
 - Identidad estable `(issuer, sub)`; JWT de sesión **sigue siendo GM** (HS256 cookie).
 - Sesión: si `/auth/me` = 200, el login **no** muestra el form. IdP silencioso solo con `prompt=none` + hint (no se leen cookies de Entra/Keycloak).
