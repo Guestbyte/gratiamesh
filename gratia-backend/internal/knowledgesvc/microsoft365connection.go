@@ -43,7 +43,11 @@ func ResolveMicrosoft365Connection(ctx context.Context, q *db.Queries, k db.Grat
 
 	switch mode {
 	case "external_inline":
-		cfg, err := ParseMicrosoft365InlineConfig(k.Microsoft365InlineConfig)
+		opened, err := openInline(k.Microsoft365InlineConfig, k.Microsoft365InlineSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("microsoft365_inline_config: %w", err)
+		}
+		cfg, err := ParseMicrosoft365InlineConfig(opened)
 		if err != nil {
 			return nil, err
 		}
@@ -64,7 +68,11 @@ func ResolveMicrosoft365Connection(ctx context.Context, q *db.Queries, k db.Grat
 		if strings.ToLower(strings.TrimSpace(ds.Kind)) != "microsoft365" {
 			return nil, fmt.Errorf("datasource kind must be microsoft365")
 		}
-		cfg, err := ParseMicrosoft365InlineConfig(ds.Config)
+		raw, err := openedDatasourceConfig(ds.Config, ds.ConfigSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("datasource config: %w", err)
+		}
+		cfg, err := ParseMicrosoft365InlineConfig(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +129,11 @@ func ResolveMicrosoft365ConnectionFromProbeInput(
 		if err != nil {
 			return nil, err
 		}
-		cfg, err := ParseMicrosoft365InlineConfig(ds.Config)
+		raw, err := openedDatasourceConfig(ds.Config, ds.ConfigSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("datasource config: %w", err)
+		}
+		cfg, err := ParseMicrosoft365InlineConfig(raw)
 		if err != nil {
 			return nil, err
 		}
