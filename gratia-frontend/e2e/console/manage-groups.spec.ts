@@ -6,6 +6,7 @@ test.describe('v2 manage groups (RBAC P1)', () => {
   test('lists groups and creates a group with roles', async ({ page }) => {
     await page.goto('/v2/manage/groups');
     await expect(page.getByTestId('v2-groups-new')).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId('v2-groups-recipes')).toContainText('eval.manage');
 
     const name = `e2e-builders-${Date.now()}`;
     await page.getByTestId('v2-groups-new').click();
@@ -15,6 +16,8 @@ test.describe('v2 manage groups (RBAC P1)', () => {
 
     const developer = page.getByTestId('v2-groups-roles').locator('label', { hasText: 'developer' });
     await developer.locator('input[type="checkbox"]').check();
+    await expect(page.getByTestId('v2-groups-effective-perms')).toContainText('eval.manage');
+    await expect(page.getByTestId('v2-groups-effective-perms')).toContainText('eval.read');
 
     const createPromise = page.waitForResponse(
       (r) => r.url().includes('/api/v1/rbac/groups') && r.request().method() === 'POST',

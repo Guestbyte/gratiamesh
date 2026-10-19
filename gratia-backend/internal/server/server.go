@@ -28,6 +28,7 @@ import (
 	"gratia/internal/metrics"
 	gratiamiddleware "gratia/internal/middleware"
 	"gratia/internal/observability"
+	"gratia/internal/oidc"
 	"gratia/internal/platformassist"
 	"gratia/internal/rbac"
 	"gratia/internal/roles"
@@ -144,6 +145,7 @@ func (s *Server) setupRoutes() {
 	s.registerSystemRoutes(deps)
 	s.registerProviderRoutes(deps)
 	s.registerAuthRoutes(deps)
+	s.registerOIDCRoutes(deps)
 	s.registerAgentRoutes(deps)
 	s.registerLLMRoutes(deps)
 	s.registerSettingsRoutes(deps)
@@ -256,6 +258,7 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	jobs.ScheduleAutoscaleEvery(ctx, queries, 30*time.Second)
 	if role.IsAPI() {
 		autoscaling.ScheduleAPILoadFlush(ctx, queries, 10*time.Second)
+		oidc.StartStateReaper(ctx, queries)
 	}
 	jobs.ScheduleKnowledgeS3SyncEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleKnowledgeDriveSyncEvery(ctx, queries, 60*time.Second)
