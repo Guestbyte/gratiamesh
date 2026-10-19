@@ -121,7 +121,7 @@ CREATE TABLE gratia.oidc_providers (
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- A lo sumo un default (silent SSO / botón primario si no hay hint).
+-- A lo sumo un default (estilo de botón; silent SSO usa hint, no este flag).
 CREATE UNIQUE INDEX oidc_providers_one_default
     ON gratia.oidc_providers ((true)) WHERE is_default;
 
