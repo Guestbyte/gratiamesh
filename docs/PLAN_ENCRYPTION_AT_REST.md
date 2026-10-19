@@ -2,7 +2,7 @@
 
 > Plan específico para cubrir cifrado en reposo de datos y secretos en GratiaMesh, alineado con TODO_DEFERRED.md (privado), [`COMPLIANCE_DOCUMENTATION.md`](COMPLIANCE_DOCUMENTATION.md), [`SECURITY.md`](../SECURITY.md) y los planes de credenciales ya esbozados en [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) y [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md).
 >
-> **Estado actual:** diseño propuesto (ago 2026) · **Prioridad:** P2 seguridad/compliance · **Riesgo del gap actual:** medio-alto si se usa en entornos multiusuario o regulados.
+> **Estado actual:** diseño de cifrado de columnas (ago 2026). El inventario de datos, el hueco de índices y el plan de volumen/S3 están en [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md) (oct 2026). · **Prioridad:** P2 seguridad/compliance · **Riesgo del gap actual:** medio-alto si se usa en entornos multiusuario o regulados.
 
 ---
 

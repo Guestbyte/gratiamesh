@@ -148,6 +148,40 @@ export const prerender = true;
               </label>
               <span class="g2-field__label" x-text="t('agents.requireRag', 'Require RAG citation in answers')"></span>
             </div>
+            <div class="g2-switch-row">
+              <label class="g2-switch">
+                <input x-model="form.hitlMutating" type="checkbox" @change="checkDirty()" />
+                <span class="g2-switch__track" aria-hidden="true"></span>
+              </label>
+              <span class="g2-field__label" x-text="t('agents.hitlMutating', 'Pause for approval before tools that change data')"></span>
+            </div>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.piiPolicy', 'Personal data in linked knowledge')"></span>
+              <select x-model="form.piiPolicy" class="g2-input g2-input--select" @change="checkDirty()">
+                <option value="allow" x-text="t('agents.piiAllow', 'Allow')"></option>
+                <option value="deny" x-text="t('agents.piiDeny', 'Refuse the run if a collection is marked as containing PII')"></option>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.sponsor', 'Accountable person')"></span>
+              <select x-model="form.sponsorId" class="g2-input g2-input--select" @change="checkDirty()" data-testid="v2-agent-sponsor">
+                <option value="">—</option>
+                <template x-for="u in sponsorCandidates" :key="u.id">
+                  <option :value="u.id" x-text="(u.name ? u.name + ' · ' : '') + u.email"></option>
+                </template>
+              </select>
+              <span class="g2-field__hint" x-show="form.sponsorInferred" x-text="t('agents.sponsorInferred', 'Assigned automatically. Pick the person who answers for this agent.')"></span>
+              <span class="g2-field__hint" x-show="form.sponsorOrphaned" x-text="t('agents.sponsorOrphaned', 'The accountable person was disabled. This agent stays off until you name someone and turn it back on.')"></span>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.aclEmails', 'Limit this agent to these emails')"></span>
+              <input x-model="form.aclEmails" class="g2-input" @input="checkDirty()" data-testid="v2-agent-acl-emails" placeholder="ana@example.com, luis@example.com" />
+              <span class="g2-field__hint" x-text="t('agents.aclHint', 'Leave empty so anyone with permission can use it. A list also keeps the accountable person, even if their email is not written here.')"></span>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.aclGroups', 'Limit this agent to these groups')"></span>
+              <input x-model="form.aclGroups" class="g2-input" @input="checkDirty()" data-testid="v2-agent-acl-groups" placeholder="ops" />
+            </label>
           </div>
         </details>
 

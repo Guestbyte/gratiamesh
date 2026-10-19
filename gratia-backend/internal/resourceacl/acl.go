@@ -1,0 +1,162 @@
+// Package resourceacl is an optional allow-list on agents and knowledge.
+// No rows means the caller's existing role permission is enough.
+package resourceacl
+
+import (
+	"context"
+
+	"gratia/internal/auth"
+	"gratia/internal/db"
+	"gratia/internal/rbac"
+
+	"github.com/google/uuid"
+)
+
+const (
+	TypeAgent     = "agent"
+	TypeKnowledge = "knowledge"
+)
+
+// Visible reports whether the caller may use this resource.
+// A request with no user (jobs, cron) is allowed.
+// rbac.manage bypasses the list. The agent sponsor and the knowledge owner always pass.
+func Visible(ctx context.Context, q *db.Queries, resourceType string, resourceID, principal uuid.UUID) (bool, error) {
+	if q == nil || resourceID == uuid.Nil {
+		return true, nil
+	}
+	uid, ok := userID(ctx)
+	if !ok {
+		return true, nil
+	}
+	manage, err := rbac.New(q).HasPermission(ctx, uid, "rbac.manage")
+	if err != nil {
+		return false, err
+	}
+	if manage {
+		return true, nil
+	}
+	return visibleFor(ctx, q, uid, resourceType, resourceID, principal)
+}
+
+// FilterAgents drops agents the caller cannot use. No user in context keeps the full list.
+func FilterAgents(ctx context.Context, q *db.Queries, agents []db.GratiaAgent) ([]db.GratiaAgent, error) {
+	if q == nil || len(agents) == 0 {
+		return agents, nil
+	}
+	uid, _, open, err := callerScope(ctx, q)
+	if err != nil || open {
+		return agents, err
+	}
+	out := make([]db.GratiaAgent, 0, len(agents))
+	for _, agent := range agents {
+		ok, err := visibleFor(ctx, q, uid, TypeAgent, agent.ID, agent.SponsorID)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, agent)
+		}
+	}
+	return out, nil
+}
+
+// FilterKnowledge drops collections the caller cannot use.
+func FilterKnowledge(ctx context.Context, q *db.Queries, items []db.GratiaKnowledge) ([]db.GratiaKnowledge, error) {
+	if q == nil || len(items) == 0 {
+		return items, nil
+	}
+	uid, _, open, err := callerScope(ctx, q)
+	if err != nil || open {
+		return items, err
+	}
+	out := make([]db.GratiaKnowledge, 0, len(items))
+	for _, item := range items {
+		ok, err := visibleFor(ctx, q, uid, TypeKnowledge, item.ID, uuidOrNil(item.OwnerUserID))
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, item)
+		}
+	}
+	return out, nil
+}
+
+// FilterKnowledgeIDs keeps the knowledge ids the caller may retrieve.
+// Missing rows are dropped. No user in context keeps every id.
+func FilterKnowledgeIDs(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if q == nil || len(ids) == 0 {
+		return ids, nil
+	}
+	uid, _, open, err := callerScope(ctx, q)
+	if err != nil || open {
+		return ids, err
+	}
+	out := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		row, err := q.GetKnowledgeByID(ctx, id)
+		if err != nil {
+			continue
+		}
+		ok, err := visibleFor(ctx, q, uid, TypeKnowledge, id, uuidOrNil(row.OwnerUserID))
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+func callerScope(ctx context.Context, q *db.Queries) (uuid.UUID, bool, bool, error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return uuid.Nil, false, true, nil
+	}
+	manage, err := rbac.New(q).HasPermission(ctx, uid, "rbac.manage")
+	if err != nil {
+		return uuid.Nil, false, false, err
+	}
+	return uid, manage, manage, nil
+}
+
+func visibleFor(ctx context.Context, q *db.Queries, uid uuid.UUID, resourceType string, resourceID, principal uuid.UUID) (bool, error) {
+	if principal != uuid.Nil && principal == uid {
+		return true, nil
+	}
+	n, err := q.CountResourceACL(ctx, db.CountResourceACLParams{
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+	})
+	if err != nil {
+		return false, err
+	}
+	if n == 0 {
+		return true, nil
+	}
+	return q.ResourceACLAllowsUser(ctx, db.ResourceACLAllowsUserParams{
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+		UserID:       uid,
+	})
+}
+
+func userID(ctx context.Context) (uuid.UUID, bool) {
+	raw, err := auth.CurrentUserID(ctx)
+	if err != nil {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func uuidOrNil(id uuid.NullUUID) uuid.UUID {
+	if !id.Valid {
+		return uuid.Nil
+	}
+	return id.UUID
+}
