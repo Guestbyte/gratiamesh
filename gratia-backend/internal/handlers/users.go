@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"gratia/internal/alerts"
 	"gratia/internal/audit"
@@ -25,6 +26,8 @@ type userAPI struct {
 	Role             string             `json:"role"`
 	Roles            []string           `json:"roles,omitempty"`
 	Enabled          bool               `json:"enabled"`
+	AuthMethod       string             `json:"authMethod,omitempty"`
+	HasPassword      bool               `json:"hasPassword"`
 	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt        pgtype.Timestamptz `json:"updatedAt"`
 	TokenQuota       any                `json:"tokenQuota,omitempty"`
@@ -39,6 +42,8 @@ func newUserAPI(u db.GratiaUser, hasAPIKey bool, lastAPIKeyUsedAt pgtype.Timesta
 		Name:             u.Name,
 		Role:             u.Role,
 		Enabled:          u.Enabled,
+		AuthMethod:       u.AuthMethod,
+		HasPassword:      strings.TrimSpace(u.PasswordHash) != "",
 		CreatedAt:        u.CreatedAt,
 		UpdatedAt:        u.UpdatedAt,
 		TokenQuota:       tokenQuotaAPI(u.TokenQuota),

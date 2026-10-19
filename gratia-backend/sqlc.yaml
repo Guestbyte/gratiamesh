@@ -33,9 +33,12 @@ sql:
           - tls
           - ip
           - dlq
+          - oidc
         overrides:
           - go_type: "github.com/pgvector/pgvector-go.Vector"
             db_type: "pg_catalog.vector"
+          - column: "gratia.users.password_hash"
+            go_type: "string"
           - go_type: "github.com/google/uuid.UUID"
             db_type: "uuid"
             nullable: false

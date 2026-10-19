@@ -246,7 +246,29 @@
     "submit": "Iniciar sesión",
     "invalid": "Credenciales inválidas",
     "connectionError": "Error de conexión",
-    "sessionExpired": "Tu sesión ha caducado. Inicia sesión de nuevo para continuar donde estabas."
+    "sessionExpired": "Tu sesión ha caducado. Inicia sesión de nuevo para continuar donde estabas.",
+    "continueWith": "Continuar con {name}",
+    "orPassword": "o entra con contraseña",
+    "useAnother": "Usar otra cuenta",
+    "oidc": {
+      "state": "La sesión de inicio caducó. Inténtalo de nuevo.",
+      "token": "El proveedor de identidad rechazó el inicio de sesión.",
+      "email_missing": "El proveedor no envió un correo.",
+      "email_unverified": "Verifica el correo en el proveedor e inténtalo de nuevo.",
+      "domain_blocked": "Tu dominio de correo no está autorizado en esta instancia.",
+      "not_provisioned": "Aún no hay cuenta GratiaMesh para esta identidad.",
+      "user_disabled": "Esta cuenta está deshabilitada.",
+      "sub_conflict": "Este correo ya está vinculado a otra identidad.",
+      "denied": "Inicio de sesión cancelado.",
+      "sso_silent_failed": "Entra con un proveedor o con tu contraseña.",
+      "oidc_disabled": "El inicio federado está deshabilitado temporalmente.",
+      "provider_disabled": "Ese proveedor de identidad no está disponible.",
+      "subject_missing": "El proveedor no envió un subject."
+    }
+  },
+  "identity": {
+    "title": "Identidad",
+    "subtitle": "Proveedores OIDC (Keycloak, Entra ID, …). El IdP autentica; GratiaMesh autoriza con RBAC local."
   },
   "home": {
     "title": "Inicio",
@@ -1576,6 +1598,11 @@
   "groups": {
     "title": "Grupos",
     "subtitle": "Los equipos heredan roles para todos sus miembros. Asigna personas aquí; define las matrices de roles en RBAC.",
+    "subtitleHtml": "Los equipos heredan roles para todos sus miembros. Asigna personas aquí; define las matrices de roles en <a href=\"/v2/manage/rbac\">RBAC</a>. Los grupos no tienen permisos propios.",
+    "recipesHtml": "Receta de capacidades: rol custom en RBAC y luego asígnalo aquí. <strong>Operadores de eval</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>eval.manage</code>. <strong>Visores eval / FinOps</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>metrics.view</code> (resultados y gasto, sin crear ni ejecutar).",
+    "effectivePerms": "Permisos efectivos",
+    "effectivePermsEmpty": "Aún no hay permisos — elige al menos un rol, o crea un rol custom en RBAC.",
+    "helpFormPerms": "Unión en vivo de los códigos de permiso de los roles marcados (lo que pueden hacer los miembros).",
     "newGroup": "Nuevo grupo",
     "searchPlaceholder": "Filtrar por nombre…",
     "countOf": "{n} de {m} grupos",
