@@ -577,7 +577,8 @@ type Querier interface {
 	SyncUserLegacyRole(ctx context.Context, arg SyncUserLegacyRoleParams) error
 	TopLLMsByUsageSince(ctx context.Context, arg TopLLMsByUsageSinceParams) ([]TopLLMsByUsageSinceRow, error)
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
-	TouchBackgroundJobHeartbeat(ctx context.Context, id int64) error
+	// Zero rows means this worker no longer owns the job (reclaimed or finished).
+	TouchBackgroundJobHeartbeat(ctx context.Context, arg TouchBackgroundJobHeartbeatParams) (int64, error)
 	TouchConversationUpdatedAt(ctx context.Context, id uuid.UUID) error
 	TouchOIDCUserLink(ctx context.Context, id uuid.UUID) error
 	TouchToolHTTPKeyLastUsed(ctx context.Context, id uuid.UUID) error
