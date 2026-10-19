@@ -22,6 +22,12 @@ const (
 	PrefixUserDocs  = "userdocs"
 )
 
+// PrefixLister is implemented by the S3 store. The noop store does not list.
+type PrefixLister interface {
+	ListPrefix(ctx context.Context, prefix string, limit int) ([]string, error)
+	Exists(ctx context.Context, objectKey string) (bool, error)
+}
+
 // Store abstracts S3-compatible object storage.
 type Store interface {
 	Enabled() bool

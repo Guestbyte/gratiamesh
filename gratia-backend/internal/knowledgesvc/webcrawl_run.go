@@ -176,7 +176,11 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 		}
 	}
 
-	cfg, err := WebConfigFromKnowledge(k.WebInlineConfig)
+	openedWeb, err := openInline(k.WebInlineConfig, k.WebInlineSecretEnc)
+	if err != nil {
+		return nil, false, err
+	}
+	cfg, err := WebConfigFromKnowledge(openedWeb)
 	if err != nil {
 		return nil, false, err
 	}

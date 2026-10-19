@@ -69,8 +69,12 @@ func actionCreateDatasource(ctx context.Context, queries *db.Queries, args json.
 	if len(cfg) == 0 || string(cfg) == "null" {
 		cfg = []byte("{}")
 	}
+	publicCfg, secretEnc, serr := datasources.SaveStoredConfig(cfg)
+	if serr != nil {
+		return "", fmt.Errorf("cannot seal datasource credentials")
+	}
 	created, err := queries.CreateDatasource(ctx, db.CreateDatasourceParams{
-		Name: name, Slug: slug, Kind: kind, Config: cfg, Status: "unknown",
+		Name: name, Slug: slug, Kind: kind, Config: publicCfg, Status: "unknown", ConfigSecretEnc: secretEnc,
 	})
 	if err != nil {
 		return "", fmt.Errorf("create datasource: %w", err)
@@ -123,15 +127,25 @@ func actionUpdateDatasource(ctx context.Context, queries *db.Queries, args json.
 		slug = slugutil.Normalize(*params.Slug, "datasource")
 	}
 	cfg := existing.Config
+	secretEnc := existing.ConfigSecretEnc
 	if len(params.Config) > 0 && string(params.Config) != "null" {
-		merged, merr := datasources.MergeSecrets(params.Config, existing.Config)
+		opened, oerr := datasources.OpenStoredConfig(existing.Config, existing.ConfigSecretEnc)
+		if oerr != nil {
+			return "", fmt.Errorf("cannot open stored credentials")
+		}
+		merged, merr := datasources.MergeSecrets(params.Config, opened)
 		if merr != nil {
 			return "", fmt.Errorf("invalid config: %w", merr)
 		}
-		cfg = merged
+		publicCfg, enc, serr := datasources.SaveStoredConfig(merged)
+		if serr != nil {
+			return "", fmt.Errorf("cannot seal datasource credentials")
+		}
+		cfg = publicCfg
+		secretEnc = enc
 	}
 	updated, err := queries.UpdateDatasource(ctx, db.UpdateDatasourceParams{
-		ID: existing.ID, Name: name, Slug: slug, Kind: kind, Config: cfg, Status: existing.Status,
+		ID: existing.ID, Name: name, Slug: slug, Kind: kind, Config: cfg, Status: existing.Status, ConfigSecretEnc: secretEnc,
 	})
 	if err != nil {
 		return "", fmt.Errorf("update datasource: %w", err)
@@ -197,7 +211,11 @@ func actionProbeDatasource(ctx context.Context, queries *db.Queries, args json.R
 	if err != nil {
 		return "", err
 	}
-	result := datasources.Probe(ctx, existing.Kind, existing.Config)
+	probeCfg, oerr := datasources.OpenStoredConfig(existing.Config, existing.ConfigSecretEnc)
+	if oerr != nil {
+		return "", fmt.Errorf("cannot open stored credentials")
+	}
+	result := datasources.Probe(ctx, existing.Kind, probeCfg)
 	status := "ok"
 	errMsg := ""
 	if !result.OK {
