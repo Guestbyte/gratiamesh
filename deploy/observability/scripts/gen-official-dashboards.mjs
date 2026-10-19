@@ -1871,6 +1871,34 @@ function buildAgent() {
   const dayRange = `day BETWEEN ($__timeFrom() AT TIME ZONE 'UTC')::date AND ($__timeTo() AT TIME ZONE 'UTC')::date`;
   const tsRange = `created_at BETWEEN $__timeFrom()::timestamptz AND $__timeTo()::timestamptz`;
 
+  panels.push(row('Fleet — review first', y));
+  y += 1;
+  panels.push(
+    sqlTable(
+      'Agents to review',
+      `SELECT indicator, name, agent_type, enabled, review_hint, last_status,
+              last_run_at, tokens_30d, tool_errors_30d, cases_passed, cases_total, pii_policy
+       FROM gratia_metrics.v_agent_fleet
+       ORDER BY
+         CASE review_hint
+           WHEN 'review_eval' THEN 0
+           WHEN 'review_tools' THEN 1
+           WHEN 'review_stale' THEN 2
+           WHEN 'review_never_run' THEN 3
+           WHEN 'ok' THEN 4
+           ELSE 5
+         END,
+         tokens_30d DESC NULLS LAST
+       LIMIT 100`,
+      y, 0, 24, 8,
+      {
+        description: 'Todos los agentes de la instancia: actividad 30d, eval, errores de tools y pista de revisión. No incluye agentes fuera de Gratia.',
+        normal: 'review_hint=ok en los agentes que importan.',
+      },
+    ),
+  );
+  y += 8;
+
   panels.push(row('Selected agent', y));
   y += 1;
   panels.push(
