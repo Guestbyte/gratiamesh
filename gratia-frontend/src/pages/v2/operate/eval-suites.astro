@@ -17,7 +17,7 @@ export const prerender = true;
         <a class="g2-btn" href="/v2/operate/eval-datasets" data-testid="v2-eval-suites-link-datasets" x-text="t('eval.evalDatasets', 'Eval datasets')"></a>
         <a class="g2-btn" href="/v2/operate/eval-runs" data-testid="v2-eval-suites-link-runs" x-text="t('eval.evalRuns', 'Eval runs')"></a>
         <button type="button" class="g2-btn" @click="load()" :disabled="loading" data-testid="v2-eval-suites-refresh">⟳ <span x-text="t('common.refresh', 'Refresh')"></span></button>
-        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-eval-suites-create">+ <span x-text="t('eval.createSuite', 'Create suite')"></span></button>
+        <button type="button" class="g2-btn g2-btn--primary" x-show="canManage" x-cloak @click="openCreate()" data-testid="v2-eval-suites-create">+ <span x-text="t('eval.createSuite', 'Create suite')"></span></button>
       </div>
     </header>
 
@@ -54,9 +54,9 @@ export const prerender = true;
               </td>
               <td class="g2-cell-muted" x-text="fmtDate(row.updated_at)"></td>
               <td class="g2-table__td-actions">
-                <button type="button" class="g2-icon-btn" :title="t('eval.runEvaluation', 'Run evaluation')" @click="runSuite(row)" data-testid="v2-eval-suites-run">▶</button>
-                <button type="button" class="g2-icon-btn" :title="t('eval.schedule', 'Schedule')" @click="openSchedule(row)" data-testid="v2-eval-suites-schedule">⏱</button>
-                <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteSuite(row)" data-testid="v2-eval-suites-delete">🗑</button>
+                <button type="button" class="g2-icon-btn" x-show="canManage" x-cloak :title="t('eval.runEvaluation', 'Run evaluation')" @click="runSuite(row)" data-testid="v2-eval-suites-run">▶</button>
+                <button type="button" class="g2-icon-btn" x-show="canManage" x-cloak :title="t('eval.schedule', 'Schedule')" @click="openSchedule(row)" data-testid="v2-eval-suites-schedule">⏱</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" x-show="canManage" x-cloak :title="t('common.delete', 'Delete')" @click="deleteSuite(row)" data-testid="v2-eval-suites-delete">🗑</button>
               </td>
             </tr>
           </template>
@@ -67,7 +67,7 @@ export const prerender = true;
         <p x-text="t('eval.suitesEmpty', 'No eval suites yet.')"></p>
         <p class="g2-field__hint" x-text="t('eval.suitesEmptyHint', 'Create a suite from a published dataset version, then run or schedule evaluations.')"></p>
         <div class="g2-header-actions" style="justify-content:center;margin-top:0.75rem">
-          <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" x-text="t('eval.createSuite', 'Create suite')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" x-show="canManage" x-cloak @click="openCreate()" x-text="t('eval.createSuite', 'Create suite')"></button>
           <a class="g2-btn" href="/v2/operate/eval-datasets" x-text="t('eval.evalDatasets', 'Eval datasets')"></a>
         </div>
       </div>
@@ -348,10 +348,10 @@ export const prerender = true;
             </div>
           </div>
           <div class="g2-header-actions" style="margin-top:1rem">
-            <button type="button" class="g2-btn g2-btn--primary" @click="runSuite(detail)" data-testid="v2-eval-suites-detail-run" x-text="t('eval.runEvaluation', 'Run evaluation')"></button>
-            <button type="button" class="g2-btn" @click="openPromptImprove(detail)" data-testid="v2-eval-suites-detail-improve" x-text="t('eval.promptImprove', 'Auto-improve prompt')"></button>
-            <button type="button" class="g2-btn" @click="openSchedule(detail)" x-text="t('eval.schedule', 'Schedule')"></button>
-            <button type="button" class="g2-btn" @click="openEdit(detail)" x-text="t('common.edit', 'Edit')"></button>
+            <button type="button" class="g2-btn g2-btn--primary" x-show="canManage" x-cloak @click="runSuite(detail)" data-testid="v2-eval-suites-detail-run" x-text="t('eval.runEvaluation', 'Run evaluation')"></button>
+            <button type="button" class="g2-btn" x-show="canManage" x-cloak @click="openPromptImprove(detail)" data-testid="v2-eval-suites-detail-improve" x-text="t('eval.promptImprove', 'Auto-improve prompt')"></button>
+            <button type="button" class="g2-btn" x-show="canManage" x-cloak @click="openSchedule(detail)" x-text="t('eval.schedule', 'Schedule')"></button>
+            <button type="button" class="g2-btn" x-show="canManage" x-cloak @click="openEdit(detail)" x-text="t('common.edit', 'Edit')"></button>
             <a class="g2-btn" :href="'/v2/operate/eval-runs?suite_id=' + detail?.id" x-text="t('eval.viewRuns', 'View runs')"></a>
           </div>
         </div>
@@ -424,14 +424,14 @@ export const prerender = true;
         </div>
         <footer class="g2-dialog__footer">
           <button type="button" class="g2-btn" @click="improveOpen = false" x-text="t('common.close', 'Close')"></button>
-          <button type="button" class="g2-btn" x-show="improveJob && (improveJob.status === 'pending' || improveJob.status === 'running')"
+          <button type="button" class="g2-btn" x-show="canManage && improveJob && (improveJob.status === 'pending' || improveJob.status === 'running')"
             @click="cancelPromptImprove()" data-testid="v2-eval-suites-improve-cancel" x-text="t('eval.cancelImprove', 'Cancel job')"></button>
-          <button type="button" class="g2-btn"
+          <button type="button" class="g2-btn" x-show="canManage" x-cloak
             :class="{ 'g2-btn--primary': !canAcceptImprove() }"
             @click="startPromptImprove()" :disabled="improveStarting"
             data-testid="v2-eval-suites-improve-start"
             x-text="improveStarting ? t('common.loading', 'Loading…') : t('eval.startImprove', 'Start improve')"></button>
-          <button type="button" class="g2-btn g2-btn--primary" x-show="canAcceptImprove()"
+          <button type="button" class="g2-btn g2-btn--primary" x-show="canManage && canAcceptImprove()"
             @click="acceptPromptImprove(null)" data-testid="v2-eval-suites-improve-accept"
             x-text="t('eval.acceptBestPrompt', 'Accept best → update agent')"></button>
         </footer>
