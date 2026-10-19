@@ -1,14 +1,13 @@
 package oidc
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strings"
 )
 
 // Claims is the identity + group payload extracted from a verified id_token
-// (plus optional unverified access-token group/role claims).
+// (plus optional signature-checked access-token group/role claims).
 type Claims struct {
 	Subject       string
 	Issuer        string
@@ -42,29 +41,17 @@ func ParseClaims(raw map[string]any, emailClaim, nameClaim, groupsClaim string, 
 	if raw == nil {
 		raw = map[string]any{}
 	}
-	if emailClaim == "" {
-		emailClaim = "email"
-	}
-	if nameClaim == "" {
-		nameClaim = "name"
-	}
-	if groupsClaim == "" {
-		groupsClaim = "groups"
-	}
+	emailClaim = safeClaim(emailClaim, "email")
+	nameClaim = safeClaim(nameClaim, "name")
+	groupsClaim = safeClaim(groupsClaim, "groups")
 	c := Claims{Raw: raw}
 	c.Subject = firstString(raw, "sub")
 	c.Issuer = firstString(raw, "iss")
 	c.Email = firstString(raw, emailClaim)
-	if c.Email == "" {
-		c.Email = firstString(raw, "preferred_username")
-	}
-	c.Name = firstString(raw, nameClaim)
+	c.Name = SanitizeText(firstString(raw, nameClaim), 120)
 	c.EmailVerified = parseVerified(raw["email_verified"])
 	c.Groups = ExtractClaimValues(raw, groupsClaim)
-	rolesClaim := extra.RolesClaim
-	if rolesClaim == "" {
-		rolesClaim = "roles"
-	}
+	rolesClaim := safeClaim(extra.RolesClaim, "roles")
 	c.Roles = ExtractClaimValues(raw, rolesClaim)
 	if len(c.Roles) == 0 {
 		c.Roles = ExtractClaimValues(raw, "realm_access.roles")
@@ -78,23 +65,19 @@ func ParseClaims(raw map[string]any, emailClaim, nameClaim, groupsClaim string, 
 	return c
 }
 
-// MergeAccessTokenClaims adds groups/roles from an access token payload without
-// using it for identity (iss/sub/email stay from the verified id_token).
-func (c *Claims) MergeAccessTokenClaims(accessToken, groupsClaim, rolesClaim string) {
-	payload := decodeJWTPayload(accessToken)
-	if payload == nil {
+// MergeVerifiedAccessClaims adds groups/roles from an access-token payload that
+// the caller has already verified (JWKS). Identity claims stay on the id_token.
+// A nil payload is ignored so an opaque or unverifiable access token cannot mint grants.
+func (c *Claims) MergeVerifiedAccessClaims(payload map[string]any, groupsClaim, rolesClaim string) {
+	if c == nil || payload == nil {
 		return
 	}
 	if _, ok := payload["_claim_names"]; ok {
 		c.GroupsOverage = true
 		return
 	}
-	if groupsClaim == "" {
-		groupsClaim = "groups"
-	}
-	if rolesClaim == "" {
-		rolesClaim = "roles"
-	}
+	groupsClaim = safeClaim(groupsClaim, "groups")
+	rolesClaim = safeClaim(rolesClaim, "roles")
 	c.Groups = uniqueStrings(append(c.Groups, ExtractClaimValues(payload, groupsClaim)...))
 	c.Roles = uniqueStrings(append(c.Roles, ExtractClaimValues(payload, rolesClaim)...))
 	if len(ExtractClaimValues(payload, "realm_access.roles")) > 0 {
@@ -173,22 +156,6 @@ func firstString(m map[string]any, key string) string {
 	}
 	s, _ := v.(string)
 	return strings.TrimSpace(s)
-}
-
-func decodeJWTPayload(raw string) map[string]any {
-	parts := strings.Split(raw, ".")
-	if len(parts) < 2 {
-		return nil
-	}
-	b, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return nil
-	}
-	var m map[string]any
-	if err := json.Unmarshal(b, &m); err != nil {
-		return nil
-	}
-	return m
 }
 
 func uniqueStrings(in []string) []string {

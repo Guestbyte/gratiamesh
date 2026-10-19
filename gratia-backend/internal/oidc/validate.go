@@ -2,7 +2,6 @@ package oidc
 
 import (
 	"fmt"
-	"net/url"
 	"regexp"
 	"strings"
 )
@@ -50,25 +49,25 @@ func NormalizeAndValidate(in *ProviderInput) error {
 	if !providerNameRe.MatchString(in.Name) {
 		return fmt.Errorf("%w: use lowercase slug (a-z, 0-9, hyphen)", ErrInvalidName)
 	}
-	in.DisplayName = strings.TrimSpace(in.DisplayName)
+	in.DisplayName = SanitizeText(in.DisplayName, 80)
 	if in.DisplayName == "" {
 		in.DisplayName = in.Name
 	}
 	in.Issuer = strings.TrimRight(strings.TrimSpace(in.Issuer), "/")
-	if err := validateIssuer(in.Issuer); err != nil {
+	if err := ValidateIssuerURL(in.Issuer); err != nil {
 		return err
 	}
 	in.ClientID = strings.TrimSpace(in.ClientID)
-	if in.ClientID == "" {
+	if !validClientID(in.ClientID) {
 		return fmt.Errorf("%w: client_id required", ErrInvalidIssuer)
 	}
-	in.RedirectURI = strings.TrimSpace(in.RedirectURI)
-	if in.RedirectURI == "" {
-		in.RedirectURI = DefaultRedirectURI()
+	// Ignore any admin-supplied ACS. Authorization and token exchange use this value.
+	in.RedirectURI = CanonicalRedirectURI()
+	scopes, err := normalizeScopes(in.Scopes)
+	if err != nil {
+		return err
 	}
-	if in.Scopes == "" {
-		in.Scopes = "openid email profile"
-	}
+	in.Scopes = scopes
 	if in.EmailClaim == "" {
 		in.EmailClaim = "email"
 	}
@@ -78,6 +77,10 @@ func NormalizeAndValidate(in *ProviderInput) error {
 	if in.GroupsClaim == "" {
 		in.GroupsClaim = "groups"
 	}
+	if !ValidClaimName(in.EmailClaim) || !ValidClaimName(in.NameClaim) || !ValidClaimName(in.GroupsClaim) {
+		return fmt.Errorf("%w: claim", ErrInvalidIssuer)
+	}
+	in.GroupPrefix = SanitizeText(in.GroupPrefix, 64)
 	if in.DefaultRole == "" {
 		in.DefaultRole = "operator"
 	}
@@ -118,17 +121,6 @@ func ValidateDefaultRole(name string) error {
 	}
 	if _, blocked := defaultRoleDenylist[n]; blocked {
 		return ErrDefaultRole
-	}
-	return nil
-}
-
-func validateIssuer(issuer string) error {
-	u, err := url.Parse(issuer)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
-		return ErrInvalidIssuer
-	}
-	if u.Fragment != "" || u.User != nil {
-		return ErrInvalidIssuer
 	}
 	return nil
 }

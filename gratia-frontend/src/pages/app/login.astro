@@ -46,7 +46,7 @@ export const prerender = true;
             </template>
             <p class="app-login__divider">or sign in with password</p>
           </div>
-          <p x-show="oidcError" x-cloak class="app-login__error" data-testid="app-login-oidc-error" x-text="oidcError"></p>
+          <p x-show="oidcError" x-cloak class="app-login__error" data-testid="app-login-oidc-error" x-text="oidcErrorText()"></p>
           <label class="app-field">
             <span class="app-field__label">Email</span>
             <input x-model="email" type="text" class="app-field__input" placeholder="Email or username" autocomplete="username" required data-testid="app-login-email" />
@@ -75,9 +75,28 @@ export const prerender = true;
           ready: false,
           providers: [],
           oidcError: '',
+          oidcMessages: {
+            state: 'Sign-in session expired. Try again.',
+            token: 'Identity provider rejected the sign-in. Try again.',
+            email_missing: 'Your identity provider did not send an email.',
+            email_unverified: 'Verify your email at the identity provider, then try again.',
+            domain_blocked: 'Your email domain is not allowed on this instance.',
+            not_provisioned: 'No GratiaMesh account exists for this identity yet.',
+            user_disabled: 'This account is disabled.',
+            sub_conflict: 'This email is already linked to a different identity.',
+            subject_missing: 'The identity provider did not send a subject.',
+            denied: 'Sign-in was cancelled.',
+            sso_silent_failed: 'Sign in with a provider or your password.',
+            oidc_disabled: 'Single sign-on is temporarily disabled.',
+            provider_disabled: 'That identity provider is not available.',
+          },
+          oidcErrorText() {
+            return this.oidcMessages[this.oidcError] || '';
+          },
           async boot() {
             const params = new URLSearchParams(window.location.search);
-            this.oidcError = params.get('oidc_error') || '';
+            const oidcCode = params.get('oidc_error') || '';
+            this.oidcError = this.oidcMessages[oidcCode] ? oidcCode : '';
             try {
               const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
               if (meRes.ok) {
