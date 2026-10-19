@@ -24,17 +24,18 @@ func (q *Queries) CountDatasources(ctx context.Context) (int64, error) {
 }
 
 const createDatasource = `-- name: CreateDatasource :one
-INSERT INTO gratia.datasources (name, slug, kind, config, status)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug
+INSERT INTO gratia.datasources (name, slug, kind, config, status, config_secret_enc)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug, config_secret_enc
 `
 
 type CreateDatasourceParams struct {
-	Name   string `db:"name" json:"name"`
-	Slug   string `db:"slug" json:"slug"`
-	Kind   string `db:"kind" json:"kind"`
-	Config []byte `db:"config" json:"config"`
-	Status string `db:"status" json:"status"`
+	Name            string `db:"name" json:"name"`
+	Slug            string `db:"slug" json:"slug"`
+	Kind            string `db:"kind" json:"kind"`
+	Config          []byte `db:"config" json:"config"`
+	Status          string `db:"status" json:"status"`
+	ConfigSecretEnc []byte `db:"config_secret_enc" json:"configSecretEnc"`
 }
 
 func (q *Queries) CreateDatasource(ctx context.Context, arg CreateDatasourceParams) (GratiaDatasource, error) {
@@ -44,6 +45,7 @@ func (q *Queries) CreateDatasource(ctx context.Context, arg CreateDatasourcePara
 		arg.Kind,
 		arg.Config,
 		arg.Status,
+		arg.ConfigSecretEnc,
 	)
 	var i GratiaDatasource
 	err := row.Scan(
@@ -57,6 +59,7 @@ func (q *Queries) CreateDatasource(ctx context.Context, arg CreateDatasourcePara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Slug,
+		&i.ConfigSecretEnc,
 	)
 	return i, err
 }
@@ -71,7 +74,7 @@ func (q *Queries) DeleteDatasource(ctx context.Context, id uuid.UUID) error {
 }
 
 const getDatasourceByID = `-- name: GetDatasourceByID :one
-SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug FROM gratia.datasources WHERE id = $1
+SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug, config_secret_enc FROM gratia.datasources WHERE id = $1
 `
 
 func (q *Queries) GetDatasourceByID(ctx context.Context, id uuid.UUID) (GratiaDatasource, error) {
@@ -88,12 +91,13 @@ func (q *Queries) GetDatasourceByID(ctx context.Context, id uuid.UUID) (GratiaDa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Slug,
+		&i.ConfigSecretEnc,
 	)
 	return i, err
 }
 
 const getDatasourceBySlug = `-- name: GetDatasourceBySlug :one
-SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug FROM gratia.datasources WHERE slug = $1
+SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug, config_secret_enc FROM gratia.datasources WHERE slug = $1
 `
 
 func (q *Queries) GetDatasourceBySlug(ctx context.Context, slug string) (GratiaDatasource, error) {
@@ -110,12 +114,13 @@ func (q *Queries) GetDatasourceBySlug(ctx context.Context, slug string) (GratiaD
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Slug,
+		&i.ConfigSecretEnc,
 	)
 	return i, err
 }
 
 const listDatasources = `-- name: ListDatasources :many
-SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug FROM gratia.datasources ORDER BY created_at DESC
+SELECT id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug, config_secret_enc FROM gratia.datasources ORDER BY created_at DESC
 `
 
 func (q *Queries) ListDatasources(ctx context.Context) ([]GratiaDatasource, error) {
@@ -138,6 +143,7 @@ func (q *Queries) ListDatasources(ctx context.Context) ([]GratiaDatasource, erro
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.Slug,
+			&i.ConfigSecretEnc,
 		); err != nil {
 			return nil, err
 		}
@@ -149,20 +155,70 @@ func (q *Queries) ListDatasources(ctx context.Context) ([]GratiaDatasource, erro
 	return items, nil
 }
 
+const listDatasourcesWithPlainSecrets = `-- name: ListDatasourcesWithPlainSecrets :many
+SELECT id, config, config_secret_enc FROM gratia.datasources
+WHERE config_secret_enc IS NULL
+LIMIT $1
+`
+
+type ListDatasourcesWithPlainSecretsRow struct {
+	ID              uuid.UUID `db:"id" json:"id"`
+	Config          []byte    `db:"config" json:"config"`
+	ConfigSecretEnc []byte    `db:"config_secret_enc" json:"configSecretEnc"`
+}
+
+func (q *Queries) ListDatasourcesWithPlainSecrets(ctx context.Context, limit int32) ([]ListDatasourcesWithPlainSecretsRow, error) {
+	rows, err := q.db.Query(ctx, listDatasourcesWithPlainSecrets, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDatasourcesWithPlainSecretsRow{}
+	for rows.Next() {
+		var i ListDatasourcesWithPlainSecretsRow
+		if err := rows.Scan(&i.ID, &i.Config, &i.ConfigSecretEnc); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sealDatasourceConfig = `-- name: SealDatasourceConfig :exec
+UPDATE gratia.datasources
+SET config = $2, config_secret_enc = $3, updated_at = now()
+WHERE id = $1
+`
+
+type SealDatasourceConfigParams struct {
+	ID              uuid.UUID `db:"id" json:"id"`
+	Config          []byte    `db:"config" json:"config"`
+	ConfigSecretEnc []byte    `db:"config_secret_enc" json:"configSecretEnc"`
+}
+
+func (q *Queries) SealDatasourceConfig(ctx context.Context, arg SealDatasourceConfigParams) error {
+	_, err := q.db.Exec(ctx, sealDatasourceConfig, arg.ID, arg.Config, arg.ConfigSecretEnc)
+	return err
+}
+
 const updateDatasource = `-- name: UpdateDatasource :one
 UPDATE gratia.datasources
-SET name = $2, slug = $3, kind = $4, config = $5, status = $6, updated_at = now()
+SET name = $2, slug = $3, kind = $4, config = $5, status = $6, config_secret_enc = $7, updated_at = now()
 WHERE id = $1
-RETURNING id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug
+RETURNING id, name, kind, config, status, last_probed_at, last_probe_error, created_at, updated_at, slug, config_secret_enc
 `
 
 type UpdateDatasourceParams struct {
-	ID     uuid.UUID `db:"id" json:"id"`
-	Name   string    `db:"name" json:"name"`
-	Slug   string    `db:"slug" json:"slug"`
-	Kind   string    `db:"kind" json:"kind"`
-	Config []byte    `db:"config" json:"config"`
-	Status string    `db:"status" json:"status"`
+	ID              uuid.UUID `db:"id" json:"id"`
+	Name            string    `db:"name" json:"name"`
+	Slug            string    `db:"slug" json:"slug"`
+	Kind            string    `db:"kind" json:"kind"`
+	Config          []byte    `db:"config" json:"config"`
+	Status          string    `db:"status" json:"status"`
+	ConfigSecretEnc []byte    `db:"config_secret_enc" json:"configSecretEnc"`
 }
 
 func (q *Queries) UpdateDatasource(ctx context.Context, arg UpdateDatasourceParams) (GratiaDatasource, error) {
@@ -173,6 +229,7 @@ func (q *Queries) UpdateDatasource(ctx context.Context, arg UpdateDatasourcePara
 		arg.Kind,
 		arg.Config,
 		arg.Status,
+		arg.ConfigSecretEnc,
 	)
 	var i GratiaDatasource
 	err := row.Scan(
@@ -186,6 +243,7 @@ func (q *Queries) UpdateDatasource(ctx context.Context, arg UpdateDatasourcePara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Slug,
+		&i.ConfigSecretEnc,
 	)
 	return i, err
 }

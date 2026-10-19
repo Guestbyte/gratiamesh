@@ -37,6 +37,19 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodPost, "/api/v1/app-settings/hnsw-rebuild", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PostRebuildHNSW)), &docs.Route{
+		Summary:     "Reconstruir índice HNSW",
+		Description: "Encola un job que crea los índices parciales de chunk_embeddings con m y ef_construction de Settings.",
+		OperationID: "rebuildHnswIndex",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusAccepted:     {Description: "Job encolado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodPatch, "/api/v1/app-settings", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PatchAppSettings)), &docs.Route{
 		Summary:     "Actualizar configuraci?n",
 		Description: "Parcial: nombre, log level, concurrencia, chunks, rate limit (solo admin).",

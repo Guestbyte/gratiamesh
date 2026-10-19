@@ -102,15 +102,21 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "api_key is required for shared provider credentials")
 		return
 	}
+	apiKey, apiKeyEnc, sealErr := llmgateway.SealAPIKey(req.APIKey)
+	if sealErr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal api_key")
+		return
+	}
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 	row, err := queries.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
-		Name:    name,
-		Kind:    kind,
-		Config:  configJSON,
-		Enabled: enabled,
-		APIKey:  pgtype.Text{String: strings.TrimSpace(req.APIKey), Valid: true},
+		Name:      name,
+		Kind:      kind,
+		Config:    configJSON,
+		Enabled:   enabled,
+		APIKey:    apiKey,
+		APIKeyEnc: apiKeyEnc,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -173,17 +179,25 @@ func UpdateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	apiKey := existing.APIKey
+	apiKeyEnc := existing.APIKeyEnc
 	if strings.TrimSpace(req.APIKey) != "" {
-		apiKey = pgtype.Text{String: strings.TrimSpace(req.APIKey), Valid: true}
+		sealed, enc, sealErr := llmgateway.SealAPIKey(req.APIKey)
+		if sealErr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "cannot seal api_key")
+			return
+		}
+		apiKey = sealed
+		apiKeyEnc = enc
 	}
 
 	row, err := queries.UpdateLLMProvider(ctx, db.UpdateLLMProviderParams{
-		ID:      id,
-		Name:    name,
-		Kind:    kind,
-		Config:  configJSON,
-		Enabled: enabled,
-		APIKey:  apiKey,
+		ID:        id,
+		Name:      name,
+		Kind:      kind,
+		Config:    configJSON,
+		Enabled:   enabled,
+		APIKey:    apiKey,
+		APIKeyEnc: apiKeyEnc,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -271,7 +285,7 @@ func encodeLLMProviderConfig(cfg map[string]interface{}) ([]byte, error) {
 }
 
 func llmProviderHasAPIKey(p db.GratiaLLMProvider) bool {
-	return p.APIKey.Valid && strings.TrimSpace(p.APIKey.String) != ""
+	return llmgateway.ProviderHasAPIKey(p)
 }
 
 // llmgatewayProviderHasCredential reports whether the given provider name

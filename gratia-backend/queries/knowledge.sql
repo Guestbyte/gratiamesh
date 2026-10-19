@@ -43,12 +43,19 @@ INSERT INTO gratia.knowledge (
     microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path,
     microsoft365_file_pattern, microsoft365_recursive,
     extraction_mode,
-    discovery_profile
+    discovery_profile,
+    s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc,
+    web_inline_secret_enc, microsoft365_inline_secret_enc
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
     COALESCE(NULLIF(sqlc.arg('extraction_mode')::text, ''), 'inherit'),
-    COALESCE(NULLIF(sqlc.arg('discovery_profile')::text, ''), 'off')
+    COALESCE(NULLIF(sqlc.arg('discovery_profile')::text, ''), 'off'),
+    sqlc.narg('s3_inline_secret_enc'),
+    sqlc.narg('drive_inline_secret_enc'),
+    sqlc.narg('git_inline_secret_enc'),
+    sqlc.narg('web_inline_secret_enc'),
+    sqlc.narg('microsoft365_inline_secret_enc')
 )
 RETURNING *;
 
@@ -77,13 +84,33 @@ SET name = sqlc.arg('name'),
     s3_bucket = sqlc.arg('s3_bucket'),
     embedding_llm_id = sqlc.arg('embedding_llm_id'),
     s3_inline_config = COALESCE(sqlc.narg('s3_inline_config')::jsonb, s3_inline_config),
+    s3_inline_secret_enc = CASE
+        WHEN sqlc.narg('s3_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('s3_inline_secret_enc')::bytea
+        ELSE s3_inline_secret_enc
+    END,
     drive_inline_config = COALESCE(sqlc.narg('drive_inline_config')::jsonb, drive_inline_config),
+    drive_inline_secret_enc = CASE
+        WHEN sqlc.narg('drive_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('drive_inline_secret_enc')::bytea
+        ELSE drive_inline_secret_enc
+    END,
     drive_folder_id = sqlc.arg('drive_folder_id'),
     git_inline_config = COALESCE(sqlc.narg('git_inline_config')::jsonb, git_inline_config),
+    git_inline_secret_enc = CASE
+        WHEN sqlc.narg('git_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('git_inline_secret_enc')::bytea
+        ELSE git_inline_secret_enc
+    END,
     git_path_prefix = COALESCE(sqlc.narg('git_path_prefix'), git_path_prefix),
     git_branch = COALESCE(sqlc.narg('git_branch'), git_branch),
     web_inline_config = COALESCE(sqlc.narg('web_inline_config')::jsonb, web_inline_config),
+    web_inline_secret_enc = CASE
+        WHEN sqlc.narg('web_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('web_inline_secret_enc')::bytea
+        ELSE web_inline_secret_enc
+    END,
     microsoft365_inline_config = COALESCE(sqlc.narg('microsoft365_inline_config')::jsonb, microsoft365_inline_config),
+    microsoft365_inline_secret_enc = CASE
+        WHEN sqlc.narg('microsoft365_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('microsoft365_inline_secret_enc')::bytea
+        ELSE microsoft365_inline_secret_enc
+    END,
     microsoft365_folder_path = COALESCE(sqlc.narg('microsoft365_folder_path'), microsoft365_folder_path),
     microsoft365_file_pattern = COALESCE(sqlc.narg('microsoft365_file_pattern'), microsoft365_file_pattern),
     microsoft365_recursive = COALESCE(sqlc.narg('microsoft365_recursive'), microsoft365_recursive),

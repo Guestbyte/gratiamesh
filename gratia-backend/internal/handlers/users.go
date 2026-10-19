@@ -10,6 +10,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/jobs"
 	"gratia/internal/rbac"
 	"gratia/internal/webhooks"
 
@@ -347,10 +348,16 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	keys, err := queries.ListUserStorageKeys(ctx, id)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/users", err)
+		return
+	}
 	if err := queries.DeleteUser(ctx, id); err != nil {
 		httpx.WriteInternalError(w, "handlers/users", err)
 		return
 	}
+	jobs.DeleteUserObjects(ctx, keys)
 
 	w.WriteHeader(http.StatusNoContent)
 }
