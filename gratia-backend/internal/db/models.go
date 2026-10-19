@@ -1201,6 +1201,62 @@ type GratiaMetricsVUsageTokensByDay struct {
 	CostEstimate pgtype.Numeric `db:"cost_estimate" json:"costEstimate"`
 }
 
+type GratiaOIDCAuthState struct {
+	State         string             `db:"state" json:"state"`
+	ProviderID    uuid.UUID          `db:"provider_id" json:"providerId"`
+	Nonce         string             `db:"nonce" json:"nonce"`
+	CodeVerifier  string             `db:"code_verifier" json:"codeVerifier"`
+	RedirectAfter string             `db:"redirect_after" json:"redirectAfter"`
+	PromptNone    bool               `db:"prompt_none" json:"promptNone"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaOIDCGroupMap struct {
+	ID         uuid.UUID `db:"id" json:"id"`
+	ProviderID uuid.UUID `db:"provider_id" json:"providerId"`
+	IdpValue   string    `db:"idp_value" json:"idpValue"`
+	MapKind    string    `db:"map_kind" json:"mapKind"`
+	TargetID   uuid.UUID `db:"target_id" json:"targetId"`
+}
+
+type GratiaOIDCProvider struct {
+	ID                   uuid.UUID          `db:"id" json:"id"`
+	Name                 string             `db:"name" json:"name"`
+	DisplayName          string             `db:"display_name" json:"displayName"`
+	Issuer               string             `db:"issuer" json:"issuer"`
+	ClientID             string             `db:"client_id" json:"clientId"`
+	ClientSecretEnc      []byte             `db:"client_secret_enc" json:"clientSecretEnc"`
+	RedirectURI          string             `db:"redirect_uri" json:"redirectUri"`
+	Scopes               string             `db:"scopes" json:"scopes"`
+	Enabled              bool               `db:"enabled" json:"enabled"`
+	IsDefault            bool               `db:"is_default" json:"isDefault"`
+	SortOrder            int32              `db:"sort_order" json:"sortOrder"`
+	EmailDomains         []string           `db:"email_domains" json:"emailDomains"`
+	EmailClaim           string             `db:"email_claim" json:"emailClaim"`
+	NameClaim            string             `db:"name_claim" json:"nameClaim"`
+	GroupsClaim          string             `db:"groups_claim" json:"groupsClaim"`
+	JitEnabled           bool               `db:"jit_enabled" json:"jitEnabled"`
+	DefaultRole          string             `db:"default_role" json:"defaultRole"`
+	AllowedEmailDomains  []string           `db:"allowed_email_domains" json:"allowedEmailDomains"`
+	RequireEmailVerified bool               `db:"require_email_verified" json:"requireEmailVerified"`
+	GroupSyncMode        string             `db:"group_sync_mode" json:"groupSyncMode"`
+	GroupPrefix          string             `db:"group_prefix" json:"groupPrefix"`
+	Extra                []byte             `db:"extra" json:"extra"`
+	CreatedAt            pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt            pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaOIDCUserLink struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	UserID      uuid.UUID          `db:"user_id" json:"userId"`
+	ProviderID  uuid.UUID          `db:"provider_id" json:"providerId"`
+	Issuer      string             `db:"issuer" json:"issuer"`
+	Subject     string             `db:"subject" json:"subject"`
+	EmailAtLink pgtype.Text        `db:"email_at_link" json:"emailAtLink"`
+	LastLoginAt pgtype.Timestamptz `db:"last_login_at" json:"lastLoginAt"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaPermission struct {
 	ID           uuid.UUID `db:"id" json:"id"`
 	Code         string    `db:"code" json:"code"`
@@ -1421,10 +1477,12 @@ type GratiaUserGroup struct {
 }
 
 type GratiaUserGroupMember struct {
-	GroupID uuid.UUID          `db:"group_id" json:"groupId"`
-	UserID  uuid.UUID          `db:"user_id" json:"userId"`
-	AddedAt pgtype.Timestamptz `db:"added_at" json:"addedAt"`
-	AddedBy uuid.NullUUID      `db:"added_by" json:"addedBy"`
+	GroupID        uuid.UUID          `db:"group_id" json:"groupId"`
+	UserID         uuid.UUID          `db:"user_id" json:"userId"`
+	AddedAt        pgtype.Timestamptz `db:"added_at" json:"addedAt"`
+	AddedBy        uuid.NullUUID      `db:"added_by" json:"addedBy"`
+	Source         string             `db:"source" json:"source"`
+	OIDCProviderID uuid.NullUUID      `db:"oidc_provider_id" json:"oidcProviderId"`
 }
 
 type GratiaUserGroupRole struct {
@@ -1433,10 +1491,12 @@ type GratiaUserGroupRole struct {
 }
 
 type GratiaUserRole struct {
-	UserID    uuid.UUID          `db:"user_id" json:"userId"`
-	RoleID    uuid.UUID          `db:"role_id" json:"roleId"`
-	GrantedAt pgtype.Timestamptz `db:"granted_at" json:"grantedAt"`
-	GrantedBy uuid.NullUUID      `db:"granted_by" json:"grantedBy"`
+	UserID         uuid.UUID          `db:"user_id" json:"userId"`
+	RoleID         uuid.UUID          `db:"role_id" json:"roleId"`
+	GrantedAt      pgtype.Timestamptz `db:"granted_at" json:"grantedAt"`
+	GrantedBy      uuid.NullUUID      `db:"granted_by" json:"grantedBy"`
+	Source         string             `db:"source" json:"source"`
+	OIDCProviderID uuid.NullUUID      `db:"oidc_provider_id" json:"oidcProviderId"`
 }
 
 type GratiaWebhookDelivery struct {
