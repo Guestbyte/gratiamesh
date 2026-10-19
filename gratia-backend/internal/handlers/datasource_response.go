@@ -21,9 +21,10 @@ type datasourceResponse struct {
 	Config         json.RawMessage    `json:"config"`
 	Status         string             `json:"status"`
 	LastProbedAt   pgtype.Timestamptz `json:"lastProbedAt"`
-	LastProbeError pgtype.Text        `json:"lastProbeError"`
-	CreatedAt      pgtype.Timestamptz `json:"createdAt"`
-	UpdatedAt      pgtype.Timestamptz `json:"updatedAt"`
+	LastProbeError    pgtype.Text        `json:"lastProbeError"`
+	CreatedAt         pgtype.Timestamptz `json:"createdAt"`
+	UpdatedAt         pgtype.Timestamptz `json:"updatedAt"`
+	SecretsEncrypted  bool               `json:"secrets_encrypted"`
 }
 
 func newDatasourceResponse(ds db.GratiaDatasource) datasourceResponse {
@@ -39,9 +40,10 @@ func newDatasourceResponse(ds db.GratiaDatasource) datasourceResponse {
 		Config:         json.RawMessage(cfg),
 		Status:         ds.Status,
 		LastProbedAt:   ds.LastProbedAt,
-		LastProbeError: ds.LastProbeError,
-		CreatedAt:      ds.CreatedAt,
-		UpdatedAt:      ds.UpdatedAt,
+		LastProbeError:   ds.LastProbeError,
+		CreatedAt:        ds.CreatedAt,
+		UpdatedAt:        ds.UpdatedAt,
+		SecretsEncrypted: len(ds.ConfigSecretEnc) > 0,
 	}
 }
 

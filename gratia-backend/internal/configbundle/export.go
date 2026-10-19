@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"gratia/internal/datasources"
 	"gratia/internal/db"
+	"gratia/internal/secretjson"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -284,6 +286,26 @@ func (e *Exporter) loadKnowledge(ctx context.Context, inv *Inventory) error {
 			break
 		}
 		for _, row := range rows {
+			s3cfg, err := secretjson.Open(row.S3InlineConfig, row.S3InlineSecretEnc)
+			if err != nil {
+				return fmt.Errorf("configbundle: knowledge %s s3: %w", row.Name, err)
+			}
+			drivecfg, err := secretjson.Open(row.DriveInlineConfig, row.DriveInlineSecretEnc)
+			if err != nil {
+				return fmt.Errorf("configbundle: knowledge %s drive: %w", row.Name, err)
+			}
+			gitcfg, err := secretjson.Open(row.GitInlineConfig, row.GitInlineSecretEnc)
+			if err != nil {
+				return fmt.Errorf("configbundle: knowledge %s git: %w", row.Name, err)
+			}
+			webcfg, err := secretjson.Open(row.WebInlineConfig, row.WebInlineSecretEnc)
+			if err != nil {
+				return fmt.Errorf("configbundle: knowledge %s web: %w", row.Name, err)
+			}
+			m365cfg, err := secretjson.Open(row.Microsoft365InlineConfig, row.Microsoft365InlineSecretEnc)
+			if err != nil {
+				return fmt.Errorf("configbundle: knowledge %s m365: %w", row.Name, err)
+			}
 			def := KnowledgeDef{
 				Slug:                       row.Slug,
 				Name:                       row.Name,
@@ -309,11 +331,11 @@ func (e *Exporter) loadKnowledge(ctx context.Context, inv *Inventory) error {
 				DiscoveryProfile:           row.DiscoveryProfile,
 				GraphWriteEnabled:          row.GraphWriteEnabled,
 				GraphConfig:                BytesToMap(row.GraphConfig),
-				S3InlineConfig:             BytesToMap(row.S3InlineConfig),
-				DriveInlineConfig:          BytesToMap(row.DriveInlineConfig),
-				GitInlineConfig:            BytesToMap(row.GitInlineConfig),
-				WebInlineConfig:            BytesToMap(row.WebInlineConfig),
-				Microsoft365InlineConfig:   BytesToMap(row.Microsoft365InlineConfig),
+				S3InlineConfig:             BytesToMap(s3cfg),
+				DriveInlineConfig:          BytesToMap(drivecfg),
+				GitInlineConfig:            BytesToMap(gitcfg),
+				WebInlineConfig:            BytesToMap(webcfg),
+				Microsoft365InlineConfig:   BytesToMap(m365cfg),
 			}
 			if row.EmbeddingLLMID.Valid {
 				def.EmbeddingLLM = llmByID[row.EmbeddingLLMID.UUID]
@@ -337,12 +359,16 @@ func (e *Exporter) loadDatasources(ctx context.Context, inv *Inventory) error {
 		return fmt.Errorf("configbundle: datasources: %w", err)
 	}
 	for _, row := range rows {
-		_, has := RedactDatasourceConfig(row.Config)
+		cfg, err := datasources.OpenStoredConfig(row.Config, row.ConfigSecretEnc)
+		if err != nil {
+			return fmt.Errorf("configbundle: datasource %s: %w", row.Name, err)
+		}
+		_, has := RedactDatasourceConfig(cfg)
 		inv.Datasources = append(inv.Datasources, DatasourceDef{
 			Slug:      row.Slug,
 			Name:      row.Name,
 			Kind:      row.Kind,
-			Config:    BytesToMap(row.Config),
+			Config:    BytesToMap(cfg),
 			HasSecret: has,
 		})
 	}

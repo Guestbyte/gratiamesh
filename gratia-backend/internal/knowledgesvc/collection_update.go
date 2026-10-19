@@ -169,7 +169,11 @@ func BuildSourceFieldUpdates(current db.GratiaKnowledge, req CollectionUpdateReq
 				patchMap["path_prefix"] = strings.TrimSpace(*req.S3Prefix)
 			}
 			patchBytes, _ := json.Marshal(patchMap)
-			merged, err := MergeInlineS3Config(current.S3InlineConfig, patchBytes)
+			opened, oerr := openInline(current.S3InlineConfig, current.S3InlineSecretEnc)
+			if oerr != nil {
+				return CollectionUpdateResult{}, fmt.Errorf("invalid s3_inline_config")
+			}
+			merged, err := MergeInlineS3Config(opened, patchBytes)
 			if err != nil {
 				return CollectionUpdateResult{}, fmt.Errorf("invalid s3_inline_config")
 			}
@@ -180,7 +184,12 @@ func BuildSourceFieldUpdates(current db.GratiaKnowledge, req CollectionUpdateReq
 			if err := ValidateInlineS3ForProbe(cfg); err != nil {
 				return CollectionUpdateResult{}, err
 			}
-			out.Params.S3InlineConfig = merged
+			pub, enc, serr := sealInline(merged)
+			if serr != nil {
+				return CollectionUpdateResult{}, fmt.Errorf("invalid s3_inline_config")
+			}
+			out.Params.S3InlineConfig = pub
+			out.Params.S3InlineSecretEnc = enc
 		}
 	}
 
@@ -196,14 +205,23 @@ func BuildSourceFieldUpdates(current db.GratiaKnowledge, req CollectionUpdateReq
 			mode = strings.TrimSpace(current.DriveConnectionMode.String)
 		}
 		if mode == "external_inline" && len(req.DriveInlineConfig) > 0 {
-			merged, err := MergeDriveInlineConfig(current.DriveInlineConfig, req.DriveInlineConfig)
+			opened, oerr := openInline(current.DriveInlineConfig, current.DriveInlineSecretEnc)
+			if oerr != nil {
+				return CollectionUpdateResult{}, fmt.Errorf("invalid drive_inline_config")
+			}
+			merged, err := MergeDriveInlineConfig(opened, req.DriveInlineConfig)
 			if err != nil {
 				return CollectionUpdateResult{}, err
 			}
 			if _, err := ParseServiceAccountJSON(merged); err != nil {
 				return CollectionUpdateResult{}, err
 			}
-			out.Params.DriveInlineConfig = merged
+			pub, enc, serr := sealInline(merged)
+			if serr != nil {
+				return CollectionUpdateResult{}, serr
+			}
+			out.Params.DriveInlineConfig = pub
+			out.Params.DriveInlineSecretEnc = enc
 		}
 	}
 
@@ -224,11 +242,20 @@ func BuildSourceFieldUpdates(current db.GratiaKnowledge, req CollectionUpdateReq
 			mode = strings.TrimSpace(current.GitConnectionMode.String)
 		}
 		if mode == "external_inline" && len(req.GitInlineConfig) > 0 {
-			merged, err := MergeGitInlineConfig(current.GitInlineConfig, req.GitInlineConfig)
+			opened, oerr := openInline(current.GitInlineConfig, current.GitInlineSecretEnc)
+			if oerr != nil {
+				return CollectionUpdateResult{}, fmt.Errorf("invalid git_inline_config")
+			}
+			merged, err := MergeGitInlineConfig(opened, req.GitInlineConfig)
 			if err != nil {
 				return CollectionUpdateResult{}, fmt.Errorf("invalid git_inline_config")
 			}
-			out.Params.GitInlineConfig = merged
+			pub, enc, serr := sealInline(merged)
+			if serr != nil {
+				return CollectionUpdateResult{}, fmt.Errorf("invalid git_inline_config")
+			}
+			out.Params.GitInlineConfig = pub
+			out.Params.GitInlineSecretEnc = enc
 		}
 	}
 
@@ -238,7 +265,12 @@ func BuildSourceFieldUpdates(current db.GratiaKnowledge, req CollectionUpdateReq
 		if err != nil {
 			return CollectionUpdateResult{}, err
 		}
-		out.Params.WebInlineConfig = validated
+		pub, enc, serr := sealInline(validated)
+		if serr != nil {
+			return CollectionUpdateResult{}, serr
+		}
+		out.Params.WebInlineConfig = pub
+		out.Params.WebInlineSecretEnc = enc
 	}
 
 	return out, nil
