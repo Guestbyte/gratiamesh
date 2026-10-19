@@ -5,6 +5,7 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/handlers"
 	"gratia/internal/rbac"
 )
 
@@ -34,7 +35,7 @@ func newRouteDeps(queries *db.Queries, tokenSvc *auth.TokenService, rbacSvc *rba
 	}
 	withPerm := func(permission string) func(http.Handler) http.Handler {
 		return func(h http.Handler) http.Handler {
-			return withAuth(rbac.RequirePermission(rbacSvc, queries, permission)(h))
+			return withAuth(rbac.RequirePermission(rbacSvc, queries, permission)(handlers.GuardResourcePath(h)))
 		}
 	}
 	return routeDeps{
@@ -50,7 +51,7 @@ func newRouteDeps(queries *db.Queries, tokenSvc *auth.TokenService, rbacSvc *rba
 		},
 		withChatPerm: func(permission string) func(http.Handler) http.Handler {
 			return func(h http.Handler) http.Handler {
-				authorized := rbac.RequirePermission(rbacSvc, queries, permission)(h)
+				authorized := rbac.RequirePermission(rbacSvc, queries, permission)(handlers.GuardResourcePath(h))
 				return auth.ChatAuthMiddleware(queries, tokenSvc)(authorized)
 			}
 		},
