@@ -48,12 +48,18 @@ func CreateDatasource(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
+	publicCfg, secretEnc, serr := datasources.SaveStoredConfig(req.Config)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal datasource credentials")
+		return
+	}
 	ds, err := queries.CreateDatasource(ctx, db.CreateDatasourceParams{
-		Name:   req.Name,
-		Slug:   resolveDatasourceSlug(req.Slug, req.Name),
-		Kind:   req.Kind,
-		Config: req.Config,
-		Status: "unknown",
+		Name:            req.Name,
+		Slug:            resolveDatasourceSlug(req.Slug, req.Name),
+		Kind:            req.Kind,
+		Config:          publicCfg,
+		Status:          "unknown",
+		ConfigSecretEnc: secretEnc,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/datasources", err)
@@ -106,9 +112,19 @@ func UpdateDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	merged, err := datasources.MergeSecrets(req.Config, existing.Config)
+	existingFull, oerr := datasources.OpenStoredConfig(existing.Config, existing.ConfigSecretEnc)
+	if oerr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot open stored credentials")
+		return
+	}
+	merged, err := datasources.MergeSecrets(req.Config, existingFull)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid config")
+		return
+	}
+	publicCfg, secretEnc, serr := datasources.SaveStoredConfig(merged)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal datasource credentials")
 		return
 	}
 
@@ -123,12 +139,13 @@ func UpdateDatasource(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ds, err := queries.UpdateDatasource(ctx, db.UpdateDatasourceParams{
-		ID:     id,
-		Name:   req.Name,
-		Slug:   slug,
-		Kind:   kind,
-		Config: merged,
-		Status: existing.Status,
+		ID:              id,
+		Name:            req.Name,
+		Slug:            slug,
+		Kind:            kind,
+		Config:          publicCfg,
+		Status:          existing.Status,
+		ConfigSecretEnc: secretEnc,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/datasources", err)
@@ -172,7 +189,12 @@ func ProbeDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := time.Now()
-	result := datasources.Probe(ctx, ds.Kind, ds.Config)
+	probeCfg, oerr := datasources.OpenStoredConfig(ds.Config, ds.ConfigSecretEnc)
+	if oerr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot open stored credentials")
+		return
+	}
+	result := datasources.Probe(ctx, ds.Kind, probeCfg)
 	metrics.ObserveDatasourceProbe(ds.Kind, result.OK, time.Since(start))
 	status := "connected"
 	if !result.OK {

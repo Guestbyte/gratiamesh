@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -86,13 +87,28 @@ func (s *s3Store) Ping(ctx context.Context) error {
 
 func (s *s3Store) Put(ctx context.Context, objectKey, contentType string, body []byte) error {
 	objectKey = strings.TrimPrefix(objectKey, "/")
-	_, err := s.client.PutObject(ctx, &s3.PutObjectInput{
+	input := &s3.PutObjectInput{
 		Bucket:      aws.String(s.cfg.Bucket),
 		Key:         aws.String(objectKey),
 		Body:        bytes.NewReader(body),
 		ContentType: aws.String(contentType),
-	})
+	}
+	if SSEEnabled() {
+		input.ServerSideEncryption = types.ServerSideEncryptionAes256
+	}
+	_, err := s.client.PutObject(ctx, input)
 	return err
+}
+
+// SSEEnabled reports whether PutObject should request SSE-S3 (AES256).
+// Unset stays off so a SeaweedFS gateway without WEED_S3_SSE_KEK keeps accepting uploads.
+func SSEEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("S3_SSE"))) {
+	case "aes256", "on", "true", "1":
+		return true
+	default:
+		return false
+	}
 }
 
 func (s *s3Store) Get(ctx context.Context, objectKey string) ([]byte, string, error) {
@@ -123,6 +139,51 @@ func (s *s3Store) GetLimited(ctx context.Context, objectKey string, maxBytes int
 		ct = *out.ContentType
 	}
 	return data, ct, nil
+}
+
+func (s *s3Store) Exists(ctx context.Context, objectKey string) (bool, error) {
+	objectKey = strings.TrimPrefix(objectKey, "/")
+	_, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: aws.String(s.cfg.Bucket),
+		Key:    aws.String(objectKey),
+	})
+	if err == nil {
+		return true, nil
+	}
+	var nf *types.NotFound
+	if errors.As(err, &nf) {
+		return false, nil
+	}
+	var apiErr interface{ ErrorCode() string }
+	if errors.As(err, &apiErr) && (apiErr.ErrorCode() == "NotFound" || apiErr.ErrorCode() == "NoSuchKey") {
+		return false, nil
+	}
+	return false, err
+}
+
+func (s *s3Store) ListPrefix(ctx context.Context, prefix string, limit int) ([]string, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	if limit > 1000 {
+		limit = 1000
+	}
+	prefix = strings.TrimPrefix(prefix, "/")
+	out, err := s.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{
+		Bucket:  aws.String(s.cfg.Bucket),
+		Prefix:  aws.String(prefix),
+		MaxKeys: aws.Int32(int32(limit)),
+	})
+	if err != nil {
+		return nil, err
+	}
+	keys := make([]string, 0, len(out.Contents))
+	for _, obj := range out.Contents {
+		if obj.Key != nil && *obj.Key != "" {
+			keys = append(keys, *obj.Key)
+		}
+	}
+	return keys, nil
 }
 
 func (s *s3Store) Delete(ctx context.Context, objectKey string) error {

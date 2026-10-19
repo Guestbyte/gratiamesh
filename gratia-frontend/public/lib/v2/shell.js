@@ -52,6 +52,7 @@ document.addEventListener('alpine:init', () => {
       { section: 'Manage', label: 'Overview', href: '/v2/manage/overview', perm: null },
       { section: 'Manage', label: 'Users', href: '/v2/manage/users', perm: 'users.read' },
       { section: 'Manage', label: 'Groups', href: '/v2/manage/groups', perm: ['users.read', 'users.manage', 'rbac.assign', 'rbac.manage'] },
+      { section: 'Manage', label: 'Identity', href: '/v2/manage/identity', perm: 'settings.read' },
       { section: 'Manage', label: 'RBAC', href: '/v2/manage/rbac', perm: ['rbac.assign', 'rbac.manage'] },
       { section: 'Manage', label: 'Settings', href: '/v2/manage/settings', perm: 'settings.read' },
       { section: 'Manage', label: 'Import / Export', href: '/v2/manage/import-export', perm: 'import_export.manage' },
@@ -149,6 +150,18 @@ window.gmHasPerm = function gmHasPerm(permissions, code) {
   const list = permissions || [];
   if (Array.isArray(code)) return code.some((c) => list.includes(c));
   return list.includes(code);
+};
+
+/** Resolve /auth/me permissions once (shared with page components). */
+window.gmEnsurePermissions = async function gmEnsurePermissions() {
+  if (Array.isArray(window.__gmPermissions)) return window.__gmPermissions;
+  try {
+    const me = await fetch('/api/v1/auth/me', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null));
+    window.__gmPermissions = (me && Array.isArray(me.permissions)) ? me.permissions : [];
+  } catch (_e) {
+    window.__gmPermissions = [];
+  }
+  return window.__gmPermissions;
 };
 
 /** Tooltip / title for locked controls (matrix grill C). */

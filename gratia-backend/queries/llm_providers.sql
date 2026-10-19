@@ -1,6 +1,6 @@
 -- name: CreateLLMProvider :one
-INSERT INTO gratia.llm_providers (name, kind, config, enabled, api_key)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO gratia.llm_providers (name, kind, config, enabled, api_key, api_key_enc)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: GetLLMProviderByID :one
@@ -14,9 +14,20 @@ SELECT * FROM gratia.llm_providers ORDER BY created_at DESC;
 
 -- name: UpdateLLMProvider :one
 UPDATE gratia.llm_providers
-SET name = $2, kind = $3, config = $4, enabled = $5, api_key = $6, updated_at = now()
+SET name = $2, kind = $3, config = $4, enabled = $5, api_key = $6, api_key_enc = $7, updated_at = now()
 WHERE id = $1
 RETURNING *;
+
+-- name: ListLLMProvidersWithPlainAPIKey :many
+SELECT id, api_key FROM gratia.llm_providers
+WHERE api_key IS NOT NULL AND btrim(api_key) <> ''
+  AND (api_key_enc IS NULL OR octet_length(api_key_enc) = 0)
+LIMIT $1;
+
+-- name: SealLLMProviderAPIKey :exec
+UPDATE gratia.llm_providers
+SET api_key = NULL, api_key_enc = $2, updated_at = now()
+WHERE id = $1;
 
 -- name: DeleteLLMProvider :exec
 DELETE FROM gratia.llm_providers WHERE id = $1;

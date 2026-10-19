@@ -22,6 +22,18 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		Responses:   map[int]docs.Response{http.StatusOK: {Description: "Estimate or explicit unavailable-pricing result", Value: docs.GenericObject()}, http.StatusBadRequest: docs.BadRequest(), http.StatusUnauthorized: docs.AuthRequired()},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/agents/sponsor-candidates", deps.withPerm("agents.update")(http.HandlerFunc(handlers.ListSponsorCandidates)), &docs.Route{
+		Summary:     "Personas que pueden patrocinar un agente",
+		Description: "Usuarios habilitados (id, email, nombre). No exige users.read.",
+		OperationID: "listSponsorCandidates",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Candidatos", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/agents", deps.withPerm("agents.read")(http.HandlerFunc(handlers.ListAgents)), &docs.Route{
 		Summary:     "Listar agentes",
 		Description: "Devuelve la lista paginada de agentes.",
@@ -125,6 +137,20 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		RequestBody: &docs.RequestBody{Description: "Definici?n del agente", Required: true, Value: &handlers.CreateAgentRequest{}},
 		Responses: map[int]docs.Response{
 			http.StatusCreated:      {Description: "Agente creado", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/sponsor", deps.withPerm("agents.update")(http.HandlerFunc(handlers.SetAgentSponsorHandler)), &docs.Route{
+		Summary:     "Cambiar el sponsor del agente",
+		Description: "Nombra a la persona accountable. No vuelve a activar un agente huérfano.",
+		OperationID: "setAgentSponsor",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{agentIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Agente", Value: docs.GenericObject()},
 			http.StatusBadRequest:   docs.BadRequest(),
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
