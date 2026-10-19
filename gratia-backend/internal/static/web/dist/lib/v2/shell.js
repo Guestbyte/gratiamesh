@@ -151,6 +151,18 @@ window.gmHasPerm = function gmHasPerm(permissions, code) {
   return list.includes(code);
 };
 
+/** Resolve /auth/me permissions once (shared with page components). */
+window.gmEnsurePermissions = async function gmEnsurePermissions() {
+  if (Array.isArray(window.__gmPermissions)) return window.__gmPermissions;
+  try {
+    const me = await fetch('/api/v1/auth/me', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null));
+    window.__gmPermissions = (me && Array.isArray(me.permissions)) ? me.permissions : [];
+  } catch (_e) {
+    window.__gmPermissions = [];
+  }
+  return window.__gmPermissions;
+};
+
 /** Tooltip / title for locked controls (matrix grill C). */
 window.gmRequiresTitle = function gmRequiresTitle(code) {
   if (Array.isArray(code)) return 'Requires `' + code.join('` or `') + '`';
