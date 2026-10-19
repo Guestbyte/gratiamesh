@@ -21,6 +21,13 @@ type Patch struct {
 	MaxConcurrentUpstream     *int32           `json:"max_concurrent_upstream"`
 	MaxConcurrentJobs         *int32           `json:"max_concurrent_jobs"`
 	JobRetentionDays          *int32           `json:"job_retention_days"`
+	HnswM                     *int32           `json:"hnsw_m"`
+	HnswEfConstruction        *int32           `json:"hnsw_ef_construction"`
+	HnswEfSearch              *int32           `json:"hnsw_ef_search"`
+	ChatRetentionDays         *int32           `json:"chat_retention_days"`
+	UsageRetentionDays        *int32           `json:"usage_retention_days"`
+	AuditRetentionDays        *int32           `json:"audit_retention_days"`
+	ExportRetentionDays       *int32           `json:"export_retention_days"`
 	DefaultChunkSize          *int32           `json:"default_chunk_size"`
 	DefaultChunkOverlap       *int32           `json:"default_chunk_overlap"`
 	RateLimitEnabled          *bool            `json:"rate_limit_enabled"`
@@ -50,9 +57,9 @@ type Patch struct {
 	EvalHardGateEnabled *bool `json:"eval_hard_gate_enabled"`
 	// EvalOperationalConfig global eval caps (max_cost_usd_per_run, max_concurrency).
 	EvalOperationalConfig *json.RawMessage `json:"eval_operational_config"`
-	AutoscalingConfig   *json.RawMessage `json:"autoscaling_config"`
-	BrandTheme          *json.RawMessage `json:"brand_theme"`
-	ShowPoweredBy       *bool            `json:"show_powered_by"`
+	AutoscalingConfig     *json.RawMessage `json:"autoscaling_config"`
+	BrandTheme            *json.RawMessage `json:"brand_theme"`
+	ShowPoweredBy         *bool            `json:"show_powered_by"`
 	// Alerts / SMTP (PLAN_ALERTS MVP).
 	SMTPHost               *string          `json:"smtp_host"`
 	SMTPPort               *int32           `json:"smtp_port"`
@@ -282,9 +289,9 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		JobRetentionDays:          jobRetention,
 		DefaultChunkSize:          chunkSize,
 		DefaultChunkOverlap:       chunkOverlap,
-		HnswM:                     row.HnswM,
-		HnswEfConstruction:        row.HnswEfConstruction,
-		HnswEfSearch:              row.HnswEfSearch,
+		HnswM:                     normalizeHnsw(row.HnswM, p.HnswM, 16, 2, 100),
+		HnswEfConstruction:        normalizeHnsw(row.HnswEfConstruction, p.HnswEfConstruction, 64, 4, 400),
+		HnswEfSearch:              normalizeHnsw(row.HnswEfSearch, p.HnswEfSearch, 40, 1, 1000),
 		RateLimitEnabled:          rateEnabled,
 		RateLimitPerMinute:        ratePerMin,
 		BrandingName:              brandingName,

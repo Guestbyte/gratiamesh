@@ -23,6 +23,7 @@
         runtimeEnabled: true,
         runtimeLoaded: false,
         runtimeSaving: false,
+        hnswRebuilding: false,
         breakerSaving: false,
         breakerForm: { enabled: true, failure_threshold: 5, open_timeout_seconds: 30 },
         avatarUrl: '',
@@ -251,6 +252,26 @@
           }
         },
 
+        async rebuildHnsw() {
+          if (this.hnswRebuilding) return;
+          const ok = await window.gmConfirm({
+            title: 'Rebuild HNSW index',
+            message: 'Enqueue a background rebuild of the partial vector indexes with the saved m and ef_construction values?',
+            confirmText: 'Rebuild index',
+          });
+          if (!ok) return;
+          this.hnswRebuilding = true;
+          try {
+            const res = await fetch('/api/v1/app-settings/hnsw-rebuild', { method: 'POST', credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            if (window.gmToast) window.gmToast({ message: 'HNSW rebuild enqueued', type: 'success' });
+          } catch (e) {
+            if (window.gmToast) window.gmToast({ message: String(e?.message || e), type: 'error' });
+          } finally {
+            this.hnswRebuilding = false;
+          }
+        },
         async loadRuntimeSafety() {
           this.runtimeError = '';
           try {
@@ -481,6 +502,13 @@
             max_concurrent_upstream: n(this.form.max_concurrent_upstream, 8),
             max_concurrent_jobs: n(this.form.max_concurrent_jobs, 4),
             job_retention_days: n(this.form.job_retention_days, 60),
+            hnsw_m: n(this.form.hnsw_m, 16),
+            hnsw_ef_construction: n(this.form.hnsw_ef_construction, 64),
+            hnsw_ef_search: n(this.form.hnsw_ef_search, 40),
+            chat_retention_days: n(this.form.chat_retention_days, 0),
+            usage_retention_days: n(this.form.usage_retention_days, 0),
+            audit_retention_days: n(this.form.audit_retention_days, 0),
+            export_retention_days: n(this.form.export_retention_days, 0),
             extraction_mode: this.form.extraction_mode || 'tika',
             extraction_ocr_enabled: !!this.form.extraction_ocr_enabled,
             extraction_max_bytes: n(this.form.extraction_max_bytes, 0),

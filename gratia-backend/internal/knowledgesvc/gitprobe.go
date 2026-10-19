@@ -88,14 +88,14 @@ func GitDisplayLocationFor(ctx context.Context, q *db.Queries, k db.GratiaKnowle
 	}
 	switch loc.Mode {
 	case "external_inline":
-		if cfg, err := ParseGitRepoConfig(k.GitInlineConfig); err == nil {
+		if cfg, ok := gitRepoForDisplay(k.GitInlineConfig); ok {
 			loc.RepoURL = cfg.RedactedRepoURL()
 		}
 	case "external_datasource":
 		if k.DatasourceID.Valid {
 			if ds, err := q.GetDatasourceByID(ctx, k.DatasourceID.UUID); err == nil {
 				loc.Datasource = ds.Name
-				if cfg, err := ParseGitRepoConfig(ds.Config); err == nil {
+				if cfg, ok := gitRepoForDisplay(ds.Config); ok {
 					loc.RepoURL = cfg.RedactedRepoURL()
 				}
 			}

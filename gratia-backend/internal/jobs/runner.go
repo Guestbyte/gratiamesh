@@ -157,6 +157,11 @@ func (r *Runner) loop(ctx context.Context) {
 				if n, err := r.Queries.PurgeOldAutoscalingEvents(ctx, days); err == nil && n > 0 {
 					log.Printf("[Jobs] purged %d autoscaling events older than %d days", n, days)
 				}
+				PurgeProductRetention(ctx, r.Queries, time.Now())
+				BackfillSealedSecrets(ctx, r.Queries)
+				if err := ReconcileObjectStorage(ctx, r.Queries); err != nil {
+					log.Printf("[Jobs] object reconcile: %v", err)
+				}
 				return nil
 			})
 		case <-r.wakeCh:
@@ -408,6 +413,10 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&qualityCheckWorker{q: r.Queries}).Work
 	case KindAgentMemorySync:
 		return (&AgentMemorySyncWorker{Queries: r.Queries}).Work
+	case KindRebuildHNSW:
+		return (&RebuildHNSWWorker{Queries: r.Queries}).Work
+	case KindReconcileObjects:
+		return (&ReconcileObjectsWorker{Queries: r.Queries}).Work
 	default:
 		return nil
 	}
