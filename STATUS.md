@@ -1,6 +1,8 @@
 # Estado Actual — GratiaMesh
 
-> Última actualización: **2026-10-12**
+> Última actualización: **2026-10-19**
+- **Audit fixes:** `APP_ENV=production` no arranca si `root` sigue con contraseña `root`. El heartbeat de un job cancela el trabajo cuando la fila ya no es de ese worker. El tope OCR diario es por proceso worker. `make seed` termina con error si faltan credenciales de modelo.
+
 - **Login seguro ✅:** al iniciar sesión correctamente, los hashes Argon2id antiguos se actualizan a la política vigente; una actualización concurrente de contraseña no se pisa. Pruebas de login válido/inválido y compare-and-swap.
 - **Tool calls acotados ✅:** el agente valida argumentos con el schema registrado, limita payloads y rechaza números/schema extremos; las respuestas LLM streaming/no-streaming están limitadas y los errores SSE no se convierten en EOF limpio. Pruebas `internal/agents` y `internal/llmgateway` pasan; QA independiente aprobado. Sin rollout.
 - **Auditoría de fiabilidad NASA/JPL — revisión parcial:** se confirmaron controles SSRF y varios límites de extracción en los paquetes focalizados; se registraron dos riesgos para seguimiento: `max_images` OCR sin techo administrativo y posible ejecución duplicada tras reclaim de jobs con lease perdido. No es auditoría completa ni declaración de conformidad; ver [`docs/PLAN_NASA_POWER_OF_TEN_GRATIAMESH.md`](docs/PLAN_NASA_POWER_OF_TEN_GRATIAMESH.md).
@@ -12,7 +14,7 @@
 - **MEM-0 seguridad MCP ✅ (2026-10-07):** el cliente MCP ya no envía `X-Gratia-MCP-Key` a servidores externos ni a sandboxes remotos por URL (solo runners del operator `http://*.<ns>.svc[.cluster.local]:8080`, `GRATIA_MCP_PLATFORM_KEY_HOSTS` o `auth_type=gratia_key`) · sin redirecciones · logs saneados · commit `c049315e` · QA independiente + smoke en stack bare · doc [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · contexto [`PLAN_AI_MEMORY.md`](docs/PLAN_AI_MEMORY.md) (MEM-1…7 solo propuestas)
 - **R3 Kill-switch + circuit breaker ✅ (2026-10-04):** gate de ejecución fail-closed (`app_settings` runtime-config, `POST /api/v1/agents/{id}/run` → 503 disabled) + circuit breaker de Bifrost (open/half-open/closed, probe único, métricas `gratiamesh_bifrost_breaker_*`, config live por PATCH admin) · migración `00096` · UI Settings → Runtime · QA end-to-end aprobado
 - **R3 follow-ups ✅ (2026-10-04):** códigos diferenciados disabled/unavailable (503 con mensajes distintos en todas las rutas de chat/responses) + fix nil chat model (`ErrNoChatModel`, sin panic) + auditoría de cambios de runtime/breaker + binarios regenerados
-> Migraciones Goose: **00092** · Stack: Go 1.26 + Bifrost + PostgreSQL **18.6** (`0.8.6-pg18`, `io_method=worker`, uuidv7 defaults) + Tika + SeaweedFS
+> Migraciones Goose: **00107** · Stack: Go 1.26 + Bifrost + PostgreSQL **18.6** (`0.8.6-pg18`, `io_method=worker`, uuidv7 defaults) + Tika + SeaweedFS
 
 ## TL;DR
 
