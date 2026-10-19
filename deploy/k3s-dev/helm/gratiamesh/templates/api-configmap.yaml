@@ -32,6 +32,9 @@ data:
   S3_BUCKET: {{ .Values.apiConfig.storage.bucket | default "gratia" | quote }}
   S3_REGION: {{ .Values.apiConfig.storage.region | default "us-east-1" | quote }}
   S3_FORCE_PATH_STYLE: {{ .Values.apiConfig.storage.forcePathStyle | default true | quote }}
+  {{- if .Values.apiConfig.storage.sse }}
+  S3_SSE: {{ .Values.apiConfig.storage.sse | quote }}
+  {{- end }}
   {{- end }}
 
   {{- if .Values.tika.enabled }}

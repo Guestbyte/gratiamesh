@@ -21,8 +21,8 @@ const (
 	MaxConcurrentUpstreamMax int32 = 10000
 
 	// MaxConcurrentJobs is per worker pod (background_jobs runner).
-	MaxConcurrentJobsMin int32 = 1
-	MaxConcurrentJobsMax int32 = 64
+	MaxConcurrentJobsMin     int32 = 1
+	MaxConcurrentJobsMax     int32 = 64
 	MaxConcurrentJobsDefault int32 = 4
 
 	// JobRetentionDays is how long background_jobs rows are kept (any status).
@@ -44,7 +44,7 @@ const (
 
 	// Extraction bounds mirror internal/extraction/limits.go. Kept here so
 	// appsettings is the single source of truth for the admin UI.
-	ExtractionMaxBytesMin int64 = 1 << 20  // 1 MiB
+	ExtractionMaxBytesMin int64 = 1 << 20   // 1 MiB
 	ExtractionMaxBytesMax int64 = 500 << 20 // 500 MiB
 )
 
@@ -92,6 +92,25 @@ func ClampInt64(v, min, max int64) int64 {
 		return max
 	}
 	return v
+}
+
+// normalizeHnsw keeps the stored value, or the patch when present.
+// Zero in the stored row falls back to def so an unset column still matches pgvector defaults.
+func normalizeHnsw(current int32, patch *int32, def, min, max int32) int32 {
+	n := current
+	if patch != nil {
+		n = *patch
+	}
+	if n == 0 {
+		return def
+	}
+	if n < min {
+		return min
+	}
+	if n > max {
+		return max
+	}
+	return n
 }
 
 // NormalizeJobRetentionDays clamps to [min, max]. Values below the minimum

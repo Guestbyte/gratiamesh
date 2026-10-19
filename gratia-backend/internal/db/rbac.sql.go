@@ -12,6 +12,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addOIDCUserGroupMember = `-- name: AddOIDCUserGroupMember :exec
+INSERT INTO gratia.user_group_members (group_id, user_id, source, oidc_provider_id)
+VALUES ($1, $2, 'oidc', $3)
+ON CONFLICT DO NOTHING
+`
+
+type AddOIDCUserGroupMemberParams struct {
+	GroupID        uuid.UUID     `db:"group_id" json:"groupId"`
+	UserID         uuid.UUID     `db:"user_id" json:"userId"`
+	OIDCProviderID uuid.NullUUID `db:"oidc_provider_id" json:"oidcProviderId"`
+}
+
+func (q *Queries) AddOIDCUserGroupMember(ctx context.Context, arg AddOIDCUserGroupMemberParams) error {
+	_, err := q.db.Exec(ctx, addOIDCUserGroupMember, arg.GroupID, arg.UserID, arg.OIDCProviderID)
+	return err
+}
+
 const addRolePermissionByCode = `-- name: AddRolePermissionByCode :exec
 INSERT INTO gratia.role_permissions (role_id, permission_id)
 SELECT $1, p.id FROM gratia.permissions p WHERE p.code = $2
@@ -61,6 +78,23 @@ func (q *Queries) AddUserGroupRole(ctx context.Context, arg AddUserGroupRolePara
 	return err
 }
 
+const assignOIDCUserRole = `-- name: AssignOIDCUserRole :exec
+INSERT INTO gratia.user_roles (user_id, role_id, source, oidc_provider_id)
+VALUES ($1, $2, 'oidc', $3)
+ON CONFLICT DO NOTHING
+`
+
+type AssignOIDCUserRoleParams struct {
+	UserID         uuid.UUID     `db:"user_id" json:"userId"`
+	RoleID         uuid.UUID     `db:"role_id" json:"roleId"`
+	OIDCProviderID uuid.NullUUID `db:"oidc_provider_id" json:"oidcProviderId"`
+}
+
+func (q *Queries) AssignOIDCUserRole(ctx context.Context, arg AssignOIDCUserRoleParams) error {
+	_, err := q.db.Exec(ctx, assignOIDCUserRole, arg.UserID, arg.RoleID, arg.OIDCProviderID)
+	return err
+}
+
 const assignUserRole = `-- name: AssignUserRole :exec
 INSERT INTO gratia.user_roles (user_id, role_id, granted_by)
 VALUES ($1, $2, $3)
@@ -75,6 +109,36 @@ type AssignUserRoleParams struct {
 
 func (q *Queries) AssignUserRole(ctx context.Context, arg AssignUserRoleParams) error {
 	_, err := q.db.Exec(ctx, assignUserRole, arg.UserID, arg.RoleID, arg.GrantedBy)
+	return err
+}
+
+const clearOIDCUserGroupMembersForProvider = `-- name: ClearOIDCUserGroupMembersForProvider :exec
+DELETE FROM gratia.user_group_members
+WHERE user_id = $1 AND source = 'oidc' AND oidc_provider_id = $2
+`
+
+type ClearOIDCUserGroupMembersForProviderParams struct {
+	UserID         uuid.UUID     `db:"user_id" json:"userId"`
+	OIDCProviderID uuid.NullUUID `db:"oidc_provider_id" json:"oidcProviderId"`
+}
+
+func (q *Queries) ClearOIDCUserGroupMembersForProvider(ctx context.Context, arg ClearOIDCUserGroupMembersForProviderParams) error {
+	_, err := q.db.Exec(ctx, clearOIDCUserGroupMembersForProvider, arg.UserID, arg.OIDCProviderID)
+	return err
+}
+
+const clearOIDCUserRolesForProvider = `-- name: ClearOIDCUserRolesForProvider :exec
+DELETE FROM gratia.user_roles
+WHERE user_id = $1 AND source = 'oidc' AND oidc_provider_id = $2
+`
+
+type ClearOIDCUserRolesForProviderParams struct {
+	UserID         uuid.UUID     `db:"user_id" json:"userId"`
+	OIDCProviderID uuid.NullUUID `db:"oidc_provider_id" json:"oidcProviderId"`
+}
+
+func (q *Queries) ClearOIDCUserRolesForProvider(ctx context.Context, arg ClearOIDCUserRolesForProviderParams) error {
+	_, err := q.db.Exec(ctx, clearOIDCUserRolesForProvider, arg.UserID, arg.OIDCProviderID)
 	return err
 }
 

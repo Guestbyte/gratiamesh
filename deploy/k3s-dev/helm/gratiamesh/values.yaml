@@ -148,6 +148,9 @@ apiConfig:
     secret: "dev-secret-change-in-prod"
     ttlHours: 24
 
+  # AES-256-GCM material for WSE2. Empty keeps the JWT/webhook derivation.
+  dataKey: ""
+
   # Logging
   logLevel: "info"
 
@@ -161,6 +164,8 @@ apiConfig:
     bucket: "gratia"
     region: "us-east-1"
     forcePathStyle: true
+    # aes256 | on | true | 1. Leave empty until Seaweed has s3.sseKek.
+    sse: ""
 
   tika:
     baseUrl: ""  # default: http://{release}-tika:9998 (set in template)
@@ -293,6 +298,8 @@ seaweedfs:
   s3:
     accessKey: "gratia"
     secretKey: "gratia_dev_secret"
+    # 32-byte hex KEK. Empty leaves SSE off. Must match every S3 gateway.
+    sseKek: ""
   # Cap each volume .dat file (default upstream is huge). Dev-friendly.
   volumeSizeLimitMB: 512
   persistence:

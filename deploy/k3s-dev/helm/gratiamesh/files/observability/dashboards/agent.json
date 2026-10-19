@@ -25,7 +25,7 @@
     {
       "type": "text",
       "title": "",
-      "id": 39,
+      "id": 41,
       "gridPos": {
         "h": 3,
         "w": 24,
@@ -41,7 +41,7 @@
     },
     {
       "type": "row",
-      "title": "Selected agent",
+      "title": "Fleet — review first",
       "gridPos": {
         "h": 1,
         "w": 24,
@@ -57,13 +57,65 @@
         "uid": "gratiamesh-pg"
       },
       "type": "table",
-      "title": "Agent profile",
+      "title": "Agents to review",
       "id": 2,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 4
+      },
+      "description": "Todos los agentes de la instancia: actividad 30d, eval, errores de tools y pista de revisión. No incluye agentes fuera de Gratia.\n\n**Normal:** review_hint=ok en los agentes que importan.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT indicator, name, agent_type, enabled, review_hint, last_status,\n              last_run_at, tokens_30d, tool_errors_30d, cases_passed, cases_total, pii_policy\n       FROM gratia_metrics.v_agent_fleet\n       ORDER BY\n         CASE review_hint\n           WHEN 'review_eval' THEN 0\n           WHEN 'review_tools' THEN 1\n           WHEN 'review_stale' THEN 2\n           WHEN 'review_never_run' THEN 3\n           WHEN 'ok' THEN 4\n           ELSE 5\n         END,\n         tokens_30d DESC NULLS LAST\n       LIMIT 100",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Selected agent",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "id": 3,
+      "collapsed": false
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Agent profile",
+      "id": 4,
       "gridPos": {
         "h": 5,
         "w": 24,
         "x": 0,
-        "y": 4
+        "y": 13
       },
       "description": "Metadata del agente (sin system_prompt).\n\n**Normal:** 1 fila si hay selección.",
       "fieldConfig": {
@@ -98,9 +150,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 9
+        "y": 18
       },
-      "id": 3,
+      "id": 5,
       "collapsed": false
     },
     {
@@ -110,12 +162,12 @@
       },
       "type": "stat",
       "title": "Tokens (usage_log)",
-      "id": 4,
+      "id": 6,
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 10
+        "y": 19
       },
       "description": "Tokens in+out atribuidos al agente en el rango.\n\n**Normal:** Variable.",
       "fieldConfig": {
@@ -169,12 +221,12 @@
       },
       "type": "stat",
       "title": "LLM requests",
-      "id": 5,
+      "id": 7,
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 10
+        "y": 19
       },
       "description": "Filas usage_log del agente.\n\n**Normal:** Correlaciona con runs/chat.",
       "fieldConfig": {
@@ -228,12 +280,12 @@
       },
       "type": "stat",
       "title": "Runs total",
-      "id": 6,
+      "id": 8,
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 10
+        "y": 19
       },
       "description": "agent_runs en el rango.\n\n**Normal:** Variable.",
       "fieldConfig": {
@@ -287,12 +339,12 @@
       },
       "type": "stat",
       "title": "Runs failed",
-      "id": 7,
+      "id": 9,
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 10
+        "y": 19
       },
       "description": "Runs con status=failed.\n\n**Normal:** ≈0.",
       "fieldConfig": {
@@ -354,12 +406,12 @@
       },
       "type": "stat",
       "title": "Tool invocations",
-      "id": 8,
+      "id": 10,
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 10
+        "y": 19
       },
       "description": "Invocaciones de tools del agente.\n\n**Normal:** Variable.",
       "fieldConfig": {
@@ -413,12 +465,12 @@
       },
       "type": "stat",
       "title": "Tool errors",
-      "id": 9,
+      "id": 11,
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 10
+        "y": 19
       },
       "description": "Tools con ok=false.\n\n**Normal:** Bajo.",
       "fieldConfig": {
@@ -480,12 +532,12 @@
       },
       "type": "stat",
       "title": "Chat sessions",
-      "id": 10,
+      "id": 12,
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 14
+        "y": 23
       },
       "description": "Sesiones de chat creadas en el rango.\n\n**Normal:** Variable.",
       "fieldConfig": {
@@ -539,12 +591,12 @@
       },
       "type": "stat",
       "title": "Chat messages (sum)",
-      "id": 11,
+      "id": 13,
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 14
+        "y": 23
       },
       "description": "Suma message_count de sesiones creadas en el rango.\n\n**Normal:** Variable.",
       "fieldConfig": {
@@ -598,12 +650,12 @@
       },
       "type": "stat",
       "title": "Eval runs",
-      "id": 12,
+      "id": 14,
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 14
+        "y": 23
       },
       "description": "Eval runs de suites con target_agent_id.\n\n**Normal:** 0 si no hay suite.",
       "fieldConfig": {
@@ -657,12 +709,12 @@
       },
       "type": "stat",
       "title": "Eval cases passed %",
-      "id": 13,
+      "id": 15,
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 14
+        "y": 23
       },
       "description": "Pass rate agregado de evals en el rango.\n\n**Normal:** >80%.",
       "fieldConfig": {
@@ -717,9 +769,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 27
       },
-      "id": 14,
+      "id": 16,
       "collapsed": false
     },
     {
@@ -729,12 +781,12 @@
       },
       "type": "timeseries",
       "title": "Tokens per day",
-      "id": 15,
+      "id": 17,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 19
+        "y": 28
       },
       "description": "usage_log diario del agente.\n\n**Normal:** in ≥ out en chat.",
       "fieldConfig": {
@@ -782,12 +834,12 @@
       },
       "type": "timeseries",
       "title": "Runs per day by status",
-      "id": 16,
+      "id": 18,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 19
+        "y": 28
       },
       "description": "agent_runs por status.\n\n**Normal:** completed dominante.",
       "fieldConfig": {
@@ -835,12 +887,12 @@
       },
       "type": "timeseries",
       "title": "Tool invocations per day",
-      "id": 17,
+      "id": 19,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 27
+        "y": 36
       },
       "description": "Tools ok vs error.\n\n**Normal:** ok >> error.",
       "fieldConfig": {
@@ -888,12 +940,12 @@
       },
       "type": "timeseries",
       "title": "Sessions / messages per day",
-      "id": 18,
+      "id": 20,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 27
+        "y": 36
       },
       "description": "Carga de chat.\n\n**Normal:** Picos en horario útil.",
       "fieldConfig": {
@@ -941,9 +993,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 44
       },
-      "id": 19,
+      "id": 21,
       "collapsed": false
     },
     {
@@ -953,12 +1005,12 @@
       },
       "type": "table",
       "title": "Top tools",
-      "id": 20,
+      "id": 22,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 36
+        "y": 45
       },
       "description": "Tools más usadas por el agente.\n\n**Normal:** Pocas tools concentran uso.",
       "fieldConfig": {
@@ -993,12 +1045,12 @@
       },
       "type": "table",
       "title": "Top users (tokens)",
-      "id": 21,
+      "id": 23,
       "gridPos": {
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 36
+        "y": 45
       },
       "description": "Quién consume este agente (user_id).\n\n**Normal:** Distribución según producto.",
       "fieldConfig": {
@@ -1033,12 +1085,12 @@
       },
       "type": "table",
       "title": "Models used",
-      "id": 22,
+      "id": 24,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 45
+        "y": 54
       },
       "description": "Modelos/ops vía usage_log.\n\n**Normal:** Alineado con LLM del agente.",
       "fieldConfig": {
@@ -1073,12 +1125,12 @@
       },
       "type": "table",
       "title": "Eval runs",
-      "id": 23,
+      "id": 25,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 45
+        "y": 54
       },
       "description": "Evals del agente (suite target).\n\n**Normal:** completed + alto pass.",
       "fieldConfig": {
@@ -1113,9 +1165,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 53
+        "y": 62
       },
-      "id": 24,
+      "id": 26,
       "collapsed": false
     },
     {
@@ -1125,12 +1177,12 @@
       },
       "type": "table",
       "title": "Recent runs",
-      "id": 25,
+      "id": 27,
       "gridPos": {
         "h": 10,
         "w": 12,
         "x": 0,
-        "y": 54
+        "y": 63
       },
       "description": "Últimos agent_runs (sin input/output).\n\n**Normal:** failed con error_preview útil.",
       "fieldConfig": {
@@ -1165,12 +1217,12 @@
       },
       "type": "table",
       "title": "Recent tool errors",
-      "id": 26,
+      "id": 28,
       "gridPos": {
         "h": 10,
         "w": 12,
         "x": 12,
-        "y": 54
+        "y": 63
       },
       "description": "Últimos tool fails (sin args).\n\n**Normal:** Pocos / intermitentes.",
       "fieldConfig": {
@@ -1205,9 +1257,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 73
       },
-      "id": 27,
+      "id": 29,
       "collapsed": false
     },
     {
@@ -1217,12 +1269,12 @@
       },
       "type": "stat",
       "title": "Sandboxes running",
-      "id": 28,
+      "id": 30,
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 65
+        "y": 74
       },
       "description": "Sandboxes en estado running (instancia).\n\n**Normal:** ≥1 si UC-07 activo.",
       "fieldConfig": {
@@ -1276,12 +1328,12 @@
       },
       "type": "stat",
       "title": "Sandboxes failed",
-      "id": 29,
+      "id": 31,
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 65
+        "y": 74
       },
       "description": "Sandboxes en failed.\n\n**Normal:** 0.",
       "fieldConfig": {
@@ -1343,12 +1395,12 @@
       },
       "type": "stat",
       "title": "MCP invokes (range)",
-      "id": 30,
+      "id": 32,
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 65
+        "y": 74
       },
       "description": "Invocaciones MCP del agente (o All).\n\n**Normal:** Variable.",
       "fieldConfig": {
@@ -1402,12 +1454,12 @@
       },
       "type": "stat",
       "title": "MCP errors (range)",
-      "id": 31,
+      "id": 33,
       "gridPos": {
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 65
+        "y": 74
       },
       "description": "MCP fails en el rango.\n\n**Normal:** Bajo vs invokes.",
       "fieldConfig": {
@@ -1469,12 +1521,12 @@
       },
       "type": "stat",
       "title": "Autoscaler sandbox events 24h",
-      "id": 32,
+      "id": 34,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 0,
-        "y": 69
+        "y": 78
       },
       "description": "Eventos autoscaler target=sandbox (24h).\n\n**Normal:** Puntuales en dry-run.",
       "fieldConfig": {
@@ -1522,12 +1574,12 @@
       },
       "type": "stat",
       "title": "MCP p95 latency (ms)",
-      "id": 33,
+      "id": 35,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 8,
-        "y": 69
+        "y": 78
       },
       "description": "Peor p95 diario MCP en el rango (proxy cold start).\n\n**Normal:** Cientos de ms en caliente; segundos = cold start / MCP lento.",
       "fieldConfig": {
@@ -1589,12 +1641,12 @@
       },
       "type": "stat",
       "title": "MCP servers enabled",
-      "id": 34,
+      "id": 36,
       "gridPos": {
         "h": 4,
         "w": 8,
         "x": 16,
-        "y": 69
+        "y": 78
       },
       "description": "Servidores MCP enabled (sin URL).\n\n**Normal:** ≥1 si hay tools MCP.",
       "fieldConfig": {
@@ -1648,12 +1700,12 @@
       },
       "type": "timeseries",
       "title": "MCP invokes / errors per day",
-      "id": 35,
+      "id": 37,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 73
+        "y": 82
       },
       "description": "MCP ok vs error por día (filtro agent).\n\n**Normal:** ok >> error.",
       "fieldConfig": {
@@ -1701,12 +1753,12 @@
       },
       "type": "timeseries",
       "title": "MCP p95 latency by day",
-      "id": 36,
+      "id": 38,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 73
+        "y": 82
       },
       "description": "p95 MCP diario — picos = cold start o MCP lento.\n\n**Normal:** Estable tras warm.",
       "fieldConfig": {
@@ -1754,12 +1806,12 @@
       },
       "type": "table",
       "title": "Sandboxes",
-      "id": 37,
+      "id": 39,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 81
+        "y": 90
       },
       "description": "Inventario sandboxes (sin config/URL).\n\n**Normal:** running + published para UC-07.",
       "fieldConfig": {
@@ -1794,12 +1846,12 @@
       },
       "type": "table",
       "title": "MCP top tools",
-      "id": 38,
+      "id": 40,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 81
+        "y": 90
       },
       "description": "Tools MCP más usadas (filtro agent).\n\n**Normal:** Pocas tools concentran uso.",
       "fieldConfig": {
@@ -1864,5 +1916,5 @@
   "timezone": "browser",
   "title": "GratiaMesh / Agent",
   "uid": "gratiamesh-agent",
-  "version": 1788732805
+  "version": 1792396738
 }
