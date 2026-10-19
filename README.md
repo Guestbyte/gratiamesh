@@ -68,7 +68,7 @@ curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
   -d '{"email":"root","password":"root"}'
 ```
 
-> **Security note**: In production, change the `root` password immediately or remove the user after creating a new admin.
+> **Security note**: In production, change the `root` password immediately or remove the user after creating a new admin. With `APP_ENV=production` (or `prod`), api and worker refuse to boot while that user's password is still `root`. Dev (`APP_ENV=development`) and an unset `APP_ENV` keep the seed login.
 
 ## Documentation
 
