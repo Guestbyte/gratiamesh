@@ -12,6 +12,7 @@ import (
 	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/resourceacl"
 	"gratia/internal/slugutil"
 	"gratia/internal/storage"
 
@@ -96,6 +97,11 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 		Limit:  100,
 		Offset: 0,
 	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge", err)
+		return
+	}
+	items, err = resourceacl.FilterKnowledge(ctx, queries, items)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge", err)
 		return
