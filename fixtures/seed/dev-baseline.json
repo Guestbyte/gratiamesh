@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Local dev baseline: LLMs, file knowledge, leaf + supervisor agents, GratiaMesh Assistant (admin copiloto), and PoC Echo sandboxes (Python/Node/Go MCP add+sum+fetch_post).",
+  "description": "Local dev baseline: LLMs (via shared OpenRouter provider), file knowledge, leaf + supervisor agents, GratiaMesh Assistant (admin copiloto), PoC Echo sandboxes (Python/Node/Go MCP add+sum+fetch_post), and datasources for UI validation.",
   "sandboxes": [
     {
       "name": "poc-python",
@@ -5610,6 +5610,31 @@
         "gratia-platform-read",
         "gratia-platform-write"
       ]
+    }
+  ],
+  "datasources": [
+    {
+      "name": "seed-gratia-postgres",
+      "slug": "seed-gratia-postgres",
+      "kind": "postgres",
+      "config": {
+        "host": "${SEED_POSTGRES_HOST}",
+        "port": 5432,
+        "database": "gratiamesh",
+        "user": "gratiamesh",
+        "password": "${SEED_POSTGRES_PASSWORD}",
+        "sslmode": "disable"
+      }
+    },
+    {
+      "name": "seed-public-git",
+      "slug": "seed-public-git",
+      "kind": "git",
+      "config": {
+        "repo_url": "https://github.com/git/git.git",
+        "user_name": "${SEED_GIT_USER}",
+        "user_pat": "${SEED_GIT_PAT}"
+      }
     }
   ]
 }
