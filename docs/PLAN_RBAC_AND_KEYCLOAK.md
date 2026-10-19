@@ -633,10 +633,12 @@ Resumen:
 
 - Libraries: `coreos/go-oidc/v3`; secrets cifrados (`PLAN_ENCRYPTION_AT_REST` / key en `make secrets-init`).
 - Login **híbrido** (SSO + password local; grill 2026-10-19).
+- **N IdPs** simultáneos; grants `source=oidc` aislados por `provider_id`.
 - Identidad estable `(issuer, sub)`; JWT de sesión **sigue siendo GM** (HS256 cookie).
+- Sesión: si `/auth/me` = 200, el login **no** muestra el form. IdP silencioso solo con `prompt=none` + hint (no se leen cookies de Entra/Keycloak).
 - **JIT + dominio** y **sync de claims IdP → roles / user_groups GM** cada SSO (`PLAN_OIDC_SSO.md` §7–§8). No mapear permisos atómicos. Entra: App roles.
 - Recovery: login local + `GRATIA_EMERGENCY_LOCAL_LOGIN` si IdP cae.
-- UI: settings OIDC + botones en `/v2/login` y `/app/login`.
+- UI: settings OIDC (lista N) + botones en `/v2/login` y `/app/login`.
 
 **No estimar calendario**; disparador: piloto enterprise con Keycloak o Entra **después** de P0–P2 estables (RBAC ya cerrado).
 
