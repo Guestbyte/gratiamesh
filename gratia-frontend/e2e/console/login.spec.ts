@@ -8,7 +8,7 @@ test.describe('console login', () => {
   });
 
   test('loads the login form', async ({ page }) => {
-    await expect(page.getByTestId('v2-login-card')).toBeVisible();
+    await expect(page.getByTestId('v2-login-card')).toBeVisible({ timeout: 20000 });
     await expect(page.getByTestId('v2-login-email')).toBeVisible();
     await expect(page.getByTestId('v2-login-password')).toBeVisible();
     await expect(page.getByTestId('v2-login-submit')).toHaveText('Sign in');
@@ -16,6 +16,7 @@ test.describe('console login', () => {
   });
 
   test('rejects invalid credentials', async ({ page }) => {
+    await expect(page.getByTestId('v2-login-card')).toBeVisible({ timeout: 20000 });
     await page.getByTestId('v2-login-email').fill('nobody@gratia.mesh');
     await page.getByTestId('v2-login-password').fill('wrong-password');
     await page.getByTestId('v2-login-submit').click();
@@ -26,11 +27,22 @@ test.describe('console login', () => {
   });
 
   test('redirects to /v2/ after successful login', async ({ page }) => {
+    await expect(page.getByTestId('v2-login-card')).toBeVisible({ timeout: 20000 });
     await page.getByTestId('v2-login-email').fill('root');
     await page.getByTestId('v2-login-password').fill('root');
     await page.getByTestId('v2-login-submit').click();
 
     await page.waitForURL('/v2/');
+    await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
+  });
+});
+
+test.describe('console login skip-form', () => {
+  test.use({ storageState: 'e2e/.auth/user.json' });
+
+  test('redirects to console when a Gratia session already exists', async ({ page }) => {
+    await page.goto('/v2/login');
+    await page.waitForURL(/\/v2\/?$/, { timeout: 20000 });
     await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
   });
 });

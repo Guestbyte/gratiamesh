@@ -246,7 +246,28 @@
     "submit": "Iniciar sesión",
     "invalid": "Credenciales inválidas",
     "connectionError": "Error de conexión",
-    "sessionExpired": "Tu sesión ha caducado. Inicia sesión de nuevo para continuar donde estabas."
+    "sessionExpired": "Tu sesión ha caducado. Inicia sesión de nuevo para continuar donde estabas.",
+    "continueWith": "Continuar con {name}",
+    "orPassword": "o entra con contraseña",
+    "useAnother": "Usar otra cuenta",
+    "oidc": {
+      "state": "La sesión de inicio caducó. Inténtalo de nuevo.",
+      "token": "El proveedor de identidad rechazó el inicio de sesión.",
+      "email_missing": "El proveedor no envió un correo.",
+      "email_unverified": "Verifica el correo en el proveedor e inténtalo de nuevo.",
+      "domain_blocked": "Tu dominio de correo no está autorizado en esta instancia.",
+      "not_provisioned": "Aún no hay cuenta GratiaMesh para esta identidad.",
+      "user_disabled": "Esta cuenta está deshabilitada.",
+      "sub_conflict": "Este correo ya está vinculado a otra identidad.",
+      "denied": "Inicio de sesión cancelado.",
+      "sso_silent_failed": "Entra con un proveedor o con tu contraseña.",
+      "oidc_disabled": "El inicio federado está deshabilitado temporalmente.",
+      "provider_disabled": "Ese proveedor de identidad no está disponible."
+    }
+  },
+  "identity": {
+    "title": "Identidad",
+    "subtitle": "Proveedores OIDC (Keycloak, Entra ID, …). El IdP autentica; GratiaMesh autoriza con RBAC local."
   },
   "home": {
     "title": "Inicio",
