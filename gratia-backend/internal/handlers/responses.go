@@ -55,7 +55,7 @@ func CreateResponse(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 	target, err := resolveChatTarget(ctx, queries, reqBody.Model)
 	if err != nil {
-		writeResponsesError(w, http.StatusBadRequest, err.Error())
+		writeResponsesError(w, chatTargetHTTPStatus(err), err.Error())
 		return
 	}
 	if target.kind == chatTargetAgent {

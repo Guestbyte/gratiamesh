@@ -29,6 +29,34 @@ func (s *Server) registerAuthRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/auth/oidc/providers", http.HandlerFunc(handlers.ListPublicOIDCProviders), &docs.Route{
+		Summary:     "Proveedores de identidad habilitados",
+		Description: "Nombres públicos para los botones de login. Sin secretos.",
+		OperationID: "listPublicOIDCProviders",
+		Tags:        []string{"Auth"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Proveedores", Value: docs.GenericObject()},
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/auth/oidc/start", http.HandlerFunc(handlers.StartOIDCLogin), &docs.Route{
+		Summary:     "Empezar login OpenID Connect",
+		Description: "Redirige al proveedor con PKCE. El estado vive en cookie Lax y en la base.",
+		OperationID: "startOIDCLogin",
+		Tags:        []string{"Auth"},
+		Responses: map[int]docs.Response{
+			http.StatusFound: {Description: "Redirección al IdP"},
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/auth/oidc/callback", handlers.OIDCCallbackHandler(deps.queries, deps.tokenSvc), &docs.Route{
+		Summary:     "Callback OpenID Connect",
+		Description: "Canjea el código, verifica el ID token y abre sesión Gratia.",
+		OperationID: "oidcCallback",
+		Tags:        []string{"Auth"},
+		Responses: map[int]docs.Response{
+			http.StatusFound: {Description: "Redirección a la consola o al chat"},
+		},
+	})
+
 	s.registerRoute(http.MethodPost, "/api/v1/auth/login", gratiamiddleware.LoginAuditLogger(handlers.LoginHandler(deps.queries, deps.tokenSvc)), &docs.Route{
 		Summary:     "Login",
 		Description: "Autenticaci?n de usuario y emisi?n de tokens.",

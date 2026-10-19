@@ -16,6 +16,7 @@ import (
 	"gratia/internal/chatprotocol"
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
+	"gratia/internal/resourceacl"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
@@ -233,6 +234,13 @@ func resolveChatTarget(ctx context.Context, queries *db.Queries, model string) (
 
 	agent, err := queries.GetAgentByIndicator(ctx, model)
 	if err == nil {
+		allowed, verr := resourceacl.Visible(ctx, queries, resourceacl.TypeAgent, agent.ID, agent.SponsorID)
+		if verr != nil {
+			return chatTarget{}, verr
+		}
+		if !allowed {
+			return chatTarget{}, errResourceRestricted
+		}
 		if !agent.Enabled {
 			return chatTarget{}, fmt.Errorf("model %q disabled", model)
 		}
@@ -248,7 +256,7 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 	}
 	agent, messages, publicModelID, reasoning, err := prepareAgentChatRun(ctx, rawBody)
 	if err != nil {
-		return nil, http.StatusBadRequest, err
+		return nil, chatTargetHTTPStatus(err), err
 	}
 
 	usageAcc := llmgateway.UsageAccumulatorFromContext(ctx)

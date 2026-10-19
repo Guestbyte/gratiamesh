@@ -44,6 +44,7 @@ type CreateAgentRequest struct {
 	RunBudget           OptionalRunBudget           `json:"run_budget"`
 	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
+	SponsorID           string                      `json:"sponsor_id,omitempty"`
 }
 
 // UpdateAgentRequest is the JSON body for PATCH /api/v1/agents/{id}.
