@@ -62,6 +62,12 @@ type GratiaAgent struct {
 	ToolHitl []byte `db:"tool_hitl" json:"toolHitl"`
 	// allow = linked knowledge may contain PII; deny = run fails if any linked collection has contains_pii.
 	PiiPolicy string `db:"pii_policy" json:"piiPolicy"`
+	// Human accountable for this agent. Not a permission proxy.
+	SponsorID uuid.UUID `db:"sponsor_id" json:"sponsorId"`
+	// True when the sponsor was backfilled, not chosen.
+	SponsorInferred bool `db:"sponsor_inferred" json:"sponsorInferred"`
+	// True after the sponsor was disabled. The agent stays off until a new sponsor is named.
+	SponsorOrphaned bool `db:"sponsor_orphaned" json:"sponsorOrphaned"`
 }
 
 type GratiaAgentMemory struct {
@@ -109,6 +115,8 @@ type GratiaAgentRun struct {
 	StartedAt   pgtype.Timestamptz `db:"started_at" json:"startedAt"`
 	CompletedAt pgtype.Timestamptz `db:"completed_at" json:"completedAt"`
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	SponsorID   uuid.NullUUID      `db:"sponsor_id" json:"sponsorId"`
+	ActingMode  string             `db:"acting_mode" json:"actingMode"`
 }
 
 type GratiaAgentRunChunk struct {
@@ -1241,6 +1249,43 @@ type GratiaMetricsVUsageTokensByDay struct {
 	CostEstimate pgtype.Numeric `db:"cost_estimate" json:"costEstimate"`
 }
 
+type GratiaOidcLoginState struct {
+	State        string             `db:"state" json:"state"`
+	ProviderName string             `db:"provider_name" json:"providerName"`
+	Verifier     string             `db:"verifier" json:"verifier"`
+	Nonce        string             `db:"nonce" json:"nonce"`
+	NextPath     string             `db:"next_path" json:"nextPath"`
+	ExpiresAt    pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaOidcProvider struct {
+	ID                  uuid.UUID          `db:"id" json:"id"`
+	Name                string             `db:"name" json:"name"`
+	Issuer              string             `db:"issuer" json:"issuer"`
+	ClientID            string             `db:"client_id" json:"clientId"`
+	ClientSecretEnc     []byte             `db:"client_secret_enc" json:"clientSecretEnc"`
+	Scopes              string             `db:"scopes" json:"scopes"`
+	Enabled             bool               `db:"enabled" json:"enabled"`
+	EmailClaim          string             `db:"email_claim" json:"emailClaim"`
+	NameClaim           string             `db:"name_claim" json:"nameClaim"`
+	GroupsClaim         string             `db:"groups_claim" json:"groupsClaim"`
+	JitEnabled          bool               `db:"jit_enabled" json:"jitEnabled"`
+	DefaultRole         string             `db:"default_role" json:"defaultRole"`
+	AllowedEmailDomains []string           `db:"allowed_email_domains" json:"allowedEmailDomains"`
+	GroupSyncMode       string             `db:"group_sync_mode" json:"groupSyncMode"`
+	CreatedAt           pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt           pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaOidcUserLink struct {
+	ID        uuid.UUID          `db:"id" json:"id"`
+	Issuer    string             `db:"issuer" json:"issuer"`
+	Subject   string             `db:"subject" json:"subject"`
+	UserID    uuid.UUID          `db:"user_id" json:"userId"`
+	CreatedAt pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaPermission struct {
 	ID           uuid.UUID `db:"id" json:"id"`
 	Code         string    `db:"code" json:"code"`
@@ -1258,6 +1303,16 @@ type GratiaPiiRegistry struct {
 	Confidence    float32            `db:"confidence" json:"confidence"`
 	Handling      string             `db:"handling" json:"handling"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+// Optional allow-list. No rows means the existing role permission is enough.
+type GratiaResourceAcl struct {
+	ID           uuid.UUID          `db:"id" json:"id"`
+	ResourceType string             `db:"resource_type" json:"resourceType"`
+	ResourceID   uuid.UUID          `db:"resource_id" json:"resourceId"`
+	SubjectType  string             `db:"subject_type" json:"subjectType"`
+	SubjectID    uuid.UUID          `db:"subject_id" json:"subjectId"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
 type GratiaResponseRecord struct {

@@ -15,7 +15,7 @@ import (
 const createAgentRun = `-- name: CreateAgentRun :one
 INSERT INTO gratia.agent_runs (agent_id, user_id, status, input, output, tokens_in, tokens_out, error, started_at, completed_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, agent_id, user_id, status, input, output, tokens_in, tokens_out, error, started_at, completed_at, created_at
+RETURNING id, agent_id, user_id, status, input, output, tokens_in, tokens_out, error, started_at, completed_at, created_at, sponsor_id, acting_mode
 `
 
 type CreateAgentRunParams struct {
@@ -58,6 +58,8 @@ func (q *Queries) CreateAgentRun(ctx context.Context, arg CreateAgentRunParams) 
 		&i.StartedAt,
 		&i.CompletedAt,
 		&i.CreatedAt,
+		&i.SponsorID,
+		&i.ActingMode,
 	)
 	return i, err
 }
@@ -72,7 +74,7 @@ func (q *Queries) DeleteAgentRun(ctx context.Context, id uuid.UUID) error {
 }
 
 const getAgentRunByID = `-- name: GetAgentRunByID :one
-SELECT id, agent_id, user_id, status, input, output, tokens_in, tokens_out, error, started_at, completed_at, created_at FROM gratia.agent_runs WHERE id = $1
+SELECT id, agent_id, user_id, status, input, output, tokens_in, tokens_out, error, started_at, completed_at, created_at, sponsor_id, acting_mode FROM gratia.agent_runs WHERE id = $1
 `
 
 func (q *Queries) GetAgentRunByID(ctx context.Context, id uuid.UUID) (GratiaAgentRun, error) {
@@ -91,6 +93,8 @@ func (q *Queries) GetAgentRunByID(ctx context.Context, id uuid.UUID) (GratiaAgen
 		&i.StartedAt,
 		&i.CompletedAt,
 		&i.CreatedAt,
+		&i.SponsorID,
+		&i.ActingMode,
 	)
 	return i, err
 }
@@ -110,7 +114,7 @@ const updateAgentRunStatus = `-- name: UpdateAgentRunStatus :one
 UPDATE gratia.agent_runs
 SET status = $2, output = $3, tokens_in = $4, tokens_out = $5, error = $6, completed_at = $7
 WHERE id = $1
-RETURNING id, agent_id, user_id, status, input, output, tokens_in, tokens_out, error, started_at, completed_at, created_at
+RETURNING id, agent_id, user_id, status, input, output, tokens_in, tokens_out, error, started_at, completed_at, created_at, sponsor_id, acting_mode
 `
 
 type UpdateAgentRunStatusParams struct {
@@ -147,6 +151,8 @@ func (q *Queries) UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunSt
 		&i.StartedAt,
 		&i.CompletedAt,
 		&i.CreatedAt,
+		&i.SponsorID,
+		&i.ActingMode,
 	)
 	return i, err
 }

@@ -50,6 +50,7 @@ type Querier interface {
 	CompleteIngestJobsForReadyDocumentsByKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CompleteIngestJobsForTerminalDocumentIngestJobs(ctx context.Context) (int64, error)
 	CompleteRunningBackgroundJob(ctx context.Context, arg CompleteRunningBackgroundJobParams) (int64, error)
+	ConsumeOIDCLoginState(ctx context.Context, state string) (GratiaOidcLoginState, error)
 	CountAPIKeys(ctx context.Context) (int64, error)
 	CountAPIKeysByUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountActiveDiscoveryRunsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
@@ -110,6 +111,7 @@ type Querier interface {
 	CountPendingReindexJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountPendingSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountPendingSyncJobsForKnowledgeKindPhase(ctx context.Context, arg CountPendingSyncJobsForKnowledgeKindPhaseParams) (int64, error)
+	CountResourceACL(ctx context.Context, arg CountResourceACLParams) (int64, error)
 	CountRunningIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountRunningSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountTools(ctx context.Context) (int64, error)
@@ -159,6 +161,7 @@ type Querier interface {
 	CreateLLM(ctx context.Context, arg CreateLLMParams) (GratiaLLM, error)
 	CreateLLMProvider(ctx context.Context, arg CreateLLMProviderParams) (GratiaLLMProvider, error)
 	CreateMCPServer(ctx context.Context, arg CreateMCPServerParams) (GratiaMCPServer, error)
+	CreateOIDCUser(ctx context.Context, arg CreateOIDCUserParams) (GratiaUser, error)
 	CreateRole(ctx context.Context, arg CreateRoleParams) (GratiaRole, error)
 	CreateSandbox(ctx context.Context, arg CreateSandboxParams) (GratiaSandbox, error)
 	CreateSandboxCommand(ctx context.Context, arg CreateSandboxCommandParams) (GratiaSandboxCommand, error)
@@ -201,6 +204,8 @@ type Querier interface {
 	DeleteLLM(ctx context.Context, id uuid.UUID) error
 	DeleteLLMProvider(ctx context.Context, id uuid.UUID) error
 	DeleteMCPServer(ctx context.Context, id uuid.UUID) error
+	DeleteOIDCProvider(ctx context.Context, id uuid.UUID) error
+	DeleteResourceACL(ctx context.Context, arg DeleteResourceACLParams) error
 	DeleteResponseRecordByPublicIDForUser(ctx context.Context, arg DeleteResponseRecordByPublicIDForUserParams) error
 	DeleteRole(ctx context.Context, id uuid.UUID) error
 	DeleteSandbox(ctx context.Context, id uuid.UUID) error
@@ -296,6 +301,9 @@ type Querier interface {
 	GetMCPServerByID(ctx context.Context, id uuid.UUID) (GratiaMCPServer, error)
 	GetMCPServerByName(ctx context.Context, name string) (GratiaMCPServer, error)
 	GetMemoryConfig(ctx context.Context) ([]byte, error)
+	GetOIDCProviderByID(ctx context.Context, id uuid.UUID) (GratiaOidcProvider, error)
+	GetOIDCProviderByName(ctx context.Context, name string) (GratiaOidcProvider, error)
+	GetOIDCUserLink(ctx context.Context, arg GetOIDCUserLinkParams) (GratiaOidcUserLink, error)
 	GetPermissionByCode(ctx context.Context, code string) (GratiaPermission, error)
 	GetPiiRegistryByID(ctx context.Context, id uuid.UUID) (GratiaPiiRegistry, error)
 	GetResponseRecordByPublicID(ctx context.Context, publicID string) (GratiaResponseRecord, error)
@@ -340,7 +348,11 @@ type Querier interface {
 	InsertGraphNode(ctx context.Context, arg InsertGraphNodeParams) (GratiaKnowledgeGraphNode, error)
 	InsertHITLRequest(ctx context.Context, arg InsertHITLRequestParams) (GratiaHitlRequest, error)
 	InsertKnowledgeIndexRun(ctx context.Context, arg InsertKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
+	InsertOIDCLoginState(ctx context.Context, arg InsertOIDCLoginStateParams) error
+	InsertOIDCProvider(ctx context.Context, arg InsertOIDCProviderParams) (GratiaOidcProvider, error)
+	InsertOIDCUserLink(ctx context.Context, arg InsertOIDCUserLinkParams) error
 	InsertPiiRegistry(ctx context.Context, arg InsertPiiRegistryParams) (GratiaPiiRegistry, error)
+	InsertResourceACL(ctx context.Context, arg InsertResourceACLParams) error
 	InsertResponseRecord(ctx context.Context, arg InsertResponseRecordParams) (GratiaResponseRecord, error)
 	InsertToolInvocation(ctx context.Context, arg InsertToolInvocationParams) (GratiaToolInvocation, error)
 	InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) (GratiaUsageLog, error)
@@ -401,9 +413,11 @@ type Querier interface {
 	ListEffectiveToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListEnabledDataAgents(ctx context.Context) ([]GratiaDataAgent, error)
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
+	ListEnabledOIDCProviders(ctx context.Context) ([]ListEnabledOIDCProvidersRow, error)
 	ListEnabledSandboxCommands(ctx context.Context, sandboxID uuid.UUID) ([]GratiaSandboxCommand, error)
 	// Emails for enabled users that hold the role directly or via a group.
 	ListEnabledUserEmailsByRoleName(ctx context.Context, name string) ([]string, error)
+	ListEnabledUsersBrief(ctx context.Context) ([]ListEnabledUsersBriefRow, error)
 	ListEnabledWebhookSubscriptionsByEvent(ctx context.Context, eventType string) ([]GratiaWebhookSubscription, error)
 	ListEvalDatasetRows(ctx context.Context, arg ListEvalDatasetRowsParams) ([]GratiaEvalDatasetRow, error)
 	ListEvalDatasetRowsAll(ctx context.Context, datasetVersionID uuid.UUID) ([]GratiaEvalDatasetRow, error)
@@ -445,6 +459,7 @@ type Querier interface {
 	ListLLMs(ctx context.Context) ([]GratiaLLM, error)
 	ListMCPServers(ctx context.Context) ([]GratiaMCPServer, error)
 	ListMemoriesForAgent(ctx context.Context, agentID uuid.UUID) ([]ListMemoriesForAgentRow, error)
+	ListOIDCProviders(ctx context.Context) ([]GratiaOidcProvider, error)
 	ListPendingHITLRequests(ctx context.Context, rowLimit int32) ([]GratiaHitlRequest, error)
 	ListPermissions(ctx context.Context) ([]GratiaPermission, error)
 	ListPiiRegistryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaPiiRegistry, error)
@@ -452,6 +467,7 @@ type Querier interface {
 	ListProductionGlossary(ctx context.Context) ([]GratiaGlossary, error)
 	ListProductionGlossaryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaGlossary, error)
 	ListRecentUsageLog(ctx context.Context, limit int32) ([]ListRecentUsageLogRow, error)
+	ListResourceACL(ctx context.Context, arg ListResourceACLParams) ([]GratiaResourceAcl, error)
 	ListRolePermissionCodes(ctx context.Context, roleID uuid.UUID) ([]string, error)
 	ListRoles(ctx context.Context) ([]GratiaRole, error)
 	ListRunningSandboxes(ctx context.Context) ([]GratiaSandbox, error)
@@ -494,6 +510,7 @@ type Querier interface {
 	NextConversationItemSeq(ctx context.Context, conversationID uuid.UUID) (int32, error)
 	NextEvalDatasetVersion(ctx context.Context, datasetID uuid.UUID) (int32, error)
 	OldestPendingJobAgeSeconds(ctx context.Context) (int64, error)
+	OrphanAgentsBySponsor(ctx context.Context, sponsorID uuid.UUID) error
 	PublishSandbox(ctx context.Context, arg PublishSandboxParams) (GratiaSandbox, error)
 	PurgeOldAutoscalingEvents(ctx context.Context, dollar_1 int32) (int64, error)
 	// Drops jobs of any status whose created_at is older than retention_days.
@@ -507,6 +524,7 @@ type Querier interface {
 	RequeueBackgroundJob(ctx context.Context, id int64) (int64, error)
 	ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error
 	ResetWebhookOutboundDeliveryForRetry(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error)
+	ResourceACLAllowsUser(ctx context.Context, arg ResourceACLAllowsUserParams) (bool, error)
 	RevokeToolHTTPKey(ctx context.Context, arg RevokeToolHTTPKeyParams) (GratiaToolHTTPKey, error)
 	RevokeUserRole(ctx context.Context, arg RevokeUserRoleParams) error
 	// Legacy direct updates keep the current live version honest (plan §5).
@@ -517,6 +535,7 @@ type Querier interface {
 	SandboxInvocationWindowStats(ctx context.Context, arg SandboxInvocationWindowStatsParams) (SandboxInvocationWindowStatsRow, error)
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
 	SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiveVersionNumberParams) (GratiaAgent, error)
+	SetAgentSponsor(ctx context.Context, arg SetAgentSponsorParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
 	SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAvatarObjectParams) (GratiaAppSetting, error)
 	SetEvalOperationalConfig(ctx context.Context, evalOperationalConfig []byte) ([]byte, error)
@@ -609,6 +628,7 @@ type Querier interface {
 	UpdateLLMProviderLastSynced(ctx context.Context, id uuid.UUID) error
 	UpdateMCPServer(ctx context.Context, arg UpdateMCPServerParams) (GratiaMCPServer, error)
 	UpdateMemoryConfig(ctx context.Context, dollar_1 []byte) error
+	UpdateOIDCProvider(ctx context.Context, arg UpdateOIDCProviderParams) (GratiaOidcProvider, error)
 	UpdateRoleMeta(ctx context.Context, arg UpdateRoleMetaParams) (GratiaRole, error)
 	UpdateSandbox(ctx context.Context, arg UpdateSandboxParams) (GratiaSandbox, error)
 	UpdateSandboxCommand(ctx context.Context, arg UpdateSandboxCommandParams) (GratiaSandboxCommand, error)
