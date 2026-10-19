@@ -45,6 +45,8 @@ type agentResponse struct {
 	RunBudget           any                    `json:"runBudget,omitempty"`
 	ContextPolicy       any                    `json:"contextPolicy,omitempty"`
 	RequireRAGCitation  bool                   `json:"requireRagCitation"`
+	ToolHITL            any                    `json:"toolHitl,omitempty"`
+	PIIPolicy           string                 `json:"piiPolicy"`
 	EvalSuiteID         uuid.NullUUID          `json:"evalSuiteId"`
 	EvalWarning         *eval.EvalWarning      `json:"evalWarning,omitempty"`
 	DataContractWarning string                 `json:"dataContractWarning,omitempty"`
@@ -91,6 +93,8 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		RunBudget:           tokenQuotaAPI(a.RunBudget),
 		ContextPolicy:       tokenQuotaAPI(a.ContextPolicy),
 		RequireRAGCitation:  a.RequireRagCitation,
+		ToolHITL:            tokenQuotaAPI(a.ToolHitl),
+		PIIPolicy:           a.PiiPolicy,
 		EvalSuiteID:         a.EvalSuiteID,
 		ToolIDs:             toolIDs,
 		ToolGroupIDs:        toolGroupIDs,

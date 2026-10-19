@@ -58,6 +58,10 @@ type GratiaAgent struct {
 	DraftSavedBy uuid.NullUUID      `db:"draft_saved_by" json:"draftSavedBy"`
 	// Version number of the config currently live (entering-live convention).
 	LiveVersionNumber int32 `db:"live_version_number" json:"liveVersionNumber"`
+	// Opt-in HITL: mutating/dangerous tools pause until an operator approves. Default off so existing agents keep running.
+	ToolHitl []byte `db:"tool_hitl" json:"toolHitl"`
+	// allow = linked knowledge may contain PII; deny = run fails if any linked collection has contains_pii.
+	PiiPolicy string `db:"pii_policy" json:"piiPolicy"`
 }
 
 type GratiaAgentMemory struct {
@@ -778,6 +782,21 @@ type GratiaGlossary struct {
 	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
+// In-flight tool approvals. The agent run polls until approved, rejected, or expired.
+type GratiaHitlRequest struct {
+	ID          uuid.UUID          `db:"id" json:"id"`
+	AgentID     uuid.UUID          `db:"agent_id" json:"agentId"`
+	RunID       uuid.NullUUID      `db:"run_id" json:"runId"`
+	ToolName    string             `db:"tool_name" json:"toolName"`
+	RiskTier    string             `db:"risk_tier" json:"riskTier"`
+	ArgsPreview string             `db:"args_preview" json:"argsPreview"`
+	Status      string             `db:"status" json:"status"`
+	DecidedBy   uuid.NullUUID      `db:"decided_by" json:"decidedBy"`
+	ExpiresAt   pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+	DecidedAt   pgtype.Timestamptz `db:"decided_at" json:"decidedAt"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaKnowledge struct {
 	ID            uuid.UUID          `db:"id" json:"id"`
 	Name          string             `db:"name" json:"name"`
@@ -836,8 +855,11 @@ type GratiaKnowledge struct {
 	// Data Intelligence: off|lite|standard|deep. lite=L0+L1 (no LLM). Post-ingest async discovery.
 	DiscoveryProfile string `db:"discovery_profile" json:"discoveryProfile"`
 	// Stable logical id for config import/export (unique).
-	Slug        string        `db:"slug" json:"slug"`
-	OwnerUserID uuid.NullUUID `db:"owner_user_id" json:"ownerUserId"`
+	Slug               string        `db:"slug" json:"slug"`
+	OwnerUserID        uuid.NullUUID `db:"owner_user_id" json:"ownerUserId"`
+	DataClassification string        `db:"data_classification" json:"dataClassification"`
+	// Operator flag. When true and the agent pii_policy is deny, retrieval runs are refused.
+	ContainsPii bool `db:"contains_pii" json:"containsPii"`
 }
 
 type GratiaKnowledgeChunk struct {
@@ -997,6 +1019,24 @@ type GratiaMetricsVAgentEvalRun struct {
 	TotalCostUsd pgtype.Numeric     `db:"total_cost_usd" json:"totalCostUsd"`
 	CasesTotal   int64              `db:"cases_total" json:"casesTotal"`
 	CasesPassed  int64              `db:"cases_passed" json:"casesPassed"`
+}
+
+// One row per agent for the Grafana fleet table: activity, tokens, eval, tool errors, review hint.
+type GratiaMetricsVAgentFleet struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	Indicator     string             `db:"indicator" json:"indicator"`
+	Name          string             `db:"name" json:"name"`
+	AgentType     string             `db:"agent_type" json:"agentType"`
+	Enabled       bool               `db:"enabled" json:"enabled"`
+	PiiPolicy     string             `db:"pii_policy" json:"piiPolicy"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	LastRunAt     pgtype.Timestamptz `db:"last_run_at" json:"lastRunAt"`
+	LastStatus    string             `db:"last_status" json:"lastStatus"`
+	Tokens30d     int64              `db:"tokens_30d" json:"tokens30d"`
+	ToolErrors30d int64              `db:"tool_errors_30d" json:"toolErrors30d"`
+	CasesPassed   int64              `db:"cases_passed" json:"casesPassed"`
+	CasesTotal    int64              `db:"cases_total" json:"casesTotal"`
+	ReviewHint    string             `db:"review_hint" json:"reviewHint"`
 }
 
 type GratiaMetricsVAgentRunsDaily struct {
