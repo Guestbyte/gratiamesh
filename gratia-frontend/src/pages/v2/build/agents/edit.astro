@@ -148,6 +148,20 @@ export const prerender = true;
               </label>
               <span class="g2-field__label" x-text="t('agents.requireRag', 'Require RAG citation in answers')"></span>
             </div>
+            <div class="g2-switch-row">
+              <label class="g2-switch">
+                <input x-model="form.hitlMutating" type="checkbox" @change="checkDirty()" />
+                <span class="g2-switch__track" aria-hidden="true"></span>
+              </label>
+              <span class="g2-field__label" x-text="t('agents.hitlMutating', 'Pause for approval before tools that change data')"></span>
+            </div>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.piiPolicy', 'Personal data in linked knowledge')"></span>
+              <select x-model="form.piiPolicy" class="g2-input g2-input--select" @change="checkDirty()">
+                <option value="allow" x-text="t('agents.piiAllow', 'Allow')"></option>
+                <option value="deny" x-text="t('agents.piiDeny', 'Refuse the run if a collection is marked as containing PII')"></option>
+              </select>
+            </label>
           </div>
         </details>
 
