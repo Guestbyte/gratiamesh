@@ -52,6 +52,7 @@ document.addEventListener('alpine:init', () => {
       { section: 'Manage', label: 'Overview', href: '/v2/manage/overview', perm: null },
       { section: 'Manage', label: 'Users', href: '/v2/manage/users', perm: 'users.read' },
       { section: 'Manage', label: 'Groups', href: '/v2/manage/groups', perm: ['users.read', 'users.manage', 'rbac.assign', 'rbac.manage'] },
+      { section: 'Manage', label: 'Identity', href: '/v2/manage/identity', perm: 'settings.read' },
       { section: 'Manage', label: 'RBAC', href: '/v2/manage/rbac', perm: ['rbac.assign', 'rbac.manage'] },
       { section: 'Manage', label: 'Settings', href: '/v2/manage/settings', perm: 'settings.read' },
       { section: 'Manage', label: 'Import / Export', href: '/v2/manage/import-export', perm: 'import_export.manage' },

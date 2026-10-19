@@ -132,7 +132,10 @@ export const prerender = true;
                 <span class="g2-avatar" x-text="(u.name || u.email || '?').slice(0,1).toUpperCase()"></span>
                 <span class="g2-cell-name" x-text="u.name || u.email"></span>
               </td>
-              <td class="g2-cell-mono" x-text="u.email"></td>
+              <td class="g2-cell-mono">
+                <span x-text="u.email"></span>
+                <span class="g2-badge g2-badge--brand" x-show="u.authMethod && u.authMethod !== 'local'" x-text="u.authMethod === 'local_and_oidc' ? 'Local+OIDC' : 'OIDC'" data-testid="v2-users-auth-badge"></span>
+              </td>
               <td>
                 <span class="g2-badge g2-badge--neutral" x-text="(u.roles && u.roles.length) ? u.roles.join(', ') : u.role"></span>
               </td>
@@ -698,7 +701,7 @@ export const prerender = true;
         openEdit(u) {
           this.editing = true;
           const names = (u.roles && u.roles.length) ? [...u.roles] : (u.role === 'admin' ? ['admin'] : ['operator']);
-          this.form = { id: u.id, name: u.name || '', email: u.email, password: '', role: u.role, roleNames: names, enabled: u.enabled };
+          this.form = { id: u.id, name: u.name || '', email: u.email, password: '', role: u.role, roleNames: names, enabled: u.enabled, hasPassword: u.hasPassword !== false, authMethod: u.authMethod || 'local' };
           this.modalOpen = true;
           this.loadUserUsage(u.id);
         },
