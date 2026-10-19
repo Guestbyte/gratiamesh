@@ -3,6 +3,7 @@ package vectorrepo
 import (
 	"context"
 	"fmt"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -27,7 +28,22 @@ type Chunk struct {
 }
 
 func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.Vector, embeddingModel string, knowledgeIDs []uuid.UUID, query string, k int) ([]Chunk, error) {
-	rows, err := r.pool.Query(ctx, `
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	configured := 40
+	var fromSettings int32
+	if err := tx.QueryRow(ctx, `SELECT hnsw_ef_search FROM gratia.app_settings LIMIT 1`).Scan(&fromSettings); err == nil && fromSettings > 0 {
+		configured = int(fromSettings)
+	}
+	// set_config is local to this transaction, so the HNSW scan and the
+	// setting share a connection. A missing GUC must not fail the search.
+	_, _ = tx.Exec(ctx, `SELECT set_config('hnsw.ef_search', $1, true)`, strconv.Itoa(EfSearch(configured, k)))
+
+	rows, err := tx.Query(ctx, `
 		WITH vector_results AS (
 			SELECT kc.id, kc.knowledge_id, kc.content, 1 - (ce.embedding <=> $1) AS score,
 				ROW_NUMBER() OVER (ORDER BY ce.embedding <=> $1) AS rank
@@ -88,7 +104,14 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 		}
 		chunks = append(chunks, c)
 	}
-	return chunks, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return chunks, nil
 }
 
 func (r *VectorRepo) BulkUpsertEmbeddings(ctx context.Context, chunkIDs []uuid.UUID, embeddingModel string, embeddings []pgvector.Vector) error {

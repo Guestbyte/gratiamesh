@@ -37,11 +37,15 @@ func ResolveLLMAPIKey(ctx context.Context, q *db.Queries, llm db.GratiaLLM) (Res
 	if !p.Enabled {
 		return ResolvedAPIKey{}, fmt.Errorf("llm %s: provider %q is disabled", llm.Name, providerName)
 	}
-	if !p.APIKey.Valid || strings.TrimSpace(p.APIKey.String) == "" {
+	plain, err := OpenAPIKey(p)
+	if err != nil {
+		return ResolvedAPIKey{}, fmt.Errorf("llm %s: provider %q credential cannot be opened: %w", llm.Name, providerName, err)
+	}
+	if strings.TrimSpace(plain) == "" {
 		return ResolvedAPIKey{}, fmt.Errorf("llm %s: api_key is required (provider %q has no shared credential)", llm.Name, providerName)
 	}
 	return ResolvedAPIKey{
-		Value:        strings.TrimSpace(p.APIKey.String),
+		Value:        strings.TrimSpace(plain),
 		FromProvider: true,
 		ProviderID:   p.ID.String(),
 	}, nil

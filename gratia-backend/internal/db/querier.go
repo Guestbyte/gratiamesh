@@ -191,6 +191,7 @@ type Querier interface {
 	DeleteChatMessagesBySession(ctx context.Context, id uuid.UUID) error
 	DeleteChatSession(ctx context.Context, id uuid.UUID) error
 	DeleteChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) error
+	DeleteConfigExport(ctx context.Context, id uuid.UUID) error
 	DeleteConfigExportSchedule(ctx context.Context, id uuid.UUID) error
 	DeleteConversationByPublicIDForUser(ctx context.Context, arg DeleteConversationByPublicIDForUserParams) error
 	DeleteDataAgent(ctx context.Context, id uuid.UUID) error
@@ -264,6 +265,7 @@ type Querier interface {
 	GetDataAgentByIndicator(ctx context.Context, indicator string) (GratiaDataAgent, error)
 	GetDataAgentSchema(ctx context.Context, dataAgentID uuid.UUID) (GratiaDataAgentSchema, error)
 	GetDataProductByID(ctx context.Context, id uuid.UUID) (GratiaDataProduct, error)
+	GetDataRetention(ctx context.Context) (GratiaDataRetention, error)
 	GetDataRetrieverByID(ctx context.Context, id uuid.UUID) (GratiaDataRetriever, error)
 	GetDatasourceByID(ctx context.Context, id uuid.UUID) (GratiaDatasource, error)
 	GetDatasourceBySlug(ctx context.Context, slug string) (GratiaDatasource, error)
@@ -404,6 +406,7 @@ type Querier interface {
 	ListDataRetrievers(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListDataRetrieversByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaDataRetriever, error)
 	ListDatasources(ctx context.Context) ([]GratiaDatasource, error)
+	ListDatasourcesWithPlainSecrets(ctx context.Context, limit int32) ([]ListDatasourcesWithPlainSecretsRow, error)
 	ListDirectToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListDiscoveryFindingsByKnowledge(ctx context.Context, arg ListDiscoveryFindingsByKnowledgeParams) ([]GratiaDiscoveryFinding, error)
 	ListDiscoveryRunsByKnowledge(ctx context.Context, arg ListDiscoveryRunsByKnowledgeParams) ([]GratiaDiscoveryRun, error)
@@ -430,6 +433,8 @@ type Querier interface {
 	ListEvalRunResults(ctx context.Context, arg ListEvalRunResultsParams) ([]GratiaEvalRunResult, error)
 	ListEvalRuns(ctx context.Context, arg ListEvalRunsParams) ([]GratiaEvalRun, error)
 	ListEvalSuites(ctx context.Context, arg ListEvalSuitesParams) ([]GratiaEvalSuite, error)
+	ListExpiredChatAttachmentKeys(ctx context.Context, lastActiveAt pgtype.Timestamptz) ([]string, error)
+	ListExpiredConfigExports(ctx context.Context, createdAt pgtype.Timestamptz) ([]ListExpiredConfigExportsRow, error)
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
 	ListGlossaryByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaGlossary, error)
 	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
@@ -456,8 +461,10 @@ type Querier interface {
 	ListKnowledgeForLLM(ctx context.Context, embeddingLlmID uuid.NullUUID) ([]ListKnowledgeForLLMRow, error)
 	ListKnowledgeIndexRuns(ctx context.Context, arg ListKnowledgeIndexRunsParams) ([]GratiaKnowledgeIndexRun, error)
 	ListKnowledgeOwnerIDs(ctx context.Context, ownerUserID uuid.NullUUID) ([]uuid.UUID, error)
+	ListKnowledgePlainInline(ctx context.Context, limit int32) ([]ListKnowledgePlainInlineRow, error)
 	ListKnowledgeSourceTypesByIDs(ctx context.Context, ids []uuid.UUID) ([]ListKnowledgeSourceTypesByIDsRow, error)
 	ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, error)
+	ListLLMProvidersWithPlainAPIKey(ctx context.Context, limit int32) ([]ListLLMProvidersWithPlainAPIKeyRow, error)
 	ListLLMs(ctx context.Context) ([]GratiaLLM, error)
 	ListMCPServers(ctx context.Context) ([]GratiaMCPServer, error)
 	ListMemoriesForAgent(ctx context.Context, agentID uuid.UUID) ([]ListMemoriesForAgentRow, error)
@@ -470,6 +477,7 @@ type Querier interface {
 	ListProductionGlossary(ctx context.Context) ([]GratiaGlossary, error)
 	ListProductionGlossaryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaGlossary, error)
 	ListRecentUsageLog(ctx context.Context, limit int32) ([]ListRecentUsageLogRow, error)
+	ListReferencedStorageKeys(ctx context.Context) ([]pgtype.Text, error)
 	ListRolePermissionCodes(ctx context.Context, roleID uuid.UUID) ([]string, error)
 	ListRoles(ctx context.Context) ([]GratiaRole, error)
 	ListRunningSandboxes(ctx context.Context) ([]GratiaSandbox, error)
@@ -491,6 +499,7 @@ type Querier interface {
 	// ── User groups (P1) ──────────────────────────────────────────────────────────
 	ListUserGroups(ctx context.Context) ([]GratiaUserGroup, error)
 	ListUserRoles(ctx context.Context, userID uuid.UUID) ([]GratiaRole, error)
+	ListUserStorageKeys(ctx context.Context, userID uuid.UUID) ([]string, error)
 	ListUsers(ctx context.Context, arg ListUsersParams) ([]GratiaUser, error)
 	ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, error)
 	ListWebhookDeliveriesByTrigger(ctx context.Context, arg ListWebhookDeliveriesByTriggerParams) ([]GratiaWebhookDelivery, error)
@@ -513,9 +522,12 @@ type Querier interface {
 	NextEvalDatasetVersion(ctx context.Context, datasetID uuid.UUID) (int32, error)
 	OldestPendingJobAgeSeconds(ctx context.Context) (int64, error)
 	PublishSandbox(ctx context.Context, arg PublishSandboxParams) (GratiaSandbox, error)
+	PurgeAuditEventsOlderThan(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
+	PurgeChatSessionsOlderThan(ctx context.Context, lastActiveAt pgtype.Timestamptz) (int64, error)
 	PurgeOldAutoscalingEvents(ctx context.Context, dollar_1 int32) (int64, error)
 	// Drops jobs of any status whose created_at is older than retention_days.
 	PurgeOldBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error)
+	PurgeUsageLogOlderThan(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
 	ReapOIDCAuthStates(ctx context.Context) error
 	// Jobs claimed but never heartbeated again (worker died or claim pile-up).
 	ReclaimOrphanedRunningBackgroundJobs(ctx context.Context, orphanSecs int32) (int64, error)
@@ -534,6 +546,9 @@ type Querier interface {
 	RotateWebhookTriggerSecret(ctx context.Context, arg RotateWebhookTriggerSecretParams) (GratiaWebhookTrigger, error)
 	// Aggregates tool_invocations for one MCP server name over the last $2 seconds.
 	SandboxInvocationWindowStats(ctx context.Context, arg SandboxInvocationWindowStatsParams) (SandboxInvocationWindowStatsRow, error)
+	SealDatasourceConfig(ctx context.Context, arg SealDatasourceConfigParams) error
+	SealKnowledgeInline(ctx context.Context, arg SealKnowledgeInlineParams) error
+	SealLLMProviderAPIKey(ctx context.Context, arg SealLLMProviderAPIKeyParams) error
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
 	SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiveVersionNumberParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
@@ -585,6 +600,7 @@ type Querier interface {
 	UpdateDataProductCertify(ctx context.Context, arg UpdateDataProductCertifyParams) (GratiaDataProduct, error)
 	UpdateDataProductQuality(ctx context.Context, arg UpdateDataProductQualityParams) (GratiaDataProduct, error)
 	UpdateDataProductStatus(ctx context.Context, arg UpdateDataProductStatusParams) (GratiaDataProduct, error)
+	UpdateDataRetention(ctx context.Context, arg UpdateDataRetentionParams) (GratiaDataRetention, error)
 	UpdateDataRetriever(ctx context.Context, arg UpdateDataRetrieverParams) (GratiaDataRetriever, error)
 	UpdateDataRetrieverSyncState(ctx context.Context, arg UpdateDataRetrieverSyncStateParams) error
 	UpdateDatasource(ctx context.Context, arg UpdateDatasourceParams) (GratiaDatasource, error)
