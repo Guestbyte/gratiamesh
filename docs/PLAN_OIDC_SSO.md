@@ -1,6 +1,6 @@
 # Plan: Login federado (OIDC) — Keycloak / Entra ID / IdP genérico
 
-> **Estado:** propuesta P3 (no implementado) · **Fecha:** 2026-10-19 · **Grill:** JIT+dominio · login **híbrido** · **sync grupos/roles IdP → RBAC GM**  
+> **Estado:** login híbrido implementado (2026-10-19): Authorization Code + PKCE, JIT por dominio, sync de grupos/roles por nombre (solo añade). SAML/LDAP/ROPC/SCIM siguen fuera. · **Fecha:** 2026-10-19 · **Grill:** JIT+dominio · login **híbrido** · **sync grupos/roles IdP → RBAC GM**  
 > **Encaje:** amplía [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §10. RBAC local **ya es** el motor de autorización; este plan **no** lo sustituye.  
 > **No es** [`FEDERATION_PLAN.md`](FEDERATION_PLAN.md) (federación **entre instancias** GratiaMesh). Aquí *federar* = **identidad humana** vía IdP externo.
 
@@ -86,7 +86,7 @@ OBJETIVO
 
 ## 5. Modelo de datos
 
-Migración correlativa (hoy último eval `00103` → **`00104_oidc_sso.sql`**). No reutilizar el nombre fantasma `00031_rbac_oidc`.
+Migración aplicada: `00105_sponsor_acl_oidc.sql` (sponsor, `resource_acl` y OIDC juntos). No reutilizar el nombre fantasma `00031_rbac_oidc`.
 
 ```sql
 -- providers configurados en la instancia (MVP: 1 enabled para login UI)
