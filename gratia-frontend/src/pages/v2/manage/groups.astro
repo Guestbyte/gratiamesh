@@ -14,9 +14,9 @@ export const prerender = true;
           <h1 class="g2-page__title" data-i18n="groups.title"><span data-i18n="groups.title">Groups</span></h1>
           <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('list')" data-testid="v2-groups-help" :aria-label="helpTitle('list')" :title="helpTitle('list')">ℹ</button>
         </div>
-        <p class="g2-page__sub">
+        <p class="g2-page__sub" x-html="t('groups.subtitleHtml')">
           Teams inherit roles for all members. Assign people here; define role matrices on
-          <a href="/v2/manage/rbac">RBAC</a>.
+          <a href="/v2/manage/rbac">RBAC</a>. Groups do not have permissions of their own.
         </p>
       </div>
       <button
@@ -33,6 +33,12 @@ export const prerender = true;
     <p x-show="!canManage && loaded" x-cloak class="g2-callout">
       Read-only: viewing groups requires <code>users.read</code> (or RBAC assign).
       Creating or editing requires <code>users.manage</code> or <code>rbac.manage</code>.
+    </p>
+    <p class="g2-callout" data-testid="v2-groups-recipes" x-html="t('groups.recipesHtml')">
+      Capability recipe: custom role on RBAC, then attach it here.
+      <strong>Eval operators</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>eval.manage</code>.
+      <strong>Eval / FinOps viewers</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>metrics.view</code>
+      (results and spend, no create/run).
     </p>
 
     <div class="g2-toolbar">
@@ -182,6 +188,13 @@ export const prerender = true;
                     </label>
                   </template>
                 </div>
+                <p class="g2-field__hint" x-show="inheritedPerms.length" data-testid="v2-groups-effective-perms">
+                  <span x-text="t('groups.effectivePerms', 'Effective permissions')"></span>:
+                  <template x-for="code in inheritedPerms" :key="code">
+                    <code class="g2-badge g2-badge--neutral" style="margin:0.15rem 0.2rem 0 0;display:inline-block" x-text="code"></code>
+                  </template>
+                </p>
+                <p class="g2-field__hint" x-show="!inheritedPerms.length" x-text="t('groups.effectivePermsEmpty', 'No permissions yet — pick at least one role, or create a custom role on RBAC.')"></p>
               </div>
             </div>
           </div>
@@ -391,7 +404,8 @@ export const prerender = true;
             fields: [
               { labelKey: 'groups.name', label: 'Name', textKey: 'groups.helpFormName', fallback: 'Lowercase kebab-case, unique per instance. Disabled on edit.' },
               { labelKey: 'groups.description', label: 'Description', textKey: 'groups.helpFormDesc', fallback: 'Optional one-liner shown on the groups list.' },
-              { labelKey: 'groups.inheritedRoles', label: 'Inherited roles', textKey: 'groups.helpFormRoles', fallback: 'Union of roles every member receives. Scopes are global — a role here applies everywhere.' },
+              { labelKey: 'groups.inheritedRoles', label: 'Inherited roles', textKey: 'groups.helpFormRoles', fallback: 'Union of roles every member receives. Scopes are global — a role here applies everywhere. Groups have no permissions of their own; create a custom role on RBAC first.' },
+              { labelKey: 'groups.effectivePerms', label: 'Effective permissions', textKey: 'groups.helpFormPerms', fallback: 'Live union of permission codes from the checked roles (what members can actually do).' },
               { labelKey: 'groups.members', label: 'Members', textKey: 'groups.helpFormMembers', fallback: 'People in the group. You can search as you type.' },
             ],
             noteKey: 'groups.helpFormNote', noteFallback: 'Requires users.manage or rbac.manage to change anything.',
@@ -427,6 +441,16 @@ export const prerender = true;
           const list = this.users || [];
           if (!q) return list;
           return list.filter((u) => ((u.name || '') + ' ' + (u.email || '')).toLowerCase().includes(q));
+        },
+
+        get inheritedPerms() {
+          const names = new Set(this.form.roleNames || []);
+          const codes = new Set();
+          for (const r of this.catalogRoles || []) {
+            if (!names.has(r.name)) continue;
+            for (const p of (r.permissions || [])) codes.add(p);
+          }
+          return Array.from(codes).sort();
         },
 
         async init() {
