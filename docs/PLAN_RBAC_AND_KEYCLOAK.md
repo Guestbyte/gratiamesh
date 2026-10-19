@@ -627,16 +627,18 @@ Implementación: mapear cada `gm_*` → **el mismo permiso** que la ruta HTTP de
 
 ## 10. OIDC / Keycloak (P3 — sin bloquear P0)
 
-Resumen (detalle operativo del diseño previo se mantiene):
+**Detalle operativo (2026-10-19):** [`PLAN_OIDC_SSO.md`](PLAN_OIDC_SSO.md) — viabilidad, schema, flujos, cookies, JIT vs invite, Keycloak/Entra.
+
+Resumen:
 
 - Libraries: `coreos/go-oidc/v3`; secrets cifrados (`PLAN_ENCRYPTION_AT_REST` / key en `make secrets-init`).
-- Local + SSO coexistentes; no quitar login local.
-- Claim mapping → roles GM y/o `user_groups`.
-- Checklist Obot: dual-app (OIDC + M2M), email allowlist, link `(issuer, sub)`, groups claim.
-- Recovery: `GRATIA_EMERGENCY_ADMIN` / login local si IdP cae.
-- UI: `/v2/manage/oidc` + botones en login.
+- Local + SSO coexistentes; no quitar login local por defecto.
+- Identidad estable `(issuer, sub)`; JWT de sesión **sigue siendo GM** (HS256 cookie).
+- Claim mapping → roles GM y/o `user_groups` (P3.1; MVP invite-only, sync off).
+- Recovery: login local + `GRATIA_EMERGENCY_LOCAL_LOGIN` si IdP cae.
+- UI: settings OIDC + botones en `/v2/login` y `/app/login`.
 
-**No estimar semanas**; disparador: piloto enterprise con Keycloak (Demo / Aguas) **después** de P0–P1 estables.
+**No estimar calendario**; disparador: piloto enterprise con Keycloak o Entra **después** de P0–P2 estables (RBAC ya cerrado).
 
 ---
 
