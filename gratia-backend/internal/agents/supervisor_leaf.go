@@ -346,6 +346,30 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 				attribute.String("langsmith.span.kind", "tool"),
 				attribute.String("gen_ai.tool.name", toolName),
 			)
+			tier := t.RiskTier
+			if tier == "" {
+				tier = guardrails.ClassifyTool(toolName, "")
+			}
+			if g.config.ApproveTool != nil {
+				if err := g.config.ApproveTool(toolCtx, toolName, tier, args); err != nil {
+					errContent := fmt.Sprintf(`{"ok":false,"error":%q}`, err.Error())
+					RecordToolExecution(toolCtx, ToolExecutionHit{
+						Name:   toolName,
+						Args:   args,
+						Result: truncateForTelemetry(errContent, 500),
+					})
+					observability.AnnotateObservationIO(toolSpan, args, errContent)
+					toolSpan.End()
+					history = append(history, &schema.Message{
+						Role:       schema.Tool,
+						Content:    errContent,
+						ToolCallID: tc.ID,
+						Name:       toolName,
+					})
+					toolExecuted = true
+					break
+				}
+			}
 			threshold := guardrails.EffectiveDoomLoopThreshold(g.effectiveRunBudget())
 			if trace := RunTraceFromContext(ctx); trace != nil {
 				if blocked, synthetic := trace.CheckDoomLoop(toolName, args, threshold); blocked {

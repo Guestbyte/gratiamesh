@@ -68,7 +68,7 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	target, err := resolveChatTarget(ctx, queries, meta.Model)
 	if err != nil {
 		logChatFailure(ctx, "prepare", meta, err)
-		writeChatError(w, http.StatusBadRequest, err.Error())
+		writeChatError(w, chatTargetHTTPStatus(err), err.Error())
 		return
 	}
 	if target.kind == chatTargetAgent {

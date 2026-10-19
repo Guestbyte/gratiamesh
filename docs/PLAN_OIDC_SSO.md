@@ -1,6 +1,6 @@
 # Plan: Login federado (OIDC) — Keycloak / Entra ID / IdP genérico
 
-> **Estado:** P3a–P3e implementado (schema, PKCE start/callback/resume, JIT+dominio, SyncFederatedGrants, login híbrido + skip-form, Manage → Identity). P3f CLI `--oidc` / RP logout y P3g refresh cookie **pendientes**. · **Fecha:** 2026-10-19 · **Grill:** JIT+dominio · **híbrido** · **sync IdP→RBAC** · **N IdPs** · sesión GM + SSO silencioso · **Keycloak OP (no Gatekeeper)**  
+> **Estado:** P3a–P3e implementado (schema, PKCE start/callback/resume, JIT+dominio, SyncFederatedGrants, login híbrido + skip-form, Manage → Identity). P3f CLI `--oidc` / RP logout y P3g refresh cookie **pendientes**. · **Fecha:** 2026-10-19 · **Grill:** JIT+dominio · **híbrido** · **sync IdP→RBAC** · **N IdPs** · sesión GM + SSO silencioso · **Keycloak OP (no Gatekeeper)**
 > **Encaje:** amplía [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §10. RBAC local **ya es** el motor de autorización; este plan **no** lo sustituye.  
 > **No es** [`FEDERATION_PLAN.md`](FEDERATION_PLAN.md) (federación **entre instancias** GratiaMesh). Aquí *federar* = **identidad humana** vía IdP externo.
 
@@ -86,7 +86,7 @@ OBJETIVO
 
 ## 5. Modelo de datos
 
-Migración correlativa (hoy último eval `00103` → **`00104_oidc_sso.sql`**). No reutilizar el nombre fantasma `00031_rbac_oidc`.
+Migración aplicada: `00105_sponsor_acl_oidc.sql` (sponsor, `resource_acl` y OIDC juntos). No reutilizar el nombre fantasma `00031_rbac_oidc`.
 
 ```sql
 -- N proveedores simultáneos; la UI lista todos los enabled.
