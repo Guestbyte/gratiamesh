@@ -242,6 +242,15 @@ func LoginHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			httpx.WriteError(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
+		if auth.ProductionEnv() && strings.EqualFold(strings.TrimSpace(user.Email), "root") && req.Password == "root" {
+			if audit != nil {
+				audit.Email = emailForAudit
+				audit.UserID = user.ID.String()
+				audit.Outcome = gratiamiddleware.LoginOutcomeInvalidPassword
+			}
+			httpx.WriteError(w, http.StatusForbidden, "default admin password is disabled when APP_ENV=production")
+			return
+		}
 		// M2: disabled accounts must not receive a JWT (middleware already
 		// rejects them on subsequent requests; login must match).
 		if !user.Enabled {
