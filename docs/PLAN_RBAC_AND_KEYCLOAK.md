@@ -632,9 +632,9 @@ Implementación: mapear cada `gm_*` → **el mismo permiso** que la ruta HTTP de
 Resumen:
 
 - Libraries: `coreos/go-oidc/v3`; secrets cifrados (`PLAN_ENCRYPTION_AT_REST` / key en `make secrets-init`).
-- Local + SSO coexistentes; no quitar login local por defecto.
+- Login **híbrido** (SSO + password local; grill 2026-10-19).
 - Identidad estable `(issuer, sub)`; JWT de sesión **sigue siendo GM** (HS256 cookie).
-- Claim mapping → roles GM y/o `user_groups` (P3.1; **MVP = JIT + dominio allowlist**, sync grupos off).
+- **JIT + dominio** y **sync de claims IdP → roles / user_groups GM** cada SSO (`PLAN_OIDC_SSO.md` §7–§8). No mapear permisos atómicos. Entra: App roles.
 - Recovery: login local + `GRATIA_EMERGENCY_LOCAL_LOGIN` si IdP cae.
 - UI: settings OIDC + botones en `/v2/login` y `/app/login`.
 
