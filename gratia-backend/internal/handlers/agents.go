@@ -11,6 +11,7 @@ import (
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 	"gratia/internal/eval"
+	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
 
 	"github.com/go-chi/chi/v5"
@@ -267,6 +268,30 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 			}
 			httpx.WriteInternalError(w, "handlers/agents", err)
 			return
+		}
+	}
+
+	if req.ToolHITLMutating != nil || req.PIIPolicy != nil {
+		policy := guardrails.ParseToolHITL(agent.ToolHitl)
+		pii := agent.PiiPolicy
+		if req.ToolHITLMutating != nil {
+			on := *req.ToolHITLMutating
+			policy.Mutating = on
+			policy.Dangerous = on
+		}
+		if req.PIIPolicy != nil {
+			pii = guardrails.NormalizePIIPolicy(*req.PIIPolicy)
+		}
+		if err := queries.UpdateAgentGovernance(ctx, db.UpdateAgentGovernanceParams{
+			ID:        agent.ID,
+			ToolHitl:  guardrails.MarshalToolHITL(policy),
+			PiiPolicy: pii,
+		}); err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+		if refreshed, gerr := queries.GetAgentByID(ctx, agent.ID); gerr == nil {
+			agent = refreshed
 		}
 	}
 
