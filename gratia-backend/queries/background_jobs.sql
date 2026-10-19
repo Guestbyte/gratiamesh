@@ -56,10 +56,11 @@ WHERE id = (
 )
 RETURNING *;
 
--- name: TouchBackgroundJobHeartbeat :exec
+-- name: TouchBackgroundJobHeartbeat :execrows
+-- Zero rows means this worker no longer owns the job (reclaimed or finished).
 UPDATE gratia.background_jobs
 SET heartbeat_at = now()
-WHERE id = $1 AND status = 'running';
+WHERE id = @id AND status = 'running' AND worker_id = @worker_id;
 
 -- name: CompleteBackgroundJob :exec
 UPDATE gratia.background_jobs
