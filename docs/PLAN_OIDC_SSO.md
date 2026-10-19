@@ -899,7 +899,12 @@ Receta en [`RBAC.md`](RBAC.md): rol custom `eval-operators` vs `eval-viewers` (`
 | Account takeover por email | No auto-link sin `email_verified`; allowlist dominio |
 | Lock-out IdP caído | Login local + `GRATIA_EMERGENCY_LOCAL_LOGIN` |
 | Secret en logs | Nunca loguear `code`, tokens IdP, client_secret |
-| Redirect open | `next` allowlist `/v2`, `/app`, paths relativos |
+| Redirect open | `next` solo `/v2/`, `/app/` o el path exacto; `path.Clean`; rechaza `..`, `\` y controles. `redirect_uri` siempre el ACS canónico (`CanonicalRedirectURI`), ignorando el valor guardado |
+| Issuer claro / metadata | `https` por defecto. `GRATIA_OIDC_ALLOW_HTTP_ISSUER` solo para laboratorio. Discovery bloquea link-local, `169.254.169.254`, hostname `localhost` y metadata; RFC1918 sigue permitido (Keycloak interno) |
+| SSRF en Test | Cliente con DNS pin, sin proxy, ≤3 redirects, timeout 10s. El 502 dice `discovery failed` (sin cuerpo del IdP) |
+| Access token sin firma | Grupos del access token solo si el JWT verifica con JWKS (`SkipClientIDCheck` + `SkipIssuerCheck` para Entra). Token opaco o firma inválida: se ignoran |
+| `preferred_username` como email | No hay fallback. Solo si el admin fija `email_claim=preferred_username` |
+| Allowlist al volver | Si `allowed_email_domains` no está vacía, se aplica en cada login, también con JIT apagado |
 | Cookie Strict sesión | No reutilizar para state |
 | Groups Entra overflow | App roles, no Graph groups en MVP |
 | JWT IdP como sesión GM | Prohibido en este plan |

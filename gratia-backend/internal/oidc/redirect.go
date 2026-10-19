@@ -2,6 +2,7 @@ package oidc
 
 import (
 	"net/url"
+	"path"
 	"strings"
 )
 
@@ -10,33 +11,37 @@ const (
 	loginApp = "/app/login"
 )
 
-// SafeNext allowlists post-login paths under /v2 and /app.
+// SafeNext allowlists post-login paths under /v2/ and /app/.
+// Prefix checks alone accept /v2evil and /apple; path.Clean plus a boundary stops that
+// and browser-normalised open redirects such as /v2/..//evil.example.
 func SafeNext(raw, fallback string) string {
 	if fallback == "" {
 		fallback = "/v2/"
 	}
 	raw = strings.TrimSpace(raw)
-	if raw == "" {
+	if raw == "" || len(raw) > 512 || strings.Contains(raw, `\`) || strings.Contains(raw, "..") {
 		return fallback
+	}
+	for _, r := range raw {
+		if r < 0x20 || r == 0x7f {
+			return fallback
+		}
 	}
 	u, err := url.Parse(raw)
-	if err != nil {
+	if err != nil || u.IsAbs() || u.Host != "" || u.Scheme != "" || u.User != nil {
 		return fallback
 	}
-	if u.IsAbs() || u.Host != "" || u.Scheme != "" {
+	if strings.HasPrefix(u.Path, "//") || strings.HasPrefix(u.EscapedPath(), "//") {
 		return fallback
 	}
-	path := u.EscapedPath()
-	if path == "" {
-		path = u.Path
+	cleaned := path.Clean(u.Path)
+	if cleaned == "/v2" || cleaned == "/app" {
+		cleaned += "/"
 	}
-	if strings.HasPrefix(path, "//") {
+	if cleaned != "/v2/" && cleaned != "/app/" && !strings.HasPrefix(cleaned, "/v2/") && !strings.HasPrefix(cleaned, "/app/") {
 		return fallback
 	}
-	if !strings.HasPrefix(path, "/v2") && !strings.HasPrefix(path, "/app") {
-		return fallback
-	}
-	out := path
+	out := cleaned
 	if u.RawQuery != "" {
 		out += "?" + u.RawQuery
 	}

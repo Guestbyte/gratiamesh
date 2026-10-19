@@ -262,7 +262,8 @@
       "denied": "Sign-in was cancelled.",
       "sso_silent_failed": "Sign in with a provider or your password.",
       "oidc_disabled": "Single sign-on is temporarily disabled.",
-      "provider_disabled": "That identity provider is not available."
+      "provider_disabled": "That identity provider is not available.",
+      "subject_missing": "The identity provider did not send a subject."
     }
   },
   "identity": {
