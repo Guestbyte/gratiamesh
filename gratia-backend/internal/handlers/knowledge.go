@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/embedding"
+	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/slugutil"
@@ -54,25 +55,27 @@ type CreateKnowledgeRequest struct {
 // change to a non-inherit value is surfaced via ReextractRequired so the
 // UI can prompt the user to enqueue a re-extraction.
 type UpdateKnowledgeRequest struct {
-	Name              string          `json:"name"`
-	Slug              string          `json:"slug,omitempty"`
-	Description       string          `json:"description,omitempty"`
-	EmbeddingLLMID    string          `json:"embedding_llm_id,omitempty"`
-	SyncSchedule      *string         `json:"sync_schedule,omitempty"`
-	S3Prefix          *string         `json:"s3_prefix,omitempty"`
-	S3Bucket          *string         `json:"s3_bucket,omitempty"`
-	S3InlineConfig    json.RawMessage `json:"s3_inline_config,omitempty"`
-	DriveInlineConfig json.RawMessage `json:"drive_inline_config,omitempty"`
-	DriveFolderID     *string         `json:"drive_folder_id,omitempty"`
-	GitInlineConfig   json.RawMessage `json:"git_inline_config,omitempty"`
-	GitPathPrefix     *string         `json:"git_path_prefix,omitempty"`
-	GitBranch         *string         `json:"git_branch,omitempty"`
-	WebInlineConfig   json.RawMessage `json:"web_inline_config,omitempty"`
-	GraphWriteEnabled *bool           `json:"graph_write_enabled,omitempty"`
-	GraphConfig       json.RawMessage `json:"graph_config,omitempty"`
-	ExtractionMode    *string         `json:"extraction_mode,omitempty"`
-	ExtractionOCRMode *string         `json:"extraction_ocr_mode,omitempty"`
-	DiscoveryProfile  *string         `json:"discovery_profile,omitempty"`
+	Name               string          `json:"name"`
+	Slug               string          `json:"slug,omitempty"`
+	Description        string          `json:"description,omitempty"`
+	EmbeddingLLMID     string          `json:"embedding_llm_id,omitempty"`
+	SyncSchedule       *string         `json:"sync_schedule,omitempty"`
+	S3Prefix           *string         `json:"s3_prefix,omitempty"`
+	S3Bucket           *string         `json:"s3_bucket,omitempty"`
+	S3InlineConfig     json.RawMessage `json:"s3_inline_config,omitempty"`
+	DriveInlineConfig  json.RawMessage `json:"drive_inline_config,omitempty"`
+	DriveFolderID      *string         `json:"drive_folder_id,omitempty"`
+	GitInlineConfig    json.RawMessage `json:"git_inline_config,omitempty"`
+	GitPathPrefix      *string         `json:"git_path_prefix,omitempty"`
+	GitBranch          *string         `json:"git_branch,omitempty"`
+	WebInlineConfig    json.RawMessage `json:"web_inline_config,omitempty"`
+	GraphWriteEnabled  *bool           `json:"graph_write_enabled,omitempty"`
+	GraphConfig        json.RawMessage `json:"graph_config,omitempty"`
+	ExtractionMode     *string         `json:"extraction_mode,omitempty"`
+	ExtractionOCRMode  *string         `json:"extraction_ocr_mode,omitempty"`
+	DiscoveryProfile   *string         `json:"discovery_profile,omitempty"`
+	ContainsPII        *bool           `json:"contains_pii,omitempty"`
+	DataClassification *string         `json:"data_classification,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -141,6 +144,8 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 			"document_count":           0,
 			"document_error_count":     0,
 			"agent_count":              agentCounts[k.ID],
+			"data_classification":      k.DataClassification,
+			"contains_pii":             k.ContainsPii,
 		}
 		if k.SourceType == "s3" {
 			loc := knowledgesvc.S3DisplayLocationFor(ctx, queries, k, dsConfigs)
@@ -342,6 +347,11 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteInternalError(w, "handlers/knowledge", err)
 			return
 		}
+		k, err = persistKnowledgeDataPolicy(ctx, queries, id, k, req)
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/knowledge", err)
+			return
+		}
 		nodeCount, _ := queries.CountGraphNodes(ctx, id)
 		edgeCount, _ := queries.CountGraphEdges(ctx, id)
 		resp := UpdateKnowledgeResponse{GratiaKnowledge: k, DocumentCount: nodeCount + edgeCount}
@@ -425,8 +435,38 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if refreshed, perr := persistKnowledgeDataPolicy(ctx, queries, id, k, req); perr != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge", perr)
+		return
+	} else {
+		k = refreshed
+		resp.GratiaKnowledge = k
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
+}
+
+func persistKnowledgeDataPolicy(ctx context.Context, queries *db.Queries, id uuid.UUID, current db.GratiaKnowledge, req UpdateKnowledgeRequest) (db.GratiaKnowledge, error) {
+	if req.ContainsPII == nil && req.DataClassification == nil {
+		return current, nil
+	}
+	class := current.DataClassification
+	contains := current.ContainsPii
+	if req.DataClassification != nil {
+		class = guardrails.NormalizeDataClassification(*req.DataClassification)
+	}
+	if req.ContainsPII != nil {
+		contains = *req.ContainsPII
+	}
+	if err := queries.UpdateKnowledgeDataPolicy(ctx, db.UpdateKnowledgeDataPolicyParams{
+		ID:                 id,
+		DataClassification: class,
+		ContainsPii:        contains,
+	}); err != nil {
+		return current, err
+	}
+	return queries.GetKnowledgeByID(ctx, id)
 }
 
 func DeleteKnowledge(w http.ResponseWriter, r *http.Request) {

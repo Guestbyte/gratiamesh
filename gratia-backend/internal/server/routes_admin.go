@@ -337,4 +337,41 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/audit-events", deps.withPerm("audit.read")(http.HandlerFunc(handlers.ListAuditEvents)), &docs.Route{
+		Summary:     "Listar auditoría de plataforma",
+		Description: "Eventos de mutación (quién cambió qué). Filtros: resource_type, resource_id, action, actor_email, limit.",
+		OperationID: "listAuditEvents",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Eventos", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/hitl-requests", deps.withPerm("agents.update")(http.HandlerFunc(handlers.ListPendingHITL)), &docs.Route{
+		Summary:     "Aprobaciones de tools pendientes",
+		Description: "Llamadas a tools en pausa porque el agente tiene tool_hitl activo.",
+		OperationID: "listPendingHITL",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Pendientes", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	hitlID := docs.PathParam("id", "UUID de la solicitud HITL")
+	s.registerRoute(http.MethodPost, "/api/v1/hitl-requests/{id}", deps.withPerm("agents.update")(http.HandlerFunc(handlers.DecideHITL)), &docs.Route{
+		Summary:     "Aprobar o rechazar una tool",
+		Description: "Body {decision: approve|reject}. El run que espera continúa o recibe error.",
+		OperationID: "decideHITL",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{hitlID},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Decisión aplicada", Value: docs.GenericObject()},
+			http.StatusConflict:     {Description: "Ya no está pendiente"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 }

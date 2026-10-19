@@ -42,3 +42,10 @@ SET system_prompt = $2,
 WHERE id = $1
 RETURNING *;
 
+-- name: UpdateAgentGovernance :exec
+UPDATE gratia.agents
+SET tool_hitl = sqlc.arg('tool_hitl')::jsonb,
+    pii_policy = sqlc.arg('pii_policy'),
+    updated_at = now()
+WHERE id = sqlc.arg('id');
+
