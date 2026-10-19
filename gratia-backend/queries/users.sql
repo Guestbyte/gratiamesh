@@ -32,3 +32,11 @@ UPDATE gratia.users SET password_hash = $2, updated_at = now() WHERE id = $1;
 
 -- name: UpdateUserPreferences :one
 UPDATE gratia.users SET preferences = $2, updated_at = now() WHERE id = $1 RETURNING *;
+
+-- name: CreateOIDCUser :one
+INSERT INTO gratia.users (email, name, password_hash, role, auth_method)
+VALUES ($1, $2, NULL, $3, 'oidc')
+RETURNING *;
+
+-- name: UpdateUserAuthMethod :exec
+UPDATE gratia.users SET auth_method = $2, updated_at = now() WHERE id = $1;

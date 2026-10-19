@@ -183,6 +183,24 @@ INSERT INTO gratia.user_group_members (group_id, user_id, added_by)
 VALUES ($1, $2, sqlc.narg('added_by'))
 ON CONFLICT DO NOTHING;
 
+-- name: AssignOIDCUserRole :exec
+INSERT INTO gratia.user_roles (user_id, role_id, source, oidc_provider_id)
+VALUES ($1, $2, 'oidc', sqlc.narg('oidc_provider_id'))
+ON CONFLICT DO NOTHING;
+
+-- name: ClearOIDCUserRolesForProvider :exec
+DELETE FROM gratia.user_roles
+WHERE user_id = $1 AND source = 'oidc' AND oidc_provider_id = $2;
+
+-- name: AddOIDCUserGroupMember :exec
+INSERT INTO gratia.user_group_members (group_id, user_id, source, oidc_provider_id)
+VALUES ($1, $2, 'oidc', sqlc.narg('oidc_provider_id'))
+ON CONFLICT DO NOTHING;
+
+-- name: ClearOIDCUserGroupMembersForProvider :exec
+DELETE FROM gratia.user_group_members
+WHERE user_id = $1 AND source = 'oidc' AND oidc_provider_id = $2;
+
 -- name: RemoveUserGroupMember :exec
 DELETE FROM gratia.user_group_members WHERE group_id = $1 AND user_id = $2;
 
