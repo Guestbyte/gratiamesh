@@ -246,7 +246,28 @@
     "submit": "Sign in",
     "invalid": "Invalid credentials",
     "connectionError": "Connection error",
-    "sessionExpired": "Your session has expired. Sign in again to continue where you were."
+    "sessionExpired": "Your session has expired. Sign in again to continue where you were.",
+    "continueWith": "Continue with {name}",
+    "orPassword": "or sign in with password",
+    "useAnother": "Use another account",
+    "oidc": {
+      "state": "Sign-in session expired. Try again.",
+      "token": "Identity provider rejected the sign-in. Try again.",
+      "email_missing": "Your identity provider did not send an email.",
+      "email_unverified": "Verify your email at the identity provider, then try again.",
+      "domain_blocked": "Your email domain is not allowed on this instance.",
+      "not_provisioned": "No GratiaMesh account exists for this identity yet.",
+      "user_disabled": "This account is disabled.",
+      "sub_conflict": "This email is already linked to a different identity.",
+      "denied": "Sign-in was cancelled.",
+      "sso_silent_failed": "Sign in with a provider or your password.",
+      "oidc_disabled": "Single sign-on is temporarily disabled.",
+      "provider_disabled": "That identity provider is not available."
+    }
+  },
+  "identity": {
+    "title": "Identity",
+    "subtitle": "OIDC providers (Keycloak, Entra ID, …). The IdP authenticates; GratiaMesh still authorizes with local RBAC."
   },
   "home": {
     "title": "Home",
