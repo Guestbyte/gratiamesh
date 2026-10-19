@@ -338,6 +338,17 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/audit-events/export", deps.withPerm("audit.read")(http.HandlerFunc(handlers.ExportAuditEvents)), &docs.Route{
+		Summary:     "Exportar auditoría",
+		Description: "Descarga CSV o NDJSON (format=csv|ndjson, mismos filtros que el listado, límite 5000).",
+		OperationID: "exportAuditEvents",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Archivo"},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 	s.registerRoute(http.MethodGet, "/api/v1/audit-events", deps.withPerm("audit.read")(http.HandlerFunc(handlers.ListAuditEvents)), &docs.Route{
 		Summary:     "Listar auditoría de plataforma",
 		Description: "Eventos de mutación (quién cambió qué). Filtros: resource_type, resource_id, action, actor_email, limit.",
@@ -346,6 +357,71 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Eventos", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/resource-acl", deps.withAuth(http.HandlerFunc(handlers.GetResourceACL)), &docs.Route{
+		Summary:     "Lista de acceso de un recurso",
+		Description: "Sin filas, el permiso de rol basta. Con filas, solo esas personas o grupos.",
+		OperationID: "getResourceACL",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Lista", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/resource-acl", deps.withAuth(http.HandlerFunc(handlers.PutResourceACL)), &docs.Route{
+		Summary:     "Sustituir la lista de acceso",
+		Description: "emails y groups vacíos vuelven a dejar el recurso abierto.",
+		OperationID: "putResourceACL",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Lista", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/oidc/providers", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.ListOIDCProvidersAdmin)), &docs.Route{
+		Summary:     "Proveedores OpenID Connect",
+		OperationID: "listOIDCProviders",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Proveedores", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/oidc/providers", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.CreateOIDCProvider)), &docs.Route{
+		Summary:     "Crear proveedor OpenID Connect",
+		OperationID: "createOIDCProvider",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Proveedor", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/oidc/providers/{id}", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.UpdateOIDCProvider)), &docs.Route{
+		Summary:     "Actualizar proveedor OpenID Connect",
+		OperationID: "updateOIDCProvider",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Proveedor", Value: docs.GenericObject()},
+			http.StatusBadRequest:   docs.BadRequest(),
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/oidc/providers/{id}", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.DeleteOIDCProvider)), &docs.Route{
+		Summary:     "Borrar proveedor OpenID Connect",
+		OperationID: "deleteOIDCProvider",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusNoContent:    {Description: "Borrado"},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})

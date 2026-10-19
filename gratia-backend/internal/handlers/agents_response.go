@@ -47,6 +47,9 @@ type agentResponse struct {
 	RequireRAGCitation  bool                   `json:"requireRagCitation"`
 	ToolHITL            any                    `json:"toolHitl,omitempty"`
 	PIIPolicy           string                 `json:"piiPolicy"`
+	SponsorID           uuid.UUID              `json:"sponsorId"`
+	SponsorInferred     bool                   `json:"sponsorInferred"`
+	SponsorOrphaned     bool                   `json:"sponsorOrphaned"`
 	EvalSuiteID         uuid.NullUUID          `json:"evalSuiteId"`
 	EvalWarning         *eval.EvalWarning      `json:"evalWarning,omitempty"`
 	DataContractWarning string                 `json:"dataContractWarning,omitempty"`
@@ -95,6 +98,9 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		RequireRAGCitation:  a.RequireRagCitation,
 		ToolHITL:            tokenQuotaAPI(a.ToolHitl),
 		PIIPolicy:           a.PiiPolicy,
+		SponsorID:           a.SponsorID,
+		SponsorInferred:     a.SponsorInferred,
+		SponsorOrphaned:     a.SponsorOrphaned,
 		EvalSuiteID:         a.EvalSuiteID,
 		ToolIDs:             toolIDs,
 		ToolGroupIDs:        toolGroupIDs,

@@ -7,6 +7,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/resourceacl"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -30,6 +31,9 @@ func GetAgentByIndicator(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		httpx.WriteInternalError(w, "handlers/platform_assistant", err)
+		return
+	}
+	if !writeIfRestricted(w, r, queries, resourceacl.TypeAgent, agent.ID, agent.SponsorID) {
 		return
 	}
 
