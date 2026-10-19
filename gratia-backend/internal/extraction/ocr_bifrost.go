@@ -136,7 +136,7 @@ func describePDFImages(ctx context.Context, pdf []byte, cfg OCRConfig) (string, 
 			defer cancel()
 			r := result{idx: i}
 			if !TryConsumeOCRDayBudget(1, cfg.MaxImagesPerDay) {
-				r.warn = fmt.Sprintf("ocr page %d (%s): skipped (%s)", img.Page, img.Name, OCRSkipDayBudget)
+				r.warn = fmt.Sprintf("ocr page %d (%s): skipped (%s, per worker process)", img.Page, img.Name, OCRSkipDayBudget)
 				metrics.AddOCRImage("skipped")
 				log.Printf("[extraction/ocr] %s", r.warn)
 			} else {
@@ -198,7 +198,7 @@ func describeRasterPDFPages(ctx context.Context, cfg OCRConfig, images []ImageBu
 			defer cancel()
 			r := result{idx: i}
 			if !TryConsumeOCRDayBudget(1, cfg.MaxImagesPerDay) {
-				r.warn = fmt.Sprintf("ocr page %d (%s): skipped (%s)", img.Page, img.Name, OCRSkipDayBudget)
+				r.warn = fmt.Sprintf("ocr page %d (%s): skipped (%s, per worker process)", img.Page, img.Name, OCRSkipDayBudget)
 				metrics.AddOCRImage("skipped")
 				log.Printf("[extraction/ocr] %s", r.warn)
 			} else {

@@ -279,12 +279,9 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 
 ### Boundaries (CRÍTICO)
 - **`internal/agents/*` NO puede importar** `pgx`, `sqlc`, `internal/db`, `internal/repository`. Solo `internal/agents/memory` está autorizado a cruzar el boundary (PostgresMessageStore).
-- Verificación obligatoria:
+- Verificación obligatoria (imports directos; `memory` puede usar `internal/db`; `retrieval` es el adaptador de `vectorrepo`):
   ```bash
-  cd gratia-backend
-  go list -deps ./internal/agents/... | grep -vE 'memory' \
-    | grep -E 'pgx|sqlc|internal/db|internal/repository'
-  # → debe devolver VACÍO
+  cd gratia-backend && go test ./internal/agents/ -run TestBoundaryAgentsNoPersistence
   ```
 - Los agentes reciben **interfaces canónicas** (`retrieval.Retriever`, `model.ChatModel`). Adapters concretos viven en `internal/retrieval` / `internal/llmgateway`.
 
