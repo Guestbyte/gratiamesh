@@ -262,7 +262,8 @@
       "denied": "Inicio de sesión cancelado.",
       "sso_silent_failed": "Entra con un proveedor o con tu contraseña.",
       "oidc_disabled": "El inicio federado está deshabilitado temporalmente.",
-      "provider_disabled": "Ese proveedor de identidad no está disponible."
+      "provider_disabled": "Ese proveedor de identidad no está disponible.",
+      "subject_missing": "El proveedor no envió un subject."
     }
   },
   "identity": {

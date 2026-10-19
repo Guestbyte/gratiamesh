@@ -53,6 +53,9 @@ type ResolveResult struct {
 
 // ResolveOrProvision implements PLAN_OIDC_SSO.md §7.3.
 func ResolveOrProvision(ctx context.Context, q Store, provider db.GratiaOIDCProvider, claims Claims) (ResolveResult, error) {
+	if strings.TrimSpace(claims.Subject) == "" {
+		return ResolveResult{}, ErrSubjectMissing
+	}
 	email, err := NormalizeEmail(claims.Email)
 	if err != nil {
 		return ResolveResult{}, ErrEmailMissing
@@ -61,7 +64,9 @@ func ResolveOrProvision(ctx context.Context, q Store, provider db.GratiaOIDCProv
 		return ResolveResult{}, ErrEmailUnverified
 	}
 	host := EmailDomain(email)
-	if provider.JitEnabled && !DomainAllowed(host, provider.AllowedEmailDomains) {
+	// A non-empty allowlist applies to every login, including an existing (issuer, sub) link.
+	// Shrinking the list must lock out returning users. JIT off with an empty list stays invite-only.
+	if len(provider.AllowedEmailDomains) > 0 && !DomainAllowed(host, provider.AllowedEmailDomains) {
 		return ResolveResult{}, ErrDomainBlocked
 	}
 
@@ -102,7 +107,7 @@ func ResolveOrProvision(ctx context.Context, q Store, provider db.GratiaOIDCProv
 		return ResolveResult{}, ErrDomainBlocked
 	}
 
-	name := strings.TrimSpace(claims.Name)
+	name := SanitizeText(claims.Name, 120)
 	if name == "" {
 		name, _, _ = strings.Cut(email, "@")
 	}

@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 
@@ -71,7 +72,7 @@ func oidcProviderToAPI(p db.GratiaOIDCProvider) oidcProviderAPI {
 	}
 	return oidcProviderAPI{
 		ID: p.ID, Name: p.Name, DisplayName: p.DisplayName, Issuer: p.Issuer, ClientID: p.ClientID,
-		HasClientSecret: len(p.ClientSecretEnc) > 0, RedirectURI: p.RedirectURI, Scopes: p.Scopes,
+		HasClientSecret: len(p.ClientSecretEnc) > 0, RedirectURI: oidcauth.CanonicalRedirectURI(), Scopes: p.Scopes,
 		Enabled: p.Enabled, IsDefault: p.IsDefault, SortOrder: p.SortOrder, EmailDomains: p.EmailDomains,
 		EmailClaim: p.EmailClaim, NameClaim: p.NameClaim, GroupsClaim: p.GroupsClaim, JITEnabled: p.JitEnabled,
 		DefaultRole: p.DefaultRole, AllowedEmailDomains: p.AllowedEmailDomains,
@@ -466,9 +467,15 @@ func TestAdminOIDCProvider(queries *db.Queries) http.HandlerFunc {
 			httpx.WriteError(w, http.StatusBadRequest, "issuer required")
 			return
 		}
+		issuer = strings.TrimRight(issuer, "/")
+		if err := oidcauth.ValidateIssuerURL(issuer); err != nil {
+			httpx.WriteError(w, http.StatusUnprocessableEntity, "invalid_issuer")
+			return
+		}
 		info, err := oidcauth.TestDiscovery(r.Context(), issuer)
 		if err != nil {
-			httpx.WriteError(w, http.StatusBadGateway, err.Error())
+			log.Printf("oidc admin discovery failed")
+			httpx.WriteError(w, http.StatusBadGateway, "discovery failed")
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
