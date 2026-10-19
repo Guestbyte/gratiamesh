@@ -25,6 +25,7 @@ document.addEventListener('alpine:init', () => {
     // Snapshot of the last saved form (JSON) for dirty comparison.
     savedFormSnapshot: '',
     agents: [],
+    sponsorCandidates: [],
     llms: [],
     knowledge: [],
     sharedMemories: [],
@@ -56,7 +57,7 @@ document.addEventListener('alpine:init', () => {
     avatarError: '',
     editingAgentIndicator: '',
 
-    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, hitlMutating: false, piiPolicy: 'allow', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, hitlMutating: false, piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
     /* ── Init: resolve mode from URL and load everything ────────────── */
     async init() {
@@ -64,6 +65,7 @@ document.addEventListener('alpine:init', () => {
       const id = params.get('id') || 'new';
       const from = params.get('from') || '';
       await this.loadPickers();
+      await this.loadSponsors();
       if (id === 'new') {
         if (from) {
           await this.openDuplicateById(from);
@@ -187,7 +189,7 @@ document.addEventListener('alpine:init', () => {
 
     /* ── Form population ────────────────────────────────────────────── */
     emptyForm() {
-      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, hitlMutating: false, piiPolicy: 'allow', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, hitlMutating: false, piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
     },
     openCreate() {
       this.editing = false;
@@ -240,6 +242,11 @@ document.addEventListener('alpine:init', () => {
         requireRag: !!a.requireRagCitation,
         hitlMutating: !!(a.toolHitl && (a.toolHitl.mutating || a.toolHitl.dangerous)),
         piiPolicy: a.piiPolicy === 'deny' ? 'deny' : 'allow',
+        sponsorId: a.sponsorId || '',
+        sponsorInferred: !!a.sponsorInferred,
+        sponsorOrphaned: !!a.sponsorOrphaned,
+        aclEmails: '',
+        aclGroups: '',
         orchChildren: mode === 'supervisor' ? this.orchIds(a, 'supervisor') : [],
         orchSteps: mode === 'chain' ? this.orchIds(a, 'chain') : [],
         hasTokenQuota: !!tq,
@@ -277,6 +284,7 @@ document.addEventListener('alpine:init', () => {
       this.editingAgentIndicator = agent.indicator || agent.Indicator || '';
       this.avatarUrl = this.agentAvatarUrl(agent);
       this.form = this.formFromAgent(agent, false);
+      await this.loadResourceACL('agent', agent.id);
       await this.loadMemoryBindings(agent.id);
       this.toolPickerQuery = '';
       this.expandedToolGroups = {};
@@ -741,6 +749,52 @@ document.addEventListener('alpine:init', () => {
       this.error = '';
     },
 
+    async loadSponsors() {
+      try {
+        const res = await fetch('/api/v1/agents/sponsor-candidates', { credentials: 'include' });
+        if (!res.ok) return;
+        const body = await res.json();
+        this.sponsorCandidates = body.items || [];
+      } catch (_e) { /* the select stays empty */ }
+    },
+    async loadResourceACL(type, id) {
+      if (!id) return;
+      try {
+        const res = await fetch('/api/v1/resource-acl?resource_type=' + encodeURIComponent(type) + '&resource_id=' + encodeURIComponent(id), { credentials: 'include' });
+        if (!res.ok) return;
+        const body = await res.json();
+        this.form.aclEmails = (body.emails || []).join(', ');
+        this.form.aclGroups = (body.groups || []).join(', ');
+      } catch (_e) { /* keep blank */ }
+    },
+    async saveAccountability(id, replaceAcl) {
+      if (this.form.sponsorId) {
+        const res = await fetch('/api/v1/agents/' + encodeURIComponent(id) + '/sponsor', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sponsor_id: this.form.sponsorId }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || 'Could not set the accountable person.');
+        }
+      }
+      const emails = (this.form.aclEmails || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const groups = (this.form.aclGroups || '').split(',').map((s) => s.trim()).filter(Boolean);
+      if (!replaceAcl && emails.length === 0 && groups.length === 0) return;
+      const res = await fetch('/api/v1/resource-acl', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resource_type: 'agent', resource_id: id, emails, groups }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Could not save who can use this agent.');
+      }
+    },
+
     /* ── Save / delete ──────────────────────────────────────────────── */
     buildPayload() {
       const f = this.form;
@@ -911,6 +965,14 @@ document.addEventListener('alpine:init', () => {
           this.editingId = saved.id;
         }
         const agentIdForMemory = this.editingId || (saved && saved.id);
+        if (agentIdForMemory) {
+          try {
+            await this.saveAccountability(agentIdForMemory, !isNew);
+          } catch (accErr) {
+            this.error = (accErr && accErr.message) || 'Agent saved, but the accountable person or access list did not.';
+            return;
+          }
+        }
         if (agentIdForMemory) {
           try {
             await this.saveMemoryBindings(agentIdForMemory);

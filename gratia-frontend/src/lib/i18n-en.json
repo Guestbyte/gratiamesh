@@ -30,6 +30,7 @@
     "groups": "Groups",
     "rbac": "RBAC",
     "audit": "Audit",
+    "sso": "Sign-in",
     "settings": "Settings",
     "soon": "soon",
     "comingSoon": "Coming soon (goes to Home)",
