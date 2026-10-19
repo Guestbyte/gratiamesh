@@ -29,6 +29,8 @@
     "users": "Usuarios",
     "groups": "Grupos",
     "rbac": "RBAC",
+    "audit": "Auditoría",
+    "sso": "Inicio de sesión",
     "settings": "Ajustes",
     "soon": "pronto",
     "comingSoon": "Próximamente (va a Inicio)",

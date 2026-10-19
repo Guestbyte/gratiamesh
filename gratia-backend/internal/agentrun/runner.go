@@ -7,6 +7,7 @@ import (
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
+	"gratia/internal/hitlgate"
 	"gratia/internal/llmgateway"
 
 	"github.com/cloudwego/eino/schema"
@@ -56,6 +57,9 @@ func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Op
 		scope.RequestID = reqID
 	}
 	ctx = agents.WithToolInvocationScope(ctx, scope)
+	if err := hitlgate.CheckPII(ctx, queries, agent); err != nil {
+		return Result{AgentIndicator: agent.Indicator}, err
+	}
 	mode := agents.NormalizeAgentType(agent.AgentType)
 	cfg := agents.ParseOrchestrationConfig(agent.OrchestrationConfig)
 
