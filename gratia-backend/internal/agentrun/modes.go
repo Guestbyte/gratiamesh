@@ -10,6 +10,7 @@ import (
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
+	"gratia/internal/hitlgate"
 	"gratia/internal/observability"
 	"gratia/internal/runtimeconfig"
 
@@ -17,6 +18,12 @@ import (
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 )
+
+func approveTool(queries *db.Queries, agent db.GratiaAgent, runID uuid.UUID) func(context.Context, string, string, string) error {
+	return func(ctx context.Context, name, tier, args string) error {
+		return hitlgate.Enforce(ctx, queries, agent, runID, name, tier, args)
+	}
+}
 
 func buildSupervisorSystemPrompt(base string, toolList []agents.Tool) string {
 	var delegateTools []agents.Tool
@@ -123,6 +130,10 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 	)
 	defer span.End()
 
+	if err := hitlgate.CheckPII(ctx, queries, agent); err != nil {
+		return Result{AgentIndicator: agent.Indicator}, err
+	}
+
 	chatModel := BuildChatModelWithReasoning(ctx, queries, agent, opts.Reasoning)
 
 	retriever, err := BuildRetriever(ctx, queries, agent, opts.ExtraUserKnowledgeIDs)
@@ -161,6 +172,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		ChatMemoryLimit:      agent.ChatMemoryLimit,
 		ContextPolicy:        pol,
 		ExecutionGate:        runtimeconfig.Check,
+		ApproveTool:          approveTool(queries, agent, opts.RunID),
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -196,6 +208,10 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		attribute.String("supervisor.indicator", agent.Indicator),
 	)
 	defer supSpan.End()
+
+	if err := hitlgate.CheckPII(ctx, queries, agent); err != nil {
+		return Result{AgentIndicator: agent.Indicator}, err
+	}
 
 	chatModel := BuildChatModelWithReasoning(ctx, queries, agent, opts.Reasoning)
 
@@ -236,6 +252,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		ChatMemoryLimit:      agent.ChatMemoryLimit,
 		ContextPolicy:        pol,
 		ExecutionGate:        runtimeconfig.Check,
+		ApproveTool:          approveTool(queries, agent, opts.RunID),
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{

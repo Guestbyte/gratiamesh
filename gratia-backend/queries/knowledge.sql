@@ -228,3 +228,10 @@ SET extraction_ocr_mode = $2, updated_at = now()
 WHERE id = $1
 RETURNING *;
 
+-- name: UpdateKnowledgeDataPolicy :exec
+UPDATE gratia.knowledge
+SET data_classification = sqlc.arg('data_classification'),
+    contains_pii = sqlc.arg('contains_pii'),
+    updated_at = now()
+WHERE id = sqlc.arg('id');
+
