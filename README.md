@@ -14,6 +14,12 @@ Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 18**): **
 - **Frontend**: Astro static embedded in binary
 - **Extraction**: Apache Tika via REST
 
+## Architecture
+
+![GratiaMesh: clients, ingress, api and worker, PostgreSQL, SeaweedFS, Bifrost](docs/assets/gratiamesh-architecture.png)
+
+One binary, two roles (`GRATIA_ROLE=api|worker`). PostgreSQL holds app data, vectors, the job queue and Bifrost config. Source: [`docs/ARCHITECTURE.d2`](docs/ARCHITECTURE.d2).
+
 ## Quick start — try GratiaMesh (one command)
 
 **Requirements:** Docker Compose v2, ~4 GiB RAM, ~20 GiB disk (Linux or Docker Desktop on macOS/WSL).
@@ -84,6 +90,7 @@ curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
 | `SECURITY.md` | Responsible vulnerability reporting |
 | `STATUS.md` | Current POC state, implemented features |
 | `ARCHITECTURE.md` | Technical decisions, structure, roadmap |
+| `docs/ARCHITECTURE.d2` | Component and communication diagram (SVG/PNG in `docs/assets/`) |
 | `PARITY_REPORT.md` | Internal maturity comparison (historical reference) |
 | `docs/DEPLOY.md` | Production deployment guide |
 | `deploy/k3s-dev/README.md` | Local development environment (k3s + Helm + air) |
