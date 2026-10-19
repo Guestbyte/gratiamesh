@@ -289,6 +289,11 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/users", err)
 		return
 	}
+	if existing.Enabled && !user.Enabled {
+		if sponsors, serr := userSponsorsAgents(ctx, id); serr == nil && sponsors {
+			orphanSponsoredAgents(ctx, queries, id)
+		}
+	}
 
 	user.PasswordHash = ""
 	n, err := queries.CountAPIKeysByUser(ctx, user.ID)
@@ -353,6 +358,15 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sponsors, err := userSponsorsAgents(ctx, id)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/users", err)
+		return
+	}
+	if sponsors {
+		httpx.WriteError(w, http.StatusConflict, "transfer this person's agents before deleting the account")
+		return
+	}
 	keys, err := queries.ListUserStorageKeys(ctx, id)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/users", err)

@@ -65,9 +65,9 @@ Sin enforcement, los mitos del artículo (coste descontrolado, respuestas sin co
 
 | Ítem | Descripción |
 |------|-------------|
-| G4.1 | Campos `owner`, `data_classification`, `contains_pii` en knowledge/datasource |
-| G4.2 | Regla demo: si `contains_pii` → masking o deny agent |
-| G4.3 | UI formulario metadatos en `/knowledge` |
+| G4.1 | `data_classification` + `contains_pii` en knowledge (owner de colección sigue siendo `owner_user_id` / discovery) | ✅ migración 00104 |
+| G4.2 | `agents.pii_policy=deny` rechaza el run si alguna colección enlazada tiene `contains_pii` | ✅ `hitlgate.CheckPII` |
+| G4.3 | UI knowledge para marcar PII | parcial: API `contains_pii` / `data_classification` en update; editor de agente tiene la política |
 
 Enterprise completo (OWL/SHACL): [`OWL.md`](OWL.md), OPEN_SOURCE_STRATEGY §4.
 
