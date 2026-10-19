@@ -11,6 +11,7 @@ import (
 	"gratia/internal/graphsvc"
 	"gratia/internal/llmgateway"
 	"gratia/internal/repository/vectorrepo"
+	"gratia/internal/resourceacl"
 	"gratia/internal/retrieval"
 
 	"github.com/google/uuid"
@@ -33,6 +34,13 @@ func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 	knowledgeIDs := agent.KnowledgeIds
 	for _, extra := range extraKnowledgeIDs {
 		knowledgeIDs = unionUUIDs(knowledgeIDs, extra)
+	}
+	if queries != nil {
+		filtered, err := resourceacl.FilterKnowledgeIDs(ctx, queries, knowledgeIDs)
+		if err != nil {
+			return nil, err
+		}
+		knowledgeIDs = filtered
 	}
 	if len(knowledgeIDs) == 0 {
 		return nil, nil
