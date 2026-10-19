@@ -92,6 +92,9 @@ func CreateChatSession(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusNotFound, "agent not found")
 			return
 		}
+		if !writeIfRestricted(w, r, queries, "agent", agent.ID, agent.SponsorID) {
+			return
+		}
 		params.AgentID = uuid.NullUUID{UUID: agentID, Valid: true}
 		if req.Title == "" {
 			params.Title = pgtype.Text{String: agent.Name, Valid: true}
