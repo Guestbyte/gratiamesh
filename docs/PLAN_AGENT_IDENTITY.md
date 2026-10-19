@@ -6,7 +6,7 @@
 >
 > **Capa (Three Laws):** Ley / Autoridad — no negociable en create/run.
 > **Investigación:** `TODO_INVESTIGATIONS/25_agent-identity-sponsor.md` (privado)
-> **Estado:** plan funcional (ago 2026) · **Prioridad:** roadmap **#3** (A+B) y **#6** (C) · **Complejidad:** `L`–`XL` / ~1k+ LOC / riesgo alto / `auth`+`agents`+audit+UI
+> **Estado:** sponsor accountable en producto (2026-10-19): columna, transferencia, pausa si se deshabilita. Credencial `ga_*`, OBO y agent_grants siguen en el plan. · **Prioridad:** roadmap **#3** (A+B) y **#6** (C) · **Complejidad:** `L`–`XL` / ~1k+ LOC / riesgo alto / `auth`+`agents`+audit+UI
 
 ---
 
