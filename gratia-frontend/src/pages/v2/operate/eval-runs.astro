@@ -150,7 +150,7 @@ export const prerender = true;
               :title="t('eval.exportPdfHint', 'Download a one-page PDF summary of this run')"
               x-text="t('eval.exportPdf', 'Export PDF')"></a>
             <button type="button" class="g2-btn g2-btn--sm"
-              x-show="isLiveRun(detail)" @click="cancelRun()" :disabled="cancelling"
+              x-show="canManage && isLiveRun(detail)" @click="cancelRun()" :disabled="cancelling"
               data-testid="v2-eval-runs-cancel"
               x-text="cancelling ? t('eval.cancelling', 'Cancelling…') : t('eval.cancelRun', 'Cancel run')"></button>
           </div>
@@ -363,6 +363,7 @@ export const prerender = true;
         },
 
         loading: true,
+        canManage: false,
         items: [],
         total: 0,
         limit: 50,
@@ -610,11 +611,16 @@ export const prerender = true;
           }
         },
 
+        async loadEvalPerms() {
+          const perms = window.gmEnsurePermissions ? await window.gmEnsurePermissions() : [];
+          this.canManage = window.gmHasPerm ? window.gmHasPerm(perms, 'eval.manage') : perms.includes('eval.manage');
+        },
         async boot() {
           const params = new URLSearchParams(window.location.search);
           if (params.get('suite_id')) this.suiteFilter = params.get('suite_id');
           if (params.get('status')) this.statusFilter = params.get('status');
           const openRunId = params.get('run_id') || params.get('run') || '';
+          await this.loadEvalPerms();
           await Promise.all([this.loadSuites(), this.load()]);
           if (openRunId) await this.openDetail({ id: openRunId });
         },

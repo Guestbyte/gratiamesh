@@ -246,7 +246,29 @@
     "submit": "Sign in",
     "invalid": "Invalid credentials",
     "connectionError": "Connection error",
-    "sessionExpired": "Your session has expired. Sign in again to continue where you were."
+    "sessionExpired": "Your session has expired. Sign in again to continue where you were.",
+    "continueWith": "Continue with {name}",
+    "orPassword": "or sign in with password",
+    "useAnother": "Use another account",
+    "oidc": {
+      "state": "Sign-in session expired. Try again.",
+      "token": "Identity provider rejected the sign-in. Try again.",
+      "email_missing": "Your identity provider did not send an email.",
+      "email_unverified": "Verify your email at the identity provider, then try again.",
+      "domain_blocked": "Your email domain is not allowed on this instance.",
+      "not_provisioned": "No GratiaMesh account exists for this identity yet.",
+      "user_disabled": "This account is disabled.",
+      "sub_conflict": "This email is already linked to a different identity.",
+      "denied": "Sign-in was cancelled.",
+      "sso_silent_failed": "Sign in with a provider or your password.",
+      "oidc_disabled": "Single sign-on is temporarily disabled.",
+      "provider_disabled": "That identity provider is not available.",
+      "subject_missing": "The identity provider did not send a subject."
+    }
+  },
+  "identity": {
+    "title": "Identity",
+    "subtitle": "OIDC providers (Keycloak, Entra ID, …). The IdP authenticates; GratiaMesh still authorizes with local RBAC."
   },
   "home": {
     "title": "Home",
@@ -1576,6 +1598,11 @@
   "groups": {
     "title": "Groups",
     "subtitle": "Teams inherit roles for all members. Assign people here; define role matrices on RBAC.",
+    "subtitleHtml": "Teams inherit roles for all members. Assign people here; define role matrices on <a href=\"/v2/manage/rbac\">RBAC</a>. Groups do not have permissions of their own.",
+    "recipesHtml": "Capability recipe: custom role on RBAC, then attach it here. <strong>Eval operators</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>eval.manage</code>. <strong>Eval / FinOps viewers</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>metrics.view</code> (results and spend, no create/run).",
+    "effectivePerms": "Effective permissions",
+    "effectivePermsEmpty": "No permissions yet — pick at least one role, or create a custom role on RBAC.",
+    "helpFormPerms": "Live union of permission codes from the checked roles (what members can actually do).",
     "newGroup": "New group",
     "searchPlaceholder": "Filter by name…",
     "countOf": "{n} of {m} groups",
