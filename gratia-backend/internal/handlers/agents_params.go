@@ -69,17 +69,19 @@ type UpdateAgentRequest struct {
 	RunBudget           OptionalRunBudget           `json:"run_budget"`
 	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
+	ToolHITLMutating    *bool                       `json:"tool_hitl_mutating,omitempty"`
+	PIIPolicy           *string                     `json:"pii_policy,omitempty"`
 }
 
 // ErrInvalidLLMID and ErrInvalidKnowledgeID are returned by the
 // parse helpers so the caller can map them to the right 400 message.
 var (
-	ErrInvalidLLMID            = errors.New("invalid llm_id")
-	ErrInvalidKnowledgeID      = errors.New("invalid knowledge_id")
-	ErrInvalidToolID           = errors.New("invalid tool_id")
-	ErrInvalidToolGroupID      = errors.New("invalid tool_group_id")
-	ErrInvalidAgentName        = errors.New("name is required")
-	ErrInvalidReasoningEffort  = errors.New("invalid reasoning_effort")
+	ErrInvalidLLMID           = errors.New("invalid llm_id")
+	ErrInvalidKnowledgeID     = errors.New("invalid knowledge_id")
+	ErrInvalidToolID          = errors.New("invalid tool_id")
+	ErrInvalidToolGroupID     = errors.New("invalid tool_group_id")
+	ErrInvalidAgentName       = errors.New("name is required")
+	ErrInvalidReasoningEffort = errors.New("invalid reasoning_effort")
 )
 
 // parseAgentLLMID accepts an empty string (no LLM linked) and returns

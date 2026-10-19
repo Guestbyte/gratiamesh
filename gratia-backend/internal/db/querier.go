@@ -169,6 +169,7 @@ type Querier interface {
 	CreateUserGroup(ctx context.Context, arg CreateUserGroupParams) (GratiaUserGroup, error)
 	CreateWebhookSubscription(ctx context.Context, arg CreateWebhookSubscriptionParams) (GratiaWebhookSubscription, error)
 	CreateWebhookTrigger(ctx context.Context, arg CreateWebhookTriggerParams) (GratiaWebhookTrigger, error)
+	DecideHITLRequest(ctx context.Context, arg DecideHITLRequestParams) (GratiaHitlRequest, error)
 	DeleteAgent(ctx context.Context, id uuid.UUID) error
 	DeleteAgentMemory(ctx context.Context, id uuid.UUID) error
 	DeleteAgentMemoryMembers(ctx context.Context, memoryID uuid.UUID) error
@@ -276,6 +277,7 @@ type Querier interface {
 	GetGraphMutationByIdempotencyKey(ctx context.Context, idempotencyKey string) (GratiaKnowledgeGraphMutation, error)
 	GetGraphNodeByID(ctx context.Context, arg GetGraphNodeByIDParams) (GratiaKnowledgeGraphNode, error)
 	GetGraphNodeByName(ctx context.Context, arg GetGraphNodeByNameParams) (GratiaKnowledgeGraphNode, error)
+	GetHITLRequest(ctx context.Context, id uuid.UUID) (GratiaHitlRequest, error)
 	GetKnowledgeByID(ctx context.Context, id uuid.UUID) (GratiaKnowledge, error)
 	GetKnowledgeByOwner(ctx context.Context, arg GetKnowledgeByOwnerParams) (GratiaKnowledge, error)
 	GetKnowledgeBySlug(ctx context.Context, slug string) (GratiaKnowledge, error)
@@ -336,6 +338,7 @@ type Querier interface {
 	InsertGraphEdge(ctx context.Context, arg InsertGraphEdgeParams) (GratiaKnowledgeGraphEdge, error)
 	InsertGraphMutation(ctx context.Context, arg InsertGraphMutationParams) (GratiaKnowledgeGraphMutation, error)
 	InsertGraphNode(ctx context.Context, arg InsertGraphNodeParams) (GratiaKnowledgeGraphNode, error)
+	InsertHITLRequest(ctx context.Context, arg InsertHITLRequestParams) (GratiaHitlRequest, error)
 	InsertKnowledgeIndexRun(ctx context.Context, arg InsertKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
 	InsertPiiRegistry(ctx context.Context, arg InsertPiiRegistryParams) (GratiaPiiRegistry, error)
 	InsertResponseRecord(ctx context.Context, arg InsertResponseRecordParams) (GratiaResponseRecord, error)
@@ -442,6 +445,7 @@ type Querier interface {
 	ListLLMs(ctx context.Context) ([]GratiaLLM, error)
 	ListMCPServers(ctx context.Context) ([]GratiaMCPServer, error)
 	ListMemoriesForAgent(ctx context.Context, agentID uuid.UUID) ([]ListMemoriesForAgentRow, error)
+	ListPendingHITLRequests(ctx context.Context, rowLimit int32) ([]GratiaHitlRequest, error)
 	ListPermissions(ctx context.Context) ([]GratiaPermission, error)
 	ListPiiRegistryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaPiiRegistry, error)
 	ListProductionDataProductsByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaDataProduct, error)
@@ -535,6 +539,7 @@ type Querier interface {
 	UpdateAgentCatalogBindings(ctx context.Context, arg UpdateAgentCatalogBindingsParams) (GratiaAgent, error)
 	UpdateAgentDraftConfig(ctx context.Context, arg UpdateAgentDraftConfigParams) (GratiaAgent, error)
 	UpdateAgentEvalSuiteID(ctx context.Context, arg UpdateAgentEvalSuiteIDParams) (GratiaAgent, error)
+	UpdateAgentGovernance(ctx context.Context, arg UpdateAgentGovernanceParams) error
 	// Applies a snapshot to the live row (publish / restore / legacy update).
 	// Version columns are bumped separately inside the versioning tx.
 	// sqlc.narg keeps llm_id NULL-able (agents can have no LLM bound).
@@ -583,6 +588,7 @@ type Querier interface {
 	UpdateGraphNode(ctx context.Context, arg UpdateGraphNodeParams) (GratiaKnowledgeGraphNode, error)
 	UpdateKnowledge(ctx context.Context, arg UpdateKnowledgeParams) (GratiaKnowledge, error)
 	UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowledgeCollectionParams) (GratiaKnowledge, error)
+	UpdateKnowledgeDataPolicy(ctx context.Context, arg UpdateKnowledgeDataPolicyParams) error
 	UpdateKnowledgeDocument(ctx context.Context, arg UpdateKnowledgeDocumentParams) (GratiaKnowledgeDocument, error)
 	UpdateKnowledgeDocumentError(ctx context.Context, arg UpdateKnowledgeDocumentErrorParams) error
 	UpdateKnowledgeDocumentStatus(ctx context.Context, arg UpdateKnowledgeDocumentStatusParams) error
