@@ -1,6 +1,6 @@
 # Plan: Login federado (OIDC) — Keycloak / Entra ID / IdP genérico
 
-> **Estado:** propuesta P3 (no implementado) · **Fecha:** 2026-10-19  
+> **Estado:** propuesta P3 (no implementado) · **Fecha:** 2026-10-19 · **Grill:** alta de usuarios = **B JIT + dominio** (cerrado)  
 > **Encaje:** amplía [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §10. RBAC local **ya es** el motor de autorización; este plan **no** lo sustituye.  
 > **No es** [`FEDERATION_PLAN.md`](FEDERATION_PLAN.md) (federación **entre instancias** GratiaMesh). Aquí *federar* = **identidad humana** vía IdP externo.
 
@@ -67,7 +67,7 @@ OBJETIVO
 
 **Riesgo técnico principal:** cookie `SameSite=Strict` + redirect cruzado. Mitigación obligatoria en §6.
 
-**Riesgo de producto principal:** JIT vs allowlist (quién puede entrar la primera vez). Ver grill §12.
+**Riesgo de producto (cerrado):** primer acceso = **JIT si el email pertenece a un dominio allowlist** del provider (§7). Sin dominio configurado el provider **no se puede habilitar**.
 
 ---
 
@@ -231,27 +231,202 @@ Tabla `oidc_user_links` UNIQUE `(issuer,sub)` evita dos GM users para el mismo I
 
 ---
 
-## 7. Provisioning (alta de usuarios)
+## 7. Provisioning — JIT + dominio (decisión B, grill 2026-10-19)
 
-Tres modos, configurables por provider:
+**Cerrado:** el primer login SSO **crea** el usuario GratiaMesh si, y solo si, el email del `id_token`/`userinfo` pertenece a `allowed_email_domains` del provider. No hay JIT abierto (cualquier cuenta del IdP). Invite-only queda como modo **interno de lab** (`jit_enabled=false`) pero **no es el default de producto**.
 
-| Modo | `jit_enabled` | Quién entra |
-|------|---------------|-------------|
-| **Invite-only** | false | Solo emails ya en `users` (admin creó la cuenta). Primer SSO **vincula** `sub`. |
-| **JIT + dominio** | true + `allowed_email_domains` | Crea `users` con rol `default_role` (típicamente `operator`) si el email es `@empresa.es` |
-| **JIT abierto** | true + domains vacíos | **No recomendado** en internet; solo lab |
+Consecuencia de producto: cualquiera con cuenta en el IdP **y** correo `@dominio-permitido` obtiene fila `users` + rol `default_role` (default `operator` → `/app`, sin `ui.admin_access`). Los admins de consola se promocionan **después** en Manage → Users / Groups, no al nacer.
 
-Alta JIT:
+### 7.1 Invariantes (fail-closed)
 
-- `email` normalizado lower-case (como login local).  
-- `name` de claim o parte local del email.  
-- `auth_method='oidc'`, `password_hash=NULL`, `enabled=true`.  
-- Assign `default_role` vía `user_roles`.  
-- Audit `auth.oidc.provision`.
+1. Un provider **no puede** `enabled=true` si `jit_enabled=true` y `allowed_email_domains` está vacío.  
+2. Dominios se guardan **normalizados** (lowercase, sin `@`, sin espacios). PUT settings rechaza `*`, `*.tld`, IPs, punycode raro.  
+3. El email **debe** existir en claims (`email` o mapper configurado). Sin email → `oidc_error=email_missing`, no se crea user.  
+4. `email_verified` debe ser `true` (claim boolean o string `"true"`). Si el IdP no lo manda → **rechazar** (Keycloak/Entra lo emiten si el mapper está bien). Override `require_email_verified=false` solo en extra JSON de lab.  
+5. Matching de dominio: **exacto al host del email**, no sufijo. `mail.empresa.es` no entra con allowlist `empresa.es` salvo que se liste explícito.  
+6. Identidad canónica de link: `(issuer, sub)`. El email es **filtro de alta y de colisión**, no PK.  
+7. `default_role` debe ser un rol **system existente** (`operator` por defecto). Prohibido JIT directo a `superadmin` / `admin` (CHECK en app: denylist).  
+8. Alta JIT es **una transacción**: `INSERT users` + `INSERT oidc_user_links` + `INSERT user_roles`. Si choca UNIQUE email, se reintenta el camino “link existente” (§7.4).
 
-**Disable:** `users.enabled=false` sigue bloqueando JWT (middleware actual). Un admin GM puede desactivar aunque el IdP siga vivo.
+### 7.2 Normalización
 
-**Deprovision:** P3 no consulta SCIM. Opción futura: job que marca disabled si el IdP userinfo falla (`invalid_grant`) N veces — **fuera de MVP**.
+```text
+NormalizeEmail(raw):
+  s = trim(lower(raw))
+  reject if no exactly one '@'
+  local, host = split
+  strip dots? NO (Gmail-style) — no reescribir local-part
+  ignore +tags? NO en MVP (ana+ops@empresa.es ≠ ana@empresa.es)
+  return s
+
+EmailDomain(email) = host after last '@'   # already lowercased
+
+DomainAllowed(host, list):
+  for d in list:
+    if host == d: return true
+  return false
+```
+
+UI: chips `empresa.es`, `filial.com`. Mostrar preview “entran `*@empresa.es`”.
+
+### 7.3 Algoritmo `ResolveOrProvision` (callback)
+
+Entrada: provider P, claims `{sub, iss, email, email_verified, name}`.
+
+```text
+email = NormalizeEmail(claims.email)
+if email == "": fail email_missing
+if P.require_email_verified && !claims.email_verified: fail email_unverified
+if P.jit_enabled && !DomainAllowed(EmailDomain(email), P.allowed_email_domains):
+    fail domain_blocked          # no crear, no filtrar “user not found” ambiguo
+                                 # mensaje UI: “Tu dominio no está autorizado”
+
+BEGIN
+  link = SELECT oidc_user_links WHERE issuer=P.issuer AND subject=claims.sub
+  if link:
+      user = GetUser(link.user_id)
+      if !user.enabled: fail user_disabled
+      UPDATE link.last_login_at
+      -- opcional P3.1: si email cambió y DomainAllowed, UPDATE users.email
+      COMMIT; return user
+
+  existing = GetUserByEmail(email)   -- UNIQUE
+  if existing:
+      goto LinkExisting(existing)    -- §7.4
+  if !P.jit_enabled:
+      fail not_provisioned           -- invite-only lab
+
+  -- JIT create
+  user = INSERT users (
+      email,
+      name = nonempty(claims.name, local-part),
+      password_hash = NULL,
+      auth_method = 'oidc',
+      role = derived_from(default_role),  -- sync legacy column: operator → 'user'
+      enabled = true
+  )
+  INSERT oidc_user_links (user_id, provider_id, issuer, subject, email_at_link)
+  INSERT user_roles (user_id, role_id=P.default_role, source='oidc')
+  audit oidc_provision
+COMMIT
+return user
+```
+
+**Carrera dos callbacks:** segundo `INSERT users` pega UNIQUE(email) → rollback y `GetUserByEmail` + LinkExisting.
+
+### 7.4 Vincular cuenta ya existente (mismo email)
+
+| `existing.auth_method` | Acción |
+|------------------------|--------|
+| `local` / `local_and_oidc` | Si dominio allowlist **y** `email_verified`: INSERT link, set `auth_method='local_and_oidc'`. No tocar `password_hash`. |
+| `oidc` sin link de **este** issuer | INSERT segundo link (otro IdP) si UNIQUE (user, provider) libre; si otro `sub` mismo issuer → fail `sub_conflict`. |
+| disabled | `user_disabled` (admin GM manda, no el IdP) |
+
+**No** auto-link si el email existente está **fuera** del allowlist (cuenta seed `root@…` o partner). `root` local no se fusiona por accidente.
+
+Columna `user_roles.source`: el rol JIT nace `oidc`; grants posteriores del admin quedan `local` y **no** los pisa el sync de grupos (P3.1).
+
+### 7.5 Qué **no** hace el JIT
+
+- No asigna `ui.admin_access` ni roles de consola.  
+- No crea `user_groups` a partir de claims (eso es P3.1, `group_sync_mode`).  
+- No emite `sl_*`.  
+- No envía email de bienvenida (no hay canal obligatorio).  
+- No desactiva al user si desaparece del IdP (sin SCIM). Un admin pone `enabled=false`.  
+- No actualiza el nombre en cada login en MVP (evita ruido); P3.1 opt-in `sync_profile=true`.
+
+### 7.6 Login local vs JIT
+
+| User | Password login | SSO |
+|------|----------------|-----|
+| JIT `auth_method=oidc`, hash NULL | 401 igual que credenciales inválidas (no leak) | sí |
+| Local preexistente, luego linked | sí | sí |
+| `sso_only` (grill #2, abierto) | 403 salvo emergency | sí |
+
+`POST /auth/login` si `password_hash IS NULL`: mismo 401 `Invalid credentials` que user not found (timing aproximado: hash dummy opcional).
+
+### 7.7 Redirect post-login
+
+Tras mint JWT, `next` allowlist. Default:
+
+- si `HasPermission(ui.admin_access)` → `/v2/`  
+- else → `/app/`
+
+Igual que el login local actual (`role` derivado). Un JIT `operator` cae en chat end-user, no en Console.
+
+### 7.8 Paquete Go (propuesto)
+
+```text
+gratia-backend/internal/oidc/
+  discovery.go     // ProviderConfig from issuer; cache JWKS
+  pkce.go
+  start.go         // BuildAuthURL
+  callback.go      // Exchange + VerifyIDToken
+  claims.go        // email, verified, groups; Entra vs Keycloak
+  provision.go     // ResolveOrProvision (este §)
+  domain.go        // NormalizeEmail, DomainAllowed
+  errors.go        // typed: ErrDomainBlocked, ErrEmailUnverified, …
+handlers/oidc_login.go
+handlers/oidc_admin.go
+jobs/worker_oidc_state_reaper.go   // 10 min
+```
+
+Dependencias: `github.com/coreos/go-oidc/v3`, `golang.org/x/oauth2`. Sin SDK Entra específico.
+
+### 7.9 Errores de callback → UI
+
+Redirect `/v2/login?oidc_error=<code>` (nunca tokens). Códigos estables i18n:
+
+| code | Cuándo |
+|------|--------|
+| `state` | CSRF / TTL |
+| `token` | exchange o id_token inválido |
+| `email_missing` | sin claim email |
+| `email_unverified` | verified ≠ true |
+| `domain_blocked` | host ∉ allowlist |
+| `not_provisioned` | jit off y user no existe |
+| `user_disabled` | enabled=false |
+| `sub_conflict` | mismo email, otro sub ya linkado |
+| `denied` | IdP `error=access_denied` |
+
+Logs: `user_id` si existe, `email_domain` (no local-part si se puede evitar PII en INFO), `provider_id`, `outcome`.
+
+### 7.10 Tests mínimos (P3d sube a MVP, no fase tardía)
+
+| Caso | Esperado |
+|------|----------|
+| Email `@empresa.es`, allowlist `[empresa.es]`, user nuevo | INSERT user operator + link |
+| Email `@gmail.com`, allowlist empresa | `domain_blocked`, 0 users nuevas |
+| Allowlist vacía + jit true | PUT provider 422; no enable |
+| `email_verified=false` | `email_unverified` |
+| Segundo login mismo `sub` | 0 INSERT users |
+| Email ya local + verified + dominio | link + `local_and_oidc` |
+| Email ya local **fuera** de dominio | no link |
+| Dos requests paralelos mismo email | un user, un link (UNIQUE) |
+| `default_role=admin` en PUT | 422 denylist |
+| User JIT `enabled=false` | no JWT |
+
+---
+
+## 7bis. Schema extra respecto al borrador §5
+
+```sql
+-- JIT no se habilita sin dominios (constraint defensivo + validación app)
+ALTER TABLE gratia.oidc_providers
+  ADD CONSTRAINT oidc_jit_requires_domains CHECK (
+    NOT jit_enabled OR cardinality(allowed_email_domains) >= 1
+  );
+
+-- user_roles: origen del grant (P3a, barato ahora)
+ALTER TABLE gratia.user_roles
+  ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'local'
+  CHECK (source IN ('local', 'oidc'));
+
+ALTER TABLE gratia.oidc_providers
+  ADD COLUMN IF NOT EXISTS require_email_verified BOOLEAN NOT NULL DEFAULT true;
+```
+
+Default de producto al crear provider en UI: `jit_enabled=true`, `default_role=operator`, `require_email_verified=true`, `group_sync_mode=off`, `allowed_email_domains` obligatorio antes de Enable.
 
 ---
 
@@ -294,8 +469,8 @@ Campos del formulario (espejo de `oidc_providers`):
 | Redirect URI | `https://gratia.ejemplo/api/v1/auth/oidc/callback` | igual (registrar en IdP) |
 | Scopes | `openid email profile groups` | `openid email profile` (+ `GroupMember.Read.All` solo si groups Graph — **evitar en MVP**) |
 | Email / name / groups claims | `email`, `name`, `groups` | `email`/`preferred_username`, `name`, `roles` |
-| JIT | off / on + domains | igual |
-| Default role | `operator` | `operator` |
+| JIT | **on** + domains obligatorios | igual (decisión B) |
+| Default role | `operator` (denylist admin/superadmin) | igual |
 | Group sync | off | `roles` (app roles) |
 | Enabled | toggle | toggle |
 
@@ -360,20 +535,18 @@ E2E: mock OIDC (Dex/Keycloak testcontainers **o** httptest discovery) — no dep
 
 ---
 
-## 12. Decisiones de grill (abiertas)
+## 12. Decisiones de grill
 
-Recomendación entre paréntesis. Cerrar **en orden**; cada una condiciona schema/UI.
-
-| # | Pregunta | Opciones | Recomendación |
-|---|----------|----------|----------------|
-| **1** | ¿Alta de usuarios SSO? | Invite-only · JIT+dominio · JIT abierto | **Invite-only en primer corte**; JIT+dominio como flag (educación/empresa) |
-| **2** | ¿Apagar login password? | Siempre híbrido · `sso_only` opt-in · SSO-only sin emergency | **Híbrido default**; `sso_only` setting + emergency env |
-| **3** | ¿Protocolo? | Solo OIDC · OIDC+SAML nativo | **Solo OIDC**; SAML vía Keycloak |
-| **4** | ¿N IdPs? | 1 enabled · N simultáneos | Schema N; **UI 1 enabled** en MVP |
-| **5** | ¿Sync grupos? | Off · groups → user_groups · app roles → roles | **Off en MVP**; mapas en P3.1 |
-| **6** | ¿Link email existente? | Manual admin · auto si email_verified · siempre | **Auto si email_verified + mismo dominio allowlist**; si no, admin |
-| **7** | ¿CLI? | Solo password · `--oidc` browser | Password ahora; `--oidc` justo después del browser |
-| **8** | ¿Primer IdP de referencia en docs/dev? | Keycloak (compose) · Entra | **Keycloak en k3s-dev/bare**; guía Entra en el mismo doc |
+| # | Pregunta | Estado | Resolución |
+|---|----------|--------|------------|
+| **1** | ¿Alta de usuarios SSO? | **Cerrado 2026-10-19** | **B — JIT + dominio.** Sin dominio no se habilita el provider. JIT abierto prohibido. Invite-only solo lab (`jit_enabled=false`). Detalle §7. |
+| **6** | ¿Link email existente? | **Cerrado (implicado por B)** | Auto-link si `email_verified` **y** dominio allowlist; si no, no fusionar. §7.4 |
+| **2** | ¿Apagar login password? | Abierto | Rec: híbrido default + `sso_only` opt-in + emergency env |
+| **3** | ¿Protocolo? | Abierto | Rec: solo OIDC; SAML vía Keycloak |
+| **4** | ¿N IdPs? | Abierto | Rec: schema N; UI 1 enabled en MVP |
+| **5** | ¿Sync grupos? | Abierto | Rec: off en MVP (JIT nace como `operator`) |
+| **7** | ¿CLI? | Abierto | Rec: password ahora; `--oidc` después |
+| **8** | ¿IdP de referencia lab? | Abierto | Rec: Keycloak en k3s-dev/bare; guía Entra en el mismo doc |
 
 ---
 
@@ -384,11 +557,11 @@ Recomendación entre paréntesis. Cerrar **en orden**; cada una condiciona schem
 | **P3a** | Schema `oidc_*` + `password_hash` nullable + `auth_method` CHECK | `M` / ~200 SQL / medio / goose |
 | **P3b** | `internal/oidc` discovery, PKCE, callback, mint JWT, audit outcomes | `L` / ~700 Go / alto / unit mock OIDC |
 | **P3c** | Login UI botones + errors; settings CRUD provider | `M` / ~400 FE / medio / E2E Dex/Keycloak |
-| **P3d** | JIT+domains + link email_verified | `M` / ~200 / alto (altas no deseadas) / tests dominio |
+| **P3d** | JIT+domains + link email_verified (**MVP, no diferible**) | `M` / ~250 / alto / tests §7.10 |
 | **P3e** | `oidc_group_maps` + `user_roles.source` | `L` / ~400 / alto / tests replace vs local grants |
 | **P3f** | CLI `--oidc`, RP logout, emergency `sso_only` | `M` / ~250 / medio / CLI smoke |
 
-**Primera PR útil:** P3a+P3b+P3c con **invite-only** y **1 provider**, sin group sync.
+**Primera entrega útil:** P3a+P3b+P3c+**P3d** (OIDC + **JIT por dominio** + 1 provider + sync grupos **off**). Sin P3d el login SSO no cumple la decisión B.
 
 ---
 
