@@ -77,7 +77,9 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
     { id: 'Groups', label: 'Groups', href: '/v2/manage/groups', available: true, perm: ['users.read', 'users.manage', 'rbac.assign', 'rbac.manage'] },
     { id: 'RBAC', label: 'RBAC', href: '/v2/manage/rbac', available: true, perm: ['rbac.assign', 'rbac.manage'] },
     { id: 'Settings', label: 'Settings', href: '/v2/manage/settings', available: true, perm: 'settings.read' },
+    { id: 'SSO', label: 'Sign-in', href: '/v2/manage/sso', available: true, perm: 'settings.manage' },
     { id: 'ImportExport', label: 'Import / Export', href: '/v2/manage/import-export', available: true, perm: 'import_export.manage' },
+    { id: 'Audit', label: 'Audit', href: '/v2/manage/audit', available: true, perm: 'audit.read' },
   ],
 };
 const rail = railItems[activeSection] || [];
@@ -116,8 +118,11 @@ const i18nKeyOf = (label) => {
     EvalSuites: 'common.evalSuites', 'Eval suites': 'common.evalSuites',
     EvalRuns: 'common.evalRuns', 'Eval runs': 'common.evalRuns',
     Settings: 'common.settings',
+    SSO: 'common.sso',
+    'Sign-in': 'common.sso',
     RBAC: 'common.rbac',
     ImportExport: 'importExport.title', 'Import / Export': 'importExport.title',
+    Audit: 'common.audit',
     'API Docs': 'footer.apiDocs', 'OpenAPI': 'footer.openapi',
     'Log out': 'common.logOut', 'Projects': 'banner.projects', 'Search…': 'common.search',
     'Build Overview': 'buildOverview.title', 'Discover Overview': 'discoverOverview.title',

@@ -14,6 +14,19 @@ type GitRepoConfig struct {
 	UserPAT  string `json:"user_pat"`
 }
 
+// gitRepoForDisplay reads the public repo URL. The PAT may live only in the sealed blob.
+func gitRepoForDisplay(raw []byte) (GitRepoConfig, bool) {
+	var cfg GitRepoConfig
+	if len(raw) == 0 || json.Unmarshal(raw, &cfg) != nil {
+		return cfg, false
+	}
+	cfg.RepoURL = strings.TrimSpace(cfg.RepoURL)
+	if cfg.RepoURL == "" {
+		return cfg, false
+	}
+	return cfg, true
+}
+
 func ParseGitRepoConfig(raw []byte) (GitRepoConfig, error) {
 	var cfg GitRepoConfig
 	if len(raw) == 0 {

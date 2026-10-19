@@ -4,14 +4,15 @@ import (
 	"context"
 	"strings"
 
+	"gratia/internal/agentmemory"
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
 	"gratia/internal/graphsvc"
+	"gratia/internal/guardrails"
 	"gratia/internal/observability"
 	"gratia/internal/repository/graphrepo"
 	"gratia/internal/retrieval"
-	"gratia/internal/agentmemory"
 	"gratia/internal/tools"
 	"gratia/internal/tools/platform"
 
@@ -24,7 +25,7 @@ import (
 )
 
 // runDelegatedLeaf executes a child agent with its own RAG, system prompt, and tools.
-func runDelegatedLeaf(ctx context.Context, queries *db.Queries, child db.GratiaAgent, query string) (*schema.Message, error) {
+func runDelegatedLeaf(ctx context.Context, queries *db.Queries, child db.GratiaAgent, query string, runID uuid.UUID) (*schema.Message, error) {
 	query = strings.TrimSpace(query)
 	if query == "" {
 		query = "execute"
@@ -50,6 +51,7 @@ func runDelegatedLeaf(ctx context.Context, queries *db.Queries, child db.GratiaA
 	result, err := runLeaf(ctx, queries, child, Options{
 		SessionID: uuid.Nil,
 		Store:     store,
+		RunID:     runID,
 	}, nil)
 	if err != nil {
 		span.RecordError(err)
@@ -141,6 +143,9 @@ func BuildToolset(
 				if buildErr != nil {
 					continue
 				}
+				if tool.RiskTier == "" {
+					tool.RiskTier = guardrails.ClassifyTool(tool.Name, row.ToolType)
+				}
 				catalog = append(catalog, catalogItem{id: row.ID, tool: tool})
 			}
 		}
@@ -184,7 +189,7 @@ func BuildToolset(
 			Name:      child.Name,
 			Prompt:    child.SystemPrompt.String,
 			Run: func(ctx context.Context, msgs []*schema.Message) (*schema.Message, error) {
-				return runDelegatedLeaf(ctx, queries, child, extractDelegateQuery(msgs))
+				return runDelegatedLeaf(ctx, queries, child, extractDelegateQuery(msgs), runID)
 			},
 		}
 		toolList = append(toolList, tools.DefaultCallAgentTool(toolName, description, subAgents[toolName].Run))
