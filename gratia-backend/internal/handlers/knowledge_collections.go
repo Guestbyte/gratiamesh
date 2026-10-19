@@ -279,6 +279,32 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	inlineConfig, s3Secret, serr := knowledgesvc.SealInlineConfig(inlineConfig)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal s3 credentials")
+		return
+	}
+	driveInline, driveSecret, serr := knowledgesvc.SealInlineConfig(driveInline)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal drive credentials")
+		return
+	}
+	gitInline, gitSecret, serr := knowledgesvc.SealInlineConfig(gitInline)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal git credentials")
+		return
+	}
+	webInline, webSecret, serr := knowledgesvc.SealInlineConfig(webInline)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal web credentials")
+		return
+	}
+	m365Inline, m365Secret, serr := knowledgesvc.SealInlineConfig(m365Inline)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal microsoft 365 credentials")
+		return
+	}
+
 	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
 		Name:                       req.Name,
 		Slug:                       slug,
@@ -290,16 +316,21 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		S3ConnectionMode:           connMode,
 		DatasourceID:               datasourceID,
 		S3InlineConfig:             inlineConfig,
+		S3InlineSecretEnc:          s3Secret,
 		DriveConnectionMode:        driveConnMode,
 		DriveInlineConfig:          driveInline,
+		DriveInlineSecretEnc:       driveSecret,
 		DriveFolderID:              driveFolder,
 		GitConnectionMode:          gitConnMode,
 		GitInlineConfig:            gitInline,
+		GitInlineSecretEnc:         gitSecret,
 		GitPathPrefix:              gitPathPrefix,
 		GitBranch:                  gitBranch,
 		WebInlineConfig:            webInline,
+		WebInlineSecretEnc:         webSecret,
 		Microsoft365ConnectionMode: m365ConnMode,
 		Microsoft365InlineConfig:   m365Inline,
+		Microsoft365InlineSecretEnc: m365Secret,
 		Microsoft365FolderPath:     m365Folder,
 		Microsoft365FilePattern:    m365Pattern,
 		Microsoft365Recursive:      m365Recursive,
@@ -380,6 +411,24 @@ func GetKnowledgeDetail(w http.ResponseWriter, r *http.Request) {
 	payload := map[string]interface{}{}
 	b, _ := json.Marshal(k)
 	_ = json.Unmarshal(b, &payload)
+	for _, secretField := range []string{
+		"s3InlineSecretEnc", "driveInlineSecretEnc", "gitInlineSecretEnc",
+		"webInlineSecretEnc", "microsoft365InlineSecretEnc",
+	} {
+		delete(payload, secretField)
+	}
+	if len(k.S3InlineSecretEnc) > 0 {
+		payload["s3_inline_has_secret"] = true
+	}
+	if len(k.DriveInlineSecretEnc) > 0 {
+		payload["drive_inline_has_secret"] = true
+	}
+	if len(k.GitInlineSecretEnc) > 0 {
+		payload["git_inline_has_secret"] = true
+	}
+	if len(k.Microsoft365InlineSecretEnc) > 0 {
+		payload["microsoft365_inline_has_secret"] = true
+	}
 	payload["status"] = displayStatus
 	payload["document_count"] = count
 	payload["agent_count"] = agentCount

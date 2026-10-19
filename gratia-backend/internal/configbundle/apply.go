@@ -371,28 +371,40 @@ func applyDatasources(ctx context.Context, q *db.Queries, defs []DatasourceDef, 
 			} else {
 				slug = slugutil.Normalize(slug, "datasource")
 			}
+			pub, enc, serr := datasources.SaveStoredConfig(cfg)
+			if serr != nil {
+				return fmt.Errorf("seal datasource %s: %w", d.Name, serr)
+			}
 			_, err = q.CreateDatasource(ctx, db.CreateDatasourceParams{
-				Name: d.Name, Slug: slug, Kind: d.Kind, Config: cfg, Status: "unknown",
+				Name: d.Name, Slug: slug, Kind: d.Kind, Config: pub, Status: "unknown", ConfigSecretEnc: enc,
 			})
 			if err != nil {
 				return fmt.Errorf("create datasource %s: %w", d.Name, err)
 			}
 			continue
 		}
+		opened, oerr := datasources.OpenStoredConfig(row.Config, row.ConfigSecretEnc)
+		if oerr != nil {
+			return fmt.Errorf("open datasource %s: %w", d.Name, oerr)
+		}
 		if mode == SecretsOmit {
-			merged, merr := datasources.MergeSecrets(cfg, row.Config)
+			merged, merr := datasources.MergeSecrets(cfg, opened)
 			if merr == nil {
 				cfg = merged
 			} else {
-				cfg = row.Config
+				cfg = opened
 			}
+		}
+		pub, enc, serr := datasources.SaveStoredConfig(cfg)
+		if serr != nil {
+			return fmt.Errorf("seal datasource %s: %w", d.Name, serr)
 		}
 		slug := row.Slug
 		if s := strings.TrimSpace(d.Slug); s != "" {
 			slug = slugutil.Normalize(s, "datasource")
 		}
 		_, err = q.UpdateDatasource(ctx, db.UpdateDatasourceParams{
-			ID: row.ID, Name: d.Name, Slug: slug, Kind: d.Kind, Config: cfg, Status: row.Status,
+			ID: row.ID, Name: d.Name, Slug: slug, Kind: d.Kind, Config: pub, Status: row.Status, ConfigSecretEnc: enc,
 		})
 		if err != nil {
 			return fmt.Errorf("update datasource %s: %w", d.Name, err)
