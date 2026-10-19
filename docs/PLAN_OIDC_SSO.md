@@ -1,6 +1,6 @@
 # Plan: Login federado (OIDC) — Keycloak / Entra ID / IdP genérico
 
-> **Estado:** propuesta P3 (no implementado) · **Fecha:** 2026-10-19 · **Grill:** JIT+dominio · **híbrido** · **sync IdP→RBAC** · **N IdPs** · sesión GM + SSO silencioso · **Keycloak OP (no Gatekeeper)**  
+> **Estado:** P3a–P3e implementado (schema, PKCE start/callback/resume, JIT+dominio, SyncFederatedGrants, login híbrido + skip-form, Manage → Identity). P3f CLI `--oidc` / RP logout y P3g refresh cookie **pendientes**. · **Fecha:** 2026-10-19 · **Grill:** JIT+dominio · **híbrido** · **sync IdP→RBAC** · **N IdPs** · sesión GM + SSO silencioso · **Keycloak OP (no Gatekeeper)**  
 > **Encaje:** amplía [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §10. RBAC local **ya es** el motor de autorización; este plan **no** lo sustituye.  
 > **No es** [`FEDERATION_PLAN.md`](FEDERATION_PLAN.md) (federación **entre instancias** GratiaMesh). Aquí *federar* = **identidad humana** vía IdP externo.
 

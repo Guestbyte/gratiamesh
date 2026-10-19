@@ -29,7 +29,7 @@ export const prerender = true;
   <body class="app-login-body">
     <script is:inline set:html={brandingRaw} />
 
-    <div class="app-login" x-data="gAppLogin()">
+    <div class="app-login" x-data="gAppLogin()" x-init="boot()">
       <div class="app-login__card">
         <div class="app-login__brand">
           <img class="app-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden />
@@ -37,8 +37,16 @@ export const prerender = true;
           <span class="app-login__name" data-gm-brand-name>GratiaMesh</span>
         </div>
         <p class="app-login__sub">Sign in to continue</p>
+        <p x-show="booting" x-cloak data-testid="app-login-booting">Signing in…</p>
 
-        <form class="app-login__form" @submit.prevent="doLogin" data-testid="app-login-form">
+        <form class="app-login__form" x-show="ready" x-cloak @submit.prevent="doLogin" data-testid="app-login-form">
+          <div x-show="providers.length" x-cloak class="app-login__sso" data-testid="app-login-sso">
+            <template x-for="p in providers" :key="p.id">
+              <button type="button" class="app-login__sso-btn" @click="startSSO(p.name)" :data-testid="'app-login-sso-' + p.name" x-text="'Continue with ' + (p.display_name || p.name)"></button>
+            </template>
+            <p class="app-login__divider">or sign in with password</p>
+          </div>
+          <p x-show="oidcError" x-cloak class="app-login__error" data-testid="app-login-oidc-error" x-text="oidcError"></p>
           <label class="app-field">
             <span class="app-field__label">Email</span>
             <input x-model="email" type="text" class="app-field__input" placeholder="Email or username" autocomplete="username" required data-testid="app-login-email" />
@@ -63,6 +71,44 @@ export const prerender = true;
           password: '',
           loading: false,
           error: '',
+          booting: true,
+          ready: false,
+          providers: [],
+          oidcError: '',
+          async boot() {
+            const params = new URLSearchParams(window.location.search);
+            this.oidcError = params.get('oidc_error') || '';
+            try {
+              const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+              if (meRes.ok) {
+                window.location.replace('/app/');
+                return;
+              }
+            } catch (_e) {}
+            if (params.get('force_login') === '1') {
+              try { await fetch('/api/v1/auth/oidc/clear-hint', { method: 'POST', credentials: 'include' }); } catch (_e) {}
+            }
+            const skipSilent = params.get('force_login') === '1' || this.oidcError || params.get('oidc_skip') === '1';
+            if (!skipSilent) {
+              window.location.replace('/api/v1/auth/oidc/resume?next=' + encodeURIComponent('/app/'));
+              return;
+            }
+            try {
+              const res = await fetch('/api/v1/auth/oidc/providers', { credentials: 'include' });
+              this.providers = res.ok ? await res.json() : [];
+              if (!Array.isArray(this.providers)) this.providers = [];
+            } catch (_e) { this.providers = []; }
+            const idp = params.get('idp');
+            if (idp) {
+              this.startSSO(idp);
+              return;
+            }
+            this.ready = true;
+            this.booting = false;
+          },
+          startSSO(name) {
+            window.location.href = '/api/v1/auth/oidc/start?provider=' + encodeURIComponent(name) + '&next=' + encodeURIComponent('/app/');
+          },
           async doLogin() {
             this.error = '';
             this.loading = true;
@@ -122,6 +168,12 @@ export const prerender = true;
       .app-field__input:hover:not(:focus) { border-color: color-mix(in srgb, var(--border) 70%, var(--text-muted)); }
       .app-field__input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--input-focus-ring); background: var(--input-bg-focus); }
       .app-login__error { margin: 0; font-size: 0.85rem; color: var(--danger); }
+      .app-login__sso { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.25rem; }
+      .app-login__sso-btn {
+        padding: 0.6rem; border: 1px solid var(--border); border-radius: var(--radius-sm);
+        background: var(--input-bg); color: var(--text); font-weight: 600; cursor: pointer;
+      }
+      .app-login__divider { margin: 0; text-align: center; font-size: 0.75rem; color: var(--text-muted); }
       .app-login__submit {
         padding: 0.65rem;
         border: none;
