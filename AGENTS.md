@@ -313,6 +313,12 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 - **Sin pull requests.** El agente commitea y hace push **directo a `main`**. Ver `.cursor/rules/git-main-direct.mdc`. Una PR solo si el usuario lo pide en ese mensaje.
 - Comunicación (issues y comentarios) puede ir en **español**; código, identificadores y mensajes de commit en **inglés**.
 
+### Cursor — Ponytail (ahorro de tokens / YAGNI)
+- Regla siempre activa: `.cursor/rules/ponytail.mdc` (modo **ultra** por defecto).
+- Skills: `.cursor/skills/ponytail*` (`/ponytail`, `/ponytail-review`, `/ponytail-audit`, …).
+- Reinstalar o actualizar en una máquina nueva: `bash scripts/install-ponytail-cursor.sh` (plugin en `~/.cursor/plugins/local/ponytail` + copia al repo).
+- Desactivar en una sesión: `stop ponytail` o `normal mode`. La regla añade contexto por turno pero suele reducir código y salida verbosa.
+
 ---
 
 ## 8. Variables de entorno (resumen)
