@@ -132,6 +132,12 @@ Pendiente opcional:
 
 Seguir [`deploy/bare/README.md`](../deploy/bare/README.md) y [`docs/PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md): deps en Docker, API/worker bare o compose prod-like, TLS con dominio propio o Caddy en el host.
 
+## Guión de prueba manual en la UI
+
+Consola: `https://vps-78b52581.vps.ovh.net/v2/login` (`root` / `root`).
+
+El guión numerado para devolver feedback por paso está en [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md). El seed de agentes, modelos, tools y datasources es `make seed` con `GRATIA_URL=https://vps-78b52581.vps.ovh.net`. Los modelos solo se crean si `OPENROUTER_API_KEY` está definida: la clave vive en el proveedor compartido, no en cada fila LLM.
+
 ## Seguridad
 
 - Rotar la contraseña si se expuso en un canal inseguro.
