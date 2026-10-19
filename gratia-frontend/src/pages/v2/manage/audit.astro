@@ -13,7 +13,11 @@ export const prerender = true;
         <h1 class="g2-page__title" x-text="t('common.audit', 'Audit')"></h1>
         <p class="g2-page__sub" x-text="t('audit.subtitle', 'Who changed the platform, and which tool calls are waiting for approval.')"></p>
       </div>
-      <button type="button" class="g2-btn" @click="load()" x-text="t('common.refresh', 'Refresh')"></button>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+        <a class="g2-btn" href="/api/v1/audit-events/export?format=csv&limit=5000" data-testid="v2-audit-export-csv" x-text="t('audit.exportCsv', 'Download CSV')"></a>
+        <a class="g2-btn" href="/api/v1/audit-events/export?format=ndjson&limit=5000" data-testid="v2-audit-export-ndjson" x-text="t('audit.exportNdjson', 'Download NDJSON')"></a>
+        <button type="button" class="g2-btn" @click="load()" x-text="t('common.refresh', 'Refresh')"></button>
+      </div>
     </header>
 
     <section class="g2-card">

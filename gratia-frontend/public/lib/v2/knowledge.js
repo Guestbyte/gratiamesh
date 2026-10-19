@@ -241,6 +241,8 @@
             graph_write_enabled: false,
             data_classification: 'unclassified',
             contains_pii: false,
+            acl_emails: '',
+            acl_groups: '',
           };
         },
 
@@ -462,13 +464,27 @@
             graph_write_enabled: !!(k.graphWriteEnabled ?? k.graph_write_enabled),
             data_classification: k.dataClassification || k.data_classification || 'unclassified',
             contains_pii: !!(k.containsPii ?? k.contains_pii),
+            acl_emails: '',
+            acl_groups: '',
           };
+          this.loadKnowledgeACL(k.id);
           this.modalOpen = true;
         },
         closeModal() {
           this.modalOpen = false;
           this.error = '';
           this.probeMsg = '';
+        },
+        async loadKnowledgeACL(id) {
+          if (!id) return;
+          try {
+            const res = await fetch('/api/v1/resource-acl?resource_type=knowledge&resource_id=' + encodeURIComponent(id), { credentials: 'include' });
+            if (!res.ok) return;
+            const body = await res.json();
+            if (this.editingId !== id) return;
+            this.form.acl_emails = (body.emails || []).join(', ');
+            this.form.acl_groups = (body.groups || []).join(', ');
+          } catch (_e) { /* keep blank */ }
         },
 
         wrapDriveSa(raw) {
@@ -786,6 +802,19 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               this.error = data.error || 'Could not save.';
+              return;
+            }
+            const emails = (this.form.acl_emails || '').split(',').map((s) => s.trim()).filter(Boolean);
+            const groups = (this.form.acl_groups || '').split(',').map((s) => s.trim()).filter(Boolean);
+            const aclRes = await fetch('/api/v1/resource-acl', {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ resource_type: 'knowledge', resource_id: this.editingId, emails, groups }),
+            });
+            if (!aclRes.ok) {
+              const aclData = await aclRes.json().catch(() => ({}));
+              this.error = aclData.error || 'Saved the collection, but not who can use it.';
               return;
             }
             this.closeModal();

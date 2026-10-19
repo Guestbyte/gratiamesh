@@ -99,6 +99,11 @@ window.__i18nData = {
         </label>
 
         <p x-show="error" x-cloak class="g2-login__error" role="alert" data-testid="v2-login-error" x-text="error"></p>
+        <div x-show="providers.length" x-cloak class="g2-login__idps" data-testid="v2-login-idps">
+          <template x-for="p in providers" :key="p.name">
+            <a class="g2-login__idp" :href="idpHref(p.name)" x-text="t('login.withIdp', 'Continue with') + ' ' + p.name"></a>
+          </template>
+        </div>
 
         <button
           type="submit"
@@ -132,6 +137,7 @@ window.__i18nData = {
           password: '',
           loading: false,
           error: '',
+          providers: [],
           health: { api: false, db: false, bifrost: false },
           healthChecked: false,
           sessionExpired: false,
@@ -143,6 +149,38 @@ window.__i18nData = {
                 sessionStorage.removeItem('gm-session-expired');
               }
             } catch (_e) {}
+            const code = new URLSearchParams(window.location.search).get('oidc_error');
+            if (code) this.error = this.oidcMessage(code);
+            this.loadProviders();
+          },
+          oidcMessage(code) {
+            const messages = {
+              state: 'The sign-in attempt expired. Try again.',
+              denied: 'The identity provider cancelled sign-in.',
+              token: 'The identity provider did not complete sign-in.',
+              unverified: 'The identity provider did not confirm the email.',
+              domain: 'That email domain is not allowed for this provider.',
+              no_account: 'No account exists for that email yet.',
+              disabled: 'This account is disabled.',
+              provider: 'That identity provider is not available.',
+            };
+            return messages[code] || 'Sign-in with the identity provider failed.';
+          },
+          async loadProviders() {
+            try {
+              const res = await fetch('/api/v1/auth/oidc/providers', { credentials: 'same-origin' });
+              if (!res.ok) return;
+              const body = await res.json();
+              this.providers = body.items || [];
+            } catch (_e) {}
+          },
+          idpHref(name) {
+            const next = this.safeNextUrl() || '/v2/';
+            return '/api/v1/auth/oidc/start?provider=' + encodeURIComponent(name) + '&next=' + encodeURIComponent(next);
+          },
+          t(key, fallback) {
+            if (typeof window.t === 'function') return window.t(key, fallback);
+            return fallback;
           },
 
           // Same-origin ?next= redirect after login; falls back to the console.
@@ -238,6 +276,12 @@ window.__i18nData = {
         border: 1px solid var(--g2-border);
         border-radius: 999px;
         padding: 0.15rem 0.55rem;
+      }
+      .g2-login__idps { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.25rem; }
+      .g2-login__idp {
+        display: block; text-align: center; text-decoration: none;
+        border: 1px solid var(--g2-border); border-radius: var(--g2-radius-md);
+        padding: 0.55rem 0.75rem; color: var(--g2-text-1); font-weight: 600;
       }
       .g2-login__card {
         width: 100%;
