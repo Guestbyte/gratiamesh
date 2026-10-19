@@ -4,7 +4,7 @@
 >
 > Alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.7 · `docs/private/TODO.md` · NN 01 (PAR ≠ este plan) · NN 24 (checklist IdP) · [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) (NHI ≠ rol humano).
 
-**Estado:** **P1 + P2 + UI polish** (user_groups, Groups UI, effective perms UNION, legacy `users.role` out of authz, tooltips/empty-state; 2026-09-05) · siguiente: **P3** OIDC/Keycloak  
+**Estado:** **P1 + P2 + UI polish** (user_groups, Groups UI, effective perms UNION, legacy `users.role` out of authz, tooltips/empty-state; 2026-09-05) · **reanálisis 2026-10-19: los roles no se reabren.** ACL opcional por agente/knowledge (`resource_acl`, abierta si no hay filas) y login OIDC híbrido están en producto. Export de auditoría: `GET /api/v1/audit-events/export` (el push sigue siendo el webhook `audit.recorded`).  
 **Prioridad:** 🟡 **P3** IdP cuando piloto enterprise  
 **Complejidad:** `L`–`XL` por fases (ver §11) · **Riesgo:** alto (authz en ~todas las rutas) · **Superficie:** `auth/`, `rbac/`, `handlers/`, `migrations/`, `v2` shell · platform tools · audit/webhooks  
 
