@@ -47,7 +47,7 @@ window.__i18nData = {
   </head>
   <body>
     <!-- Login v2 — Alpine declarativo: estado reactivo (email/password/loading/error) sin DOM manual. -->
-    <div class="g2-login" x-data="g2Login()" x-init="checkHealth(); initSessionFlags()">
+    <div class="g2-login" x-data="g2Login()" x-init="boot()">
       <!-- Branding -->
       <div class="g2-login__brand">
         <img class="g2-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden />
@@ -64,9 +64,27 @@ window.__i18nData = {
         data-testid="v2-login-session-expired"
       ><span data-i18n="login.sessionExpired">Your session has expired. Sign in again to continue where you were.</span></p>
 
-      <form class="g2-login__card" @submit.prevent="doLogin" data-testid="v2-login-card" novalidate>
+      <p class="g2-login__expired" x-show="booting" x-cloak data-testid="v2-login-booting">Signing in…</p>
+
+      <form class="g2-login__card" x-show="ready" x-cloak @submit.prevent="doLogin" data-testid="v2-login-card" novalidate>
         <h1 class="g2-login__title" data-i18n="login.title"><span data-i18n="login.title">Sign in</span></h1>
         <p class="g2-login__subtitle" data-i18n="login.subtitle"><span data-i18n="login.subtitle">Continue to Gratia Console</span></p>
+
+        <div class="g2-login__sso" x-show="providers.length" x-cloak data-testid="v2-login-sso">
+          <template x-for="p in providers" :key="p.id">
+            <button
+              type="button"
+              class="g2-login__sso-btn"
+              :class="{ 'g2-login__sso-btn--primary': p.is_default || p.id === highlightedId }"
+              @click="startSSO(p.name)"
+              :data-testid="'v2-login-sso-' + p.name"
+              x-text="t('login.continueWith', 'Continue with {name}', { name: p.display_name || p.name })"
+            ></button>
+          </template>
+          <p class="g2-login__divider" x-text="t('login.orPassword', 'or sign in with password')"></p>
+        </div>
+
+        <p x-show="oidcError" x-cloak class="g2-login__error" role="alert" data-testid="v2-login-oidc-error" x-text="oidcErrorText()"></p>
 
         <label class="g2-field">
           <span class="g2-field__label" data-i18n="login.email"><span data-i18n="login.email">Email</span></span>
@@ -79,6 +97,7 @@ window.__i18nData = {
             autocomplete="username"
             required
             data-testid="v2-login-email"
+            @input="onEmailInput()"
             @keydown.enter="doLogin"
           />
         </label>
@@ -109,6 +128,7 @@ window.__i18nData = {
           <span x-show="!loading" data-i18n="login.submit"><span data-i18n="login.submit">Sign in</span></span>
           <span x-show="loading" class="g2-login__spinner" aria-hidden="true"></span>
         </button>
+        <a class="g2-login__other" href="/v2/login?force_login=1" data-testid="v2-login-force" x-text="t('login.useAnother', 'Use another account')"></a>
       </form>
 
       <!-- Health status (info) -->
@@ -135,6 +155,38 @@ window.__i18nData = {
           health: { api: false, db: false, bifrost: false },
           healthChecked: false,
           sessionExpired: false,
+          booting: true,
+          ready: false,
+          providers: [],
+          highlightedId: '',
+          oidcError: '',
+          forceLogin: false,
+
+          oidcMessages: {
+            state: 'Sign-in session expired. Try again.',
+            token: 'Identity provider rejected the sign-in. Try again.',
+            email_missing: 'Your identity provider did not send an email.',
+            email_unverified: 'Verify your email at the identity provider, then try again.',
+            domain_blocked: 'Your email domain is not allowed on this instance.',
+            not_provisioned: 'No GratiaMesh account exists for this identity yet.',
+            user_disabled: 'This account is disabled.',
+            sub_conflict: 'This email is already linked to a different identity.',
+            denied: 'Sign-in was cancelled.',
+            sso_silent_failed: 'Sign in with a provider or your password.',
+            oidc_disabled: 'Single sign-on is temporarily disabled.',
+            provider_disabled: 'That identity provider is not available.',
+            subject_missing: 'The identity provider did not send a subject.',
+          },
+
+          t(key, fallback, params) {
+            return window.t ? window.t(key, fallback, params) : (fallback || key);
+          },
+
+          oidcErrorText() {
+            if (!this.oidcError || !this.oidcMessages[this.oidcError]) return '';
+            const key = 'login.oidc.' + this.oidcError;
+            return this.t(key, this.oidcMessages[this.oidcError]);
+          },
 
           initSessionFlags() {
             try {
@@ -145,15 +197,79 @@ window.__i18nData = {
             } catch (_e) {}
           },
 
+          async boot() {
+            this.initSessionFlags();
+            this.checkHealth();
+            const params = new URLSearchParams(window.location.search);
+            this.forceLogin = params.get('force_login') === '1';
+            const oidcCode = params.get('oidc_error') || '';
+            this.oidcError = this.oidcMessages[oidcCode] ? oidcCode : '';
+            try {
+              const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+              if (meRes.ok) {
+                const me = await meRes.json().catch(() => null);
+                const perms = Array.isArray(me?.permissions) ? me.permissions : [];
+                const next = perms.includes('ui.admin_access') ? (this.safeNextUrl() || '/v2/') : '/app/';
+                window.location.replace(next);
+                return;
+              }
+            } catch (_e) {}
+            if (this.forceLogin) {
+              try { await fetch('/api/v1/auth/oidc/clear-hint', { method: 'POST', credentials: 'include' }); } catch (_e) {}
+            }
+            const skipSilent = this.forceLogin || this.oidcError || this.sessionExpired || params.get('oidc_skip') === '1';
+            if (!skipSilent) {
+              const next = this.safeNextUrl() || '/v2/';
+              window.location.replace('/api/v1/auth/oidc/resume?next=' + encodeURIComponent(next));
+              return;
+            }
+            await this.loadProviders();
+            const idp = params.get('idp');
+            if (idp) {
+              this.startSSO(idp);
+              return;
+            }
+            this.ready = true;
+            this.booting = false;
+          },
+
+          async loadProviders() {
+            try {
+              const res = await fetch('/api/v1/auth/oidc/providers', { credentials: 'include' });
+              this.providers = res.ok ? await res.json() : [];
+              if (!Array.isArray(this.providers)) this.providers = [];
+            } catch (_e) {
+              this.providers = [];
+            }
+          },
+
+          startSSO(name) {
+            const next = this.safeNextUrl() || '/v2/';
+            window.location.href = '/api/v1/auth/oidc/start?provider=' + encodeURIComponent(name) + '&next=' + encodeURIComponent(next);
+          },
+
+          onEmailInput() {
+            const at = this.email.lastIndexOf('@');
+            if (at < 0) { this.highlightedId = ''; return; }
+            const host = this.email.slice(at + 1).trim().toLowerCase();
+            const hit = this.providers.find((p) => (p.email_domains || []).some((d) => String(d).toLowerCase() === host));
+            this.highlightedId = hit ? hit.id : '';
+          },
+
           // Same-origin ?next= redirect after login; falls back to the console.
           safeNextUrl() {
             try {
               const raw = new URLSearchParams(window.location.search).get('next');
-              if (!raw) return null;
+              if (!raw || raw.length > 512 || raw.includes('\\') || raw.includes('..')) return null;
+              for (let i = 0; i < raw.length; i++) {
+                const c = raw.charCodeAt(i);
+                if (c < 32 || c === 127) return null;
+              }
               const u = new URL(raw, window.location.origin);
               if (u.origin !== window.location.origin) return null;
-              if (!u.pathname.startsWith('/v2/') && !u.pathname.startsWith('/app/')) return null;
-              return u.pathname + u.search + u.hash;
+              const path = u.pathname;
+              if (path !== '/v2' && path !== '/app' && !path.startsWith('/v2/') && !path.startsWith('/app/')) return null;
+              return path + u.search + u.hash;
             } catch (_e) {
               return null;
             }
@@ -293,6 +409,23 @@ window.__i18nData = {
       }
       .g2-login__submit:hover:not(:disabled) { background: var(--g2-brand-hover); }
       .g2-login__submit:disabled { opacity: 0.6; cursor: not-allowed; }
+      .g2-login__sso { display: flex; flex-direction: column; gap: 0.5rem; }
+      .g2-login__sso-btn {
+        border: 1px solid var(--g2-border);
+        border-radius: var(--g2-radius-md);
+        background: var(--g2-surface-2);
+        color: var(--g2-text-1);
+        font-weight: 600;
+        font-size: 0.9rem;
+        padding: 0.6rem;
+        cursor: pointer;
+      }
+      .g2-login__sso-btn--primary {
+        border-color: var(--g2-brand);
+        background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+      }
+      .g2-login__divider { margin: 0.35rem 0 0; text-align: center; font-size: 0.75rem; color: var(--g2-text-2); }
+      .g2-login__other { font-size: 0.78rem; color: var(--g2-text-2); text-align: center; }
       .g2-login__spinner {
         width: 14px;
         height: 14px;

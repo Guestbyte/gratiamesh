@@ -14,9 +14,11 @@ import (
 type Querier interface {
 	AddAgentTool(ctx context.Context, arg AddAgentToolParams) error
 	AddAgentToolGroup(ctx context.Context, arg AddAgentToolGroupParams) error
+	AddOIDCUserGroupMember(ctx context.Context, arg AddOIDCUserGroupMemberParams) error
 	AddRolePermissionByCode(ctx context.Context, arg AddRolePermissionByCodeParams) error
 	AddUserGroupMember(ctx context.Context, arg AddUserGroupMemberParams) error
 	AddUserGroupRole(ctx context.Context, arg AddUserGroupRoleParams) error
+	AssignOIDCUserRole(ctx context.Context, arg AssignOIDCUserRoleParams) error
 	AssignUserRole(ctx context.Context, arg AssignUserRoleParams) error
 	AttachEvalPromptImproveJobID(ctx context.Context, arg AttachEvalPromptImproveJobIDParams) (GratiaEvalPromptImproveJob, error)
 	AttachEvalRunJobID(ctx context.Context, arg AttachEvalRunJobIDParams) (GratiaEvalRun, error)
@@ -41,6 +43,10 @@ type Querier interface {
 	ClearKnowledgeDocumentLastError(ctx context.Context, arg ClearKnowledgeDocumentLastErrorParams) error
 	ClearKnowledgeLastError(ctx context.Context, id uuid.UUID) error
 	ClearLLMAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaLLM, error)
+	ClearOIDCGroupMaps(ctx context.Context, providerID uuid.UUID) error
+	ClearOIDCProviderDefaults(ctx context.Context, exceptID uuid.UUID) error
+	ClearOIDCUserGroupMembersForProvider(ctx context.Context, arg ClearOIDCUserGroupMembersForProviderParams) error
+	ClearOIDCUserRolesForProvider(ctx context.Context, arg ClearOIDCUserRolesForProviderParams) error
 	ClearRolePermissions(ctx context.Context, roleID uuid.UUID) error
 	ClearUserGroupMembers(ctx context.Context, groupID uuid.UUID) error
 	ClearUserGroupRoles(ctx context.Context, groupID uuid.UUID) error
@@ -159,6 +165,8 @@ type Querier interface {
 	CreateLLM(ctx context.Context, arg CreateLLMParams) (GratiaLLM, error)
 	CreateLLMProvider(ctx context.Context, arg CreateLLMProviderParams) (GratiaLLMProvider, error)
 	CreateMCPServer(ctx context.Context, arg CreateMCPServerParams) (GratiaMCPServer, error)
+	CreateOIDCProvider(ctx context.Context, arg CreateOIDCProviderParams) (GratiaOIDCProvider, error)
+	CreateOIDCUser(ctx context.Context, arg CreateOIDCUserParams) (GratiaUser, error)
 	CreateRole(ctx context.Context, arg CreateRoleParams) (GratiaRole, error)
 	CreateSandbox(ctx context.Context, arg CreateSandboxParams) (GratiaSandbox, error)
 	CreateSandboxCommand(ctx context.Context, arg CreateSandboxCommandParams) (GratiaSandboxCommand, error)
@@ -200,6 +208,8 @@ type Querier interface {
 	DeleteLLM(ctx context.Context, id uuid.UUID) error
 	DeleteLLMProvider(ctx context.Context, id uuid.UUID) error
 	DeleteMCPServer(ctx context.Context, id uuid.UUID) error
+	DeleteOIDCAuthState(ctx context.Context, state string) error
+	DeleteOIDCProvider(ctx context.Context, id uuid.UUID) error
 	DeleteResponseRecordByPublicIDForUser(ctx context.Context, arg DeleteResponseRecordByPublicIDForUserParams) error
 	DeleteRole(ctx context.Context, id uuid.UUID) error
 	DeleteSandbox(ctx context.Context, id uuid.UUID) error
@@ -294,6 +304,11 @@ type Querier interface {
 	GetMCPServerByID(ctx context.Context, id uuid.UUID) (GratiaMCPServer, error)
 	GetMCPServerByName(ctx context.Context, name string) (GratiaMCPServer, error)
 	GetMemoryConfig(ctx context.Context) ([]byte, error)
+	GetOIDCAuthState(ctx context.Context, state string) (GratiaOIDCAuthState, error)
+	GetOIDCProvider(ctx context.Context, id uuid.UUID) (GratiaOIDCProvider, error)
+	GetOIDCProviderByName(ctx context.Context, name string) (GratiaOIDCProvider, error)
+	GetOIDCUserLinkByIssuerSubject(ctx context.Context, arg GetOIDCUserLinkByIssuerSubjectParams) (GratiaOIDCUserLink, error)
+	GetOIDCUserLinkByUserProvider(ctx context.Context, arg GetOIDCUserLinkByUserProviderParams) (GratiaOIDCUserLink, error)
 	GetPermissionByCode(ctx context.Context, code string) (GratiaPermission, error)
 	GetPiiRegistryByID(ctx context.Context, id uuid.UUID) (GratiaPiiRegistry, error)
 	GetResponseRecordByPublicID(ctx context.Context, publicID string) (GratiaResponseRecord, error)
@@ -337,6 +352,9 @@ type Querier interface {
 	InsertGraphMutation(ctx context.Context, arg InsertGraphMutationParams) (GratiaKnowledgeGraphMutation, error)
 	InsertGraphNode(ctx context.Context, arg InsertGraphNodeParams) (GratiaKnowledgeGraphNode, error)
 	InsertKnowledgeIndexRun(ctx context.Context, arg InsertKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
+	InsertOIDCAuthState(ctx context.Context, arg InsertOIDCAuthStateParams) error
+	InsertOIDCGroupMap(ctx context.Context, arg InsertOIDCGroupMapParams) error
+	InsertOIDCUserLink(ctx context.Context, arg InsertOIDCUserLinkParams) (GratiaOIDCUserLink, error)
 	InsertPiiRegistry(ctx context.Context, arg InsertPiiRegistryParams) (GratiaPiiRegistry, error)
 	InsertResponseRecord(ctx context.Context, arg InsertResponseRecordParams) (GratiaResponseRecord, error)
 	InsertToolInvocation(ctx context.Context, arg InsertToolInvocationParams) (GratiaToolInvocation, error)
@@ -398,6 +416,7 @@ type Querier interface {
 	ListEffectiveToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
 	ListEnabledDataAgents(ctx context.Context) ([]GratiaDataAgent, error)
 	ListEnabledDataRetrieversWithCron(ctx context.Context) ([]GratiaDataRetriever, error)
+	ListEnabledOIDCProviders(ctx context.Context) ([]GratiaOIDCProvider, error)
 	ListEnabledSandboxCommands(ctx context.Context, sandboxID uuid.UUID) ([]GratiaSandboxCommand, error)
 	// Emails for enabled users that hold the role directly or via a group.
 	ListEnabledUserEmailsByRoleName(ctx context.Context, name string) ([]string, error)
@@ -442,6 +461,9 @@ type Querier interface {
 	ListLLMs(ctx context.Context) ([]GratiaLLM, error)
 	ListMCPServers(ctx context.Context) ([]GratiaMCPServer, error)
 	ListMemoriesForAgent(ctx context.Context, agentID uuid.UUID) ([]ListMemoriesForAgentRow, error)
+	ListOIDCGroupMaps(ctx context.Context, providerID uuid.UUID) ([]GratiaOIDCGroupMap, error)
+	ListOIDCProviders(ctx context.Context) ([]GratiaOIDCProvider, error)
+	ListOIDCUserLinksByUser(ctx context.Context, userID uuid.UUID) ([]GratiaOIDCUserLink, error)
 	ListPermissions(ctx context.Context) ([]GratiaPermission, error)
 	ListPiiRegistryByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaPiiRegistry, error)
 	ListProductionDataProductsByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaDataProduct, error)
@@ -494,6 +516,7 @@ type Querier interface {
 	PurgeOldAutoscalingEvents(ctx context.Context, dollar_1 int32) (int64, error)
 	// Drops jobs of any status whose created_at is older than retention_days.
 	PurgeOldBackgroundJobs(ctx context.Context, retentionDays int32) (int64, error)
+	ReapOIDCAuthStates(ctx context.Context) error
 	// Jobs claimed but never heartbeated again (worker died or claim pile-up).
 	ReclaimOrphanedRunningBackgroundJobs(ctx context.Context, orphanSecs int32) (int64, error)
 	ReclaimStaleRunningBackgroundJobs(ctx context.Context, staleSecs int32) (int64, error)
@@ -529,6 +552,7 @@ type Querier interface {
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
 	TouchBackgroundJobHeartbeat(ctx context.Context, id int64) error
 	TouchConversationUpdatedAt(ctx context.Context, id uuid.UUID) error
+	TouchOIDCUserLink(ctx context.Context, id uuid.UUID) error
 	TouchToolHTTPKeyLastUsed(ctx context.Context, id uuid.UUID) error
 	TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcquireKnowledgeIndexLockParams) (GratiaKnowledge, error)
 	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (GratiaAgent, error)
@@ -603,12 +627,15 @@ type Querier interface {
 	UpdateLLMProviderLastSynced(ctx context.Context, id uuid.UUID) error
 	UpdateMCPServer(ctx context.Context, arg UpdateMCPServerParams) (GratiaMCPServer, error)
 	UpdateMemoryConfig(ctx context.Context, dollar_1 []byte) error
+	UpdateOIDCProvider(ctx context.Context, arg UpdateOIDCProviderParams) (GratiaOIDCProvider, error)
+	UpdateOIDCProviderSecret(ctx context.Context, arg UpdateOIDCProviderSecretParams) error
 	UpdateRoleMeta(ctx context.Context, arg UpdateRoleMetaParams) (GratiaRole, error)
 	UpdateSandbox(ctx context.Context, arg UpdateSandboxParams) (GratiaSandbox, error)
 	UpdateSandboxCommand(ctx context.Context, arg UpdateSandboxCommandParams) (GratiaSandboxCommand, error)
 	UpdateTool(ctx context.Context, arg UpdateToolParams) (GratiaTool, error)
 	UpdateToolGroup(ctx context.Context, arg UpdateToolGroupParams) (GratiaToolGroup, error)
 	UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaUser, error)
+	UpdateUserAuthMethod(ctx context.Context, arg UpdateUserAuthMethodParams) error
 	UpdateUserGroup(ctx context.Context, arg UpdateUserGroupParams) (GratiaUserGroup, error)
 	UpdateUserPassword(ctx context.Context, arg UpdateUserPasswordParams) error
 	UpdateUserPreferences(ctx context.Context, arg UpdateUserPreferencesParams) (GratiaUser, error)

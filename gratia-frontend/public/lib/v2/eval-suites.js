@@ -45,6 +45,7 @@
         },
 
         loading: true,
+        canManage: false,
         saving: false,
         items: [],
         datasets: [],
@@ -235,11 +236,16 @@
           });
         },
 
+        async loadEvalPerms() {
+          const perms = window.gmEnsurePermissions ? await window.gmEnsurePermissions() : [];
+          this.canManage = window.gmHasPerm ? window.gmHasPerm(perms, 'eval.manage') : perms.includes('eval.manage');
+        },
         async boot() {
           const params = new URLSearchParams(window.location.search);
           const preDataset = params.get('dataset_id') || '';
+          await this.loadEvalPerms();
           await Promise.all([this.loadDatasets(), this.loadAgents(), this.loadLlms(), this.load()]);
-          if (preDataset) {
+          if (preDataset && this.canManage) {
             this.openCreate();
             this.form.dataset_id = preDataset;
             await this.onDatasetChange();
@@ -574,6 +580,7 @@
           }
         },
         canAcceptImprove() {
+          if (!this.canManage) return false;
           const j = this.improveJob;
           if (!j?.id || j.accepted) return false;
           if (j.status === 'pending' || j.status === 'running') return false;

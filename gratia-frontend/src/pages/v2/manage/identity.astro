@@ -1,0 +1,397 @@
+---
+import V2Layout from '@layouts/V2Layout.astro';
+import PageStyles from '@components/v2/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<V2Layout title="Identity" activeSection="Manage" activeRail="Identity">
+  <PageStyles />
+  <div class="g2-page" x-data="g2Identity()" x-init="init()">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="identity.title">Identity</h1>
+        </div>
+        <p class="g2-page__sub" data-i18n="identity.subtitle">
+          OIDC providers (Keycloak, Entra ID, …). IdP authenticates; GratiaMesh still authorizes with local RBAC.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="g2-btn g2-btn--primary"
+        x-show="canManage"
+        x-cloak
+        @click="openCreate()"
+        data-testid="v2-identity-new"
+      >+ New provider</button>
+    </header>
+
+    <p class="g2-callout" x-show="status.kill_switch" x-cloak data-testid="v2-identity-kill">
+      SSO is force-disabled by <code>GRATIA_OIDC_ENABLED</code>. Local password login still works. This flag is not editable here.
+    </p>
+    <p class="g2-callout" x-show="!canManage && loaded" x-cloak>
+      Read-only: <code>settings.read</code>. Creating or editing requires <code>settings.manage</code>. Maps require <code>rbac.manage</code>.
+    </p>
+
+    <p class="g2-field__hint" x-show="status.redirect_uri">
+      Redirect URI (register at every IdP): <code data-testid="v2-identity-redirect" x-text="status.redirect_uri"></code>
+    </p>
+
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty">Loading…</div>
+      <table x-show="!loading" class="g2-table" data-testid="v2-identity-table">
+        <thead>
+          <tr>
+            <th>Display</th>
+            <th>Slug</th>
+            <th>Issuer</th>
+            <th>Enabled</th>
+            <th>Default</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="p in providers" :key="p.id">
+            <tr>
+              <td>
+                <strong x-text="p.display_name || p.name"></strong>
+                <span class="g2-badge g2-badge--neutral" x-show="p.has_client_secret">secret</span>
+              </td>
+              <td class="g2-cell-mono" x-text="p.name"></td>
+              <td class="g2-cell-mono g2-cell-muted" x-text="trunc(p.issuer)"></td>
+              <td>
+                <button type="button" class="g2-btn g2-btn--sm" :disabled="!canManage" @click="toggleEnabled(p)" x-text="p.enabled ? 'On' : 'Off'" :data-testid="'v2-identity-enabled-' + p.name"></button>
+              </td>
+              <td>
+                <span x-show="p.is_default" class="g2-badge g2-badge--brand">default</span>
+              </td>
+              <td class="g2-table__td-actions">
+                <button type="button" class="g2-btn g2-btn--sm" @click="testProvider(p)" data-testid="v2-identity-test">Test</button>
+                <button type="button" class="g2-icon-btn" x-show="canManage" @click="openEdit(p)" data-testid="v2-identity-edit">✏️</button>
+                <button type="button" class="g2-icon-btn" x-show="canMaps" @click="openMaps(p)" data-testid="v2-identity-maps">Maps</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" x-show="canManage" @click="remove(p)" data-testid="v2-identity-delete">🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !providers.length" class="g2-empty" data-testid="v2-identity-empty">No SSO providers yet. Add Keycloak or Entra ID to offer federated login.</p>
+    </div>
+
+    <div class="g2-card" x-show="providers.length" style="margin-top:1rem">
+      <h2 class="g2-sec__title">Login preview</h2>
+      <div class="g2-identity-preview" data-testid="v2-identity-preview">
+        <template x-for="p in sortedEnabled()" :key="'prev'+p.id">
+          <button type="button" class="g2-btn" :class="p.is_default ? 'g2-btn--primary' : ''" x-text="'Continue with ' + (p.display_name || p.name)"></button>
+        </template>
+        <span class="g2-cell-muted" x-show="!sortedEnabled().length">No enabled providers — login shows password only.</span>
+      </div>
+    </div>
+
+    <div x-show="dialog" x-cloak class="g2-overlay" @click.self="dialog=false">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" data-testid="v2-identity-modal">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="form.id ? 'Edit provider' : 'New provider'"></h2>
+          <button type="button" class="g2-icon-btn" @click="dialog=false">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <div class="g2-identity-steps">
+            <button type="button" :class="{ 'is-on': step===1 }" @click="step=1">1. Issuer</button>
+            <button type="button" :class="{ 'is-on': step===2 }" @click="step=2">2. Client</button>
+            <button type="button" :class="{ 'is-on': step===3 }" @click="step=3">3. Provisioning</button>
+            <button type="button" :class="{ 'is-on': step===4 }" @click="step=4">4. Review</button>
+          </div>
+          <p class="g2-login__error" x-show="formError" x-text="formError"></p>
+          <div x-show="step===1">
+            <label class="g2-field"><span class="g2-field__label">Name (slug)</span>
+              <input class="g2-input" x-model="form.name" :disabled="!!form.id" data-testid="v2-identity-name" placeholder="keycloak" />
+            </label>
+            <label class="g2-field"><span class="g2-field__label">Display name</span>
+              <input class="g2-input" x-model="form.display_name" data-testid="v2-identity-display" placeholder="Keycloak Corp" />
+            </label>
+            <label class="g2-field"><span class="g2-field__label">Issuer</span>
+              <input class="g2-input" x-model="form.issuer" data-testid="v2-identity-issuer" placeholder="https://idp.example/realms/gratia" />
+            </label>
+            <p class="g2-field__hint">Paste the issuer (no <code>/.well-known/openid-configuration</code>). Test discovery before enabling.</p>
+            <button type="button" class="g2-btn" @click="testIssuer()" data-testid="v2-identity-test-issuer">Test discovery</button>
+            <pre class="g2-cell-mono" x-show="testResult" x-text="testResult"></pre>
+          </div>
+          <div x-show="step===2">
+            <label class="g2-field"><span class="g2-field__label">Client ID</span>
+              <input class="g2-input" x-model="form.client_id" data-testid="v2-identity-client-id" />
+            </label>
+            <label class="g2-field"><span class="g2-field__label">Client secret</span>
+              <input class="g2-input" type="password" x-model="form.client_secret" data-testid="v2-identity-secret" :placeholder="form.has_client_secret ? '•••• (leave blank to keep)' : ''" />
+            </label>
+            <label class="g2-field"><span class="g2-field__label">Redirect URI</span>
+              <input class="g2-input" x-model="form.redirect_uri" readonly data-testid="v2-identity-redirect-input" />
+            </label>
+            <p class="g2-field__hint">Fixed by this instance. Register this exact URI at the IdP. A saved value cannot point elsewhere.</p>
+            <label class="g2-field"><span class="g2-field__label">Scopes</span>
+              <input class="g2-input" x-model="form.scopes" />
+            </label>
+            <label class="g2-field"><span class="g2-field__label">Email / name / groups claims</span>
+              <div class="g2-identity-row">
+                <input class="g2-input" x-model="form.email_claim" placeholder="email" />
+                <input class="g2-input" x-model="form.name_claim" placeholder="name" />
+                <input class="g2-input" x-model="form.groups_claim" placeholder="groups" />
+              </div>
+            </label>
+            <p class="g2-field__hint">Keycloak client: Standard flow ON, Implicit OFF. Root URL = <code>/api/v1/auth/oidc/start?provider=&lt;slug&gt;&amp;next=/v2/</code></p>
+          </div>
+          <div x-show="step===3">
+            <label class="g2-field"><span class="g2-field__label">JIT provisioning</span>
+              <label><input type="checkbox" x-model="form.jit_enabled" data-testid="v2-identity-jit" /> Create users on first SSO if email domain is allowed</label>
+            </label>
+            <label class="g2-field"><span class="g2-field__label">Allowed email domains (required if JIT on)</span>
+              <input class="g2-input" x-model="form.allowed_email_domains" data-testid="v2-identity-domains" placeholder="empresa.es, filial.com" />
+            </label>
+            <label class="g2-field"><span class="g2-field__label">Home Realm Discovery domains</span>
+              <input class="g2-input" x-model="form.email_domains" placeholder="contoso.com" />
+            </label>
+            <label class="g2-field"><span class="g2-field__label">Default role</span>
+              <select class="g2-input" x-model="form.default_role" data-testid="v2-identity-default-role">
+                <template x-for="r in floorRoles()" :key="r">
+                  <option :value="r" x-text="r"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field"><span class="g2-field__label">Group sync</span>
+              <select class="g2-input" x-model="form.group_sync_mode">
+                <option value="off">off (floor role only)</option>
+                <option value="roles">roles</option>
+                <option value="groups">groups</option>
+                <option value="groups_and_roles">groups and roles</option>
+              </select>
+            </label>
+            <label><input type="checkbox" x-model="form.require_email_verified" /> Require email_verified</label>
+            <label><input type="checkbox" x-model="form.enabled" data-testid="v2-identity-form-enabled" /> Enabled</label>
+            <label><input type="checkbox" x-model="form.is_default" /> Default button style</label>
+          </div>
+          <div x-show="step===4">
+            <p>Slug <code x-text="form.name"></code> · Issuer <code x-text="form.issuer"></code></p>
+            <p>JIT <span x-text="form.jit_enabled ? 'on' : 'off'"></span> · domains <code x-text="form.allowed_email_domains"></code></p>
+            <p>Save, then open Maps to connect IdP groups/app roles to GratiaMesh roles or groups.</p>
+          </div>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="dialog=false">Cancel</button>
+          <button type="button" class="g2-btn" x-show="step>1" @click="step--">Back</button>
+          <button type="button" class="g2-btn g2-btn--primary" x-show="step<4" @click="step++">Next</button>
+          <button type="button" class="g2-btn g2-btn--primary" x-show="step===4" :disabled="saving" @click="save()" data-testid="v2-identity-save">Save</button>
+        </footer>
+      </div>
+    </div>
+
+    <div x-show="mapsDialog" x-cloak class="g2-overlay" @click.self="mapsDialog=false">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" data-testid="v2-identity-maps-modal">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title">Maps — <span x-text="mapsProvider && (mapsProvider.display_name || mapsProvider.name)"></span></h2>
+          <button type="button" class="g2-icon-btn" @click="mapsDialog=false">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-field__hint">Map IdP claim values (app role or group path) to a GratiaMesh role or group. Superadmin cannot be mapped. Create custom roles on RBAC and groups on Groups first.</p>
+          <table class="g2-table">
+            <thead><tr><th>IdP value</th><th>Kind</th><th>Target</th><th></th></tr></thead>
+            <tbody>
+              <template x-for="(m, i) in maps" :key="i">
+                <tr>
+                  <td><input class="g2-input" x-model="m.idp_value" /></td>
+                  <td>
+                    <select class="g2-input" x-model="m.map_kind">
+                      <option value="role">role</option>
+                      <option value="user_group">user_group</option>
+                    </select>
+                  </td>
+                  <td><input class="g2-input" x-model="m.target" :placeholder="m.map_kind==='role' ? 'developer' : 'auditors'" /></td>
+                  <td><button type="button" class="g2-icon-btn g2-icon-btn--danger" @click="maps.splice(i,1)">🗑</button></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <button type="button" class="g2-btn" @click="maps.push({idp_value:'', map_kind:'role', target:''})">+ Row</button>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="mapsDialog=false">Cancel</button>
+          <button type="button" class="g2-btn g2-btn--primary" :disabled="savingMaps || !canMaps" @click="saveMaps()" data-testid="v2-identity-maps-save">Save maps</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Identity', () => ({
+        loading: true,
+        loaded: false,
+        canManage: false,
+        canMaps: false,
+        providers: [],
+        roles: [],
+        status: {},
+        dialog: false,
+        mapsDialog: false,
+        mapsProvider: null,
+        maps: [],
+        step: 1,
+        saving: false,
+        savingMaps: false,
+        formError: '',
+        testResult: '',
+        form: {},
+        t(k, f, p) { return window.t ? window.t(k, f, p) : (f || k); },
+        emptyForm() {
+          return {
+            id: '', name: '', display_name: '', issuer: '', client_id: '', client_secret: '',
+            redirect_uri: this.status.redirect_uri || '', scopes: 'openid email profile',
+            enabled: false, is_default: false, sort_order: 0, email_domains: '',
+            email_claim: 'email', name_claim: 'name', groups_claim: 'groups',
+            jit_enabled: true, default_role: 'operator', allowed_email_domains: '',
+            require_email_verified: true, group_sync_mode: 'groups_and_roles', group_prefix: '',
+            has_client_secret: false,
+          };
+        },
+        trunc(s) { s = String(s || ''); return s.length > 48 ? s.slice(0, 45) + '…' : s; },
+        splitCSV(s) { return String(s || '').split(',').map((x) => x.trim()).filter(Boolean); },
+        floorRoles() {
+          const names = (this.roles || []).map((r) => r.name).filter((n) => n && n !== 'admin' && n !== 'superadmin');
+          return names.length ? names : ['operator', 'developer', 'analyst', 'readonly'];
+        },
+        sortedEnabled() { return this.providers.filter((p) => p.enabled).sort((a, b) => (a.sort_order - b.sort_order) || (b.is_default - a.is_default)); },
+        async init() {
+          const perms = (window.gmEnsurePermissions && await window.gmEnsurePermissions()) || [];
+          this.canManage = perms.includes('settings.manage');
+          this.canMaps = perms.includes('rbac.manage') || this.canManage;
+          await this.reload();
+        },
+        async reload() {
+          this.loading = true;
+          try {
+            const [st, list, roles] = await Promise.all([
+              fetch('/api/v1/admin/oidc/status', { credentials: 'include' }),
+              fetch('/api/v1/admin/oidc/providers', { credentials: 'include' }),
+              fetch('/api/v1/rbac/roles', { credentials: 'include' }),
+            ]);
+            this.status = st.ok ? await st.json() : {};
+            this.providers = list.ok ? await list.json() : [];
+            const rawRoles = roles.ok ? await roles.json() : [];
+            this.roles = Array.isArray(rawRoles) ? rawRoles : (rawRoles.roles || []);
+          } catch (_e) {
+            this.providers = [];
+          }
+          this.loading = false;
+          this.loaded = true;
+        },
+        openCreate() { this.form = this.emptyForm(); this.step = 1; this.formError = ''; this.testResult = ''; this.dialog = true; },
+        openEdit(p) {
+          this.form = {
+            ...this.emptyForm(), ...p,
+            allowed_email_domains: (p.allowed_email_domains || []).join(', '),
+            email_domains: (p.email_domains || []).join(', '),
+            client_secret: '',
+          };
+          this.step = 1; this.formError = ''; this.dialog = true;
+        },
+        payload() {
+          return {
+            name: this.form.name, display_name: this.form.display_name, issuer: this.form.issuer,
+            client_id: this.form.client_id, client_secret: this.form.client_secret,
+            redirect_uri: this.form.redirect_uri, scopes: this.form.scopes,
+            enabled: !!this.form.enabled, is_default: !!this.form.is_default, sort_order: Number(this.form.sort_order) || 0,
+            email_domains: this.splitCSV(this.form.email_domains),
+            email_claim: this.form.email_claim, name_claim: this.form.name_claim, groups_claim: this.form.groups_claim,
+            jit_enabled: !!this.form.jit_enabled, default_role: this.form.default_role,
+            allowed_email_domains: this.splitCSV(this.form.allowed_email_domains),
+            require_email_verified: !!this.form.require_email_verified,
+            group_sync_mode: this.form.group_sync_mode, group_prefix: this.form.group_prefix,
+          };
+        },
+        async save() {
+          this.saving = true; this.formError = '';
+          try {
+            const body = this.payload();
+            const url = this.form.id ? '/api/v1/admin/oidc/providers/' + this.form.id : '/api/v1/admin/oidc/providers';
+            const res = await fetch(url, { method: this.form.id ? 'PUT' : 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              this.formError = err.error || err.message || ('HTTP ' + res.status);
+              return;
+            }
+            this.dialog = false;
+            await this.reload();
+            if (window.gmToast) window.gmToast({ message: 'Provider saved', type: 'success' });
+          } finally { this.saving = false; }
+        },
+        async toggleEnabled(p) {
+          if (!this.canManage) return;
+          const body = {
+            name: p.name, display_name: p.display_name, issuer: p.issuer, client_id: p.client_id,
+            redirect_uri: p.redirect_uri, scopes: p.scopes, enabled: !p.enabled, is_default: p.is_default,
+            sort_order: p.sort_order, email_domains: p.email_domains || [], email_claim: p.email_claim,
+            name_claim: p.name_claim, groups_claim: p.groups_claim, jit_enabled: p.jit_enabled,
+            default_role: p.default_role, allowed_email_domains: p.allowed_email_domains || [],
+            require_email_verified: p.require_email_verified, group_sync_mode: p.group_sync_mode, group_prefix: p.group_prefix,
+          };
+          const res = await fetch('/api/v1/admin/oidc/providers/' + p.id, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            if (window.gmToast) window.gmToast({ message: err.error || 'Cannot enable provider', type: 'error' });
+            return;
+          }
+          await this.reload();
+        },
+        async testIssuer() {
+          const res = await fetch('/api/v1/admin/oidc/test', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ issuer: this.form.issuer }) });
+          const data = await res.json().catch(() => ({}));
+          this.testResult = res.ok ? JSON.stringify(data, null, 2) : (data.error || data.message || 'discovery failed');
+        },
+        async testProvider(p) {
+          const res = await fetch('/api/v1/admin/oidc/providers/' + p.id + '/test', { method: 'POST', credentials: 'include' });
+          const data = await res.json().catch(() => ({}));
+          if (window.gmToast) window.gmToast({ message: res.ok ? 'Discovery OK' : (data.error || 'Discovery failed'), type: res.ok ? 'success' : 'error' });
+        },
+        async openMaps(p) {
+          this.mapsProvider = p;
+          const res = await fetch('/api/v1/admin/oidc/providers/' + p.id + '/maps', { credentials: 'include' });
+          const data = res.ok ? await res.json() : { maps: [] };
+          this.maps = (data.maps || []).map((m) => ({ idp_value: m.idp_value, map_kind: m.map_kind, target: m.target || '' }));
+          this.mapsDialog = true;
+        },
+        async saveMaps() {
+          this.savingMaps = true;
+          try {
+            const res = await fetch('/api/v1/admin/oidc/providers/' + this.mapsProvider.id + '/maps', {
+              method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ maps: this.maps.filter((m) => m.idp_value && m.target) }),
+            });
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              if (window.gmToast) window.gmToast({ message: err.error || 'Maps failed', type: 'error' });
+              return;
+            }
+            this.mapsDialog = false;
+            if (window.gmToast) window.gmToast({ message: 'Maps saved', type: 'success' });
+          } finally { this.savingMaps = false; }
+        },
+        async remove(p) {
+          const ok = window.gmConfirm ? await window.gmConfirm({ message: 'Delete provider ' + (p.display_name || p.name) + '?', title: 'Delete SSO provider', danger: true, confirmText: 'Delete' }) : false;
+          if (!ok) return;
+          await fetch('/api/v1/admin/oidc/providers/' + p.id, { method: 'DELETE', credentials: 'include' });
+          await this.reload();
+        },
+      }));
+    });
+  </script>
+  <style>
+    .g2-identity-steps { display: flex; gap: 0.35rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .g2-identity-steps button { border: 1px solid var(--g2-border); background: var(--g2-surface-2); border-radius: 999px; padding: 0.25rem 0.7rem; font-size: 0.78rem; cursor: pointer; }
+    .g2-identity-steps button.is-on { border-color: var(--g2-brand); color: var(--g2-brand); }
+    .g2-identity-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.4rem; }
+    .g2-identity-preview { display: flex; gap: 0.5rem; flex-wrap: wrap; padding: 0.75rem 0; }
+    .g2-field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.75rem; }
+    .g2-badge { font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; }
+    .g2-badge--brand { background: color-mix(in srgb, var(--g2-brand) 18%, transparent); color: var(--g2-brand); }
+    .g2-badge--neutral { background: var(--g2-surface-3); color: var(--g2-text-2); border: 1px solid var(--g2-border); }
+  </style>
+</V2Layout>
