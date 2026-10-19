@@ -227,6 +227,15 @@ export const prerender = true;
               <input type="checkbox" class="g2-checkbox" x-model="form.contains_pii" data-testid="v2-knowledge-form-pii" />
               <span class="g2-field__label" x-text="t('knowledge.containsPii', 'This collection contains personal data')"></span>
             </label>
+            <label class="g2-field" x-show="editing">
+              <span class="g2-field__label" x-text="t('knowledge.aclEmails', 'Limit this collection to these emails')"></span>
+              <input x-model="form.acl_emails" class="g2-input" data-testid="v2-knowledge-acl-emails" placeholder="ana@example.com" />
+              <span class="g2-field__hint" x-text="t('knowledge.aclHint', 'Leave empty so anyone with permission can use it. The owner always keeps access.')"></span>
+            </label>
+            <label class="g2-field" x-show="editing">
+              <span class="g2-field__label" x-text="t('knowledge.aclGroups', 'Limit this collection to these groups')"></span>
+              <input x-model="form.acl_groups" class="g2-input" data-testid="v2-knowledge-acl-groups" />
+            </label>
             <label class="g2-field" x-show="isSyncable(form.source_type)">
               <span class="g2-field__label" x-text="t('knowledge.syncSchedule', 'Sync schedule')"></span>
               <select x-model="form.sync_schedule" class="g2-input g2-input--select" data-testid="v2-knowledge-form-schedule">
