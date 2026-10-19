@@ -22,7 +22,7 @@ export const prerender = true;
         <a class="g2-btn" href="/v2/operate/eval-suites" data-testid="v2-eval-datasets-link-suites" x-text="t('eval.evalSuites', 'Eval suites')"></a>
         <a class="g2-btn" href="/v2/operate/eval-runs" data-testid="v2-eval-datasets-link-runs" x-text="t('eval.evalRuns', 'Eval runs')"></a>
         <button type="button" class="g2-btn" @click="load()" :disabled="loading" data-testid="v2-eval-datasets-refresh">⟳ <span x-text="t('common.refresh', 'Refresh')"></span></button>
-        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-eval-datasets-create">+ <span x-text="t('eval.createDataset', 'Create dataset')"></span></button>
+        <button type="button" class="g2-btn g2-btn--primary" x-show="canManage" x-cloak @click="openCreate()" data-testid="v2-eval-datasets-create">+ <span x-text="t('eval.createDataset', 'Create dataset')"></span></button>
       </div>
     </header>
 
@@ -54,8 +54,8 @@ export const prerender = true;
               <td class="g2-cell-muted" x-text="truncate(row.description, 72)"></td>
               <td class="g2-cell-muted" x-text="fmtDate(row.updated_at)"></td>
               <td class="g2-table__td-actions">
-                <button type="button" class="g2-btn g2-btn--sm" :title="t('eval.importPublish', 'Import CSV/JSONL & publish')" @click="openPublish(row)" data-testid="v2-eval-datasets-publish" x-text="t('eval.import', 'Import')"></button>
-                <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDataset(row)" data-testid="v2-eval-datasets-delete">🗑</button>
+                <button type="button" class="g2-btn g2-btn--sm" x-show="canManage" x-cloak :title="t('eval.importPublish', 'Import CSV/JSONL & publish')" @click="openPublish(row)" data-testid="v2-eval-datasets-publish" x-text="t('eval.import', 'Import')"></button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" x-show="canManage" x-cloak :title="t('common.delete', 'Delete')" @click="deleteDataset(row)" data-testid="v2-eval-datasets-delete">🗑</button>
               </td>
             </tr>
           </template>
@@ -66,7 +66,7 @@ export const prerender = true;
         <p x-text="t('eval.datasetsEmpty', 'No eval datasets yet.')"></p>
         <p class="g2-field__hint" x-text="t('eval.datasetsEmptyHint', 'Create a dataset, publish CSV/JSONL cases, then wire a suite to your agent.')"></p>
         <div class="g2-header-actions" style="justify-content:center;margin-top:0.75rem">
-          <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" x-text="t('eval.createDataset', 'Create dataset')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" x-show="canManage" x-cloak @click="openCreate()" x-text="t('eval.createDataset', 'Create dataset')"></button>
         </div>
       </div>
     </div>
@@ -112,9 +112,9 @@ export const prerender = true;
         <div class="g2-dialog__body" x-show="detail">
           <p class="g2-cell-muted" x-text="detail?.dataset?.description || '—'"></p>
           <div class="g2-header-actions" style="margin:0.75rem 0">
-            <button type="button" class="g2-btn" @click="openEdit(detail.dataset)" x-text="t('common.edit', 'Edit')"></button>
-            <button type="button" class="g2-btn g2-btn--primary" @click="openPublish(detail.dataset)" data-testid="v2-eval-datasets-detail-publish" x-text="t('eval.importPublish', 'Import CSV/JSONL & publish')"></button>
-            <a class="g2-btn" :href="'/v2/operate/eval-suites?dataset_id=' + encodeURIComponent(detail?.dataset?.id || '')"
+            <button type="button" class="g2-btn" x-show="canManage" x-cloak @click="openEdit(detail.dataset)" x-text="t('common.edit', 'Edit')"></button>
+            <button type="button" class="g2-btn g2-btn--primary" x-show="canManage" x-cloak @click="openPublish(detail.dataset)" data-testid="v2-eval-datasets-detail-publish" x-text="t('eval.importPublish', 'Import CSV/JSONL & publish')"></button>
+            <a class="g2-btn" x-show="canManage" x-cloak :href="'/v2/operate/eval-suites?dataset_id=' + encodeURIComponent(detail?.dataset?.id || '')"
               data-testid="v2-eval-datasets-create-suite"
               x-text="t('eval.createSuiteHint', 'Create suite')"></a>
           </div>
@@ -346,6 +346,7 @@ export const prerender = true;
         },
 
         loading: true,
+        canManage: false,
         saving: false,
         items: [],
         q: '',
@@ -417,7 +418,12 @@ export const prerender = true;
             + '/export?format=' + encodeURIComponent(format || 'csv');
         },
 
+        async loadEvalPerms() {
+          const perms = window.gmEnsurePermissions ? await window.gmEnsurePermissions() : [];
+          this.canManage = window.gmHasPerm ? window.gmHasPerm(perms, 'eval.manage') : perms.includes('eval.manage');
+        },
         async load() {
+          await this.loadEvalPerms();
           this.loading = true;
           this.msg = '';
           try {

@@ -11,7 +11,9 @@ import (
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 	"gratia/internal/eval"
+	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
+	"gratia/internal/resourceacl"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -113,6 +115,12 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteInternalError(w, "handlers/agents", berr)
 			return
 		}
+	}
+
+	agent, err = assignCreatedSponsor(ctx, queries, agent, req.SponsorID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	audit.Record(ctx, queries, audit.Event{
@@ -270,6 +278,30 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if req.ToolHITLMutating != nil || req.PIIPolicy != nil {
+		policy := guardrails.ParseToolHITL(agent.ToolHitl)
+		pii := agent.PiiPolicy
+		if req.ToolHITLMutating != nil {
+			on := *req.ToolHITLMutating
+			policy.Mutating = on
+			policy.Dangerous = on
+		}
+		if req.PIIPolicy != nil {
+			pii = guardrails.NormalizePIIPolicy(*req.PIIPolicy)
+		}
+		if err := queries.UpdateAgentGovernance(ctx, db.UpdateAgentGovernanceParams{
+			ID:        agent.ID,
+			ToolHitl:  guardrails.MarshalToolHITL(policy),
+			PiiPolicy: pii,
+		}); err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+		if refreshed, gerr := queries.GetAgentByID(ctx, agent.ID); gerr == nil {
+			agent = refreshed
+		}
+	}
+
 	audit.Record(ctx, queries, audit.Event{
 		Action: "update", ResourceType: "agent",
 		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
@@ -325,6 +357,11 @@ func ListAgents(w http.ResponseWriter, r *http.Request) {
 		Limit:  100,
 		Offset: 0,
 	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/agents", err)
+		return
+	}
+	agents, err = resourceacl.FilterAgents(ctx, queries, agents)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/agents", err)
 		return

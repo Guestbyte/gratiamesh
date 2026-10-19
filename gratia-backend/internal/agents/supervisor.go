@@ -27,7 +27,9 @@ type Tool struct {
 	Name        string
 	Description string
 	Parameters  map[string]interface{}
-	Run         ToolFunc
+	// RiskTier is read, mutating, or dangerous. Empty is classified from the name.
+	RiskTier string
+	Run      ToolFunc
 }
 
 type SupervisorConfig struct {
@@ -62,6 +64,9 @@ type SupervisorConfig struct {
 	// ExecutionGate runs before any memory, retrieval, or model work. Runtime wiring
 	// sets this to the persisted global kill-switch check; nil keeps graph unit use simple.
 	ExecutionGate func(context.Context) error
+	// ApproveTool, when set, may pause a mutating/dangerous call until an operator decides.
+	// A non-nil error skips execution and is returned to the model as the tool result.
+	ApproveTool func(ctx context.Context, toolName, riskTier, args string) error
 }
 
 type SubAgent struct {

@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"gratia/internal/alerts"
 	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/jobs"
 	"gratia/internal/rbac"
 	"gratia/internal/webhooks"
 
@@ -25,6 +27,8 @@ type userAPI struct {
 	Role             string             `json:"role"`
 	Roles            []string           `json:"roles,omitempty"`
 	Enabled          bool               `json:"enabled"`
+	AuthMethod       string             `json:"authMethod,omitempty"`
+	HasPassword      bool               `json:"hasPassword"`
 	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt        pgtype.Timestamptz `json:"updatedAt"`
 	TokenQuota       any                `json:"tokenQuota,omitempty"`
@@ -39,6 +43,8 @@ func newUserAPI(u db.GratiaUser, hasAPIKey bool, lastAPIKeyUsedAt pgtype.Timesta
 		Name:             u.Name,
 		Role:             u.Role,
 		Enabled:          u.Enabled,
+		AuthMethod:       u.AuthMethod,
+		HasPassword:      strings.TrimSpace(u.PasswordHash) != "",
 		CreatedAt:        u.CreatedAt,
 		UpdatedAt:        u.UpdatedAt,
 		TokenQuota:       tokenQuotaAPI(u.TokenQuota),
@@ -283,6 +289,11 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/users", err)
 		return
 	}
+	if existing.Enabled && !user.Enabled {
+		if sponsors, serr := userSponsorsAgents(ctx, id); serr == nil && sponsors {
+			orphanSponsoredAgents(ctx, queries, id)
+		}
+	}
 
 	user.PasswordHash = ""
 	n, err := queries.CountAPIKeysByUser(ctx, user.ID)
@@ -347,10 +358,25 @@ func DeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sponsors, err := userSponsorsAgents(ctx, id)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/users", err)
+		return
+	}
+	if sponsors {
+		httpx.WriteError(w, http.StatusConflict, "transfer this person's agents before deleting the account")
+		return
+	}
+	keys, err := queries.ListUserStorageKeys(ctx, id)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/users", err)
+		return
+	}
 	if err := queries.DeleteUser(ctx, id); err != nil {
 		httpx.WriteInternalError(w, "handlers/users", err)
 		return
 	}
+	jobs.DeleteUserObjects(ctx, keys)
 
 	w.WriteHeader(http.StatusNoContent)
 }

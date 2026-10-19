@@ -51,6 +51,37 @@ func (q *Queries) CountUsersByRole(ctx context.Context) ([]CountUsersByRoleRow, 
 	return items, nil
 }
 
+const createOIDCUser = `-- name: CreateOIDCUser :one
+INSERT INTO gratia.users (email, name, password_hash, role, auth_method)
+VALUES ($1, $2, NULL, $3, 'oidc')
+RETURNING id, email, name, password_hash, role, enabled, created_at, updated_at, token_quota, preferences, auth_method
+`
+
+type CreateOIDCUserParams struct {
+	Email string `db:"email" json:"email"`
+	Name  string `db:"name" json:"name"`
+	Role  string `db:"role" json:"role"`
+}
+
+func (q *Queries) CreateOIDCUser(ctx context.Context, arg CreateOIDCUserParams) (GratiaUser, error) {
+	row := q.db.QueryRow(ctx, createOIDCUser, arg.Email, arg.Name, arg.Role)
+	var i GratiaUser
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.PasswordHash,
+		&i.Role,
+		&i.Enabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.TokenQuota,
+		&i.Preferences,
+		&i.AuthMethod,
+	)
+	return i, err
+}
+
 const createUser = `-- name: CreateUser :one
 INSERT INTO gratia.users (email, name, password_hash, role)
 VALUES ($1, $2, $3, $4)
@@ -222,6 +253,20 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (GratiaU
 		&i.AuthMethod,
 	)
 	return i, err
+}
+
+const updateUserAuthMethod = `-- name: UpdateUserAuthMethod :exec
+UPDATE gratia.users SET auth_method = $2, updated_at = now() WHERE id = $1
+`
+
+type UpdateUserAuthMethodParams struct {
+	ID         uuid.UUID `db:"id" json:"id"`
+	AuthMethod string    `db:"auth_method" json:"authMethod"`
+}
+
+func (q *Queries) UpdateUserAuthMethod(ctx context.Context, arg UpdateUserAuthMethodParams) error {
+	_, err := q.db.Exec(ctx, updateUserAuthMethod, arg.ID, arg.AuthMethod)
+	return err
 }
 
 const updateUserPassword = `-- name: UpdateUserPassword :exec

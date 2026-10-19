@@ -47,6 +47,11 @@ spec:
             - -master.volumeSizeLimitMB={{ .Values.seaweedfs.volumeSizeLimitMB | default 512 }}
             - -s3
             - -s3.config=/etc/seaweedfs/s3.json
+          {{- if .Values.seaweedfs.s3.sseKek }}
+          env:
+            - name: WEED_S3_SSE_KEK
+              value: {{ .Values.seaweedfs.s3.sseKek | quote }}
+          {{- end }}
           ports:
             - name: s3
               containerPort: {{ .Values.seaweedfs.service.s3Port | default 8333 }}

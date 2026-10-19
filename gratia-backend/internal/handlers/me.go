@@ -167,6 +167,7 @@ func userAPIFromUser(u db.GratiaUser) map[string]any {
 		"name":        u.Name,
 		"role":        u.Role,
 		"enabled":     u.Enabled,
+		"authMethod":  u.AuthMethod,
 		"createdAt":   u.CreatedAt,
 		"updatedAt":   u.UpdatedAt,
 		"preferences": prefs,

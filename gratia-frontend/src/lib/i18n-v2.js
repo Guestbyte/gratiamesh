@@ -72,6 +72,7 @@
     'Failed jobs': 'common.failedJobs',
     Metrics: 'common.metrics', Users: 'common.users',
     Settings: 'common.settings',
+    Audit: 'common.audit',
   };
 
   window.t = function (key, fallback, params) {
