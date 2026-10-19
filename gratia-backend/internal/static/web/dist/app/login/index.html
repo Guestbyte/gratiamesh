@@ -68,7 +68,7 @@
     .then((d) => window.gmApplyBranding(d))
     .catch(() => {});
 })();
-</script> <div class="app-login" x-data="gAppLogin()" x-init="boot()" data-astro-cid-onzgwtur> <div class="app-login__card" data-astro-cid-onzgwtur> <div class="app-login__brand" data-astro-cid-onzgwtur> <img class="app-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden data-astro-cid-onzgwtur> <span class="app-login__logo" data-gm-brand-fallback aria-hidden="true" data-astro-cid-onzgwtur>G</span> <span class="app-login__name" data-gm-brand-name data-astro-cid-onzgwtur>GratiaMesh</span> </div> <p class="app-login__sub" data-astro-cid-onzgwtur>Sign in to continue</p> <p x-show="booting" x-cloak data-testid="app-login-booting" data-astro-cid-onzgwtur>Signing in…</p> <form class="app-login__form" x-show="ready" x-cloak @submit.prevent="doLogin" data-testid="app-login-form" data-astro-cid-onzgwtur> <div x-show="providers.length" x-cloak class="app-login__sso" data-testid="app-login-sso" data-astro-cid-onzgwtur> <template x-for="p in providers" :key="p.id" data-astro-cid-onzgwtur> <button type="button" class="app-login__sso-btn" @click="startSSO(p.name)" :data-testid="'app-login-sso-' + p.name" x-text="'Continue with ' + (p.display_name || p.name)" data-astro-cid-onzgwtur></button> </template> <p class="app-login__divider" data-astro-cid-onzgwtur>or sign in with password</p> </div> <p x-show="oidcError" x-cloak class="app-login__error" data-testid="app-login-oidc-error" x-text="oidcError" data-astro-cid-onzgwtur></p> <label class="app-field" data-astro-cid-onzgwtur> <span class="app-field__label" data-astro-cid-onzgwtur>Email</span> <input x-model="email" type="text" class="app-field__input" placeholder="Email or username" autocomplete="username" required data-testid="app-login-email" data-astro-cid-onzgwtur> </label> <label class="app-field" data-astro-cid-onzgwtur> <span class="app-field__label" data-astro-cid-onzgwtur>Password</span> <input x-model="password" type="password" class="app-field__input" placeholder="Password" autocomplete="current-password" required data-testid="app-login-password" data-astro-cid-onzgwtur> </label> <p x-show="error" x-cloak class="app-login__error" role="alert" data-testid="app-login-error" x-text="error" data-astro-cid-onzgwtur></p> <button type="submit" class="app-login__submit" :disabled="loading || !email || !password" data-testid="app-login-submit" data-astro-cid-onzgwtur> <span x-show="!loading" data-astro-cid-onzgwtur>Sign in</span> <span x-show="loading" class="app-login__spinner" aria-hidden="true" data-astro-cid-onzgwtur></span> </button> </form> </div> </div> <script>
+</script> <div class="app-login" x-data="gAppLogin()" x-init="boot()" data-astro-cid-onzgwtur> <div class="app-login__card" data-astro-cid-onzgwtur> <div class="app-login__brand" data-astro-cid-onzgwtur> <img class="app-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden data-astro-cid-onzgwtur> <span class="app-login__logo" data-gm-brand-fallback aria-hidden="true" data-astro-cid-onzgwtur>G</span> <span class="app-login__name" data-gm-brand-name data-astro-cid-onzgwtur>GratiaMesh</span> </div> <p class="app-login__sub" data-astro-cid-onzgwtur>Sign in to continue</p> <p x-show="booting" x-cloak data-testid="app-login-booting" data-astro-cid-onzgwtur>Signing in…</p> <form class="app-login__form" x-show="ready" x-cloak @submit.prevent="doLogin" data-testid="app-login-form" data-astro-cid-onzgwtur> <div x-show="providers.length" x-cloak class="app-login__sso" data-testid="app-login-sso" data-astro-cid-onzgwtur> <template x-for="p in providers" :key="p.id" data-astro-cid-onzgwtur> <button type="button" class="app-login__sso-btn" @click="startSSO(p.name)" :data-testid="'app-login-sso-' + p.name" x-text="'Continue with ' + (p.display_name || p.name)" data-astro-cid-onzgwtur></button> </template> <p class="app-login__divider" data-astro-cid-onzgwtur>or sign in with password</p> </div> <p x-show="oidcError" x-cloak class="app-login__error" data-testid="app-login-oidc-error" x-text="oidcErrorText()" data-astro-cid-onzgwtur></p> <label class="app-field" data-astro-cid-onzgwtur> <span class="app-field__label" data-astro-cid-onzgwtur>Email</span> <input x-model="email" type="text" class="app-field__input" placeholder="Email or username" autocomplete="username" required data-testid="app-login-email" data-astro-cid-onzgwtur> </label> <label class="app-field" data-astro-cid-onzgwtur> <span class="app-field__label" data-astro-cid-onzgwtur>Password</span> <input x-model="password" type="password" class="app-field__input" placeholder="Password" autocomplete="current-password" required data-testid="app-login-password" data-astro-cid-onzgwtur> </label> <p x-show="error" x-cloak class="app-login__error" role="alert" data-testid="app-login-error" x-text="error" data-astro-cid-onzgwtur></p> <button type="submit" class="app-login__submit" :disabled="loading || !email || !password" data-testid="app-login-submit" data-astro-cid-onzgwtur> <span x-show="!loading" data-astro-cid-onzgwtur>Sign in</span> <span x-show="loading" class="app-login__spinner" aria-hidden="true" data-astro-cid-onzgwtur></span> </button> </form> </div> </div> <script>
       document.addEventListener('alpine:init', () => {
         window.Alpine.data('gAppLogin', () => ({
           email: '',
@@ -79,9 +79,28 @@
           ready: false,
           providers: [],
           oidcError: '',
+          oidcMessages: {
+            state: 'Sign-in session expired. Try again.',
+            token: 'Identity provider rejected the sign-in. Try again.',
+            email_missing: 'Your identity provider did not send an email.',
+            email_unverified: 'Verify your email at the identity provider, then try again.',
+            domain_blocked: 'Your email domain is not allowed on this instance.',
+            not_provisioned: 'No GratiaMesh account exists for this identity yet.',
+            user_disabled: 'This account is disabled.',
+            sub_conflict: 'This email is already linked to a different identity.',
+            subject_missing: 'The identity provider did not send a subject.',
+            denied: 'Sign-in was cancelled.',
+            sso_silent_failed: 'Sign in with a provider or your password.',
+            oidc_disabled: 'Single sign-on is temporarily disabled.',
+            provider_disabled: 'That identity provider is not available.',
+          },
+          oidcErrorText() {
+            return this.oidcMessages[this.oidcError] || '';
+          },
           async boot() {
             const params = new URLSearchParams(window.location.search);
-            this.oidcError = params.get('oidc_error') || '';
+            const oidcCode = params.get('oidc_error') || '';
+            this.oidcError = this.oidcMessages[oidcCode] ? oidcCode : '';
             try {
               const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
               if (meRes.ok) {

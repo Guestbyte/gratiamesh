@@ -44,6 +44,36 @@ func TestParseClaimsEmailVerified(t *testing.T) {
 	}
 }
 
+func TestParseClaimsIgnoresPreferredUsername(t *testing.T) {
+	c := ParseClaims(map[string]any{
+		"sub":                "abc",
+		"preferred_username": "a@empresa.es",
+		"email_verified":     true,
+	}, "email", "name", "groups", ExtraConfig{})
+	if c.Email != "" {
+		t.Fatalf("email %q", c.Email)
+	}
+	explicit := ParseClaims(map[string]any{
+		"sub":                "abc",
+		"preferred_username": "a@empresa.es",
+	}, "preferred_username", "name", "groups", ExtraConfig{})
+	if explicit.Email != "a@empresa.es" {
+		t.Fatalf("explicit %q", explicit.Email)
+	}
+}
+
+func TestMergeVerifiedAccessClaimsSkipsNil(t *testing.T) {
+	c := Claims{Groups: []string{"from-id"}}
+	c.MergeVerifiedAccessClaims(nil, "groups", "roles")
+	if len(c.Groups) != 1 {
+		t.Fatalf("%#v", c.Groups)
+	}
+	c.MergeVerifiedAccessClaims(map[string]any{"groups": []any{"from-access"}}, "groups", "roles")
+	if len(c.Groups) != 2 {
+		t.Fatalf("%#v", c.Groups)
+	}
+}
+
 func TestParseClaimsOverage(t *testing.T) {
 	c := ParseClaims(map[string]any{
 		"_claim_names": map[string]any{"groups": "src1"},

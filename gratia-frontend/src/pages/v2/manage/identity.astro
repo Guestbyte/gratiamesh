@@ -125,8 +125,9 @@ export const prerender = true;
               <input class="g2-input" type="password" x-model="form.client_secret" data-testid="v2-identity-secret" :placeholder="form.has_client_secret ? '•••• (leave blank to keep)' : ''" />
             </label>
             <label class="g2-field"><span class="g2-field__label">Redirect URI</span>
-              <input class="g2-input" x-model="form.redirect_uri" data-testid="v2-identity-redirect-input" />
+              <input class="g2-input" x-model="form.redirect_uri" readonly data-testid="v2-identity-redirect-input" />
             </label>
+            <p class="g2-field__hint">Fixed by this instance. Register this exact URI at the IdP. A saved value cannot point elsewhere.</p>
             <label class="g2-field"><span class="g2-field__label">Scopes</span>
               <input class="g2-input" x-model="form.scopes" />
             </label>

@@ -18,6 +18,24 @@ func TestSafeNext(t *testing.T) {
 	if SafeNext("/app/c/xyz", "/v2/") != "/app/c/xyz" {
 		t.Fatal("app")
 	}
+	if SafeNext("/v2evil", "/v2/") != "/v2/" {
+		t.Fatal("prefix bypass")
+	}
+	if SafeNext("/apple", "/v2/") != "/v2/" {
+		t.Fatal("app prefix bypass")
+	}
+	if SafeNext("/v2/..//evil.example", "/v2/") != "/v2/" {
+		t.Fatal("traversal")
+	}
+	if SafeNext("/v2\\evil", "/v2/") != "/v2/" {
+		t.Fatal("backslash")
+	}
+	if SafeNext("/v2/\n/evil", "/v2/") != "/v2/" {
+		t.Fatal("crlf")
+	}
+	if SafeNext("/v2/", "/v2/") != "/v2/" {
+		t.Fatal("exact v2")
+	}
 }
 
 func TestLoginErrorURL(t *testing.T) {
