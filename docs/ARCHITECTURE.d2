@@ -1,0 +1,118 @@
+# Render: d2 --layout dagre docs/ARCHITECTURE.d2 docs/assets/gratiamesh-architecture.svg
+direction: down
+
+title: |md
+  # GratiaMesh
+  Un binario, dos roles. PostgreSQL guarda los datos, los vectores y la cola.
+|
+
+classes: {
+  client: {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+    style.font-size: 16
+  }
+  proc: {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+    style.font-size: 16
+  }
+  store: {
+    shape: cylinder
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+    style.font-size: 16
+  }
+  ext: {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+    style.font-size: 16
+  }
+}
+
+lane: "" {
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+  direction: right
+
+  clients: Clientes {
+    direction: down
+    class: client
+    console: "Consola /v2" { class: client }
+    chat: "Chat /app" { class: client }
+    cli: "CLI y API\nJWT o clave sl_*" { class: client }
+  }
+
+  ingress: "Ingress TLS\nCaddy o Traefik" { class: client }
+
+  binary: "Mismo binario gratia" {
+    direction: down
+    style.stroke-dash: 3
+    style.fill: "#f7faf8"
+
+    api: "API    GRATIA_ROLE=api" {
+      direction: right
+      class: proc
+      ui: "UI Astro\ngo:embed" { class: proc }
+      http: "Chi\nREST + SSE" { class: proc }
+      auth: "Auth\nArgon2id + JWT" { class: proc }
+      agents: "Agentes\neino" { class: proc }
+      gw: "Cliente\nBifrost" { class: proc }
+    }
+
+    worker: "Worker    GRATIA_ROLE=worker" {
+      direction: right
+      class: proc
+      runner: "Runner\nbackground_jobs" { class: proc }
+      ingest: "Ingest, reindex,\nOCR, eval" { class: proc }
+      retain: "Retención\ny objetos" { class: proc }
+    }
+  }
+
+  outside: "Servicios externos" {
+    direction: down
+    bifrost: "Bifrost\ngateway OpenAI" { class: ext }
+    providers: "Proveedores LLM" { class: ext }
+    tika: "Apache Tika\nopcional" { class: ext }
+    mcp: "Sandboxes MCP" { class: ext }
+    oidc: "IdP OIDC\nopcional" { class: ext }
+  }
+}
+
+pg: "PostgreSQL 18" {
+  direction: right
+  class: store
+  app: "esquema gratia\ndatos y auth" { class: store }
+  vec: "pgvector + FTS\nbúsqueda híbrida" { class: store }
+  queue: "background_jobs\nSKIP LOCKED" { class: store }
+  cfg: "config Bifrost" { class: store }
+}
+
+s3: "SeaweedFS S3\nobjetos" { class: store }
+
+lane.clients -> lane.ingress: HTTPS
+lane.ingress -> lane.binary.api.ui: "páginas"
+lane.ingress -> lane.binary.api.http: "REST y SSE"
+
+lane.binary.api.http -> lane.binary.api.auth: "cookie o Bearer"
+lane.binary.api.http -> lane.binary.api.agents: "chat y runs"
+lane.binary.api.agents -> lane.binary.api.gw
+lane.binary.api.gw -> lane.outside.bifrost: HTTP
+lane.outside.bifrost -> lane.outside.providers: HTTPS
+lane.binary.api.auth -> lane.outside.oidc: HTTPS
+lane.binary.api.agents -> lane.outside.mcp: "HTTP /mcp"
+lane.binary.worker.ingest -> lane.outside.tika: HTTP
+lane.binary.worker.ingest -> lane.outside.bifrost: "OCR y eval"
+
+lane.binary.api.http -> pg.app: SQL
+lane.binary.api.agents -> pg.vec: RRF
+lane.binary.api.http -> pg.queue: encola
+lane.binary.worker.runner -> pg.queue: reclama
+lane.binary.worker.ingest -> pg.vec: chunks
+lane.binary.worker.retain -> pg.app: purga
+lane.outside.bifrost -> pg.cfg: SQL
+
+lane.binary.api.http -> s3: "avatares y adjuntos"
+lane.binary.worker.ingest -> s3: objetos
+lane.binary.worker.retain -> s3: "borra huérfanos"
