@@ -310,8 +310,8 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 ### Commits
 - **Conventional Commits en inglés**; sin líneas `Co-Authored-By: AI`.
 - DCO obligatorio: `git commit -s` añade `Signed-off-by:`.
-- PR a `develop` (no a `master`).
-- Comunicación (PRs/issues) puede ir en **español**; código, identificadores y mensajes de commit en **inglés**.
+- **Sin pull requests.** El agente commitea y hace push **directo a `main`**. Ver `.cursor/rules/git-main-direct.mdc`. Una PR solo si el usuario lo pide en ese mensaje.
+- Comunicación (issues y comentarios) puede ir en **español**; código, identificadores y mensajes de commit en **inglés**.
 
 ---
 
