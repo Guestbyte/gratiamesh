@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -73,7 +74,15 @@ func StartOIDC(queries *db.Queries) http.HandlerFunc {
 		}
 		_ = queries.ReapOIDCAuthStates(r.Context())
 		promptNone := r.URL.Query().Get("prompt") == "none"
-		next := oidcauth.SafeNext(r.URL.Query().Get("next"), "/v2/")
+		if len(r.URL.Query().Get("provider")) > 128 {
+			http.Redirect(w, r, oidcauth.LoginErrorURL("/v2/", "provider_disabled"), http.StatusFound)
+			return
+		}
+		rawNext := r.URL.Query().Get("next")
+		if len(rawNext) > 512 {
+			rawNext = ""
+		}
+		next := oidcauth.SafeNext(rawNext, "/v2/")
 		p, err := resolveOIDCProvider(r.Context(), queries, r.URL.Query().Get("provider"))
 		if err != nil || !p.Enabled {
 			if audit != nil {
@@ -101,7 +110,16 @@ func StartOIDC(queries *db.Queries) http.HandlerFunc {
 		setOIDCStateCookie(w, r, pkce.State)
 		idp, err := oidcauth.ProviderForIssuer(r.Context(), p.Issuer)
 		if err != nil {
-			log.Printf("oidc discovery provider_id=%s: %v", p.ID, err)
+			log.Printf("oidc discovery failed provider_id=%s", p.ID)
+			if audit != nil {
+				audit.Outcome = "oidc_discovery"
+			}
+			http.Redirect(w, r, oidcauth.LoginErrorURL(next, "token"), http.StatusFound)
+			return
+		}
+		authURL, err := oidcauth.SafeAuthorizeURL(oidcauth.AuthCodeURL(idp, p.ClientID, oidcauth.CanonicalRedirectURI(), p.Scopes, pkce.State, pkce.Nonce, pkce.Challenge, promptNone))
+		if err != nil {
+			log.Printf("oidc authorize url rejected provider_id=%s", p.ID)
 			if audit != nil {
 				audit.Outcome = "oidc_discovery"
 			}
@@ -111,7 +129,7 @@ func StartOIDC(queries *db.Queries) http.HandlerFunc {
 		if audit != nil {
 			audit.Outcome = "oidc_start"
 		}
-		http.Redirect(w, r, oidcauth.AuthCodeURL(idp, p.ClientID, p.RedirectURI, p.Scopes, pkce.State, pkce.Nonce, pkce.Challenge, promptNone), http.StatusFound)
+		http.Redirect(w, r, authURL, http.StatusFound)
 	}
 }
 
@@ -183,7 +201,7 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 
 		state := q.Get("state")
 		code := q.Get("code")
-		if state == "" || code == "" {
+		if len(state) > 512 || len(code) > 2048 || state == "" || code == "" {
 			if audit != nil {
 				audit.Outcome = "oidc_state"
 			}
@@ -191,7 +209,7 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			return
 		}
 		cookie, _ := r.Cookie(oidcStateCookie)
-		if cookie == nil || cookie.Value != state {
+		if cookie == nil || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(state)) != 1 {
 			_ = queries.DeleteOIDCAuthState(r.Context(), state)
 			if audit != nil {
 				audit.Outcome = "oidc_state"
@@ -223,9 +241,9 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 				return
 			}
 		}
-		tok, err := oidcauth.ExchangeCode(r.Context(), provider.Issuer, provider.ClientID, secret, provider.RedirectURI, code, st.CodeVerifier, st.Nonce)
+		tok, err := oidcauth.ExchangeCode(r.Context(), provider.Issuer, provider.ClientID, secret, oidcauth.CanonicalRedirectURI(), code, st.CodeVerifier, st.Nonce)
 		if err != nil {
-			log.Printf("oidc exchange provider_id=%s: %v", provider.ID, err)
+			log.Printf("oidc exchange failed provider_id=%s", provider.ID)
 			codeErr := "token"
 			if st.PromptNone {
 				codeErr = "sso_silent_failed"
@@ -244,7 +262,7 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 		if claims.Issuer == "" {
 			claims.Issuer = provider.Issuer
 		}
-		claims.MergeAccessTokenClaims(tok.AccessToken, provider.GroupsClaim, extra.RolesClaim)
+		claims.MergeVerifiedAccessClaims(tok.AccessClaims, provider.GroupsClaim, extra.RolesClaim)
 
 		var result oidcauth.ResolveResult
 		run := func(q *db.Queries) error {
@@ -253,7 +271,7 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			return rerr
 		}
 		if err := oidcWithTx(r.Context(), queries, run); err != nil {
-			log.Printf("oidc provision provider_id=%s domain=%s: %v", provider.ID, oidcauth.EmailDomain(claims.Email), err)
+			log.Printf("oidc provision failed provider_id=%s code=%s", provider.ID, oidcauth.ErrorCode(err))
 			if audit != nil {
 				audit.Outcome = "oidc_" + oidcauth.ErrorCode(err)
 				audit.Email = oidcauth.EmailDomain(claims.Email)

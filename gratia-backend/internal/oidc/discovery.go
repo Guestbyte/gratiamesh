@@ -3,7 +3,8 @@ package oidc
 import (
 	"context"
 	"fmt"
-	"net/http"
+	"log"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -23,11 +24,13 @@ var (
 	discTTL   = 10 * time.Minute
 )
 
-var discoveryHTTP = &http.Client{Timeout: 15 * time.Second}
-
 // ProviderForIssuer returns a cached go-oidc Provider (discovery + JWKS).
+// The HTTP client pins DNS and refuses link-local and cloud-metadata targets.
 func ProviderForIssuer(ctx context.Context, issuer string) (*oidc.Provider, error) {
 	issuer = trimIssuer(issuer)
+	if err := ValidateIssuerURL(issuer); err != nil {
+		return nil, err
+	}
 	now := time.Now()
 	discMu.Lock()
 	if c, ok := discCache[issuer]; ok && now.Before(c.exp) {
@@ -40,7 +43,12 @@ func ProviderForIssuer(ctx context.Context, issuer string) (*oidc.Provider, erro
 	ctx = oidc.ClientContext(ctx, discoveryHTTP)
 	p, err := oidc.NewProvider(ctx, issuer)
 	if err != nil {
-		return nil, fmt.Errorf("oidc discovery: %w", err)
+		host := issuer
+		if u, perr := url.Parse(issuer); perr == nil && u.Host != "" {
+			host = u.Host
+		}
+		log.Printf("oidc discovery failed host=%s", host)
+		return nil, fmt.Errorf("%w: discovery failed", ErrToken)
 	}
 	discMu.Lock()
 	discCache[issuer] = cachedProvider{p: p, exp: now.Add(discTTL)}
@@ -50,13 +58,17 @@ func ProviderForIssuer(ctx context.Context, issuer string) (*oidc.Provider, erro
 
 // TestDiscovery hits the issuer well-known document (admin Test button).
 func TestDiscovery(ctx context.Context, issuer string) (map[string]any, error) {
+	issuer = trimIssuer(issuer)
+	if err := ValidateIssuerURL(issuer); err != nil {
+		return nil, err
+	}
 	p, err := ProviderForIssuer(ctx, issuer)
 	if err != nil {
-		return nil, err
+		return nil, ErrToken
 	}
 	var claims map[string]any
 	if err := p.Claims(&claims); err != nil {
-		return nil, fmt.Errorf("oidc discovery claims: %w", err)
+		return nil, ErrToken
 	}
 	out := map[string]any{
 		"issuer":                 claims["issuer"],

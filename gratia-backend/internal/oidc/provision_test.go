@@ -122,6 +122,34 @@ func TestResolveDisabledUser(t *testing.T) {
 	}
 }
 
+func TestResolveAllowlistOnReturningLogin(t *testing.T) {
+	ctx := context.Background()
+	f := newFakeStore()
+	p := testProvider(f, []string{"empresa.es"}, true)
+	if _, err := ResolveOrProvision(ctx, f, p, claimsFor("ana@empresa.es", "sub-1", true, nil)); err != nil {
+		t.Fatal(err)
+	}
+	p.JitEnabled = false
+	p.AllowedEmailDomains = []string{"other.es"}
+	_, err := ResolveOrProvision(ctx, f, p, claimsFor("ana@empresa.es", "sub-1", true, nil))
+	if err != ErrDomainBlocked {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestResolveEmptySubject(t *testing.T) {
+	ctx := context.Background()
+	f := newFakeStore()
+	p := testProvider(f, []string{"empresa.es"}, true)
+	_, err := ResolveOrProvision(ctx, f, p, Claims{Subject: "  ", Email: "ana@empresa.es", EmailVerified: true})
+	if err != ErrSubjectMissing {
+		t.Fatalf("got %v", err)
+	}
+	if len(f.users) != 0 {
+		t.Fatal("must not create")
+	}
+}
+
 func TestResolveEmailMissing(t *testing.T) {
 	ctx := context.Background()
 	f := newFakeStore()

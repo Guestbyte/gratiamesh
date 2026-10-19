@@ -10,6 +10,7 @@ var (
 	ErrNotProvisioned   = errors.New("not_provisioned")
 	ErrUserDisabled     = errors.New("user_disabled")
 	ErrSubConflict      = errors.New("sub_conflict")
+	ErrSubjectMissing   = errors.New("subject_missing")
 	ErrState            = errors.New("state")
 	ErrToken            = errors.New("token")
 	ErrDenied           = errors.New("denied")
@@ -43,6 +44,8 @@ func ErrorCode(err error) string {
 		return "user_disabled"
 	case errors.Is(err, ErrSubConflict):
 		return "sub_conflict"
+	case errors.Is(err, ErrSubjectMissing):
+		return "subject_missing"
 	case errors.Is(err, ErrState):
 		return "state"
 	case errors.Is(err, ErrToken):
