@@ -30,10 +30,14 @@ func ResolveDriveConnection(ctx context.Context, q *db.Queries, k db.GratiaKnowl
 
 	switch mode {
 	case "external_inline":
-		if len(k.DriveInlineConfig) == 0 {
+		opened, err := openInline(k.DriveInlineConfig, k.DriveInlineSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("drive_inline_config: %w", err)
+		}
+		if len(opened) == 0 {
 			return nil, fmt.Errorf("missing drive_inline_config")
 		}
-		sa, err := ParseServiceAccountJSON(k.DriveInlineConfig)
+		sa, err := ParseServiceAccountJSON(opened)
 		if err != nil {
 			return nil, err
 		}
@@ -53,7 +57,11 @@ func ResolveDriveConnection(ctx context.Context, q *db.Queries, k db.GratiaKnowl
 		if strings.ToLower(strings.TrimSpace(ds.Kind)) != "drive" {
 			return nil, fmt.Errorf("datasource kind must be drive")
 		}
-		sa, err := ParseServiceAccountJSON(ds.Config)
+		raw, err := openInline(ds.Config, ds.ConfigSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("datasource config: %w", err)
+		}
+		sa, err := ParseServiceAccountJSON(raw)
 		if err != nil {
 			return nil, err
 		}
@@ -99,7 +107,11 @@ func ResolveDriveConnectionFromProbeInput(
 		if err != nil {
 			return nil, err
 		}
-		sa, err := ParseServiceAccountJSON(ds.Config)
+		raw, err := openedDatasourceConfig(ds.Config, ds.ConfigSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("datasource config: %w", err)
+		}
+		sa, err := ParseServiceAccountJSON(raw)
 		if err != nil {
 			return nil, err
 		}
