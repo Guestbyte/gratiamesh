@@ -29,7 +29,7 @@ export const prerender = true;
   <body class="app-login-body">
     <script is:inline set:html={brandingRaw} />
 
-    <div class="app-login" x-data="gAppLogin()">
+    <div class="app-login" x-data="gAppLogin()" x-init="init()">
       <div class="app-login__card">
         <div class="app-login__brand">
           <img class="app-login__avatar" data-gm-brand-avatar alt="" width="44" height="44" hidden />
@@ -48,6 +48,11 @@ export const prerender = true;
             <input x-model="password" type="password" class="app-field__input" placeholder="Password" autocomplete="current-password" required data-testid="app-login-password" />
           </label>
           <p x-show="error" x-cloak class="app-login__error" role="alert" data-testid="app-login-error" x-text="error"></p>
+          <div x-show="providers.length" x-cloak data-testid="app-login-idps">
+            <template x-for="p in providers" :key="p.name">
+              <a class="app-login__idp" :href="'/api/v1/auth/oidc/start?provider=' + encodeURIComponent(p.name) + '&next=' + encodeURIComponent('/app/')" x-text="'Continue with ' + p.name"></a>
+            </template>
+          </div>
           <button type="submit" class="app-login__submit" :disabled="loading || !email || !password" data-testid="app-login-submit">
             <span x-show="!loading">Sign in</span>
             <span x-show="loading" class="app-login__spinner" aria-hidden="true"></span>
@@ -63,6 +68,20 @@ export const prerender = true;
           password: '',
           loading: false,
           error: '',
+          providers: [],
+          init() {
+            const code = new URLSearchParams(window.location.search).get('oidc_error');
+            if (code) this.error = 'Sign-in with the identity provider failed.';
+            this.loadProviders();
+          },
+          async loadProviders() {
+            try {
+              const res = await fetch('/api/v1/auth/oidc/providers', { credentials: 'same-origin' });
+              if (!res.ok) return;
+              const body = await res.json();
+              this.providers = body.items || [];
+            } catch (_e) {}
+          },
           async doLogin() {
             this.error = '';
             this.loading = true;
@@ -107,6 +126,7 @@ export const prerender = true;
       }
       .app-login__name { font-size: 1.3rem; }
       .app-login__sub { text-align: center; color: var(--text-muted); font-size: 0.85rem; margin: 0 0 1.5rem; }
+      .app-login__idp { display: block; text-align: center; margin-top: 0.5rem; color: var(--text); font-weight: 600; }
       .app-login__form { display: flex; flex-direction: column; gap: 1rem; }
       .app-field { display: flex; flex-direction: column; gap: 0.35rem; }
       .app-field__label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
