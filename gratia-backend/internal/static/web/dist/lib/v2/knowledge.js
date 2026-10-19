@@ -239,6 +239,8 @@
             microsoft365_inline_json: '',
             graph_config_text: '{"schema_hint":"","max_traversal_depth":5}',
             graph_write_enabled: false,
+            data_classification: 'unclassified',
+            contains_pii: false,
           };
         },
 
@@ -458,6 +460,8 @@
             sync_schedule: this.pgText(k.syncSchedule || k.sync_schedule),
             graph_config_text: graphText,
             graph_write_enabled: !!(k.graphWriteEnabled ?? k.graph_write_enabled),
+            data_classification: k.dataClassification || k.data_classification || 'unclassified',
+            contains_pii: !!(k.containsPii ?? k.contains_pii),
           };
           this.modalOpen = true;
         },
@@ -759,6 +763,8 @@
             extraction_mode: this.form.extraction_mode,
             extraction_ocr_mode: this.form.extraction_ocr_mode,
             discovery_profile: this.form.discovery_profile,
+            data_classification: this.form.data_classification || 'unclassified',
+            contains_pii: !!this.form.contains_pii,
           };
           const slug = this.effectiveSlug();
           if (slug) body.slug = slug;

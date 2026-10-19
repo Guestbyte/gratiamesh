@@ -78,6 +78,7 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
     { id: 'RBAC', label: 'RBAC', href: '/v2/manage/rbac', available: true, perm: ['rbac.assign', 'rbac.manage'] },
     { id: 'Settings', label: 'Settings', href: '/v2/manage/settings', available: true, perm: 'settings.read' },
     { id: 'ImportExport', label: 'Import / Export', href: '/v2/manage/import-export', available: true, perm: 'import_export.manage' },
+    { id: 'Audit', label: 'Audit', href: '/v2/manage/audit', available: true, perm: 'audit.read' },
   ],
 };
 const rail = railItems[activeSection] || [];
@@ -118,6 +119,7 @@ const i18nKeyOf = (label) => {
     Settings: 'common.settings',
     RBAC: 'common.rbac',
     ImportExport: 'importExport.title', 'Import / Export': 'importExport.title',
+    Audit: 'common.audit',
     'API Docs': 'footer.apiDocs', 'OpenAPI': 'footer.openapi',
     'Log out': 'common.logOut', 'Projects': 'banner.projects', 'Search…': 'common.search',
     'Build Overview': 'buildOverview.title', 'Discover Overview': 'discoverOverview.title',
