@@ -711,9 +711,9 @@ Un custom role GM (`finops`) también es `target` válido: se crea en Manage →
 
 ## 9. Configuración (ops)
 
-### 9.1 UI Manage → Settings / OIDC (`settings.manage`)
+### 9.1 UI Manage → Identity (`/v2/manage/identity`, `settings.manage`)
 
-Campos del formulario (espejo de `oidc_providers`):
+No meter N IdPs en Settings. Página dedicada (§11.3). Campos del formulario (espejo de `oidc_providers`):
 
 | Campo | Ejemplo Keycloak | Ejemplo Entra |
 |-------|------------------|---------------|
@@ -804,11 +804,55 @@ El usuario **no** “confía el navegador” leyendo cookies del IdP. Confía **
 - “Usar otra cuenta” → `?force_login=1` (no silent).  
 - Error callback: `?oidc_error=` i18n (`state` inválido, email no permitido, usuario deshabilitado, link required, `sso_silent_failed`).  
 - Users: badge `OIDC` / `Local`; no pedir password reset a OIDC-only.  
-- Settings OIDC: lista N providers, CRUD, maps por provider, toggle `is_default`.  
 - Confirms: `gmConfirm` / toasts, no `alert`.  
 - Tras UI: **`make frontend-embed`**.
 
 E2E: mock OIDC (Dex/Keycloak testcontainers **o** httptest discovery) — no depender de Entra real en CI. Dos providers fake en el mismo test de picker.
+
+### 11.3 Admin UX — Manage → Identity (SSO)
+
+OIDC **no** va como un bloque más en Settings (ese scroll ya cubre runtime, SMTP, quotas…). N providers + mapas de grupos es CRUD, como Groups/RBAC.
+
+**Navegación:** rail Manage → **Identity** (`/v2/manage/identity`). Permiso: `settings.manage` para mutar; `settings.read` ve la lista. Mapas IdP→rol/grupo: también `rbac.manage` (el PUT maps ya lo exige). Settings gana un enlace corto “SSO providers → Identity” + kill switch de incidente (`GRATIA_OIDC_ENABLED` reflejado, no editable ahí si viene de env).
+
+**Lista**
+
+| Columna | Comportamiento |
+|---------|----------------|
+| Display name | Botón de login |
+| `name` (slug) | `?idp=` / `provider=` |
+| Issuer | truncado |
+| Enabled | switch; **fail-closed**: no se puede enable si JIT on y `allowed_email_domains` vacío |
+| Default | radio (a lo sumo uno); solo estilo de botón |
+| Test | “Discovery OK” / error JWKS |
+| Acciones | Edit, maps, delete (`gmConfirm` danger) |
+
+**Alta / edición (wizard 4 pasos, un `<dialog>` grande, no `window.confirm`)**
+
+1. **Issuer** — pegar discovery URL o issuer; botón **Test** (`POST …/test`) rellena authorization/token/jwks. Copy-paste de redirect URI fija `https://<public>/api/v1/auth/oidc/callback`.  
+2. **Client** — client id, secret (write-only; “••••” si ya hay), scopes, claims (`email`/`name`/`groups`). Checklist Keycloak Root URL = start URL (§6.6).  
+3. **Provisioning** — JIT on + chips de `allowed_email_domains` (obligatorio para enable). `default_role` select de roles system **excepto** admin/superadmin. HRD `email_domains` (no solapar).  
+4. **Maps** — tabla `idp_value` → `map_kind` (role \| user_group) → picker de **roles GM** o **grupos GM existentes**. Empty state: “Crea el grupo `eval-operators` en Groups y el rol custom en RBAC, luego mapea el grupo Keycloak aquí.” Preview: “Keycloak `/eval-builders` → grupo GM `eval-operators` → rol `eval-operators` → `eval.manage`”. Denylist `superadmin`.  
+
+**Preview login:** strip de botones como se verán en `/v2/login` (orden `sort_order`, default resaltado).
+
+**Users:** columna/badge `OIDC` / `Local` / `local_and_oidc`; deshabilitar “reset password” si no hay hash.
+
+No mezclar secretos en `app_settings` JSON. Todo en `oidc_providers`.
+
+### 11.4 Capacidades admin por grupo (ya existe; receta)
+
+Los grupos **no** tienen permisos atómicos. Cadena:
+
+```text
+IdP group/app role
+  → oidc_group_maps (role | user_group)
+    → GM role o GM group (que hereda roles)
+      → permissions (eval.manage, metrics.view, …)
+        → nav / botones / API
+```
+
+Receta en [`RBAC.md`](RBAC.md): rol custom `eval-operators` vs `eval-viewers` (`eval.read` + `metrics.view`). La UI de Groups muestra **Effective permissions**. Eval oculta crear/ejecutar sin `eval.manage`.
 
 ---
 
@@ -835,7 +879,7 @@ E2E: mock OIDC (Dex/Keycloak testcontainers **o** httptest discovery) — no dep
 |------|--------|--------------------------------------------|
 | **P3a** | Schema `oidc_*` + `password_hash` nullable + `auth_method` CHECK | `M` / ~200 SQL / medio / goose |
 | **P3b** | `internal/oidc` discovery, PKCE, callback, mint JWT, audit outcomes | `L` / ~700 Go / alto / unit mock OIDC |
-| **P3c** | Login UI: `/me` skip-form + N botones + HRD + hint silent; settings CRUD N providers | `M` / ~500 FE / medio / E2E Dex + 2 fake IdPs |
+| **P3c** | Login UI: `/me` skip-form + N botones + HRD + hint silent; **Manage → Identity** CRUD N providers + maps | `M` / ~600 FE / medio / E2E Dex + 2 fake IdPs |
 | **P3d** | JIT+domains + link email_verified (**MVP, no diferible**) | `M` / ~250 / alto / tests §7.10 |
 | **P3e** | `SyncFederatedGrants` + mapas UI + `user_roles.source` / `user_group_members.source` | `L` / ~450 / alto / tests §8.6 |
 | **P3f** | CLI `--oidc`, RP logout opcional | `M` / ~250 / medio / CLI smoke |
