@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Import fixtures/seed/*.json into a running GratiaMesh (LLMs, knowledge, agents).
-# Idempotent: skips existing LLM names, knowledge collection names, agent indicators.
+# Import fixtures/seed/*.json into a running GratiaMesh
+# (providers, LLMs, knowledge, agents, MCP, sandboxes, tools, datasources).
+# Idempotent: skips existing names / indicators.
+# LLM keys live on the shared provider (POST /api/v1/llm/providers), not on each model.
+# Datasource host/password: SEED_POSTGRES_HOST (default postgres),
+# SEED_POSTGRES_PASSWORD (default gratiamesh). Git probe placeholder:
+# SEED_GIT_USER / SEED_GIT_PAT.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,7 +17,7 @@ SEED_PASSWORD="${SEED_PASSWORD:-root}"
 COOKIE_JAR=""
 cleanup() {
   [[ -n "$COOKIE_JAR" && -f "$COOKIE_JAR" ]] && rm -f "$COOKIE_JAR"
-  rm -f /tmp/seed-llm-resp.json /tmp/seed-agent-resp.json /tmp/seed-knowledge-resp.json /tmp/seed-mcp-resp.json /tmp/seed-tool-resp.json
+  rm -f /tmp/seed-llm-resp.json /tmp/seed-agent-resp.json /tmp/seed-knowledge-resp.json /tmp/seed-mcp-resp.json /tmp/seed-tool-resp.json /tmp/seed-ds-resp.json /tmp/seed-provider-resp.json
 }
 trap cleanup EXIT
 
@@ -37,6 +42,7 @@ resolve_env_template() {
 
 need_cmd curl
 need_cmd jq
+need_cmd python3
 
 [[ -f "$SEED_FILE" ]] || die "seed file not found: $SEED_FILE"
 
@@ -72,6 +78,99 @@ login_code="$(curl "${CURL_OPTS[@]}" -o /dev/null -w '%{http_code}' -c "$COOKIE_
 
 echo "seed-import: using $SEED_FILE → $GRATIA_URL"
 
+export SEED_POSTGRES_HOST="${SEED_POSTGRES_HOST:-postgres}"
+export SEED_POSTGRES_PASSWORD="${SEED_POSTGRES_PASSWORD:-gratiamesh}"
+export SEED_GIT_USER="${SEED_GIT_USER:-seed}"
+export SEED_GIT_PAT="${SEED_GIT_PAT:-seed-placeholder-pat}"
+
+expand_seed_templates() {
+  python3 -c '
+import json, os, re, sys
+def sub(s):
+    def repl(m):
+        return os.environ.get(m.group(1), "")
+    return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", repl, s)
+def walk(v):
+    if isinstance(v, str):
+        return sub(v)
+    if isinstance(v, list):
+        return [walk(x) for x in v]
+    if isinstance(v, dict):
+        return {k: walk(x) for k, x in v.items()}
+    return v
+json.dump(walk(json.load(sys.stdin)), sys.stdout, separators=(",", ":"))
+'
+}
+
+# Shared provider credential must exist before any LLM row (migration 00094+).
+provider_created=0
+provider_skipped=0
+provider_failed=0
+providers_with_key=""
+existing_providers="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/llm/providers" || echo '[]')"
+
+while IFS= read -r provider_name; do
+  [[ -z "$provider_name" || "$provider_name" == "null" ]] && continue
+  provider_key=""
+  while IFS= read -r llm_row; do
+    row_provider="$(jq -r '.provider' <<<"$llm_row")"
+    [[ "$row_provider" == "$provider_name" ]] || continue
+    provider_key="$(resolve_env_template "$(jq -r '.api_key // empty' <<<"$llm_row")")"
+    [[ -n "$provider_key" ]] && break
+  done < <(jq -c '.llms[]?' "$SEED_FILE")
+
+  if [[ -z "$provider_key" ]]; then
+    echo "  Provider skip: $provider_name (api_key empty — set OPENROUTER_API_KEY or the provider key in .env)"
+    provider_skipped=$((provider_skipped + 1))
+    continue
+  fi
+
+  existing_id="$(jq -r --arg n "$provider_name" '.[] | select(.name == $n) | .id' <<<"$existing_providers" | head -n1)"
+  has_key="$(jq -r --arg n "$provider_name" '.[] | select(.name == $n) | .has_api_key // false' <<<"$existing_providers" | head -n1)"
+  if [[ -n "$existing_id" && "$existing_id" != "null" && "$has_key" == "true" ]]; then
+    echo "  Provider skip: $provider_name (credential already set)"
+    provider_skipped=$((provider_skipped + 1))
+    providers_with_key="${providers_with_key}${provider_name}"$'\n'
+    continue
+  fi
+
+  if [[ -n "$existing_id" && "$existing_id" != "null" ]]; then
+    http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-provider-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+      -X PUT "${GRATIA_URL%/}/api/v1/llm/providers/${existing_id}" \
+      -H 'Content-Type: application/json' \
+      -d "$(jq -nc --arg k "$provider_key" '{api_key: $k, enabled: true}')")"
+    if [[ "$http_code" == "200" ]]; then
+      echo "  Provider credential set: $provider_name"
+      provider_created=$((provider_created + 1))
+      providers_with_key="${providers_with_key}${provider_name}"$'\n'
+    else
+      detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-provider-resp.json 2>/dev/null || true)"
+      echo "  Provider FAIL update: $provider_name (HTTP $http_code) ${detail:+$detail}" >&2
+      provider_failed=$((provider_failed + 1))
+    fi
+    continue
+  fi
+
+  http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-provider-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+    -X POST "${GRATIA_URL%/}/api/v1/llm/providers" \
+    -H 'Content-Type: application/json' \
+    -d "$(jq -nc --arg n "$provider_name" --arg k "$provider_key" '{name: $n, kind: $n, api_key: $k, enabled: true}')")"
+  if [[ "$http_code" == "201" || "$http_code" == "200" ]]; then
+    echo "  Provider created: $provider_name"
+    provider_created=$((provider_created + 1))
+    providers_with_key="${providers_with_key}${provider_name}"$'\n'
+    existing_providers="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/llm/providers")"
+  elif [[ "$http_code" == "409" ]]; then
+    echo "  Provider skip: $provider_name (409 conflict)"
+    provider_skipped=$((provider_skipped + 1))
+    providers_with_key="${providers_with_key}${provider_name}"$'\n'
+  else
+    detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-provider-resp.json 2>/dev/null || true)"
+    echo "  Provider FAIL: $provider_name (HTTP $http_code) ${detail:+$detail}" >&2
+    provider_failed=$((provider_failed + 1))
+  fi
+done < <(jq -r '.llms[]?.provider' "$SEED_FILE" | sort -u)
+
 llm_created=0
 llm_skipped=0
 llm_failed=0
@@ -88,8 +187,9 @@ while IFS= read -r llm_row; do
   fi
 
   api_key="$(resolve_env_template "$(jq -r '.api_key // empty' <<<"$llm_row")")"
-  if [[ -z "$api_key" ]]; then
-    echo "  LLM skip: $name (api_key empty — set env in .env, e.g. OPENROUTER_API_KEY)"
+  provider_name="$(jq -r '.provider' <<<"$llm_row")"
+  if [[ -z "$api_key" ]] && ! grep -qx "$provider_name" <<<"$providers_with_key"; then
+    echo "  LLM skip: $name (no provider credential — set OPENROUTER_API_KEY in .env and re-run make seed)"
     llm_skipped=$((llm_skipped + 1))
     continue
   fi
@@ -545,8 +645,7 @@ while IFS= read -r binding_row; do
   agent_indicator="$(jq -r '.agent_indicator' <<<"$binding_row")"
   agent_id="$(jq -r --arg ind "$agent_indicator" '.[] | select(.indicator == $ind) | .id' <<<"$existing_agents" | head -n1)"
   if [[ -z "$agent_id" || "$agent_id" == "null" ]]; then
-    echo "  Agent tool binding FAIL: $agent_indicator not found" >&2
-    binding_failed=$((binding_failed + 1))
+    echo "  Agent tool binding skip: $agent_indicator (agent not imported — usually missing LLM credential)"
     continue
   fi
   tool_ids="$(jq -c --argjson toolsDb "$existing_tools" '
@@ -575,15 +674,53 @@ while IFS= read -r binding_row; do
   fi
 done < <(jq -c '.agent_tools[]?' "$SEED_FILE")
 
-echo "seed-import: done — LLMs: ${llm_created} created, ${llm_skipped} skipped, ${llm_failed} failed"
+datasource_created=0
+datasource_skipped=0
+datasource_failed=0
+existing_datasources="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/datasources" || echo '[]')"
+
+while IFS= read -r ds_row; do
+  ds_name="$(jq -r '.name' <<<"$ds_row")"
+  existing_id="$(jq -r --arg n "$ds_name" '.[] | select(.name == $n) | .id' <<<"$existing_datasources" | head -n1)"
+  if [[ -n "$existing_id" && "$existing_id" != "null" ]]; then
+    echo "  Datasource skip: $ds_name (exists)"
+    datasource_skipped=$((datasource_skipped + 1))
+    continue
+  fi
+  body="$(expand_seed_templates <<<"$ds_row")"
+  http_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-ds-resp.json -w '%{http_code}' -b "$COOKIE_JAR" \
+    -X POST "${GRATIA_URL%/}/api/v1/datasources" \
+    -H 'Content-Type: application/json' \
+    -d "$body")"
+  if [[ "$http_code" == "201" ]]; then
+    echo "  Datasource created: $ds_name"
+    datasource_created=$((datasource_created + 1))
+    ds_id="$(jq -r '.id // empty' /tmp/seed-ds-resp.json)"
+    if [[ -n "$ds_id" ]]; then
+      probe_code="$(curl "${CURL_OPTS[@]}" -o /tmp/seed-ds-resp.json -w '%{http_code}' --max-time 25 -b "$COOKIE_JAR" \
+        -X POST "${GRATIA_URL%/}/api/v1/datasources/${ds_id}/probe")"
+      probe_msg="$(jq -r '.message // .detail // .error // empty' /tmp/seed-ds-resp.json 2>/dev/null || true)"
+      echo "    probe HTTP $probe_code ${probe_msg:+($probe_msg)}"
+    fi
+    existing_datasources="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/datasources")"
+  else
+    detail="$(jq -r '.detail // .error // .message // empty' /tmp/seed-ds-resp.json 2>/dev/null || true)"
+    echo "  Datasource FAIL: $ds_name (HTTP $http_code) ${detail:+$detail}" >&2
+    datasource_failed=$((datasource_failed + 1))
+  fi
+done < <(jq -c '.datasources[]?' "$SEED_FILE")
+
+echo "seed-import: done — providers: ${provider_created} created, ${provider_skipped} skipped, ${provider_failed} failed"
+echo "              LLMs: ${llm_created} created, ${llm_skipped} skipped, ${llm_failed} failed"
 echo "              knowledge: ${knowledge_created} created, ${knowledge_skipped} skipped, ${knowledge_failed} failed"
 echo "              agents: ${agent_created} created, ${agent_skipped} skipped, ${agent_failed} failed"
 echo "              mcp servers: ${mcp_created} created, ${mcp_skipped} skipped, ${mcp_failed} failed"
 echo "              sandboxes: ${sandbox_created} created, ${sandbox_skipped} skipped, ${sandbox_failed} failed, publish_fail=${sandbox_publish_failed}"
 echo "              commands: ${command_created} created, ${command_skipped} skipped, ${command_failed} failed"
 echo "              tools: ${tool_created} created, ${tool_updated} updated, ${tool_failed} failed"
+echo "              datasources: ${datasource_created} created, ${datasource_skipped} skipped, ${datasource_failed} failed"
 
-if [[ "$llm_failed" -gt 0 || "$agent_failed" -gt 0 || "$knowledge_failed" -gt 0 || "$mcp_failed" -gt 0 || "$sandbox_failed" -gt 0 || "$sandbox_publish_failed" -gt 0 || "$command_failed" -gt 0 || "$tool_failed" -gt 0 || "$binding_failed" -gt 0 ]]; then
+if [[ "$provider_failed" -gt 0 || "$llm_failed" -gt 0 || "$agent_failed" -gt 0 || "$knowledge_failed" -gt 0 || "$mcp_failed" -gt 0 || "$sandbox_failed" -gt 0 || "$sandbox_publish_failed" -gt 0 || "$command_failed" -gt 0 || "$tool_failed" -gt 0 || "$binding_failed" -gt 0 || "$datasource_failed" -gt 0 ]]; then
   exit 1
 fi
 
