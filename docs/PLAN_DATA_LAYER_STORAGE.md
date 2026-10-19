@@ -4,7 +4,9 @@
 >
 > Complementa [`PLAN_ENCRYPTION_AT_REST.md`](PLAN_ENCRYPTION_AT_REST.md) (diseño AES-GCM de columnas). Este documento es la decisión de producto y de operación. No estima calendario.
 >
-> **Estado:** investigación oct 2026. Cifrado de columnas de secretos ya existe en parte (`webhooks.EncryptSecret`). El índice HNSW de chunks **no está creado**. Los objetos S3 salen sin cifrado de servidor.
+> **Estado (oct 2026):** ítems 1–9 implementados. `GRATIA_DATA_KEY` escribe `WSE2`; las filas legacy `WSE1` siguen abriéndose. Secretos de proveedores, datasources y conectores van a BYTEA. El job de HNSW crea índices parciales y la búsqueda fija `hnsw.ef_search`. `S3_SSE=aes256` pide SSE-S3. Retención de chat, usage, auditoría y exports vive en `gratia.data_retention` (0 = conservar) y Settings. Políticas: [`CRYPTO_POLICY.md`](CRYPTO_POLICY.md), [`BACKUP_POLICY.md`](BACKUP_POLICY.md), [`DATA_PROCESSING.md`](DATA_PROCESSING.md).
+>
+> **Fuera de esta entrega:** ítem 10 (particionado mensual de `usage_log`) e ítem 11 (cifrado de columnas de documentos).
 
 ---
 
