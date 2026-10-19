@@ -339,6 +339,42 @@ export const prerender = true;
                 <input x-model.number="form.job_retention_days" type="number" min="1" max="3650" class="g2-input g2-input--num" data-testid="v2-settings-job-retention" />
               </div>
             </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.chatRetention">Delete chats after (days)</span>
+                <small data-i18n="settings.chatRetentionHint">0 keeps chat sessions and their objects. Otherwise they are purged hourly.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.chat_retention_days" type="number" min="0" max="3650" class="g2-input g2-input--num" data-testid="v2-settings-chat-retention" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.usageRetention">Delete usage after (days)</span>
+                <small data-i18n="settings.usageRetentionHint">0 keeps the usage log. A positive value deletes older token rows.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.usage_retention_days" type="number" min="0" max="3650" class="g2-input g2-input--num" data-testid="v2-settings-usage-retention" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.auditRetention">Delete audit events after (days)</span>
+                <small data-i18n="settings.auditRetentionHint">0 keeps the audit trail. Confirm before shortening a window that is already in force.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.audit_retention_days" type="number" min="0" max="3650" class="g2-input g2-input--num" data-testid="v2-settings-audit-retention" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.exportRetention">Delete config exports after (days)</span>
+                <small data-i18n="settings.exportRetentionHint">0 keeps export bundles. A positive value also deletes the stored object.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.export_retention_days" type="number" min="0" max="3650" class="g2-input g2-input--num" data-testid="v2-settings-export-retention" />
+              </div>
+            </div>
           </div>
         </section>
 
@@ -577,6 +613,52 @@ export const prerender = true;
               </div>
               <div class="g2-row__control">
                 <input x-model.number="form.default_chunk_overlap" type="number" min="0" step="20" class="g2-input g2-input--num" data-testid="v2-settings-chunk-overlap" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.hnswM">HNSW m</span>
+                <small data-i18n="settings.hnswMHint">Graph degree used the next time the partial index is rebuilt (2–100).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.hnsw_m" type="number" min="2" max="100" class="g2-input g2-input--num" data-testid="v2-settings-hnsw-m" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.hnswEfConstruction">HNSW ef_construction</span>
+                <small data-i18n="settings.hnswEfConstructionHint">Build-time candidate list (4–400). Higher values cost more index time.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.hnsw_ef_construction" type="number" min="4" max="400" class="g2-input g2-input--num" data-testid="v2-settings-hnsw-ef-construction" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.hnswEfSearch">HNSW ef_search</span>
+                <small data-i18n="settings.hnswEfSearchHint">Search-time candidate list (1–1000). Queries raise it to at least twice k.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.hnsw_ef_search" type="number" min="1" max="1000" class="g2-input g2-input--num" data-testid="v2-settings-hnsw-ef-search" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.rebuildHnsw">Rebuild HNSW index</span>
+                <small data-i18n="settings.rebuildHnswHint">Enqueues a background job. Save the parameters first so the job reads them.</small>
+              </div>
+              <div class="g2-row__control">
+                <button type="button" class="g2-btn" @click="rebuildHnsw()" :disabled="hnswRebuilding" data-testid="v2-settings-hnsw-rebuild"
+                  x-text="hnswRebuilding ? '…' : t('settings.rebuildHnsw', 'Rebuild HNSW index')"></button>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.dataSeal">Secret seal</span>
+                <small data-i18n="settings.dataSealHint">How provider keys and connector secrets are sealed at rest.</small>
+              </div>
+              <div class="g2-row__control">
+                <span class="g2-badge" data-testid="v2-settings-data-seal" x-text="(form.data_seal_active ? 'active' : 'inactive') + ' · ' + (form.data_seal_mode || 'missing')"></span>
               </div>
             </div>
           </div>
