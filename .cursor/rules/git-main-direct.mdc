@@ -1,0 +1,16 @@
+---
+description: En este repo el agente commitea directo a main y no abre pull requests
+alwaysApply: true
+---
+
+# Git: commit directo a `main` (sin PRs)
+
+En **este repositorio** (`Guestbyte/gratiamesh`) el agente **no crea pull requests**.
+
+- El destino del trabajo es la rama **`main`**.
+- Haz `git commit` (Conventional Commits en inglés, `git commit -s`) y **`git push` a `origin/main`**.
+- No abras, actualices ni apiles PRs. No uses `ManagePullRequest` / `gh pr create` para entregar cambios.
+- No dejes el trabajo en una rama `cursor/…` como entrega. Si hace falta una rama local para resolver un merge, el resultado se publica en `main`.
+- Una PR solo si el usuario lo pide de forma explícita en ese mensaje.
+
+Sigue aplicando DCO (`Signed-off-by`) y mensajes de commit en inglés.
