@@ -174,6 +174,7 @@ done < <(jq -r '.llms[]?.provider' "$SEED_FILE" | sort -u)
 llm_created=0
 llm_skipped=0
 llm_failed=0
+llm_missing_credential=0
 
 existing_llms="$(curl "${CURL_OPTS[@]}" -f -b "$COOKIE_JAR" "${GRATIA_URL%/}/api/v1/llm" || die "failed to list LLMs")"
 
@@ -191,6 +192,7 @@ while IFS= read -r llm_row; do
   if [[ -z "$api_key" ]] && ! grep -qx "$provider_name" <<<"$providers_with_key"; then
     echo "  LLM skip: $name (no provider credential — set OPENROUTER_API_KEY in .env and re-run make seed)"
     llm_skipped=$((llm_skipped + 1))
+    llm_missing_credential=$((llm_missing_credential + 1))
     continue
   fi
 
@@ -721,6 +723,11 @@ echo "              tools: ${tool_created} created, ${tool_updated} updated, ${t
 echo "              datasources: ${datasource_created} created, ${datasource_skipped} skipped, ${datasource_failed} failed"
 
 if [[ "$provider_failed" -gt 0 || "$llm_failed" -gt 0 || "$agent_failed" -gt 0 || "$knowledge_failed" -gt 0 || "$mcp_failed" -gt 0 || "$sandbox_failed" -gt 0 || "$sandbox_publish_failed" -gt 0 || "$command_failed" -gt 0 || "$tool_failed" -gt 0 || "$binding_failed" -gt 0 || "$datasource_failed" -gt 0 ]]; then
+  exit 1
+fi
+
+if [[ "$llm_missing_credential" -gt 0 ]]; then
+  echo "seed-import: FAIL — ${llm_missing_credential} LLM(s) skipped because the provider has no API key. Set OPENROUTER_API_KEY and re-run." >&2
   exit 1
 fi
 

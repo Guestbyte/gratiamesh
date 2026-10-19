@@ -77,8 +77,10 @@ func (b *dayBudget) rollUTC() {
 	}
 }
 
-// TryConsumeOCRDayBudget reserves n images against the per-process daily cap.
-// max<=0 means unlimited. Returns false if the cap would be exceeded.
+// TryConsumeOCRDayBudget reserves n images against this process's daily cap.
+// Each worker process has its own counter, so N workers allow about N times
+// max_images_per_day. max<=0 means unlimited. Returns false when this
+// process would pass its cap.
 func TryConsumeOCRDayBudget(n, max int) bool {
 	if n <= 0 {
 		return true
