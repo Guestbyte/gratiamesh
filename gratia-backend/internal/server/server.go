@@ -238,6 +238,15 @@ func (s *Server) Run() {
 
 func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	queries := db.New(db.PoolHandle())
+	if auth.ProductionEnv() {
+		still, err := auth.DefaultAdminPasswordStillSet(ctx, queries)
+		if err != nil {
+			log.Fatalf("[boot] FATAL: cannot check default admin password: %v", err)
+		}
+		if still {
+			log.Fatalf("[boot] FATAL: APP_ENV=%s and user root still uses password \"root\". Change that password, then restart.", os.Getenv("APP_ENV"))
+		}
+	}
 	if err := auth.EnsureAllUsersHaveAPIKeys(ctx, queries); err != nil {
 		log.Printf("api keys backfill: %v", err)
 	}
