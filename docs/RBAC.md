@@ -23,6 +23,24 @@ Authz never trusts JWT `role` alone. `/auth/me` returns `permissions`, `roles` (
 
 Alternative without groups: **Users** → edit user → assign role `analyst`.
 
+## Eval operators vs FinOps / eval viewers
+
+Groups **do not** carry permission codes. They inherit **roles**. The admin path is: **RBAC → custom role (permission matrix) → Groups → attach that role → members**.
+
+| Team | Custom role (example name) | Permissions | What they see in `/v2` |
+|------|----------------------------|-------------|------------------------|
+| **A — Eval operators** | `eval-operators` | `ui.admin_access`, `eval.read`, `eval.manage` | Operate → Eval datasets / suites / runs. Create, import, run, schedule, cancel, prompt-improve. |
+| **B — Eval + FinOps viewers** | `eval-viewers` (or `finops`) | `ui.admin_access`, `eval.read`, `metrics.view` | Eval **results** (runs, PDF) + Operate → **Metrics**. No create/run/delete (those buttons hide without `eval.manage`). |
+
+Seed shortcuts (no custom role):
+
+- `developer` already includes `eval.read` + `eval.manage` **and** Build write — too wide for “only evals”.
+- `analyst` / `readonly` already include `eval.read` + `metrics.view` — close to team B, but they also get jobs/agents **read**. Use a custom role if you need a tighter FinOps-only surface.
+
+SSO: map the IdP group/app role → this **GM group** (`oidc_group_maps`, `map_kind=user_group`) or directly to the custom **role** (`map_kind=role`). See [`PLAN_OIDC_SSO.md`](PLAN_OIDC_SSO.md) §8 and §11.3.
+
+The Groups form shows **Effective permissions** (union of the checked roles) so you can confirm `eval.manage` vs `metrics.view` before saving.
+
 ## Who can edit what
 
 | Action | Permission |
