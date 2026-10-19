@@ -296,7 +296,10 @@ func (r *Runner) runJob(parentCtx context.Context, job db.GratiaBackgroundJob) {
 	hbWG.Add(1)
 	go func() {
 		defer hbWG.Done()
-		_ = r.Queries.TouchBackgroundJobHeartbeat(workCtx, job.ID)
+		if !r.ownHeartbeat(workCtx, job.ID) {
+			cancel()
+			return
+		}
 		ticker := time.NewTicker(jobHeartbeatInterval)
 		defer ticker.Stop()
 		for {
@@ -304,7 +307,10 @@ func (r *Runner) runJob(parentCtx context.Context, job db.GratiaBackgroundJob) {
 			case <-workCtx.Done():
 				return
 			case <-ticker.C:
-				_ = r.Queries.TouchBackgroundJobHeartbeat(workCtx, job.ID)
+				if !r.ownHeartbeat(workCtx, job.ID) {
+					cancel()
+					return
+				}
 			}
 		}
 	}()
@@ -332,6 +338,25 @@ func (r *Runner) runJob(parentCtx context.Context, job db.GratiaBackgroundJob) {
 	cancel()
 	hbWG.Wait()
 	r.finishJob(parentCtx, job.ID, workErr)
+}
+
+// ownHeartbeat reports whether this process still owns the running row.
+// A database error keeps ownership (the reaper handles a dead database).
+// Zero rows means the job was reclaimed; the caller must cancel the work.
+func (r *Runner) ownHeartbeat(ctx context.Context, jobID int64) bool {
+	n, err := r.Queries.TouchBackgroundJobHeartbeat(ctx, db.TouchBackgroundJobHeartbeatParams{
+		ID:       jobID,
+		WorkerID: pgtype.Text{String: r.workerID, Valid: r.workerID != ""},
+	})
+	if err != nil {
+		log.Printf("[Jobs] heartbeat job_id=%d worker=%s: %v", jobID, r.workerID, err)
+		return true
+	}
+	if n == 0 {
+		log.Printf("[Jobs] heartbeat job_id=%d worker=%s: lost ownership; cancelling", jobID, r.workerID)
+		return false
+	}
+	return true
 }
 
 func (r *Runner) finishJob(ctx context.Context, jobID int64, workErr error) {
