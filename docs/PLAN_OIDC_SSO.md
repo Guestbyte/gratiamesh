@@ -188,7 +188,7 @@ ALTER TABLE gratia.users
      • valida id_token (iss, aud, exp, nonce) con JWKS del discovery
      • extrae sub, email, name, groups
      • resolve/create user (§7)
-     • sync groups/roles si group_sync_mode ≠ off
+     • SyncFederatedGrants (§8) — claims IdP → roles/grupos GM
      • mint JWT GM (igual que LoginHandler) + SetAuthCookie Strict
      • borra state
      • 302 next (allowlist paths /v2 /app)
