@@ -88,11 +88,15 @@ func ResolveS3Connection(ctx context.Context, q *db.Queries, k db.GratiaKnowledg
 		}
 		return &S3Connection{Store: st, Bucket: bucket, Prefix: prefix}, nil
 	case "external_inline":
+		opened, err := openInline(k.S3InlineConfig, k.S3InlineSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("s3_inline_config: %w", err)
+		}
 		var cfg storage.InlineS3Config
-		if len(k.S3InlineConfig) == 0 {
+		if len(opened) == 0 {
 			return nil, fmt.Errorf("missing s3_inline_config")
 		}
-		if err := json.Unmarshal(k.S3InlineConfig, &cfg); err != nil {
+		if err := json.Unmarshal(opened, &cfg); err != nil {
 			return nil, fmt.Errorf("invalid s3_inline_config: %w", err)
 		}
 		if prefix == "" {
@@ -115,8 +119,12 @@ func ResolveS3Connection(ctx context.Context, q *db.Queries, k db.GratiaKnowledg
 		if kind != "s3" && kind != "minio" {
 			return nil, fmt.Errorf("datasource kind must be s3")
 		}
+		raw, err := openInline(ds.Config, ds.ConfigSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("datasource config: %w", err)
+		}
 		var cfg storage.InlineS3Config
-		if err := json.Unmarshal(ds.Config, &cfg); err != nil {
+		if err := json.Unmarshal(raw, &cfg); err != nil {
 			return nil, fmt.Errorf("invalid datasource config: %w", err)
 		}
 		if prefix == "" {
@@ -175,8 +183,12 @@ func ResolveS3ConnectionFromProbeInput(
 		if err != nil {
 			return nil, err
 		}
+		raw, err := openedDatasourceConfig(ds.Config, ds.ConfigSecretEnc)
+		if err != nil {
+			return nil, fmt.Errorf("datasource config: %w", err)
+		}
 		var cfg storage.InlineS3Config
-		if err := json.Unmarshal(ds.Config, &cfg); err != nil {
+		if err := json.Unmarshal(raw, &cfg); err != nil {
 			return nil, err
 		}
 		if prefix == "" {

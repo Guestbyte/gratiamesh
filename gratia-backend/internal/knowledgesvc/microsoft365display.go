@@ -2,6 +2,7 @@ package knowledgesvc
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 
 	"gratia/internal/db"
@@ -33,7 +34,8 @@ func Microsoft365DisplayLocationFor(ctx context.Context, q *db.Queries, k db.Gra
 		out.FilePattern = "*"
 	}
 	if len(k.Microsoft365InlineConfig) > 0 {
-		if cfg, err := ParseMicrosoft365InlineConfig(k.Microsoft365InlineConfig); err == nil {
+		var cfg Microsoft365InlineConfig
+		if err := json.Unmarshal(k.Microsoft365InlineConfig, &cfg); err == nil {
 			out.SiteHostname = cfg.SiteHostname
 			out.SitePath = cfg.SitePath
 		}
