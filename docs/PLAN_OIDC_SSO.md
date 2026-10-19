@@ -1,6 +1,6 @@
 # Plan: Login federado (OIDC) — Keycloak / Entra ID / IdP genérico
 
-> **Estado:** propuesta P3 (no implementado) · **Fecha:** 2026-10-19 · **Grill:** alta de usuarios = **B JIT + dominio** (cerrado)  
+> **Estado:** propuesta P3 (no implementado) · **Fecha:** 2026-10-19 · **Grill:** JIT+dominio · login **híbrido** · **sync grupos/roles IdP → RBAC GM**  
 > **Encaje:** amplía [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §10. RBAC local **ya es** el motor de autorización; este plan **no** lo sustituye.  
 > **No es** [`FEDERATION_PLAN.md`](FEDERATION_PLAN.md) (federación **entre instancias** GratiaMesh). Aquí *federar* = **identidad humana** vía IdP externo.
 
@@ -76,7 +76,7 @@ OBJETIVO
 1. **OIDC Authorization Code + PKCE** (público o confidencial). Sin implicit, sin ROPC (Resource Owner Password) para humanos.  
 2. **IdP autentica; GM autoriza.** Claims de grupos **sincronizan** membership; no saltan `RequirePerm`.  
 3. **Identidad estable = `(issuer, sub)`**, no el email. El email puede cambiar; el `sub` no.  
-4. **Login local no se apaga por defecto.** Seed `root` + `GRATIA_EMERGENCY_LOCAL_LOGIN=1` (o equivalente) si el IdP cae.  
+4. **Login híbrido (grill 2026-10-19):** SSO y contraseña local **coexisten siempre**. No hay `sso_only` en el MVP. Seed `root` sigue entrando con password si el IdP cae.  
 5. **Un protocolo, N proveedores.** Adaptadores de *claim mapping* (Keycloak `groups`, Entra `groups` UUIDs / `roles`).  
 6. **Secretos cifrados** en PG (`client_secret_enc`); nunca en `app_settings` JSON plano.  
 7. **Un IdP habilitado para humanos en MVP**; schema listo para varios (`oidc_providers`).  
@@ -287,7 +287,7 @@ BEGIN
       user = GetUser(link.user_id)
       if !user.enabled: fail user_disabled
       UPDATE link.last_login_at
-      -- opcional P3.1: si email cambió y DomainAllowed, UPDATE users.email
+      SyncFederatedGrants(user, P, claims)  -- §8 cada login (altas y repetidos)
       COMMIT; return user
 
   existing = GetUserByEmail(email)   -- UNIQUE
@@ -306,8 +306,9 @@ BEGIN
       enabled = true
   )
   INSERT oidc_user_links (user_id, provider_id, issuer, subject, email_at_link)
-  INSERT user_roles (user_id, role_id=P.default_role, source='oidc')
+  INSERT user_roles (user_id, role_id=P.default_role, source='oidc')  -- floor; §8 puede añadir más
   audit oidc_provision
+  SyncFederatedGrants(user, P, claims)   -- §8, cada login
 COMMIT
 return user
 ```
@@ -318,22 +319,21 @@ return user
 
 | `existing.auth_method` | Acción |
 |------------------------|--------|
-| `local` / `local_and_oidc` | Si dominio allowlist **y** `email_verified`: INSERT link, set `auth_method='local_and_oidc'`. No tocar `password_hash`. |
+| `local` / `local_and_oidc` | Si dominio allowlist **y** `email_verified`: INSERT link, set `auth_method='local_and_oidc'`. No tocar `password_hash`. Luego `SyncFederatedGrants`. |
 | `oidc` sin link de **este** issuer | INSERT segundo link (otro IdP) si UNIQUE (user, provider) libre; si otro `sub` mismo issuer → fail `sub_conflict`. |
 | disabled | `user_disabled` (admin GM manda, no el IdP) |
 
 **No** auto-link si el email existente está **fuera** del allowlist (cuenta seed `root@…` o partner). `root` local no se fusiona por accidente.
 
-Columna `user_roles.source`: el rol JIT nace `oidc`; grants posteriores del admin quedan `local` y **no** los pisa el sync de grupos (P3.1).
+Columna `user_roles.source`: el floor JIT y los roles mapeados del IdP nacen `oidc`; grants del admin en Manage quedan `local` y **no** los borra el sync (§8.4).
 
 ### 7.5 Qué **no** hace el JIT
 
-- No asigna `ui.admin_access` ni roles de consola.  
-- No crea `user_groups` a partir de claims (eso es P3.1, `group_sync_mode`).  
+- No asigna permisos atómicos (`agents.create`) desde un claim Entra: solo **roles** / **user_groups** GM (§8).  
 - No emite `sl_*`.  
-- No envía email de bienvenida (no hay canal obligatorio).  
-- No desactiva al user si desaparece del IdP (sin SCIM). Un admin pone `enabled=false`.  
-- No actualiza el nombre en cada login en MVP (evita ruido); P3.1 opt-in `sync_profile=true`.
+- No envía email de bienvenida.  
+- No desactiva al user si desaparece del IdP (sin SCIM). Un admin pone `enabled=false`. El sync **sí** quita roles `source=oidc` si el grupo IdP ya no viene en el token.  
+- No actualiza el nombre en cada login en MVP.
 
 ### 7.6 Login local vs JIT
 
@@ -341,7 +341,7 @@ Columna `user_roles.source`: el rol JIT nace `oidc`; grants posteriores del admi
 |------|----------------|-----|
 | JIT `auth_method=oidc`, hash NULL | 401 igual que credenciales inválidas (no leak) | sí |
 | Local preexistente, luego linked | sí | sí |
-| `sso_only` (grill #2, abierto) | 403 salvo emergency | sí |
+| Híbrido (cerrado) | sí (si hay hash) | sí |
 
 `POST /auth/login` si `password_hash IS NULL`: mismo 401 `Invalid credentials` que user not found (timing aproximado: hash dummy opcional).
 
@@ -362,8 +362,9 @@ gratia-backend/internal/oidc/
   pkce.go
   start.go         // BuildAuthURL
   callback.go      // Exchange + VerifyIDToken
-  claims.go        // email, verified, groups; Entra vs Keycloak
-  provision.go     // ResolveOrProvision (este §)
+  claims.go        // email, verified, groups, roles; Entra vs Keycloak
+  provision.go     // ResolveOrProvision (§7)
+  sync.go          // SyncFederatedGrants (§8)
   domain.go        // NormalizeEmail, DomainAllowed
   errors.go        // typed: ErrDomainBlocked, ErrEmailUnverified, …
 handlers/oidc_login.go
@@ -426,31 +427,163 @@ ALTER TABLE gratia.oidc_providers
   ADD COLUMN IF NOT EXISTS require_email_verified BOOLEAN NOT NULL DEFAULT true;
 ```
 
-Default de producto al crear provider en UI: `jit_enabled=true`, `default_role=operator`, `require_email_verified=true`, `group_sync_mode=off`, `allowed_email_domains` obligatorio antes de Enable.
+Default de producto al crear provider en UI: `jit_enabled=true`, `default_role=operator`, `require_email_verified=true`, `group_sync_mode=groups_and_roles`, `allowed_email_domains` obligatorio antes de Enable.
 
 ---
 
-## 8. Mapeo de grupos y roles
+## 8. Mapeo IdP → RBAC Gratia (grill 2026-10-19: sí)
+
+**Sí: el SSO tiene en cuenta grupos/roles del IdP.** No se copian permisos sueltos (`agents.create`) desde Entra. Se mapean **claims del token** a **roles GM** (y opcionalmente `user_groups`). El permiso efectivo sigue siendo la **unión** `HasPermission` de siempre.
 
 ```text
-IdP token/userinfo  groups_claim
-        │
-        ▼
-  filtrar group_prefix
-        │
-        ▼
-  oidc_group_maps (idp_value → user_group | role)
-        │
-        ├─ map_kind=user_group → REPLACE membership de grupos *gestionados por este provider*
-        └─ map_kind=role       → REPLACE user_roles *marcados federated* (no tocar roles assigned-in-GM)
+  Entra / Keycloak                         GratiaMesh
+  ────────────────                         ──────────
+  App role / grupo / realm role            role (admin, developer, …)
+        │                                        │
+        │  oidc_group_maps                         ├── role_permissions
+        └──────────────────────────────────────────┤
+                                                   └── HasPermission (sin cambios)
+
+  Grupo Entra (object id)  ──map──►  user_group (auditors, aula-3b)
+                                         └── user_group_roles → más permisos
 ```
 
-**Regla crítica:** no borrar roles asignados a mano en Manage → Users salvo flag `oidc_managed` en `user_roles` (columna nueva `source TEXT DEFAULT 'local'` CHECK `local|oidc`).
+Glosario (no mezclar):
 
-**Keycloak:** claim `groups` o `realm_access.roles`.  
-**Entra:** por defecto **object IDs** de grupos; o **App roles** (`roles` en el access token) más estables para mapear a roles GM (`developer`, `analyst`). Recomendación Entra: **App roles** → `roles` GM; grupos Entra → `user_groups` GM si el cliente insiste.
+| En el IdP | En Gratia | Qué implica |
+|-----------|-----------|-------------|
+| Entra **App role** (`roles` en el token) | `gratia.roles` | Capa preferida: estable, cabe en el token, sin Graph |
+| Entra **grupo de seguridad** (claim `groups` = GUIDs) | `user_groups` y/o `roles` vía tabla de mapas | Útil para “departamento”; hay que pegar el Object ID en el mapa |
+| Keycloak **realm/client role** o **group path** | igual | Mapper “Group Membership” / “realm roles” |
+| Permiso GM (`metrics.view`) | **nunca** un claim IdP | Se hereda del *rol* GM al que mapeaste |
 
-`group_sync_mode=off` (default): el admin asigna RBAC solo en GM (más simple, piloto más seguro).
+Ejemplo Entra:
+
+| Usuario en Entra | Mapa en GM | Efecto en Gratia |
+|------------------|------------|------------------|
+| App role `Gratia.Developer` | `map_kind=role` → `developer` | Build agents/knowledge; `/v2` |
+| App role `Gratia.Analyst` | → `analyst` | Metrics/jobs read |
+| Grupo `sg-gratia-auditors` (GUID `aaaaaaaa-…`) | → user_group `auditors` (rol `analyst`) | Igual vía grupo |
+| Ningún mapa | solo `default_role=operator` | Solo `/app` |
+
+Un usuario puede llevar **varios** app roles; la unión de permisos es la misma que multi-rol local.
+
+### 8.1 Cuándo corre el sync
+
+**En cada callback SSO exitoso** (alta JIT y logins siguientes), dentro de la misma transacción que el user:
+
+```text
+SyncFederatedGrants(user, provider, claims):
+  tokens = ExtractClaimValues(claims, provider.groups_claim)
+           ∪ ExtractClaimValues(claims, extra.roles_claim)  # Entra: "roles"
+  if provider.group_prefix != "":
+      tokens = filter hasPrefix
+  desired_roles, desired_groups = LookupMaps(provider.id, tokens)
+
+  -- floor JIT
+  desired_roles += { provider.default_role }
+
+  -- ROLES source=oidc
+  current = user_roles WHERE user_id AND source='oidc'
+  DELETE those not in desired_roles
+  INSERT missing desired_roles with source='oidc'
+
+  -- GROUPS source=oidc (si map_kind=user_group)
+  current_g = user_group_members WHERE user_id AND source='oidc'
+  DELETE memberships oidc not in desired_groups
+  INSERT missing with source='oidc'
+
+  NEVER delete user_roles/members where source='local'
+```
+
+Si el usuario **pierde** el app role en Entra, el siguiente SSO le quita `developer` federado. Si un admin le había puesto `developer` a mano (`source=local`), **se queda**.
+
+Login **solo password** (híbrido) **no** re-sincroniza grupos IdP (no hay token). El grant federado queda como en el último SSO hasta el próximo.
+
+### 8.2 Extraer claims (Keycloak vs Entra)
+
+```text
+ExtractClaimValues(token, path):
+  # path "groups" | "roles" | "realm_access.roles"
+  value = nested JSON
+  if string: [value]
+  if []string: value
+  if []any: stringify
+  else: []
+```
+
+| IdP | Dónde mirar | Valor que va a `oidc_group_maps.idp_value` |
+|-----|-------------|--------------------------------------------|
+| **Entra App roles** | access token o id_token `roles` | valor del app role (`Gratia.Developer`) **recomendado** |
+| **Entra groups** | id_token `groups` (Token configuration → Group claims) | **Object ID** del grupo (`xxxxxxxx-xxxx-…`). Nombres display no son estables |
+| **Keycloak groups** | `groups` (path `/plataforma/builders`) | string tal cual el mapper; conviene paths cortos |
+| **Keycloak realm roles** | `realm_access.roles` | `offline_access` se ignora; mapear solo roles de negocio |
+
+**Entra — no usar Microsoft Graph en MVP.** Configurar *Group membership claims* (Security groups) o, mejor, **App roles** asignados a grupos Entra (el grupo da el app role; el token lleva `roles`, no 200 GUIDs).
+
+Límite Entra: si hay demasiados grupos, el token trae `_claim_names` + overage. Sin Graph, **fail-open al floor operator** + log `groups_overage` (no adivinar). Mitigación: App roles.
+
+### 8.3 Tabla de mapas (UI Manage → OIDC → Mappings)
+
+`PUT /api/v1/admin/oidc/providers/{id}/maps` (`rbac.manage`):
+
+```json
+{
+  "maps": [
+    { "idp_value": "Gratia.Developer", "map_kind": "role", "target": "developer" },
+    { "idp_value": "Gratia.Admin", "map_kind": "role", "target": "admin" },
+    { "idp_value": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "map_kind": "user_group", "target": "auditors" }
+  ]
+}
+```
+
+`target` se resuelve por **nombre** de rol/grupo GM. Prohibido mapear a `superadmin` (denylist: solo asignación local). `admin` sí se puede mapear si el cliente lo pide (documentar riesgo).
+
+`group_sync_mode`:
+
+| Valor | Efecto |
+|-------|--------|
+| `off` | Solo floor `default_role` (lab) |
+| `roles` | Solo `map_kind=role` (Entra app roles — **default recomendado Entra**) |
+| `groups` | Solo `user_group` |
+| `groups_and_roles` | ambos — **default de producto** |
+
+### 8.4 Qué no se pisa
+
+| Grant | `source` | ¿El SSO lo borra? |
+|-------|----------|-------------------|
+| Floor JIT `operator` | `oidc` | No, mientras el provider tenga ese default |
+| Rol mapeado desde IdP | `oidc` | Sí, si el claim ya no viene |
+| Rol puesto en Users UI | `local` | **Nunca** |
+| Membership grupo UI | `local` | **Nunca** |
+| Membership grupo mapeado | `oidc` | Sí, si el grupo IdP desaparece |
+
+Hace falta `user_group_members.source` (`local`\|`oidc`), análogo a `user_roles.source`.
+
+### 8.5 Permisos resultantes
+
+No hay tabla “Entra group → permission code”. Cadena:
+
+```text
+App role Gratia.Analyst
+  → role GM analyst
+    → permissions seed (ui.admin_access, metrics.view, jobs.read, …)
+      → nav /v2 Operate Metrics
+```
+
+Un custom role GM (`finops`) también es `target` válido: se crea en Manage → RBAC y se pega el `idp_value` Entra.
+
+### 8.6 Tests de sync
+
+| Caso | Esperado |
+|------|----------|
+| JIT sin mapas | solo `operator` oidc |
+| Token con `Gratia.Developer` mapeado | `operator` ∪ `developer`; entra `/v2` |
+| Segundo login sin ese app role | se quita `developer` oidc; `operator` queda |
+| Admin local había dado `developer` | no se quita al perder el app role |
+| Mapa a `superadmin` | PUT maps 422 |
+| Entra overage `_claim_names` | log + no añadir roles de grupos; floor intacto |
+| Login password (híbrido) | no cambia grants oidc |
 
 ---
 
@@ -471,7 +604,7 @@ Campos del formulario (espejo de `oidc_providers`):
 | Email / name / groups claims | `email`, `name`, `groups` | `email`/`preferred_username`, `name`, `roles` |
 | JIT | **on** + domains obligatorios | igual (decisión B) |
 | Default role | `operator` (denylist admin/superadmin) | igual |
-| Group sync | off | `roles` (app roles) |
+| Group sync | `groups_and_roles` + tabla mapas | Entra: preferir App roles → `roles` |
 | Enabled | toggle | toggle |
 
 Test button: `GET` discovery + JWKS (no login).
@@ -482,8 +615,7 @@ No duplicar toda la config en env. Solo:
 
 | Variable | Uso |
 |----------|-----|
-| `GRATIA_OIDC_ENABLED` | Force-disable (incidente) |
-| `GRATIA_EMERGENCY_LOCAL_LOGIN` | Fuerza mostrar + aceptar password aunque `sso_only` |
+| `GRATIA_OIDC_ENABLED` | Force-disable SSO (incidente); el login local híbrido sigue |
 | Redirect público | derivado de public URL de instancia (Caddy / `GRATIA_PUBLIC_URL`) |
 
 Helm values `oidc:` para k3s-dev (IdP de lab).
@@ -497,13 +629,14 @@ Helm values `oidc:` para k3s-dev (IdP de lab).
 3. Mapper Group Membership → claim `groups`.  
 4. Email as username o claim `email` verificado.
 
-**Entra ID**
+**Entra ID (mapeo recomendado)**
 
-1. App registration (Web) + secret.  
-2. Redirect URI.  
-3. Token configuration: optional claim `email`; **App roles** en App manifest.  
-4. Enterprise app: assign users/groups to app roles.  
-5. *No* pedir `GroupMember.Read.All` en MVP (consent admin + tokens enormes).
+1. App registration (Web) + secret + redirect URI.  
+2. Token: claim `email` + **App roles** en el manifiesto (`Gratia.Developer`, `Gratia.Analyst`, `Gratia.Admin`, …).  
+3. Enterprise application: asignar **grupos Entra a app roles** (el usuario hereda el role en el token `roles`).  
+4. En GM: mapas `Gratia.Developer` → rol `developer`, etc.  
+5. Groups claim (GUIDs) solo si hace falta `user_groups`; *no* `GroupMember.Read.All` / Graph.  
+6. Si el token trae overage de grupos, usar solo App roles.
 
 ---
 
@@ -539,12 +672,12 @@ E2E: mock OIDC (Dex/Keycloak testcontainers **o** httptest discovery) — no dep
 
 | # | Pregunta | Estado | Resolución |
 |---|----------|--------|------------|
-| **1** | ¿Alta de usuarios SSO? | **Cerrado 2026-10-19** | **B — JIT + dominio.** Sin dominio no se habilita el provider. JIT abierto prohibido. Invite-only solo lab (`jit_enabled=false`). Detalle §7. |
-| **6** | ¿Link email existente? | **Cerrado (implicado por B)** | Auto-link si `email_verified` **y** dominio allowlist; si no, no fusionar. §7.4 |
-| **2** | ¿Apagar login password? | Abierto | Rec: híbrido default + `sso_only` opt-in + emergency env |
+| **1** | ¿Alta de usuarios SSO? | **Cerrado** | **B — JIT + dominio.** §7 |
+| **2** | ¿Apagar login password? | **Cerrado 2026-10-19** | **Híbrido siempre.** SSO + password local. Sin `sso_only` en MVP. |
+| **5** | ¿Sync grupos/roles IdP? | **Cerrado 2026-10-19** | **Sí.** Claims → roles GM y/o `user_groups` cada SSO. No mapear permisos atómicos. Entra: App roles. §8 |
+| **6** | ¿Link email existente? | **Cerrado** | Auto-link si verified + dominio allowlist. §7.4 |
 | **3** | ¿Protocolo? | Abierto | Rec: solo OIDC; SAML vía Keycloak |
 | **4** | ¿N IdPs? | Abierto | Rec: schema N; UI 1 enabled en MVP |
-| **5** | ¿Sync grupos? | Abierto | Rec: off en MVP (JIT nace como `operator`) |
 | **7** | ¿CLI? | Abierto | Rec: password ahora; `--oidc` después |
 | **8** | ¿IdP de referencia lab? | Abierto | Rec: Keycloak en k3s-dev/bare; guía Entra en el mismo doc |
 
@@ -558,10 +691,10 @@ E2E: mock OIDC (Dex/Keycloak testcontainers **o** httptest discovery) — no dep
 | **P3b** | `internal/oidc` discovery, PKCE, callback, mint JWT, audit outcomes | `L` / ~700 Go / alto / unit mock OIDC |
 | **P3c** | Login UI botones + errors; settings CRUD provider | `M` / ~400 FE / medio / E2E Dex/Keycloak |
 | **P3d** | JIT+domains + link email_verified (**MVP, no diferible**) | `M` / ~250 / alto / tests §7.10 |
-| **P3e** | `oidc_group_maps` + `user_roles.source` | `L` / ~400 / alto / tests replace vs local grants |
-| **P3f** | CLI `--oidc`, RP logout, emergency `sso_only` | `M` / ~250 / medio / CLI smoke |
+| **P3e** | `SyncFederatedGrants` + mapas UI + `user_roles.source` / `user_group_members.source` | `L` / ~450 / alto / tests §8.6 |
+| **P3f** | CLI `--oidc`, RP logout opcional | `M` / ~250 / medio / CLI smoke |
 
-**Primera entrega útil:** P3a+P3b+P3c+**P3d** (OIDC + **JIT por dominio** + 1 provider + sync grupos **off**). Sin P3d el login SSO no cumple la decisión B.
+**Primera entrega útil:** P3a–**P3e** (OIDC + JIT dominio + **híbrido** + **mapas grupo/rol IdP**). P3e no se difiere: sin sync, Entra no gobierna permisos GM.
 
 ---
 
