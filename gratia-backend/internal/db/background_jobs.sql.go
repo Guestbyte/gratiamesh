@@ -1093,13 +1093,22 @@ func (q *Queries) RequeueBackgroundJob(ctx context.Context, id int64) (int64, er
 	return result.RowsAffected(), nil
 }
 
-const touchBackgroundJobHeartbeat = `-- name: TouchBackgroundJobHeartbeat :exec
+const touchBackgroundJobHeartbeat = `-- name: TouchBackgroundJobHeartbeat :execrows
 UPDATE gratia.background_jobs
 SET heartbeat_at = now()
-WHERE id = $1 AND status = 'running'
+WHERE id = $1 AND status = 'running' AND worker_id = $2
 `
 
-func (q *Queries) TouchBackgroundJobHeartbeat(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, touchBackgroundJobHeartbeat, id)
-	return err
+type TouchBackgroundJobHeartbeatParams struct {
+	ID       int64       `db:"id" json:"id"`
+	WorkerID pgtype.Text `db:"worker_id" json:"workerId"`
+}
+
+// Zero rows means this worker no longer owns the job (reclaimed or finished).
+func (q *Queries) TouchBackgroundJobHeartbeat(ctx context.Context, arg TouchBackgroundJobHeartbeatParams) (int64, error) {
+	result, err := q.db.Exec(ctx, touchBackgroundJobHeartbeat, arg.ID, arg.WorkerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
