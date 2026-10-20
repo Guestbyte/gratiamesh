@@ -85,6 +85,13 @@ func FriendlyProbeError(err error, embedding bool) string {
 		return raw
 	case strings.Contains(s, "api key"), strings.Contains(s, "authentication"), strings.Contains(s, "unauthorized"), strings.Contains(s, "401"):
 		return "API key rejected by the provider. Check the key and provider."
+	case strings.Contains(s, "not a valid model"), strings.Contains(s, "invalid model"):
+		return "Model ID not accepted by the provider. Use a catalogue model name (e.g. deepseek/deepseek-v4-flash on OpenRouter)."
+	case strings.Contains(s, "status 400"), strings.Contains(s, "status_code\":400"):
+		if strings.Contains(s, "model") {
+			return "Provider rejected the probe model (400). Check the model name or test from a registered model row."
+		}
+		return "Provider rejected the request (400). Check the model name and API key."
 	case strings.Contains(s, "not found"), strings.Contains(s, "404"):
 		if embedding {
 			return "Embedding model not found (404). Verify provider and model name match the provider catalogue."

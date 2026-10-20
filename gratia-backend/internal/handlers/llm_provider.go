@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 
 	"gratia/internal/audit"
@@ -361,36 +362,96 @@ func TestLLMProviderConnection(w http.ResponseWriter, r *http.Request) {
 	var req LLMTestConnectionRequest
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	req.Provider = provider.Name
-	if req.LLMID == nil {
-		if llms, lerr := queries.ListLLMs(ctx); lerr == nil {
-			for _, l := range llms {
-				if l.Provider == provider.Name {
-					probeID := l.ID
-					req.LLMID = &probeID
-					break
-				}
-			}
-		}
-	}
-	if req.LLMID == nil && strings.TrimSpace(req.ModelName) == "" {
-		httpxWriteLLMTestConnection(w, http.StatusOK, false, "no registered LLM for this provider; pass model_name to probe")
-		return
-	}
 
-	llm, err := mergeLLMForProbe(ctx, queries, req)
-	if err != nil {
-		httpxWriteLLMTestConnection(w, http.StatusOK, false, err.Error())
-		return
-	}
 	client, ok := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()).(*llmgateway.BifrostClient)
 	if !ok || client == nil {
 		httpxWriteLLMTestConnection(w, http.StatusOK, false, "bifrost client not available")
 		return
 	}
-	embedding := llmutil.IsEmbedding(llm.Extra)
-	if err := client.ProbeLLM(ctx, queries, llm, embedding); err != nil {
-		httpxWriteLLMTestConnection(w, http.StatusOK, false, llmgateway.FriendlyProbeError(err, embedding))
+
+	// Explicit llm_id / model_name: single probe. Otherwise try enabled chat models
+	// for this provider (newest-first ListLLMs would pick E2E junk like gpt-4o-test).
+	if req.LLMID != nil || strings.TrimSpace(req.ModelName) != "" {
+		llm, err := mergeLLMForProbe(ctx, queries, req)
+		if err != nil {
+			httpxWriteLLMTestConnection(w, http.StatusOK, false, err.Error())
+			return
+		}
+		embedding := llmutil.IsEmbedding(llm.Extra)
+		if err := client.ProbeLLM(ctx, queries, llm, embedding); err != nil {
+			httpxWriteLLMTestConnection(w, http.StatusOK, false, llmgateway.FriendlyProbeError(err, embedding))
+			return
+		}
+		httpxWriteLLMTestConnection(w, http.StatusOK, true, "")
 		return
 	}
-	httpxWriteLLMTestConnection(w, http.StatusOK, true, "")
+
+	llms, lerr := queries.ListLLMs(ctx)
+	if lerr != nil {
+		httpxWriteLLMTestConnection(w, http.StatusOK, false, "failed to list LLMs")
+		return
+	}
+	candidates := pickLLMsForProviderProbe(llms, provider.Name)
+	if len(candidates) == 0 {
+		httpxWriteLLMTestConnection(w, http.StatusOK, false, "no registered chat model for this provider; create a model or pass model_name to probe")
+		return
+	}
+
+	var lastErr error
+	for _, cand := range candidates {
+		probeID := cand.ID
+		probeReq := req
+		probeReq.LLMID = &probeID
+		llm, err := mergeLLMForProbe(ctx, queries, probeReq)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		embedding := llmutil.IsEmbedding(llm.Extra)
+		if err := client.ProbeLLM(ctx, queries, llm, embedding); err != nil {
+			lastErr = err
+			continue
+		}
+		httpxWriteLLMTestConnection(w, http.StatusOK, true, "")
+		return
+	}
+	httpxWriteLLMTestConnection(w, http.StatusOK, false, llmgateway.FriendlyProbeError(lastErr, false))
+}
+
+// pickLLMsForProviderProbe returns enabled non-embedding LLMs for a provider,
+// best probe candidates first (catalog-style model ids, not E2E placeholders).
+func pickLLMsForProviderProbe(llms []db.GratiaLLM, providerName string) []db.GratiaLLM {
+	var out []db.GratiaLLM
+	for _, l := range llms {
+		if l.Provider != providerName || !l.Enabled || llmutil.IsEmbedding(l.Extra) {
+			continue
+		}
+		out = append(out, l)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		ri, rj := providerProbeLLMRank(out[i]), providerProbeLLMRank(out[j])
+		if ri != rj {
+			return ri > rj
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
+func providerProbeLLMRank(l db.GratiaLLM) int {
+	mn := strings.TrimSpace(l.ModelName)
+	if mn == "" {
+		return -20
+	}
+	low := strings.ToLower(mn)
+	if low == "gpt-4o-test" || (strings.HasSuffix(low, "-test") && !strings.Contains(mn, "/")) {
+		return -10
+	}
+	if strings.HasPrefix(l.Name, "v2-model-") {
+		return 0
+	}
+	if strings.Contains(mn, "/") {
+		return 10
+	}
+	return 5
 }
