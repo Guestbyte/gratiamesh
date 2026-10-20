@@ -85,6 +85,78 @@ test.describe('End-user chat (/app)', () => {
     expect(text.toLowerCase()).toContain('pong');
   });
 
+  test('renders markdown tables in an assistant turn', async ({ page }) => {
+    await page.goto('/app/');
+    await page.getByTestId('app-input').waitFor();
+    await page.evaluate(() => {
+      const root = document.getElementById('app-wrap');
+      const data = (window as unknown as { Alpine: { $data: (el: Element) => { sessionId: string; messages: unknown[] } } }).Alpine.$data(root!);
+      data.sessionId = 'e2e-md';
+      data.messages = [{
+        id: 'm1',
+        role: 'assistant',
+        content: 'Esto es lo que **tenemos**:\n\n| Colección | Docs |\n|---|---|\n| **seed** | 1 |\n\n---\n\nNota.',
+      }];
+    });
+    const table = page.locator('.app-msg__markdown table');
+    await expect(table).toBeVisible();
+    await expect(table.locator('th').first()).toHaveText('Colección');
+    await expect(table.locator('strong')).toHaveText('seed');
+    await expect(page.locator('.app-msg__markdown hr')).toBeVisible();
+    await expect(page.locator('.app-msg__markdown')).not.toContainText('|---|');
+    const border = await table.locator('td').first().evaluate((el) => getComputedStyle(el).borderTopWidth);
+    expect(border).toBe('1px');
+  });
+
+  test('keeps the user turn on screen while the agent run is in flight', async ({ page }) => {
+    await page.goto('/app/');
+    await page.getByTestId('app-input').waitFor();
+    const ready = await page.evaluate(() => {
+      const root = document.getElementById('app-wrap');
+      const data = (window as unknown as { Alpine: { $data: (el: Element) => { agents: unknown[]; agentsLoaded: boolean } } }).Alpine.$data(root!);
+      return data.agentsLoaded && data.agents.length > 0;
+    });
+    test.skip(!ready, 'no chat agent seeded');
+
+    const text = `e2e-visible-${Date.now()}`;
+    const table = '| A | B |\n|---|---|\n| **x** | 1 |';
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/agents/*/run**', async (route) => {
+      await gate;
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        body: `data: ${JSON.stringify(table)}\n\ndata: [DONE]\n\n`,
+      });
+    });
+    await page.route('**/api/v1/chat/sessions/*/messages', async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          messages: [
+            { id: 'u1', role: 'user', content: text },
+            { id: 'a1', role: 'assistant', content: table },
+          ],
+        }),
+      });
+    });
+
+    await page.getByTestId('app-input').fill(text);
+    await page.getByTestId('app-send').click();
+    await expect(page.locator('.app-msg__text').filter({ hasText: text })).toBeVisible();
+    release();
+    await expect(page.locator('.app-msg__markdown table')).toBeVisible();
+    await expect(page.locator('.app-msg__text').filter({ hasText: text })).toBeVisible();
+  });
+
   test('sidebar exposes Mis Documentos (upload + list + actions)', async ({ page }) => {
     await page.goto('/app/');
 
