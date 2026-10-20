@@ -8,6 +8,10 @@ test.describe('v2 operate autoscaling', () => {
     await expect(page.getByTestId('v2-autoscaling-summary')).toBeVisible();
     await expect(page.getByTestId('v2-autoscaling-refresh')).toBeVisible();
     // Table or empty state after load
-    await expect(page.getByTestId('v2-autoscaling-table').or(page.locator('.g2-page > .g2-empty')).first()).toBeVisible();
+    await expect.poll(async () => {
+      const table = await page.getByTestId('v2-autoscaling-table').isVisible();
+      const empty = await page.locator('.g2-table-wrap p.g2-empty').isVisible();
+      return table || empty;
+    }).toBe(true);
   });
 });
