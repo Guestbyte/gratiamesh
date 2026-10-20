@@ -44,7 +44,7 @@ test.describe('v2 build models', () => {
     const createReq = page.waitForRequest(
       (r) => r.url().includes('/api/v1/llm') && r.method() === 'POST',
     );
-    await page.getByTestId('v2-models-form-provider').selectOption({ label: 'openrouter' });
+    await page.getByTestId('v2-models-form-provider').selectOption({ value: 'openrouter' });
     await page.getByTestId('v2-models-save').click();
     const req = await createReq;
     expect(req).toBeTruthy();
@@ -79,6 +79,86 @@ test.describe('v2 build models', () => {
       .toBeGreaterThan(0);
     await page.getByTestId('v2-models-tab-models').click();
     await expect(page.getByTestId('v2-models-table')).toBeVisible();
+  });
+
+  test('help button opens the models help dialog', async ({ page }) => {
+    await page.getByTestId('v2-models-help').click();
+    await expect(page.getByTestId('v2-models-help-modal')).toBeVisible();
+    await expect(page.locator('#models-help-title')).not.toHaveText('');
+    await page.getByTestId('v2-models-help-close').click();
+    await expect(page.getByTestId('v2-models-help-modal')).toBeHidden();
+  });
+
+  test('test connection shows a loading label until the probe returns', async ({ page }) => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/llm/test-connection', async (route) => {
+      await gate;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true }),
+      });
+    });
+    await page.getByTestId('v2-models-new').click();
+    await page.getByTestId('v2-models-form-provider').selectOption({ index: 1 });
+    await page.getByTestId('v2-models-form-model-name').fill('gpt-4o-test');
+    await page.getByTestId('v2-models-test-connection').click();
+    await expect(page.getByTestId('v2-models-test-connection')).toHaveText('Testing…');
+    release();
+    await expect(page.locator('.g2-test-result')).toContainText('Connection OK');
+    await expect(page.getByTestId('v2-models-test-connection')).toHaveText('Test connection');
+  });
+
+  test('provider display name is what the model form shows, and the id stays', async ({ page, request }) => {
+    const list = await request.get('/api/v1/llm/providers');
+    expect(list.ok()).toBeTruthy();
+    const providers = (await list.json()) as Array<{
+      id: string;
+      name: string;
+      display_name?: string;
+      kind?: string;
+      enabled?: boolean;
+    }>;
+    const provider = providers.find((p) => p.id && p.name);
+    test.skip(!provider, 'no shared provider credential');
+    const original = provider!.display_name || '';
+    const marker = `E2E Name ${Date.now()}`;
+    const restore = () =>
+      request.put(`/api/v1/llm/providers/${provider!.id}`, {
+        data: {
+          name: provider!.name,
+          display_name: original,
+          kind: provider!.kind || '',
+          enabled: provider!.enabled !== false,
+        },
+      });
+    try {
+      await page.getByTestId('v2-models-tab-providers').click();
+      const row = page.getByTestId('v2-providers-row').filter({ hasText: original || provider!.name }).first();
+      await row.getByTestId('v2-providers-edit').click();
+      const nameInput = page.getByTestId('v2-providers-form-display-name');
+      await expect(nameInput).toHaveValue(original || provider!.name);
+      await nameInput.fill(marker);
+      await page.locator('form').filter({ has: nameInput }).getByTestId('v2-providers-form-save').click();
+      await expect(page.getByTestId('v2-providers-row').filter({ hasText: marker })).toBeVisible();
+
+      const after = await request.get('/api/v1/llm/providers');
+      const saved = ((await after.json()) as typeof providers).find((p) => p.id === provider!.id);
+      expect(saved?.name).toBe(provider!.name);
+      expect(saved?.display_name).toBe(marker);
+
+      await page.getByTestId('v2-models-tab-models').click();
+      await page.getByTestId('v2-models-new').click();
+      const opt = page.getByTestId('v2-models-form-provider').locator(`option[value="${provider!.name}"]`);
+      await expect(opt).toHaveText(marker);
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await expect(page.getByTestId('v2-models-provider').locator(`option[value="${provider!.name}"]`)).toHaveText(marker);
+    } finally {
+      await restore();
+    }
   });
 
   test('discover tab loads upstream catalog panel', async ({ page }) => {
