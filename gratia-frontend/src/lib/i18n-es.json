@@ -1748,6 +1748,7 @@
     "connectionError": "No se pudo probar la conexión. Comprueba la URL base y la clave de API.",
     "saving": "Guardando...",
     "leaveEmpty": "Deja vacío para conservar la clave existente.",
+    "providerKeyMasked": "La clave está guardada. Escribe solo si quieres rotarla.",
     "deleteModel": "Eliminar modelo",
     "deleteConfirm": "¿Seguro que quieres eliminar {name}? Esto no se puede deshacer.",
     "deleteBlocked": "No se puede eliminar {name}: todavía lo usan agentes o colecciones de conocimiento vinculados. Reasigna primero.",

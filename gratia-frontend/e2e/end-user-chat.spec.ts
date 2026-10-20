@@ -55,6 +55,36 @@ test.describe('End-user chat (/app)', () => {
     await expect(page.getByTestId('app-stop')).toBeHidden();
   });
 
+  test('POST agent run returns assistant text when chat-assistant is seeded', async ({ request }) => {
+    const agentsRes = await request.get('/api/v1/agents');
+    expect(agentsRes.ok()).toBeTruthy();
+    const agents = await agentsRes.json();
+    const agent = (agents as Array<{ indicator: string; enabled: boolean; id: string }>).find(
+      (a) => a.enabled && a.indicator === 'chat-assistant',
+    );
+    test.skip(!agent, 'chat-assistant agent not seeded');
+
+    const sessRes = await request.post('/api/v1/chat/sessions', {
+      data: { agent_id: agent!.id, title: 'e2e-app-smoke' },
+    });
+    expect(sessRes.ok()).toBeTruthy();
+    const sess = await sessRes.json();
+    const sessionId = sess.id || sess.session_id;
+    expect(sessionId).toBeTruthy();
+
+    const runRes = await request.post(`/api/v1/agents/${agent!.id}/run`, {
+      data: { session_id: sessionId, message: 'Reply with exactly: pong', stream: false },
+      timeout: 120_000,
+    });
+    if (runRes.status() === 502 || runRes.status() === 503) {
+      test.skip(true, 'LLM upstream unavailable');
+    }
+    expect(runRes.ok()).toBeTruthy();
+    const body = await runRes.json();
+    const text = JSON.stringify(body);
+    expect(text.toLowerCase()).toContain('pong');
+  });
+
   test('sidebar exposes Mis Documentos (upload + list + actions)', async ({ page }) => {
     await page.goto('/app/');
 

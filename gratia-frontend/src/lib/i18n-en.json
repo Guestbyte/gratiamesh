@@ -1748,6 +1748,7 @@
     "connectionError": "Could not test the connection. Check the base URL and API key.",
     "saving": "Saving...",
     "leaveEmpty": "Leave empty to keep the existing key.",
+    "providerKeyMasked": "Key is stored. Type a new value only to rotate it.",
     "deleteModel": "Delete model",
     "deleteConfirm": "Are you sure you want to delete {name}? This can't be undone.",
     "deleteBlocked": "Cannot delete {name}: it is still used by linked agents or knowledge collections. Reassign them first.",

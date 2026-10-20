@@ -555,3 +555,17 @@ func (q *Queries) UpdateLLM(ctx context.Context, arg UpdateLLMParams) (GratiaLLM
 	)
 	return i, err
 }
+
+const updateLLMsProviderName = `-- name: UpdateLLMsProviderName :exec
+UPDATE gratia.llms SET provider = $2, updated_at = now() WHERE provider = $1
+`
+
+type UpdateLLMsProviderNameParams struct {
+	Provider   string `db:"provider" json:"provider"`
+	Provider_2 string `db:"provider_2" json:"provider2"`
+}
+
+func (q *Queries) UpdateLLMsProviderName(ctx context.Context, arg UpdateLLMsProviderNameParams) error {
+	_, err := q.db.Exec(ctx, updateLLMsProviderName, arg.Provider, arg.Provider_2)
+	return err
+}
