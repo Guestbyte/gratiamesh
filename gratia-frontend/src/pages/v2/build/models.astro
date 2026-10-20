@@ -653,15 +653,24 @@ export const prerender = true;
           </label>
           <label class="g2-field">
             <span class="g2-field__label"><span x-text="t('models.apiKey', 'API key')"></span> <span x-text="gratiaProviderEditing ? '' : '*'"></span></span>
-            <input x-model="gratiaProviderForm.apiKey" type="password" autocomplete="off" class="g2-input" data-testid="v2-providers-form-api-key" />
-            <p x-show="gratiaProviderEditing" class="g2-field__hint" x-text="t('models.leaveEmpty', 'Leave empty to keep the existing key.')"></p>
+            <input
+              x-model="gratiaProviderForm.apiKey"
+              type="password"
+              autocomplete="off"
+              class="g2-input"
+              :readonly="gratiaProviderEditing && gratiaProviderForm.apiKey === gratiaProviderKeyMask"
+              @focus="if (gratiaProviderEditing && gratiaProviderForm.apiKey === gratiaProviderKeyMask) gratiaProviderForm.apiKey = ''"
+              data-testid="v2-providers-form-api-key"
+            />
+            <p x-show="gratiaProviderEditing && gratiaProviderForm.apiKey === gratiaProviderKeyMask" class="g2-field__hint" x-text="t('models.providerKeyMasked', 'Key is stored. Type a new value only to rotate it.')"></p>
+            <p x-show="gratiaProviderEditing && gratiaProviderForm.apiKey !== gratiaProviderKeyMask" class="g2-field__hint" x-text="t('models.leaveEmpty', 'Leave empty to keep the existing key.')"></p>
           </label>
           <div class="g2-switch-row">
             <label class="g2-switch">
               <input x-model="gratiaProviderForm.enabled" type="checkbox" data-testid="v2-providers-form-enabled" />
               <span class="g2-switch__track" aria-hidden="true"></span>
             </label>
-            <span class="g2-field__label" x-text="t('common.enabled', 'Enabled')"></span>
+            <span class="g2-field__label" x-text="gratiaProviderForm.enabled ? t('common.enabled', 'Enabled') : t('common.disabled', 'Disabled')"></span>
           </div>
           <p x-show="gratiaProviderFormError" x-cloak class="g2-error" x-text="gratiaProviderFormError"></p>
           <footer class="g2-dialog__footer">

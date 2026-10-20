@@ -21,6 +21,9 @@ SELECT COUNT(*)::bigint FROM gratia.llms;
 -- name: CountLLMsByProvider :one
 SELECT COUNT(*)::bigint FROM gratia.llms WHERE provider = $1;
 
+-- name: UpdateLLMsProviderName :exec
+UPDATE gratia.llms SET provider = $2, updated_at = now() WHERE provider = $1;
+
 -- name: UpdateLLM :one
 UPDATE gratia.llms
 SET name = $2, provider = $3, model_name = $4, base_url = $5, enabled = $6,

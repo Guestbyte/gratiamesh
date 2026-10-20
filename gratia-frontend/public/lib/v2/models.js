@@ -94,6 +94,7 @@ document.addEventListener('alpine:init', () => {
     gratiaProviderEditingId: '',
     gratiaProviderTestingId: '',
     gratiaProviderForm: { name: '', kind: '', apiKey: '', enabled: true },
+    gratiaProviderKeyMask: '••••••••••••',
     gratiaProviderFormError: '',
     providersLoading: false,
     activeTab: 'models',
@@ -343,10 +344,11 @@ document.addEventListener('alpine:init', () => {
     openGratiaProviderEdit(p) {
       this.gratiaProviderEditing = true;
       this.gratiaProviderEditingId = p.id;
+      const hasKey = !!p.has_api_key;
       this.gratiaProviderForm = {
         name: p.name || '',
         kind: p.kind || '',
-        apiKey: '',
+        apiKey: hasKey ? this.gratiaProviderKeyMask : '',
         enabled: p.enabled !== false,
       };
       this.gratiaProviderFormError = '';
@@ -369,7 +371,7 @@ document.addEventListener('alpine:init', () => {
         enabled: !!this.gratiaProviderForm.enabled,
       };
       const apiKey = (this.gratiaProviderForm.apiKey || '').trim();
-      if (apiKey) body.api_key = apiKey;
+      if (apiKey && apiKey !== this.gratiaProviderKeyMask) body.api_key = apiKey;
       this.gratiaProvidersSaving = true;
       this.gratiaProviderFormError = '';
       try {

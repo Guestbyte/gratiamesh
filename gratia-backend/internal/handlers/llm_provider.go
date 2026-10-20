@@ -191,6 +191,16 @@ func UpdateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		apiKeyEnc = enc
 	}
 
+	if name != existing.Name {
+		if err := queries.UpdateLLMsProviderName(ctx, db.UpdateLLMsProviderNameParams{
+			Provider:   existing.Name,
+			Provider_2: name,
+		}); err != nil {
+			httpx.WriteInternalError(w, "handlers/llm_provider", err)
+			return
+		}
+	}
+
 	row, err := queries.UpdateLLMProvider(ctx, db.UpdateLLMProviderParams{
 		ID:        id,
 		Name:      name,
