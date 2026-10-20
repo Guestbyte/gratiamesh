@@ -81,7 +81,7 @@ Tras `make vps-sync`, en el VPS:
 cd ~/gratiamesh && GRATIA_TRY_REPO_PATH=$HOME/gratiamesh bash scripts/try-gratia.sh up
 ```
 
-- **~10 min** primer `up` (build Docker api+worker en 2 vCPU).
+- El `up` baja `guestbyte/gratiamesh:api` y `:worker`. Ya no compila esas imágenes en la VPS.
 - UI: `http://vps-78b52581.vps.ovh.net:8080/v2/login` (sin Caddy/HTTPS del stack bare-host).
 - RAM ~3,2 Gi + **4 Gi swap**: el script admite swap (preflight).
 

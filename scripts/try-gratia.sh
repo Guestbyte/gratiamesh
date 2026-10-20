@@ -130,7 +130,7 @@ wait_deps() {
 }
 
 wait_api() {
-  log "waiting for api /health (first build can take several minutes)…"
+  log "waiting for api /health…"
   local i ok=0
   for i in $(seq 1 240); do
     if curl -fsS http://127.0.0.1:8080/health >/dev/null 2>&1; then ok=1; break; fi
@@ -151,10 +151,11 @@ cmd_up() {
   need_cmd python3
   log "preparing deploy/bare/.env"
   python3 "${bare}/scripts/prepare_env.py"
-  log "starting stack (deps + api/worker build)…"
+  log "pulling api and worker from Docker Hub, then starting the stack…"
   (
     cd "${bare}"
-    docker compose ${COMPOSE_TRY_FILES} --env-file .env up -d --build
+    docker compose ${COMPOSE_TRY_FILES} --env-file .env pull
+    docker compose ${COMPOSE_TRY_FILES} --env-file .env up -d
   )
   wait_deps "${bare}"
   wait_api
