@@ -1,0 +1,53 @@
+@startuml c4-deploy-k3s
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title Deployment diagram for GratiaMesh on k3s
+
+Person(operator, "Operador", "Abre https://gratiamesh.local")
+
+Deployment_Node(machine, "Nodo Linux", "k3s single-node, containerd") {
+    Deployment_Node(sys, "kube-system", "componentes de k3s") {
+        Deployment_Node(traefik_n, "Traefik", "IngressClass traefik") {
+            Container(ingress, "Ingress", "Traefik", "TLS mkcert hacia el Service api")
+        }
+    }
+    Deployment_Node(ns, "Namespace del chart", "gratiamesh en dev, gratiamesh-prod en prod local") {
+        Deployment_Node(api_n, "Deployment api", "1 réplica en dev, 2 en prod local") {
+            Container(api, "API", "GRATIA_ROLE=api", "Air en dev. Distroless en prod")
+        }
+        Deployment_Node(worker_n, "Deployment worker", "1 réplica en dev, 2 en prod local") {
+            Container(worker, "Worker", "GRATIA_ROLE=worker", "Air en dev. Debian-slim en prod")
+        }
+        Deployment_Node(pg_n, "StatefulSet postgres", "PVC 5–10 Gi") {
+            ContainerDb(pg, "PostgreSQL 18", "pgvector 0.8.6-pg18", "Datos, vectores, cola y config")
+        }
+        Deployment_Node(s3_n, "StatefulSet seaweedfs", "PVC 5 Gi") {
+            ContainerDb(s3, "SeaweedFS", "3.80, S3 :8333", "Objetos y avatares")
+        }
+        Deployment_Node(bf_n, "Deployment bifrost", "maximhq/bifrost") {
+            Container(bifrost, "Bifrost", "Go", "Gateway OpenAI")
+        }
+        Deployment_Node(tika_n, "Deployment tika", "apache/tika, se puede apagar") {
+            Container(tika, "Apache Tika", "Java", "Extracción de texto")
+        }
+    }
+}
+
+System_Ext(llm, "Proveedor LLM", "Fuera del clúster")
+
+Rel(operator, ingress, "Usa", "HTTPS")
+Rel(ingress, api, "Entrega", "HTTP :8080")
+Rel(api, pg, "Lee y escribe", "SQL")
+Rel(api, s3, "Guarda objetos", "S3")
+Rel(api, bifrost, "Completa", "HTTP")
+Rel(worker, pg, "Reclama jobs", "SQL")
+Rel(worker, s3, "Lee objetos", "S3")
+Rel(worker, bifrost, "OCR y embeddings", "HTTP")
+Rel(worker, tika, "Extrae texto", "HTTP")
+Rel(bifrost, pg, "Guarda su config", "SQL")
+Rel(bifrost, llm, "Completa", "HTTPS")
+
+@enduml

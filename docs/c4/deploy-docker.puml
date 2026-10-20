@@ -1,0 +1,47 @@
+@startuml c4-deploy-docker
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title Deployment diagram for GratiaMesh on Docker
+
+Person(operator, "Operador", "Abre https://gratiamesh.local")
+
+Deployment_Node(machine, "Host Linux", "Docker Engine") {
+    Deployment_Node(caddy_n, "gratiamesh-caddy", "caddy:2.7.6, red host") {
+        Container(ingress, "Caddy", "Caddyfile.docker", "Termina TLS y enruta :443")
+    }
+    Deployment_Node(compose, "Compose gratiamesh-bare", "make bare-compose-up") {
+        Deployment_Node(api_n, "gratiamesh-api", "Air en dev. Distroless en el smoke") {
+            Container(api, "API", "GRATIA_ROLE=api", "REST, SSE y UI en :8080")
+        }
+        Deployment_Node(worker_n, "gratiamesh-worker", "Air en dev. Debian-slim en el smoke") {
+            Container(worker, "Worker", "GRATIA_ROLE=worker", "Reclama background_jobs")
+        }
+        Deployment_Node(pg_n, "gratiamesh-postgres", "pgvector 0.8.6-pg18, volumen bare_pgdata") {
+            ContainerDb(pg, "PostgreSQL 18", "PostgreSQL", "Datos, vectores, cola y config")
+        }
+        Deployment_Node(s3_n, "gratiamesh-seaweedfs", "SeaweedFS 3.80, volumen bare_seaweed") {
+            ContainerDb(s3, "SeaweedFS", "S3 :8333", "Objetos y avatares")
+        }
+        Deployment_Node(bf_n, "gratiamesh-bifrost", "maximhq/bifrost v2.1.1") {
+            Container(bifrost, "Bifrost", "Go", "Gateway OpenAI en :8080")
+        }
+    }
+}
+
+System_Ext(llm, "Proveedor LLM", "Fuera del host")
+
+Rel(operator, ingress, "Usa", "HTTPS")
+Rel(ingress, api, "Entrega", "HTTP :8080")
+Rel(api, pg, "Lee y escribe", "SQL")
+Rel(api, s3, "Guarda objetos", "S3")
+Rel(api, bifrost, "Completa", "HTTP")
+Rel(worker, pg, "Reclama jobs", "SQL")
+Rel(worker, s3, "Lee objetos", "S3")
+Rel(worker, bifrost, "OCR y embeddings", "HTTP")
+Rel(bifrost, pg, "Guarda su config", "SQL")
+Rel(bifrost, llm, "Completa", "HTTPS")
+
+@enduml
