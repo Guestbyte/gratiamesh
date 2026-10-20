@@ -1,0 +1,28 @@
+@startuml c4-context
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+AddRelTag("async", $lineStyle=DashedLine(), $legendText="asíncrono")
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title System Context diagram for GratiaMesh
+
+Person(operator, "Operador", "Usa la consola /v2")
+Person(user, "Usuario", "Usa el chat /app")
+Person(dev, "Integrador", "Usa el CLI y la API")
+
+System(gm, "GratiaMesh", "Agentes, conocimiento y contexto gobernado")
+
+System_Ext(llm, "Proveedor LLM", "OpenRouter, OpenAI y otros")
+System_Ext(oidc, "IdP OIDC", "Opcional. Inicio de sesión")
+System_Ext(ext, "Sistema externo", "Envía y recibe webhooks")
+
+Rel(operator, gm, "Usa", "HTTPS")
+Rel(user, gm, "Usa", "HTTPS")
+Rel(dev, gm, "Llama", "JWT o sl_*")
+Rel(ext, gm, "Entrega un webhook", "HMAC")
+Rel(gm, llm, "Completa y embebe", "HTTPS")
+Rel(gm, oidc, "Autentica", "OIDC")
+Rel(gm, ext, "Notifica", "POST firmado", $tags="async")
+
+@enduml
