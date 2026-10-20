@@ -119,18 +119,20 @@ while IFS= read -r provider_name; do
     [[ -n "$provider_key" ]] && break
   done < <(jq -c '.llms[]?' "$SEED_FILE")
 
-  if [[ -z "$provider_key" ]]; then
-    echo "  Provider skip: $provider_name (api_key empty — set OPENROUTER_API_KEY or the provider key in .env)"
-    provider_skipped=$((provider_skipped + 1))
-    continue
-  fi
-
   existing_id="$(jq -r --arg n "$provider_name" '.[] | select(.name == $n) | .id' <<<"$existing_providers" | head -n1)"
   has_key="$(jq -r --arg n "$provider_name" '.[] | select(.name == $n) | .has_api_key // false' <<<"$existing_providers" | head -n1)"
+  # A key already stored on the instance is enough. OPENROUTER_API_KEY is only
+  # required when the provider row has no credential yet.
   if [[ -n "$existing_id" && "$existing_id" != "null" && "$has_key" == "true" ]]; then
     echo "  Provider skip: $provider_name (credential already set)"
     provider_skipped=$((provider_skipped + 1))
     providers_with_key="${providers_with_key}${provider_name}"$'\n'
+    continue
+  fi
+
+  if [[ -z "$provider_key" ]]; then
+    echo "  Provider skip: $provider_name (api_key empty — set OPENROUTER_API_KEY or the provider key in .env)"
+    provider_skipped=$((provider_skipped + 1))
     continue
   fi
 
