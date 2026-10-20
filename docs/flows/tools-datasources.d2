@@ -1,0 +1,80 @@
+# Render: d2 --pad 24 docs/flows/tools-datasources.d2 docs/assets/flow-tools-datasources.svg
+direction: down
+grid-rows: 2
+
+tools: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  admin: Consola {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+  api: API {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: PostgreSQL {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  run: agentrun {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  mcp: "Sandbox MCP" {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+  }
+  platform: "gm_* en proceso" {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+
+  admin -> api: "tool mcp, platform, api, sql o rag"
+  api -> pg: gratia_tools
+  admin -> api: "asigna tools al agente"
+  run -> pg: "tools efectivas del agente"
+  run -> mcp: "HTTP /mcp"
+  run -> platform: "acción gm_*"
+  run -> pg: "api, sql y rag no se ejecutan"
+}
+
+datasources: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  admin: Consola {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+  api: API {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: PostgreSQL {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  remote: "Postgres, git, S3 o Drive" {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+  }
+  ask: "Data agent" {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+
+  admin -> api: "crea el datasource"
+  api -> pg: "kind y config"
+  admin -> api: "POST /datasources/id/probe"
+  api -> remote: "probe, bloquea hosts inseguros"
+  remote -> api: "conectado o error"
+  admin -> ask: "POST /data-agents/id/ask"
+  ask -> remote: "SQL validado"
+  ask -> pg: data_agent_invocations
+}

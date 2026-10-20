@@ -1,0 +1,49 @@
+# Render: d2 --pad 24 docs/flows/agents.d2 docs/assets/flow-agents.svg
+direction: down
+
+run: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  api: API {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: PostgreSQL {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  eino: "eino" {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  bifrost: Bifrost {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+  }
+  provider: "Proveedor LLM" {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+  }
+  tools: "Tools del agente" {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+  jobs: "Cola jobs" {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+
+  api -> pg: "agente, sesión y memoria"
+  api -> pg: "guardrails, cuota y PII"
+  api -> pg: "knowledge y Mis Documentos"
+  api -> eino: "leaf, supervisor o chain"
+  eino -> tools: "RAG, mcp, platform, memoria"
+  eino -> bifrost: "chat con tools"
+  bifrost -> provider: HTTPS
+  tools -> eino: resultado
+  eino -> pg: "run, mensajes y trace"
+  api -> jobs: "async: AgentRunJob"
+}
