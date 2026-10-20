@@ -94,6 +94,7 @@ help: check-go
 	@echo "  make vps-sync          Rsync repo → OVH test VPS (.secrets/vps-ovh-test.env)"
 	@echo "  make vps-deploy        vps-sync + build + bare-host-restart on VPS"
 	@echo "  make test-e2e-vps      Playwright against GRATIA_PUBLIC_URL (default OVH host)"
+	@echo "  make functional-vps    API functional smoke (agents + provider) on GRATIA_PUBLIC_URL"
 	@echo "  Docs: deploy/bare/README.md"
 	@echo "  cd deploy/k3s-dev && make help   More k3s targets (logs, port-forward, …)"
 	@echo "  cd deploy/k3s-dev && make prod   Local prod-like ns (not real CI/CD prod)"
@@ -250,6 +251,10 @@ test-e2e-vps: frontend-install
 	@echo "[test-e2e-vps] Playwright → $(GRATIA_PUBLIC_URL)"
 	@curl -fsSk --retry 15 --retry-delay 3 "$(GRATIA_PUBLIC_URL)/health" >/dev/null
 	@cd $(FRONT) && PLAYWRIGHT_BASE_URL="$(GRATIA_PUBLIC_URL)" npx playwright test $(E2E_ARGS)
+
+functional-vps: ## API smoke (agents, models, datasources) on GRATIA_PUBLIC_URL (override GRATIA_URL)
+	@chmod +x $(ROOT)/scripts/vps-functional-round.sh
+	@GRATIA_URL="$${GRATIA_URL:-$(GRATIA_PUBLIC_URL)}" $(ROOT)/scripts/vps-functional-round.sh
 
 # =============================================================================
 # TESTING (requires PostgreSQL running on localhost:5432)
