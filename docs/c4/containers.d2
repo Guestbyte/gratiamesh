@@ -1,0 +1,82 @@
+# C4 level 2. Render: d2 --layout elk docs/c4/containers.d2 docs/assets/c4-containers.svg
+...@classes.d2
+direction: down
+
+people: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  operator: "Operador\n[Person]\nConsola /v2" { class: person }
+  user: "Usuario\n[Person]\nChat /app" { class: person }
+  dev: "Integrador\n[Person]\nCLI y API" { class: person }
+}
+
+gm: "GratiaMesh [Software System]" {
+  class: boundary
+  direction: down
+
+  ingress: "Ingress\n[Container]\nCaddy o Traefik" { class: container }
+
+  roles: "" {
+    direction: right
+    style.stroke: transparent
+    style.fill: transparent
+    style.stroke-width: 0
+
+    api: "API\n[Container: Go]\nGRATIA_ROLE=api. REST, SSE y UI Astro" { class: container }
+    worker: "Worker\n[Container: Go]\nGRATIA_ROLE=worker. El mismo binario" { class: container }
+  }
+
+  data: "" {
+    direction: right
+    style.stroke: transparent
+    style.fill: transparent
+    style.stroke-width: 0
+
+    pg: "PostgreSQL 18\n[Container: DB]\nDatos, vectores, cola y config Bifrost" { class: store }
+    s3: "SeaweedFS\n[Container: S3]\nObjetos y avatares" { class: store }
+    bifrost: "Bifrost\n[Container]\nGateway OpenAI" { class: container }
+  }
+
+  optional: "" {
+    direction: right
+    style.stroke: transparent
+    style.fill: transparent
+    style.stroke-width: 0
+
+    tika: "Apache Tika\n[Container]\nOpcional. Extracción" { class: container }
+    mcp: "Sandbox MCP\n[Container]\nOpcional. HTTP /mcp" { class: container }
+  }
+}
+
+outside: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  llm: "Proveedor LLM\n[Software System]" { class: external }
+  oidc: "IdP OIDC\n[Software System]\nOpcional" { class: external }
+  ext: "Sistema externo\n[Software System]\nWebhooks" { class: external }
+}
+
+people.operator -> gm.ingress: HTTPS
+people.user -> gm.ingress: HTTPS
+people.dev -> gm.ingress: HTTPS
+outside.ext -> gm.ingress: HMAC
+
+gm.ingress -> gm.roles.api: "páginas y REST"
+gm.roles.api -> gm.data.pg: SQL
+gm.roles.api -> gm.data.s3: objetos
+gm.roles.api -> gm.data.bifrost: HTTP
+gm.roles.api -> gm.optional.mcp: "/mcp"
+gm.roles.api -> outside.oidc: OIDC
+gm.roles.worker -> gm.data.pg: jobs
+gm.roles.worker -> gm.data.s3: objetos
+gm.roles.worker -> gm.data.bifrost: "OCR y eval"
+gm.roles.worker -> gm.optional.tika: HTTP
+gm.roles.worker -> outside.ext: "POST firmado"
+gm.data.bifrost -> gm.data.pg: config
+gm.data.bifrost -> outside.llm: HTTPS

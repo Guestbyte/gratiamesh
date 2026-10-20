@@ -2,7 +2,7 @@
 
 Diagramas de secuencia en D2. La fuente está en `docs/flows/` y el PNG en `docs/assets/`. Se regeneran con `make diagrams` (`d2` en el PATH; el PNG usa `rsvg-convert`).
 
-El mapa de cajas y flechas del sistema está en [`ARCHITECTURE.d2`](ARCHITECTURE.d2).
+La estructura estática está en el modelo C4: [`C4.md`](C4.md).
 
 ## Chat (`/app`) y `/v1/responses`
 
