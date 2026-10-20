@@ -359,6 +359,10 @@ document.addEventListener('alpine:init', () => {
     providerLabel(p) {
       return (p && (p.display_name || p.name)) || '';
     },
+    providerLabelForId(id) {
+      const p = (this.gratiaProviders || []).find((x) => x.name === id);
+      return p ? this.providerLabel(p) : (id || '');
+    },
 
     async saveGratiaProvider() {
       const name = (this.gratiaProviderForm.name || '').trim();
