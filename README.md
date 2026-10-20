@@ -16,9 +16,9 @@ Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 18**): **
 
 ## Architecture
 
-![GratiaMesh: clients, ingress, api and worker, PostgreSQL, SeaweedFS, Bifrost](docs/assets/gratiamesh-architecture.png)
+![GratiaMesh C4 containers: ingress, api, worker, PostgreSQL, SeaweedFS, Bifrost](docs/assets/c4-containers.png)
 
-One binary, two roles (`GRATIA_ROLE=api|worker`). PostgreSQL holds app data, vectors, the job queue and Bifrost config. Source: [`docs/ARCHITECTURE.d2`](docs/ARCHITECTURE.d2). Functional sequences (chat, agents, knowledge, models, tools, evals, jobs, webhooks): [`docs/FLOWS.md`](docs/FLOWS.md).
+C4 model (context, containers, API and worker components): [`docs/C4.md`](docs/C4.md). One binary, two roles (`GRATIA_ROLE=api|worker`). Functional sequences: [`docs/FLOWS.md`](docs/FLOWS.md).
 
 ## Quick start — try GratiaMesh (one command)
 
@@ -90,7 +90,8 @@ curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
 | `SECURITY.md` | Responsible vulnerability reporting |
 | `STATUS.md` | Current POC state, implemented features |
 | `ARCHITECTURE.md` | Technical decisions, structure, roadmap |
-| `docs/ARCHITECTURE.d2` | Component and communication diagram (SVG/PNG in `docs/assets/`) |
+| `docs/C4.md` | C4 diagrams: context, containers, API components, worker components |
+| `docs/ARCHITECTURE.d2` | Earlier communication sketch (container view is `docs/c4/containers.d2`) |
 | `docs/FLOWS.md` | Functional sequence diagrams for chat, agents, knowledge, models, tools, evals, jobs, webhooks |
 | `PARITY_REPORT.md` | Internal maturity comparison (historical reference) |
 | `docs/DEPLOY.md` | Production deployment guide |
