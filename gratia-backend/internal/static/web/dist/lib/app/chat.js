@@ -397,10 +397,11 @@
             if (data.response) { this.streaming = true; this.messages.push({ role: 'assistant', content: data.response }); }
             return true;
           }
-          // SSE
+          // SSE. Frames are `data: ` + JSON string. Buffer partial lines across chunks.
           this.aborter = new AbortController();
           let acc = '';
           let streamErr = '';
+          let sseBuf = '';
           const reader = res.body.getReader();
           const decoder = new TextDecoder();
           let done = false;
@@ -408,13 +409,22 @@
           this.streaming = true;
           this.messages.push({ role: 'assistant', content: '' });
           const ai = this.messages.length - 1;
+          const sseText = (payload) => {
+            try {
+              const v = JSON.parse(payload);
+              if (typeof v === 'string') return v;
+            } catch (_e) { /* raw */ }
+            return payload;
+          };
           while (!done && !this.aborter.signal.aborted) {
             const { value, done: d } = await reader.read();
             done = d;
             if (value) {
-              const chunk = decoder.decode(value, { stream: !done });
-              const lines = chunk.split('\n');
-              for (const line of lines) {
+              sseBuf += decoder.decode(value, { stream: !done });
+              const lines = sseBuf.split('\n');
+              sseBuf = lines.pop() || '';
+              for (let line of lines) {
+                if (line.endsWith('\r')) line = line.slice(0, -1);
                 if (line.startsWith('event: ')) {
                   sseEvent = line.slice(7).trim();
                   continue;
@@ -423,11 +433,11 @@
                   const payload = line.slice(6);
                   if (payload === '[DONE]') { done = true; break; }
                   if (sseEvent === 'error') {
-                    streamErr = payload;
+                    streamErr = sseText(payload);
                     done = true;
                     break;
                   }
-                  acc += payload;
+                  acc += sseText(payload);
                   this.messages[ai].content = acc;
                   if (this.autoScroll()) this.scrollBottom();
                   sseEvent = '';
