@@ -25,39 +25,103 @@ need_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"
 }
 
+# True when Compose files are not already on disk and up/down must clone them.
+needs_clone() {
+  if [[ -n "${GRATIA_TRY_REPO_PATH:-}" ]]; then
+    return 1
+  fi
+  local src="${BASH_SOURCE[0]:-$0}"
+  local here root
+  here="$(cd "$(dirname "${src}")" 2>/dev/null && pwd || true)"
+  if [[ -z "${here}" ]]; then
+    return 0
+  fi
+  root="$(cd "${here}/.." 2>/dev/null && pwd || true)"
+  if [[ -n "${root}" && -f "${root}/deploy/bare/docker-compose.deps.yml" ]]; then
+    return 1
+  fi
+  return 0
+}
+
+print_requirements() {
+  log "machine requirements (checked before ${ACTION} does any work):"
+  log "  Docker Engine with the daemon running"
+  log "  Docker Compose v2 (docker compose version)"
+  log "  git, when this script is not already inside a GratiaMesh checkout"
+  log "  python3 and openssl"
+  log "  ${GRATIA_TRY_MIN_RAM_MB} MiB effective memory (available RAM + half of free swap)"
+  log "  ${GRATIA_TRY_MIN_DISK_GB} GiB free under ${HOME}"
+  log "  ports while the stack is up: 5432, 8080, 8333, 18080, 49374"
+}
+
 preflight() {
-  need_cmd docker
-  if ! docker compose version >/dev/null 2>&1; then
-    die "Docker Compose v2 required (docker compose version)"
+  local -a errors=()
+  print_requirements
+
+  if ! command -v docker >/dev/null 2>&1; then
+    errors+=("Docker Engine is not installed")
+  elif ! docker info >/dev/null 2>&1; then
+    errors+=("Docker is installed but the daemon is not running")
+  elif ! docker compose version >/dev/null 2>&1; then
+    errors+=("Docker Compose v2 is required (docker compose version)")
   fi
-  if [[ "${ACTION}" == "up" ]]; then
-    local os
-    os="$(uname -s 2>/dev/null || echo unknown)"
-    case "${os}" in
-      Linux) ;;
-      Darwin)
-        log "macOS detected — ensure Docker Desktop has ≥4 GiB memory allocated"
-        ;;
-      *)
-        log "WARN: untested OS (${os}); Linux is recommended"
-        ;;
-    esac
-    local ram_mb swap_mb effective_mb
-    ram_mb="$(awk '/MemAvailable:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
-    swap_mb="$(awk '/SwapFree:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
-    effective_mb=$((ram_mb + swap_mb / 2))
-    if [[ "${ram_mb}" -gt 0 && "${effective_mb}" -lt "${GRATIA_TRY_MIN_RAM_MB}" ]]; then
-      die "need at least ${GRATIA_TRY_MIN_RAM_MB} MiB effective memory (RAM≈${ram_mb} MiB + half swap≈$((swap_mb / 2)) MiB). Add swap or free memory."
+
+  if [[ "${ACTION}" != "up" ]]; then
+    if ((${#errors[@]})); then
+      local err
+      for err in "${errors[@]}"; do log "ERROR: ${err}"; done
+      exit 1
     fi
-    if [[ "${ram_mb}" -gt 0 && "${ram_mb}" -lt "${GRATIA_TRY_MIN_RAM_MB}" && "${swap_mb}" -ge 1024 ]]; then
-      log "RAM below ${GRATIA_TRY_MIN_RAM_MB} MiB (≈${ram_mb} MiB) but swap free ≈${swap_mb} MiB — continuing (Docker build may be slow)"
-    fi
-    local avail_gb
-    avail_gb="$(df -BG --output=avail "${HOME}" 2>/dev/null | tail -1 | tr -dc '0-9' || echo 99)"
-    if [[ "${avail_gb}" -lt "${GRATIA_TRY_MIN_DISK_GB}" ]]; then
-      die "need at least ${GRATIA_TRY_MIN_DISK_GB} GiB free disk under ${HOME}"
-    fi
+    log "machine requirements satisfied"
+    return 0
   fi
+
+  local os
+  os="$(uname -s 2>/dev/null || echo unknown)"
+  case "${os}" in
+    Linux) ;;
+    Darwin)
+      log "macOS detected — Docker Desktop needs at least 4 GiB of memory allocated"
+      ;;
+    *)
+      log "WARN: untested OS (${os}); Ubuntu is the supported try path"
+      ;;
+  esac
+
+  if needs_clone && ! command -v git >/dev/null 2>&1; then
+    errors+=("git is required to fetch the Compose files into ${GRATIA_TRY_DIR}")
+  fi
+  if ! command -v python3 >/dev/null 2>&1; then
+    errors+=("python3 is required to prepare deploy/bare/.env")
+  fi
+  if ! command -v openssl >/dev/null 2>&1; then
+    errors+=("openssl is required to generate the ai-memory token")
+  fi
+
+  local ram_mb=0 swap_mb=0 effective_mb=0 avail_gb=0
+  ram_mb="$(awk '/MemAvailable:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
+  swap_mb="$(awk '/SwapFree:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
+  effective_mb=$((ram_mb + swap_mb / 2))
+  if [[ "${ram_mb}" -gt 0 && "${effective_mb}" -lt "${GRATIA_TRY_MIN_RAM_MB}" ]]; then
+    errors+=("need at least ${GRATIA_TRY_MIN_RAM_MB} MiB effective memory (RAM≈${ram_mb} MiB + half swap≈$((swap_mb / 2)) MiB). Add swap or free memory.")
+  elif [[ "${ram_mb}" -gt 0 && "${ram_mb}" -lt "${GRATIA_TRY_MIN_RAM_MB}" && "${swap_mb}" -ge 1024 ]]; then
+    log "RAM is below ${GRATIA_TRY_MIN_RAM_MB} MiB (≈${ram_mb} MiB) and free swap is ≈${swap_mb} MiB — continuing"
+  fi
+
+  avail_gb="$(df -BG --output=avail "${HOME}" 2>/dev/null | tail -1 | tr -dc '0-9' || echo 99)"
+  if [[ -z "${avail_gb}" ]]; then
+    avail_gb=99
+  fi
+  if [[ "${avail_gb}" -lt "${GRATIA_TRY_MIN_DISK_GB}" ]]; then
+    errors+=("need at least ${GRATIA_TRY_MIN_DISK_GB} GiB free disk under ${HOME} (about ${avail_gb} GiB free)")
+  fi
+
+  if ((${#errors[@]})); then
+    local err
+    for err in "${errors[@]}"; do log "ERROR: ${err}"; done
+    exit 1
+  fi
+  log "machine requirements satisfied (RAM≈${ram_mb} MiB, swap free≈${swap_mb} MiB, disk free≈${avail_gb} GiB)"
 }
 
 script_dir() {
@@ -109,7 +173,7 @@ bare_dir() {
   echo "$(ensure_repo)/deploy/bare"
 }
 
-COMPOSE_TRY_FILES="-f docker-compose.deps.yml -f docker-compose.api.yml -f docker-compose.try.yml"
+COMPOSE_TRY=(docker compose --profile memory -f docker-compose.deps.yml -f docker-compose.api.yml -f docker-compose.try.yml --env-file .env)
 
 wait_deps() {
   local bare="$1"
@@ -127,6 +191,13 @@ wait_deps() {
     sleep 2
   done
   curl -fsS http://127.0.0.1:18080/v1/models >/dev/null
+
+  log "waiting for ai-memory…"
+  for i in $(seq 1 40); do
+    docker exec gratiamesh-ai-memory ai-memory status >/dev/null 2>&1 && break
+    sleep 2
+  done
+  docker exec gratiamesh-ai-memory ai-memory status
 }
 
 wait_api() {
@@ -151,22 +222,29 @@ cmd_up() {
   need_cmd python3
   log "preparing deploy/bare/.env"
   python3 "${bare}/scripts/prepare_env.py"
-  log "pulling api and worker from Docker Hub, then starting the stack…"
+  log "preparing ai-memory credentials"
+  bash "${bare}/scripts/memory-secrets.sh"
+  log "pulling images, then starting postgres, bifrost, seaweedfs, ai-memory, api, and worker…"
   (
     cd "${bare}"
-    docker compose ${COMPOSE_TRY_FILES} --env-file .env pull
-    docker compose ${COMPOSE_TRY_FILES} --env-file .env up -d
+    "${COMPOSE_TRY[@]}" pull
+    "${COMPOSE_TRY[@]}" up -d
   )
   wait_deps "${bare}"
   wait_api
   log "ready"
+  local stop_cmd="bash ${GRATIA_TRY_DIR}/scripts/try-gratia.sh down"
+  if [[ -n "${GRATIA_TRY_REPO_PATH:-}" ]] || [[ -f "$(script_dir)/../Makefile" ]]; then
+    stop_cmd="make try-gratia-down"
+  fi
   echo ""
-  echo "  Console  ${GRATIA_LOGIN_URL}"
-  echo "  Health   http://127.0.0.1:8080/health"
-  echo "  Login    root / root  (change after first login)"
+  echo "  Console    ${GRATIA_LOGIN_URL}"
+  echo "  Health     http://127.0.0.1:8080/health"
+  echo "  ai-memory  http://127.0.0.1:49374"
+  echo "  Login      root / root  (change after first login)"
   echo ""
-  echo "  Stop:    bash scripts/try-gratia.sh down"
-  echo "  Logs:    cd deploy/bare && docker compose ${COMPOSE_TRY_FILES} logs -f api worker"
+  echo "  Stop:      ${stop_cmd}"
+  echo "  Logs:      cd ${bare} && ${COMPOSE_TRY[*]} logs -f api worker ai-memory"
 }
 
 cmd_down() {
@@ -179,9 +257,9 @@ cmd_down() {
   fi
   (
     cd "${bare}"
-    docker compose ${COMPOSE_TRY_FILES} --env-file .env down --remove-orphans
+    "${COMPOSE_TRY[@]}" down --remove-orphans
   )
-  log "stopped (volumes kept — postgres data persists)"
+  log "stopped (volumes kept — postgres, seaweedfs, and ai-memory data persist)"
 }
 
 cmd_status() {
