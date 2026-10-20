@@ -320,7 +320,8 @@ Search…
         cancelling: false,
 
         t(key, fallback, params) {
-          return window.t ? window.t(key, fallback, params) : (fallback || key);,
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
         openHelp(sec) { this.helpSec = sec; },
         closeHelp() { this.helpSec = null; },
         helpMeta(sec) {
@@ -331,7 +332,6 @@ Search…
           const m = this.helpMeta(sec);
           if (!m) return this.t('common.help', 'Help');
           return this.t(m.titleKey, m.title || 'Help');
-        }
         },
         get rangeLabel() {
           if (!this.total) return '';
