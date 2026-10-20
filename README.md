@@ -36,7 +36,7 @@ make try-gratia
 make try-gratia-down
 ```
 
-Stack: Postgres + Bifrost + SeaweedFS + api/worker containers (no Tika by default). Details: [`docs/PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) · [`deploy/bare/README.md`](deploy/bare/README.md).
+Stack: Postgres + Bifrost + SeaweedFS, plus the published images `guestbyte/gratiamesh:api` and `guestbyte/gratiamesh:worker` (no local compile, no Tika by default). Details: [`docs/PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) · [`deploy/bare/README.md`](deploy/bare/README.md).
 
 ## Quick start (contributors — k3s + hot reload)
 

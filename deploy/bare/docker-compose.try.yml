@@ -1,24 +1,17 @@
-# Overlay for try/eval: build api+worker from repo (no pre-built images).
-#   docker compose -f docker-compose.deps.yml -f docker-compose.api.yml -f docker-compose.try.yml up -d --build
+# Overlay for try: pull published api and worker images. No local compile.
+#   docker compose -f docker-compose.deps.yml -f docker-compose.api.yml -f docker-compose.try.yml pull
+#   docker compose -f docker-compose.deps.yml -f docker-compose.api.yml -f docker-compose.try.yml up -d
 
 services:
   api:
-    build:
-      context: ../..
-      dockerfile: Dockerfile
-      args:
-        ROLE: api
-    image: gratiamesh-api:try
+    image: ${GRATIA_API_IMAGE:-docker.io/guestbyte/gratiamesh:api}
+    pull_policy: always
     environment:
       TIKA_BASE_URL: ""
       GRATIA_COOKIE_SECURE: "false"
 
   worker:
-    build:
-      context: ../..
-      dockerfile: Dockerfile
-      args:
-        ROLE: worker
-    image: gratiamesh-worker:try
+    image: ${GRATIA_WORKER_IMAGE:-docker.io/guestbyte/gratiamesh:worker}
+    pull_policy: always
     environment:
       TIKA_BASE_URL: ""
