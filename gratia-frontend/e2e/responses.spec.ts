@@ -3,10 +3,14 @@ import { test, expect } from '@playwright/test';
 test.describe('Responses API', () => {
   test('POST /v1/responses without auth returns 401', async ({ playwright }) => {
     const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:8080';
-    const anon = await playwright.request.newContext({ baseURL, ignoreHTTPSErrors: true });
+    const anon = await playwright.request.newContext({
+      baseURL,
+      ignoreHTTPSErrors: true,
+      storageState: { cookies: [], origins: [] },
+    });
     try {
       const res = await anon.post('/v1/responses', { data: { model: 'any', input: 'hi' } });
-      expect(res.status()).toBe(401);
+      expect(res.status(), await res.text()).toBe(401);
     } finally {
       await anon.dispose();
     }
