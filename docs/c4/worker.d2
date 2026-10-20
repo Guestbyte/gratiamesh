@@ -1,0 +1,65 @@
+# C4 level 3, worker container. Render: d2 --layout dagre docs/c4/worker.d2 docs/assets/c4-worker.svg
+...@classes.d2
+direction: down
+
+worker: "Worker [Container: Go]" {
+  class: boundary
+  direction: down
+
+  head: "" {
+    direction: right
+    style.stroke: transparent
+    style.fill: transparent
+    style.stroke-width: 0
+    runner: "Runner\n[Component]\nSKIP LOCKED y heartbeat" { class: component }
+  }
+  mid: "" {
+    direction: right
+    style.stroke: transparent
+    style.fill: transparent
+    style.stroke-width: 0
+    ingest: "Ingest\n[Component]\nextrae, chunk, embed" { class: component }
+    run: "agentrun\n[Component]\nMismo paquete que el API" { class: component }
+    eval: "Eval runner\n[Component]\ncasos y jueces" { class: component }
+  }
+  bot: "" {
+    direction: right
+    style.stroke: transparent
+    style.fill: transparent
+    style.stroke-width: 0
+    reconcile: "Reconcile\n[Component]\nproviders y modelos" { class: component }
+    hooks: "Webhooks out\n[Component]\nPOST firmado" { class: component }
+    retain: "Objetos\n[Component]\nborra huérfanos" { class: component }
+  }
+}
+
+deps: "" {
+  direction: right
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  pg: "PostgreSQL 18\n[Container: DB]\nDatos, vectores y cola" { class: store }
+  s3: "SeaweedFS\n[Container: S3]" { class: store }
+  bifrost: "Bifrost\n[Container]" { class: container }
+  tika: "Apache Tika\n[Container]\nOpcional" { class: container }
+  ext: "Sistema externo\n[Software System]\nURL suscrita" { class: external }
+}
+
+worker.head.runner -> worker.mid.ingest: IngestKnowledge
+worker.head.runner -> worker.mid.run: AgentRunJob
+worker.head.runner -> worker.mid.eval: EvalRunJob
+worker.head.runner -> worker.bot.reconcile: ReconcileBifrost
+worker.head.runner -> worker.bot.hooks: WebhookDelivery
+worker.head.runner -> worker.bot.retain: ReconcileObjects
+worker.mid.ingest -> deps.pg: chunks
+worker.mid.ingest -> deps.s3: objetos
+worker.mid.ingest -> deps.tika: HTTP
+worker.mid.ingest -> deps.bifrost: embeddings
+worker.mid.run -> deps.bifrost: chat
+worker.mid.eval -> deps.bifrost: llm_adherence
+worker.mid.eval -> deps.pg: scores
+worker.bot.reconcile -> deps.bifrost: espeja
+worker.bot.hooks -> deps.ext: "POST firmado"
+worker.bot.retain -> deps.s3: borra
+worker.bot.retain -> deps.pg: purga
