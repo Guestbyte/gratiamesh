@@ -1,0 +1,49 @@
+@startuml c4-api
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+AddRelTag("async", $lineStyle=DashedLine(), $legendText="asíncrono")
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title Component diagram for the GratiaMesh API
+
+Person(caller, "Cliente", "Consola, chat o API")
+
+Container_Boundary(api, "API", "Go, GRATIA_ROLE=api") {
+    Component(http, "Chi", "Go", "REST y SSE")
+    Component(ui, "UI Astro", "go:embed", "Páginas estáticas")
+    Component(auth, "Auth", "Go", "Argon2id y JWT")
+    Component(run, "agentrun", "Go, eino", "leaf, supervisor y chain")
+    Component(rag, "Retrieval", "Go", "Búsqueda vector + FTS, fusión RRF")
+    Component(gw, "Cliente Bifrost", "Go", "Resuelve la clave del provider")
+    Component(know, "Knowledge", "Go", "Upload, sync y search")
+    Component(eval, "Eval", "Go", "Datasets y suites")
+    Component(hooks, "Webhooks in", "Go", "HMAC, sin JWT")
+}
+
+ContainerDb_Ext(pg, "PostgreSQL 18", "PostgreSQL", "Datos, vectores y cola")
+ContainerDb_Ext(s3, "SeaweedFS", "S3", "Objetos")
+Container_Ext(bifrost, "Bifrost", "Go", "Gateway OpenAI")
+Container_Ext(mcp, "Sandbox MCP", "HTTP", "Opcional")
+System_Ext(oidc, "IdP OIDC", "Opcional")
+
+Rel(caller, http, "Llama", "HTTPS")
+Rel(http, ui, "Sirve páginas")
+Rel(http, auth, "Autentica", "cookie o Bearer")
+Rel(http, run, "Ejecuta chat y runs")
+Rel(http, know, "Sube y busca")
+Rel(http, eval, "Gestiona suites")
+Rel(http, hooks, "Recibe el webhook", "POST /hooks")
+Rel(run, rag, "Recupera contexto")
+Rel(run, gw, "Llama al modelo")
+Rel(rag, pg, "Busca", "SQL, RRF")
+Rel(gw, bifrost, "Completa", "HTTP")
+Rel(run, mcp, "Invoca tools", "HTTP /mcp")
+Rel(auth, oidc, "Autentica", "OIDC")
+Rel(auth, pg, "Lee usuarios", "SQL")
+Rel(know, s3, "Guarda el objeto", "S3")
+Rel(know, pg, "Encola el ingest", "background_jobs", $tags="async")
+Rel(hooks, pg, "Encola el run", "AgentRunJob", $tags="async")
+Rel(eval, pg, "Encola la suite", "EvalRunJob", $tags="async")
+
+@enduml

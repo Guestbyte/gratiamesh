@@ -91,7 +91,7 @@ curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
 | `STATUS.md` | Current POC state, implemented features |
 | `ARCHITECTURE.md` | Technical decisions, structure, roadmap |
 | `docs/C4.md` | C4 diagrams: context, containers, API components, worker components |
-| `docs/ARCHITECTURE.d2` | Earlier communication sketch (container view is `docs/c4/containers.d2`) |
+| `docs/ARCHITECTURE.d2` | Earlier communication sketch (container view is `docs/c4/containers.puml`) |
 | `docs/FLOWS.md` | Functional sequence diagrams for chat, agents, knowledge, models, tools, evals, jobs, webhooks |
 | `PARITY_REPORT.md` | Internal maturity comparison (historical reference) |
 | `docs/DEPLOY.md` | Production deployment guide |

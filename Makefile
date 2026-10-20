@@ -533,23 +533,28 @@ run-binary: build
 docs:
 	@less $(ROOT)/README.md
 
-# Render C4, the communication sketch and docs/flows/*.d2 into docs/assets/.
-# Needs d2 on PATH. PNG needs rsvg-convert.
+# Render C4 (PlantUML), the communication sketch and docs/flows/*.d2 into docs/assets/.
+# C4 needs Java, Graphviz and plantuml (or PLANTUML_JAR). The sketch and flows need d2.
+# PNG for the sketch and flows needs rsvg-convert. C4 PNG comes from PlantUML.
+PLANTUML_JAR ?=
 diagrams:
 	@command -v d2 >/dev/null || { echo "d2 not on PATH"; exit 1; }
-	d2 --layout dagre --pad 32 docs/c4/context.d2 docs/assets/c4-context.svg
-	d2 --layout elk --pad 28 docs/c4/containers.d2 docs/assets/c4-containers.svg
-	d2 --layout elk --pad 28 docs/c4/api.d2 docs/assets/c4-api.svg
-	d2 --layout elk --pad 28 docs/c4/worker.d2 docs/assets/c4-worker.svg
+	@if command -v plantuml >/dev/null 2>&1; then \
+		plantuml -charset UTF-8 -tpng -o ../assets docs/c4/*.puml; \
+		plantuml -charset UTF-8 -tsvg -o ../assets docs/c4/*.puml; \
+	elif [ -n "$(PLANTUML_JAR)" ] && [ -f "$(PLANTUML_JAR)" ]; then \
+		java -jar "$(PLANTUML_JAR)" -charset UTF-8 -tpng -o ../assets docs/c4/*.puml; \
+		java -jar "$(PLANTUML_JAR)" -charset UTF-8 -tsvg -o ../assets docs/c4/*.puml; \
+	else \
+		echo "plantuml not found (install plantuml or set PLANTUML_JAR)"; exit 1; \
+	fi
 	d2 --layout dagre --pad 40 docs/ARCHITECTURE.d2 docs/assets/gratiamesh-architecture.svg
 	@for f in docs/flows/*.d2; do \
 		base=$$(basename "$$f" .d2); \
 		d2 --pad 28 "$$f" "docs/assets/flow-$$base.svg"; \
 	done
 	@if command -v rsvg-convert >/dev/null; then \
-		for f in docs/assets/c4-*.svg docs/assets/gratiamesh-architecture.svg; do \
-			rsvg-convert -w 1400 "$$f" -o "$${f%.svg}.png"; \
-		done; \
+		rsvg-convert -w 1400 docs/assets/gratiamesh-architecture.svg -o docs/assets/gratiamesh-architecture.png; \
 		for f in docs/assets/flow-*.svg; do \
 			rsvg-convert -w 1600 "$$f" -o "$${f%.svg}.png"; \
 		done; \
