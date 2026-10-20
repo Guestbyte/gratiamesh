@@ -93,7 +93,7 @@ document.addEventListener('alpine:init', () => {
     gratiaProviderEditing: false,
     gratiaProviderEditingId: '',
     gratiaProviderTestingId: '',
-    gratiaProviderForm: { name: '', kind: '', apiKey: '', enabled: true },
+    gratiaProviderForm: { displayName: '', name: '', kind: '', apiKey: '', enabled: true },
     gratiaProviderKeyMask: '••••••••••••',
     gratiaProviderFormError: '',
     providersLoading: false,
@@ -316,7 +316,7 @@ document.addEventListener('alpine:init', () => {
       this.gratiaProvidersLoading = true;
       this.gratiaProvidersError = '';
       try {
-        const res = await fetch('/api/v1/llm/providers', { credentials: 'include' });
+        const res = await fetch('/api/v1/llm/providers', { credentials: 'include', cache: 'no-store' });
         const data = res.ok ? await res.json() : [];
         if (!res.ok) {
           const err = typeof data === 'object' && data.error ? data.error : this.t('models.providersLoadFailed', 'Could not load providers.');
@@ -336,7 +336,7 @@ document.addEventListener('alpine:init', () => {
     openGratiaProviderCreate() {
       this.gratiaProviderEditing = false;
       this.gratiaProviderEditingId = '';
-      this.gratiaProviderForm = { name: '', kind: '', apiKey: '', enabled: true };
+      this.gratiaProviderForm = { displayName: '', name: '', kind: '', apiKey: '', enabled: true };
       this.gratiaProviderFormError = '';
       this.gratiaProviderModalOpen = true;
     },
@@ -346,6 +346,7 @@ document.addEventListener('alpine:init', () => {
       this.gratiaProviderEditingId = p.id;
       const hasKey = !!p.has_api_key;
       this.gratiaProviderForm = {
+        displayName: p.display_name || p.name || '',
         name: p.name || '',
         kind: p.kind || '',
         apiKey: hasKey ? this.gratiaProviderKeyMask : '',
@@ -355,10 +356,15 @@ document.addEventListener('alpine:init', () => {
       this.gratiaProviderModalOpen = true;
     },
 
+    providerLabel(p) {
+      return (p && (p.display_name || p.name)) || '';
+    },
+
     async saveGratiaProvider() {
       const name = (this.gratiaProviderForm.name || '').trim();
+      const displayName = (this.gratiaProviderForm.displayName || '').trim();
       if (!name) {
-        this.gratiaProviderFormError = this.t('providers.nameRequired', 'Provider name is required.');
+        this.gratiaProviderFormError = this.t('models.providerIdRequired', 'Provider id is required. Bifrost and models route on it (openrouter).');
         return;
       }
       if (!this.gratiaProviderEditing && !(this.gratiaProviderForm.apiKey || '').trim()) {
@@ -367,6 +373,7 @@ document.addEventListener('alpine:init', () => {
       }
       const body = {
         name,
+        display_name: displayName,
         kind: (this.gratiaProviderForm.kind || '').trim() || undefined,
         enabled: !!this.gratiaProviderForm.enabled,
       };

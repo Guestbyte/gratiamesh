@@ -205,12 +205,10 @@ export const prerender = true;
                   <button type="button" class="app-edit__btn app-edit__btn--ghost" @click="cancelEdit(m.id)">Cancel</button>
                 </div>
               </div>
-              <!-- Normal display (hidden while editing this message) -->
-              <template x-if="editingId !== m.id">
-                <template x-if="m.role === 'user'">
-                  <div class="app-msg__text" x-text="m.content || ' '"></div>
-                </template>
-                <template x-if="m.role !== 'user'">
+              <!-- One root: Alpine x-if clones only the first element, so a second template never renders. -->
+              <div x-show="editingId !== m.id">
+                <div x-show="m.role === 'user'" class="app-msg__text" x-text="m.content || ' '"></div>
+                <div x-show="m.role !== 'user'">
                   <div class="app-msg__markdown" x-html="renderMarkdown(m.content || '')"></div>
 
                   <!-- Q1.1 Thinking / reasoning toggle (G5) -->
@@ -245,8 +243,8 @@ export const prerender = true;
                       </template>
                     </div>
                   </template>
-                </template>
-              </template>
+                </div>
+              </div>
 
               <div class="app-msg__attachments" x-show="(m.attachments || []).length" x-cloak>
                 <template x-for="(att, ai) in (m.attachments || [])" :key="ai">

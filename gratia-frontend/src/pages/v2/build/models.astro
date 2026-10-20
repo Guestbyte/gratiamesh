@@ -322,12 +322,18 @@ export const prerender = true;
           <tbody>
             <template x-for="p in gratiaProviders" :key="p.id">
               <tr data-testid="v2-providers-row">
-                <td><span class="g2-cell-name" x-text="p.name"></span></td>
+                <td>
+                  <span class="g2-cell-name" x-text="providerLabel(p)"></span>
+                  <span class="g2-cell-muted" x-show="p.display_name && p.display_name !== p.name" x-text="p.name"></span>
+                </td>
                 <td x-text="p.kind"></td>
                 <td><span class="g2-status" :class="p.enabled ? 'ok' : 'off'" x-text="p.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"></span></td>
                 <td><span class="g2-badge" :class="p.has_api_key ? 'g2-badge--ok' : 'g2-badge--warn'" x-text="p.has_api_key ? t('models.credentialConfigured', 'Configured') : t('models.credentialMissing', 'Missing')"></span></td>
                 <td class="g2-table__td-actions">
-                  <button type="button" class="g2-icon-btn" :title="t('models.providerTest', 'Test')" :disabled="gratiaProviderTestingId === p.id" @click="testGratiaProvider(p)" data-testid="v2-providers-test">🔌</button>
+                  <button type="button" class="g2-icon-btn" :title="gratiaProviderTestingId === p.id ? t('common.testing', 'Testing…') : t('models.providerTest', 'Test')" :disabled="gratiaProviderTestingId === p.id" :aria-busy="gratiaProviderTestingId === p.id" @click="testGratiaProvider(p)" data-testid="v2-providers-test">
+                    <span x-show="gratiaProviderTestingId !== p.id">🔌</span>
+                    <span x-show="gratiaProviderTestingId === p.id" class="g2-spin" aria-hidden="true"></span>
+                  </button>
                   <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="openGratiaProviderEdit(p)" data-testid="v2-providers-edit">✏️</button>
                   <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteGratiaProvider(p)" data-testid="v2-providers-delete">🗑</button>
                 </td>
@@ -642,10 +648,16 @@ export const prerender = true;
           </div>
           <button type="button" class="g2-icon-btn" @click="gratiaProviderModalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
-        <form class="g2-dialog__body" @submit.prevent="saveGratiaProvider()">
+        <form class="g2-dialog__body" autocomplete="off" @submit.prevent="saveGratiaProvider()">
           <label class="g2-field">
-            <span class="g2-field__label" x-text="t('providers.name', 'Provider name') + ' *'"></span>
-            <input x-model="gratiaProviderForm.name" type="text" required class="g2-input" :placeholder="t('models.catalogProvider', 'Provider (openrouter, openai…)')" data-testid="v2-providers-form-name" />
+            <span class="g2-field__label" x-text="t('models.providerDisplayName', 'Name') + ' *'"></span>
+            <input x-model="gratiaProviderForm.displayName" type="text" required autocomplete="off" class="g2-input" data-testid="v2-providers-form-display-name" />
+            <p class="g2-field__hint" x-text="t('models.providerDisplayHint', 'Label in this list. It does not change how models call the provider.')"></p>
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('models.providerId', 'Provider id') + ' *'"></span>
+            <input x-model="gratiaProviderForm.name" type="text" required autocomplete="off" class="g2-input" :placeholder="t('models.catalogProvider', 'Provider (openrouter, openai…)')" data-testid="v2-providers-form-name" />
+            <p class="g2-field__hint" x-text="t('models.providerIdHint', 'Bifrost id models route on (openrouter/model). Changing it updates every model that uses this credential. Stored lowercase.')"></p>
           </label>
           <label class="g2-field">
             <span class="g2-field__label" x-text="t('models.providersColKind', 'Kind')"></span>
@@ -710,9 +722,8 @@ export const prerender = true;
         </footer>
       </div>
     </div>
-  </div>
 
-    <!-- Shared help modal -->
+    <!-- Shared help modal (inside g2Models; Alpine x-show does not cross components) -->
     <div
       x-show="helpSec"
       x-cloak
@@ -764,6 +775,13 @@ export const prerender = true;
     .g2-tab:hover { color: var(--g2-text-1); }
     .g2-tab--active { color: var(--g2-brand); border-bottom-color: var(--g2-brand); }
     .g2-cell-sub { display: block; font-size: 0.75rem; }
+    .g2-cell-muted { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
+    .g2-spin {
+      width: 0.85rem; height: 0.85rem; border-radius: 50%;
+      border: 2px solid currentColor; border-right-color: transparent;
+      display: inline-block; animation: g2-spin 0.7s linear infinite;
+    }
+    @keyframes g2-spin { to { transform: rotate(360deg); } }
     .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
     .g2-field--span { grid-column: 1 / -1; }
     .g2-api-wrap { display: flex; gap: 0.4rem; }
