@@ -134,7 +134,7 @@ export const prerender = true;
       <select x-model="providerFilter" class="g2-input g2-input--select" data-testid="v2-models-provider">
         <option value="" x-text="t('models.allProviders', 'All providers')"></option>
         <template x-for="p in providerFilterOptions" :key="p">
-          <option :value="p" x-text="p"></option>
+          <option :value="p" x-text="providerLabelForId(p)"></option>
         </template>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-models-status">
@@ -197,7 +197,7 @@ export const prerender = true;
                 <span class="g2-badge" :class="type(m) === 'embeddings' ? 'g2-badge--warn' : 'g2-badge--brand'" x-text="typeLabel(m)"></span>
               </td>
               <td>
-                <span class="g2-badge g2-badge--neutral" x-text="m.provider"></span>
+                <span class="g2-badge g2-badge--neutral" x-text="providerLabelForId(m.provider)"></span>
               </td>
               <td>
                 <button
@@ -249,7 +249,7 @@ export const prerender = true;
         <select x-model="catalogProvider" @change="loadCatalog(true)" class="g2-input g2-input--select" data-testid="v2-catalog-provider">
           <option value="" x-text="t('models.catalogAutoProvider', 'Auto (provider with keys)')"></option>
           <template x-for="p in catalogProviderOptions" :key="'cat-' + p">
-            <option :value="p" x-text="p"></option>
+            <option :value="p" x-text="providerLabelForId(p)"></option>
           </template>
         </select>
         <select x-model="catalogCapability" @change="loadCatalog(true)" class="g2-input g2-input--select" data-testid="v2-catalog-capability">
@@ -466,7 +466,7 @@ export const prerender = true;
               <select x-model="form.provider" class="g2-input g2-input--select" required data-testid="v2-models-form-provider">
                 <option value="" x-text="t('models.selectProvider', 'Select a provider…')"></option>
                 <template x-for="p in providerOptions" :key="p">
-                  <option :value="p" x-text="p"></option>
+                  <option :value="p" x-text="providerLabelForId(p)"></option>
                 </template>
               </select>
               <p x-show="providersLoading" class="g2-field__hint" x-text="t('models.loadingProviders', 'Loading providers from Bifrost…')"></p>
