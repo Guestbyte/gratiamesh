@@ -50,13 +50,13 @@ Pasada de seed del 2026-10-19 contra `https://vps.example.com`, sin `OPENROUTER_
 
 ## Inventario que debe estar sembrado
 
-Sin `OPENROUTER_API_KEY` los modelos, el knowledge y los agentes que dependen de ellos no se crean. El resto sí. Con la clave definida y un segundo `make seed`, aparecen también los modelos y los agentes de producto.
+Sin credencial en el proveedor `openrouter` los modelos, el knowledge y los agentes que dependen de ellos no se crean. El resto sí. Si el proveedor ya tiene clave, o `OPENROUTER_API_KEY` está en `.env`, un `make seed` crea también los modelos y los agentes de producto.
 
 | Qué | Nombre que debes encontrar | Dónde |
 |---|---|---|
 | Agente de plataforma | `GratiaMesh Assistant` (`gratia-assistant`) | Build → Agents |
 | Agentes de seed | `PoC Echo`, `PoC Echo Node.js`, `PoC Echo Go`, `Chat Assistant`, `Code Assistant`, `Support RAG`, `Security Guard`, `Support Supervisor`, `Demo Tourism` | Build → Agents. Solo si hay modelos. Si faltan, es `BLOQUEADO`, no un fallo de la lista. |
-| Modelos | `deepseek-v4-flash`, `gemini-2.5-flash-lite`, embeddings `text-embedding-3-small` | Build → Models. Requieren `OPENROUTER_API_KEY` y un proveedor `openrouter` con clave. |
+| Modelos | `deepseek-v4-flash`, `gemini-2.5-flash-lite`, embeddings `text-embedding-3-small` | Build → Models. Requieren un proveedor `openrouter` con clave (la de la UI, o `OPENROUTER_API_KEY` en el seed). |
 | Tools de plataforma | `gm_create_agent`, `gm_list_agents` (hay muchas `gm_*`) | Build → Tools |
 | Tools MCP | `add`, `fetch_post`, `demo_events` | Build → Tools |
 | Sandboxes | `poc-python`, `poc-nodejs`, `poc-go`, `demo-sandbox` | Build → Sandboxes |
