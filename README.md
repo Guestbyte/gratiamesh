@@ -18,7 +18,7 @@ Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 18**): **
 
 ![GratiaMesh: clients, ingress, api and worker, PostgreSQL, SeaweedFS, Bifrost](docs/assets/gratiamesh-architecture.png)
 
-One binary, two roles (`GRATIA_ROLE=api|worker`). PostgreSQL holds app data, vectors, the job queue and Bifrost config. Source: [`docs/ARCHITECTURE.d2`](docs/ARCHITECTURE.d2).
+One binary, two roles (`GRATIA_ROLE=api|worker`). PostgreSQL holds app data, vectors, the job queue and Bifrost config. Source: [`docs/ARCHITECTURE.d2`](docs/ARCHITECTURE.d2). Functional sequences (chat, agents, knowledge, models, tools, evals, jobs, webhooks): [`docs/FLOWS.md`](docs/FLOWS.md).
 
 ## Quick start — try GratiaMesh (one command)
 
@@ -91,6 +91,7 @@ curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
 | `STATUS.md` | Current POC state, implemented features |
 | `ARCHITECTURE.md` | Technical decisions, structure, roadmap |
 | `docs/ARCHITECTURE.d2` | Component and communication diagram (SVG/PNG in `docs/assets/`) |
+| `docs/FLOWS.md` | Functional sequence diagrams for chat, agents, knowledge, models, tools, evals, jobs, webhooks |
 | `PARITY_REPORT.md` | Internal maturity comparison (historical reference) |
 | `docs/DEPLOY.md` | Production deployment guide |
 | `deploy/k3s-dev/README.md` | Local development environment (k3s + Helm + air) |
