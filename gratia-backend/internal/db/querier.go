@@ -656,6 +656,7 @@ type Querier interface {
 	UpdateLLM(ctx context.Context, arg UpdateLLMParams) (GratiaLLM, error)
 	UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderParams) (GratiaLLMProvider, error)
 	UpdateLLMProviderLastSynced(ctx context.Context, id uuid.UUID) error
+	UpdateLLMsProviderName(ctx context.Context, arg UpdateLLMsProviderNameParams) error
 	UpdateMCPServer(ctx context.Context, arg UpdateMCPServerParams) (GratiaMCPServer, error)
 	UpdateMemoryConfig(ctx context.Context, dollar_1 []byte) error
 	UpdateOIDCProvider(ctx context.Context, arg UpdateOIDCProviderParams) (GratiaOIDCProvider, error)
