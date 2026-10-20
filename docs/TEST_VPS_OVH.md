@@ -136,7 +136,7 @@ Seguir [`deploy/bare/README.md`](../deploy/bare/README.md) y [`docs/PLAN_BARE_ME
 
 Consola: `https://vps-78b52581.vps.ovh.net/v2/login` (`root` / `root`).
 
-El guión numerado para devolver feedback por paso está en [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md). El seed de agentes, modelos, tools y datasources es `make seed` con `GRATIA_URL=https://vps-78b52581.vps.ovh.net`. Los modelos solo se crean si `OPENROUTER_API_KEY` está definida: la clave vive en el proveedor compartido, no en cada fila LLM.
+El guión numerado para devolver feedback por paso está en [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md). El seed de agentes, modelos, tools y datasources es `make seed` con `GRATIA_URL=https://vps-78b52581.vps.ovh.net`. Los modelos se crean si el proveedor `openrouter` ya tiene clave, o si `OPENROUTER_API_KEY` está definida. La clave vive en el proveedor compartido, no en cada fila LLM.
 
 ## Seguridad
 
