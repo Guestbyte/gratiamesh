@@ -1,0 +1,44 @@
+@startuml c4-worker
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+AddRelTag("async", $lineStyle=DashedLine(), $legendText="asíncrono")
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title Component diagram for the GratiaMesh worker
+
+Container_Boundary(worker, "Worker", "Go, GRATIA_ROLE=worker") {
+    Component(runner, "Runner", "Go", "ClaimNext con SKIP LOCKED y heartbeat")
+    Component(ingest, "Ingest", "Go", "Extrae, trocea y embebe")
+    Component(run, "agentrun", "Go, eino", "El mismo paquete que en el API")
+    Component(eval, "Eval runner", "Go", "Casos y jueces")
+    Component(reconcile, "Reconcile", "Go", "Providers y modelos")
+    Component(hooks, "Webhooks out", "Go", "POST firmado")
+    Component(retain, "Objetos", "Go", "Borra huérfanos")
+}
+
+ContainerDb_Ext(pg, "PostgreSQL 18", "PostgreSQL", "Datos, vectores y cola")
+ContainerDb_Ext(s3, "SeaweedFS", "S3", "Objetos")
+Container_Ext(bifrost, "Bifrost", "Go", "Gateway OpenAI")
+Container_Ext(tika, "Apache Tika", "Java", "Opcional")
+System_Ext(ext, "Sistema externo", "URL suscrita")
+
+Rel(runner, ingest, "Despacha", "IngestKnowledgeJob")
+Rel(runner, run, "Despacha", "AgentRunJob")
+Rel(runner, eval, "Despacha", "EvalRunJob")
+Rel(runner, reconcile, "Despacha", "ReconcileBifrostJob")
+Rel(runner, hooks, "Despacha", "WebhookDeliveryJob")
+Rel(runner, retain, "Despacha", "ReconcileObjectsJob")
+Rel(ingest, pg, "Escribe chunks", "SQL")
+Rel(ingest, s3, "Lee objetos", "S3")
+Rel(ingest, tika, "Extrae texto", "HTTP")
+Rel(ingest, bifrost, "Pide embeddings", "HTTP")
+Rel(run, bifrost, "Chat con tools", "HTTP")
+Rel(eval, bifrost, "Juzga", "llm_adherence")
+Rel(eval, pg, "Guarda scores", "SQL")
+Rel(reconcile, bifrost, "Espeja providers y modelos", "HTTP")
+Rel(hooks, ext, "Notifica", "POST firmado", $tags="async")
+Rel(retain, s3, "Borra huérfanos", "S3")
+Rel(retain, pg, "Purga filas", "SQL")
+
+@enduml

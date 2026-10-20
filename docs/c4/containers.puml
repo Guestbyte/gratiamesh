@@ -1,0 +1,47 @@
+@startuml c4-containers
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+AddRelTag("async", $lineStyle=DashedLine(), $legendText="asíncrono")
+LAYOUT_TOP_DOWN()
+LAYOUT_WITH_LEGEND()
+
+title Container diagram for GratiaMesh
+
+Person(operator, "Operador", "Usa la consola /v2")
+Person(user, "Usuario", "Usa el chat /app")
+Person(dev, "Integrador", "Usa el CLI y la API")
+
+System_Boundary(gm, "GratiaMesh") {
+    Container(ingress, "Ingress", "Caddy o Traefik", "Termina TLS y enruta")
+    Container(api, "API", "Go, GRATIA_ROLE=api", "REST, SSE y UI Astro embebida")
+    Container(worker, "Worker", "Go, GRATIA_ROLE=worker", "El mismo binario. Ejecuta jobs")
+    ContainerDb(pg, "PostgreSQL 18", "PostgreSQL", "Datos, vectores, cola y config de Bifrost")
+    ContainerDb(s3, "SeaweedFS", "S3", "Objetos y avatares")
+    Container(bifrost, "Bifrost", "Go", "Gateway OpenAI")
+    Container(tika, "Apache Tika", "Java", "Opcional. Extracción de texto")
+    Container(mcp, "Sandbox MCP", "HTTP", "Opcional. Tools en /mcp")
+}
+
+System_Ext(llm, "Proveedor LLM", "OpenRouter, OpenAI y otros")
+System_Ext(oidc, "IdP OIDC", "Opcional")
+System_Ext(ext, "Sistema externo", "Webhooks")
+
+Rel(operator, ingress, "Usa", "HTTPS")
+Rel(user, ingress, "Usa", "HTTPS")
+Rel(dev, ingress, "Llama", "HTTPS")
+Rel(ext, ingress, "Entrega un webhook", "HMAC")
+Rel(ingress, api, "Entrega", "páginas, REST, SSE")
+Rel(api, pg, "Lee y escribe", "SQL")
+Rel(api, s3, "Guarda objetos", "S3")
+Rel(api, bifrost, "Completa", "HTTP")
+Rel(api, mcp, "Invoca tools", "HTTP /mcp")
+Rel(api, oidc, "Autentica", "OIDC")
+Rel(worker, pg, "Reclama jobs", "SQL")
+Rel(worker, s3, "Lee y borra objetos", "S3")
+Rel(worker, bifrost, "OCR, embeddings y eval", "HTTP")
+Rel(worker, tika, "Extrae texto", "HTTP")
+Rel(worker, ext, "Notifica", "POST firmado", $tags="async")
+Rel(bifrost, pg, "Guarda su config", "SQL")
+Rel(bifrost, llm, "Completa", "HTTPS")
+
+@enduml
