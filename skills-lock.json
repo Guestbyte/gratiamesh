@@ -1,6 +1,12 @@
 {
   "version": 1,
   "skills": {
+    "c4-diagram-generator": {
+      "source": "a5c-ai/babysitter",
+      "sourceType": "github",
+      "skillPath": "library/specializations/software-architecture/skills/c4-diagram-generator/SKILL.md",
+      "computedHash": "fe3d37e4d17cc4fc7ca2cf925d828ffc016f1ea51bd19688653cb9eac92935fa"
+    },
     "caveman": {
       "source": "mattpocock/skills",
       "sourceType": "github",
