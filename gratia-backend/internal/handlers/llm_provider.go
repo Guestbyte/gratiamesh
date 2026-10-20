@@ -28,17 +28,21 @@ var validLLMProviderKinds = map[string]struct{}{
 }
 
 // LLMProviderRequest is the JSON body for POST/PUT /api/v1/llm/providers.
+// Name is the Bifrost provider id models route on (openrouter/model).
+// DisplayName is the list label; it is not sent to Bifrost.
 type LLMProviderRequest struct {
-	Name    string                 `json:"name"`
-	Kind    string                 `json:"kind,omitempty"`
-	Config  map[string]interface{} `json:"config,omitempty"`
-	Enabled *bool                  `json:"enabled,omitempty"`
-	APIKey  string                 `json:"api_key,omitempty"`
+	Name        string                 `json:"name"`
+	DisplayName *string                `json:"display_name,omitempty"`
+	Kind        string                 `json:"kind,omitempty"`
+	Config      map[string]interface{} `json:"config,omitempty"`
+	Enabled     *bool                  `json:"enabled,omitempty"`
+	APIKey      string                 `json:"api_key,omitempty"`
 }
 
 type llmProviderResponse struct {
 	ID           uuid.UUID          `json:"id"`
 	Name         string             `json:"name"`
+	DisplayName  string             `json:"display_name,omitempty"`
 	Kind         string             `json:"kind"`
 	Config       json.RawMessage    `json:"config,omitempty"`
 	Enabled      bool               `json:"enabled"`
@@ -95,6 +99,11 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		enabled = *req.Enabled
 	}
 	configJSON, err := encodeLLMProviderConfig(req.Config)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid config")
+		return
+	}
+	configJSON, err = applyProviderDisplayName(configJSON, req.DisplayName)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid config")
 		return
@@ -178,6 +187,11 @@ func UpdateLLMProvider(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, "invalid config")
 			return
 		}
+	}
+	configJSON, err = applyProviderDisplayName(configJSON, req.DisplayName)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid config")
+		return
 	}
 	apiKey := existing.APIKey
 	apiKeyEnc := existing.APIKeyEnc
@@ -295,6 +309,46 @@ func encodeLLMProviderConfig(cfg map[string]interface{}) ([]byte, error) {
 	return json.Marshal(cfg)
 }
 
+// applyProviderDisplayName stores the human label in config.display_name.
+// A nil display leaves config unchanged. An empty string removes the label.
+// The Bifrost provider id stays in llm_providers.name; models use that column.
+func applyProviderDisplayName(configJSON []byte, display *string) ([]byte, error) {
+	if display == nil {
+		if len(configJSON) == 0 {
+			return []byte("{}"), nil
+		}
+		return configJSON, nil
+	}
+	cfg := map[string]interface{}{}
+	if len(configJSON) > 0 && string(configJSON) != "null" {
+		if err := json.Unmarshal(configJSON, &cfg); err != nil {
+			return nil, err
+		}
+	}
+	if cfg == nil {
+		cfg = map[string]interface{}{}
+	}
+	label := strings.TrimSpace(*display)
+	if label == "" {
+		delete(cfg, "display_name")
+	} else {
+		cfg["display_name"] = label
+	}
+	return json.Marshal(cfg)
+}
+
+func providerDisplayName(configJSON []byte) string {
+	if len(configJSON) == 0 {
+		return ""
+	}
+	var cfg map[string]interface{}
+	if err := json.Unmarshal(configJSON, &cfg); err != nil {
+		return ""
+	}
+	s, _ := cfg["display_name"].(string)
+	return strings.TrimSpace(s)
+}
+
 func llmProviderHasAPIKey(p db.GratiaLLMProvider) bool {
 	return llmgateway.ProviderHasAPIKey(p)
 }
@@ -320,6 +374,7 @@ func newLLMProviderResponse(p db.GratiaLLMProvider) llmProviderResponse {
 	r := llmProviderResponse{
 		ID:           p.ID,
 		Name:         p.Name,
+		DisplayName:  providerDisplayName(p.Config),
 		Kind:         p.Kind,
 		Enabled:      p.Enabled,
 		HasAPIKey:    llmProviderHasAPIKey(p),
@@ -335,6 +390,7 @@ func newLLMProviderResponse(p db.GratiaLLMProvider) llmProviderResponse {
 
 func writeLLMProviderJSON(w http.ResponseWriter, status int, p db.GratiaLLMProvider) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(newLLMProviderResponse(p))
 }
@@ -345,6 +401,7 @@ func writeLLMProvidersJSON(w http.ResponseWriter, rows []db.GratiaLLMProvider) {
 		out[i] = newLLMProviderResponse(p)
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
 	_ = json.NewEncoder(w).Encode(out)
 }
 
