@@ -22,12 +22,12 @@ C4 model (context, containers, API and worker components): [`docs/C4.md`](docs/C
 
 ## Quick start — try GratiaMesh (one command)
 
-On Ubuntu, install Docker Engine and Compose v2. You do not clone the repository yourself, and nothing is compiled on the machine. The script prints the machine requirements and exits before cloning or starting containers when they are not met. It then shallow-clones only the Compose files into `~/.gratiamesh-try/src` and pulls published images.
+On Ubuntu, install Docker Engine and Compose v2. You do not clone the repository, and nothing is compiled on the machine. The script prints the machine requirements and exits before it downloads files or starts containers when they are not met. It then uses `curl` to download the Compose files into `~/.gratiamesh-try/src` and pulls the published images.
 
 The script checks all of this before it does any work:
 
 - Docker Engine running, and Docker Compose v2
-- `git` (only when the script is not already inside a checkout), `python3`, and `openssl`
+- `curl`, `python3`, and `openssl`
 - 3500 MiB of effective memory (available RAM plus half of free swap)
 - 15 GiB free under your home directory
 
