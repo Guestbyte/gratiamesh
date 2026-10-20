@@ -1,13 +1,28 @@
 #!/usr/bin/env bash
 # GratiaMesh P0 — try in one command (bare Docker, no k3s).
 #   curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/scripts/try-gratia.sh | bash
-#   bash scripts/try-gratia.sh          # from a clone
-#   GRATIA_TRY_REPO_PATH=/path bash scripts/try-gratia.sh down
+#   bash scripts/try-gratia.sh          # from a checkout
+#   bash ~/.gratiamesh-try/src/scripts/try-gratia.sh down
 set -euo pipefail
 
 GRATIA_TRY_REPO="${GRATIA_TRY_REPO:-Guestbyte/gratiamesh}"
 GRATIA_TRY_REF="${GRATIA_TRY_REF:-main}"
 GRATIA_TRY_DIR="${GRATIA_TRY_DIR:-${HOME}/.gratiamesh-try/src}"
+GRATIA_TRY_RAW_BASE="${GRATIA_TRY_RAW_BASE:-https://raw.githubusercontent.com/${GRATIA_TRY_REPO}/${GRATIA_TRY_REF}}"
+# Compose files and the few configs they mount. No git clone.
+TRY_BUNDLE_FILES=(
+  scripts/try-gratia.sh
+  deploy/bare/docker-compose.deps.yml
+  deploy/bare/docker-compose.api.yml
+  deploy/bare/docker-compose.try.yml
+  deploy/bare/env.dev.example
+  deploy/bare/scripts/prepare_env.py
+  deploy/bare/scripts/memory-secrets.sh
+  deploy/bare/postgres/init/01-extensions.sql
+  deploy/bare/bifrost/config.json
+  deploy/bare/seaweedfs/s3.json
+)
+USED_REMOTE_BUNDLE=0
 GRATIA_TRY_MIN_RAM_MB="${GRATIA_TRY_MIN_RAM_MB:-3500}"
 GRATIA_TRY_MIN_DISK_GB="${GRATIA_TRY_MIN_DISK_GB:-15}"
 GRATIA_LOGIN_URL="${GRATIA_LOGIN_URL:-http://127.0.0.1:8080/v2/login}"
@@ -25,8 +40,8 @@ need_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "missing required command: $1"
 }
 
-# True when Compose files are not already on disk and up/down must clone them.
-needs_clone() {
+# True when this process is not already sitting in a GratiaMesh checkout.
+needs_remote_bundle() {
   if [[ -n "${GRATIA_TRY_REPO_PATH:-}" ]]; then
     return 1
   fi
@@ -43,11 +58,29 @@ needs_clone() {
   return 0
 }
 
+fetch_try_bundle() {
+  local dest="$1"
+  local stage rel base
+  need_cmd curl
+  base="${GRATIA_TRY_RAW_BASE%/}"
+  stage="$(mktemp -d)"
+  log "fetching Compose files with curl from ${base}"
+  for rel in "${TRY_BUNDLE_FILES[@]}"; do
+    mkdir -p "${stage}/$(dirname "${rel}")"
+    curl -fsSL "${base}/${rel}" -o "${stage}/${rel}"
+  done
+  chmod +x "${stage}/scripts/try-gratia.sh" "${stage}/deploy/bare/scripts/memory-secrets.sh"
+  mkdir -p "${dest}"
+  cp -a "${stage}/." "${dest}/"
+  rm -rf "${stage}"
+  USED_REMOTE_BUNDLE=1
+}
+
 print_requirements() {
   log "machine requirements (checked before ${ACTION} does any work):"
   log "  Docker Engine with the daemon running"
   log "  Docker Compose v2 (docker compose version)"
-  log "  git, when this script is not already inside a GratiaMesh checkout"
+  log "  curl, to download the Compose files (no git clone)"
   log "  python3 and openssl"
   log "  ${GRATIA_TRY_MIN_RAM_MB} MiB effective memory (available RAM + half of free swap)"
   log "  ${GRATIA_TRY_MIN_DISK_GB} GiB free under ${HOME}"
@@ -88,8 +121,8 @@ preflight() {
       ;;
   esac
 
-  if needs_clone && ! command -v git >/dev/null 2>&1; then
-    errors+=("git is required to fetch the Compose files into ${GRATIA_TRY_DIR}")
+  if needs_remote_bundle && ! command -v curl >/dev/null 2>&1; then
+    errors+=("curl is required to download the Compose files into ${GRATIA_TRY_DIR}")
   fi
   if ! command -v python3 >/dev/null 2>&1; then
     errors+=("python3 is required to prepare deploy/bare/.env")
@@ -150,22 +183,18 @@ ensure_repo() {
   local root
   root="$(resolve_repo_root)"
   if [[ -n "${root}" ]]; then
-    log "using repo at ${root}"
+    log "using checkout at ${root}"
     echo "${root}"
     return
   fi
-  need_cmd git
-  if [[ ! -d "${GRATIA_TRY_DIR}/.git" ]]; then
-    log "cloning ${GRATIA_TRY_REPO} (${GRATIA_TRY_REF}) into ${GRATIA_TRY_DIR}…"
-    mkdir -p "$(dirname "${GRATIA_TRY_DIR}")"
-    git clone --depth 1 --branch "${GRATIA_TRY_REF}" \
-      "https://github.com/${GRATIA_TRY_REPO}.git" "${GRATIA_TRY_DIR}"
-  else
-    log "refreshing shallow clone in ${GRATIA_TRY_DIR}…"
-    git -C "${GRATIA_TRY_DIR}" fetch --depth 1 origin "${GRATIA_TRY_REF}" 2>/dev/null || true
-    git -C "${GRATIA_TRY_DIR}" checkout -q "${GRATIA_TRY_REF}" 2>/dev/null || true
-    git -C "${GRATIA_TRY_DIR}" pull --ff-only origin "${GRATIA_TRY_REF}" 2>/dev/null || true
+  if [[ "${ACTION}" != "up" && -f "${GRATIA_TRY_DIR}/deploy/bare/docker-compose.deps.yml" ]]; then
+    log "using Compose files in ${GRATIA_TRY_DIR}"
+    USED_REMOTE_BUNDLE=1
+    echo "${GRATIA_TRY_DIR}"
+    return
   fi
+  fetch_try_bundle "${GRATIA_TRY_DIR}"
+  log "Compose files saved in ${GRATIA_TRY_DIR}"
   echo "${GRATIA_TRY_DIR}"
 }
 
@@ -234,7 +263,7 @@ cmd_up() {
   wait_api
   log "ready"
   local stop_cmd="bash ${GRATIA_TRY_DIR}/scripts/try-gratia.sh down"
-  if [[ -n "${GRATIA_TRY_REPO_PATH:-}" ]] || [[ -f "$(script_dir)/../Makefile" ]]; then
+  if [[ "${USED_REMOTE_BUNDLE}" != "1" ]] && { [[ -n "${GRATIA_TRY_REPO_PATH:-}" ]] || [[ -f "$(script_dir)/../Makefile" ]]; }; then
     stop_cmd="make try-gratia-down"
   fi
   echo ""
