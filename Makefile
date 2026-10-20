@@ -533,6 +533,22 @@ run-binary: build
 docs:
 	@less $(ROOT)/README.md
 
+# Render docs/ARCHITECTURE.d2 and docs/flows/*.d2 into docs/assets/.
+# Needs d2 on PATH. PNG needs rsvg-convert.
+diagrams:
+	@command -v d2 >/dev/null || { echo "d2 not on PATH"; exit 1; }
+	d2 --layout dagre --pad 40 docs/ARCHITECTURE.d2 docs/assets/gratiamesh-architecture.svg
+	@for f in docs/flows/*.d2; do \
+		base=$$(basename "$$f" .d2); \
+		d2 --pad 28 "$$f" "docs/assets/flow-$$base.svg"; \
+	done
+	@if command -v rsvg-convert >/dev/null; then \
+		rsvg-convert -w 2200 docs/assets/gratiamesh-architecture.svg -o docs/assets/gratiamesh-architecture.png; \
+		for f in docs/assets/flow-*.svg; do \
+			rsvg-convert -w 1600 "$$f" -o "$${f%.svg}.png"; \
+		done; \
+	fi
+
 # =============================================================================
 # CLI (gratiamesh-cli)
 # =============================================================================
