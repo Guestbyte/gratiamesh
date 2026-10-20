@@ -170,9 +170,13 @@
             const list = await res.json();
             const arr = Array.isArray(list) ? list : (list.agents || []);
             this.agents = arr.filter((a) => a.enabled !== false);
-            if (this.agents.length && (!this.defaultAgent || !this.defaultAgent.name)) {
-              const match = this.defaultAgent ? this.agents.find((a) => a.id === this.defaultAgent.id) : null;
-              this.defaultAgent = match || null;
+            if (this.defaultAgent?.id) {
+              const match = this.agents.find((a) => a.id === this.defaultAgent.id);
+              this.defaultAgent = match || this.defaultAgent;
+            }
+            if (!this.defaultAgent?.id && this.agents.length) {
+              const chat = this.agents.find((a) => a.indicator === 'chat-assistant') || this.agents[0];
+              this.defaultAgent = chat;
             }
           } finally { this.agentsLoaded = true; }
         },
@@ -371,10 +375,20 @@
           }
         },
         // consumes SSE or JSON; appends a streaming assistant bubble
+        runErrorMessage(res, raw) {
+          if (!raw) return 'The assistant could not reply. Try again.';
+          try {
+            const data = JSON.parse(raw);
+            if (data && data.error) return String(data.error);
+            if (data && data.message) return String(data.message);
+          } catch (_e) { /* plain text */ }
+          return raw.length > 200 ? raw.slice(0, 200) + '…' : raw;
+        },
+
         async _consume(res, sid) {
           if (!res.ok) {
             const t = await res.text().catch(() => '');
-            if (t) this.error = t.slice(0, 120);
+            this.error = this.runErrorMessage(res, t);
             return false;
           }
           const ct = res.headers.get('content-type') || '';
@@ -386,9 +400,11 @@
           // SSE
           this.aborter = new AbortController();
           let acc = '';
+          let streamErr = '';
           const reader = res.body.getReader();
           const decoder = new TextDecoder();
           let done = false;
+          let sseEvent = '';
           this.streaming = true;
           this.messages.push({ role: 'assistant', content: '' });
           const ai = this.messages.length - 1;
@@ -399,18 +415,38 @@
               const chunk = decoder.decode(value, { stream: !done });
               const lines = chunk.split('\n');
               for (const line of lines) {
+                if (line.startsWith('event: ')) {
+                  sseEvent = line.slice(7).trim();
+                  continue;
+                }
                 if (line.startsWith('data: ')) {
                   const payload = line.slice(6);
                   if (payload === '[DONE]') { done = true; break; }
+                  if (sseEvent === 'error') {
+                    streamErr = payload;
+                    done = true;
+                    break;
+                  }
                   acc += payload;
                   this.messages[ai].content = acc;
                   if (this.autoScroll()) this.scrollBottom();
+                  sseEvent = '';
                 }
               }
             }
           }
           this.streaming = false;
           this.aborter = null;
+          if (streamErr) {
+            this.messages.pop();
+            this.error = this.runErrorMessage(res, streamErr);
+            return false;
+          }
+          if (!String(acc).trim()) {
+            this.messages.pop();
+            this.error = 'The assistant returned an empty reply.';
+            return false;
+          }
           return true;
         },
         stopGeneration() {

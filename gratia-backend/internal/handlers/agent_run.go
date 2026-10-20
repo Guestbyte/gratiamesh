@@ -548,6 +548,11 @@ var errInvalidSessionID = errors.New("invalid session_id")
 var errSessionForbidden = errors.New("session forbidden")
 
 func writeRunnerError(w http.ResponseWriter, err error) {
+	msg := err.Error()
+	if strings.Contains(msg, "provider") && strings.Contains(msg, "is disabled") {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "LLM provider is disabled. Re-enable it under Build → Models → Providers.")
+		return
+	}
 	switch {
 	case errors.Is(err, agentrun.ErrEmbedderUnavailable):
 		httpx.WriteError(w, http.StatusServiceUnavailable, "embedding service unavailable; check Bifrost/LiteLLM for RAG")
