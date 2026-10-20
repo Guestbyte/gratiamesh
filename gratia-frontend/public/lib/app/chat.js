@@ -113,7 +113,7 @@
 
         async init() {
           await this.loadMe();
-          this.loadAgents();
+          await this.loadAgents();
           this.loadBranding();
           this.loadMyDocs();
           // bind copy for code blocks
@@ -316,6 +316,7 @@
           const text = this.draft.trim();
           const attIds = this.pendingAttachments.map((a) => a.id).filter(Boolean);
           if ((!text && !attIds.length) || this.busy) return;
+          if (!this.agentsLoaded) await this.loadAgents();
           this.error = '';
           this.draft = '';
           this.clearDraftStorage();
@@ -555,7 +556,7 @@
         },
 
         async rollback(text) {
-          this.messages = this.messages.filter((m) => !(m.role === 'user' && m.content === text && !m.id));
+          this.messages = this.messages.filter((m) => !(m.role === 'user' && m.content === text && String(m.id || '').startsWith('u')));
           this.busy = false;
           this.streaming = false;
           this.draft = text;
@@ -624,7 +625,6 @@
             const created = await createRes.json();
             const sid = created.session_id;
             this.sessionId = sid;
-            this.messages = [];
             this.hasMore = false;
             this.editContent = {};
             history.replaceState({}, '', '/app/?session=' + sid);
