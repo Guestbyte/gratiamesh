@@ -108,6 +108,7 @@ make bare-host-down
 
 # E2E desde el agente / portátil:
 make test-e2e-vps GRATIA_PUBLIC_URL=https://vps-78b52581.vps.ovh.net
+make functional-vps GRATIA_PUBLIC_URL=https://vps-78b52581.vps.ovh.net
 ```
 
 ## Sidecar ai-memory (deps, aún sin tools de agente)
