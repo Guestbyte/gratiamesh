@@ -456,7 +456,19 @@ document.addEventListener('alpine:init', () => {
       if (data.error) {
         const code = String(data.error);
         if (status === 403) {
+          if (code === 'forbidden') {
+            return this.t(
+              'assistantWidget.sessionForbidden',
+              'This chat session is not available for your account. Start a new conversation.',
+            );
+          }
           return this.t('assistantWidget.forbidden', 'Forbidden ({error}).', { error: code });
+        }
+        if (status === 503 && /provider.*disabled/i.test(code + (data.message || ''))) {
+          return this.t(
+            'assistantWidget.providerDisabled',
+            'The LLM provider is disabled. Re-enable it under Build → Models → Providers.',
+          );
         }
         return code;
       }
