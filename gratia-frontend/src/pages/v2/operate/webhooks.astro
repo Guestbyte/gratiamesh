@@ -634,9 +634,8 @@ export const prerender = true;
         </footer>
       </div>
     </div>
-  </div>
 
-    <!-- Shared help modal -->
+    <!-- Shared help modal (inside g2Webhooks; Alpine x-show does not cross components) -->
     <div
       x-show="helpSec"
       x-cloak
