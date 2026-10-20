@@ -1,0 +1,67 @@
+# Render: d2 --pad 24 docs/flows/webhooks.d2 docs/assets/flow-webhooks.svg
+direction: down
+grid-rows: 2
+
+inbound: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  ext: "Sistema externo" {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+  api: API {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: PostgreSQL {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  jobs: "Cola jobs" {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  tools: tools.Invoke {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+
+  ext -> api: "POST /api/v1/hooks/id y HMAC"
+  api -> pg: "allowlist, rate, firma, idempotencia"
+  api -> pg: webhook_deliveries
+  api -> jobs: "agent_prompt: AgentRunJob y 202"
+  api -> tools: "tool_invoke: sync y 200"
+}
+
+outbound: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  platform: Plataforma {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: PostgreSQL {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  jobs: Worker {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  client: "URL del cliente" {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+  }
+
+  platform -> pg: "evento: run, reindex, job, audit, cuota"
+  pg -> jobs: "suscripción coincide: WebhookDeliveryJob"
+  jobs -> client: "POST firmado"
+  client -> jobs: HTTP
+  jobs -> pg: "succeeded, reintento o dead"
+}

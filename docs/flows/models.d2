@@ -1,0 +1,42 @@
+# Render: d2 --pad 24 docs/flows/models.d2 docs/assets/flow-models.svg
+direction: down
+
+providers: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  admin: Consola {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+  api: API {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: PostgreSQL {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  jobs: Worker {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  bifrost: Bifrost {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+  }
+  runtime: "Chat, agente, eval" {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+
+  admin -> api: "crea el provider y la clave"
+  api -> pg: "llm_providers, clave sellada"
+  admin -> api: "crea el modelo, sin clave propia"
+  api -> pg: "llms, apunta al provider"
+  jobs -> bifrost: "ReconcileBifrostJob espeja providers y modelos"
+  runtime -> pg: "ResolveLLMAPIKey por nombre de provider"
+  runtime -> bifrost: "la llamada usa el modelo sincronizado"
+}

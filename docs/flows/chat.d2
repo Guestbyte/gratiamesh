@@ -1,0 +1,114 @@
+# Render: d2 --pad 24 docs/flows/chat.d2 docs/assets/flow-chat.svg
+direction: down
+grid-rows: 3
+
+llm: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  user: "Usuario /app" {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+  api: API {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: PostgreSQL {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  s3: SeaweedFS {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  bifrost: Bifrost {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+  }
+  provider: "Proveedor LLM" {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+  }
+
+  user -> api: "crea sesión con llm_id"
+  api -> pg: chat_sessions
+  user -> api: "POST /chat/sessions/id/run"
+  api -> pg: "cuota y mensaje user"
+  api -> s3: "adjuntos, si hay"
+  api -> bifrost: "chat completion"
+  bifrost -> provider: HTTPS
+  provider -> bifrost: "texto y usage"
+  bifrost -> api: respuesta
+  api -> pg: "respuesta y usage"
+  api -> user: JSON
+}
+
+agent: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  user: "Usuario /app" {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+  api: API {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: PostgreSQL {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  run: "agentrun" {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+
+  user -> api: "crea sesión con agent_id"
+  api -> pg: chat_sessions
+  user -> api: "POST /agents/id/run?stream=1"
+  api -> pg: "sesión, mensaje, guardrails"
+  api -> run: agentrun
+  run -> api: "respuesta completa"
+  api -> user: "un frame SSE"
+}
+
+responses: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  client: "Cliente API" {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+  api: API {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: PostgreSQL {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  bifrost: Bifrost {
+    style.fill: "#f8eee8"
+    style.stroke: "#8a4b32"
+  }
+  run: agentrun {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+
+  client -> api: "POST /v1/responses"
+  api -> pg: "LLM o agente"
+  api -> bifrost: "passthrough si es LLM"
+  api -> run: "agentrun si es agente"
+  api -> pg: "conversación y usage"
+  api -> client: "JSON o SSE"
+}

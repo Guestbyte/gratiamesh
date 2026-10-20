@@ -1,0 +1,53 @@
+# Render: d2 --pad 24 docs/flows/jobs.d2 docs/assets/flow-jobs.svg
+direction: down
+grid-rows: 2
+
+queue: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  api: "API o scheduler" {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  pg: "background_jobs" {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+  worker: Worker {
+    style.fill: "#e7f2eb"
+    style.stroke: "#2f6b4f"
+  }
+  work: "Worker del kind" {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+
+  api -> pg: "INSERT pending"
+  worker -> pg: "ClaimNext, SKIP LOCKED"
+  worker -> pg: "heartbeat cada 15s"
+  worker -> work: "ejecuta el kind"
+  work -> pg: "complete o fail"
+}
+
+lost: "" {
+  shape: sequence_diagram
+  style.stroke: transparent
+  style.fill: transparent
+  style.stroke-width: 0
+
+  case: Caso {
+    style.fill: "#f6f1e7"
+    style.stroke: "#8a6a3b"
+  }
+  pg: "background_jobs" {
+    style.fill: "#e7eef8"
+    style.stroke: "#2c4a7c"
+  }
+
+  case -> pg: "heartbeat con 0 filas: cancela"
+  case -> pg: "reaper: el row vuelve a pending"
+  case -> pg: "error permanente: DLQ"
+}
