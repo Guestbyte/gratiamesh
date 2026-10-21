@@ -11,7 +11,7 @@ const SEED_FILE = process.env.GRATIA_MCP_SEED_FILE || '/app/seed.json';
 const SANDBOX_NAME = process.env.GRATIA_MCP_SANDBOX || 'poc-node';
 const SNAPSHOT_URL = (process.env.GRATIA_SNAPSHOT_URL || '').trim();
 const SNAPSHOT_KEY = process.env.GRATIA_MCP_PUBLISH_KEY || 'dev-mcp-key';
-const SNAPSHOT_TTL = parseInt(process.env.GRATIA_SNAPSHOT_TTL_SEC || '30', 10) || 30;
+const SNAPSHOT_TTL = Number.parseInt(process.env.GRATIA_SNAPSHOT_TTL_SEC || '30', 10) || 30;
 const DEFAULT_EXECUTION_TIMEOUT_SEC = 60;
 const MAX_EXECUTION_TIMEOUT_SEC = 120;
 const MCP_KEY_HEADER = 'x-gratia-mcp-key';
@@ -88,7 +88,7 @@ async function loadSandboxDefinition() {
 }
 
 function normalizeTimeout(raw) {
-  let value = parseInt(raw, 10);
+  let value = Number.parseInt(raw, 10);
   if (!Number.isFinite(value) || value <= 0) value = DEFAULT_EXECUTION_TIMEOUT_SEC;
   if (value > MAX_EXECUTION_TIMEOUT_SEC) value = MAX_EXECUTION_TIMEOUT_SEC;
   return value;
@@ -282,7 +282,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-const port = parseInt(process.env.PORT || '8080', 10);
+const port = Number.parseInt(process.env.PORT || '8080', 10);
 server.listen(port, '0.0.0.0', () => {
   log(`serving sandbox=${SANDBOX_NAME} port=${port} runtime=nodejs snapshot=${SNAPSHOT_URL || 'seed:' + SEED_FILE}`);
 });

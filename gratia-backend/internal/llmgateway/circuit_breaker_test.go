@@ -12,7 +12,7 @@ func TestCircuitBreakerClosedOpenHalfOpenClosed(t *testing.T) {
 	cfg := CircuitBreakerConfig{Enabled: true, FailureThreshold: 2, OpenTimeout: time.Second}
 	b := NewCircuitBreaker(cfg)
 	now := time.Now()
-	if !b.Allow(now) || !b.Allow(now) {
+	if ok := b.Allow(now); !ok || !b.Allow(now) {
 		t.Fatal("closed breaker should allow requests")
 	}
 	b.RecordFailure(now)
