@@ -100,7 +100,8 @@ export const prerender = true;
             try {
               const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
               if (meRes.ok) {
-                window.location.replace('/app/');
+                const me = await meRes.json().catch(() => null);
+                window.location.replace(me && me.setup_required ? '/v2/setup/' : '/app/');
                 return;
               }
             } catch (_e) {}
@@ -139,7 +140,9 @@ export const prerender = true;
                 body: JSON.stringify({ email: this.email, password: this.password }),
               });
               if (res.ok) {
-                window.location.href = '/app/';
+                const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+                const me = meRes.ok ? await meRes.json().catch(() => null) : null;
+                window.location.href = me && me.setup_required ? '/v2/setup/' : '/app/';
                 return;
               }
               this.error = 'Invalid credentials';

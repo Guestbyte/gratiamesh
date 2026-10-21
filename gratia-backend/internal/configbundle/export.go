@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"gratia/internal/datasources"
 	"gratia/internal/db"
@@ -113,6 +114,8 @@ func (e *Exporter) loadAppSettings(ctx context.Context, inv *Inventory) error {
 		BrandTheme:                BytesToMap(row.BrandTheme),
 		AutoscalingConfig:         BytesToMap(row.AutoscalingConfig),
 		LLMProviderDefaults:       BytesToMap(row.LLMProviderDefaults),
+		SetupCompletedAt:          setupCompletedExport(row.SetupCompletedAt),
+		SetupIntent:               BytesToMap(row.SetupIntent),
 	}
 	return nil
 }
@@ -558,6 +561,13 @@ func (e *Exporter) loadAgents(ctx context.Context, inv *Inventory) error {
 		offset += listPageSize
 	}
 	return nil
+}
+
+func setupCompletedExport(t pgtype.Timestamptz) string {
+	if !t.Valid {
+		return ""
+	}
+	return t.Time.UTC().Format(time.RFC3339)
 }
 
 func textStr(t pgtype.Text) string {
