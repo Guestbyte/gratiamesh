@@ -45,18 +45,20 @@ Igual filosofía que producción bare ([`deploy/bare/README.md`](../deploy/bare/
 
 ## 4. Wizard (F4 bare) — pasos funcionales
 
-UI o CLI interactivo (`gratiamesh platform configure` / primera visita `/v2/setup`):
+El detalle y el corte de implementación están en [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md). Esta tabla queda alineada con ese veredicto: `JWT_SECRET` no se pide en `/v2/setup` (lo genera el instalador, en el secreto de plataforma).
 
-| Paso | Qué configura | Obligatorio |
-|------|----------------|-------------|
-| 1 | Idioma / “solo local” vs dominio público | Sí |
-| 2 | **Proveedor LLM** (OpenRouter u OpenAI key → Bifrost) | Sí para seed/eval LLM |
-| 3 | `JWT_SECRET` + password admin (sustituir `root/root`) | Sí |
-| 4 | Health deps (PG, Bifrost, S3) | Auto |
-| 5 | **Opcional:** import demo seed *o* “subir mi dataset eval” | No |
-| 6 | Atajo: “Run sample eval suite” / “Open playground” | Recomendado |
+UI (`/v2/setup` en la primera visita de un superadmin, base nueva):
 
-**Criterio de éxito:** tras wizard, `GET /api/v1/ready` verde y usuario en `/v2/` o wizard eval con un run `completed`.
+| Paso | Qué configura | Obligatorio | Quién |
+|------|----------------|-------------|--------|
+| 0 | Postgres, Bifrost y storage en `GET /health` | Sí, antes del formulario | La página espera y reintenta |
+| 1 | Password del superadmin de la sesión (sustituir `root/root`) | Sí | Formulario. El login admin redirige aquí |
+| 2 | Proveedor + API key, modelo de chat y probe, en la misma página. Barra: no embedding, entrada imagen, contexto ≥ 16384, tools, probe ≤ 20 s | Sí | Formulario. Asigna ese LLM a `gratia-assistant` |
+| 3 | Salud del entorno, uso primario y plan de configuración | Sí para cerrar el wizard | Asistente, con `confirm=true` |
+
+Copy en inglés. Importar un dataset o lanzar un eval no es un paso del wizard.
+
+**Criterio de éxito:** `/health` verde, contraseña distinta de `root`, modelo base asignado al asistente, y la primera respuesta del asistente dice la salud y un plan de configuración.
 
 ---
 
@@ -122,4 +124,4 @@ Se comunican en roadmap como “production hardening”, no en el primer comando
 - VPS OVH: `make vps-sync` / `vps-deploy` / `bare-host-up` — validación interna ✅  
 - Eval MVP: Operate `/v2/operate/eval-*` ✅  
 - P0 ✅ `scripts/try-gratia.sh` + `make try-gratia` + README quickstart  
-- Falta: wizard (P1) + landing `#quickstart` + binarios release sin clone
+- Falta: wizard (P1, ver [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md)) + landing `#quickstart` + binarios release sin clone

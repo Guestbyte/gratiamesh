@@ -18,6 +18,10 @@
               window.location.replace('/app/login');
               return;
             }
+            if (u.setup_required) {
+              window.location.replace('/v2/setup/');
+              return;
+            }
             if (u.role && u.role !== 'user') {
               // Admins may use the end-user chat; keep them here, show a banner.
               document.body.classList.add('app-is-admin');

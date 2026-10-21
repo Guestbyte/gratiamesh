@@ -230,6 +230,12 @@ window.__i18nData = {
             const next = this.safeNextUrl() || '/v2/';
             return '/api/v1/auth/oidc/start?provider=' + encodeURIComponent(name) + '&next=' + encodeURIComponent(next);
           },
+          landing(me) {
+            const perms = Array.isArray(me && me.permissions) ? me.permissions : [];
+            if (me && me.setup_required && perms.includes('ui.admin_access')) return '/v2/setup/';
+            if (perms.includes('ui.admin_access')) return this.safeNextUrl() || '/v2/';
+            return '/app/';
+          },
           t(key, fallback) {
             if (typeof window.t === 'function') return window.t(key, fallback);
             return fallback;
@@ -246,9 +252,7 @@ window.__i18nData = {
               const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
               if (meRes.ok) {
                 const me = await meRes.json().catch(() => null);
-                const perms = Array.isArray(me?.permissions) ? me.permissions : [];
-                const next = perms.includes('ui.admin_access') ? (this.safeNextUrl() || '/v2/') : '/app/';
-                window.location.replace(next);
+                window.location.replace(this.landing(me));
                 return;
               }
             } catch (_e) {}
@@ -337,9 +341,7 @@ window.__i18nData = {
               if (res.ok) {
                 const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
                 const me = meRes.ok ? await meRes.json().catch(() => null) : null;
-                const perms = Array.isArray(me?.permissions) ? me.permissions : [];
-                const next = perms.includes('ui.admin_access') ? this.safeNextUrl() : null;
-                window.location.href = next || (perms.includes('ui.admin_access') ? '/v2/' : '/app/');
+                window.location.href = this.landing(me);
                 return;
               }
               this.error = 'Invalid credentials';
