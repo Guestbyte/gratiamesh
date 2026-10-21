@@ -19,7 +19,7 @@ k3s-dev queda como **advanced / contributors**, no como puerta de entrada OSS.
 
 | # | Camino | Audiencia | Estado |
 |---|--------|-----------|--------|
-| **A** | `curl -fsSL …/try-gratia.sh \| bash` | Evaluador OSS, laptop Linux/macOS (WSL) | ✅ `scripts/try-gratia.sh` |
+| **A** | `deploy/compose/docker-compose.yml` + `.env` | Evaluador OSS / VPS público, sin clone | ✅ `deploy/compose/` · `scripts/install-compose.sh` |
 | **B** | `docker run …` (imagen “try” o compose embebido) | Quien ya usa Docker | 📋 diseño |
 | **C** | `gratiamesh platform install --mode=bare` | Mismo que A, segunda iteración | 📋 revisar [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) — **pivot D2** de k3s-only a **bare default** |
 | **D** | `git clone` + `make bare-host-up` | Maintainers, tu VPS OVH | ✅ viable hoy |
