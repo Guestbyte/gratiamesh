@@ -1,6 +1,7 @@
 package textgraphsvc
 
 import (
+	"math"
 	"testing"
 
 	"gratia/internal/repository/graphrepo"
@@ -95,13 +96,14 @@ func TestBuildOps_ClampsOutOfRangeWeights(t *testing.T) {
 			{Source: "A", Target: "B", RelType: "K", Weight: -5},
 			{Source: "B", Target: "C", RelType: "K", Weight: 9999},
 			{Source: "C", Target: "D", RelType: "K", Weight: 0.5}, // valid
+			{Source: "D", Target: "E", RelType: "K", Weight: math.NaN()},
 		},
 	}
 	ops := BuildOps(in)
-	if len(ops) != 3 {
-		t.Fatalf("all 3 should pass through, got %d", len(ops))
+	if len(ops) != 4 {
+		t.Fatalf("all 4 should pass through, got %d", len(ops))
 	}
-	for i, want := range []float32{1.0, 1.0, 0.5} {
+	for i, want := range []float32{1.0, 1.0, 0.5, 1.0} {
 		if ops[i].Weight != want {
 			t.Errorf("op[%d].Weight = %v, want %v", i, ops[i].Weight, want)
 		}

@@ -28,7 +28,8 @@ func TestDiscoverAuthSemantics(t *testing.T) {
 	other := uuid.New()
 
 	// same id → not cross
-	if cross := self != self; cross {
+	left, right := self, self
+	if left != right {
 		t.Fatal("self")
 	}
 	if !(other != self) {

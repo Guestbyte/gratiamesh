@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"math"
 	"strings"
 
 	"gratia/internal/db"
@@ -101,19 +102,18 @@ func BuildOps(result ExtractionResult) []graphrepo.GraphOp {
 			continue
 		}
 		weight := r.Weight
-		if weight < 0 || weight > 100 || weight != weight {
-			// NaN-safe: weight != weight when NaN. Outside [0,100]
-			// clamp to 1.0 silently rather than reject (we have
-			// already accepted the relationship).
+		if weight < 0 || weight > 100 || math.IsNaN(weight) {
+			// Outside [0,100] or NaN: clamp to 1.0 silently rather
+			// than reject (we have already accepted the relationship).
 			weight = 1.0
 		}
 		ops = append(ops, graphrepo.GraphOp{
-			Op:           graphrepo.OpAddEdge,
-			SourceName:   src,
-			TargetName:   dst,
-			RelType:      rel,
-			Properties:   r.Properties,
-			Weight:       float32(weight),
+			Op:         graphrepo.OpAddEdge,
+			SourceName: src,
+			TargetName: dst,
+			RelType:    rel,
+			Properties: r.Properties,
+			Weight:     float32(weight),
 		})
 	}
 	return ops
