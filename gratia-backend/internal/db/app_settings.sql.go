@@ -18,7 +18,7 @@ SET branding_avatar_mime = NULL,
     branding_avatar_data = NULL,
     branding_logo_url = NULL,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent
 `
 
 func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error) {
@@ -80,12 +80,14 @@ func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, er
 		&i.ModelPrices,
 		&i.MemoryConfig,
 		&i.EvalOperationalConfig,
+		&i.SetupCompletedAt,
+		&i.SetupIntent,
 	)
 	return i, err
 }
 
 const getAppSettings = `-- name: GetAppSettings :one
-SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config FROM gratia.app_settings LIMIT 1
+SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent FROM gratia.app_settings LIMIT 1
 `
 
 func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) {
@@ -147,6 +149,8 @@ func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) 
 		&i.ModelPrices,
 		&i.MemoryConfig,
 		&i.EvalOperationalConfig,
+		&i.SetupCompletedAt,
+		&i.SetupIntent,
 	)
 	return i, err
 }
@@ -157,7 +161,7 @@ SET branding_avatar_mime = $1,
     branding_avatar_data = $2,
     branding_logo_url = '/api/v1/branding/avatar',
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent
 `
 
 type SetBrandingAvatarParams struct {
@@ -224,6 +228,8 @@ func (q *Queries) SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarPa
 		&i.ModelPrices,
 		&i.MemoryConfig,
 		&i.EvalOperationalConfig,
+		&i.SetupCompletedAt,
+		&i.SetupIntent,
 	)
 	return i, err
 }
@@ -276,7 +282,7 @@ SET current_embedding_model = $1,
     alert_default_recipients = COALESCE($44::jsonb, alert_default_recipients),
     alert_rules = COALESCE($45::jsonb, alert_rules),
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent
 `
 
 type UpdateAppSettingsParams struct {
@@ -432,6 +438,8 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		&i.ModelPrices,
 		&i.MemoryConfig,
 		&i.EvalOperationalConfig,
+		&i.SetupCompletedAt,
+		&i.SetupIntent,
 	)
 	return i, err
 }

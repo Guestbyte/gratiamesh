@@ -325,6 +325,7 @@ type Querier interface {
 	GetSandboxByName(ctx context.Context, name string) (GratiaSandbox, error)
 	GetSandboxCommandByID(ctx context.Context, id uuid.UUID) (GratiaSandboxCommand, error)
 	GetSandboxCommandByName(ctx context.Context, arg GetSandboxCommandByNameParams) (GratiaSandboxCommand, error)
+	GetSetupState(ctx context.Context) (GetSetupStateRow, error)
 	GetToolByID(ctx context.Context, id uuid.UUID) (GratiaTool, error)
 	GetToolByName(ctx context.Context, name string) (GratiaTool, error)
 	GetToolGroupByID(ctx context.Context, id uuid.UUID) (GratiaToolGroup, error)
@@ -557,10 +558,13 @@ type Querier interface {
 	RotateWebhookTriggerSecret(ctx context.Context, arg RotateWebhookTriggerSecretParams) (GratiaWebhookTrigger, error)
 	// Aggregates tool_invocations for one MCP server name over the last $2 seconds.
 	SandboxInvocationWindowStats(ctx context.Context, arg SandboxInvocationWindowStatsParams) (SandboxInvocationWindowStatsRow, error)
+	SaveSetupIntent(ctx context.Context, setupIntent []byte) error
+	SaveSetupState(ctx context.Context, arg SaveSetupStateParams) error
 	SealDatasourceConfig(ctx context.Context, arg SealDatasourceConfigParams) error
 	SealKnowledgeInline(ctx context.Context, arg SealKnowledgeInlineParams) error
 	SealLLMProviderAPIKey(ctx context.Context, arg SealLLMProviderAPIKeyParams) error
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
+	SetAgentLLMByIndicator(ctx context.Context, arg SetAgentLLMByIndicatorParams) (int64, error)
 	SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiveVersionNumberParams) (GratiaAgent, error)
 	SetAgentSponsor(ctx context.Context, arg SetAgentSponsorParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)

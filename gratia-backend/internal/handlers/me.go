@@ -203,5 +203,14 @@ func meAPIResponse(ctx context.Context, queries *db.Queries, u db.GratiaUser) ma
 		}
 	}
 	out["groups"] = gOut
+	out["setup_required"] = false
+	for _, p := range perms {
+		if p == "settings.manage" {
+			if st, serr := queries.GetSetupState(ctx); serr == nil && !st.SetupCompletedAt.Valid {
+				out["setup_required"] = true
+			}
+			break
+		}
+	}
 	return out
 }
