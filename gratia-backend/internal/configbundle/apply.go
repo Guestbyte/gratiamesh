@@ -22,8 +22,8 @@ import (
 type Strategy string
 
 const (
-	StrategyMerge           Strategy = "merge"
-	StrategyFailOnConflict  Strategy = "fail_on_conflict"
+	StrategyMerge          Strategy = "merge"
+	StrategyFailOnConflict Strategy = "fail_on_conflict"
 )
 
 // ErrImportConflict is returned when strategy=fail_on_conflict and updates would occur.
@@ -34,13 +34,13 @@ var ErrImportPrecondition = errors.New("import precondition failed: configuratio
 
 // ImportOptions controls ApplyImport.
 type ImportOptions struct {
-	DryRun             bool
-	SecretsMode        SecretsMode
-	Replacements       []Replacement
-	Passphrase         string // only for ParseArtifact when encrypted
-	GratiaVersion      string
-	Strategy           Strategy
-	IfUnmodifiedSince  *time.Time // optional; max config watermark must be <= this
+	DryRun            bool
+	SecretsMode       SecretsMode
+	Replacements      []Replacement
+	Passphrase        string // only for ParseArtifact when encrypted
+	GratiaVersion     string
+	Strategy          Strategy
+	IfUnmodifiedSince *time.Time // optional; max config watermark must be <= this
 }
 
 // ImportResult is the outcome of ApplyImport.
@@ -877,5 +877,26 @@ func applyAppSettings(ctx context.Context, q *db.Queries, def *AppSettingsDef) e
 		params.ExtractionMode = row.ExtractionMode
 	}
 	_, err = q.UpdateAppSettings(ctx, params)
-	return err
+	if err != nil {
+		return err
+	}
+	if def.SetupCompletedAt == "" && def.SetupIntent == nil {
+		return nil
+	}
+	completed := row.SetupCompletedAt
+	if def.SetupCompletedAt != "" {
+		if t, terr := time.Parse(time.RFC3339, def.SetupCompletedAt); terr == nil {
+			completed = pgtype.Timestamptz{Time: t, Valid: true}
+		} else {
+			completed = pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
+		}
+	}
+	intent := row.SetupIntent
+	if def.SetupIntent != nil {
+		intent = mapJSON(def.SetupIntent)
+	}
+	return q.SaveSetupState(ctx, db.SaveSetupStateParams{
+		SetupCompletedAt: completed,
+		SetupIntent:      intent,
+	})
 }

@@ -32,8 +32,12 @@ test.describe('console login', () => {
     await page.getByTestId('v2-login-password').fill('root');
     await page.getByTestId('v2-login-submit').click();
 
-    await page.waitForURL('/v2/');
-    await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
+    await page.waitForURL(/\/v2\/(setup\/?)?$/);
+    if (page.url().includes('/v2/setup')) {
+      await expect(page.getByTestId('setup-shell')).toBeVisible();
+    } else {
+      await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
+    }
   });
 });
 
