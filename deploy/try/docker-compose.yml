@@ -1,0 +1,234 @@
+# GratiaMesh try stack. One file, no clone, no Python.
+#
+#   curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/try/docker-compose.yml -o docker-compose.yml
+#   cat << EOF > .env
+#   JWT_SECRET=$(openssl rand -base64 32)
+#   GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
+#   AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
+#   AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
+#   EOF
+#   docker compose --profile memory up -d
+#
+# Keep that .env. A later `docker compose up` has to see the same four values.
+# Console: http://127.0.0.1:8080/v2/login  (root / root)
+
+name: gratiamesh
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg18
+    container_name: gratiamesh-postgres
+    command: ["postgres", "-c", "io_method=worker"]
+    environment:
+      POSTGRES_USER: gratiamesh
+      POSTGRES_PASSWORD: gratiamesh
+      POSTGRES_DB: gratiamesh
+    ports:
+      - "127.0.0.1:5432:5432"
+    configs:
+      - source: postgres_init
+        target: /docker-entrypoint-initdb.d/01-extensions.sql
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gratiamesh -d gratiamesh"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  bifrost:
+    image: maximhq/bifrost:v2.1.1
+    container_name: gratiamesh-bifrost
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BIFROST_ENCRYPTION_KEY: changeme
+      BIFROST_DB_PASSWORD: gratiamesh
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:18080:8080"
+    configs:
+      - source: bifrost_config
+        target: /app/data/config.json
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/v1/models >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:3.80
+    container_name: gratiamesh-seaweedfs
+    command:
+      - server
+      - -dir=/data
+      - -master.volumeSizeLimitMB=512
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "127.0.0.1:8333:8333"
+    configs:
+      - source: seaweed_s3
+        target: /etc/seaweedfs/s3.json
+    volumes:
+      - seaweed:/data
+
+  ai-memory:
+    profiles: [memory]
+    image: akitaonrails/ai-memory:2.6.0@sha256:058d9f149d9a8213d993b63cd6baf4805428fcdefa61303b364d7a093abb76fb
+    container_name: gratiamesh-ai-memory
+    restart: unless-stopped
+    command: ["serve", "--transport", "http", "--bind", "0.0.0.0:49374", "--enable-web"]
+    environment:
+      AI_MEMORY_AUTH_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
+      AI_MEMORY_AUTH__TOKEN_PEPPER: ${AI_MEMORY_TOKEN_PEPPER:?set AI_MEMORY_TOKEN_PEPPER in .env}
+      AI_MEMORY_AUTH__NEW_PROJECTS_RESTRICTED: "true"
+      AI_MEMORY_ALLOWED_HOSTS: "ai-memory,gratiamesh-ai-memory,localhost,127.0.0.1,memory.gratiamesh.local"
+      AI_MEMORY_EMBEDDING_PROVIDER: ${AI_MEMORY_EMBEDDING_PROVIDER:-none}
+      AI_MEMORY_BACKUP_DIR: /data/backups
+      RUST_LOG: ai_memory=info,ai_memory_mcp=info
+    ports:
+      - "127.0.0.1:49374:49374"
+    volumes:
+      - ai_memory:/data
+    tmpfs: ["/tmp"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ai-memory", "status"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  api:
+    image: ${GRATIA_API_IMAGE:-docker.io/guestbyte/gratiamesh:api}
+    pull_policy: always
+    container_name: gratiamesh-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bifrost:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+    environment:
+      GRATIA_ROLE: api
+      PORT: "8080"
+      GRATIA_COOKIE_SECURE: "false"
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_ENCRYPTION_KEY: changeme
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: gratia
+      S3_SECRET_KEY: gratia_dev_secret
+      S3_BUCKET: gratia
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+      TIKA_BASE_URL: ""
+      GRATIA_MCP_PUBLISH_KEY: ${GRATIA_MCP_PUBLISH_KEY:?set GRATIA_MCP_PUBLISH_KEY in .env}
+      GRATIA_AI_MEMORY_URL: http://ai-memory:49374
+      AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
+      GRATIA_MEMORY_PROVISION_MODE: http_admin
+    ports:
+      - "8080:8080"
+
+  worker:
+    image: ${GRATIA_WORKER_IMAGE:-docker.io/guestbyte/gratiamesh:worker}
+    pull_policy: always
+    container_name: gratiamesh-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bifrost:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+    environment:
+      GRATIA_ROLE: worker
+      METRICS_PORT: "9091"
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_ENCRYPTION_KEY: changeme
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: gratia
+      S3_SECRET_KEY: gratia_dev_secret
+      S3_BUCKET: gratia
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+      TIKA_BASE_URL: ""
+      GRATIA_AI_MEMORY_URL: http://ai-memory:49374
+      AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
+    ports:
+      - "127.0.0.1:9091:9091"
+
+configs:
+  postgres_init:
+    content: |
+      CREATE EXTENSION IF NOT EXISTS vector;
+      CREATE EXTENSION IF NOT EXISTS pg_trgm;
+      CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+      CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+      CREATE SCHEMA IF NOT EXISTS gratia;
+      CREATE SCHEMA IF NOT EXISTS bifrost;
+      CREATE SCHEMA IF NOT EXISTS gratia_metrics;
+  bifrost_config:
+    content: |
+      {
+        "$$schema": "https://www.getbifrost.ai/schema",
+        "encryption_key": "env.BIFROST_ENCRYPTION_KEY",
+        "providers": {},
+        "config_store": {
+          "enabled": true,
+          "type": "postgres",
+          "config": {
+            "host": "postgres",
+            "port": "5432",
+            "user": "gratiamesh",
+            "password": "env.BIFROST_DB_PASSWORD",
+            "db_name": "gratiamesh",
+            "ssl_mode": "disable",
+            "max_idle_conns": 5,
+            "max_open_conns": 20
+          }
+        },
+        "logs_store": {
+          "enabled": true,
+          "type": "sqlite",
+          "config": {
+            "path": "/tmp/bifrost-logs.db"
+          }
+        },
+        "client": {
+          "enable_logging": true
+        }
+      }
+  seaweed_s3:
+    content: |
+      {
+        "identities": [
+          {
+            "name": "gratia",
+            "credentials": [
+              {
+                "accessKey": "gratia",
+                "secretKey": "gratia_dev_secret"
+              }
+            ],
+            "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+          }
+        ]
+      }
+
+volumes:
+  pgdata:
+  seaweed:
+  ai_memory:
