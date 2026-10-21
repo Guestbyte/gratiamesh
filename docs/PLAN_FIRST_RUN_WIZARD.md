@@ -47,7 +47,7 @@ Hoy el login de consola cae en `/v2/` y el layout solo comprueba `ui.admin_acces
 1. **Contraseña** de quien ha entrado. `root` ya es superadmin (migración `00071`). `PATCH /api/v1/users/me`. No se cierra sin cambiarla. Crear otro superadmin no está en esta pantalla; puede salir en el plan del asistente. Borrar `root` no ocurre (`gm_delete_user` exige `force=true`).
 2. **Proveedor, modelo y probe en la misma página.** La API key es un campo de contraseña. Se guarda en el proveedor (sellada en la base) y después se hace probe: `POST /api/v1/llm/test-connection` no acepta `api_key` en el body. Misma página, dos peticiones. Si la barra de abajo pasa, la página asigna ese LLM a `gratia-assistant`. `Ensure` no pisa un `llm_id` ya puesto.
 
-No hay aplazamiento del modelo. Sin un modelo que pase la barra, la entrevista no empieza y el redirect sigue llevando a `/v2/setup`.
+No hay aplazamiento del modelo. Un `llm_id` que ya existía no salta esta página: el wizard solo la deja atrás cuando el probe de esta sesión guarda `model_accepted` en `setup_intent`. Sin eso la entrevista no empieza, y en una instalación limpia el asistente no puede responder. El redirect sigue llevando a `/v2/setup`.
 
 ### 2.4 Barra del modelo base
 
@@ -74,14 +74,14 @@ Empieza solo con el modelo base ya asignado. El formulario sigue en inglés. La 
 
 El plan es la salida de la entrevista. No hay menú fijo de “crea knowledge vacía / importa un dataset / lanza un eval”. Esos pasos aparecen dentro del plan solo si el uso primario los pide, y el eval queda como capítulo posterior, no como acción del wizard.
 
-`setup_intent` guarda el uso primario y el plan aceptado. `setup_completed_at` se escribe cuando el admin acepta el plan (aunque el primer paso quede pendiente de confirmación). Hasta entonces el redirect sigue activo.
+La entrevista es un chat. El admin no rellena un formulario de uso y plan: responde en el hilo. Al continuar, el servidor guarda la primera respuesta como `primary_use` y el último mensaje del asistente como `plan`. `setup_completed_at` se escribe en ese momento (aunque el primer paso del plan quede pendiente de confirmación). Hasta entonces el redirect sigue activo.
 
 ## 3. Cuándo aparece
 
 Columna en el singleton `gratia.app_settings`:
 
 - `setup_completed_at timestamptz` nulo = wizard pendiente.
-- `setup_intent jsonb` con `primary_use` y `plan`. Vacío hasta la entrevista.
+- `setup_intent jsonb`. El probe escribe `model_accepted`. La entrevista añade `primary_use` y `plan`.
 
 La migración `00108` rellena `setup_completed_at = now()` solo si la base ya estaba en uso:
 

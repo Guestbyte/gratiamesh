@@ -55,10 +55,12 @@ func GetSetup(w http.ResponseWriter, r *http.Request) {
 		assistantID = agent.ID.String()
 		assistantReady = agent.LLMID.Valid
 	}
+	modelAccepted, _ := intent["model_accepted"].(bool)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"setup_required":      !st.SetupCompletedAt.Valid,
 		"password_is_default": still,
 		"assistant_ready":     assistantReady,
+		"model_accepted":      modelAccepted,
 		"assistant_id":        assistantID,
 		"intent":              intent,
 	})
@@ -183,6 +185,10 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "assistant agent is not provisioned")
 		return
 	}
+	if err := markSetupModelAccepted(ctx, queries, req.ModelName); err != nil {
+		httpx.WriteInternalError(w, "handlers/setup", err)
+		return
+	}
 	agent, _ := queries.GetAgentByIndicator(ctx, setupAssistantIndicator)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
@@ -224,10 +230,7 @@ func PostSetupComplete(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusConflict, "bind a base model before finishing setup")
 		return
 	}
-	intent, err := json.Marshal(map[string]string{
-		"primary_use": body.PrimaryUse,
-		"plan":        body.Plan,
-	})
+	intent, err := json.Marshal(setupCompletionIntent(ctx, queries, body.PrimaryUse, body.Plan))
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/setup", err)
 		return
@@ -240,6 +243,46 @@ func PostSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
+func markSetupModelAccepted(ctx context.Context, queries *db.Queries, modelName string) error {
+	st, err := queries.GetSetupState(ctx)
+	if err != nil {
+		return err
+	}
+	intent := map[string]any{}
+	if len(st.SetupIntent) > 0 {
+		_ = json.Unmarshal(st.SetupIntent, &intent)
+	}
+	intent["model_accepted"] = true
+	intent["model_name"] = modelName
+	raw, err := json.Marshal(intent)
+	if err != nil {
+		return err
+	}
+	return queries.SaveSetupIntent(ctx, raw)
+}
+
+func setupCompletionIntent(ctx context.Context, queries *db.Queries, primaryUse, plan string) map[string]any {
+	out := map[string]any{
+		"primary_use": primaryUse,
+		"plan":        plan,
+	}
+	st, err := queries.GetSetupState(ctx)
+	if err != nil || len(st.SetupIntent) == 0 {
+		return out
+	}
+	prev := map[string]any{}
+	if json.Unmarshal(st.SetupIntent, &prev) != nil {
+		return out
+	}
+	if accepted, _ := prev["model_accepted"].(bool); accepted {
+		out["model_accepted"] = true
+	}
+	if name, _ := prev["model_name"].(string); name != "" {
+		out["model_name"] = name
+	}
+	return out
 }
 
 func upsertSetupProvider(ctx context.Context, queries *db.Queries, req setupBaseModelRequest) (db.GratiaLLMProvider, error) {
