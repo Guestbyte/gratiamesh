@@ -28,6 +28,17 @@ func (q *Queries) GetSetupState(ctx context.Context) (GetSetupStateRow, error) {
 	return i, err
 }
 
+const saveSetupIntent = `-- name: SaveSetupIntent :exec
+UPDATE gratia.app_settings
+SET setup_intent = $1,
+    updated_at = now()
+`
+
+func (q *Queries) SaveSetupIntent(ctx context.Context, setupIntent []byte) error {
+	_, err := q.db.Exec(ctx, saveSetupIntent, setupIntent)
+	return err
+}
+
 const saveSetupState = `-- name: SaveSetupState :exec
 UPDATE gratia.app_settings
 SET setup_completed_at = $1,
