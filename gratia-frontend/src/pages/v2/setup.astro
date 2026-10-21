@@ -99,7 +99,8 @@ export const prerender = true;
             <div class="setup__row">
               <div>
                 <label for="setup-kind">Provider</label>
-                <select id="setup-kind" x-model="providerKind" @change="syncProviderName" data-testid="setup-provider-kind">
+                <select id="setup-kind" x-model="providerKind" @change="syncProviderName" required data-testid="setup-provider-kind">
+                  <option value="" disabled>Select provider</option>
                   <template x-for="k in kinds" :key="k">
                     <option :value="k" x-text="k"></option>
                   </template>
@@ -152,8 +153,8 @@ export const prerender = true;
           password2: '',
           showPassword: false,
           kinds: ['openrouter', 'openai', 'anthropic', 'google', 'gemini', 'azure', 'groq', 'mistral', 'cohere', 'ollama', 'bedrock', 'custom'],
-          providerKind: 'openrouter',
-          providerName: 'openrouter',
+          providerKind: '',
+          providerName: '',
           apiKey: '',
           modelName: '',
           assistantId: '',
@@ -247,6 +248,7 @@ export const prerender = true;
             }
           },
           syncProviderName() {
+            if (!this.providerKind) return;
             if (!this.providerName || this.kinds.includes(this.providerName)) this.providerName = this.providerKind;
           },
           async savePassword() {
