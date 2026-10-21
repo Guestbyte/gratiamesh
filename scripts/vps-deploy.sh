@@ -22,7 +22,7 @@ if [[ -n "${SSHPASS:-}" ]] && command -v sshpass >/dev/null 2>&1; then
 fi
 
 REMOTE_CMD="set -euo pipefail
-export PATH=\"\$HOME/sdk/go1.26.8/bin:\$HOME/.nvm/versions/node/v22.12.0/bin:\$PATH\"
+export PATH=\"\$HOME/sdk/go1.26.10/bin:\$HOME/.nvm/versions/node/v22.12.0/bin:\$PATH\"
 cd ~/gratiamesh
 "
 
