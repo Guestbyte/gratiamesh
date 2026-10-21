@@ -13,7 +13,7 @@ func (s *Server) registerSetupRoutes(deps routeDeps) {
 	admin := deps.withPerm("settings.manage")
 	s.registerRoute(http.MethodGet, "/api/v1/setup", admin(http.HandlerFunc(handlers.GetSetup)), &docs.Route{
 		Summary:     "First-run wizard state",
-		Description: "Whether setup is still required, the default password is unchanged, and the assistant has a base model.",
+		Description: "Whether setup is still required, the default password is unchanged, and this wizard has already accepted a base model.",
 		OperationID: "getSetup",
 		Tags:        []string{"Setup"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
