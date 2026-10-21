@@ -1,8 +1,8 @@
-# GratiaMesh try stack. One file, no clone, no Python.
-# See deploy/try/.env.example for all knobs (local vs public VPS).
+# GratiaMesh Docker Compose install (local or public VPS). No clone, no Python.
+# See deploy/compose/README.md and .env.example.
 #
 # Local:
-#   curl -fsSL .../deploy/try/docker-compose.yml -o docker-compose.yml
+#   curl -fsSL .../deploy/compose/docker-compose.yml -o docker-compose.yml
 #   (write .env — secrets + GRATIA_COOKIE_SECURE=false)
 #   docker compose --profile memory up -d
 #   → http://127.0.0.1:8080/v2/login
