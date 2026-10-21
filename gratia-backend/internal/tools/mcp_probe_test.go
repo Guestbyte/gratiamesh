@@ -162,4 +162,7 @@ func TestTryComposeKeepsJWTAndMCPKeySeparate(t *testing.T) {
 	if strings.Contains(text, "GRATIA_MCP_PUBLISH_KEY: ${JWT_SECRET") {
 		t.Fatal("try compose must not reuse JWT_SECRET as the MCP publish key")
 	}
+	if !strings.Contains(text, "profiles: [public]") || !strings.Contains(text, "GRATIA_COOKIE_SECURE: ${GRATIA_COOKIE_SECURE") {
+		t.Fatal("try compose should expose public profile and cookie secure from .env")
+	}
 }
