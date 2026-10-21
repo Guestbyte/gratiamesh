@@ -49,20 +49,11 @@ export const prerender = true;
       .setup__meter-label.on-2 { color: #c48a2a; }
       .setup__meter-label.on-3 { color: #7aa2ff; }
       .setup__meter-label.on-4 { color: #2f9e6b; }
-      .setup__card--chat { width: min(840px, 100%); }
-      .setup__thread { min-height: 220px; max-height: 52vh; overflow: auto; display: flex; flex-direction: column; gap: 0.65rem; margin-top: 0.5rem; padding: 0.25rem; }
-      .setup__bubble { max-width: 85%; margin: 0; padding: 0.55rem 0.75rem; border-radius: 12px; white-space: pre-wrap; word-break: break-word; line-height: 1.45; border: 1px solid var(--g2-border, var(--border)); }
-      .setup__bubble--assistant { align-self: flex-start; background: transparent; color: var(--g2-text-1); }
-      .setup__bubble--user { align-self: flex-end; background: var(--g2-accent, #3b6cff); color: white; border-color: transparent; }
-      .setup__composer { display: flex; gap: 0.5rem; align-items: flex-end; margin-top: 0.75rem; }
-      .setup__composer textarea { min-height: 2.6rem; max-height: 8rem; resize: vertical; margin: 0; }
-      .setup__composer button { margin: 0; }
-      .setup__continue { align-self: flex-start; }
     </style>
   </head>
   <body>
     <main class="setup" x-data="g2Setup()" x-init="boot()" data-testid="setup-shell">
-      <div class="setup__card" :class="phase === 'interview' ? 'setup__card--chat' : ''">
+      <div class="setup__card">
         <h1 x-text="heading">Set up Gratia</h1>
         <p class="lead" x-show="phase === 'boot'">Checking this instance…</p>
 
@@ -132,22 +123,6 @@ export const prerender = true;
             <button type="submit" :disabled="busy" data-testid="setup-model-submit">Probe and continue</button>
           </form>
         </section>
-
-        <section x-show="phase === 'interview'" x-cloak data-testid="setup-interview">
-          <p class="lead">The assistant starts in English. Reply in the chat. Write in another language if you want it to continue in that language.</p>
-          <div class="setup__thread" data-testid="setup-transcript">
-            <template x-for="(msg, i) in visibleMessages" :key="i">
-              <p class="setup__bubble" :class="msg.role === 'assistant' ? 'setup__bubble--assistant' : 'setup__bubble--user'" x-text="msg.content"></p>
-            </template>
-            <p class="setup__hint" x-show="busy">Working…</p>
-          </div>
-          <form class="setup__composer" @submit.prevent="send">
-            <textarea id="setup-draft" x-model="draft" :disabled="busy" rows="2" placeholder="Reply" data-testid="setup-draft" @keydown="onDraftKey"></textarea>
-            <button type="submit" :disabled="busy || !draft.trim()">Send</button>
-          </form>
-          <button type="button" class="secondary setup__continue" :disabled="busy || !canFinish" @click="finish" data-testid="setup-finish">Continue to the console</button>
-          <p class="setup__error" x-show="error" x-text="error"></p>
-        </section>
       </div>
     </main>
     <script is:inline>
@@ -182,14 +157,9 @@ export const prerender = true;
           apiKey: '',
           modelName: '',
           assistantId: '',
-          sessionId: '',
-          messages: [],
-          draft: '',
-          kicked: false,
           get heading() {
             if (this.phase === 'password') return 'Administrator password';
             if (this.phase === 'model') return 'Base model';
-            if (this.phase === 'interview') return 'Setup';
             return 'Set up Gratia';
           },
           get passwordScore() {
@@ -200,18 +170,6 @@ export const prerender = true;
           },
           get passwordReady() {
             return this.passwordScore >= 3 && this.password === this.password2 && this.password !== 'root';
-          },
-          get canFinish() {
-            const msgs = this.visibleMessages.filter((m) => String(m.content || '').trim());
-            const answered = msgs.some((m) => m.role !== 'assistant');
-            const last = msgs[msgs.length - 1];
-            return answered && !!last && last.role === 'assistant';
-          },
-          get visibleMessages() {
-            return (this.messages || []).filter((m) => {
-              const text = String(m.content || '');
-              return text !== 'Begin the first-run setup interview.';
-            });
           },
           async boot() {
             try {
@@ -258,12 +216,7 @@ export const prerender = true;
               this.phase = 'password';
               return;
             }
-            if (!data.model_accepted) {
-              this.phase = 'model';
-              return;
-            }
-            this.phase = 'interview';
-            await this.ensureInterview();
+            this.phase = 'model';
           },
           scheduleHealth() {
             if (this.healthTimer) return;
@@ -349,109 +302,7 @@ export const prerender = true;
               }
               this.assistantId = data.assistant_id || this.assistantId;
               this.apiKey = '';
-              this.phase = 'interview';
-              await this.ensureInterview();
-            } finally {
-              this.busy = false;
-            }
-          },
-          async ensureInterview() {
-            if (!this.assistantId || this.kicked) return;
-            this.busy = true;
-            this.error = '';
-            try {
-              const created = await fetch('/api/v1/playground/sessions', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  agent_id: this.assistantId,
-                  title: 'First-run setup',
-                  metadata: { source: 'first-run-wizard' },
-                }),
-              });
-              const session = await created.json().catch(() => ({}));
-              if (!created.ok) {
-                this.error = session.error || 'Could not start the interview.';
-                return;
-              }
-              this.sessionId = session.session_id || session.id || '';
-              this.kicked = true;
-              await this.run('Begin the first-run setup interview.');
-            } finally {
-              this.busy = false;
-            }
-          },
-          onDraftKey(event) {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault();
-              this.send();
-            }
-          },
-          async send() {
-            const text = this.draft.trim();
-            if (!text || this.busy) return;
-            this.draft = '';
-            this.busy = true;
-            try {
-              await this.run(text);
-            } finally {
-              this.busy = false;
-            }
-          },
-          async run(text) {
-            const res = await fetch('/api/v1/agents/' + this.assistantId + '/run', {
-              method: 'POST',
-              credentials: 'include',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ session_id: this.sessionId, message: text }),
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-              this.error = data.error || 'The assistant failed to reply.';
-              return;
-            }
-            await this.loadMessages();
-          },
-          async loadMessages() {
-            if (!this.sessionId) return;
-            const res = await fetch('/api/v1/playground/sessions/' + this.sessionId + '/messages', { credentials: 'include' });
-            const data = await res.json().catch(() => []);
-            const rows = Array.isArray(data) ? data : (data.messages || []);
-            this.messages = rows.map((m) => ({
-              role: m.role || m.Role || 'assistant',
-              content: typeof m.content === 'string' ? m.content : (m.content && m.content.text) || m.text || '',
-            }));
-            this.$nextTick(() => {
-              const el = document.querySelector('[data-testid="setup-transcript"]');
-              if (el) el.scrollTop = el.scrollHeight;
-            });
-          },
-          async finish() {
-            this.error = '';
-            const msgs = this.visibleMessages.filter((m) => String(m.content || '').trim());
-            const userMsgs = msgs.filter((m) => m.role !== 'assistant');
-            const assistantMsgs = msgs.filter((m) => m.role === 'assistant');
-            if (!userMsgs.length || !assistantMsgs.length) {
-              this.error = 'Reply in the chat before continuing.';
-              return;
-            }
-            const primaryUse = String(userMsgs[0].content || '').trim().slice(0, 2000);
-            const plan = String(assistantMsgs[assistantMsgs.length - 1].content || '').trim().slice(0, 4000);
-            this.busy = true;
-            try {
-              const res = await fetch('/api/v1/setup/complete', {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ primary_use: primaryUse, plan: plan }),
-              });
-              const data = await res.json().catch(() => ({}));
-              if (!res.ok) {
-                this.error = data.error || 'Could not finish setup.';
-                return;
-              }
-              window.location.replace('/v2/');
+              window.location.replace('/v2/?assistant=open');
             } finally {
               this.busy = false;
             }
