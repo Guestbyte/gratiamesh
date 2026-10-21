@@ -73,19 +73,30 @@ cd ~/gratiamesh && GOARCHES=amd64 make build-binaries
 Verificado 2026-10-16: `gratia-api-linux-amd64` y `gratia-worker-linux-amd64` (~112 MiB c/u); `make frontend-install && make frontend-build` OK.
 - En el agente suele seguir siendo más rápido: `make test`, `frontend-embed` y E2E; el VPS compensa en **paridad de destino** y smoke bare.
 
-## Stack P0 try (`try-gratia.sh`)
+## Instalación Compose pública (recomendada)
 
-Tras `make vps-sync`, en el VPS:
+Directorio dedicado en el VPS (sin clonar el repo). DNS del host → IP del VPS; puertos 80/443 abiertos.
 
 ```bash
-cd ~/gratiamesh && GRATIA_TRY_REPO_PATH=$HOME/gratiamesh bash scripts/try-gratia.sh up
+mkdir -p ~/gratiamesh-compose && cd ~/gratiamesh-compose
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/compose/docker-compose.yml -o docker-compose.yml
+cat << EOF > .env
+JWT_SECRET=$(openssl rand -base64 32)
+GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
+AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
+AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
+GRATIA_PUBLIC_HOST=vps-78b52581.vps.ovh.net
+GRATIA_PUBLIC_BASE_URL=https://vps-78b52581.vps.ovh.net
+GRATIA_COOKIE_SECURE=true
+ACME_EMAIL=admin@example.com
+EOF
+chmod 600 .env
+docker compose --profile memory --profile public up -d
 ```
 
-- El `up` baja `guestbyte/gratiamesh:api` y `:worker`. Ya no compila esas imágenes en la VPS.
-- UI: `http://vps-78b52581.vps.ovh.net:8080/v2/login` (sin Caddy/HTTPS del stack bare-host).
-- RAM ~3,2 Gi + **4 Gi swap**: el script admite swap (preflight).
-
-Verificado 2026-10-16: `DONE:0`, `/health`, login `root`/`root`, E2E `e2e/console/login.spec.ts` contra `:8080`.
+- UI: `https://vps-78b52581.vps.ovh.net/v2/login` (Caddy en el mismo Compose).
+- Tras el wizard, añadir `APP_ENV=production` a `.env` y volver a hacer `up`.
+- Borrado completo: `docker compose --profile memory --profile public down -v`.
 
 ## Stack host (deps Docker, api/worker binarios, TLS público)
 
