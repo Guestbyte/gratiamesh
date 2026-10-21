@@ -81,15 +81,8 @@ func formatTime(raw string) string {
 }
 
 func printValue(v any) {
-	switch strings.ToLower(outputFmt) {
-	case "json":
-		_ = output.PrintJSON(v)
-	case "yaml":
-		// minimal: JSON is accepted; yaml requires extra dep — print JSON with note
-		_ = output.PrintJSON(v)
-	default:
-		_ = output.PrintJSON(v)
-	}
+	// ponytail: yaml needs another dependency; every format prints JSON.
+	_ = output.PrintJSON(v)
 }
 
 func printTableOrJSON(headers []string, rows [][]string, raw any) {
