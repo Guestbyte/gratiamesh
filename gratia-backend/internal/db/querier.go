@@ -558,6 +558,7 @@ type Querier interface {
 	RotateWebhookTriggerSecret(ctx context.Context, arg RotateWebhookTriggerSecretParams) (GratiaWebhookTrigger, error)
 	// Aggregates tool_invocations for one MCP server name over the last $2 seconds.
 	SandboxInvocationWindowStats(ctx context.Context, arg SandboxInvocationWindowStatsParams) (SandboxInvocationWindowStatsRow, error)
+	SaveSetupIntent(ctx context.Context, setupIntent []byte) error
 	SaveSetupState(ctx context.Context, arg SaveSetupStateParams) error
 	SealDatasourceConfig(ctx context.Context, arg SealDatasourceConfigParams) error
 	SealKnowledgeInline(ctx context.Context, arg SealKnowledgeInlineParams) error
