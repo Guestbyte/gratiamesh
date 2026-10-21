@@ -22,36 +22,59 @@ C4 model (context, containers, API and worker components): [`docs/C4.md`](docs/C
 
 ## Quick start — try GratiaMesh
 
-On Ubuntu, install Docker Engine and the Compose v2 plugin. You do not clone the repository and nothing is compiled on the machine. `openssl` writes four secrets into `.env` once. Compose reads that file on every later `up`.
+On Ubuntu, install Docker Engine and the Compose v2 plugin. You do not clone the repository and nothing is compiled on the machine. Write `.env` once (secrets plus local or public settings). See [`deploy/try/.env.example`](deploy/try/.env.example).
+
+**Local (HTTP on loopback):**
 
 ```bash
-# 1. Download the try stack
 curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/try/docker-compose.yml -o docker-compose.yml
 
-# 2. Write the secret file
 cat << EOF > .env
 JWT_SECRET=$(openssl rand -base64 32)
 GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
 AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
 AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
+GRATIA_COOKIE_SECURE=false
+GRATIA_PUBLIC_BASE_URL=http://127.0.0.1:8080
 EOF
 chmod 600 .env
 
-# 3. Start
 docker compose --profile memory up -d
 ```
 
 Console: http://127.0.0.1:8080/v2/login (`root` / `root` — change it after the first login).
 
-Keep `.env`. Running step 2 again generates new secrets: sessions stop matching `JWT_SECRET`, and the ai-memory volume stops matching its pepper.
+**Public VPS** (DNS A/AAAA → server IP, firewall allows 22, 80, 443):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/try/docker-compose.yml -o docker-compose.yml
+
+cat << EOF > .env
+JWT_SECRET=$(openssl rand -base64 32)
+GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
+AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
+AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
+GRATIA_PUBLIC_HOST=vps.example.com
+GRATIA_PUBLIC_BASE_URL=https://vps.example.com
+GRATIA_COOKIE_SECURE=true
+ACME_EMAIL=admin@example.com
+EOF
+chmod 600 .env
+
+docker compose --profile memory --profile public up -d
+```
+
+After the setup wizard changes the `root` password, add `APP_ENV=production` to `.env` and run `docker compose --profile memory --profile public up -d` again.
+
+Keep `.env`. Regenerating secrets breaks sessions and the ai-memory volume.
 
 Stop it (volumes are kept):
 
 ```bash
-docker compose --profile memory down
+docker compose --profile memory --profile public down
 ```
 
-The file [`deploy/try/docker-compose.yml`](deploy/try/docker-compose.yml) starts Postgres, Bifrost, SeaweedFS, ai-memory, and the published images `guestbyte/gratiamesh:api` and `guestbyte/gratiamesh:worker`. Tika stays off. `JWT_SECRET` signs the session cookie. `GRATIA_MCP_PUBLISH_KEY` is the header shared with MCP runners. They stay two values.
+[`deploy/try/docker-compose.yml`](deploy/try/docker-compose.yml) runs Postgres, Bifrost, SeaweedFS, ai-memory, api, worker, and optional Caddy (profile `public`). The API listens on `127.0.0.1:8080` only; Caddy serves HTTPS on 80/443 when the public profile is enabled.
 
 ## Quick start (contributors — k3s + hot reload)
 
