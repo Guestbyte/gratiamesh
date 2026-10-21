@@ -20,14 +20,14 @@ Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 18**): **
 
 C4 model (context, containers, API and worker components): [`docs/C4.md`](docs/C4.md). One binary, two roles (`GRATIA_ROLE=api|worker`). Functional sequences: [`docs/FLOWS.md`](docs/FLOWS.md).
 
-## Quick start — try GratiaMesh
+## Quick start — install with Docker Compose
 
-On Ubuntu, install Docker Engine and the Compose v2 plugin. You do not clone the repository and nothing is compiled on the machine. Write `.env` once (secrets plus local or public settings). See [`deploy/try/.env.example`](deploy/try/.env.example).
+On Ubuntu, install Docker Engine and the Compose v2 plugin. You do not clone the repository and nothing is compiled on the machine. Write `.env` once (secrets plus local or public settings). Full guide: [`deploy/compose/README.md`](deploy/compose/README.md) · [`.env.example`](deploy/compose/.env.example).
 
 **Local (HTTP on loopback):**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/try/docker-compose.yml -o docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/compose/docker-compose.yml -o docker-compose.yml
 
 cat << EOF > .env
 JWT_SECRET=$(openssl rand -base64 32)
@@ -47,7 +47,7 @@ Console: http://127.0.0.1:8080/v2/login (`root` / `root` — change it after the
 **Public VPS** (DNS A/AAAA → server IP, firewall allows 22, 80, 443):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/try/docker-compose.yml -o docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/compose/docker-compose.yml -o docker-compose.yml
 
 cat << EOF > .env
 JWT_SECRET=$(openssl rand -base64 32)
@@ -74,7 +74,7 @@ Stop it (volumes are kept):
 docker compose --profile memory --profile public down
 ```
 
-[`deploy/try/docker-compose.yml`](deploy/try/docker-compose.yml) runs Postgres, Bifrost, SeaweedFS, ai-memory, api, worker, and optional Caddy (profile `public`). The API listens on `127.0.0.1:8080` only; Caddy serves HTTPS on 80/443 when the public profile is enabled.
+[`deploy/compose/docker-compose.yml`](deploy/compose/docker-compose.yml) runs Postgres, Bifrost, SeaweedFS, ai-memory, api, worker, and optional Caddy (profile `public`). The API listens on `127.0.0.1:8080` only; Caddy serves HTTPS on 80/443 when the public profile is enabled. Helper: [`scripts/install-compose.sh`](scripts/install-compose.sh) · `make compose-up` from a checkout.
 
 ## Quick start (contributors — k3s + hot reload)
 

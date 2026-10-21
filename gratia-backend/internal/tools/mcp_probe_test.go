@@ -147,22 +147,22 @@ func TestBareComposeMCPKeyDefaults(t *testing.T) {
 	}
 }
 
-func TestTryComposeKeepsJWTAndMCPKeySeparate(t *testing.T) {
-	raw, err := os.ReadFile("../../../deploy/try/docker-compose.yml")
+func TestComposeInstallKeepsJWTAndMCPKeySeparate(t *testing.T) {
+	raw, err := os.ReadFile("../../../deploy/compose/docker-compose.yml")
 	if err != nil {
-		t.Fatalf("read try compose: %v", err)
+		t.Fatalf("read compose install file: %v", err)
 	}
 	text := string(raw)
 	if strings.Contains(text, "GRATIA_MCP_PUBLISH_KEY: dev-mcp-key") || strings.Contains(text, "${GRATIA_MCP_PUBLISH_KEY:-") {
-		t.Fatal("try compose must not default the shared MCP key")
+		t.Fatal("compose install must not default the shared MCP key")
 	}
 	if !strings.Contains(text, "${JWT_SECRET:?") || !strings.Contains(text, "${GRATIA_MCP_PUBLISH_KEY:?") {
-		t.Fatal("try compose should require JWT_SECRET and GRATIA_MCP_PUBLISH_KEY from .env")
+		t.Fatal("compose install should require JWT_SECRET and GRATIA_MCP_PUBLISH_KEY from .env")
 	}
 	if strings.Contains(text, "GRATIA_MCP_PUBLISH_KEY: ${JWT_SECRET") {
-		t.Fatal("try compose must not reuse JWT_SECRET as the MCP publish key")
+		t.Fatal("compose install must not reuse JWT_SECRET as the MCP publish key")
 	}
 	if !strings.Contains(text, "profiles: [public]") || !strings.Contains(text, "GRATIA_COOKIE_SECURE: ${GRATIA_COOKIE_SECURE") {
-		t.Fatal("try compose should expose public profile and cookie secure from .env")
+		t.Fatal("compose install should expose public profile and cookie secure from .env")
 	}
 }
