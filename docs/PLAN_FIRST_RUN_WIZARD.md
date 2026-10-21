@@ -1,9 +1,9 @@
 # PLAN_FIRST_RUN_WIZARD.md — Wizard de primer arranque
 
-> **Estado:** validado, listo para implementar cuando se pida. Este documento no cambia el runtime.
+> **Estado:** implementado. La entrevista arranca en inglés y sigue el idioma del admin si responde en otro.
 > **Relación:** [`PLAN_ADOPTION_ONE_COMMAND.md`](PLAN_ADOPTION_ONE_COMMAND.md) (F4), [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md), [`CONFIG_IMPORT_EXPORT_PLAN.md`](CONFIG_IMPORT_EXPORT_PLAN.md).
 > **Secretos de arranque:** `JWT_SECRET`, `GRATIA_DATA_KEY`, `AI_MEMORY_TOKEN_PEPPER`, `AI_MEMORY_ROOT_TOKEN` y `GRATIA_MCP_PUBLISH_KEY` siguen fuera de este wizard. Los genera el instalador, con los mismos nombres en Compose y en Kubernetes.
-> **Idioma:** el wizard y la entrevista van en inglés. No hay paso de idioma.
+> **Idioma:** el formulario va en inglés. La entrevista arranca en inglés y cambia si el admin escribe en otro idioma o lo pide. No hay paso de idioma.
 > **Eval:** importar un dataset o lanzar un eval no forma parte del wizard. Si el uso primario que describe el admin es evaluación, el plan de configuración lo deja como capítulo posterior en Operate.
 
 ## 1. Veredicto
@@ -32,7 +32,7 @@ El worker y ai-memory no bloquean el formulario. El worker no está en `/health`
 
 ### 2.2 Redirect de la entrada
 
-`GET /api/v1/auth/me` incluye `setup_required: true` cuando la sesión tiene `ui.admin_access` y `setup_completed_at` es nulo.
+`GET /api/v1/auth/me` incluye `setup_required: true` cuando la sesión tiene `settings.manage` y `setup_completed_at` es nulo. `ui.admin_access` también lo tiene el rol readonly; la puerta usa `settings.manage` para no encerrar a esa sesión en un wizard que no puede terminar.
 
 Con `setup_required`:
 
@@ -66,7 +66,7 @@ Esos números son el piso de esta validación. Subir el contexto a 32768 es un c
 
 ### 2.5 Entrevista
 
-Empieza solo con el modelo base ya asignado. Copy en inglés. Guion:
+Empieza solo con el modelo base ya asignado. El formulario sigue en inglés. La entrevista arranca en inglés y, si el admin responde en otro idioma, continúa en ese idioma. Guion:
 
 1. El asistente llama a la salud y la dice en claro: ok, o la lista de lo que falta. `gm_health` (`system.health`) hoy mira versión, Postgres y storage. No mira Bifrost. Hay que ampliarlo para incluir Bifrost (el mismo check que `/health`) y, si el sidecar está configurado, la salud de memoria. Worker: presente o no, sin bloquear.
 2. Una pregunta: uso primario de esta instancia.

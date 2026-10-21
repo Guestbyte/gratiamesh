@@ -1,0 +1,390 @@
+---
+import '@styles/global.css';
+import '@lib/gratia-v2-theme.css';
+import FaviconLinks from '@components/FaviconLinks.astro';
+
+export const prerender = true;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <FaviconLinks />
+    <title>Setup — GratiaMesh</title>
+    <style>
+      [x-cloak] { display: none !important; }
+      .setup { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; background: var(--g2-bg, var(--bg)); color: var(--g2-text, var(--text)); }
+      .setup__card { width: min(720px, 100%); background: var(--g2-surface, var(--surface)); border: 1px solid var(--g2-border, var(--border)); border-radius: 12px; padding: 1.5rem; }
+      .setup h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
+      .setup p.lead { margin: 0 0 1rem; color: var(--g2-muted, var(--text-muted)); }
+      .setup label { display: block; font-size: 0.85rem; margin: 0.75rem 0 0.25rem; }
+      .setup input, .setup select, .setup textarea { width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid var(--g2-border, var(--border)); background: transparent; color: inherit; }
+      .setup textarea { min-height: 6rem; }
+      .setup__row { display: flex; gap: 0.75rem; }
+      .setup__row > * { flex: 1; }
+      .setup button { margin-top: 1rem; padding: 0.55rem 0.9rem; border-radius: 8px; border: 0; background: var(--g2-accent, #3b6cff); color: white; cursor: pointer; }
+      .setup button[disabled] { opacity: 0.6; cursor: default; }
+      .setup button.secondary { background: transparent; color: inherit; border: 1px solid var(--g2-border, var(--border)); }
+      .setup__error { color: #d4534a; margin: 0.75rem 0 0; }
+      .setup__ok { color: #2f9e6b; }
+      .setup__miss { color: #d4534a; }
+      .setup__log { max-height: 280px; overflow: auto; border: 1px solid var(--g2-border, var(--border)); border-radius: 8px; padding: 0.75rem; margin-top: 0.5rem; }
+      .setup__msg { margin: 0 0 0.75rem; white-space: pre-wrap; }
+      .setup__msg strong { display: block; font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 0.15rem; }
+      .setup__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <main class="setup" x-data="g2Setup()" x-init="boot()" data-testid="setup-shell">
+      <div class="setup__card">
+        <h1>Set up Gratia</h1>
+        <p class="lead" x-show="phase === 'boot'">Checking this instance…</p>
+
+        <section x-show="phase === 'health'" x-cloak data-testid="setup-health">
+          <p class="lead">Waiting for Postgres, Bifrost, and object storage.</p>
+          <ul>
+            <template x-for="row in healthRows" :key="row.name">
+              <li><span x-text="row.name"></span>: <span :class="row.ok ? 'setup__ok' : 'setup__miss'" x-text="row.value"></span></li>
+            </template>
+          </ul>
+        </section>
+
+        <section x-show="phase === 'password'" x-cloak data-testid="setup-password">
+          <p class="lead">Replace the default administrator password before anything else.</p>
+          <form @submit.prevent="savePassword">
+            <label for="setup-password">New password</label>
+            <input id="setup-password" type="password" x-model="password" autocomplete="new-password" required data-testid="setup-password-input" />
+            <label for="setup-password-2">Confirm password</label>
+            <input id="setup-password-2" type="password" x-model="password2" autocomplete="new-password" required data-testid="setup-password-confirm" />
+            <p class="setup__error" x-show="error" x-text="error" data-testid="setup-error"></p>
+            <button type="submit" :disabled="busy" data-testid="setup-password-submit">Save password</button>
+          </form>
+        </section>
+
+        <section x-show="phase === 'model'" x-cloak data-testid="setup-model">
+          <p class="lead">One chat model for the assistant. It must accept images, declare tool calling, offer at least 16384 tokens of context, and answer a probe within 20 seconds. Embedding models are not accepted.</p>
+          <form @submit.prevent="saveModel">
+            <div class="setup__row">
+              <div>
+                <label for="setup-kind">Provider</label>
+                <select id="setup-kind" x-model="providerKind" @change="syncProviderName" data-testid="setup-provider-kind">
+                  <template x-for="k in kinds" :key="k">
+                    <option :value="k" x-text="k"></option>
+                  </template>
+                </select>
+              </div>
+              <div>
+                <label for="setup-provider">Provider id</label>
+                <input id="setup-provider" x-model="providerName" required data-testid="setup-provider-name" />
+              </div>
+            </div>
+            <label for="setup-key">API key</label>
+            <input id="setup-key" type="password" x-model="apiKey" autocomplete="off" required data-testid="setup-api-key" />
+            <label for="setup-model-name">Model name</label>
+            <input id="setup-model-name" x-model="modelName" placeholder="openai/gpt-4o" required data-testid="setup-model-name" />
+            <ul x-show="reasons.length" data-testid="setup-reasons">
+              <template x-for="reason in reasons" :key="reason">
+                <li class="setup__miss" x-text="reason"></li>
+              </template>
+            </ul>
+            <p class="setup__error" x-show="error" x-text="error"></p>
+            <button type="submit" :disabled="busy" data-testid="setup-model-submit">Probe and continue</button>
+          </form>
+        </section>
+
+        <section x-show="phase === 'interview'" x-cloak data-testid="setup-interview">
+          <p class="lead">The assistant starts in English. Answer in another language if you want the rest of the interview in that language. It checks the environment, asks what this instance is for, and gives you a configuration plan.</p>
+          <div class="setup__log" data-testid="setup-transcript">
+            <template x-for="(msg, i) in visibleMessages" :key="i">
+              <p class="setup__msg"><strong x-text="msg.role === 'assistant' ? 'Assistant' : 'You'"></strong><span x-text="msg.content"></span></p>
+            </template>
+            <p x-show="busy">Working…</p>
+          </div>
+          <form @submit.prevent="send">
+            <label for="setup-draft">Message</label>
+            <input id="setup-draft" x-model="draft" :disabled="busy" data-testid="setup-draft" />
+            <div class="setup__actions">
+              <button type="submit" :disabled="busy || !draft.trim()">Send</button>
+            </div>
+          </form>
+          <label for="setup-use">Primary use</label>
+          <input id="setup-use" x-model="primaryUse" data-testid="setup-primary-use" />
+          <label for="setup-plan">Configuration plan</label>
+          <textarea id="setup-plan" x-model="plan" data-testid="setup-plan"></textarea>
+          <div class="setup__actions">
+            <button type="button" class="secondary" @click="useLatestPlan">Use latest assistant message</button>
+            <button type="button" :disabled="busy || !primaryUse.trim() || !plan.trim()" @click="finish" data-testid="setup-finish">Finish setup</button>
+          </div>
+          <p class="setup__error" x-show="error" x-text="error"></p>
+        </section>
+      </div>
+    </main>
+    <script is:inline>
+      document.addEventListener('alpine:init', () => {
+        window.Alpine.data('g2Setup', () => ({
+          phase: 'boot',
+          busy: false,
+          error: '',
+          reasons: [],
+          healthRows: [],
+          healthTimer: null,
+          password: '',
+          password2: '',
+          kinds: ['openrouter', 'openai', 'anthropic', 'google', 'gemini', 'azure', 'groq', 'mistral', 'cohere', 'ollama', 'bedrock', 'custom'],
+          providerKind: 'openrouter',
+          providerName: 'openrouter',
+          apiKey: '',
+          modelName: '',
+          assistantId: '',
+          sessionId: '',
+          messages: [],
+          draft: '',
+          primaryUse: '',
+          plan: '',
+          kicked: false,
+          get visibleMessages() {
+            return (this.messages || []).filter((m) => {
+              const text = String(m.content || '');
+              return text !== 'Begin the first-run setup interview.';
+            });
+          },
+          async boot() {
+            try {
+              const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+              if (!meRes.ok) {
+                window.location.replace('/v2/login/?next=' + encodeURIComponent('/v2/setup/'));
+                return;
+              }
+              const me = await meRes.json();
+              if (!me.setup_required) {
+                window.location.replace('/v2/');
+                return;
+              }
+            } catch (_e) {
+              window.location.replace('/v2/login/?next=' + encodeURIComponent('/v2/setup/'));
+              return;
+            }
+            await this.refresh();
+          },
+          async refresh() {
+            const healthy = await this.pollHealth();
+            if (!healthy) {
+              this.phase = 'health';
+              this.scheduleHealth();
+              return;
+            }
+            this.stopHealth();
+            const res = await fetch('/api/v1/setup', { credentials: 'include' });
+            if (res.status === 401) {
+              window.location.replace('/v2/login/?next=' + encodeURIComponent('/v2/setup/'));
+              return;
+            }
+            if (!res.ok) {
+              this.error = 'Setup status is unavailable.';
+              return;
+            }
+            const data = await res.json();
+            if (!data.setup_required) {
+              window.location.replace('/v2/');
+              return;
+            }
+            this.assistantId = data.assistant_id || '';
+            if (data.password_is_default) {
+              this.phase = 'password';
+              return;
+            }
+            if (!data.assistant_ready) {
+              this.phase = 'model';
+              return;
+            }
+            this.phase = 'interview';
+            await this.ensureInterview();
+          },
+          scheduleHealth() {
+            if (this.healthTimer) return;
+            this.healthTimer = setInterval(() => this.refresh(), 3000);
+          },
+          stopHealth() {
+            if (this.healthTimer) clearInterval(this.healthTimer);
+            this.healthTimer = null;
+          },
+          async pollHealth() {
+            try {
+              const res = await fetch('/health', { credentials: 'include' });
+              const data = res.ok ? await res.json() : {};
+              const rows = [
+                { name: 'Postgres', value: data.db || 'unavailable', ok: data.db === 'ok' },
+                { name: 'Bifrost', value: data.bifrost || 'unavailable', ok: data.bifrost === 'ok' },
+                { name: 'Storage', value: data.storage || 'unavailable', ok: data.storage === 'ok' },
+              ];
+              this.healthRows = rows;
+              return rows.every((r) => r.ok);
+            } catch (_e) {
+              this.healthRows = [
+                { name: 'Postgres', value: 'unavailable', ok: false },
+                { name: 'Bifrost', value: 'unavailable', ok: false },
+                { name: 'Storage', value: 'unavailable', ok: false },
+              ];
+              return false;
+            }
+          },
+          syncProviderName() {
+            if (!this.providerName || this.kinds.includes(this.providerName)) this.providerName = this.providerKind;
+          },
+          async savePassword() {
+            this.error = '';
+            if (this.password.length < 8) {
+              this.error = 'Use at least 8 characters.';
+              return;
+            }
+            if (this.password === 'root') {
+              this.error = 'Choose a password other than root.';
+              return;
+            }
+            if (this.password !== this.password2) {
+              this.error = 'Passwords do not match.';
+              return;
+            }
+            this.busy = true;
+            try {
+              const res = await fetch('/api/v1/users/me', {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: this.password }),
+              });
+              if (!res.ok) {
+                this.error = 'Could not save the password.';
+                return;
+              }
+              this.password = '';
+              this.password2 = '';
+              await this.refresh();
+            } finally {
+              this.busy = false;
+            }
+          },
+          async saveModel() {
+            this.error = '';
+            this.reasons = [];
+            this.busy = true;
+            try {
+              const res = await fetch('/api/v1/setup/base-model', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  provider_name: this.providerName,
+                  provider_kind: this.providerKind,
+                  api_key: this.apiKey,
+                  model_name: this.modelName,
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok || data.ok === false) {
+                this.reasons = Array.isArray(data.reasons) ? data.reasons : [];
+                this.error = this.reasons.length ? '' : (data.error || 'The model was not accepted.');
+                return;
+              }
+              this.assistantId = data.assistant_id || this.assistantId;
+              this.apiKey = '';
+              this.phase = 'interview';
+              await this.ensureInterview();
+            } finally {
+              this.busy = false;
+            }
+          },
+          async ensureInterview() {
+            if (!this.assistantId || this.kicked) return;
+            this.busy = true;
+            this.error = '';
+            try {
+              const created = await fetch('/api/v1/playground/sessions', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  agent_id: this.assistantId,
+                  title: 'First-run setup',
+                  metadata: { source: 'first-run-wizard' },
+                }),
+              });
+              const session = await created.json().catch(() => ({}));
+              if (!created.ok) {
+                this.error = session.error || 'Could not start the interview.';
+                return;
+              }
+              this.sessionId = session.session_id || session.id || '';
+              this.kicked = true;
+              await this.run('Begin the first-run setup interview.');
+            } finally {
+              this.busy = false;
+            }
+          },
+          async send() {
+            const text = this.draft.trim();
+            if (!text || this.busy) return;
+            this.draft = '';
+            this.busy = true;
+            try {
+              await this.run(text);
+            } finally {
+              this.busy = false;
+            }
+          },
+          async run(text) {
+            const res = await fetch('/api/v1/agents/' + this.assistantId + '/run', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ session_id: this.sessionId, message: text }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.error = data.error || 'The assistant failed to reply.';
+              return;
+            }
+            await this.loadMessages();
+          },
+          async loadMessages() {
+            if (!this.sessionId) return;
+            const res = await fetch('/api/v1/playground/sessions/' + this.sessionId + '/messages', { credentials: 'include' });
+            const data = await res.json().catch(() => []);
+            const rows = Array.isArray(data) ? data : (data.messages || []);
+            this.messages = rows.map((m) => ({
+              role: m.role || m.Role || 'assistant',
+              content: typeof m.content === 'string' ? m.content : (m.content && m.content.text) || m.text || '',
+            }));
+          },
+          useLatestPlan() {
+            const msgs = this.visibleMessages.filter((m) => m.role === 'assistant' && m.content);
+            if (!msgs.length) return;
+            this.plan = msgs[msgs.length - 1].content;
+          },
+          async finish() {
+            this.error = '';
+            this.busy = true;
+            try {
+              const res = await fetch('/api/v1/setup/complete', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ primary_use: this.primaryUse.trim(), plan: this.plan.trim() }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                this.error = data.error || 'Could not finish setup.';
+                return;
+              }
+              window.location.replace('/v2/');
+            } finally {
+              this.busy = false;
+            }
+          },
+        }));
+      });
+    </script>
+  </body>
+</html>

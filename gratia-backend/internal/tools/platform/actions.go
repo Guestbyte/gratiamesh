@@ -6,9 +6,12 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/agentmemory"
 	"gratia/internal/build"
 	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 	"gratia/internal/storage"
+	"net/http"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -26,7 +29,7 @@ func init() {
 	register("datasources.list", actionListDatasources)
 }
 
-func actionHealth(ctx context.Context, _ *db.Queries, _ json.RawMessage) (string, error) {
+func actionHealth(ctx context.Context, queries *db.Queries, _ json.RawMessage) (string, error) {
 	out := map[string]interface{}{
 		"version": build.Version,
 		"commit":  build.Commit,
@@ -56,8 +59,75 @@ func actionHealth(ctx context.Context, _ *db.Queries, _ json.RawMessage) (string
 	if st == "unavailable" {
 		status = "degraded"
 	}
+
+	bifrostStart := time.Now()
+	bifrostReq, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, llmgateway.BifrostHTTPBase()+"/v1/models", nil)
+	if reqErr != nil {
+		out["bifrost"] = "error"
+		status = "degraded"
+	} else {
+		bifrostCtx, bifrostCancel := context.WithTimeout(ctx, 5*time.Second)
+		bifrostReq = bifrostReq.WithContext(bifrostCtx)
+		bifrostResp, bifrostErr := http.DefaultClient.Do(bifrostReq)
+		bifrostCancel()
+		if bifrostErr != nil {
+			out["bifrost"] = "error"
+			status = "degraded"
+		} else {
+			bifrostResp.Body.Close()
+			if bifrostResp.StatusCode >= 200 && bifrostResp.StatusCode < 300 {
+				out["bifrost"] = "ok"
+				out["bifrost_latency_ms"] = time.Since(bifrostStart).Milliseconds()
+			} else {
+				out["bifrost"] = "error"
+				status = "degraded"
+			}
+		}
+	}
+
+	out["memory"] = memoryHealthStatus(ctx, queries)
+	if out["memory"] == "unavailable" {
+		status = "degraded"
+	}
+	out["worker"] = "not_checked"
 	out["status"] = status
 	return encodeJSON(out)
+}
+
+func memoryHealthStatus(ctx context.Context, queries *db.Queries) string {
+	if queries == nil {
+		return "unknown"
+	}
+	raw, err := queries.GetMemoryConfig(ctx)
+	if err != nil {
+		return "unknown"
+	}
+	cfg, err := agentmemory.ParseRuntimeConfig(raw)
+	if err != nil {
+		return "unknown"
+	}
+	if !cfg.Enabled {
+		return "disabled"
+	}
+	base := strings.TrimSpace(cfg.BackendURL)
+	if base == "" {
+		return "unconfigured"
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, strings.TrimRight(base, "/"), nil)
+	if err != nil {
+		return "unavailable"
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "unavailable"
+	}
+	resp.Body.Close()
+	if resp.StatusCode >= 500 {
+		return "unavailable"
+	}
+	return "ok"
 }
 
 func actionListAgents(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
