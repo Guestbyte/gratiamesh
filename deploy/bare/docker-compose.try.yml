@@ -6,12 +6,25 @@ services:
   api:
     image: ${GRATIA_API_IMAGE:-docker.io/guestbyte/gratiamesh:api}
     pull_policy: always
+    depends_on:
+      ai-memory:
+        condition: service_healthy
     environment:
       TIKA_BASE_URL: ""
       GRATIA_COOKIE_SECURE: "false"
+      # Reach the sidecar on the compose network. The host uses 127.0.0.1:49374.
+      GRATIA_AI_MEMORY_URL: http://ai-memory:49374
+      GRATIA_MEMORY_PROVISION_MODE: http_admin
+      AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?run scripts/memory-secrets.sh}
 
   worker:
     image: ${GRATIA_WORKER_IMAGE:-docker.io/guestbyte/gratiamesh:worker}
     pull_policy: always
+    depends_on:
+      ai-memory:
+        condition: service_healthy
     environment:
       TIKA_BASE_URL: ""
+      GRATIA_AI_MEMORY_URL: http://ai-memory:49374
+      GRATIA_MEMORY_PROVISION_MODE: http_admin
+      AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?run scripts/memory-secrets.sh}
