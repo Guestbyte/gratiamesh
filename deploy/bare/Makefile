@@ -36,7 +36,7 @@ help:
 	@echo "  make -C deploy/bare bare-down         # stop host processes + caddy + deps"
 	@echo "  make -C deploy/bare bare-restore      # load .bare-migrate into postgres"
 	@echo "  make -C deploy/bare bare-migrate-export  # snapshot from live k3s"
-	@echo "  make -C deploy/bare bare-try-up           # P0 try: deps + build api/worker (HTTP :8080)"
+	@echo "  make -C deploy/bare bare-try-up           # alias: make compose-up (deploy/compose)"
 	@echo "  make -C deploy/bare memory-up             # opt-in: start ai-memory sidecar (profile memory)"
 
 bare-env:
@@ -255,14 +255,12 @@ bare-compose-down: bare-caddy-down
 	@cd $(BARE) && docker compose $(COMPOSE_PROD) --env-file .env down --remove-orphans 2>/dev/null || true
 	@echo "[bare-compose] down (volumes kept)"
 
-# P0 adoption: Docker-only try stack (no mkcert, no Tika). See scripts/try-gratia.sh
+# P0 adoption: single-file Compose install (local or public VPS). See deploy/compose/README.md
 bare-try-up: bare-env
-	@chmod +x $(ROOT)/scripts/try-gratia.sh
-	@GRATIA_TRY_REPO_PATH=$(ROOT) $(ROOT)/scripts/try-gratia.sh up
+	@$(MAKE_CMD) compose-up
 
 bare-try-down:
-	@chmod +x $(ROOT)/scripts/try-gratia.sh
-	@GRATIA_TRY_REPO_PATH=$(ROOT) $(ROOT)/scripts/try-gratia.sh down
+	@$(MAKE_CMD) compose-down
 
 # Opt-in ai-memory sidecar (PLAN_AI_MEMORY §6.1). Does not wire agent tools.
 memory-secrets: bare-env
