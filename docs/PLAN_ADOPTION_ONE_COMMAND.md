@@ -51,13 +51,14 @@ UI (`/v2/setup` en la primera visita de un superadmin, base nueva):
 
 | Paso | Qué configura | Obligatorio | Quién |
 |------|----------------|-------------|--------|
-| 1 | Password del superadmin de la sesión (sustituir `root/root`) | Sí | Formulario |
-| 2 | **Proveedor LLM** + modelo de chat + probe | Sí para que el asistente hable; se puede aplazar | Formulario. La API key no va al chat |
-| 3 | Asignar ese LLM a `gratia-assistant` | Sí si el probe pasó | Formulario |
-| 4 | Idioma, primer uso, usuarios extra, colección vacía, atajo de eval | No | Asistente, con `confirm=true` |
-| 5 | Health deps (PG, Bifrost, S3) | Auto | Ya en `/health` |
+| 0 | Postgres, Bifrost y storage en `GET /health` | Sí, antes del formulario | La página espera y reintenta |
+| 1 | Password del superadmin de la sesión (sustituir `root/root`) | Sí | Formulario. El login admin redirige aquí |
+| 2 | Proveedor + API key, modelo de chat y probe, en la misma página. Barra: no embedding, entrada imagen, contexto ≥ 16384, tools, probe ≤ 20 s | Sí | Formulario. Asigna ese LLM a `gratia-assistant` |
+| 3 | Salud del entorno, uso primario y plan de configuración | Sí para cerrar el wizard | Asistente, con `confirm=true` |
 
-**Criterio de éxito:** tras wizard, `GET /api/v1/ready` verde y usuario en `/v2/` o wizard eval con un run `completed`.
+Copy en inglés. Importar un dataset o lanzar un eval no es un paso del wizard.
+
+**Criterio de éxito:** `/health` verde, contraseña distinta de `root`, modelo base asignado al asistente, y la primera respuesta del asistente dice la salud y un plan de configuración.
 
 ---
 
