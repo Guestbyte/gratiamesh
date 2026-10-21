@@ -1,0 +1,114 @@
+# PLAN_FIRST_RUN_WIZARD.md — Wizard de primer arranque
+
+> **Estado:** implementado. El wizard termina en el probe del modelo. No hay entrevista.
+> **Relación:** [`PLAN_ADOPTION_ONE_COMMAND.md`](PLAN_ADOPTION_ONE_COMMAND.md) (F4), [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md), [`CONFIG_IMPORT_EXPORT_PLAN.md`](CONFIG_IMPORT_EXPORT_PLAN.md).
+> **Secretos de arranque:** `JWT_SECRET`, `GRATIA_DATA_KEY`, `AI_MEMORY_TOKEN_PEPPER`, `AI_MEMORY_ROOT_TOKEN` y `GRATIA_MCP_PUBLISH_KEY` siguen fuera de este wizard. Los genera el instalador, con los mismos nombres en Compose y en Kubernetes.
+> **Idioma:** el formulario va en inglés. No hay paso de idioma.
+> **Eval:** importar un dataset o lanzar un eval no forma parte del wizard.
+
+## 1. Veredicto
+
+El asistente conduce la configuración después de una puerta corta. No conduce la puerta.
+
+`platformassist.Ensure` crea `gratia-assistant` en cada arranque. Sin un LLM, `llm_id` queda vacío. La contraseña, el proveedor y el probe son un formulario. Cuando el modelo base pasa la barra, el formulario lo asigna al asistente, cierra el wizard y abre el home `/v2/` con el asistente desplegado (`?assistant=open`). `/v2/setup` deja de estar disponible: una visita posterior vuelve al home.
+
+La entrevista de primer arranque quedó fuera. El asistente no recibe un guion de setup. El admin llega al home con el panel abierto y sigue desde ahí.
+
+## 2. Recorrido
+
+### 2.1 Salud antes de empezar
+
+`/v2/setup` no muestra el formulario hasta que `GET /health` devuelve `db=ok`, `bifrost=ok` y `storage=ok`. Esa ruta ya hace ping a Postgres, `GET /v1/models` en Bifrost y `HeadBucket` en SeaweedFS. La página reintenta y nombra el servicio que falta.
+
+`/api/v1/ready` solo mira Postgres. No basta como puerta.
+
+El worker y ai-memory no bloquean el formulario. El worker no está en `/health`. ai-memory es opcional (`GET /api/v1/admin/memory/health`).
+
+### 2.2 Redirect de la entrada
+
+`GET /api/v1/auth/me` incluye `setup_required: true` cuando la sesión tiene `settings.manage` y `setup_completed_at` es nulo. `ui.admin_access` también lo tiene el rol readonly; la puerta usa `settings.manage` para no encerrar a esa sesión en un wizard que no puede terminar.
+
+Con `setup_required`:
+
+- `/v2/login` (contraseña y OIDC) y `/app/login` envían a `/v2/setup`. El query `next` no salta el wizard.
+- `V2Layout` manda a `/v2/setup` cualquier `/v2/…` distinto de `/v2/login` y `/v2/setup`.
+- Una sesión sin `ui.admin_access` sigue en `/app/` y no ve el wizard.
+
+Hoy el login de consola cae en `/v2/` y el layout solo comprueba `ui.admin_access`. Eso es el hueco que cierra este redirect.
+
+### 2.3 Dos pantallas
+
+1. **Contraseña** de quien ha entrado. `root` ya es superadmin (migración `00071`). `PATCH /api/v1/users/me`. No se cierra sin cambiarla. Crear otro superadmin no está en esta pantalla. Borrar `root` no ocurre (`gm_delete_user` exige `force=true`).
+2. **Proveedor, modelo y probe en la misma página.** La API key es un campo de contraseña. Se guarda en el proveedor (sellada en la base) y después se hace probe: `POST /api/v1/llm/test-connection` no acepta `api_key` en el body. Misma página, dos peticiones. Si la barra de abajo pasa, la página asigna ese LLM a `gratia-assistant`. `Ensure` no pisa un `llm_id` ya puesto.
+
+No hay aplazamiento del modelo. Un `llm_id` que ya existía no salta esta página mientras `setup_completed_at` siga nulo. El probe que pasa la barra escribe `model_accepted`, pone `setup_completed_at` y termina el wizard. A partir de ahí `/v2/setup` redirige al home.
+
+### 2.4 Barra del modelo base
+
+Un solo modelo, el que habla el asistente. Tiene que cumplir todo esto. La metadata sale de Bifrost `GET /v1/models` (`llmgateway.UpstreamModel` + `llmcatalog.InferCapabilities`), no de la heurística por nombre de `listVisionCapableLLMs`.
+
+| Comprobación | Umbral | De dónde sale |
+|--------------|--------|----------------|
+| No es embeddings | `Capabilities.Embeddings == false` y `gm.type` distinto de embeddings | `architecture.modality` y el extra del LLM |
+| Entrada de imagen | `input_modalities` contiene `image` | Catálogo upstream. Si el proveedor no declara modalidades, el modelo no vale como base |
+| Contexto | `context_length >= 16384` | Campo `context_length`. Si el catálogo no lo trae, el modelo no vale como base |
+| Tool calling | `supported_parameters` incluye `tools` o `tool_choice` | Sin tools el asistente no puede actuar en la consola. Si el catálogo omite el campo, un probe de una tool mínima tiene que responder |
+| Probe de chat | `ProbeLLM` con un completion corto, no embedding | El body actual se descarta y no mide tiempo. El wizard mide la llamada |
+| Latencia de ese probe | `<= 20000 ms` | El timeout existente de probe es 45 s. Por encima de 20 s el modelo no es la base |
+
+Esos números son el piso de esta validación. Subir el contexto a 32768 es un cambio de umbral, no de diseño.
+
+### 2.5 Después del probe
+
+No hay entrevista. El probe aceptado cierra el wizard y el navegador abre `/v2/?assistant=open`. El widget del asistente lee ese parámetro, abre el panel y lo quita de la URL.
+
+## 3. Cuándo aparece
+
+Columna en el singleton `gratia.app_settings`:
+
+- `setup_completed_at timestamptz` nulo = wizard pendiente.
+- `setup_intent jsonb`. El probe escribe `model_accepted` y `model_name`, y en el mismo paso pone `setup_completed_at`.
+
+La migración `00108` rellena `setup_completed_at = now()` solo si la base ya estaba en uso:
+
+- el hash de `root` ya no es el de la semilla `00001`, o
+- existe alguna fila en `gratia.llm_providers` o `gratia.llms`, o
+- existe algún usuario con email distinto de `root`.
+
+Una base recién migrada, con solo `root` / `root` y cero modelos, deja el timestamp nulo. El VPS no entra en el wizard.
+
+`APP_ENV=production|prod` sigue abortando el arranque si la contraseña de `root` sigue siendo `root`. El wizard corre con el proceso en pie (try y dev). Después se puede pasar a `production`.
+
+## 4. Docker, Kubernetes, backup
+
+El estado vive en Postgres. No hay `GRATIA_SETUP_DONE` en el entorno. Compose y el chart leen la misma columna.
+
+| Qué | ¿Viaja al otro entorno? |
+|-----|-------------------------|
+| `setup_completed_at`, `setup_intent` | Sí, como configuración de producto |
+| Nombre del modelo, proveedor, modalidades y contexto guardados | Sí |
+| API key del proveedor | Modo A la omite. Modo C la lleva con la passphrase de export |
+| Contraseñas de usuario | No |
+| JWT, data key, pepper, token raíz, MCP publish key | No. Van con el secreto de plataforma |
+
+## 5. Corte de implementación
+
+| Ítem | Complejidad | Cambio | Riesgo | Superficie | Verificación |
+|------|-------------|--------|--------|------------|--------------|
+| `setup_completed_at` + `setup_intent` y backfill | S | ~40 LOC SQL | bajo | `migrations/00108_*.sql` | base con LLM no redirige; semilla sí |
+| `setup_required` en `/api/v1/auth/me` y redirect en login + `V2Layout` | M | ~120 LOC | medio | `handlers/me.go`, `v2/login.astro`, `app/login.astro`, `V2Layout.astro` | `next` no salta `/v2/setup`; usuario sin admin se queda en `/app/` |
+| Espera de `/health` (db, bifrost, storage) antes del formulario | S | ~80 LOC | bajo | `/v2/setup` | Bifrost caído deja la página en espera y no guarda el proveedor |
+| Página única proveedor + modelo + probe + barra de capacidades + asignar asistente | L | ~500 LOC | medio | `llmcatalog`, probe con latencia, `/v2/setup`, `make frontend-embed` | embedding, sin imagen, contexto &lt; 16384 o probe &gt; 20 s no asignan `llm_id` |
+| Contraseña obligatoria | S | dentro de la misma página de setup | bajo | `PATCH /users/me` | `root`/`root` no sale de la primera pantalla |
+| Entrevista de primer arranque | — | retirada | — | — | el probe abre `/v2/?assistant=open`; `/v2/setup` no tiene chat |
+| E2E | M | spec nueva | bajo | `e2e/setup-wizard.spec.ts` | login admin → setup; salud bloqueada; probe que no cumple la barra; probe aceptado sale del wizard |
+
+Fuera de este corte: secretos de plataforma, borrar `root`, paso de idioma, import de dataset, lanzar un eval, preguntar TLS o dominio.
+
+## 6. Decisión cerrada
+
+1. Salud de Postgres, Bifrost y storage antes del formulario.
+2. Redirect de la entrada admin a `/v2/setup` hasta completar.
+3. Proveedor, modelo y probe en la misma página, con la barra de la sección 2.4.
+4. Sin idioma (inglés) y sin eval en el wizard.
+5. Sin entrevista. El probe que pasa cierra el wizard y abre el home con el asistente.

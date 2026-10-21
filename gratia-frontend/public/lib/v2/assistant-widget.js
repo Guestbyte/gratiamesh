@@ -144,8 +144,17 @@ document.addEventListener('alpine:init', () => {
     async init() {
       this.loadStored();
       this.resolveAvatar();
+      const params = new URLSearchParams(window.location.search);
+      const openOnStart = params.get('assistant') === 'open';
       await this.probe();
       this.resolveAvatar();
+      if (openOnStart && this.visible) {
+        this.open = true;
+        params.delete('assistant');
+        const qs = params.toString();
+        const next = window.location.pathname + (qs ? '?' + qs : '') + window.location.hash;
+        history.replaceState(null, '', next);
+      }
       if (this.visible && this.open) this.ensureSession();
     },
 
