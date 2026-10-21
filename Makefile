@@ -139,7 +139,7 @@ help: check-go
 	@echo ""
 	@echo "Go Toolchain:"
 	@echo "  make go-version        Show Go version"
-	@echo "  make go-update         Install Go 1.26.8 system-wide (sudo)"
+	@echo "  make go-update         Install Go 1.26.10 system-wide (sudo)"
 	@echo "  make go-mod-tidy       Run go mod tidy"
 	@echo ""
 	@echo "One-shot:"
@@ -504,24 +504,24 @@ go-version:
 	@echo "System Go:  $$(go version 2\u003e/dev/null || echo 'not in PATH')"
 
 go-update:
-	@echo "[go-update] Updating Go to 1.26.8..."
-	@echo "Downloading go1.26.8..."
-	@wget -q --show-progress -O /tmp/go1.26.8.tar.gz \
-		https://go.dev/dl/go1.26.8.linux-amd64.tar.gz
+	@echo "[go-update] Updating Go to 1.26.10..."
+	@echo "Downloading go1.26.10..."
+	@wget -q --show-progress -O /tmp/go1.26.10.tar.gz \
+		https://go.dev/dl/go1.26.10.linux-amd64.tar.gz
 	@if [ "$$(id -u)" = "0" ]; then \
-		rm -rf /usr/local/go && tar -C /usr/local -xzf /tmp/go1.26.8.tar.gz; \
+		rm -rf /usr/local/go && tar -C /usr/local -xzf /tmp/go1.26.10.tar.gz; \
 		echo "[go-update] Installed: $$(/usr/local/go/bin/go version)"; \
 		echo "Add to PATH: export PATH=/usr/local/go/bin:$$PATH"; \
 	elif sudo -n true 2>/dev/null; then \
-		sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf /tmp/go1.26.8.tar.gz; \
+		sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf /tmp/go1.26.10.tar.gz; \
 		echo "[go-update] Installed: $$(/usr/local/go/bin/go version)"; \
 		echo "Add to PATH: export PATH=/usr/local/go/bin:$$PATH"; \
 	else \
-		mkdir -p "$$HOME/sdk" && rm -rf "$$HOME/sdk/go1.26.8" && \
-		tar -C /tmp -xzf /tmp/go1.26.8.tar.gz && mv /tmp/go "$$HOME/sdk/go1.26.8"; \
-		echo "[go-update] No sudo — installed to $$HOME/sdk/go1.26.8"; \
-		echo "$$($$HOME/sdk/go1.26.8/bin/go version)"; \
-		echo "Add to PATH: export PATH=$$HOME/sdk/go1.26.8/bin:$$PATH"; \
+		mkdir -p "$$HOME/sdk" && rm -rf "$$HOME/sdk/go1.26.10" && \
+		tar -C /tmp -xzf /tmp/go1.26.10.tar.gz && mv /tmp/go "$$HOME/sdk/go1.26.10"; \
+		echo "[go-update] No sudo — installed to $$HOME/sdk/go1.26.10"; \
+		echo "$$($$HOME/sdk/go1.26.10/bin/go version)"; \
+		echo "Add to PATH: export PATH=$$HOME/sdk/go1.26.10/bin:$$PATH"; \
 	fi
 
 go-mod-tidy:
