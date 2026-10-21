@@ -196,9 +196,9 @@ configs:
   caddyfile:
     content: |
       {
-        email {$ACME_EMAIL}
+        email {$$ACME_EMAIL}
       }
-      {$GRATIA_PUBLIC_HOST} {
+      {$$GRATIA_PUBLIC_HOST} {
         encode gzip
         reverse_proxy api:8080
       }
