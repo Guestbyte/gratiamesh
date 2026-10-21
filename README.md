@@ -20,37 +20,38 @@ Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 18**): **
 
 C4 model (context, containers, API and worker components): [`docs/C4.md`](docs/C4.md). One binary, two roles (`GRATIA_ROLE=api|worker`). Functional sequences: [`docs/FLOWS.md`](docs/FLOWS.md).
 
-## Quick start — try GratiaMesh (one command)
+## Quick start — try GratiaMesh
 
-On Ubuntu, install Docker Engine and Compose v2. You do not clone the repository, and nothing is compiled on the machine. The script prints the machine requirements and exits before it downloads files or starts containers when they are not met. It then uses `curl` to download the Compose files into `~/.gratiamesh-try/src` and pulls the published images.
-
-The script checks all of this before it does any work:
-
-- Docker Engine running, and Docker Compose v2
-- `curl`, `python3`, and `openssl`
-- 3500 MiB of effective memory (available RAM plus half of free swap)
-- 15 GiB free under your home directory
+On Ubuntu, install Docker Engine and the Compose v2 plugin. You do not clone the repository and nothing is compiled on the machine. `openssl` writes four secrets into `.env` once. Compose reads that file on every later `up`.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/scripts/try-gratia.sh | bash
+# 1. Download the try stack
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/try/docker-compose.yml -o docker-compose.yml
+
+# 2. Write the secret file
+cat << EOF > .env
+JWT_SECRET=$(openssl rand -base64 32)
+GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
+AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
+AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
+EOF
+chmod 600 .env
+
+# 3. Start
+docker compose --profile memory up -d
 ```
 
 Console: http://127.0.0.1:8080/v2/login (`root` / `root` — change it after the first login).
 
-Stop it (Docker volumes are kept):
+Keep `.env`. Running step 2 again generates new secrets: sessions stop matching `JWT_SECRET`, and the ai-memory volume stops matching its pepper.
+
+Stop it (volumes are kept):
 
 ```bash
-bash ~/.gratiamesh-try/src/scripts/try-gratia.sh down
+docker compose --profile memory down
 ```
 
-From a checkout you already have:
-
-```bash
-make try-gratia
-make try-gratia-down
-```
-
-The stack is Postgres, Bifrost, SeaweedFS, and the ai-memory sidecar (`127.0.0.1:49374`), plus `guestbyte/gratiamesh:api` and `guestbyte/gratiamesh:worker`. Tika stays off. Details: [`docs/PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) · [`deploy/bare/README.md`](deploy/bare/README.md).
+The file [`deploy/try/docker-compose.yml`](deploy/try/docker-compose.yml) starts Postgres, Bifrost, SeaweedFS, ai-memory, and the published images `guestbyte/gratiamesh:api` and `guestbyte/gratiamesh:worker`. Tika stays off. `JWT_SECRET` signs the session cookie. `GRATIA_MCP_PUBLISH_KEY` is the header shared with MCP runners. They stay two values.
 
 ## Quick start (contributors — k3s + hot reload)
 
