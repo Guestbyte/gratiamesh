@@ -48,10 +48,52 @@ func (c *BifrostClient) ProbeLLM(ctx context.Context, q *db.Queries, llm db.Grat
 	}
 	temp := 0.0
 	body, err := c.ChatCompletions(ctx, ChatRequest{
-		Model:    bifrostModel,
-		Messages: []ChatMessage{{Role: "user", Content: "ping"}},
-		Stream:   false,
+		Model:       bifrostModel,
+		Messages:    []ChatMessage{{Role: "user", Content: "ping"}},
+		Stream:      false,
 		Temperature: &temp,
+	})
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	_, _ = io.Copy(io.Discard, body)
+	return nil
+}
+
+// ProbeToolCalling sends one tool-enabled chat completion. It is used when
+// the upstream catalog does not declare supported_parameters. A transport or
+// HTTP error means the model did not accept tools.
+func (c *BifrostClient) ProbeToolCalling(ctx context.Context, llm db.GratiaLLM) error {
+	if c == nil {
+		return fmt.Errorf("bifrost client not available")
+	}
+	ctx, cancel := context.WithTimeout(ctx, llmProbeTimeout)
+	defer cancel()
+	bifrostModel, err := chatModelID(llm)
+	if err != nil {
+		return err
+	}
+	temp := 0.0
+	body, err := c.ChatCompletions(ctx, ChatRequest{
+		Model: bifrostModel,
+		Messages: []ChatMessage{{
+			Role:    "user",
+			Content: "Reply with ok.",
+		}},
+		Stream:      false,
+		Temperature: &temp,
+		Tools: []map[string]interface{}{{
+			"type": "function",
+			"function": map[string]interface{}{
+				"name":        "ack",
+				"description": "Acknowledge the probe",
+				"parameters": map[string]interface{}{
+					"type":       "object",
+					"properties": map[string]interface{}{},
+				},
+			},
+		}},
 	})
 	if err != nil {
 		return err

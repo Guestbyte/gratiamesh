@@ -144,6 +144,8 @@ type AppSettingsDef struct {
 	BrandTheme                map[string]interface{} `yaml:"brand_theme,omitempty" json:"brand_theme,omitempty"`
 	AutoscalingConfig         map[string]interface{} `yaml:"autoscaling_config,omitempty" json:"autoscaling_config,omitempty"`
 	LLMProviderDefaults       map[string]interface{} `yaml:"llm_provider_defaults,omitempty" json:"llm_provider_defaults,omitempty"`
+	SetupCompletedAt          string                 `yaml:"setup_completed_at,omitempty" json:"setup_completed_at,omitempty"`
+	SetupIntent               map[string]interface{} `yaml:"setup_intent,omitempty" json:"setup_intent,omitempty"`
 }
 
 // LLMDef is a portable LLM definition (api_key omitted in mode A).
