@@ -22,7 +22,7 @@ Host documentado en [`docs/TEST_VPS_OVH.md`](../docs/TEST_VPS_OVH.md). Credencia
 ## Requisitos en el VPS (instalados 2026-10-16)
 
 - Docker CE + Compose v2, swap 4 Gi
-- **Go 1.26.8** en `~/sdk/go1.26.8` — descargar con `wget -4 https://dl.google.com/go/go1.26.8.linux-amd64.tar.gz` (el redirect de `go.dev` por IPv6 falló con 404 en este host)
+- **Go 1.26.10** en `~/sdk/go1.26.10` — descargar con `wget -4 https://dl.google.com/go/go1.26.10.linux-amd64.tar.gz` (el redirect de `go.dev` por IPv6 falló con 404 en este host). 1.26.10 incluye el parche HTTP/2 de la stdlib (1.26.9) y el de `crypto/x509`.
 - **Node 22.12.0** vía nvm
 - `make`, `git`, `build-essential`, `rsync`
 - Repo en `~/gratiamesh/` — **rsync desde el agente** (`sshpass -e rsync …`); `git clone` HTTPS falla si el repo es privado
@@ -42,7 +42,7 @@ make vps-deploy
 
 # Build release en el VPS (mismo Makefile)
 sshpass -e ssh "${VPS_TEST_SSH}" 'cd ~/gratiamesh && \
-  export PATH="$HOME/sdk/go1.26.8/bin:$PATH" && \
+  export PATH="$HOME/sdk/go1.26.10/bin:$PATH" && \
   GOARCHES=amd64 make build-binaries'
 
 # Opcional: traer binarios al agente

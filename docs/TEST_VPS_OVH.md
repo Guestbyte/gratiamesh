@@ -32,7 +32,7 @@ En este VPS, la misma contraseña aplica para login SSH y `sudo`.
 | SO | Ubuntu 26.04.1 LTS, kernel 7.0.0-28-generic |
 | Docker / Compose | **Docker CE 29.x** + **Compose v2** (`docker compose`; instalado 2026-10-16) |
 | Swap | **4 Gi** (`/swapfile`, `vm.swappiness=10`) |
-| Toolchain build | **Go 1.26.8** → `~/sdk/go1.26.8` · **Node 22.12** (nvm) · `make`, `git`, `build-essential`, `rsync` |
+| Toolchain build | **Go 1.26.10** → `~/sdk/go1.26.10` · **Node 22.12** (nvm) · `make`, `git`, `build-essential`, `rsync` |
 | Código | `~/gratiamesh/` (sync con `rsync` desde el agente; el repo GitHub es privado) |
 | Carga | load ~0,1; máquina casi vacía (solo servicios base) |
 | Red / firewall | UFW inactivo; solo SSH (22) escuchando en público |
@@ -64,7 +64,7 @@ Toolchain en `~/.bashrc` (bloque `gratia-toolchain`): PATH a Go y Node.
 
 ```bash
 # Go (descarga directa IPv4; go.dev vía IPv6 puede devolver 404 en este host)
-wget -4 -O /tmp/go.tgz https://dl.google.com/go/go1.26.8.linux-amd64.tar.gz
+wget -4 -O /tmp/go.tgz https://dl.google.com/go/go1.26.10.linux-amd64.tar.gz
 # Tras nvm: node -v → v22.12.0
 
 cd ~/gratiamesh && GOARCHES=amd64 make build-binaries
