@@ -25,7 +25,7 @@ func (s *Server) registerSetupRoutes(deps routeDeps) {
 	})
 	s.registerRoute(http.MethodPost, "/api/v1/setup/base-model", admin(http.HandlerFunc(handlers.PostSetupBaseModel)), &docs.Route{
 		Summary:     "Probe and bind the assistant base model",
-		Description: "Saves the provider key, requires a non-embedding vision chat model with context >= 16384 and tool calling, probes it within 20s, and assigns it to gratia-assistant.",
+		Description: "Saves the provider key, requires a non-embedding vision chat model with context >= 16384 and tool calling, probes it within 20s, assigns it to gratia-assistant, and closes first-run setup.",
 		OperationID: "postSetupBaseModel",
 		Tags:        []string{"Setup"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},

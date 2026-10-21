@@ -13,7 +13,6 @@ import (
 	"gratia/internal/hitlgate"
 	"gratia/internal/observability"
 	"gratia/internal/runtimeconfig"
-	"gratia/internal/setupwizard"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
@@ -151,7 +150,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		store = memory.NewSliceMessageStore(seedMsgs)
 	}
 
-	sysPrompt := withSetupInterview(ctx, queries, agent, enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent))
+	sysPrompt := enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent)
 
 	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
 	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
@@ -236,7 +235,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		AgentID:   agent.ID,
 		AgentName: agent.Name,
 		SystemPrompt: buildSupervisorSystemPrompt(
-			withSetupInterview(ctx, queries, agent, enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent)),
+			enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent),
 			toolList,
 		),
 		Tools:                toolList,
@@ -290,17 +289,6 @@ func resolveUserQuery(ctx context.Context, opts Options, seedMsgs []*schema.Mess
 		return ""
 	}
 	return extractDelegateQuery(msgs)
-}
-
-func withSetupInterview(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, base string) string {
-	if agent.Indicator != "gratia-assistant" || queries == nil {
-		return base
-	}
-	st, err := queries.GetSetupState(ctx)
-	if err != nil || st.SetupCompletedAt.Valid {
-		return base
-	}
-	return setupwizard.WithFirstRun(base)
 }
 
 func expandTopK(pol *contextpolicy.Policy) int {

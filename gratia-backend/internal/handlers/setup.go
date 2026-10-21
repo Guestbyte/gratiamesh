@@ -185,7 +185,7 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "assistant agent is not provisioned")
 		return
 	}
-	if err := markSetupModelAccepted(ctx, queries, req.ModelName); err != nil {
+	if err := finishSetupAfterModel(ctx, queries, req.ModelName); err != nil {
 		httpx.WriteInternalError(w, "handlers/setup", err)
 		return
 	}
@@ -245,7 +245,7 @@ func PostSetupComplete(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
-func markSetupModelAccepted(ctx context.Context, queries *db.Queries, modelName string) error {
+func finishSetupAfterModel(ctx context.Context, queries *db.Queries, modelName string) error {
 	st, err := queries.GetSetupState(ctx)
 	if err != nil {
 		return err
@@ -260,7 +260,10 @@ func markSetupModelAccepted(ctx context.Context, queries *db.Queries, modelName 
 	if err != nil {
 		return err
 	}
-	return queries.SaveSetupIntent(ctx, raw)
+	return queries.SaveSetupState(ctx, db.SaveSetupStateParams{
+		SetupCompletedAt: pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true},
+		SetupIntent:      raw,
+	})
 }
 
 func setupCompletionIntent(ctx context.Context, queries *db.Queries, primaryUse, plan string) map[string]any {
