@@ -1,16 +1,16 @@
 # GratiaMesh try stack. One file, no clone, no Python.
+# See deploy/try/.env.example for all knobs (local vs public VPS).
 #
-#   curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/try/docker-compose.yml -o docker-compose.yml
-#   cat << EOF > .env
-#   JWT_SECRET=$(openssl rand -base64 32)
-#   GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
-#   AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
-#   AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
-#   EOF
+# Local:
+#   curl -fsSL .../deploy/try/docker-compose.yml -o docker-compose.yml
+#   (write .env — secrets + GRATIA_COOKIE_SECURE=false)
 #   docker compose --profile memory up -d
+#   → http://127.0.0.1:8080/v2/login
 #
-# Keep that .env. A later `docker compose up` has to see the same four values.
-# Console: http://127.0.0.1:8080/v2/login  (root / root)
+# Public VPS (DNS + firewall 80/443):
+#   same .env + GRATIA_PUBLIC_HOST, GRATIA_PUBLIC_BASE_URL, GRATIA_COOKIE_SECURE=true, ACME_EMAIL
+#   docker compose --profile memory --profile public up -d
+#   → https://$GRATIA_PUBLIC_HOST/v2/login
 
 name: gratiamesh
 
@@ -119,7 +119,9 @@ services:
     environment:
       GRATIA_ROLE: api
       PORT: "8080"
-      GRATIA_COOKIE_SECURE: "false"
+      APP_ENV: ${APP_ENV:-}
+      GRATIA_COOKIE_SECURE: ${GRATIA_COOKIE_SECURE:-false}
+      GRATIA_PUBLIC_BASE_URL: ${GRATIA_PUBLIC_BASE_URL:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
       BIFROST_BASE_URL: http://bifrost:8080
@@ -136,7 +138,27 @@ services:
       AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
       GRATIA_MEMORY_PROVISION_MODE: http_admin
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+
+  caddy:
+    profiles: [public]
+    image: caddy:2.8-alpine
+    container_name: gratiamesh-caddy
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      GRATIA_PUBLIC_HOST: ${GRATIA_PUBLIC_HOST:?set GRATIA_PUBLIC_HOST for profile public}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
 
   worker:
     image: ${GRATIA_WORKER_IMAGE:-docker.io/guestbyte/gratiamesh:worker}
@@ -153,6 +175,7 @@ services:
     environment:
       GRATIA_ROLE: worker
       METRICS_PORT: "9091"
+      APP_ENV: ${APP_ENV:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
       BIFROST_BASE_URL: http://bifrost:8080
@@ -170,6 +193,15 @@ services:
       - "127.0.0.1:9091:9091"
 
 configs:
+  caddyfile:
+    content: |
+      {
+        email {$ACME_EMAIL}
+      }
+      {$GRATIA_PUBLIC_HOST} {
+        encode gzip
+        reverse_proxy api:8080
+      }
   postgres_init:
     content: |
       CREATE EXTENSION IF NOT EXISTS vector;
@@ -232,3 +264,5 @@ volumes:
   pgdata:
   seaweed:
   ai_memory:
+  caddy_data:
+  caddy_config:
