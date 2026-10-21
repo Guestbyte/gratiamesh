@@ -22,21 +22,35 @@ C4 model (context, containers, API and worker components): [`docs/C4.md`](docs/C
 
 ## Quick start — try GratiaMesh (one command)
 
-**Requirements:** Docker Compose v2, ~4 GiB RAM, ~20 GiB disk (Linux or Docker Desktop on macOS/WSL).
+On Ubuntu, install Docker Engine and Compose v2. You do not clone the repository, and nothing is compiled on the machine. The script prints the machine requirements and exits before it downloads files or starts containers when they are not met. It then uses `curl` to download the Compose files into `~/.gratiamesh-try/src` and pulls the published images.
+
+The script checks all of this before it does any work:
+
+- Docker Engine running, and Docker Compose v2
+- `curl`, `python3`, and `openssl`
+- 3500 MiB of effective memory (available RAM plus half of free swap)
+- 15 GiB free under your home directory
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/scripts/try-gratia.sh | bash
 ```
 
-From a clone:
+Console: http://127.0.0.1:8080/v2/login (`root` / `root` — change it after the first login).
+
+Stop it (Docker volumes are kept):
+
+```bash
+bash ~/.gratiamesh-try/src/scripts/try-gratia.sh down
+```
+
+From a checkout you already have:
 
 ```bash
 make try-gratia
-# Console: http://127.0.0.1:8080/v2/login  (root / root — rotate in non-dev)
 make try-gratia-down
 ```
 
-Stack: Postgres + Bifrost + SeaweedFS, plus the published images `guestbyte/gratiamesh:api` and `guestbyte/gratiamesh:worker` (no local compile, no Tika by default). Details: [`docs/PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) · [`deploy/bare/README.md`](deploy/bare/README.md).
+The stack is Postgres, Bifrost, SeaweedFS, and the ai-memory sidecar (`127.0.0.1:49374`), plus `guestbyte/gratiamesh:api` and `guestbyte/gratiamesh:worker`. Tika stays off. Details: [`docs/PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) · [`deploy/bare/README.md`](deploy/bare/README.md).
 
 ## Quick start (contributors — k3s + hot reload)
 
