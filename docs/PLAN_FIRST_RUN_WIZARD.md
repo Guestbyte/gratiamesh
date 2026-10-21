@@ -77,7 +77,7 @@ La migración `00108` rellena `setup_completed_at = now()` solo si la base ya es
 
 Una base recién migrada, con solo `root` / `root` y cero modelos, deja el timestamp nulo. El VPS no entra en el wizard.
 
-`APP_ENV=production|prod` sigue abortando el arranque si la contraseña de `root` sigue siendo `root`. El wizard corre con el proceso en pie (try y dev). Después se puede pasar a `production`.
+`APP_ENV=production|prod` sigue abortando el arranque si la contraseña de `root` sigue siendo `root`. El wizard corre con el proceso en pie (compose local/VPS y dev bare). Después se puede pasar a `production`.
 
 ## 4. Docker, Kubernetes, backup
 
