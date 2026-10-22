@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/build"
 	"gratia/internal/db"
 	"gratia/internal/jobs/grpcserver"
 	"gratia/internal/observability"
@@ -16,6 +17,7 @@ import (
 
 type footerStatusResponse struct {
 	Version            string                     `json:"version"`
+	Commit             string                     `json:"commit,omitempty"`
 	AppName            string                     `json:"app_name"`
 	HealthStatus       string                     `json:"health_status"`
 	HealthComponents   map[string]healthComponent `json:"health_components"`
@@ -30,16 +32,9 @@ func FooterStatus(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.PoolHandle())
 
-	version := os.Getenv("GRATIA_VERSION")
-	if version == "" {
-		version = os.Getenv("APP_VERSION")
-	}
-	if version == "" {
-		version = "dev"
-	}
-
 	out := footerStatusResponse{
-		Version:          version,
+		Version:          build.ReleaseVersion(),
+		Commit:           build.ReleaseCommit(),
 		AppName:          "GratiaMesh",
 		HealthStatus:     "ok",
 		HealthComponents: collectHealthComponents(ctx),
