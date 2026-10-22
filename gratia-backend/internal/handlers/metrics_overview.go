@@ -3,8 +3,8 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 
+	"gratia/internal/build"
 	"gratia/internal/db"
 	"gratia/internal/metrics"
 )
@@ -19,21 +19,13 @@ func MetricsOverview(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
-	version := os.Getenv("GRATIA_VERSION")
-	if version == "" {
-		version = os.Getenv("APP_VERSION")
-	}
-	if version == "" {
-		version = "dev"
-	}
-
 	rawHealth := collectHealthComponents(ctx)
 	health := make(map[string]metrics.HealthComponent, len(rawHealth))
 	for k, v := range rawHealth {
 		health[k] = metrics.HealthComponent(v)
 	}
 
-	out := metrics.BuildOverview(ctx, queries, version, health)
+	out := metrics.BuildOverview(ctx, queries, build.ReleaseVersion(), health)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)
