@@ -3,22 +3,17 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 
 	"gratia/internal/build"
 	"gratia/internal/db"
 )
 
 func Version(w http.ResponseWriter, r *http.Request) {
-	version := os.Getenv("GRATIA_VERSION")
-	if version == "" {
-		version = os.Getenv("APP_VERSION")
-	}
-	if version == "" {
-		version = build.Info()["version"]
-	}
 	info := build.Info()
-	info["version"] = version
+	info["version"] = build.ReleaseVersion()
+	if commit := build.ReleaseCommit(); commit != "" {
+		info["commit"] = commit
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(info)
 }

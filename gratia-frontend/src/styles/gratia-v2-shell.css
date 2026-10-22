@@ -88,6 +88,14 @@ body.g2-entrance .g2-footer {
   letter-spacing: 0.08em; color: var(--g2-text-3);
   border: 1px solid var(--g2-border); border-radius: 999px; padding: 0.05rem 0.4rem;
 }
+.g2-banner__version {
+  font-family: var(--g2-font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--g2-text-3);
+}
 .g2-banner__nav { display: flex; gap: 0.1rem; align-items: center; }
 .g2-section { position: relative; }
 /* Invisible hover bridge so the pointer can travel slowly from the
