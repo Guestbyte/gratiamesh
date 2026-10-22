@@ -418,12 +418,22 @@ docker-build: docker-build-api docker-build-worker docker-build-mcp-go ## Local:
 
 docker-build-api: ## Local: build gratiamesh-api:[IMAGE_TAG]
 	@echo "[docker-build-api] Building gratiamesh-api:$(IMAGE_TAG)..."
-	docker build -f $(ROOT)/Dockerfile -t gratiamesh-api:$(IMAGE_TAG) --build-arg ROLE=api $(ROOT)
+	docker build -f $(ROOT)/Dockerfile -t gratiamesh-api:$(IMAGE_TAG) \
+		--build-arg ROLE=api \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(GIT_SHA_FULL) \
+		--build-arg BUILD_DATE=$(BUILD_DATE) \
+		$(ROOT)
 	@docker images gratiamesh-api:$(IMAGE_TAG) --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 
 docker-build-worker: ## Local: build gratiamesh-worker:[IMAGE_TAG]
 	@echo "[docker-build-worker] Building gratiamesh-worker:$(IMAGE_TAG)..."
-	docker build -f $(ROOT)/Dockerfile -t gratiamesh-worker:$(IMAGE_TAG) --build-arg ROLE=worker $(ROOT)
+	docker build -f $(ROOT)/Dockerfile -t gratiamesh-worker:$(IMAGE_TAG) \
+		--build-arg ROLE=worker \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(GIT_SHA_FULL) \
+		--build-arg BUILD_DATE=$(BUILD_DATE) \
+		$(ROOT)
 	@docker images gratiamesh-worker:$(IMAGE_TAG) --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 
 docker-build-mcp-go: ## Local: build gratiamesh-mcp-go (:local + :IMAGE_TAG)
