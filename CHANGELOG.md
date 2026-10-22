@@ -5,6 +5,21 @@ Todos los cambios notables de este proyecto se documentan aquí.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.3.0] - 2026-10-22
+
+### Features
+
+- feat(compose): publish Grafana at /grafana/ on the public host
+- feat(compose): optional Prometheus and Grafana profile
+- feat: add Caddy and public settings to the try compose file
+- feat: add a single compose file for try installs
+
+### Fixes
+
+- fix(compose): add healthchecks, resource limits, and split networks
+- fix(setup): leave wizard provider fields empty by default
+- fix(compose): escape Caddy env placeholders for Compose interpolation
+
 ## [Unreleased]
 
 ### Security
