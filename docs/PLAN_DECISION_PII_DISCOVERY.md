@@ -76,3 +76,54 @@ Si no bajan los falsos positivos sin perder verdaderos, el flag se deja apagado.
 `Clasificador PII post-regex — M / ~400 LOC / medio / internal/discovery + worker discover / golden domain-acme con y sin flag`
 
 Fuera de este corte: ingest triage, glosario, grafo, quality gate, eval judge, redacción de definiciones.
+
+## 7. Medición en VPS (2026-10-22)
+
+Prueba aislada de `d1-omni:600m` (Liquid AI d1-omni 600M, tag de la biblioteca Ollama, no el repo GGUF de Hugging Face). No forma parte del runtime de Gratia. El contenedor, el volumen y la imagen se borraron al terminar.
+
+| | |
+|--|--|
+| Host | `vps.example.com`, 2 vCPU Intel Haswell, 3.7 GiB RAM |
+| Ollama | imagen `ollama/ollama`, versión 0.40.8, `127.0.0.1:11434` |
+| Modelo | `ollama pull d1-omni:600m` (~850 MB en disco) |
+| Contexto del runner | 16384. Durante la petición: 100 % CPU, `ollama ps` SIZE 2.9 GB |
+| Stack Gratia | compose público seguía arriba. `GET /health` siguió en `ok` |
+
+La prueba simple es `POST /v1/systemone`. El modelo no genera texto (`output_tokens: 0`).
+
+Estado enviado: *"Customer email jane.doe@acme.test asked for a refund of invoice 2093. Phone on file is +34 600 000 000."* Preguntas: `pii_kind` (`choice`: email, phone, iban, not_pii) y `asks_refund` (`noul`). 158 tokens de entrada.
+
+Respuesta:
+
+```json
+{
+  "model": "d1-omni:600m",
+  "answers": {
+    "pii_kind": {
+      "type": "choice",
+      "choice": "email",
+      "probabilities": {
+        "email": 0.9185516306889213,
+        "phone": 0.06718727378252022,
+        "iban": 0.011759715652058595,
+        "not_pii": 0.0025013798764997697
+      },
+      "confidence": 0.891402174251895
+    },
+    "asks_refund": { "type": "noul", "noul": 0.9277438608398285 }
+  },
+  "usage": { "input_tokens": 158, "output_tokens": 0 }
+}
+```
+
+Latencia (misma petición):
+
+| | segundos |
+|--|--|
+| Fría (incluye cargar el modelo) | 3.84 |
+| Caliente, 8 repeticiones | 1.78, 1.92, 1.82, 2.02, 1.87, 1.70, 1.70, 1.90 |
+| Mediana / media en caliente | 1.85 / 1.84 |
+
+Unos 85 tokens de entrada por segundo en ese pase. `choice` es exclusivo: el texto traía email y teléfono, y el modelo se quedó con email (0.92) y dejó el teléfono en 0.07. En discovery hay que mandar un span por pregunta.
+
+Para el corte de este plan, en esta máquina: del orden de 2 s por documento corto ya en caliente, ~30 min de un núcleo por 1 000 documentos del mismo tamaño, y hay que soltar el modelo al acabar el job. 2.9 GB de runner no caben a la vez que un reindex. Tras borrar Ollama, la RAM disponible del VPS volvió a 2.7 GiB y `/health` siguió en `ok`.
