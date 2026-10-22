@@ -146,3 +146,23 @@ func TestBareComposeMCPKeyDefaults(t *testing.T) {
 		t.Fatal("explicit development overlay should retain the local development fallback")
 	}
 }
+
+func TestComposeInstallKeepsJWTAndMCPKeySeparate(t *testing.T) {
+	raw, err := os.ReadFile("../../../deploy/compose/docker-compose.yml")
+	if err != nil {
+		t.Fatalf("read compose install file: %v", err)
+	}
+	text := string(raw)
+	if strings.Contains(text, "GRATIA_MCP_PUBLISH_KEY: dev-mcp-key") || strings.Contains(text, "${GRATIA_MCP_PUBLISH_KEY:-") {
+		t.Fatal("compose install must not default the shared MCP key")
+	}
+	if !strings.Contains(text, "${JWT_SECRET:?") || !strings.Contains(text, "${GRATIA_MCP_PUBLISH_KEY:?") {
+		t.Fatal("compose install should require JWT_SECRET and GRATIA_MCP_PUBLISH_KEY from .env")
+	}
+	if strings.Contains(text, "GRATIA_MCP_PUBLISH_KEY: ${JWT_SECRET") {
+		t.Fatal("compose install must not reuse JWT_SECRET as the MCP publish key")
+	}
+	if !strings.Contains(text, "profiles: [public]") || !strings.Contains(text, "GRATIA_COOKIE_SECURE: ${GRATIA_COOKIE_SECURE") {
+		t.Fatal("compose install should expose public profile and cookie secure from .env")
+	}
+}
