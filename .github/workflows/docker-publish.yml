@@ -64,10 +64,10 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ steps.plan.outputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           ./scripts/next-semver.sh apply "${version}"
           if ! git diff --quiet -- VERSION CHANGELOG.md; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add VERSION CHANGELOG.md
             git commit -s -m "chore(release): ${version} [skip ci]"
             git push origin HEAD:main || echo "::warning::VERSION commit was not pushed; image publish continues"
