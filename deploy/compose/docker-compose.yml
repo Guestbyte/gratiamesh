@@ -1,0 +1,508 @@
+# GratiaMesh Docker Compose install (local or public VPS). No clone, no Python.
+# See deploy/compose/README.md and .env.example.
+#
+# Local:
+#   curl -fsSL .../deploy/compose/docker-compose.yml -o docker-compose.yml
+#   (write .env — secrets + GRATIA_COOKIE_SECURE=false)
+#   docker compose --profile memory up -d
+#   → http://127.0.0.1:8080/v2/login
+#
+# Public VPS (DNS + firewall 80/443):
+#   same .env + GRATIA_PUBLIC_HOST, GRATIA_PUBLIC_BASE_URL, GRATIA_COOKIE_SECURE=true, ACME_EMAIL
+#   docker compose --profile memory --profile public up -d
+#   → https://$GRATIA_PUBLIC_HOST/v2/login
+
+name: gratiamesh
+
+# Shared runtime policy. Limits are ceilings for a 4 GiB host, not allocations.
+# api/worker have no HTTP healthcheck: the api image is distroless (no shell)
+# and the worker image ships without curl or wget.
+x-runtime: &runtime
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 15s
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  postgres:
+    <<: *runtime
+    image: pgvector/pgvector:0.8.6-pg18
+    container_name: gratiamesh-postgres
+    stop_grace_period: 30s
+    command: ["postgres", "-c", "io_method=worker"]
+    networks: [data]
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+          pids: 400
+        reservations:
+          cpus: "0.10"
+          memory: 192M
+    environment:
+      POSTGRES_USER: gratiamesh
+      POSTGRES_PASSWORD: gratiamesh
+      POSTGRES_DB: gratiamesh
+    ports:
+      - "127.0.0.1:5432:5432"
+    configs:
+      - source: postgres_init
+        target: /docker-entrypoint-initdb.d/01-extensions.sql
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gratiamesh -d gratiamesh"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  bifrost:
+    <<: *runtime
+    image: maximhq/bifrost:v2.1.1
+    container_name: gratiamesh-bifrost
+    networks: [data]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 512M
+          pids: 256
+        reservations:
+          cpus: "0.05"
+          memory: 128M
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BIFROST_ENCRYPTION_KEY: changeme
+      BIFROST_DB_PASSWORD: gratiamesh
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:18080:8080"
+    configs:
+      - source: bifrost_config
+        target: /app/data/config.json
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/v1/models >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+
+  seaweedfs:
+    <<: *runtime
+    image: chrislusf/seaweedfs:3.80
+    container_name: gratiamesh-seaweedfs
+    networks: [data]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 384M
+          pids: 256
+        reservations:
+          cpus: "0.05"
+          memory: 64M
+    command:
+      - server
+      - -dir=/data
+      - -master.volumeSizeLimitMB=512
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - "127.0.0.1:8333:8333"
+    configs:
+      - source: seaweed_s3
+        target: /etc/seaweedfs/s3.json
+    volumes:
+      - seaweed:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9333/cluster/status | grep -q IsLeader"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  ai-memory:
+    <<: *runtime
+    profiles: [memory]
+    image: akitaonrails/ai-memory:2.6.0@sha256:058d9f149d9a8213d993b63cd6baf4805428fcdefa61303b364d7a093abb76fb
+    container_name: gratiamesh-ai-memory
+    networks: [data]
+    command: ["serve", "--transport", "http", "--bind", "0.0.0.0:49374", "--enable-web"]
+    environment:
+      AI_MEMORY_AUTH_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
+      AI_MEMORY_AUTH__TOKEN_PEPPER: ${AI_MEMORY_TOKEN_PEPPER:?set AI_MEMORY_TOKEN_PEPPER in .env}
+      AI_MEMORY_AUTH__NEW_PROJECTS_RESTRICTED: "true"
+      AI_MEMORY_ALLOWED_HOSTS: "ai-memory,gratiamesh-ai-memory,localhost,127.0.0.1,memory.gratiamesh.local"
+      AI_MEMORY_EMBEDDING_PROVIDER: ${AI_MEMORY_EMBEDDING_PROVIDER:-none}
+      AI_MEMORY_BACKUP_DIR: /data/backups
+      RUST_LOG: ai_memory=info,ai_memory_mcp=info
+    ports:
+      - "127.0.0.1:49374:49374"
+    volumes:
+      - ai_memory:/data
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+          pids: 128
+        reservations:
+          cpus: "0.05"
+          memory: 32M
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ai-memory", "status"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  api:
+    <<: *runtime
+    image: ${GRATIA_API_IMAGE:-docker.io/guestbyte/gratiamesh:api}
+    pull_policy: always
+    container_name: gratiamesh-api
+    networks: [app, data]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 512M
+          pids: 256
+        reservations:
+          cpus: "0.05"
+          memory: 64M
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bifrost:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+      ai-memory:
+        condition: service_healthy
+        required: false
+    environment:
+      GRATIA_ROLE: api
+      PORT: "8080"
+      APP_ENV: ${APP_ENV:-}
+      GRATIA_COOKIE_SECURE: ${GRATIA_COOKIE_SECURE:-false}
+      GRATIA_PUBLIC_BASE_URL: ${GRATIA_PUBLIC_BASE_URL:-}
+      GRATIA_GRAFANA_PUBLIC_URL: ${GRATIA_GRAFANA_PUBLIC_URL:-}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_ENCRYPTION_KEY: changeme
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: gratia
+      S3_SECRET_KEY: gratia_dev_secret
+      S3_BUCKET: gratia
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+      TIKA_BASE_URL: ""
+      GRATIA_MCP_PUBLISH_KEY: ${GRATIA_MCP_PUBLISH_KEY:?set GRATIA_MCP_PUBLISH_KEY in .env}
+      GRATIA_METRICS_SCRAPE_TOKEN: ${GRATIA_METRICS_SCRAPE_TOKEN:-}
+      GRATIA_AI_MEMORY_URL: http://ai-memory:49374
+      AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
+      GRATIA_MEMORY_PROVISION_MODE: http_admin
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  caddy:
+    <<: *runtime
+    profiles: [public]
+    image: caddy:2.8-alpine
+    container_name: gratiamesh-caddy
+    networks: [app]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+          pids: 64
+        reservations:
+          cpus: "0.02"
+          memory: 16M
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      GRATIA_PUBLIC_HOST: ${GRATIA_PUBLIC_HOST:?set GRATIA_PUBLIC_HOST for profile public}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    # Port 80 redirects to the public HTTPS name; probing it from inside fails TLS.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null --timeout=3 http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  worker:
+    <<: *runtime
+    image: ${GRATIA_WORKER_IMAGE:-docker.io/guestbyte/gratiamesh:worker}
+    pull_policy: always
+    container_name: gratiamesh-worker
+    networks: [app, data]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 768M
+          pids: 256
+        reservations:
+          cpus: "0.05"
+          memory: 64M
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bifrost:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+      ai-memory:
+        condition: service_healthy
+        required: false
+    environment:
+      GRATIA_ROLE: worker
+      METRICS_PORT: "9091"
+      APP_ENV: ${APP_ENV:-}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      BIFROST_BASE_URL: http://bifrost:8080
+      BIFROST_ENCRYPTION_KEY: changeme
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_ACCESS_KEY: gratia
+      S3_SECRET_KEY: gratia_dev_secret
+      S3_BUCKET: gratia
+      S3_REGION: us-east-1
+      S3_FORCE_PATH_STYLE: "true"
+      TIKA_BASE_URL: ""
+      GRATIA_AI_MEMORY_URL: http://ai-memory:49374
+      AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
+      GRATIA_METRICS_SCRAPE_TOKEN: ${GRATIA_METRICS_SCRAPE_TOKEN:-}
+      GRATIA_GRAFANA_PUBLIC_URL: ${GRATIA_GRAFANA_PUBLIC_URL:-}
+    ports:
+      - "127.0.0.1:9091:9091"
+
+  prometheus:
+    <<: *runtime
+    profiles: [observability]
+    image: prom/prometheus:v2.55.1
+    container_name: gratiamesh-prometheus
+    networks: [app]
+    environment:
+      GRATIA_METRICS_SCRAPE_TOKEN: ${GRATIA_METRICS_SCRAPE_TOKEN:-}
+      GF_SERVER_SERVE_FROM_SUB_PATH: ${GF_SERVER_SERVE_FROM_SUB_PATH:-false}
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus-entrypoint.sh:/entrypoint.sh:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 384M
+          pids: 128
+        reservations:
+          cpus: "0.05"
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  grafana-pg-bootstrap:
+    <<: *runtime
+    profiles: [observability]
+    image: pgvector/pgvector:0.8.6-pg18
+    container_name: gratiamesh-grafana-pg-bootstrap
+    restart: "no"
+    networks: [data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: gratiamesh
+      PGADMIN_USER: gratiamesh
+      PGPASSWORD: gratiamesh
+      GF_PG_USER: gratiamesh_grafana
+      GF_POSTGRES_PASSWORD: ${GF_POSTGRES_PASSWORD:-gratiamesh_grafana_dev}
+    volumes:
+      - ./observability/grafana/bootstrap-pg.sh:/bootstrap.sh:ro
+    entrypoint: ["/bin/bash", "/bootstrap.sh"]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+          pids: 64
+        reservations:
+          cpus: "0.01"
+          memory: 32M
+
+  grafana:
+    <<: *runtime
+    profiles: [observability]
+    image: grafana/grafana:11.5.2
+    container_name: gratiamesh-grafana
+    networks: [app, data]
+    depends_on:
+      prometheus:
+        condition: service_started
+      grafana-pg-bootstrap:
+        condition: service_completed_successfully
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-admin}
+      GF_SERVER_ROOT_URL: ${GF_SERVER_ROOT_URL:-http://127.0.0.1:3000}
+      GF_SERVER_SERVE_FROM_SUB_PATH: ${GF_SERVER_SERVE_FROM_SUB_PATH:-false}
+      GF_SECURITY_COOKIE_SECURE: ${GF_SECURITY_COOKIE_SECURE:-false}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_POSTGRES_PASSWORD: ${GF_POSTGRES_PASSWORD:-gratiamesh_grafana_dev}
+      GF_METRICS_ENABLED: "true"
+      GF_PATHS_PROVISIONING: /etc/grafana/provisioning
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/dashboards:/var/lib/grafana/dashboards/official:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 384M
+          pids: 128
+        reservations:
+          cpus: "0.05"
+          memory: 128M
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+configs:
+  caddyfile:
+    content: |
+      {
+        admin 0.0.0.0:2019
+        email {$$ACME_EMAIL}
+        servers {
+          metrics
+        }
+      }
+      {$$GRATIA_PUBLIC_HOST} {
+        encode gzip
+        # /grafana is Grafana when the observability profile is up. Otherwise Caddy returns 502.
+        # Prometheus stays on 127.0.0.1:9090 and is not routed here.
+        @grafana path /grafana /grafana/*
+        handle @grafana {
+          reverse_proxy grafana:3000
+        }
+        handle {
+          reverse_proxy api:8080
+        }
+      }
+  postgres_init:
+    content: |
+      CREATE EXTENSION IF NOT EXISTS vector;
+      CREATE EXTENSION IF NOT EXISTS pg_trgm;
+      CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+      CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+      CREATE SCHEMA IF NOT EXISTS gratia;
+      CREATE SCHEMA IF NOT EXISTS bifrost;
+      CREATE SCHEMA IF NOT EXISTS gratia_metrics;
+  bifrost_config:
+    content: |
+      {
+        "$$schema": "https://www.getbifrost.ai/schema",
+        "encryption_key": "env.BIFROST_ENCRYPTION_KEY",
+        "providers": {},
+        "config_store": {
+          "enabled": true,
+          "type": "postgres",
+          "config": {
+            "host": "postgres",
+            "port": "5432",
+            "user": "gratiamesh",
+            "password": "env.BIFROST_DB_PASSWORD",
+            "db_name": "gratiamesh",
+            "ssl_mode": "disable",
+            "max_idle_conns": 5,
+            "max_open_conns": 20
+          }
+        },
+        "logs_store": {
+          "enabled": true,
+          "type": "sqlite",
+          "config": {
+            "path": "/tmp/bifrost-logs.db"
+          }
+        },
+        "client": {
+          "enable_logging": true
+        }
+      }
+  seaweed_s3:
+    content: |
+      {
+        "identities": [
+          {
+            "name": "gratia",
+            "credentials": [
+              {
+                "accessKey": "gratia",
+                "secretKey": "gratia_dev_secret"
+              }
+            ],
+            "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+          }
+        ]
+      }
+
+volumes:
+  pgdata:
+  seaweed:
+  ai_memory:
+  caddy_data:
+  caddy_config:
+  promdata:
+  grafanadata:
+
+networks:
+  # Caddy and the app. No database ports on this network.
+  app:
+  # Postgres, Bifrost, SeaweedFS, ai-memory, plus api and worker.
+  # Not internal: Bifrost and the app call LLM providers on the internet.
+  data:

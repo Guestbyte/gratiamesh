@@ -1,7 +1,7 @@
 # PLAN_BOOT_SECRETS.md — Secretos de arranque, UI y restauración
 
 > **Estado:** propuesta. No hay cambio de runtime hasta que se acepte.
-> **Relación:** [CONFIG_IMPORT_EXPORT_PLAN.md](CONFIG_IMPORT_EXPORT_PLAN.md) (bundle de definiciones, modos A/C), `internal/cryptoenvelope` (WSE1/WSE2), chart `deploy/k3s-dev/helm/gratiamesh/templates/api-secret.yaml`, `scripts/try-gratia.sh`.
+> **Relación:** [CONFIG_IMPORT_EXPORT_PLAN.md](CONFIG_IMPORT_EXPORT_PLAN.md) (bundle de definiciones, modos A/C), `internal/cryptoenvelope` (WSE1/WSE2), chart `deploy/k3s-dev/helm/gratiamesh/templates/api-secret.yaml`, `deploy/compose/`.
 
 ## 1. Veredicto
 
@@ -9,7 +9,7 @@ No pasar `JWT_SECRET`, `GRATIA_DATA_KEY`, `AI_MEMORY_TOKEN_PEPPER` ni `GRATIA_MC
 
 Esos valores tienen que seguir fuera de Postgres, en un secreto de plataforma con los mismos nombres en Docker Compose y en Kubernetes. La UI administra la configuración de producto. No administra la clave que abre la base ni la que firma la sesión.
 
-Un try limpio puede generar ese secreto una vez, en el instalador, y montarlo igual en los dos entornos. La persona que instala no rellena un `.env` a mano. El proceso tampoco inventa claves distintas en cada arranque: dos instalaciones reproducibles salen del mismo material, no de un `openssl` dentro del contenedor.
+Una instalación compose limpia puede generar ese secreto una vez, en el instalador, y montarlo igual en los dos entornos. La persona que instala no rellena un `.env` a mano. El proceso tampoco inventa claves distintas en cada arranque: dos instalaciones reproducibles salen del mismo material, no de un `openssl` dentro del contenedor.
 
 ## 2. Por qué la variante «todo en Postgres y en la UI» es peor
 
@@ -98,7 +98,7 @@ No se ejecuta con este documento.
 4. **Runbook de tres restores** en la documentación de operaciones: DR completo, migración de definiciones (bundle A/C), y el fallo «dump sin data key».
 5. **Fuera de este corte:** rotación automática desde la UI, meter el pepper en Postgres, un init container que lea el token sellado para arrancar ai-memory.
 
-Complejidad del corte 1–4: `M`. Superficie: `scripts/try-gratia.sh`, `deploy/bare`, chart Helm, Settings de memoria, `docs/OPERATIONS.md`. Riesgo: medio en el arranque (un entorno que hoy depende del JWT débil del chart deja de subir hasta tener un Secret real). Verificación: try en Docker y un render del chart con el mismo conjunto de claves; un dump restaurado con la data key abre un sobre; el mismo dump con otra data key falla cerrado; import modo A no trae JWT ni pepper.
+Complejidad del corte 1–4: `M`. Superficie: `deploy/compose/`, `deploy/bare`, chart Helm, Settings de memoria, `docs/OPERATIONS.md`. Riesgo: medio en el arranque (un entorno que hoy depende del JWT débil del chart deja de subir hasta tener un Secret real). Verificación: `deploy/compose` en Docker y un render del chart con el mismo conjunto de claves; un dump restaurado con la data key abre un sobre; el mismo dump con otra data key falla cerrado; import modo A no trae JWT ni pepper.
 
 ## 8. Decisión que hace falta
 
