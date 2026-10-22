@@ -301,9 +301,10 @@ document.addEventListener('alpine:init', () => {
     },
 
     async ensureSession() {
+      if (this.sessionId && this.messages.length) return;
       if (this.sessionId) {
-        if (!this.messages.length) await this.loadMessages();
-        return;
+        const state = await this.loadMessages();
+        if (state !== 'missing') return;
       }
       if (!this.agentId || this.busy) return;
       this.loading = true;
@@ -335,14 +336,24 @@ document.addEventListener('alpine:init', () => {
     },
 
     async loadMessages() {
-      if (!this.sessionId) return;
+      if (!this.sessionId) return 'missing';
       this.loading = true;
       try {
         const res = await fetch('/api/v1/playground/sessions/' + this.sessionId + '/messages', { credentials: 'include' });
+        if (res.status === 404) {
+          // localStorage can outlive the row (wipe, deleted chat). Drop it so
+          // the next ensureSession creates a real playground session.
+          this.sessionId = '';
+          this.messages = [];
+          this.saveStored();
+          return 'missing';
+        }
         const data = res.ok ? await res.json() : [];
         this.messages = Array.isArray(data) ? data : (data.messages || []);
+        return res.ok ? 'ok' : 'error';
       } catch (_e) {
         this.messages = this.messages || [];
+        return 'error';
       } finally {
         this.loading = false;
         this.scrollToEnd();
@@ -524,6 +535,10 @@ document.addEventListener('alpine:init', () => {
           return;
         }
         pendingSnap.forEach((a) => { if (a.preview && a.preview.startsWith('blob:')) URL.revokeObjectURL(a.preview); });
+        if (data.session_id) {
+          this.sessionId = data.session_id;
+          this.saveStored();
+        }
         await this.loadMessages();
       } catch (_e) {
         this.chatError = this.t('assistantWidget.sendConnectionError', 'Connection error while sending.');
