@@ -247,6 +247,7 @@ const docTitleKey = i18nKeyOf(title);
           <span class="g2-banner__logo" data-gm-brand-fallback aria-hidden="true">G</span>
           <span class="g2-banner__name" data-gm-brand-name>GratiaMesh</span>
           <span class="g2-banner__tag">v2</span>
+          <span class="g2-banner__version" data-gm-release-version hidden></span>
         </div>
 
         <!-- Project selector (placeholder funcional: un proyecto por ahora) -->
@@ -449,7 +450,7 @@ const docTitleKey = i18nKeyOf(title);
       <footer class="g2-footer" data-testid="v2-footer" x-data="g2Footer()" x-init="load()">
         <div class="g2-footer__brand">
           <span class="g2-footer__name">GratiaMesh</span>
-          <span class="g2-footer__version" x-text="versionLabel">v—</span>
+          <span class="g2-footer__version" x-text="versionLabel" :title="versionTitle">v—</span>
           <span class="g2-badge g2-badge--neutral">v2</span>
         </div>
 
@@ -576,6 +577,10 @@ const docTitleKey = i18nKeyOf(title);
             const v = this.footer.version;
             return v ? 'v' + v : 'v—';
           },
+          get versionTitle() {
+            const commit = String(this.footer.commit || '').slice(0, 7);
+            return commit ? this.versionLabel + ' · ' + commit : this.versionLabel;
+          },
           get statusLabel() {
             const s = this.overall;
             if (s === 'ok') return 'All systems operational';
@@ -613,6 +618,14 @@ const docTitleKey = i18nKeyOf(title);
               const res = await fetch('/api/v1/footer/status', { credentials: 'include' });
               if (!res.ok) return;
               this.footer = await res.json();
+              const label = this.versionLabel;
+              const title = this.versionTitle;
+              document.querySelectorAll('[data-gm-release-version]').forEach((el) => {
+                if (!this.footer.version) return;
+                el.hidden = false;
+                el.textContent = label;
+                el.title = title;
+              });
             } catch (_e) {}
           },
         }));

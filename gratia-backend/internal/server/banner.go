@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"gratia/internal/build"
 	"gratia/internal/db"
 	"gratia/internal/storage"
 )
@@ -38,19 +39,12 @@ func bannerSeparator(left, mid, right string) string {
 // time. Called from Run() right after subsystems are up and before
 // http.ListenAndServe blocks.
 func printStartupBanner(addr string, startedAt time.Time) {
-	version := strings.TrimSpace(os.Getenv("GRATIA_VERSION"))
-	if version == "" {
-		version = strings.TrimSpace(os.Getenv("APP_VERSION"))
-	}
-	if version == "" {
-		version = "dev"
-	}
-
-	commit := strings.TrimSpace(os.Getenv("GIT_SHA"))
-	if commit == "" {
-		commit = strings.TrimSpace(os.Getenv("GIT_COMMIT"))
-	}
+	version := build.ReleaseVersion()
+	commit := build.ReleaseCommit()
 	buildDate := strings.TrimSpace(os.Getenv("BUILD_DATE"))
+	if buildDate == "" && build.BuildDate != "" && build.BuildDate != "unknown" {
+		buildDate = build.BuildDate
+	}
 
 	env := strings.ToLower(strings.TrimSpace(os.Getenv("GRATIA_ENV")))
 	if env == "" {
