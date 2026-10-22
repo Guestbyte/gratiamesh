@@ -84,3 +84,18 @@ Ceilings below are for a 4 GiB host. Reservations are soft. Logs rotate at 10 Mi
 Postgres, Bifrost, SeaweedFS, ai-memory, and Caddy have healthchecks. API and worker do not: the API image is distroless and the worker image has no HTTP client to probe itself. API waits until Postgres, Bifrost, and SeaweedFS are healthy.
 
 See [`.env.example`](.env.example) for every knob.
+
+## Observability (optional)
+
+```bash
+docker compose --profile memory --profile observability up -d
+```
+
+On a public VPS add `--profile public` as well. Prometheus listens on `127.0.0.1:9090` and Grafana on `127.0.0.1:3000`. Set `GRATIA_METRICS_SCRAPE_TOKEN`, `GF_SECURITY_ADMIN_PASSWORD`, and `GF_POSTGRES_PASSWORD` in `.env` before the first start. Retention is 3 days.
+
+Grafana loads the Official dashboards from `deploy/observability/dashboards` (Overview, CISO, FinOps, Education, Data Engineer, Agent) plus Caddy. Prometheus scrapes the API, the worker, Caddy (`:2019/metrics` on the Docker network only), Grafana, and itself. Business panels use a read-only Postgres role `gratiamesh_grafana` on schema `gratia_metrics`.
+
+| Service | Reservation | Limit |
+|---------|-------------|-------|
+| Prometheus | 128 MiB | 384 MiB |
+| Grafana | 128 MiB | 384 MiB |
