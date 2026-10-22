@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps vps-sync vps-deploy test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export try-gratia try-gratia-down
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps vps-sync vps-deploy test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-down
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -87,9 +87,9 @@ help: check-go
 	@echo "  make bare-down         Stop bare host processes + caddy + deps"
 	@echo "  make bare-restore      Restore .bare-migrate SQL into bare postgres"
 	@echo "  make bare-migrate-export  Snapshot k3s PG + config-bundle → .bare-migrate/"
-	@echo "  make try-gratia        P0: Docker try stack (HTTP :8080, no k3s/mkcert)"
+	@echo "  make compose-up        Docker Compose stack (local HTTP :8080)"
 	@echo "  make memory-up         Opt-in: ai-memory sidecar (compose profile memory)"
-	@echo "  make try-gratia-down   Stop try stack"
+	@echo "  make compose-down      Stop Compose stack (volumes kept)"
 	@echo "  make test-e2e-bare     Playwright against http://127.0.0.1:8080 (no k3s pf)"
 	@echo "  make vps-sync          Rsync repo → OVH test VPS (.secrets/vps-ovh-test.env)"
 	@echo "  make vps-deploy        vps-sync + build + bare-host-restart on VPS"
@@ -225,13 +225,13 @@ memory-happy-path-vps:
 	@curl -fsSk --retry 10 --retry-delay 2 "$(GRATIA_PUBLIC_URL)/health" >/dev/null
 	@GRATIA_URL="$(GRATIA_PUBLIC_URL)" $(ROOT)/deploy/bare/scripts/memory-product-happy-path.sh
 
-try-gratia:
-	@chmod +x $(ROOT)/scripts/try-gratia.sh
-	@GRATIA_TRY_REPO_PATH=$(ROOT) $(ROOT)/scripts/try-gratia.sh up
+compose-up:
+	@chmod +x $(ROOT)/scripts/install-compose.sh
+	@GRATIA_COMPOSE_DIR=$(ROOT)/deploy/compose $(ROOT)/scripts/install-compose.sh up
 
-try-gratia-down:
-	@chmod +x $(ROOT)/scripts/try-gratia.sh
-	@GRATIA_TRY_REPO_PATH=$(ROOT) $(ROOT)/scripts/try-gratia.sh down
+compose-down:
+	@chmod +x $(ROOT)/scripts/install-compose.sh
+	@GRATIA_COMPOSE_DIR=$(ROOT)/deploy/compose $(ROOT)/scripts/install-compose.sh down
 
 test-e2e-bare: frontend-embed
 	@echo "[test-e2e-bare] Playwright → http://127.0.0.1:8080 (bare api must be up)"
