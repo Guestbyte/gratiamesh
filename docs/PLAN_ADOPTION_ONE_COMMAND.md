@@ -19,8 +19,8 @@ k3s-dev queda como **advanced / contributors**, no como puerta de entrada OSS.
 
 | # | Camino | Audiencia | Estado |
 |---|--------|-----------|--------|
-| **A** | `curl -fsSL …/try-gratia.sh \| bash` | Evaluador OSS, laptop Linux/macOS (WSL) | ✅ `scripts/try-gratia.sh` |
-| **B** | `docker run …` (imagen “try” o compose embebido) | Quien ya usa Docker | 📋 diseño |
+| **A** | `deploy/compose/docker-compose.yml` + `.env` | Evaluador OSS / VPS público, sin clone | ✅ `deploy/compose/` · `scripts/install-compose.sh` |
+| **B** | `docker run …` (imagen all-in-one o compose embebido) | Quien ya usa Docker | 📋 diseño |
 | **C** | `gratiamesh platform install --mode=bare` | Mismo que A, segunda iteración | 📋 revisar [`PLAN_CLI_PLATFORM_INSTALL.md`](PLAN_CLI_PLATFORM_INSTALL.md) — **pivot D2** de k3s-only a **bare default** |
 | **D** | `git clone` + `make bare-host-up` | Maintainers, tu VPS OVH | ✅ viable hoy |
 
@@ -28,16 +28,16 @@ k3s-dev queda como **advanced / contributors**, no como puerta de entrada OSS.
 
 ---
 
-## 3. Contenido mínimo del stack “try”
+## 3. Contenido mínimo del stack Compose (`deploy/compose`)
 
 Igual filosofía que producción bare ([`deploy/bare/README.md`](../deploy/bare/README.md)):
 
-| Componente | Try default | Notas |
-|----------|-------------|--------|
+| Componente | Default Compose | Notas |
+|----------|-----------------|--------|
 | Postgres + Bifrost + SeaweedFS | Docker Compose | Sin Tika por defecto (RAM); `extraction_mode=internal` |
-| api + worker | Binarios host **o** contenedores estáticos en imagen try | CGO api=0, worker=1 |
-| TLS | localhost: Caddy mkcert o HTTP `:8080` | Wizard pregunta “solo local” vs dominio |
-| UI | Embebida en api | Sin paso Node en el usuario final del try.sh |
+| api + worker | Imágenes `guestbyte/gratiamesh:api` / `:worker` | Perfil `memory` opcional (ai-memory) |
+| TLS | Local: HTTP `:8080` · VPS: Caddy + ACME (`--profile public`) | `GRATIA_COOKIE_SECURE` en `.env` |
+| UI | Embebida en api | Sin paso Node en el instalador |
 
 **Recursos mínimos comunicados:** 4 Gi RAM (8 Gi cómodo), 2 vCPU, 20 Gi disco.
 
@@ -64,11 +64,11 @@ Copy en inglés. Importar un dataset o lanzar un eval no es un paso del wizard.
 
 ## 5. Entregables por fase
 
-### Fase 1 — “Try en 1 comando” (P0)
+### Fase 1 — Compose en un comando (P0)
 
 | Entregable | Complejidad | Superficie |
 |------------|-------------|------------|
-| `scripts/try-gratia.sh` (curl pipe) | M | `scripts/`, `deploy/bare/` |
+| `deploy/compose/docker-compose.yml` + `install-compose.sh` | M | `deploy/compose/`, `scripts/` |
 | Detect OS, Docker, RAM; abort con mensaje claro | S | script |
 | Levantar `docker compose -f docker-compose.deps.yml` (sin tika/observability) | S | ya soportado por perfiles |
 | Descargar binarios release **o** `docker compose` api/worker prod-like | M | release assets públicos (bloqueante OSS) |
@@ -84,7 +84,7 @@ Copy en inglés. Importar un dataset o lanzar un eval no es un paso del wizard.
 | Flujo setup primera visita (o CLI `platform configure`) | L | frontend `/v2/setup`, API settings |
 | Persistir keys en `deploy/bare/.env` / `app_settings` | M | bare-env, Bifrost reconcile |
 | Rama eval: enlace a import dataset + template suite | M | eval UI existente |
-| `docker run gratia/try` equivalente al script | M | Dockerfile try |
+| `docker run` all-in-one equivalente al script | M | Dockerfile opcional |
 
 **Verificación:** E2E `e2e/setup-wizard.spec.ts` (nuevo); eval import + 1 run smoke.
 
@@ -113,8 +113,8 @@ Se comunican en roadmap como “production hardening”, no en el primer comando
 | Tema | Decisión propuesta |
 |------|-------------------|
 | CLI install plan asume k3s | **Cambiar default a bare**; k3s = `platform install --mode=k8s` advanced |
-| Binarios en GitHub Releases | Publicar `gratia-*-linux-amd64` + checksums (bloqueante try.sh sin clone) |
-| `PLAN_CLI` vs `try.sh` | try.sh = bash mínimo v1; CLI absorbe en v2 |
+| Binarios en GitHub Releases | Publicar `gratia-*-linux-amd64` + checksums (bloqueante sin clone) |
+| `PLAN_CLI` vs `install-compose.sh` | script bash mínimo v1; CLI absorbe en v2 |
 | Eval sin API key | Wizard debe explicar: judges LLM y chat requieren key; suite `exact_match` puede funcionar sin |
 
 ---
@@ -123,5 +123,5 @@ Se comunican en roadmap como “production hardening”, no en el primer comando
 
 - VPS OVH: `make vps-sync` / `vps-deploy` / `bare-host-up` — validación interna ✅  
 - Eval MVP: Operate `/v2/operate/eval-*` ✅  
-- P0 ✅ `scripts/try-gratia.sh` + `make try-gratia` + README quickstart  
+- P0 ✅ `deploy/compose/` + `install-compose.sh` + `make compose-up` + README quickstart  
 - Falta: wizard (P1, ver [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md)) + landing `#quickstart` + binarios release sin clone

@@ -1,0 +1,101 @@
+# Docker Compose install
+
+One `docker-compose.yml` for **local evaluation** and **public VPS** deployments. No git clone and no Python on the host — only Docker Compose v2, `curl`, and `openssl`.
+
+## Local (HTTP)
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/compose/docker-compose.yml -o docker-compose.yml
+
+cat << EOF > .env
+JWT_SECRET=$(openssl rand -base64 32)
+GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
+AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
+AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
+GRATIA_COOKIE_SECURE=false
+GRATIA_PUBLIC_BASE_URL=http://127.0.0.1:8080
+EOF
+chmod 600 .env
+
+docker compose --profile memory up -d
+```
+
+Console: http://127.0.0.1:8080/v2/login (`root` / `root` until you change it).
+
+## Public VPS (HTTPS)
+
+Point DNS at the server and open ports **22**, **80**, and **443**.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/compose/docker-compose.yml -o docker-compose.yml
+
+cat << EOF > .env
+JWT_SECRET=$(openssl rand -base64 32)
+GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
+AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
+AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
+GRATIA_PUBLIC_HOST=vps.example.com
+GRATIA_PUBLIC_BASE_URL=https://vps.example.com
+GRATIA_COOKIE_SECURE=true
+ACME_EMAIL=admin@example.com
+EOF
+chmod 600 .env
+
+docker compose --profile memory --profile public up -d
+```
+
+After the first-run wizard changes the `root` password, add `APP_ENV=production` to `.env` and run `docker compose --profile memory --profile public up -d` again.
+
+## Helper script
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/scripts/install-compose.sh -o install-compose.sh
+chmod +x install-compose.sh
+./install-compose.sh up              # local: creates .env if missing
+./install-compose.sh up --public     # requires .env with GRATIA_PUBLIC_HOST
+./install-compose.sh down --wipe     # stop and delete volumes
+```
+
+From a checkout: `make compose-up` / `make compose-down`.
+
+## What runs
+
+| Service | Notes |
+|---------|--------|
+| Postgres, Bifrost, SeaweedFS | Dev credentials in the YAML (rotate for hardened prod) |
+| api, worker | `guestbyte/gratiamesh:api` / `:worker` |
+| ai-memory | Profile `memory` |
+| Caddy | Profile `public` — TLS on 80/443, API on loopback only, Grafana at `/grafana/` when observability is on |
+
+Caddy sits on the `app` network. Postgres, Bifrost, SeaweedFS, and ai-memory sit on `data`. API and worker join both, so the proxy cannot open a database port. Loopback publishes stay on `127.0.0.1` except Caddy’s 80/443.
+
+Ceilings below are for a 4 GiB host. Reservations are soft. Logs rotate at 10 MiB × 3 files per service.
+
+| Service | Reservation | Limit |
+|---------|-------------|-------|
+| Postgres | 192 MiB | 1024 MiB, 1 CPU |
+| Bifrost | 128 MiB | 512 MiB |
+| SeaweedFS | 64 MiB | 384 MiB |
+| API | 64 MiB | 512 MiB |
+| Worker | 64 MiB | 768 MiB |
+| ai-memory | 32 MiB | 256 MiB |
+| Caddy | 16 MiB | 128 MiB |
+
+Postgres, Bifrost, SeaweedFS, ai-memory, and Caddy have healthchecks. API and worker do not: the API image is distroless and the worker image has no HTTP client to probe itself. API waits until Postgres, Bifrost, and SeaweedFS are healthy.
+
+See [`.env.example`](.env.example) for every knob.
+
+## Observability (optional)
+
+```bash
+docker compose --profile memory --profile observability up -d
+```
+
+On a public VPS add `--profile public` as well. Prometheus stays on `127.0.0.1:9090`. Grafana listens on `127.0.0.1:3000` and, with the public profile, Caddy also serves it at `https://$GRATIA_PUBLIC_HOST/grafana/` on the certificate you already have. There is no `grafana.` subdomain unless you add that DNS name yourself. Login is Grafana’s own admin user; anonymous access and sign-up stay off. Set `GRATIA_METRICS_SCRAPE_TOKEN`, `GF_SECURITY_ADMIN_PASSWORD`, and `GF_POSTGRES_PASSWORD` in `.env` before the first start. `install-compose.sh up --public --observability` fills the public Grafana URL. Retention is 3 days.
+
+Grafana loads the Official dashboards from `deploy/observability/dashboards` (Overview, CISO, FinOps, Education, Data Engineer, Agent) plus Caddy. Prometheus scrapes the API, the worker, Caddy (`:2019/metrics` on the Docker network only), Grafana, and itself. Business panels use a read-only Postgres role `gratiamesh_grafana` on schema `gratia_metrics`.
+
+| Service | Reservation | Limit |
+|---------|-------------|-------|
+| Prometheus | 128 MiB | 384 MiB |
+| Grafana | 128 MiB | 384 MiB |
