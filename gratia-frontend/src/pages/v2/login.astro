@@ -145,6 +145,7 @@ window.__i18nData = {
         <span class="g2-health-dot" :class="health.bifrost ? 'ok' : 'err'"></span>
         <span data-i18n="footer.llmGateway"><span data-i18n="footer.llmGateway">LLM Gateway</span></span>
       </div>
+      <p class="g2-login__release" x-show="releaseLabel" x-cloak x-text="releaseLabel" data-testid="v2-login-version"></p>
     </div>
 
     <!-- Alpine data: g2Login component. Se registra en alpine:init (evento que
@@ -159,6 +160,7 @@ window.__i18nData = {
           error: '',
           providers: [],
           health: { api: false, db: false, bifrost: false },
+          releaseLabel: '',
           healthChecked: false,
           sessionExpired: false,
           booting: true,
@@ -325,6 +327,15 @@ window.__i18nData = {
             } catch (_e) {
               this.health = { api: false, db: false, bifrost: false };
             }
+            try {
+              const ver = await fetch('/api/v1/version', { cache: 'no-store' });
+              if (ver.ok) {
+                const info = await ver.json();
+                const label = info.version ? 'v' + info.version : '';
+                const commit = info.commit && info.commit !== 'unknown' ? String(info.commit).slice(0, 7) : '';
+                this.releaseLabel = commit ? label + ' · ' + commit : label;
+              }
+            } catch (_e) {}
             this.healthChecked = true;
           },
 
@@ -481,7 +492,8 @@ window.__i18nData = {
         animation: g2-spin 0.7s linear infinite;
       }
       @keyframes g2-spin { to { transform: rotate(360deg); } }
-      .g2-login__health { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--g2-text-2); }
+      .g2-login__health { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: var(--g2-text-2); flex-wrap: wrap; }
+      .g2-login__release { font-family: var(--g2-font-mono); font-size: 0.75rem; text-align: center; color: var(--g2-text-3); margin: 0.35rem 0 0; }
       .g2-health-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--g2-text-3); }
       .g2-health-dot.ok { background: var(--g2-success); }
       .g2-health-dot.err { background: var(--g2-danger); }
