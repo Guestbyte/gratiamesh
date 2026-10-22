@@ -11,11 +11,18 @@ GRATIA_COMPOSE_RAW="${GRATIA_COMPOSE_RAW:-https://raw.githubusercontent.com/${GR
 GRATIA_COMPOSE_MIN_RAM_MB="${GRATIA_COMPOSE_MIN_RAM_MB:-3500}"
 GRATIA_COMPOSE_MIN_DISK_GB="${GRATIA_COMPOSE_MIN_DISK_GB:-15}"
 
-ACTION="${1:-up}"
+ACTION=up
 PUBLIC="${GRATIA_COMPOSE_PUBLIC:-0}"
-if [[ "${2:-}" == "--public" || "${GRATIA_COMPOSE_PUBLIC:-}" == "1" ]]; then
-  PUBLIC=1
-fi
+OBSERVABILITY="${GRATIA_COMPOSE_OBSERVABILITY:-0}"
+WIPE="${GRATIA_COMPOSE_WIPE:-0}"
+for arg in "$@"; do
+  case "${arg}" in
+    up|down|status) ACTION="${arg}" ;;
+    --public) PUBLIC=1 ;;
+    --observability) OBSERVABILITY=1 ;;
+    --wipe) WIPE=1 ;;
+  esac
+done
 
 log() { echo "[gratia-compose] $*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
@@ -65,9 +72,15 @@ ensure_bundle() {
   checkout="$(checkout_compose_file)"
   mkdir -p "${GRATIA_COMPOSE_DIR}"
   if [[ -n "${checkout}" ]]; then
+    local src
+    src="$(dirname "${checkout}")"
     cp "${checkout}" "${GRATIA_COMPOSE_DIR}/docker-compose.yml"
-    if [[ -f "$(dirname "${checkout}")/.env.example" ]]; then
-      cp "$(dirname "${checkout}")/.env.example" "${GRATIA_COMPOSE_DIR}/.env.example"
+    if [[ -f "${src}/.env.example" ]]; then
+      cp "${src}/.env.example" "${GRATIA_COMPOSE_DIR}/.env.example"
+    fi
+    if [[ -d "${src}/observability" ]]; then
+      rm -rf "${GRATIA_COMPOSE_DIR}/observability"
+      cp -RL "${src}/observability" "${GRATIA_COMPOSE_DIR}/observability"
     fi
     return
   fi
@@ -88,6 +101,20 @@ GRATIA_PUBLIC_BASE_URL=http://127.0.0.1:8080
 EOF
   chmod 600 "${env}"
   log "wrote ${env} for local HTTP"
+}
+
+ensure_observability_env() {
+  [[ "${OBSERVABILITY}" == "1" ]] || return 0
+  local env="${GRATIA_COMPOSE_DIR}/.env"
+  [[ -f "${env}" ]] || return 0
+  local key
+  for key in GRATIA_METRICS_SCRAPE_TOKEN GF_SECURITY_ADMIN_PASSWORD GF_POSTGRES_PASSWORD; do
+    if ! grep -q "^${key}=" "${env}"; then
+      echo "${key}=$(openssl rand -base64 24 | tr -d '\n')" >> "${env}"
+    fi
+  done
+  chmod 600 "${env}"
+  log "observability secrets present in ${env}"
 }
 
 ensure_env() {
@@ -111,6 +138,9 @@ compose_cmd() {
   if uses_public_profile; then
     profiles+=(--profile public)
   fi
+  if [[ "${OBSERVABILITY}" == "1" ]]; then
+    profiles+=(--profile observability)
+  fi
   (
     cd "${GRATIA_COMPOSE_DIR}"
     docker compose -f docker-compose.yml --env-file .env "${profiles[@]}" "$@"
@@ -121,6 +151,7 @@ cmd_up() {
   preflight
   ensure_bundle
   ensure_env
+  ensure_observability_env
   log "pulling images and starting stack in ${GRATIA_COMPOSE_DIR}"
   compose_cmd pull
   compose_cmd up -d
@@ -157,8 +188,7 @@ cmd_up() {
 cmd_down() {
   preflight
   [[ -f "${GRATIA_COMPOSE_DIR}/docker-compose.yml" ]] || die "no install in ${GRATIA_COMPOSE_DIR}"
-  local wipe="${GRATIA_COMPOSE_WIPE:-0}"
-  if [[ "${2:-}" == "--wipe" ]]; then wipe=1; fi
+  local wipe="${WIPE}"
   if [[ "${wipe}" == "1" ]]; then
     compose_cmd down -v --remove-orphans
     log "stopped and removed volumes"
@@ -179,7 +209,7 @@ case "${ACTION}" in
   down) cmd_down "$@" ;;
   status) cmd_status ;;
   *)
-    echo "usage: $0 [up|down|status] [--public]  (down: add --wipe to delete volumes)" >&2
+    echo "usage: $0 [up|down|status] [--public] [--observability]  (down: add --wipe to delete volumes)" >&2
     exit 2
     ;;
 esac
