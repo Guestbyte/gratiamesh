@@ -20,37 +20,61 @@ Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 18**): **
 
 C4 model (context, containers, API and worker components): [`docs/C4.md`](docs/C4.md). One binary, two roles (`GRATIA_ROLE=api|worker`). Functional sequences: [`docs/FLOWS.md`](docs/FLOWS.md).
 
-## Quick start — try GratiaMesh (one command)
+## Quick start — install with Docker Compose
 
-On Ubuntu, install Docker Engine and Compose v2. You do not clone the repository, and nothing is compiled on the machine. The script prints the machine requirements and exits before it downloads files or starts containers when they are not met. It then uses `curl` to download the Compose files into `~/.gratiamesh-try/src` and pulls the published images.
+On Ubuntu, install Docker Engine and the Compose v2 plugin. You do not clone the repository and nothing is compiled on the machine. Write `.env` once (secrets plus local or public settings). Full guide: [`deploy/compose/README.md`](deploy/compose/README.md) · [`.env.example`](deploy/compose/.env.example).
 
-The script checks all of this before it does any work:
-
-- Docker Engine running, and Docker Compose v2
-- `curl`, `python3`, and `openssl`
-- 3500 MiB of effective memory (available RAM plus half of free swap)
-- 15 GiB free under your home directory
+**Local (HTTP on loopback):**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/scripts/try-gratia.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/compose/docker-compose.yml -o docker-compose.yml
+
+cat << EOF > .env
+JWT_SECRET=$(openssl rand -base64 32)
+GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
+AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
+AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
+GRATIA_COOKIE_SECURE=false
+GRATIA_PUBLIC_BASE_URL=http://127.0.0.1:8080
+EOF
+chmod 600 .env
+
+docker compose --profile memory up -d
 ```
 
 Console: http://127.0.0.1:8080/v2/login (`root` / `root` — change it after the first login).
 
-Stop it (Docker volumes are kept):
+**Public VPS** (DNS A/AAAA → server IP, firewall allows 22, 80, 443):
 
 ```bash
-bash ~/.gratiamesh-try/src/scripts/try-gratia.sh down
+curl -fsSL https://raw.githubusercontent.com/Guestbyte/gratiamesh/main/deploy/compose/docker-compose.yml -o docker-compose.yml
+
+cat << EOF > .env
+JWT_SECRET=$(openssl rand -base64 32)
+GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
+AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
+AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
+GRATIA_PUBLIC_HOST=vps.example.com
+GRATIA_PUBLIC_BASE_URL=https://vps.example.com
+GRATIA_COOKIE_SECURE=true
+ACME_EMAIL=admin@example.com
+EOF
+chmod 600 .env
+
+docker compose --profile memory --profile public up -d
 ```
 
-From a checkout you already have:
+After the setup wizard changes the `root` password, add `APP_ENV=production` to `.env` and run `docker compose --profile memory --profile public up -d` again.
+
+Keep `.env`. Regenerating secrets breaks sessions and the ai-memory volume.
+
+Stop it (volumes are kept):
 
 ```bash
-make try-gratia
-make try-gratia-down
+docker compose --profile memory --profile public down
 ```
 
-The stack is Postgres, Bifrost, SeaweedFS, and the ai-memory sidecar (`127.0.0.1:49374`), plus `guestbyte/gratiamesh:api` and `guestbyte/gratiamesh:worker`. Tika stays off. Details: [`docs/PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) · [`deploy/bare/README.md`](deploy/bare/README.md).
+[`deploy/compose/docker-compose.yml`](deploy/compose/docker-compose.yml) runs Postgres, Bifrost, SeaweedFS, ai-memory, api, worker, and optional Caddy (profile `public`). The API listens on `127.0.0.1:8080` only; Caddy serves HTTPS on 80/443 when the public profile is enabled. Helper: [`scripts/install-compose.sh`](scripts/install-compose.sh) · `make compose-up` from a checkout.
 
 ## Quick start (contributors — k3s + hot reload)
 
