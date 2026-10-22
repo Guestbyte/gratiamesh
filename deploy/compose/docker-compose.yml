@@ -199,6 +199,7 @@ services:
       APP_ENV: ${APP_ENV:-}
       GRATIA_COOKIE_SECURE: ${GRATIA_COOKIE_SECURE:-false}
       GRATIA_PUBLIC_BASE_URL: ${GRATIA_PUBLIC_BASE_URL:-}
+      GRATIA_GRAFANA_PUBLIC_URL: ${GRATIA_GRAFANA_PUBLIC_URL:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
       BIFROST_BASE_URL: http://bifrost:8080
@@ -299,6 +300,7 @@ services:
       GRATIA_AI_MEMORY_URL: http://ai-memory:49374
       AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
       GRATIA_METRICS_SCRAPE_TOKEN: ${GRATIA_METRICS_SCRAPE_TOKEN:-}
+      GRATIA_GRAFANA_PUBLIC_URL: ${GRATIA_GRAFANA_PUBLIC_URL:-}
     ports:
       - "127.0.0.1:9091:9091"
 
@@ -310,6 +312,7 @@ services:
     networks: [app]
     environment:
       GRATIA_METRICS_SCRAPE_TOKEN: ${GRATIA_METRICS_SCRAPE_TOKEN:-}
+      GF_SERVER_SERVE_FROM_SUB_PATH: ${GF_SERVER_SERVE_FROM_SUB_PATH:-false}
     entrypoint: ["/bin/sh", "/entrypoint.sh"]
     volumes:
       - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -379,6 +382,8 @@ services:
       GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:-admin}
       GF_SERVER_ROOT_URL: ${GF_SERVER_ROOT_URL:-http://127.0.0.1:3000}
+      GF_SERVER_SERVE_FROM_SUB_PATH: ${GF_SERVER_SERVE_FROM_SUB_PATH:-false}
+      GF_SECURITY_COOKIE_SECURE: ${GF_SECURITY_COOKIE_SECURE:-false}
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_POSTGRES_PASSWORD: ${GF_POSTGRES_PASSWORD:-gratiamesh_grafana_dev}
@@ -418,7 +423,15 @@ configs:
       }
       {$$GRATIA_PUBLIC_HOST} {
         encode gzip
-        reverse_proxy api:8080
+        # /grafana is Grafana when the observability profile is up. Otherwise Caddy returns 502.
+        # Prometheus stays on 127.0.0.1:9090 and is not routed here.
+        @grafana path /grafana /grafana/*
+        handle @grafana {
+          reverse_proxy grafana:3000
+        }
+        handle {
+          reverse_proxy api:8080
+        }
       }
   postgres_init:
     content: |
