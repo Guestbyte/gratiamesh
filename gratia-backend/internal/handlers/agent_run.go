@@ -25,6 +25,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel/attribute"
 )
 
@@ -45,6 +46,7 @@ type AgentRunAsyncResponse struct {
 type AgentRunResponse struct {
 	AgentIndicator  string            `json:"agent_indicator"`
 	Response        string            `json:"response"`
+	SessionID       string            `json:"session_id,omitempty"`
 	ToolCalls       []schema.ToolCall `json:"tool_calls,omitempty"`
 	CalledAgent     string            `json:"called_agent,omitempty"`
 	CalledAgentName string            `json:"called_agent_name,omitempty"`
@@ -352,6 +354,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(AgentRunResponse{
 		AgentIndicator:  result.AgentIndicator,
 		Response:        result.Message.Content,
+		SessionID:       sessionID.String(),
 		ToolCalls:       result.ToolCalls,
 		CalledAgent:     result.CalledAgent,
 		CalledAgentName: result.CalledAgentName,
@@ -495,53 +498,60 @@ func streamEmitFunc(w http.ResponseWriter) func(*schema.Message) {
 	}
 }
 
-// resolveAgentSession parses an incoming session_id or mints a new one
-// and creates the chat_sessions row if needed. Decoupled from RunAgent
-// to keep the handler body linear.
+// resolveAgentSession parses an incoming session_id or creates a chat_sessions
+// row. The returned id is always a row that exists: CreateChatSession assigns
+// its own primary key and does not honor a client id.
 func resolveAgentSession(ctx context.Context, queries *db.Queries, raw string, agentID uuid.UUID) (uuid.UUID, error) {
-	var sessionID uuid.UUID
 	if raw != "" {
-		id, err := uuid.Parse(raw)
+		requested, err := uuid.Parse(raw)
 		if err != nil {
 			return uuid.Nil, errInvalidSessionID
 		}
-		sessionID = id
-	} else {
-		sessionID = uuid.New()
+		sess, err := queries.GetChatSessionByID(ctx, requested)
+		if err == nil {
+			userIDStr, err := auth.CurrentUserID(ctx)
+			if err != nil {
+				return uuid.Nil, errSessionForbidden
+			}
+			userID, err := uuid.Parse(userIDStr)
+			if err != nil {
+				return uuid.Nil, errInvalidSessionID
+			}
+			if sess.UserID != userID {
+				return uuid.Nil, errSessionForbidden
+			}
+			return adoptedSessionID(requested, sess.ID, true), nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return uuid.Nil, err
+		}
 	}
 
-	if sess, err := queries.GetChatSessionByID(ctx, sessionID); err != nil {
-		userIDStr, _ := auth.CurrentUserID(ctx)
-		var userID uuid.UUID
-		if userIDStr != "" {
-			userID, _ = uuid.Parse(userIDStr)
-		}
-		sess, createErr := queries.CreateChatSession(ctx, db.CreateChatSessionParams{
-			UserID:   userID,
-			AgentID:  uuid.NullUUID{UUID: agentID, Valid: true},
-			Metadata: []byte("{}"),
-		})
-		if createErr != nil {
-			return uuid.Nil, createErr
-		}
-		// Use the DB-assigned session id (CreateChatSession does not accept a client id).
-		if raw == "" {
-			sessionID = sess.ID
-		}
-	} else {
-		userIDStr, err := auth.CurrentUserID(ctx)
-		if err != nil {
-			return uuid.Nil, errSessionForbidden
-		}
-		userID, err := uuid.Parse(userIDStr)
-		if err != nil {
-			return uuid.Nil, errInvalidSessionID
-		}
-		if sess.UserID != userID {
-			return uuid.Nil, errSessionForbidden
-		}
+	userIDStr, _ := auth.CurrentUserID(ctx)
+	var userID uuid.UUID
+	if userIDStr != "" {
+		userID, _ = uuid.Parse(userIDStr)
 	}
-	return sessionID, nil
+	sess, err := queries.CreateChatSession(ctx, db.CreateChatSessionParams{
+		UserID:   userID,
+		AgentID:  uuid.NullUUID{UUID: agentID, Valid: true},
+		Metadata: []byte("{}"),
+	})
+	if err != nil {
+		return uuid.Nil, err
+	}
+	requested, _ := uuid.Parse(raw)
+	return adoptedSessionID(requested, sess.ID, false), nil
+}
+
+// adoptedSessionID picks the chat_sessions primary key the rest of the run
+// must use. A client id that was not inserted cannot be returned: message
+// reads then 404 and the transcript is written against a missing row.
+func adoptedSessionID(requested, stored uuid.UUID, found bool) uuid.UUID {
+	if found {
+		return requested
+	}
+	return stored
 }
 
 var errInvalidSessionID = errors.New("invalid session_id")
