@@ -14,11 +14,38 @@
 
 name: gratiamesh
 
+# Shared runtime policy. Limits are ceilings for a 4 GiB host, not allocations.
+# api/worker have no HTTP healthcheck: the api image is distroless (no shell)
+# and the worker image ships without curl or wget.
+x-runtime: &runtime
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 15s
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
 services:
   postgres:
+    <<: *runtime
     image: pgvector/pgvector:0.8.6-pg18
     container_name: gratiamesh-postgres
+    stop_grace_period: 30s
     command: ["postgres", "-c", "io_method=worker"]
+    networks: [data]
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+          pids: 400
+        reservations:
+          cpus: "0.10"
+          memory: 192M
     environment:
       POSTGRES_USER: gratiamesh
       POSTGRES_PASSWORD: gratiamesh
@@ -32,13 +59,25 @@ services:
       - pgdata:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U gratiamesh -d gratiamesh"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
-      retries: 20
+      retries: 10
+      start_period: 20s
 
   bifrost:
+    <<: *runtime
     image: maximhq/bifrost:v2.1.1
     container_name: gratiamesh-bifrost
+    networks: [data]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 512M
+          pids: 256
+        reservations:
+          cpus: "0.05"
+          memory: 128M
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,8 +98,19 @@ services:
       start_period: 20s
 
   seaweedfs:
+    <<: *runtime
     image: chrislusf/seaweedfs:3.80
     container_name: gratiamesh-seaweedfs
+    networks: [data]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 384M
+          pids: 256
+        reservations:
+          cpus: "0.05"
+          memory: 64M
     command:
       - server
       - -dir=/data
@@ -74,12 +124,19 @@ services:
         target: /etc/seaweedfs/s3.json
     volumes:
       - seaweed:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9333/cluster/status | grep -q IsLeader"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   ai-memory:
+    <<: *runtime
     profiles: [memory]
     image: akitaonrails/ai-memory:2.6.0@sha256:058d9f149d9a8213d993b63cd6baf4805428fcdefa61303b364d7a093abb76fb
     container_name: gratiamesh-ai-memory
-    restart: unless-stopped
+    networks: [data]
     command: ["serve", "--transport", "http", "--bind", "0.0.0.0:49374", "--enable-web"]
     environment:
       AI_MEMORY_AUTH_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
@@ -94,9 +151,16 @@ services:
     volumes:
       - ai_memory:/data
     tmpfs: ["/tmp"]
-    security_opt: ["no-new-privileges:true"]
     cap_drop: ["ALL"]
-    mem_limit: 256m
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+          pids: 128
+        reservations:
+          cpus: "0.05"
+          memory: 32M
     healthcheck:
       test: ["CMD", "/usr/local/bin/ai-memory", "status"]
       interval: 30s
@@ -105,17 +169,30 @@ services:
       start_period: 40s
 
   api:
+    <<: *runtime
     image: ${GRATIA_API_IMAGE:-docker.io/guestbyte/gratiamesh:api}
     pull_policy: always
     container_name: gratiamesh-api
-    restart: unless-stopped
+    networks: [app, data]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 512M
+          pids: 256
+        reservations:
+          cpus: "0.05"
+          memory: 64M
     depends_on:
       postgres:
         condition: service_healthy
       bifrost:
-        condition: service_started
+        condition: service_healthy
       seaweedfs:
-        condition: service_started
+        condition: service_healthy
+      ai-memory:
+        condition: service_healthy
+        required: false
     environment:
       GRATIA_ROLE: api
       PORT: "8080"
@@ -141,12 +218,23 @@ services:
       - "127.0.0.1:8080:8080"
 
   caddy:
+    <<: *runtime
     profiles: [public]
     image: caddy:2.8-alpine
     container_name: gratiamesh-caddy
-    restart: unless-stopped
+    networks: [app]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+          pids: 64
+        reservations:
+          cpus: "0.02"
+          memory: 16M
     depends_on:
-      - api
+      api:
+        condition: service_started
     ports:
       - "80:80"
       - "443:443"
@@ -159,19 +247,39 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+    # Port 80 redirects to the public HTTPS name; probing it from inside fails TLS.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null --timeout=3 http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   worker:
+    <<: *runtime
     image: ${GRATIA_WORKER_IMAGE:-docker.io/guestbyte/gratiamesh:worker}
     pull_policy: always
     container_name: gratiamesh-worker
-    restart: unless-stopped
+    networks: [app, data]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 768M
+          pids: 256
+        reservations:
+          cpus: "0.05"
+          memory: 64M
     depends_on:
       postgres:
         condition: service_healthy
       bifrost:
-        condition: service_started
+        condition: service_healthy
       seaweedfs:
-        condition: service_started
+        condition: service_healthy
+      ai-memory:
+        condition: service_healthy
+        required: false
     environment:
       GRATIA_ROLE: worker
       METRICS_PORT: "9091"
@@ -266,3 +374,10 @@ volumes:
   ai_memory:
   caddy_data:
   caddy_config:
+
+networks:
+  # Caddy and the app. No database ports on this network.
+  app:
+  # Postgres, Bifrost, SeaweedFS, ai-memory, plus api and worker.
+  # Not internal: Bifrost and the app call LLM providers on the internet.
+  data:
