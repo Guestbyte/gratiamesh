@@ -98,6 +98,20 @@ func TestVersionHandler(t *testing.T) {
 	}
 }
 
+func TestVersionHandlerPrefersEnv(t *testing.T) {
+	t.Setenv("GRATIA_VERSION", "4.5.6")
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/version", nil)
+	rr := httptest.NewRecorder()
+	handlers.Version(rr, req)
+	var resp map[string]interface{}
+	if err := json.Unmarshal(rr.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if resp["version"] != "4.5.6" {
+		t.Fatalf("version = %v, want 4.5.6", resp["version"])
+	}
+}
+
 func TestCompressionMiddlewareSkipSSE(t *testing.T) {
 	inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("data: hello\n\n"))
