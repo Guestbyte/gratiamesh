@@ -2,7 +2,7 @@
 
 > **Estado:** Propuesta · **Fecha:** 2026-09-15
 > **Fuente:** *Dependence-Aware Label Aggregation for LLM-as-a-Judge via Ising Models* — Balasubramanian, Podkopaev, Kasiviswanathan (Amazon Science / ICML 2026, [arXiv:2601.22336](https://arxiv.org/html/2601.22336v1)).
-> **Refs repo:** [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) (Eval Suite MVP cerrado) · [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · `gratia-backend/internal/eval/` · `gratia-backend/internal/evalrunner/`.
+> **Refs repo:** [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) (Eval Suite MVP cerrado) · [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · [`INFORME_DECISION_MODELS_JEV_MICROSOFT.md`](INFORME_DECISION_MODELS_JEV_MICROSOFT.md) (un voto de modelo de decisión no es evidencia independiente del LLM) · `gratia-backend/internal/eval/` · `gratia-backend/internal/evalrunner/`.
 
 ---
 
