@@ -5,7 +5,7 @@
 > **Alcance MVP:** batch offline, comparación vs última run, datasets versionados, LLM-as-judge parcial, UI Operate, soft gate agente.  
 > **Post-MVP:** Fase 3 parcial ✅ (`target_kind=llm`, judge catalog + `llm_custom`) · import traces 📋 · Fase 4 continuous · backlog §5.1.
 
-**Refs:** [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · [`PLAN_RETRIEVAL_TESTING_TOOL.md`](PLAN_RETRIEVAL_TESTING_TOOL.md) · [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) · [`PLAN_PROMPT_AUTO_IMPROVE.md`](PLAN_PROMPT_AUTO_IMPROVE.md) · [`INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md`](INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md) · `gratia-backend/internal/retrieval/eval_harness.go` · skill MS Foundry `observe` + `eval-datasets`
+**Refs:** [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) · [`PLAN_RETRIEVAL_TESTING_TOOL.md`](PLAN_RETRIEVAL_TESTING_TOOL.md) · [`PLAN_AGENT_VERSIONING.md`](PLAN_AGENT_VERSIONING.md) · [`PLAN_PROMPT_AUTO_IMPROVE.md`](PLAN_PROMPT_AUTO_IMPROVE.md) · [`INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md`](INFORME_AGENT_RELIABILITY_SCORE_SOFIA_LIGHT.md) · [`INFORME_DECISION_MODELS_JEV_MICROSOFT.md`](INFORME_DECISION_MODELS_JEV_MICROSOFT.md) · `gratia-backend/internal/retrieval/eval_harness.go` · skill MS Foundry `observe` + `eval-datasets`
 
 ---
 
