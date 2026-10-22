@@ -65,7 +65,7 @@ From a checkout: `make compose-up` / `make compose-down`.
 | Postgres, Bifrost, SeaweedFS | Dev credentials in the YAML (rotate for hardened prod) |
 | api, worker | `guestbyte/gratiamesh:api` / `:worker` |
 | ai-memory | Profile `memory` |
-| Caddy | Profile `public` — TLS on 80/443, API on loopback only |
+| Caddy | Profile `public` — TLS on 80/443, API on loopback only, Grafana at `/grafana/` when observability is on |
 
 Caddy sits on the `app` network. Postgres, Bifrost, SeaweedFS, and ai-memory sit on `data`. API and worker join both, so the proxy cannot open a database port. Loopback publishes stay on `127.0.0.1` except Caddy’s 80/443.
 
@@ -91,7 +91,7 @@ See [`.env.example`](.env.example) for every knob.
 docker compose --profile memory --profile observability up -d
 ```
 
-On a public VPS add `--profile public` as well. Prometheus listens on `127.0.0.1:9090` and Grafana on `127.0.0.1:3000`. Set `GRATIA_METRICS_SCRAPE_TOKEN`, `GF_SECURITY_ADMIN_PASSWORD`, and `GF_POSTGRES_PASSWORD` in `.env` before the first start. Retention is 3 days.
+On a public VPS add `--profile public` as well. Prometheus stays on `127.0.0.1:9090`. Grafana listens on `127.0.0.1:3000` and, with the public profile, Caddy also serves it at `https://$GRATIA_PUBLIC_HOST/grafana/` on the certificate you already have. There is no `grafana.` subdomain unless you add that DNS name yourself. Login is Grafana’s own admin user; anonymous access and sign-up stay off. Set `GRATIA_METRICS_SCRAPE_TOKEN`, `GF_SECURITY_ADMIN_PASSWORD`, and `GF_POSTGRES_PASSWORD` in `.env` before the first start. `install-compose.sh up --public --observability` fills the public Grafana URL. Retention is 3 days.
 
 Grafana loads the Official dashboards from `deploy/observability/dashboards` (Overview, CISO, FinOps, Education, Data Engineer, Agent) plus Caddy. Prometheus scrapes the API, the worker, Caddy (`:2019/metrics` on the Docker network only), Grafana, and itself. Business panels use a read-only Postgres role `gratiamesh_grafana` on schema `gratia_metrics`.
 
