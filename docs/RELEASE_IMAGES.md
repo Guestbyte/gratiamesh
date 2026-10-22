@@ -24,10 +24,9 @@ Sin ningún tag `vX.Y.Z` en el repo, el primer build publica el contenido actual
 | Git | `vX.Y.Z` | Solo en un release. Apunta al commit de producto, no al commit `chore(release)`. |
 | Docker Hub | `guestbyte/gratiamesh:api-X.Y.Z` y `:worker-X.Y.Z` | El mismo release. Sin el prefijo `v`. |
 | Docker Hub | `:api` y `:worker` | Cada build de imagen en `main`. Es el canal móvil, no una versión. |
-| Docker Hub | `:api-<sha>` y `:worker-<sha>` | Cada build. Identidad inmutable del commit. |
 | Docker Hub | `:worker-amd64` y `:worker-arm64` | Piezas de una sola arquitectura. El manifiesto `:worker` y `:worker-X.Y.Z` las junta. No son versiones. |
 
-`api-amd64` y `api-arm64` que puedan quedar en el Hub son restos de un build antiguo. La imagen de API se publica ya multi-arch bajo `:api`, `:api-<sha>` y `:api-X.Y.Z`.
+No se publican tags `api-<sha>` ni `worker-<sha>`. El commit va dentro del binario (`/api/v1/version`) y en el tag git. Cada publicación borra las tags de ese tipo que hayan quedado en el Hub. `api-amd64` y `api-arm64` son restos de un build antiguo. La imagen de API se publica ya multi-arch bajo `:api` y `:api-X.Y.Z`.
 
 El binario lleva `Version`, `Commit` y `BuildDate` por `-ldflags`. `GET /api/v1/version` y `GET /api/v1/footer/status` leen ese valor. `GRATIA_VERSION` y `APP_VERSION` siguen pudiendo pisarlo. La consola muestra `vX.Y.Z` en la cabecera (al lado de la pastilla `v2`, que es la generación de la UI) y en el footer; el login muestra `vX.Y.Z · <sha corto>`. El título del footer incluye el commit.
 
@@ -38,7 +37,7 @@ GRATIA_API_IMAGE=docker.io/guestbyte/gratiamesh:api-0.2.1
 GRATIA_WORKER_IMAGE=docker.io/guestbyte/gratiamesh:worker-0.2.1
 ```
 
-Las dos imágenes del mismo release comparten el número. `:api` y `:worker` avanzan con `main` aunque el push no sea un release (un `refactor` que toca el backend publica imagen nueva bajo el canal móvil y bajo el sha, y no mueve `api-0.2.0`).
+Las dos imágenes del mismo release comparten el número. `:api` y `:worker` avanzan con `main` aunque el push no sea un release (un `refactor` que toca el backend publica imagen nueva bajo el canal móvil, y no mueve `api-0.2.0`).
 
 ## Qué escribe el workflow además de las imágenes
 

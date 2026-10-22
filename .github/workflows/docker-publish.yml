@@ -19,6 +19,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  delete-sha-tags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete api-<sha> and worker-<sha> tags
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME || 'guestbyte' }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: ./scripts/delete-hub-sha-tags.sh
+
   release:
     if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip ci]')
     runs-on: ubuntu-latest
@@ -48,7 +59,6 @@ jobs:
           {
             echo "api_tags<<EOF"
             echo "guestbyte/gratiamesh:api"
-            echo "guestbyte/gratiamesh:api-${GITHUB_SHA}"
             if [[ "${release}" == "true" ]]; then
               echo "guestbyte/gratiamesh:api-${version}"
             fi
@@ -166,7 +176,6 @@ jobs:
           set -euo pipefail
           args=(
             -t guestbyte/gratiamesh:worker
-            -t "guestbyte/gratiamesh:worker-${GITHUB_SHA}"
           )
           if [[ -n "${{ needs.release.outputs.worker_semver_tag }}" ]]; then
             args+=(-t "${{ needs.release.outputs.worker_semver_tag }}")
