@@ -103,6 +103,23 @@ EOF
   log "wrote ${env} for local HTTP"
 }
 
+set_env_key() {
+  local file="$1" key="$2" value="$3" tmp
+  tmp="$(mktemp)"
+  if grep -q "^${key}=" "${file}"; then
+    awk -v k="${key}" -v v="${value}" 'index($0, k "=")==1 { print k "=" v; next } { print }' "${file}" >"${tmp}"
+    mv "${tmp}" "${file}"
+  else
+    rm -f "${tmp}"
+    printf '%s=%s\n' "${key}" "${value}" >>"${file}"
+  fi
+}
+
+env_value() {
+  local file="$1" key="$2"
+  grep -E "^${key}=" "${file}" 2>/dev/null | head -n1 | cut -d= -f2- || true
+}
+
 ensure_observability_env() {
   [[ "${OBSERVABILITY}" == "1" ]] || return 0
   local env="${GRATIA_COMPOSE_DIR}/.env"
@@ -113,6 +130,28 @@ ensure_observability_env() {
       echo "${key}=$(openssl rand -base64 24 | tr -d '\n')" >> "${env}"
     fi
   done
+  if uses_public_profile; then
+    local base host url root
+    base="$(env_value "${env}" GRATIA_PUBLIC_BASE_URL)"
+    host="$(env_value "${env}" GRATIA_PUBLIC_HOST)"
+    base="${base:-https://${host}}"
+    base="${base%/}"
+    url="${base}/grafana/"
+    root="$(env_value "${env}" GF_SERVER_ROOT_URL)"
+    if [[ -z "${root}" || "${root}" == "http://127.0.0.1:3000" || "${root}" == "http://127.0.0.1:3000/" ]]; then
+      set_env_key "${env}" GF_SERVER_ROOT_URL "${url}"
+    fi
+    if [[ -z "$(env_value "${env}" GF_SERVER_SERVE_FROM_SUB_PATH)" ]]; then
+      set_env_key "${env}" GF_SERVER_SERVE_FROM_SUB_PATH true
+    fi
+    if [[ -z "$(env_value "${env}" GF_SECURITY_COOKIE_SECURE)" ]]; then
+      set_env_key "${env}" GF_SECURITY_COOKIE_SECURE true
+    fi
+    if [[ -z "$(env_value "${env}" GRATIA_GRAFANA_PUBLIC_URL)" ]]; then
+      set_env_key "${env}" GRATIA_GRAFANA_PUBLIC_URL "${url}"
+    fi
+    log "grafana public url ${url}"
+  fi
   chmod 600 "${env}"
   log "observability secrets present in ${env}"
 }
