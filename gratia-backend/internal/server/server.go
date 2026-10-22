@@ -12,7 +12,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -20,6 +19,7 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/autoscaling"
+	"gratia/internal/build"
 	"gratia/internal/db"
 	"gratia/internal/docs"
 	"gratia/internal/jobs"
@@ -50,15 +50,7 @@ func New() *Server {
 	shutdown := observability.InitTracer(observability.ServiceName())
 	_ = shutdown
 
-	version := strings.TrimSpace(os.Getenv("GRATIA_VERSION"))
-	if version == "" {
-		version = strings.TrimSpace(os.Getenv("APP_VERSION"))
-	}
-	if version == "" {
-		version = "dev"
-	}
-
-	builder := docs.NewBuilder("GratiaMesh API", version, docs.WithServer("/", "default"))
+	builder := docs.NewBuilder("GratiaMesh API", build.ReleaseVersion(), docs.WithServer("/", "default"))
 	builder.EnableBearerAuth()
 
 	s := &Server{

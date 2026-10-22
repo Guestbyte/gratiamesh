@@ -23,6 +23,7 @@ Genera 4 binarios Linux (`GOOS=linux`, `-trimpath`, `ldflags '-s -w'`) en `bin/`
 - Solo API o solo worker: `make build-binaries-api` / `make build-binaries-worker`.
 - Otras arquitecturas: `make build-binaries GOARCHES="amd64"`.
 - Versión inyectada vía `-X gratia/internal/build.Version=<VERSION>-<git sha corto>` (p. ej. `0.2.0-3ab12cd`); visible en el endpoint de build info. Override: `make build-binaries VERSION=1.0.0`.
+- Las imágenes de Docker Hub (`api-X.Y.Z`, `worker-X.Y.Z`) y el tag git `vX.Y.Z` los publica CI. Ver [`RELEASE_IMAGES.md`](RELEASE_IMAGES.md).
 - Requiere Go 1.26+ (`make check-go` corre primero). `bin/` está en `.gitignore`.
 
 ## Dependencias (compose)
