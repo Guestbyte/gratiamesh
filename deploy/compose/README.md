@@ -67,4 +67,20 @@ From a checkout: `make compose-up` / `make compose-down`.
 | ai-memory | Profile `memory` |
 | Caddy | Profile `public` — TLS on 80/443, API on loopback only |
 
+Caddy sits on the `app` network. Postgres, Bifrost, SeaweedFS, and ai-memory sit on `data`. API and worker join both, so the proxy cannot open a database port. Loopback publishes stay on `127.0.0.1` except Caddy’s 80/443.
+
+Ceilings below are for a 4 GiB host. Reservations are soft. Logs rotate at 10 MiB × 3 files per service.
+
+| Service | Reservation | Limit |
+|---------|-------------|-------|
+| Postgres | 192 MiB | 1024 MiB, 1 CPU |
+| Bifrost | 128 MiB | 512 MiB |
+| SeaweedFS | 64 MiB | 384 MiB |
+| API | 64 MiB | 512 MiB |
+| Worker | 64 MiB | 768 MiB |
+| ai-memory | 32 MiB | 256 MiB |
+| Caddy | 16 MiB | 128 MiB |
+
+Postgres, Bifrost, SeaweedFS, ai-memory, and Caddy have healthchecks. API and worker do not: the API image is distroless and the worker image has no HTTP client to probe itself. API waits until Postgres, Bifrost, and SeaweedFS are healthy.
+
 See [`.env.example`](.env.example) for every knob.
