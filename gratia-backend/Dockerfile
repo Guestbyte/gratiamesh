@@ -18,6 +18,9 @@ ARG ROLE=api
 FROM golang:1.26-alpine AS go-builder-api
 
 ARG ROLE=api
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG BUILD_DATE=unknown
 
 RUN apk add --no-cache ca-certificates tzdata git
 
@@ -30,7 +33,7 @@ COPY . ./
 
 RUN CGO_ENABLED=0 GOOS=linux go build \
     -tags api \
-    -ldflags='-w -s -extldflags "-static"' \
+    -ldflags="-w -s -extldflags=-static -X gratia/internal/build.Version=${VERSION} -X gratia/internal/build.Commit=${COMMIT} -X gratia/internal/build.BuildDate=${BUILD_DATE}" \
     -trimpath \
     -o /bin/gratia \
     .
@@ -41,6 +44,9 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
 FROM golang:1.26-bookworm AS go-builder-worker
 
 ARG ROLE=worker
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG BUILD_DATE=unknown
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
@@ -56,7 +62,7 @@ COPY . ./
 
 RUN CGO_ENABLED=1 GOOS=linux go build \
     -tags worker \
-    -ldflags='-w -s -extldflags "-static"' \
+    -ldflags="-w -s -extldflags=-static -X gratia/internal/build.Version=${VERSION} -X gratia/internal/build.Commit=${COMMIT} -X gratia/internal/build.BuildDate=${BUILD_DATE}" \
     -trimpath \
     -o /bin/gratia \
     .
