@@ -41,6 +41,8 @@ La clave vive en `llm_providers`, sellada. El modelo (`llms`) no guarda clave: a
 
 ## Tools y datasources
 
+Vocabulario **Tools / Skills / Knowledge Bases** y mapeo al producto: [`AGENT_CONTEXT_PRIMITIVES.md`](AGENT_CONTEXT_PRIMITIVES.md).
+
 El catálogo admite `mcp`, `platform`, `api`, `sql` y `rag`. En el run solo se ejecutan **mcp** (HTTP `/mcp` al sandbox) y **platform** (acciones `gm_*` en proceso). `api`, `sql` y `rag` se guardan y no entran en el grafo. Si el agente tiene knowledge, el run añade `search_knowledge` aparte de ese catálogo.
 
 Un datasource es una conexión: Postgres, Git, S3 o Drive. El probe usa un dialer que bloquea hosts inseguros. MySQL está reconocido y el probe responde que no hay driver. Un data agent (`POST /api/v1/data-agents/{id}/ask`) genera SQL, lo valida, lo ejecuta y deja la invocación en `data_agent_invocations`. No es un agente eino.
