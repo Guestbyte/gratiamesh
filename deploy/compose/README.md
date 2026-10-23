@@ -66,6 +66,7 @@ From a checkout: `make compose-up` / `make compose-down`.
 | api, worker | `guestbyte/gratiamesh:api` / `:worker` |
 | ai-memory | Profile `memory` |
 | Caddy | Profile `public` — TLS on 80/443, API on loopback only, Grafana at `/grafana/` when observability is on |
+| MCP sandbox runners | Not in this file yet. Managed Deploy needs the Docker operator in [`docs/PLAN_SANDBOX_OPERATOR_DOCKER.md`](../../docs/PLAN_SANDBOX_OPERATOR_DOCKER.md). Until that lands, register a remote MCP URL (see `docs/SANDBOX_ADMIN.md`). |
 
 Caddy sits on the `app` network. Postgres, Bifrost, SeaweedFS, and ai-memory sit on `data`. API and worker join both, so the proxy cannot open a database port. Loopback publishes stay on `127.0.0.1` except Caddy’s 80/443.
 
