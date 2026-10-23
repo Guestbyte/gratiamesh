@@ -1075,7 +1075,7 @@ internal/
 | Perfil | Quién despliega sandboxes | Caso |
 |--------|---------------------------|------|
 | **register-only** (OSS default) | Admin aplica manifiesto K8s/Compose manualmente; Gratia solo registra `internal_base_url` | Máxima simplicidad, sin credenciales cluster en Gratia |
-| **operator-docker** (dev Compose) | Binario `gratia-operator` o contenedor con socket Docker montado | `make dev` local |
+| **operator-docker** (Compose) | Servicio `sandbox-operator` con el socket; la API no lo monta. Controles de UI limitados a lo que Docker aplica. Diseño: [`PLAN_SANDBOX_OPERATOR_DOCKER.md`](PLAN_SANDBOX_OPERATOR_DOCKER.md) | VPS / Compose con perfil `sandbox` |
 | **operator-k8s** (Enterprise) | Operator con client-go crea Deployment/Service + KEDA | Plataforma IA gestionada |
 
 En los tres perfiles, **invoke y datos pasan siempre por el monolito API**.
