@@ -1,5 +1,7 @@
 # Guión de prueba manual — UI GratiaMesh
 
+> **Viajes de valor (GTM):** para casos de uso por persona, de simple a complejo (agente+tool, RAG, supervisor, eval, educación, UC-01/07), usa [`UAT_GTM_USE_CASES.md`](UAT_GTM_USE_CASES.md). Este archivo se centra en **pantallas y controles**; el otro en **simulación de adopción y wedges comerciales**.
+
 Entorno de esta pasada: **https://vps.example.com**
 
 | | |
