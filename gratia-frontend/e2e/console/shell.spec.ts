@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, devices } from '@playwright/test';
 import { ensureLocaleEn } from './_helpers';
 
 test.describe('v2 shell and navigation', () => {
@@ -182,5 +182,24 @@ test.describe('v2 footer', () => {
     await expect(footer.getByRole('link', { name: 'Metrics' })).toBeVisible();
     await expect(footer.getByRole('link', { name: 'Jobs' })).toBeVisible();
     await expect(footer.getByRole('link', { name: 'OpenAPI' })).toBeVisible();
+  });
+});
+
+test.describe('v2 shell mobile layout', () => {
+  test.use({ ...devices['iPhone 13'], storageState: 'e2e/.auth/user.json' });
+
+  test('narrow viewport uses menu control without horizontal page scroll', async ({ page }) => {
+    await page.goto('/v2/build/agents');
+    await ensureLocaleEn(page);
+    await expect(page.getByTestId('v2-mobile-nav')).toBeVisible();
+    await expect(page.locator('nav[aria-label="Sections"]')).toBeHidden();
+    await expect(page.locator('.g2-rail')).toBeVisible();
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(hasOverflow).toBe(false);
+    await page.getByTestId('v2-mobile-nav').click();
+    await expect(page.getByTestId('v2-cmdk-open')).toBeVisible();
+    await expect(page.locator('.g2-cmdk__input')).toBeVisible();
   });
 });
