@@ -2,7 +2,7 @@
 
 Admin UI for MCP runner pods: CRUD sandboxes, edit commands (Python / Node.js / Go), publish snapshots, deploy to Kubernetes, and create linked MCP tools.
 
-Compose no despliega runners salvo el operator Docker diseñado en [`PLAN_SANDBOX_OPERATOR_DOCKER.md`](PLAN_SANDBOX_OPERATOR_DOCKER.md) (aún no implementado). Sin ese operator, el camino es la sección [Remote sandboxes](#remote-sandboxes-bare-metal-url--probe).
+Compose puede desplegar runners con `GRATIA_SANDBOX_OPERATOR=docker` y el perfil Compose `sandbox` (servicio `sandbox-operator`). La consola oculta controles que Docker no aplica (réplicas, autoscale, URL remota, requests). Sin ese perfil, usa [Remote sandboxes](#remote-sandboxes-bare-metal-url--probe). Diseño: [`PLAN_SANDBOX_OPERATOR_DOCKER.md`](PLAN_SANDBOX_OPERATOR_DOCKER.md).
 
 | UI | URL | Notas |
 |----|-----|--------|
