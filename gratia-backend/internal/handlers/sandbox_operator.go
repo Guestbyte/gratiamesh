@@ -116,7 +116,7 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 	}
 	op := operator.Default()
 	if !op.Enabled() {
-		httpx.WriteError(w, http.StatusNotImplemented, "sandbox operator disabled (GRATIA_SANDBOX_OPERATOR=k8s)")
+		httpx.WriteError(w, http.StatusNotImplemented, "sandbox operator disabled (set GRATIA_SANDBOX_OPERATOR=k8s or docker)")
 		return
 	}
 
@@ -127,6 +127,17 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
 		return
 	}
+	if isExternallyManagedSandbox(sandbox) {
+		httpx.WriteError(w, http.StatusBadRequest, "remote sandbox cannot be deployed by the platform operator")
+		return
+	}
+	mode := sandboxDeploymentMode()
+	cfgJSON, vErr := validateSandboxRequestConfig(mode, sandbox.Name, sandbox.RuntimeLanguage, "", sandbox.Config, false)
+	if vErr != nil {
+		writeConfigValidationError(w, vErr)
+		return
+	}
+	sandbox.Config = cfgJSON
 
 	if len(sandbox.PublishedSnapshot) == 0 {
 		snapshot, snapErr := buildSandboxSnapshot(ctx, q, sandbox)
@@ -206,12 +217,16 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 	}
 	if sandbox.MCPServerID.Valid {
 		if mcp, merr := q.GetMCPServerByID(ctx, sandbox.MCPServerID.UUID); merr == nil {
+			mcpCfg := mcp.Config
+			if mode == operator.ModeDocker {
+				mcpCfg = mergeMCPServerGratiaKeyAuth(mcp.Config)
+			}
 			_, _ = q.UpdateMCPServer(ctx, db.UpdateMCPServerParams{
 				ID:      mcp.ID,
 				Name:    mcp.Name,
 				URL:     result.InternalMCPURL,
 				Enabled: mcp.Enabled,
-				Config:  mcp.Config,
+				Config:  mcpCfg,
 			})
 		}
 	}

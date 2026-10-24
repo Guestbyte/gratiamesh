@@ -1,8 +1,17 @@
 package main
 
-import "gratia/internal/server"
+import (
+	"os"
+	"strings"
+
+	"gratia/internal/sandbox/operatorsidecar"
+	"gratia/internal/server"
+)
 
 func main() {
-	srv := server.New()
-	srv.Run()
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("GRATIA_ROLE")), "sandbox-operator") {
+		operatorsidecar.Run()
+		return
+	}
+	server.New().Run()
 }

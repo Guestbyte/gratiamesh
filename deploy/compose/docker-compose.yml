@@ -173,7 +173,7 @@ services:
     image: ${GRATIA_API_IMAGE:-docker.io/guestbyte/gratiamesh:api}
     pull_policy: always
     container_name: gratiamesh-api
-    networks: [app, data]
+    networks: [app, data, mcp_isolated, mcp_web]
     deploy:
       resources:
         limits:
@@ -191,6 +191,9 @@ services:
       seaweedfs:
         condition: service_healthy
       ai-memory:
+        condition: service_healthy
+        required: false
+      sandbox-operator:
         condition: service_healthy
         required: false
     environment:
@@ -212,12 +215,49 @@ services:
       S3_FORCE_PATH_STYLE: "true"
       TIKA_BASE_URL: ""
       GRATIA_MCP_PUBLISH_KEY: ${GRATIA_MCP_PUBLISH_KEY:?set GRATIA_MCP_PUBLISH_KEY in .env}
+      GRATIA_SANDBOX_OPERATOR: ${GRATIA_SANDBOX_OPERATOR:-}
+      GRATIA_SANDBOX_OPERATOR_URL: ${GRATIA_SANDBOX_OPERATOR_URL:-http://sandbox-operator:8090}
+      GRATIA_SANDBOX_OPERATOR_TOKEN: ${GRATIA_SANDBOX_OPERATOR_TOKEN:-}
+      GRATIA_API_INTERNAL_BASE_URL: ${GRATIA_API_INTERNAL_BASE_URL:-http://api:8080}
       GRATIA_METRICS_SCRAPE_TOKEN: ${GRATIA_METRICS_SCRAPE_TOKEN:-}
       GRATIA_AI_MEMORY_URL: http://ai-memory:49374
       AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:?set AI_MEMORY_ROOT_TOKEN in .env}
       GRATIA_MEMORY_PROVISION_MODE: http_admin
     ports:
       - "127.0.0.1:8080:8080"
+
+  sandbox-operator:
+    <<: *runtime
+    profiles: [sandbox]
+    image: ${GRATIA_SANDBOX_OPERATOR_IMAGE:-docker.io/guestbyte/gratiamesh:sandbox-operator}
+    pull_policy: always
+    container_name: gratiamesh-sandbox-operator
+    user: "0:0"
+    networks: [app]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 384M
+          pids: 256
+        reservations:
+          cpus: "0.05"
+          memory: 64M
+    environment:
+      GRATIA_ROLE: sandbox-operator
+      PORT: "8090"
+      GRATIA_SANDBOX_OPERATOR_TOKEN: ${GRATIA_SANDBOX_OPERATOR_TOKEN:?set GRATIA_SANDBOX_OPERATOR_TOKEN when using profile sandbox}
+      GRATIA_MCP_DOCKER_NETWORK_INTERNAL: gratiamesh_mcp_isolated
+      GRATIA_MCP_DOCKER_NETWORK_WEB: gratiamesh_mcp_web
+      GRATIA_MCP_GO_IMAGE: ${GRATIA_MCP_GO_IMAGE:-docker.io/guestbyte/gratiamesh:mcp-go}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   caddy:
     <<: *runtime
@@ -506,3 +546,7 @@ networks:
   # Postgres, Bifrost, SeaweedFS, ai-memory, plus api and worker.
   # Not internal: Bifrost and the app call LLM providers on the internet.
   data:
+  # MCP runners (profile sandbox): isolated from Postgres/SeaweedFS.
+  mcp_isolated:
+    internal: true
+  mcp_web:

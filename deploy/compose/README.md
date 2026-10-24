@@ -66,6 +66,8 @@ From a checkout: `make compose-up` / `make compose-down`.
 | api, worker | `guestbyte/gratiamesh:api` / `:worker` |
 | ai-memory | Profile `memory` |
 | Caddy | Profile `public` — TLS on 80/443, API on loopback only, Grafana at `/grafana/` when observability is on |
+| `sandbox-operator` | Profile `sandbox` — Docker Engine sidecar (socket only here). Set `GRATIA_SANDBOX_OPERATOR=docker` and `GRATIA_SANDBOX_OPERATOR_TOKEN` in `.env`. |
+| MCP runners | One container per sandbox on `mcp_isolated` or `mcp_web` (not on `data`). See [`docs/PLAN_SANDBOX_OPERATOR_DOCKER.md`](../../docs/PLAN_SANDBOX_OPERATOR_DOCKER.md). |
 
 Caddy sits on the `app` network. Postgres, Bifrost, SeaweedFS, and ai-memory sit on `data`. API and worker join both, so the proxy cannot open a database port. Loopback publishes stay on `127.0.0.1` except Caddy’s 80/443.
 
@@ -84,6 +86,17 @@ Ceilings below are for a 4 GiB host. Reservations are soft. Logs rotate at 10 Mi
 Postgres, Bifrost, SeaweedFS, ai-memory, and Caddy have healthchecks. API and worker do not: the API image is distroless and the worker image has no HTTP client to probe itself. API waits until Postgres, Bifrost, and SeaweedFS are healthy.
 
 See [`.env.example`](.env.example) for every knob.
+
+## MCP sandboxes (optional)
+
+```bash
+# .env: GRATIA_SANDBOX_OPERATOR=docker, GRATIA_SANDBOX_OPERATOR_TOKEN=$(openssl rand -hex 24)
+docker compose --profile memory --profile sandbox up -d
+```
+
+Console **Build → Sandboxes**: create commands, **Publish**, then **Deploy**. The UI hides Kubernetes-only controls (replicas, autoscale, remote URL, CPU requests). Without profile `sandbox`, use a [remote MCP URL](https://github.com/Guestbyte/gratiamesh/blob/main/docs/SANDBOX_ADMIN.md#remote-sandboxes-bare-metal-url--probe).
+
+Build the operator image locally: `docker build -t gratiamesh-sandbox-operator:local --build-arg ROLE=sandbox-operator .`
 
 ## Observability (optional)
 

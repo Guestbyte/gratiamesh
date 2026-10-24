@@ -12,6 +12,8 @@
 #   ROLE=api    → CGO=0, distroless static. Sirve HTTP :8080, valida tokens,
 #                 habla con Bifrost y PG. NO carga DuckDB. ~62 MB.
 #
+#   ROLE=sandbox-operator → CGO=0, debian:bookworm-slim. Docker Engine API sidecar :8090.
+#
 #   ROLE=worker → CGO=1, debian:bookworm-slim con libstdc++. Sirve gRPC :8081,
 #                 ejecuta queries de DuckDB sobre SeaweedFS / HTTP Range
 #                 Requests. ~150-180 MB (DuckDB CGO + libstdc++).
@@ -115,6 +117,24 @@ COPY --from=go-builder-worker /bin/gratia /usr/bin/gratia
 USER 65532:65532
 
 EXPOSE 8081
+
+ENTRYPOINT ["/usr/bin/gratia"]
+
+# -----------------------------------------------------------------------------
+# Stage 2c: runtime sandbox-operator (debian-slim, Docker socket client)
+# -----------------------------------------------------------------------------
+FROM debian:bookworm-slim AS runtime-sandbox-operator
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates tzdata wget && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=go-builder-api /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=go-builder-api /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=go-builder-api /bin/gratia /usr/bin/gratia
+
+ENV GRATIA_ROLE=sandbox-operator
+EXPOSE 8090
 
 ENTRYPOINT ["/usr/bin/gratia"]
 
