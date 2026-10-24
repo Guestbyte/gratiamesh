@@ -167,4 +167,34 @@ test.describe('End-user chat (/app)', () => {
     // Either an empty hint or the document list renders after load.
     await expect(docs.locator('.app-side__hint, .app-side__doc').first()).toBeVisible();
   });
+
+  test('narrow viewport: drawer menu without horizontal page scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/app/');
+
+    await expect(page.getByTestId('app-sidebar-toggle')).toBeVisible();
+    const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    expect(overflowX).toBe(false);
+
+    await page.getByTestId('app-sidebar-toggle').click();
+    await expect(page.locator('.app-side--open')).toBeVisible();
+    await expect(page.getByTestId('app-new-chat')).toBeVisible();
+
+    await page.locator('.app-side-backdrop').click({ position: { x: 200, y: 200 } });
+    await expect(page.locator('.app-side--open')).toBeHidden();
+  });
+
+  test('settings stacks on narrow viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/app/settings');
+
+    await expect(page.getByTestId('app-settings-back')).toBeVisible();
+    const saveBox = await page.getByTestId('app-settings-save').boundingBox();
+    expect(saveBox).toBeTruthy();
+    if (saveBox) {
+      expect(saveBox.width).toBeGreaterThan(280);
+    }
+    const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    expect(overflowX).toBe(false);
+  });
 });
