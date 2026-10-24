@@ -14,6 +14,7 @@
         error: '',
         pendingAttachments: [],
         profileOpen: false,
+        sideOpen: false,
         itemMenu: '',
         renamingId: null,
         renameVal: {},
@@ -305,7 +306,11 @@
           history.replaceState({}, '', '/app/');
           this.focusInput();
         },
+        closeMobileSide() {
+          if (window.matchMedia('(max-width: 768px)').matches) this.sideOpen = false;
+        },
         async openSession(id) {
+          this.closeMobileSide();
           this.persistDraft();
           this.sessionId = id;
           history.replaceState({}, '', '/app/?session=' + id);

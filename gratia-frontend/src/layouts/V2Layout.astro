@@ -273,6 +273,18 @@ const docTitleKey = i18nKeyOf(title);
           </div>
         </div>
 
+        <button
+          type="button"
+          class="g2-icon-btn g2-banner__mobile-nav"
+          @click="cmdOpen = true"
+          aria-label="Open navigation"
+          data-testid="v2-mobile-nav"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+
         <!-- Search / command palette trigger -->
         <button
           type="button"
@@ -281,7 +293,7 @@ const docTitleKey = i18nKeyOf(title);
           data-i18n="common.search"
           data-testid="v2-cmdk-open"
         >
-          Search…
+          <span class="g2-search__label" data-i18n="common.search">Search…</span>
         </button>
         <span class="g2-search__kbd">⌘K</span>
 
