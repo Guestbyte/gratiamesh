@@ -1,0 +1,243 @@
+/* Admin /v2 — forms, tables, dialogs (all pages using V2Layout). */
+
+.g2-page {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.g2-page__head-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.g2-page__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.g2-input,
+.g2-field__input,
+textarea.g2-input,
+select.g2-input {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 960px) {
+  .g2-header-actions {
+    flex-wrap: wrap;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .g2-quick {
+    grid-template-columns: 1fr !important;
+  }
+
+  .g2-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .g2-pg-layout {
+    grid-template-columns: 1fr !important;
+    min-height: 0;
+  }
+
+  .g2-pg-chat-bar__info {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .g2-body .g2-form-grid,
+  .g2-body .g2-grid-2,
+  .g2-body .g2-identity-row {
+    grid-template-columns: 1fr !important;
+  }
+
+  .g2-page__header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .g2-page__header > .g2-btn,
+  .g2-page__header > .g2-header-actions,
+  .g2-page__header > .g2-header-actions .g2-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .g2-toolbar {
+    align-items: stretch;
+  }
+
+  .g2-toolbar__search {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .g2-toolbar .g2-input,
+  .g2-toolbar .g2-input--select {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .g2-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .g2-tab {
+    flex-shrink: 0;
+  }
+
+  .g2-kpis {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .g2-bulk-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .g2-bulk-bar .g2-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .g2-table-wrap {
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .g2-page:has(> table.g2-table),
+  .g2-sec__body:has(> table.g2-table),
+  .g2-dialog__body:has(> table.g2-table),
+  .g2-detail-section:has(> table.g2-table) {
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .g2-table {
+    min-width: 36rem;
+  }
+
+  .g2-table th,
+  .g2-table td {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  .g2-cell-trunc {
+    max-width: min(200px, 38vw);
+  }
+
+  .g2-overlay {
+    align-items: flex-end;
+    padding: 0.5rem;
+  }
+
+  .g2-dialog,
+  .g2-dialog--sm,
+  .g2-dialog--lg,
+  .g2-dialog--xl {
+    width: 100% !important;
+    max-width: 100%;
+    max-height: min(92dvh, 100%);
+    border-radius: 10px 10px 0 0;
+  }
+
+  .g2-dialog__footer {
+    flex-wrap: wrap;
+    justify-content: stretch;
+  }
+
+  .g2-dialog__footer .g2-btn {
+    flex: 1 1 calc(50% - 0.25rem);
+    justify-content: center;
+  }
+
+  .g2-dl {
+    grid-template-columns: 1fr;
+    gap: 0.15rem 0;
+  }
+
+  .g2-dl dt {
+    margin-top: 0.35rem;
+  }
+
+  .g2-notice {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .g2-notice__actions {
+    justify-content: flex-end;
+  }
+
+  .g2-pager {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Agent editor (WordPress layout) */
+  .g2-aedit {
+    grid-template-columns: 1fr !important;
+  }
+
+  .g2-aedit__header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+
+  .g2-aedit__actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: stretch;
+  }
+
+  .g2-aedit__actions .g2-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .g2-aedit__side {
+    position: static;
+  }
+
+  .g2-pg-input--grow,
+  .g2-input--grow {
+    min-width: 0 !important;
+    width: 100%;
+  }
+
+  .g2-radio-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .g2-field--inline,
+  .g2-field--row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@media (max-width: 400px) {
+  .g2-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .g2-dialog__footer .g2-btn {
+    flex: 1 1 100%;
+  }
+}

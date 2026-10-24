@@ -85,8 +85,9 @@ JWT_SECRET=$(openssl rand -base64 32)
 GRATIA_MCP_PUBLISH_KEY=$(openssl rand -hex 24)
 AI_MEMORY_ROOT_TOKEN=aim_$(openssl rand -hex 24)
 AI_MEMORY_TOKEN_PEPPER=$(openssl rand -base64 32)
-GRATIA_PUBLIC_HOST=vps-78b52581.vps.ovh.net
-GRATIA_PUBLIC_BASE_URL=https://vps-78b52581.vps.ovh.net
+# Comma-separated: one LE cert block, same API on all names (session cookie is per host).
+GRATIA_PUBLIC_HOST=gratiamesh.com, www.gratiamesh.com, vps-78b52581.vps.ovh.net
+GRATIA_PUBLIC_BASE_URL=https://gratiamesh.com
 GRATIA_COOKIE_SECURE=true
 ACME_EMAIL=admin@example.com
 EOF

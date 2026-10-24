@@ -14,6 +14,7 @@
         error: '',
         pendingAttachments: [],
         profileOpen: false,
+        sideOpen: false,
         itemMenu: '',
         renamingId: null,
         renameVal: {},
@@ -145,6 +146,16 @@
         },
 
         async init() {
+          if (!window.__gmAppSideEsc) {
+            window.__gmAppSideEsc = true;
+            document.addEventListener('keydown', (e) => {
+              if (e.key !== 'Escape') return;
+              const root = document.getElementById('app-wrap');
+              if (root && root.__x && root.__x.$data && root.__x.$data.sideOpen) {
+                root.__x.$data.sideOpen = false;
+              }
+            });
+          }
           await this.loadMe();
           await this.loadAgents();
           this.loadBranding();
@@ -305,7 +316,11 @@
           history.replaceState({}, '', '/app/');
           this.focusInput();
         },
+        closeMobileSide() {
+          if (window.matchMedia('(max-width: 768px)').matches) this.sideOpen = false;
+        },
         async openSession(id) {
+          this.closeMobileSide();
           this.persistDraft();
           this.sessionId = id;
           history.replaceState({}, '', '/app/?session=' + id);
