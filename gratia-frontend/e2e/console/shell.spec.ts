@@ -183,4 +183,30 @@ test.describe('v2 footer', () => {
     await expect(footer.getByRole('link', { name: 'Jobs' })).toBeVisible();
     await expect(footer.getByRole('link', { name: 'OpenAPI' })).toBeVisible();
   });
+  test('narrow viewport uses menu control without horizontal page scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/v2/build/agents');
+    await ensureLocaleEn(page);
+    await expect(page.getByTestId('v2-mobile-nav')).toBeVisible();
+    await expect(page.locator('nav[aria-label="Sections"]')).toBeHidden();
+    await expect(page.locator('.g2-rail')).toBeVisible();
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(hasOverflow).toBe(false);
+    await page.getByTestId('v2-mobile-nav').click();
+    await expect(page.getByTestId('v2-cmdk-open')).toBeVisible();
+    await expect(page.locator('.g2-cmdk__input')).toBeVisible();
+  });
+
+  test('manage settings form stacks on narrow viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/v2/manage/settings');
+    await ensureLocaleEn(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(overflow).toBe(false);
+    await expect(page.locator('.g2-page__title, h1').first()).toBeVisible();
+  });
 });
