@@ -7,7 +7,8 @@ export const prerender = true;
 <AppLayout title="Settings">
   <div id="app-settings" class="app-settings" x-data="gAppSettings()" x-init="init()">
     <header class="app-settings__head">
-      <div>
+      <div class="app-settings__head-main">
+        <a href="/app/" class="app-settings__back" data-testid="app-settings-back">← Back to chat</a>
         <h1 class="app-settings__title">Settings</h1>
         <p class="app-settings__sub">Your preferences, profile and appearance for this workspace.</p>
       </div>
@@ -94,8 +95,18 @@ export const prerender = true;
   </div>
 
   <style>
-    .app-settings { max-width: 720px; margin: 0 auto; padding: 2rem 1.5rem; }
-    .app-settings__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+    .app-settings { max-width: 720px; margin: 0 auto; padding: 2rem 1.5rem; min-width: 0; }
+    .app-settings__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .app-settings__head-main { min-width: 0; flex: 1 1 12rem; }
+    .app-settings__back {
+      display: inline-block;
+      margin-bottom: 0.45rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .app-settings__back:hover { text-decoration: underline; }
     .app-settings__title { margin: 0; font-size: 1.4rem; font-weight: 700; }
     .app-settings__sub { margin: 0.3rem 0 0; color: var(--text-muted); font-size: 0.85rem; }
     .app-settings__save {

@@ -146,6 +146,16 @@
         },
 
         async init() {
+          if (!window.__gmAppSideEsc) {
+            window.__gmAppSideEsc = true;
+            document.addEventListener('keydown', (e) => {
+              if (e.key !== 'Escape') return;
+              const root = document.getElementById('app-wrap');
+              if (root && root.__x && root.__x.$data && root.__x.$data.sideOpen) {
+                root.__x.$data.sideOpen = false;
+              }
+            });
+          }
           await this.loadMe();
           await this.loadAgents();
           this.loadBranding();
