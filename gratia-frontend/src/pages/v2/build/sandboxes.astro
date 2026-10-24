@@ -16,7 +16,7 @@ export const prerender = true;
           <h1 class="g2-page__title" x-text="t('sandboxes.title', 'Sandboxes')"></h1>
           <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-sandboxes-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
         </div>
-        <p class="g2-page__sub" x-text="t('sandboxes.subtitle', 'Deploy MCP runner pods, edit commands, and publish snapshots. Load % is CPU/RAM vs pod limits.')"></p>
+        <p class="g2-page__sub" x-text="pageSubtitle()"></p>
       </div>
       <div class="g2-header-actions">
         <button type="button" class="g2-btn" @click="load()" data-testid="v2-sandboxes-refresh">
@@ -210,14 +210,14 @@ export const prerender = true;
                   >
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionEditHint', 'Edit name, runtime language and replica count.')" @click="openEdit(s); actionMenu = ''" x-text="t('sandboxes.actionEdit', 'Edit sandbox')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionCommandsHint', 'Add, edit, test or delete MCP commands for this sandbox.')" @click="openCommands(s); actionMenu = ''" x-text="t('sandboxes.actionCommands', 'Manage commands')"></button>
-                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionDeployHint', 'Create or update the Kubernetes MCP runner (replicas, resources, deployment name).')" @click="openDeploy(s); actionMenu = ''" x-text="t('sandboxes.actionDeploy', 'Deploy')"></button>
+                    <button type="button" class="g2-menu__item" x-show="canDeploySandbox(s)" :title="t('sandboxes.actionDeployHint', 'Create or update the Kubernetes MCP runner (replicas, resources, deployment name).')" @click="openDeploy(s); actionMenu = ''" x-text="t('sandboxes.actionDeploy', 'Deploy')"></button>
                     <hr class="g2-menu__sep" />
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionProbeHint', 'Check the remote MCP URL handshake and store the result (reachable/unreachable).')" @click="probeSandbox(s); actionMenu = ''" data-testid="v2-sandboxes-action-probe" x-text="t('sandboxes.actionProbe', 'Probe URL')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionPublishHint', 'Publish the current commands snapshot so running MCP pods reload it.')" @click="publish(s); actionMenu = ''" x-text="t('sandboxes.actionPublish', 'Publish snapshot')"></button>
-                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionRestartHint', 'Restart the MCP runner pod(s) without changing the deployment config.')" @click="restart(s); actionMenu = ''" x-text="t('sandboxes.actionRestart', 'Restart pod')"></button>
-                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionLogsHint', 'Show recent logs from the MCP runner pod.')" @click="openLogs(s); actionMenu = ''" x-text="t('sandboxes.actionLogs', 'View logs')"></button>
+                    <button type="button" class="g2-menu__item" x-show="canDeploySandbox(s)" :title="t('sandboxes.actionRestartHint', 'Restart the MCP runner pod(s) without changing the deployment config.')" @click="restart(s); actionMenu = ''" x-text="isDockerRuntime() ? t('sandboxes.actionRestartContainer', 'Restart container') : t('sandboxes.actionRestart', 'Restart pod')"></button>
+                    <button type="button" class="g2-menu__item" x-show="canDeploySandbox(s)" :title="t('sandboxes.actionLogsHint', 'Show recent logs from the MCP runner pod.')" @click="openLogs(s); actionMenu = ''" x-text="isDockerRuntime() ? t('sandboxes.actionLogsContainer', 'Container logs') : t('sandboxes.actionLogs', 'View logs')"></button>
                     <button type="button" class="g2-menu__item" :title="t('sandboxes.actionInvocationsHint', 'Show recent tool invocations for this sandbox.')" @click="openInvocations(s); actionMenu = ''" x-text="t('sandboxes.actionInvocations', 'View invocations')"></button>
-                    <button type="button" class="g2-menu__item" :title="t('sandboxes.actionStopHint', 'Scale the deployment to 0 replicas (stops the pods, keeps the sandbox).')" @click="stop(s); actionMenu = ''" x-text="t('sandboxes.actionStop', 'Stop (scale to 0)')"></button>
+                    <button type="button" class="g2-menu__item" x-show="canDeploySandbox(s)" :title="t('sandboxes.actionStopHint', 'Scale the deployment to 0 replicas (stops the pods, keeps the sandbox).')" @click="stop(s); actionMenu = ''" x-text="isDockerRuntime() ? t('sandboxes.actionStopContainer', 'Stop container') : t('sandboxes.actionStop', 'Stop (scale to 0)')"></button>
                     <hr class="g2-menu__sep" />
                     <button type="button" class="g2-menu__item g2-menu__item--danger" :title="t('sandboxes.actionDeleteHint', 'Permanently delete this sandbox, its commands, published MCP snapshot, and Kubernetes deployment.')" @click.stop="openDelete(s)" x-text="t('sandboxes.actionDelete', 'Delete sandbox')"></button>
                   </div>
@@ -254,7 +254,7 @@ export const prerender = true;
             </select>
             <p class="g2-field__hint" x-text="t('sandboxes.runtimeHint', 'Chooses the MCP runner image and command source dialect. Redeploy after changing.')"></p>
           </label>
-          <label class="g2-field" :title="t('sandboxes.replicasFormHint', 'Desired pod count stored in config. Applied on the next Deploy (0 = stopped).')">
+          <label class="g2-field" x-show="!controlHidden('replicas')" :title="t('sandboxes.replicasFormHint', 'Desired pod count stored in config. Applied on the next Deploy (0 = stopped).')">
             <span class="g2-field__label" x-text="t('sandboxes.replicas', 'Replicas')"></span>
             <input x-model.number="form.replicas" type="number" min="0" max="10" class="g2-input" :title="t('sandboxes.replicasFormHint', 'Desired pod count stored in config. Applied on the next Deploy (0 = stopped).')" />
           </label>
@@ -273,9 +273,9 @@ export const prerender = true;
               <option value="internal" :title="t('sandboxes.egressInternalHint', 'Internal: DNS + Gratia API only. Public HTTPS will fail.')" x-text="t('sandboxes.egressInternal', 'Internal — DNS + Gratia API only')"></option>
               <option value="web" :title="t('sandboxes.egressWebHint', 'Web: Internal plus outbound TCP 443. Needed for fetch_post and public RSS.')" x-text="t('sandboxes.egressWeb', 'Web — also HTTPS (port 443)')"></option>
             </select>
-            <p class="g2-field__hint" x-text="t('sandboxes.egressHint', 'NetworkPolicy. Applied on the next Deploy, not on Save.')"></p>
+            <p class="g2-field__hint" x-text="isDockerRuntime() ? t('sandboxes.egressDockerHint', 'Docker network isolation. Web allows full outbound internet (not port-443 only). Applied on Deploy.') : t('sandboxes.egressHint', 'NetworkPolicy. Applied on the next Deploy, not on Save.')"></p>
           </label>
-          <label class="g2-field" :title="t('sandboxes.remoteUrlHint', 'Remote MCP runner URL (bare metal). Empty = Kubernetes-managed sandbox. Probe checks the MCP handshake.')">
+          <label class="g2-field" x-show="!controlHidden('remoteUrl')" :title="t('sandboxes.remoteUrlHint', 'Remote MCP runner URL (bare metal). Empty = Kubernetes-managed sandbox. Probe checks the MCP handshake.')">
             <span class="g2-field__label" x-text="t('sandboxes.remoteUrl', 'Remote MCP URL (bare metal)')"></span>
             <input x-model="form.remoteUrl" type="text" placeholder="http://127.0.0.1:9100/mcp" class="g2-input g2-cell-mono" data-testid="v2-sandboxes-form-url" :title="t('sandboxes.remoteUrlHint', 'Remote MCP runner URL (bare metal). Empty = Kubernetes-managed sandbox. Probe checks the MCP handshake.')" />
             <p class="g2-field__hint" x-text="t('sandboxes.remoteUrlHint', 'Remote MCP runner URL (bare metal). Empty = Kubernetes-managed sandbox. Probe checks the MCP handshake.')"></p>
@@ -318,12 +318,13 @@ export const prerender = true;
         </header>
         <form class="g2-dialog__body" @submit.prevent="submitDeploy()">
           <p class="g2-dialog__text" x-text="t('sandboxes.deployIntro', 'Deploy or update the MCP runner for {name}. Replica count applies on every deploy.', { name: deployLabel })"></p>
-          <label class="g2-field" :title="t('sandboxes.replicasHint', '0 = stopped after deploy (prefer Stop). Typical: 1–3.')">
+          <p class="g2-dialog__text" x-show="isDockerRuntime()" x-text="t('sandboxes.deployDockerIntro', 'Creates or updates one MCP runner container on the Compose host. Publish reloads commands without redeploy.')"></p>
+          <label class="g2-field" x-show="!isDockerRuntime()" :title="t('sandboxes.replicasHint', '0 = stopped after deploy (prefer Stop). Typical: 1–3.')">
             <span class="g2-field__label" x-text="t('sandboxes.replicas', 'Replicas')"></span>
             <input x-model.number="deployForm.replicas" type="number" min="0" max="10" required class="g2-input" :title="t('sandboxes.replicasHint', '0 = stopped after deploy (prefer Stop). Typical: 1–3.')" />
             <p class="g2-field__hint" x-text="t('sandboxes.replicasHint', '0 = stopped after deploy (prefer Stop). Typical: 1–3.')"></p>
           </label>
-          <label class="g2-field g2-field--check" :title="t('sandboxes.autoscaleHint', 'Let GratiaMesh scale replicas from tool invocations (Settings → Autoscaling must be on).')">
+          <label class="g2-field g2-field--check" x-show="!isDockerRuntime()" :title="t('sandboxes.autoscaleHint', 'Let GratiaMesh scale replicas from tool invocations (Settings → Autoscaling must be on).')">
             <span class="g2-field__label">
               <input type="checkbox" x-model="deployForm.autoscaleEnabled" data-testid="v2-sandboxes-deploy-autoscale" />
               <span x-text="t('sandboxes.autoscaleEnable', 'Enable autoscaling')"></span>
@@ -345,8 +346,9 @@ export const prerender = true;
             <div class="g2-form-grid">
               <label class="g2-field" :title="t('sandboxes.cpuLimitHint', 'Kubernetes CPU limit (e.g. 500m).')"><span class="g2-field__label" x-text="t('sandboxes.cpuLimit', 'CPU limit')"></span><input x-model="deployForm.cpuLimit" class="g2-input g2-cell-mono" placeholder="500m" :title="t('sandboxes.cpuLimitHint', 'Kubernetes CPU limit (e.g. 500m).')" /></label>
               <label class="g2-field" :title="t('sandboxes.memLimitHint', 'Kubernetes memory limit (e.g. 256Mi).')"><span class="g2-field__label" x-text="t('sandboxes.memLimit', 'Memory limit')"></span><input x-model="deployForm.memLimit" class="g2-input g2-cell-mono" placeholder="256Mi" :title="t('sandboxes.memLimitHint', 'Kubernetes memory limit (e.g. 256Mi).')" /></label>
-              <label class="g2-field" :title="t('sandboxes.cpuRequestHint', 'Kubernetes CPU request for scheduling.')"><span class="g2-field__label" x-text="t('sandboxes.cpuRequest', 'CPU request')"></span><input x-model="deployForm.cpuRequest" class="g2-input g2-cell-mono" placeholder="50m" :title="t('sandboxes.cpuRequestHint', 'Kubernetes CPU request for scheduling.')" /></label>
-              <label class="g2-field" :title="t('sandboxes.memRequestHint', 'Kubernetes memory request for scheduling.')"><span class="g2-field__label" x-text="t('sandboxes.memRequest', 'Memory request')"></span><input x-model="deployForm.memRequest" class="g2-input g2-cell-mono" placeholder="64Mi" :title="t('sandboxes.memRequestHint', 'Kubernetes memory request for scheduling.')" /></label>
+              <label class="g2-field" x-show="!isDockerRuntime()" :title="t('sandboxes.cpuRequestHint', 'Kubernetes CPU request for scheduling.')"><span class="g2-field__label" x-text="t('sandboxes.cpuRequest', 'CPU request')"></span><input x-model="deployForm.cpuRequest" class="g2-input g2-cell-mono" placeholder="50m" :title="t('sandboxes.cpuRequestHint', 'Kubernetes CPU request for scheduling.')" /></label>
+              <label class="g2-field" x-show="!isDockerRuntime()" :title="t('sandboxes.memRequestHint', 'Kubernetes memory request for scheduling.')"><span class="g2-field__label" x-text="t('sandboxes.memRequest', 'Memory request')"></span><input x-model="deployForm.memRequest" class="g2-input g2-cell-mono" placeholder="64Mi" :title="t('sandboxes.memRequestHint', 'Kubernetes memory request for scheduling.')" /></label>
+              <label class="g2-field" x-show="isDockerRuntime()" :title="t('sandboxes.snapshotTtlHint', 'How often the runner polls the published snapshot (seconds).')"><span class="g2-field__label" x-text="t('sandboxes.snapshotTtl', 'Snapshot TTL (sec)')"></span><input x-model.number="deployForm.snapshotTtl" type="number" min="5" max="600" class="g2-input" /></label>
             </div>
           </details>
           <p x-show="error" x-cloak class="g2-error" x-text="error"></p>

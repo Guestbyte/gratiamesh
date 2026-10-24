@@ -2,6 +2,8 @@
 
 Admin UI for MCP runner pods: CRUD sandboxes, edit commands (Python / Node.js / Go), publish snapshots, deploy to Kubernetes, and create linked MCP tools.
 
+Compose puede desplegar runners con `GRATIA_SANDBOX_OPERATOR=docker` y el perfil Compose `sandbox` (servicio `sandbox-operator`). La consola oculta controles que Docker no aplica (réplicas, autoscale, URL remota, requests). Sin ese perfil, usa [Remote sandboxes](#remote-sandboxes-bare-metal-url--probe). Diseño: [`PLAN_SANDBOX_OPERATOR_DOCKER.md`](PLAN_SANDBOX_OPERATOR_DOCKER.md).
+
 | UI | URL | Notas |
 |----|-----|--------|
 | **v2 (preferida)** | https://gratiamesh.local/v2/build/sandboxes | Alpine + tokens `--g2-*`; KPIs, bulk delete, logs, runtime % |
