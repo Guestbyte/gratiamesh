@@ -20,6 +20,19 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - fix(setup): leave wizard provider fields empty by default
 - fix(compose): escape Caddy env placeholders for Compose interpolation
 
+## [0.3.1] - 2026-10-24
+
+### Fixes
+
+- fix(ui): responsive v2 shell and /app chat on mobile viewports
+
+## [0.3.2] - 2026-10-24
+
+### Fixes
+
+- fix(frontend): responsive end-user /app chat, login and settings
+- fix(ui): responsive admin tables, forms, and dialogs on narrow viewports
+
 ## [Unreleased]
 
 ### Security

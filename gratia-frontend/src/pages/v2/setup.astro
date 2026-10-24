@@ -25,8 +25,14 @@ export const prerender = true;
       .setup input::placeholder, .setup textarea::placeholder { color: var(--g2-text-3); opacity: 1; }
       .setup select option { color: var(--g2-text-1); background: var(--g2-surface); }
       .setup textarea { min-height: 6rem; }
-      .setup__row { display: flex; gap: 0.75rem; }
-      .setup__row > * { flex: 1; }
+      .setup__row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+      .setup__row > * { flex: 1 1 12rem; min-width: 0; }
+      @media (max-width: 480px) {
+        .setup { padding: 1.25rem 0.75rem; }
+        .setup__card { padding: 1.15rem 0.9rem; }
+        .setup__row { flex-direction: column; }
+        .setup__row > * { flex: 1 1 auto; width: 100%; }
+      }
       .setup button { margin-top: 1rem; padding: 0.55rem 0.9rem; border-radius: 8px; border: 0; background: var(--g2-accent, #3b6cff); color: white; cursor: pointer; }
       .setup button[disabled] { opacity: 0.6; cursor: default; }
       .setup button.secondary { background: transparent; color: var(--g2-text-1); border: 1px solid var(--g2-border); }

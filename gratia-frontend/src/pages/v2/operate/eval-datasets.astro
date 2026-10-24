@@ -167,7 +167,7 @@ export const prerender = true;
         </header>
         <div class="g2-dialog__body">
           <p class="g2-field__hint g2-field--span" x-show="publishError" x-text="publishError" style="color:var(--g2-danger, #b91c1c)"></p>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.75rem">
+          <div class="g2-form-grid">
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('eval.stage', 'Stage')"></span>
               <select class="g2-input g2-input--select" x-model="publish.stage" data-testid="v2-eval-datasets-stage">
