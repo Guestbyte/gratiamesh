@@ -33,6 +33,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - fix(frontend): responsive end-user /app chat, login and settings
 - fix(ui): responsive admin tables, forms, and dialogs on narrow viewports
 
+## [0.4.0] - 2026-10-24
+
+### Features
+
+- feat(sandbox): Docker operator for MCP runners in Compose
+
 ## [Unreleased]
 
 ### Security
