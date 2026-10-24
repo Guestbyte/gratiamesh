@@ -62,10 +62,18 @@ var defaultOperator Operator = &noopOperator{}
 
 func init() {
 	mode := strings.ToLower(strings.TrimSpace(os.Getenv("GRATIA_SANDBOX_OPERATOR")))
-	if mode == "k8s" {
+	switch mode {
+	case "k8s", "kubernetes":
 		op, err := newK8sOperatorFromEnv()
 		if err != nil {
 			log.Printf("[sandbox/operator] k8s init failed: %v (operator disabled)", err)
+		} else {
+			defaultOperator = op
+		}
+	case "docker":
+		op, err := newRemoteOperatorFromEnv()
+		if err != nil {
+			log.Printf("[sandbox/operator] docker remote init failed: %v (operator disabled)", err)
 		} else {
 			defaultOperator = op
 		}
