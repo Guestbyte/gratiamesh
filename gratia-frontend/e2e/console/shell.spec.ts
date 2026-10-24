@@ -198,4 +198,15 @@ test.describe('v2 footer', () => {
     await expect(page.getByTestId('v2-cmdk-open')).toBeVisible();
     await expect(page.locator('.g2-cmdk__input')).toBeVisible();
   });
+
+  test('manage settings form stacks on narrow viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/v2/manage/settings');
+    await ensureLocaleEn(page);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    );
+    expect(overflow).toBe(false);
+    await expect(page.locator('.g2-page__title, h1').first()).toBeVisible();
+  });
 });
