@@ -42,6 +42,7 @@ jobs:
       build_date: ${{ steps.plan.outputs.build_date }}
       api_tags: ${{ steps.plan.outputs.api_tags }}
       worker_semver_tag: ${{ steps.plan.outputs.worker_semver_tag }}
+      sandbox_operator_tags: ${{ steps.plan.outputs.sandbox_operator_tags }}
     steps:
       - uses: actions/checkout@v4
         with:
