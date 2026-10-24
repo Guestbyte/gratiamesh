@@ -426,6 +426,15 @@ docker-build-api: ## Local: build gratiamesh-api:[IMAGE_TAG]
 		$(ROOT)
 	@docker images gratiamesh-api:$(IMAGE_TAG) --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 
+docker-build-sandbox-operator: ## Local: build gratiamesh sandbox-operator sidecar
+	@echo "[docker-build-sandbox-operator] Building gratiamesh-sandbox-operator:$(IMAGE_TAG)..."
+	docker build -f $(ROOT)/Dockerfile -t gratiamesh-sandbox-operator:$(IMAGE_TAG) \
+		--build-arg ROLE=sandbox-operator \
+		--build-arg VERSION=$(VERSION) \
+		--build-arg COMMIT=$(GIT_SHA_FULL) \
+		--build-arg BUILD_DATE=$(BUILD_DATE) \
+		$(ROOT)
+
 docker-build-worker: ## Local: build gratiamesh-worker:[IMAGE_TAG]
 	@echo "[docker-build-worker] Building gratiamesh-worker:$(IMAGE_TAG)..."
 	docker build -f $(ROOT)/Dockerfile -t gratiamesh-worker:$(IMAGE_TAG) \
