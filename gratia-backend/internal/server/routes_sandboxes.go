@@ -26,6 +26,15 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/runtime", deps.withPerm("sandboxes.read")(http.HandlerFunc(handlers.GetSandboxesRuntime)), &docs.Route{
+		Summary:     "Sandbox deployment runtime (UI controls)",
+		Description: "Returns operator mode and which sandbox admin fields are editable for this environment.",
+		Tags:        []string{"sandboxes"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Runtime contract", Value: docs.GenericObject()},
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/sandboxes", deps.withPerm("sandboxes.read")(http.HandlerFunc(handlers.ListSandboxes)), &docs.Route{
 		Summary:     "Listar sandboxes",
 		OperationID: "listSandboxes",

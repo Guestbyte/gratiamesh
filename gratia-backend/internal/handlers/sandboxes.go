@@ -156,6 +156,13 @@ func CreateSandbox(w http.ResponseWriter, r *http.Request) {
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
 	}
+	mode := sandboxDeploymentMode()
+	allowRemote := mode == operator.ModeNone
+	cfg, vErr := validateSandboxRequestConfig(mode, strings.TrimSpace(req.Name), runtime, strings.TrimSpace(req.InternalBaseURL), cfg, allowRemote)
+	if vErr != nil {
+		writeConfigValidationError(w, vErr)
+		return
+	}
 	if sandboxConfigNeedsSecurity(cfg) && !requirePermission(w, r, db.New(db.Pool), "sandboxes.security") {
 		return
 	}
@@ -163,12 +170,16 @@ func CreateSandbox(w http.ResponseWriter, r *http.Request) {
 	if req.MCPServerID != nil && *req.MCPServerID != uuid.Nil {
 		mcpID = uuid.NullUUID{UUID: *req.MCPServerID, Valid: true}
 	}
+	internalURL := strings.TrimSpace(req.InternalBaseURL)
+	if mode == operator.ModeDocker {
+		internalURL = ""
+	}
 	item, err := db.New(db.Pool).CreateSandbox(r.Context(), db.CreateSandboxParams{
 		Name:            strings.TrimSpace(req.Name),
 		RuntimeLanguage: runtime,
 		Status:          status,
 		MCPServerID:     mcpID,
-		InternalBaseURL: pgtype.Text{String: strings.TrimSpace(req.InternalBaseURL), Valid: strings.TrimSpace(req.InternalBaseURL) != ""},
+		InternalBaseURL: pgtype.Text{String: internalURL, Valid: internalURL != ""},
 		Config:          cfg,
 	})
 	if err != nil {
@@ -207,12 +218,27 @@ func UpdateSandbox(w http.ResponseWriter, r *http.Request) {
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
 	}
-	if sandboxConfigNeedsSecurity(cfg) && !requirePermission(w, r, db.New(db.Pool), "sandboxes.security") {
-		return
-	}
 	runtime := strings.TrimSpace(req.RuntimeLanguage)
 	if runtime == "" {
 		runtime = "python"
+	}
+	mode := sandboxDeploymentMode()
+	existing, gErr := db.New(db.Pool).GetSandboxByID(r.Context(), id)
+	if gErr != nil {
+		httpx.WriteError(w, http.StatusNotFound, "not found")
+		return
+	}
+	allowRemote := mode == operator.ModeNone
+	if mode == operator.ModeDocker && isExternallyManagedSandbox(existing) {
+		allowRemote = true
+	}
+	cfg, vErr := validateSandboxRequestConfig(mode, strings.TrimSpace(req.Name), runtime, strings.TrimSpace(req.InternalBaseURL), cfg, allowRemote)
+	if vErr != nil {
+		writeConfigValidationError(w, vErr)
+		return
+	}
+	if sandboxConfigNeedsSecurity(cfg) && !requirePermission(w, r, db.New(db.Pool), "sandboxes.security") {
+		return
 	}
 	status := strings.TrimSpace(req.Status)
 	if status == "" {
@@ -222,13 +248,21 @@ func UpdateSandbox(w http.ResponseWriter, r *http.Request) {
 	if req.MCPServerID != nil && *req.MCPServerID != uuid.Nil {
 		mcpID = uuid.NullUUID{UUID: *req.MCPServerID, Valid: true}
 	}
+	internalURL := strings.TrimSpace(req.InternalBaseURL)
+	if mode == operator.ModeDocker && !allowRemote {
+		if existing.InternalBaseURL.Valid {
+			internalURL = existing.InternalBaseURL.String
+		} else {
+			internalURL = ""
+		}
+	}
 	item, err := db.New(db.Pool).UpdateSandbox(r.Context(), db.UpdateSandboxParams{
 		ID:              id,
 		Name:            strings.TrimSpace(req.Name),
 		RuntimeLanguage: runtime,
 		Status:          status,
 		MCPServerID:     mcpID,
-		InternalBaseURL: pgtype.Text{String: strings.TrimSpace(req.InternalBaseURL), Valid: strings.TrimSpace(req.InternalBaseURL) != ""},
+		InternalBaseURL: pgtype.Text{String: internalURL, Valid: internalURL != ""},
 		Config:          cfg,
 	})
 	if err != nil {

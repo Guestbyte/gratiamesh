@@ -54,6 +54,7 @@ document.addEventListener('alpine:init', () => {
       },
     },
 
+    runtimeContract: null,
     sandboxes: [],
     mcpServers: [],
     agents: [],
@@ -79,7 +80,7 @@ document.addEventListener('alpine:init', () => {
     deployOpen: false,
     deployId: '',
     deployLabel: '',
-    deployForm: { replicas: 1, cpuLimit: '500m', memLimit: '256Mi', cpuRequest: '50m', memRequest: '64Mi', autoscaleEnabled: false, autoscaleMin: 1, autoscaleMax: 3 },
+    deployForm: { replicas: 1, cpuLimit: '500m', memLimit: '256Mi', cpuRequest: '50m', memRequest: '64Mi', autoscaleEnabled: false, autoscaleMin: 1, autoscaleMax: 3, snapshotTtl: 30 },
     deployDefaultsFor(lang) {
       const runtime = this.normalizeLang(lang);
       if (runtime === 'go') {
@@ -128,6 +129,51 @@ document.addEventListener('alpine:init', () => {
     wizCmd: null,
     wizForm: { name: '', mcpServer: '', mcpTool: '', timeoutSec: 60, agentIds: [] },
     _rtTimer: null,
+
+    runtimeMode() {
+      return (this.runtimeContract && this.runtimeContract.mode) || 'kubernetes';
+    },
+    isDockerRuntime() { return this.runtimeMode() === 'docker'; },
+    isNoneRuntime() { return this.runtimeMode() === 'none'; },
+    operatorEnabled() { return !!(this.runtimeContract && this.runtimeContract.enabled); },
+    controlState(key) {
+      const c = this.runtimeContract && this.runtimeContract.controls;
+      if (!c) return 'editable';
+      const v = c[key];
+      if (v && typeof v === 'object' && v.state) return v.state;
+      return v || 'editable';
+    },
+    controlHidden(key) {
+      if (key === 'replicas' && this.isDockerRuntime()) return true;
+      if (key === 'remoteUrl' && this.isDockerRuntime()) return true;
+      return this.controlState(key) === 'hidden';
+    },
+    canDeploySandbox(s) {
+      if (this.isNoneRuntime() || !this.operatorEnabled()) return false;
+      if (this.isRemoteManagedSandbox(s)) return false;
+      return this.controlState('deploy') === 'editable';
+    },
+    isRemoteManagedSandbox(s) {
+      const url = this.pgText(s?.internalBaseUrl) || this.pgText(s?.internal_base_url) || '';
+      if (!url || !this.isDockerRuntime()) return false;
+      const derived = this.k8sName(s) || this.derivedContainerName(s?.name || '');
+      if (!derived) return true;
+      const managed = 'http://' + derived + ':8080/mcp';
+      return url.trim() !== managed;
+    },
+    derivedContainerName(name) {
+      const slug = String(name || '').trim().replace(/_/g, '-');
+      return slug ? 'gratiamesh-mcp-' + slug : '';
+    },
+    pageSubtitle() {
+      if (this.isDockerRuntime()) {
+        return this.t('sandboxes.subtitleDocker', 'One MCP container per sandbox. Publish reloads command code without redeploy.');
+      }
+      if (this.isNoneRuntime()) {
+        return this.t('sandboxes.subtitleNone', 'This environment does not deploy runners. Register a Remote MCP URL per sandbox.');
+      }
+      return this.t('sandboxes.subtitle', 'Deploy MCP runner pods, edit commands, and publish snapshots. Load % is CPU/RAM vs pod limits.');
+    },
 
     async init() {
       await this.load();
@@ -618,13 +664,16 @@ document.addEventListener('alpine:init', () => {
       this.loading = true;
       this.actionError = '';
       try {
-        const [sr, mr, ar, tr, rr] = await Promise.all([
+        const [rtRes, sr, mr, ar, tr, rr] = await Promise.all([
+          fetch('/api/v1/sandboxes/runtime', { credentials: 'include' }),
           fetch('/api/v1/sandboxes', { credentials: 'include' }),
           fetch('/api/v1/mcp/servers', { credentials: 'include' }),
           fetch('/api/v1/agents', { credentials: 'include' }),
           fetch('/api/v1/tools', { credentials: 'include' }),
           fetch('/api/v1/sandboxes/runtime-stats', { credentials: 'include' }),
         ]);
+        if (gen !== this.loadGen) return;
+        this.runtimeContract = rtRes.ok ? (await rtRes.json()) : null;
         if (gen !== this.loadGen) return;
         this.sandboxes = sr.ok ? (await sr.json()) || [] : [];
         if (!Array.isArray(this.sandboxes)) this.sandboxes = [];
@@ -721,9 +770,14 @@ document.addEventListener('alpine:init', () => {
       }
       this.saving = true;
       this.error = '';
-      const config = { replicas: Number.isFinite(Number(this.form.replicas)) ? Number(this.form.replicas) : 1 };
       const existing = this.editing ? this.sandboxes.find((x) => x.id === this.editingId) : null;
-      if (existing) {
+      const config = {};
+      if (!this.isDockerRuntime()) {
+        config.replicas = Number.isFinite(Number(this.form.replicas)) ? Number(this.form.replicas) : 1;
+      } else {
+        config.replicas = 1;
+      }
+      if (existing && !this.isDockerRuntime()) {
         const prev = this.parseConfig(existing.config);
         const prevK8s = prev.k8s_name || prev.k8sName;
         if (prevK8s) config.k8s_name = prevK8s;
@@ -736,9 +790,13 @@ document.addEventListener('alpine:init', () => {
         name: this.form.name.trim(),
         runtime_language: this.normalizeLang(this.form.runtime),
       });
-      const remoteUrl = (this.form.remoteUrl || '').trim();
-      // An empty value intentionally clears an existing remote URL on edit.
-      body.internal_base_url = remoteUrl;
+      if (!this.controlHidden('remoteUrl')) {
+        const remoteUrl = (this.form.remoteUrl || '').trim();
+        body.internal_base_url = remoteUrl;
+      } else if (existing && this.isRemoteManagedSandbox(existing)) {
+        const url = this.pgText(existing.internalBaseUrl) || this.pgText(existing.internal_base_url);
+        if (url) body.internal_base_url = url;
+      }
       try {
         const url = this.editing ? '/api/v1/sandboxes/' + this.editingId : '/api/v1/sandboxes';
         const res = await fetch(url, {
@@ -770,6 +828,7 @@ document.addEventListener('alpine:init', () => {
       this.deployId = s.id;
       this.deployLabel = s.name;
       const as = (cfg.autoscaling && typeof cfg.autoscaling === 'object') ? cfg.autoscaling : {};
+      const ttl = cfg.snapshot_ttl_sec ?? cfg.snapshotTtlSec ?? 30;
       this.deployForm = {
         replicas: Number.isFinite(Number(cfg.replicas)) ? Number(cfg.replicas) : defaults.replicas,
         cpuLimit: lim.cpu || defaults.cpuLimit,
@@ -779,6 +838,7 @@ document.addEventListener('alpine:init', () => {
         autoscaleEnabled: !!as.enabled,
         autoscaleMin: Number.isFinite(Number(as.min_replicas)) ? Number(as.min_replicas) : 1,
         autoscaleMax: Number.isFinite(Number(as.max_replicas)) ? Number(as.max_replicas) : 3,
+        snapshotTtl: Number.isFinite(Number(ttl)) ? Number(ttl) : 30,
       };
       this.error = '';
       this.deployOpen = true;
@@ -786,14 +846,19 @@ document.addEventListener('alpine:init', () => {
     async submitDeploy() {
       const sb = this.sandboxes.find((x) => x.id === this.deployId);
       if (!sb) return;
-      const replicas = Number(this.deployForm.replicas);
-      if (!Number.isFinite(replicas) || replicas < 0 || replicas > 10) {
-        this.error = this.t('sandboxes.replicasRange', 'Replicas must be between 0 and 10.');
-        return;
-      }
       const existing = this.parseConfig(sb.config);
-      const merged = { ...existing, replicas };
-      if (this.deployForm.autoscaleEnabled) {
+      let merged = { ...existing };
+      if (!this.isDockerRuntime()) {
+        const replicas = Number(this.deployForm.replicas);
+        if (!Number.isFinite(replicas) || replicas < 0 || replicas > 10) {
+          this.error = this.t('sandboxes.replicasRange', 'Replicas must be between 0 and 10.');
+          return;
+        }
+        merged.replicas = replicas;
+      } else {
+        merged.replicas = 1;
+      }
+      if (!this.isDockerRuntime() && this.deployForm.autoscaleEnabled) {
         let minR = Number(this.deployForm.autoscaleMin);
         let maxR = Number(this.deployForm.autoscaleMax);
         if (!Number.isFinite(minR) || minR < 0) minR = 1;
@@ -805,18 +870,25 @@ document.addEventListener('alpine:init', () => {
           min_replicas: minR,
           max_replicas: maxR,
         };
-      } else if (existing.autoscaling && typeof existing.autoscaling === 'object') {
+      } else if (!this.isDockerRuntime() && existing.autoscaling && typeof existing.autoscaling === 'object') {
         merged.autoscaling = { ...existing.autoscaling, enabled: false };
       }
       const resources = { ...(existing.resources || {}) };
-      const requests = { ...(resources.requests || {}) };
       const limits = { ...(resources.limits || {}) };
-      if (this.deployForm.cpuRequest) requests.cpu = this.deployForm.cpuRequest;
-      if (this.deployForm.memRequest) requests.memory = this.deployForm.memRequest;
+      if (!this.isDockerRuntime()) {
+        const requests = { ...(resources.requests || {}) };
+        if (this.deployForm.cpuRequest) requests.cpu = this.deployForm.cpuRequest;
+        if (this.deployForm.memRequest) requests.memory = this.deployForm.memRequest;
+        if (Object.keys(requests).length) resources.requests = requests;
+      } else {
+        delete resources.requests;
+      }
       if (this.deployForm.cpuLimit) limits.cpu = this.deployForm.cpuLimit;
       if (this.deployForm.memLimit) limits.memory = this.deployForm.memLimit;
-      if (Object.keys(requests).length) resources.requests = requests;
       if (Object.keys(limits).length) resources.limits = limits;
+      if (this.isDockerRuntime() && this.deployForm.snapshotTtl) {
+        merged.snapshot_ttl_sec = String(this.deployForm.snapshotTtl);
+      }
       if (Object.keys(resources).length) merged.resources = resources;
       this.saving = true;
       this.error = '';
