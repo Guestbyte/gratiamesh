@@ -2,12 +2,12 @@
 
 > **Viajes de valor (GTM):** para casos de uso por persona, de simple a complejo (agente+tool, RAG, supervisor, eval, educación, UC-01/07), usa [`UAT_GTM_USE_CASES.md`](UAT_GTM_USE_CASES.md). Este archivo se centra en **pantallas y controles**; el otro en **simulación de adopción y wedges comerciales**.
 
-Entorno de esta pasada: **https://vps.example.com**
+Entorno de esta pasada: **https://gratiamesh.com** (alias TLS: `https://vps.example.com`)
 
 | | |
 |---|---|
-| Login consola | https://vps.example.com/v2/login |
-| Chat de producto | https://vps.example.com/app/ |
+| Login consola | https://gratiamesh.com/v2/login |
+| Chat de producto | https://gratiamesh.com/app/ |
 | Usuario | `root` / `root` (solo este entorno de prueba) |
 | Seed | `fixtures/seed/dev-baseline.json` vía `scripts/seed-import.sh` |
 
@@ -186,7 +186,24 @@ Agentes de pruebas de memoria (`mem-read-*`, `mem-write-*`) pueden seguir en la 
 
 | # | Acción | Esperado |
 |---|---|---|
-| 12.1 | Abre https://vps.example.com/api/v1/version | JSON con `version` y `build_date`. Copia esos dos campos en el feedback. |
+| 12.1 | Abre https://gratiamesh.com/api/v1/version | JSON con `version` y `build_date`. Copia esos dos campos en el feedback. |
+
+## 13. Responsive móvil (portrait)
+
+Prueba en **teléfono real** o emulador (ancho ~390px). Tras el fix de shell v2 + `/app`, la página **no** debe hacer scroll horizontal en el documento; las tablas anchas pueden desplazarse **dentro** de su contenedor.
+
+| # | Acción | Esperado |
+|---|---|---|
+| 13.1 | Abre https://gratiamesh.com/v2/login en portrait | Formulario legible; sin barras de scroll horizontal en la página. |
+| 13.2 | Tras login, ve a `/v2/build/agents` | No aparece la fila de secciones (Home, Build, …) del banner; sí el botón **☰** (menú). |
+| 13.3 | Pulsa **☰** | Se abre la paleta de búsqueda/navegación (campo de búsqueda visible). Ciérrala con Esc o clic fuera. |
+| 13.4 | En la misma página, mira debajo del banner | El rail de **Build** es una **franja horizontal** deslizable (Models, Agents, …), no una columna fija a la izquierda. |
+| 13.5 | Abre https://gratiamesh.com/app/ | Barra superior con **☰** y título; el chat ocupa el ancho útil (sidebar oculto por defecto). |
+| 13.6 | Pulsa **☰** en `/app/` | Se abre el panel de conversaciones; tap fuera o tras elegir un chat, el panel se cierra y el composer sigue usable. |
+| 13.7 | En `/app/`, envía un mensaje corto (misma regla 11.5: `OK` / `BLOQUEADO` / `FALLO`) | El área de texto y el botón enviar no quedan cortados ni fuera de pantalla. |
+| 13.8 | Vuelve a consola → **Build → Models** (o Agents con tabla) | Si la tabla es ancha, scroll **solo dentro** de la tabla; el resto de la UI no se desborda en horizontal. |
+
+Si algo falla solo en Safari iOS o solo en Chrome Android, indícalo en la línea del paso.
 
 ## Plantilla de respuesta
 
@@ -242,6 +259,14 @@ Agentes de pruebas de memoria (`mem-read-*`, `mem-write-*`) pueden seguir en la 
 11.5
 11.6
 12.1
+13.1
+13.2
+13.3
+13.4
+13.5
+13.6
+13.7
+13.8
 ```
 
 ## Volver a sembrar
@@ -252,7 +277,7 @@ Desde un checkout con la API alcanzable:
 # Modelos y agentes de producto (opcional; sin esta variable el seed los omite):
 # export OPENROUTER_API_KEY=...
 export SEED_POSTGRES_HOST=vps.example.com
-export GRATIA_URL=https://vps.example.com
+export GRATIA_URL=https://gratiamesh.com
 make seed
 ```
 
