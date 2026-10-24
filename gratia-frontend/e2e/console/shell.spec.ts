@@ -1,4 +1,4 @@
-import { test, expect, devices } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { ensureLocaleEn } from './_helpers';
 
 test.describe('v2 shell and navigation', () => {
@@ -183,12 +183,8 @@ test.describe('v2 footer', () => {
     await expect(footer.getByRole('link', { name: 'Jobs' })).toBeVisible();
     await expect(footer.getByRole('link', { name: 'OpenAPI' })).toBeVisible();
   });
-});
-
-test.describe('v2 shell mobile layout', () => {
-  test.use({ ...devices['iPhone 13'], storageState: 'e2e/.auth/user.json' });
-
   test('narrow viewport uses menu control without horizontal page scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/v2/build/agents');
     await ensureLocaleEn(page);
     await expect(page.getByTestId('v2-mobile-nav')).toBeVisible();
