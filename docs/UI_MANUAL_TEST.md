@@ -202,6 +202,8 @@ Prueba en **teléfono real** o emulador (ancho ~390px). Tras el fix de shell v2 
 | 13.6 | Pulsa **☰** en `/app/` | Se abre el panel de conversaciones; tap fuera o tras elegir un chat, el panel se cierra y el composer sigue usable. |
 | 13.7 | En `/app/`, envía un mensaje corto (misma regla 11.5: `OK` / `BLOQUEADO` / `FALLO`) | El área de texto y el botón enviar no quedan cortados ni fuera de pantalla. |
 | 13.8 | Vuelve a consola → **Build → Models** (o Agents con tabla) | Si la tabla es ancha, scroll **solo dentro** de la tabla; el resto de la UI no se desborda en horizontal. |
+| 13.9 | **Manage → Settings** (o Users): abre un modal (editar usuario / pestaña) | El diálogo ocupa el ancho útil; botones del footer no se salen de pantalla; campos en una columna. |
+| 13.10 | **Build → Sandboxes** o **Operate → Jobs** con filtros | Toolbar y filtros en columna o wrap; sin scroll horizontal de página. |
 
 Si algo falla solo en Safari iOS o solo en Chrome Android, indícalo en la línea del paso.
 
@@ -267,6 +269,8 @@ Si algo falla solo en Safari iOS o solo en Chrome Android, indícalo en la líne
 13.6
 13.7
 13.8
+13.9
+13.10
 ```
 
 ## Volver a sembrar
