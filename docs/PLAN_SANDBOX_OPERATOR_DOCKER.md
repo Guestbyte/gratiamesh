@@ -212,10 +212,10 @@ Cada capa es entregable y testeable. No hace falta el socket para cerrar la 1.
 
 | Capa | Qué | Verificación |
 |------|-----|----------------|
-| 1. Contrato | `GET /sandboxes/runtime`. `SanitizeSandboxConfig` en create/update/deploy. UI de sandboxes condicionada a `controls`. Copy i18n docker vs k8s vs none. | Tests de handler: docker rechaza réplicas, image, requests, autoscaling, `k8s_name`, URL remota. k8s acepta el JSON actual. Playwright de sandboxes con runtime mockeado a docker: el diálogo Deploy no contiene réplicas ni autoscale. |
-| 2. Sidecar | `dockerOperator` detrás de HTTP. Cliente en la API. Compose perfil `sandbox`, redes, token. | Test con cliente Docker falso: crea contenedor en una sola red, nombre derivado, env de snapshot, límites. No abre red `data`. |
-| 3. Ciclo real | Deploy / Stop / Restart / Logs / stats / Undeploy. `auth_type=gratia_key` solo en el MCP del deploy. | Smoke: sandbox Python, comando `add`, publish, deploy, probe, invoke de tool. Stop y logs. |
-| 4. Imagen Go | Publicar runner en el workflow de imágenes. | Deploy de un sandbox `go` en Compose contra ese tag. |
+| 1. Contrato | ✅ `GET /sandboxes/runtime`. `ValidateSandboxConfig` en create/update/deploy. UI condicionada. | `runtime_contract_test.go`, `sandbox_runtime_test.go`. E2E docker UI pendiente. |
+| 2. Sidecar | ✅ `dockerOperator` + HTTP sidecar + cliente remoto en API. Compose perfil `sandbox`. | Build local; smoke Compose con socket en VPS. |
+| 3. Ciclo real | ✅ Deploy / Stop / Restart / Logs / Undeploy + `auth_type=gratia_key` en docker. | Smoke manual en VPS con `--profile sandbox`. |
+| 4. Imagen Go | ⏳ Tag Hub `mcp-go` / CI publish. | `GRATIA_MCP_GO_IMAGE` en compose; build `make docker-build-mcp-go`. |
 
 Fuera de este plan: operator creando redes, réplicas > 1, autoscaler de sandbox en Docker, filtro TCP/443, `docker.sock` en la API, gVisor.
 
