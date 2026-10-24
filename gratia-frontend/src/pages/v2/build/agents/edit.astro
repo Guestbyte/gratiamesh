@@ -666,6 +666,10 @@ export const prerender = true;
       .g2-aedit { grid-template-columns: 1fr; }
       .g2-aedit__side { position: static; }
     }
+    @media (max-width: 640px) {
+      .g2-aedit__title-name { max-width: 100%; }
+      .g2-tool-groups { max-height: none; }
+    }
   </style>
   <style is:global>
     /* id="tz-list" datalist compartido con el modal anterior (page-scoped ahí; aquí global) */
