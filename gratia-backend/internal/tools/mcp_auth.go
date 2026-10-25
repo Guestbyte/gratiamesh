@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"gratia/internal/sandbox/operator"
 	"gratia/internal/ssrf"
 )
 
@@ -27,8 +28,9 @@ import (
 //     "gratia_key" → send; "none" / "bearer" (or any other value) → withhold.
 //  2. Otherwise the key is sent only to platform-operated runners:
 //     - in-cluster runners deployed by the sandbox operator, matched on the exact
-//     shape produced by operator.InternalMCPURL: scheme http, port 8080, host
-//     `<name>.<ns>.svc` or `<name>.<ns>.svc.cluster.local`, where <ns> is
+//     shape produced by operator.InternalMCPURL (K8s) or operator.DockerMCPURL
+//     (Compose): scheme http, port 8080, host `<name>.<ns>.svc` / `.svc.cluster.local`
+//     or `gratiamesh-mcp-<sandbox>` when GRATIA_SANDBOX_OPERATOR=docker;
 //     GRATIA_K8S_NAMESPACE (default "gratiamesh"). Other Services in the same
 //     namespace on other ports (e.g. ai-memory on 49374) do not match;
 //     - hosts listed in GRATIA_MCP_PLATFORM_KEY_HOSTS (comma-separated: exact
@@ -46,6 +48,7 @@ const (
 	envPlatformKeyHosts       = "GRATIA_MCP_PLATFORM_KEY_HOSTS"
 	envAllowedPrivateMCPHosts = "GRATIA_MCP_ALLOWED_PRIVATE_HOSTS"
 	envK8sNamespace           = "GRATIA_K8S_NAMESPACE"
+	envSandboxOperator        = "GRATIA_SANDBOX_OPERATOR"
 	defaultK8sNamespace       = "gratiamesh"
 
 	// operatorRunnerPort is the port in operator.InternalMCPURL.
@@ -167,6 +170,9 @@ func isOperatorRunner(u *url.URL, host string) bool {
 	if !strings.EqualFold(u.Scheme, "http") || u.Port() != operatorRunnerPort {
 		return false
 	}
+	if isDockerSandboxOperator() && operator.IsDockerManagedRunnerHost(host) {
+		return true
+	}
 	ns := strings.ToLower(strings.TrimSpace(os.Getenv(envK8sNamespace)))
 	if ns == "" {
 		ns = defaultK8sNamespace
@@ -177,6 +183,15 @@ func isOperatorRunner(u *url.URL, host string) bool {
 		}
 	}
 	return false
+}
+
+func isDockerSandboxOperator() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(envSandboxOperator))) {
+	case "docker":
+		return true
+	default:
+		return false
+	}
 }
 
 func isListedPlatformHost(host string) bool {

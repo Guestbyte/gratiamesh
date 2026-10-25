@@ -101,6 +101,29 @@ func ParseDeployConfig(configJSON []byte, sandboxName, internalBaseURL, runtimeL
 	return cfg
 }
 
+// ManagedRunnerHostPrefix is the Docker container / K8s workload name prefix for platform MCP runners.
+const ManagedRunnerHostPrefix = "gratiamesh-mcp-"
+
+// IsDockerManagedRunnerHost reports whether host is a Compose/Docker operator runner
+// (http://gratiamesh-mcp-<sandbox>:8080/mcp). Used for SSRF allowlists and platform-key policy.
+func IsDockerManagedRunnerHost(host string) bool {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" || !strings.HasPrefix(host, ManagedRunnerHostPrefix) {
+		return false
+	}
+	rest := host[len(ManagedRunnerHostPrefix):]
+	if rest == "" || len(rest) > 63 {
+		return false
+	}
+	for _, r := range rest {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
 func deriveK8sName(sandboxName, internalBaseURL string) string {
 	if internalBaseURL != "" {
 		if u, err := url.Parse(internalBaseURL); err == nil {
