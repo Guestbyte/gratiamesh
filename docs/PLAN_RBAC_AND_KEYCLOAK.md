@@ -1,6 +1,6 @@
 # Plan: RBAC local + grupos + gate Admin UI (+ OIDC Keycloak)
 
-> Gestión de **quién** puede entrar al shell admin (`/v2`) y **qué** puede hacer (API + nav), más **grupos de usuarios** y roles/permisos in-house. OIDC/Keycloak queda como fase posterior opt-in, sin bloquear el MVP de permisos.
+> Gestión de **quién** puede entrar al shell admin (`/admin`) y **qué** puede hacer (API + nav), más **grupos de usuarios** y roles/permisos in-house. OIDC/Keycloak queda como fase posterior opt-in, sin bloquear el MVP de permisos.
 >
 > Alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.7 · `docs/private/TODO.md` · NN 01 (PAR ≠ este plan) · NN 24 (checklist IdP) · [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) (NHI ≠ rol humano).
 
@@ -16,10 +16,10 @@
 |----------|----------|
 | ¿Prioridad ahora? | **Sí:** permisos de usuarios + grupos + control de acceso al UI admin y acciones dentro. |
 | ¿OIDC/Keycloak en el mismo MVP? | **No.** Login local + RBAC primero. OIDC = fase **P3** (mismo plan, no otro doc). |
-| ¿Permisos finos en mutaciones desde P0? | **Sí (grill).** `ui.admin_access` = solo gate `/v2`; cada write exige su permiso. |
+| ¿Permisos finos en mutaciones desde P0? | **Sí (grill).** `ui.admin_access` = solo gate `/admin`; cada write exige su permiso. |
 | ¿Lecturas API en P0b? | **Híbrido (grill C):** Manage/Operate sensibles con `*.read`; listados Build/Discover siguen `withAuth` hasta P0.5. |
 | ¿Rol system `teacher` en P0? | **No (grill C).** Docente = `developer` + recorte / custom; seed teacher opcional en P1/pack. |
-| ¿Product / My Documents? | **Acceso desde `/app` sin `ui.admin_access` (grill C).** Nav `/v2` Product opcional; no atar end-user al shell admin. |
+| ¿Product / My Documents? | **Acceso desde `/app` sin `ui.admin_access` (grill C).** Nav `/admin` Product opcional; no atar end-user al shell admin. |
 | ¿Multi-rol por usuario? | **Sí (grill A).** Unión de permisos vía `user_roles` N:N (+ grupos en P1). |
 | ¿Quién hace `rbac.manage`? | **Híbrido (grill C):** `admin` = `rbac.assign` (roles system); `superadmin` = `rbac.manage` (custom/matriz). |
 | ¿Último superadmin? | **Bloquear en API (grill A).** 409 si se intenta quitar el último; sin depender de emergency env para el camino feliz. |
@@ -27,12 +27,12 @@
 | ¿`platform_assistant.use`? | **También `developer` (grill B).** Discovery filter + execute deny. Mapa tool→perm = **mismo que API HTTP**; `platform_assistant.use` solo abre el widget (**grill C**). |
 | ¿Admin de “un” sandbox/agente? | **No en P0/P1 (grill A).** Solo scopes **por tipo** (`sandboxes.*`, `agents.*` globales). ACL por `resource_id` = #6 / fase posterior. UI no promete “compartir este objeto”. |
 | ¿UI rol custom? | **Plantillas + preview + disclaimer alcance global (grill C).** |
-| ¿Assistant toca RBAC? | **No (grill).** Sin `gm_*` de roles/permisos/grupos. El assistant **redirige** al user a `/v2/manage/rbac` (y Groups en P1). |
-| ¿Asignar rol a user? | **Solo en Users (grill A).** `/v2/manage/users` = multi-rol picker. Manage/RBAC = definir roles/matriz, no membership. |
+| ¿Assistant toca RBAC? | **No (grill).** Sin `gm_*` de roles/permisos/grupos. El assistant **redirige** al user a `/admin/manage/rbac` (y Groups en P1). |
+| ¿Asignar rol a user? | **Solo en Users (grill A).** `/admin/manage/users` = multi-rol picker. Manage/RBAC = definir roles/matriz, no membership. |
 | ¿Quién ve menú RBAC? | **`rbac.manage` o `rbac.assign` (grill B):** admin ve catálogo en read-only; solo superadmin edita matriz. |
 | ¿Granularidad forms? | **Matriz obligatoria (grill B):** [`RBAC_PERMISSION_MATRIX.md`](RBAC_PERMISSION_MATRIX.md) — dominio datos ampliado + splits alto riesgo (sandbox commands≠deploy, findings, quota, …). |
 | ¿UI sin permiso? | **Híbrido (grill C):** nav oculta secciones; dentro del modal, controles **disabled + tooltip** `Requires \`code\``. |
-| ¿Deep-link sin `*.read`? | **Dentro de `/v2`: empty state (grill B)** con mensaje + permiso faltante + link atrás. Sin `ui.admin_access` → ya redirect `/app`. |
+| ¿Deep-link sin `*.read`? | **Dentro de `/admin`: empty state (grill B)** con mensaje + permiso faltante + link atrás. Sin `ui.admin_access` → ya redirect `/app`. |
 | ¿Save con campos mixtos? | **Disabled por campo + un Save (grill).** Payload solo lo permitido; acciones sueltas (Publish/Deploy) se desactivan enteras si falta su perm. |
 | ¿Cuándo filtrar UI? | **Esperar `/me` + permissions (grill A).** Skeleton shell; sin FOUC de controles privilegiados. |
 | ¿Audit al denegar RBAC? | **Híbrido (grill C)** + tools misma política + webhook `EventRbacDenied` opt-in + retención 90d. **Lectura:** permiso `audit.read` (**grill A**) — seed SA/Ad/An/Ro; gate de `audit.search` / API list. |
@@ -67,7 +67,7 @@ Los **grupos** modelan la organización; los **roles** modelan capacidades. No i
 
 ### 1.2 Inventario de avatares (GTM §1 / §2.1) → necesidades de acceso
 
-| ID | Avatar | Pregunta de éxito (GTM) | ¿Entra `/v2`? | Necesidades de permiso (plano de control) | Qué **no** resuelve solo RBAC |
+| ID | Avatar | Pregunta de éxito (GTM) | ¿Entra `/admin`? | Necesidades de permiso (plano de control) | Qué **no** resuelve solo RBAC |
 |----|--------|-------------------------|---------------|-------------------------------------------|-------------------------------|
 | **A** | **Platform IA** (primario) | Piloto → prod sin reescribir | **Sí** | CRUD agents/knowledge/tools/LLMs; sandboxes; jobs; settings; providers; import/export; `platform_assistant.use`; `rbac.manage` (o delegar) | Time-to-index KPI UI; ARS API (#1) |
 | **B** | **CISO / GRC** | Auditar y frenar Shadow AI | **Sí** (a menudo read-heavy) | `metrics.view`; `jobs.read`; `agents.read` / `knowledge.read`; inventario modelos (`llms.read`); settings **read**; futuro `audit.read` / auth events; **no** suele necesitar `tools.invoke` libre | ACL documento (**#6 PAR**); % citas verificables; % tráfico Shadow AI fuera de `/v1` |
@@ -101,7 +101,7 @@ Convención de nombres: `kebab-case`, prefijo opcional de UC solo en docs (`uc01
 |----------------|-------|-------|-------|
 | `coordinators` | `admin` | Coordinador pedagógico / IT centro | 1–2 personas; IdP pack después |
 | `teachers` | custom **`teacher`** (P1) o `developer` recortado | Docentes | `ui.admin_access` + knowledge/agents CRUD del curso; **sin** providers/Bifrost ni import global |
-| `students` / `aula-*` | `operator` (+ etiqueta student) | Alumnos | Sin `/v2`; cuotas G1 por rol/grupo ([`EDUCATION_QUICKSTART`](EDUCATION_QUICKSTART.md) G1–G2) |
+| `students` / `aula-*` | `operator` (+ etiqueta student) | Alumnos | Sin `/admin`; cuotas G1 por rol/grupo ([`EDUCATION_QUICKSTART`](EDUCATION_QUICKSTART.md) G1–G2) |
 
 **Rol product `teacher` (recomendado P1, no P0 obligatorio):**
 
@@ -180,13 +180,13 @@ P0 no rediseña API keys; P1+ documentar en UI: “esta key actúa como {user} c
 
 | Avatar | Landing post-login | Nav que debe ver | Nav que no debe ver |
 |--------|--------------------|------------------|---------------------|
-| Platform IA | `/v2/` | Todo o casi | — |
-| CISO | `/v2/operate/metrics` o overview | Discover read, Operate read, Manage settings **read** | Create agent, Delete user, Providers write |
-| FinOps | `/v2/operate/metrics` | Metrics, Jobs read | Build writes, Users, RBAC |
-| Negocio | `/app/` | Chat | Todo `/v2` |
-| Docente | `/v2/discover/knowledge` o Build agents | Knowledge, Agents, Playground | Providers, Import/Export, Users (salvo coordinador) |
-| Alumno | `/app/` | Chat tutor | `/v2` |
-| Ops Murcia | `/v2/build/sandboxes` / tools | Sandboxes, Tools, Agents, Jobs | (opcional) RBAC |
+| Platform IA | `/admin/` | Todo o casi | — |
+| CISO | `/admin/operate/metrics` o overview | Discover read, Operate read, Manage settings **read** | Create agent, Delete user, Providers write |
+| FinOps | `/admin/operate/metrics` | Metrics, Jobs read | Build writes, Users, RBAC |
+| Negocio | `/app/` | Chat | Todo `/admin` |
+| Docente | `/admin/discover/knowledge` o Build agents | Knowledge, Agents, Playground | Providers, Import/Export, Users (salvo coordinador) |
+| Alumno | `/app/` | Chat tutor | `/admin` |
+| Ops Murcia | `/admin/build/sandboxes` / tools | Sandboxes, Tools, Agents, Jobs | (opcional) RBAC |
 
 Hard gate: sin `ui.admin_access` → nunca shell admin (cierra el gap actual).
 
@@ -205,7 +205,7 @@ El software OSS trae el **motor**; el pack trae el **seed organizacional** del c
 
 ### 1.9 Decisiones de diseño derivadas de avatares (lock)
 
-1. **`operator` sin `ui.admin_access`** — cubre Negocio, alumnos, y la mayoría de “users” legacy. **(grill 2026-08-30: gate `/v2` = solo este permiso.)**  
+1. **`operator` sin `ui.admin_access`** — cubre Negocio, alumnos, y la mayoría de “users” legacy. **(grill 2026-08-30: gate `/admin` = solo este permiso.)**  
 2. **`analyst` / `readonly` con admin UI** — cubre CISO/FinOps sin dar Build write. **(grill: sí llevan `ui.admin_access` en seed P0.)**  
 3. **No crear rol `ciso` ni `finops` en seed P0** — se cubren con `analyst` + grupos; roles custom en UI si el cliente lo pide.  
 4. **No rol system `teacher` en P0** — **(grill: opción C)** documentar “usar `developer` + quitar permisos / rol custom” hasta P1 o pack UC-02; no alias mágico en código.  
@@ -214,11 +214,11 @@ El software OSS trae el **motor**; el pack trae el **seed organizacional** del c
 7. **Presets / seed demo** (post-P1): JSON o migración opcional `seed_rbac_uc01_groups` documentado en pack, no obligatorio en `make dev` mínimo.  
 10. **Scopes por tipo, no por instancia de recurso (grill A)** — rol “sandbox operator” = todos los sandboxes; no “solo murcia-tour”. Documentar en UI Manage/RBAC. ACL por id → roadmap #6.  
 11. **Manage/RBAC UX** — plantillas + preview + disclaimer global (**grill C**).  
-12. **Assistant no gestiona RBAC** — redirige a `/v2/manage/rbac`; sin tools de permisos (**grill**).
+12. **Assistant no gestiona RBAC** — redirige a `/admin/manage/rbac`; sin tools de permisos (**grill**).
 
 ### 1.10 Checklist de aceptación orientada a avatares (antes de cerrar P0–P1)
 
-- [ ] Empleado (`operator`) no abre `/v2` (E2E).  
+- [ ] Empleado (`operator`) no abre `/admin` (E2E).  
 - [ ] Platform IA (`admin`) crea agent + knowledge.  
 - [ ] Usuario en grupo `auditors` con rol `analyst` ve Metrics y no puede `POST /agents`.  
 - [ ] FinOps en grupo `finops` ve Metrics; 403 en `/api/v1/users` manage.  
@@ -236,9 +236,9 @@ El software OSS trae el **motor**; el pack trae el **seed organizacional** del c
 | `users.role` CHECK `admin` \| `user` | ✅ binario |
 | `AdminMiddleware` / `withAdmin` / `requireAdmin` | ✅ writes + `/api/v1/admin/*` |
 | Lecturas API (GET agents/knowledge/tools/…) | ⚠️ **cualquier autenticado** |
-| Login redirect `user` → `/app`, else → `/v2` | ✅ soft |
-| `V2Layout` exige **solo** sesión, **no** rol admin | ❌ gap |
-| Nav `/v2` filtrada por permiso | ❌ |
+| Login redirect `user` → `/app`, else → `/admin` | ✅ soft |
+| `AdminLayout` exige **solo** sesión, **no** rol admin | ❌ gap |
+| Nav `/admin` filtrada por permiso | ❌ |
 | Tablas `roles` / `permissions` / `user_roles` / `user_groups` | ❌ |
 | `internal/rbac` + `HasPermission` | ❌ |
 | OIDC / `tenant_id` en users | ❌ |
@@ -283,7 +283,7 @@ Permiso atómico:
 
 | Code | Efecto |
 |------|--------|
-| `ui.admin_access` | Puede cargar shell `/v2/*` (hard gate en layout + middleware SPA/API). Sin él → redirect `/app/` (o 403 API). |
+| `ui.admin_access` | Puede cargar shell `/admin/*` (hard gate en layout + middleware SPA/API). Sin él → redirect `/app/` (o 403 API). |
 
 Roles system con `ui.admin_access`: `superadmin`, `admin`, `developer`, `analyst`, `readonly` (si se quiere “ver admin sin mutar”).  
 Rol `operator` (end-user / chat): **sin** `ui.admin_access` → solo `/app`.
@@ -301,7 +301,7 @@ Rol `operator` (end-user / chat): **sin** `ui.admin_access` → solo `/app`.
 
 Custom roles: combinaciones del catálogo (§4.3). Solo `superadmin` / `rbac.manage` editan roles system? **No** — roles `is_system` son **no editables**; custom sí.
 
-### 4.3 Catálogo de permisos + mapeo nav `/v2`
+### 4.3 Catálogo de permisos + mapeo nav `/admin`
 
 > **Fuente de verdad ampliada:** [`RBAC_PERMISSION_MATRIX.md`](RBAC_PERMISSION_MATRIX.md) (recurso × rol × formulario). Resumen YAML histórico abajo; ante conflicto, gana la matriz.
 
@@ -540,12 +540,12 @@ Permiso **`audit.read`** (**grill A**): listar/consultar `audit_events` (API y `
 
 ## 7. Frontend (admin UI)
 
-### 7.1 Hard gate `/v2`
+### 7.1 Hard gate `/admin`
 
-En `V2Layout.astro` (y embed): tras `/auth/me`, si **no** `permissions` contiene `ui.admin_access` → `location = '/app/'` (o login).  
+En `AdminLayout.astro` (y embed): tras `/auth/me`, si **no** `permissions` contiene `ui.admin_access` → `location = '/app/'` (o login).  
 No basta el redirect de login.
 
-**Deep-link a página sin `*.read` (grill):** si ya tiene `ui.admin_access` pero falta el permiso de esa ruta (ej. `sandboxes.read`) → **no** redirect genérico: mostrar **empty state** en la página (“Missing permission: `sandboxes.read`”) + link al hub `/v2/` o atrás. Motivo: debug de roles más claro que un bounce opaco.
+**Deep-link a página sin `*.read` (grill):** si ya tiene `ui.admin_access` pero falta el permiso de esa ruta (ej. `sandboxes.read`) → **no** redirect genérico: mostrar **empty state** en la página (“Missing permission: `sandboxes.read`”) + link al hub `/admin/` o atrás. Motivo: debug de roles más claro que un bounce opaco.
 
 ### 7.2 Nav dinámica
 
@@ -556,19 +556,19 @@ Assistant widget: `platform_assistant.use` (no `role === 'admin'`).
 
 | Ruta | Contenido |
 |------|-----------|
-| `/v2/manage/rbac` | Roles system (view) + custom CRUD; matrix permiso × rol; **plantillas** (Agents builder, Sandbox operator, Read-only auditor, …); **preview** de capacidades; disclaimer: “aplican a **todos** los recursos de ese tipo en la instancia” (**grill C**) |
-| `/v2/manage/groups` | User groups: members + roles del grupo (**P1**) |
+| `/admin/manage/rbac` | Roles system (view) + custom CRUD; matrix permiso × rol; **plantillas** (Agents builder, Sandbox operator, Read-only auditor, …); **preview** de capacidades; disclaimer: “aplican a **todos** los recursos de ese tipo en la instancia” (**grill C**) |
+| `/admin/manage/groups` | User groups: members + roles del grupo (**P1**) |
 | Users (existente) | **Único sitio P0** para asignar roles a un user (`rbac.assign`): multi-select roles + panel permisos efectivos (**grill A**) |
 
 **Platform assistant y RBAC (grill):**  
-No hay tools `gm_*` para listar/editar roles, permisos ni grupos. Si el user pide “dame acceso de developer” / “crea un rol”, el assistant **debe indicar** que vaya a **Manage → RBAC** (`/v2/manage/rbac`) — opcionalmente con link. Motivo: superficie de privilegio alta; mejor HITL humano en UI dedicada que tool-calling opaco.
+No hay tools `gm_*` para listar/editar roles, permisos ni grupos. Si el user pide “dame acceso de developer” / “crea un rol”, el assistant **debe indicar** que vaya a **Manage → RBAC** (`/admin/manage/rbac`) — opcionalmente con link. Motivo: superficie de privilegio alta; mejor HITL humano en UI dedicada que tool-calling opaco.
 
 Confirms: `window.gmConfirm` (nunca `window.confirm`).
 
 ### 7.4 UX operador
 
 Login: si solo `operator` → `/app` (como hoy `user`).  
-Deep-link `/v2/...` sin permiso → `/app` + toast opcional.
+Deep-link `/admin/...` sin permiso → `/app` + toast opcional.
 
 Tras cambios UI: **`make frontend-embed`**.
 
@@ -638,7 +638,7 @@ Resumen:
 - Sesión: si `/auth/me` = 200, el login **no** muestra el form. IdP silencioso solo con `prompt=none` + hint (no se leen cookies de Entra/Keycloak).
 - **JIT + dominio** y **sync de claims IdP → roles / user_groups GM** cada SSO (`PLAN_OIDC_SSO.md` §7–§8). No mapear permisos atómicos. Entra: App roles.
 - Recovery: login local + `GRATIA_EMERGENCY_LOCAL_LOGIN` si IdP cae.
-- UI: **Manage → Identity** (CRUD N IdPs + maps; no bloquear Settings) + botones en `/v2/login` y `/app/login`. Receta eval vs FinOps por grupo en [`RBAC.md`](RBAC.md).
+- UI: **Manage → Identity** (CRUD N IdPs + maps; no bloquear Settings) + botones en `/admin/login` y `/app/login`. Receta eval vs FinOps por grupo en [`RBAC.md`](RBAC.md).
 
 **No estimar calendario**; disparador: piloto enterprise con Keycloak o Entra **después** de P0–P2 estables (RBAC ya cerrado).
 
@@ -652,14 +652,14 @@ Formato AGENTS.md: Complejidad / ~LOC / riesgo / superficie / verificación.
 |------|-------|---------|
 | **P0a** Schema + seed roles/permissions + migrate `users.role` → `user_roles` + sync legacy column | `M` / ~400 SQL+Go / medio / migrations+rbac / `make test` |
 | **P0b** | `internal/rbac` + `RequirePerm` fino + matriz + **deny audit** (slog + `rbac.denied` sensible) | `L`–`XL` / ~800–1200 / alto / routes+forms+audit / matrix tests |
-| **P0c** | `/auth/me` + permissions; **hard gate** `V2Layout`; filtrar nav; widget | `M` / ~250 FE / medio / v2 shell / E2E login+forbidden |
+| **P0c** | `/auth/me` + permissions; **hard gate** `AdminLayout`; filtrar nav; widget | `M` / ~250 FE / medio / v2 shell / E2E login+forbidden |
 | **P0d** | API + UI Manage/RBAC (roles custom + assign a users) | `L` / ~800 / medio / handlers+pages / E2E rbac |
 | **P0.5** | Lecturas Build/Discover restantes: `withAuth` → `*.read`; cerrar enumeración por `operator` | `M` / ~400 / medio / routes_* / matrix tests |
 | **P1** `user_groups` + members + group→roles + UI Groups | `M`–`L` / ~500 / medio / +E2E groups |
 | **P2** Deprecar lectura de `users.role` en authz; docs `AUTH.md` / `RBAC.md` | `S` / ~150 / bajo | 
 | **P3** OIDC Keycloak + audit events + sync groups | `XL` / ~1.5k+ / alto / oidc+UI / E2E mock IdP |
 
-**Primera PR útil:** P0a+P0b+P0c (gate `/v2` + mutaciones ya finas; `analyst` no puede `POST /agents`).  
+**Primera PR útil:** P0a+P0b+P0c (gate `/admin` + mutaciones ya finas; `analyst` no puede `POST /agents`).  
 **Segunda:** P0d (gestión visible de roles).  
 **Tercera:** P0.5 lecturas + **P1** grupos.  
 **OIDC:** solo con detonante enterprise.
@@ -669,7 +669,7 @@ Formato AGENTS.md: Complejidad / ~LOC / riesgo / superficie / verificación.
 - `feat(db): RBAC permissions roles user_roles seed`
 - `feat(rbac): HasPermission resolver and RequirePerm middleware`
 - `feat(auth): expose effective permissions on /me`
-- `feat(frontend): gate /v2 and filter nav by permissions`
+- `feat(frontend): gate /admin and filter nav by permissions`
 - `feat(handlers): RBAC roles API and manage UI`
 - `feat(db): user_groups membership and group roles`
 - `feat(oidc): …` (P3)
@@ -682,7 +682,7 @@ Formato AGENTS.md: Complejidad / ~LOC / riesgo / superficie / verificación.
 |------|----------------|
 | Unit | Seed matrix §8; cache invalidate; system role immutable |
 | Integration | Assign role → 403→200 en ruta; group role propagates |
-| E2E | `operator` no entra `/v2`; `developer` no ve Manage/Users; `admin` assign custom role |
+| E2E | `operator` no entra `/admin`; `developer` no ve Manage/Users; `admin` assign custom role |
 
 Playwright: `#app-confirm-ok` para deletes; no `page.on('dialog')` de app.
 
@@ -713,7 +713,7 @@ Playwright: `#app-confirm-ok` para deletes; no `page.on('dialog')` de app.
 
 ## 15. Referencias
 
-- Código: `internal/auth/admin_middleware.go`, `server/deps.go`, `routes_*.go`, `V2Layout.astro`, `public/lib/v2/shell.js`
+- Código: `internal/auth/admin_middleware.go`, `server/deps.go`, `routes_*.go`, `AdminLayout.astro`, `public/lib/admin/shell.js`
 - `docs/private/TODO.md` — prioridad P0 RBAC (2026-08-30)
 - `docs/private/docs/TODO_DEFERRED.md` — investigación Dify #5
 - [`RBAC_PERMISSION_MATRIX.md`](RBAC_PERMISSION_MATRIX.md) — recurso × rol × formulario (grill B)

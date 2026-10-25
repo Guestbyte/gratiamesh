@@ -22,7 +22,7 @@
 | D6 | Actor del run inbound | **Stub autónomo:** metadata `acting_mode=autonomous`; `user_id` = sponsor del agente o `created_by` del trigger solo como placeholder NOT NULL; migrar a `ga_*` / NHI (#3) sin cambiar el contrato del hook | 2026-08-26 |
 | D7 | Motor de plantillas V1 | Solo `{{body}}`, `{{body_json}}` (si JSON válido), `{{header:Name}}` + `system_prefix` opcional; **sin** JSONPath ni `text/template` (JSONPath = 1b si UC) | 2026-08-26 |
 | D8 | Eventos outbound V2 día 1 | `agent_run.completed`, `agent_run.failed`, `knowledge.reindex.finished`; `background_job.failed` y resto = ampliación posterior | 2026-08-26 |
-| D9 | UI webhooks | `/v2/operate/webhooks` (pestañas inbound / outbound cuando exista Fase 2); deep-link desde ficha de agente = mejora posterior | 2026-08-26 |
+| D9 | UI webhooks | `/admin/operate/webhooks` (pestañas inbound / outbound cuando exista Fase 2); deep-link desde ficha de agente = mejora posterior | 2026-08-26 |
 | D10 | Firma inbound V1 | Solo esquema Gratia (`X-Gratia-Signature` + `X-Gratia-Timestamp`); adapters GitHub/GitLab (`X-Hub-Signature-256`, etc.) = **1b** si UC | 2026-08-26 |
 | D11 | UX admin | §13 confirmado (A) · implementado | 2026-08-27 |
 
@@ -86,7 +86,7 @@ Paridad útil: outbound cron-firmado es lo que SofIA diseñó y no cerró; inbou
 | Fase | Nombre | Estado | Entrega |
 |------|--------|--------|---------|
 | **0** | Modelo + este doc | ✅ | Decisiones D1–D12 |
-| **1** | **Inbound HMAC → agente** | ✅ implementado (2026-08-28) | CRUD trigger, endpoint público, deliveries, agent run async, UI `/v2/operate/webhooks` |
+| **1** | **Inbound HMAC → agente** | ✅ implementado (2026-08-28) | CRUD trigger, endpoint público, deliveries, agent run async, UI `/admin/operate/webhooks` |
 | **1a** | Tools `gm_*` del assistant | 🔲 pendiente | CRUD triggers, list/get deliveries, summary, `audit.Record` en mutaciones — ver §4.9 |
 | **1b** | Acciones ricas inbound | ✅ parcial 2026-08-30 | `tool_invoke` sync → `tools.Invoke` · `agent_command` aún ⬜ |
 | **2** | **Outbound** firmado + reintentos | 🔲 planeado §7–§8 | Subscriptions, delivery job, SSRF, DLQ, UI |
@@ -299,7 +299,7 @@ Boundary: `webhooks` **no** importa `agents` graph; solo encola vía `agentrun.S
 
 ### 4.8 UI (mínima) — D9 = A · detalle UX → §13 (D11)
 
-- Ruta: **`/v2/operate/webhooks`** (rail Operate, entre Failed jobs y Autoscaling).
+- Ruta: **`/admin/operate/webhooks`** (rail Operate, entre Failed jobs y Autoscaling).
 - V1: lista inbound, dialog create/edit, secret show-once, deliveries por trigger, tab Outbound disabled.
 - Confirmaciones con `window.gmConfirm` (borrar / rotate).
 - i18n en/es.
@@ -307,7 +307,7 @@ Boundary: `webhooks` **no** importa `agents` graph; solo encola vía `agentrun.S
 
 ### 4.9 Platform assistant (`gm_*`) — pendiente
 
-El CRUD y la auditoría de webhooks inbound existen vía **REST** (`/api/v1/webhooks/…`) y **UI** (`/v2/operate/webhooks`), pero el copiloto **`agent:gratia-assistant`** aún **no** tiene tools `tool_type=platform` para operarlos. Hoy el escape hatch es `gratiamesh api` o la UI.
+El CRUD y la auditoría de webhooks inbound existen vía **REST** (`/api/v1/webhooks/…`) y **UI** (`/admin/operate/webhooks`), pero el copiloto **`agent:gratia-assistant`** aún **no** tiene tools `tool_type=platform` para operarlos. Hoy el escape hatch es `gratiamesh api` o la UI.
 
 **Objetivo:** espejar la superficie admin de webhooks en `internal/tools/platform/`, mismo patrón que jobs/datasources/users ([`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md)).
 
@@ -482,7 +482,7 @@ Cliente HTTP: **solo** `ssrf.SafeHTTPClient` (redirect re-check, dial pin). Time
 
 ### 7.7 UI outbound
 
-Misma página **`/v2/operate/webhooks`** (D9): pestaña **Outbound**. Formulario URL (validación SSRF en cliente + server), multi-select eventos, rotate secret, deliveries + botón retry. Confirm danger en delete.
+Misma página **`/admin/operate/webhooks`** (D9): pestaña **Outbound**. Formulario URL (validación SSRF en cliente + server), multi-select eventos, rotate secret, deliveries + botón retry. Confirm danger en delete.
 
 ### 7.8 Cron outbound (opcional, Fase 2b)
 
@@ -549,7 +549,7 @@ ssrf              ── ya listo ──► solo outbound
 | 2026-08-26 | D6 = B (stub autónomo + placeholder `user_id`; migrar a NHI #3). |
 | 2026-08-26 | D7 = A (plantillas: `body` / `body_json` / `header:Name` + `system_prefix`). |
 | 2026-08-26 | D8 = A (outbound V2: agent_run completed/failed + knowledge.reindex.finished). |
-| 2026-08-26 | D9 = A (UI `/v2/operate/webhooks`). |
+| 2026-08-26 | D9 = A (UI `/admin/operate/webhooks`). |
 | 2026-08-26 | D10 = A (solo firma Gratia en V1; adapters GitHub/GitLab = 1b). Grill D1–D10 cerrado. |
 | 2026-08-27 | D11 = A confirmado; **Fase 1 implementada** — `secret_enc` AES-GCM, routes, UI, delivery sync en agent run. |
 | 2026-08-28 | Integración cerrada: sqlc, `registerWebhookRoutes`, `ScheduleAsyncRunInput`, tests unitarios verdes. |
@@ -569,7 +569,7 @@ ssrf              ── ya listo ──► solo outbound
 | D6 | Actor | Stub autónomo (B) |
 | D7 | Plantillas | `body` / `body_json` / `header` (A) |
 | D8 | Eventos outbound | agent_run.* + reindex (A) |
-| D9 | UI | `/v2/operate/webhooks` (A) |
+| D9 | UI | `/admin/operate/webhooks` (A) |
 | D10 | Firma | Solo Gratia V1 (A) |
 | D11 | UX detallada | **Propuesta §13** (pendiente OK) |
 
@@ -579,7 +579,7 @@ ssrf              ── ya listo ──► solo outbound
 
 ## 13. UX admin — propuesta (D11, pendiente confirmación)
 
-> Rol: **admin** (mismo gate que Jobs/DLQ). Shell: `V2Layout` · Alpine · `g2-*` · `gmConfirm`.
+> Rol: **admin** (mismo gate que Jobs/DLQ). Shell: `AdminLayout` · Alpine · `g2-*` · `gmConfirm`.
 
 ### 13.1 Menú y navegación
 
@@ -588,9 +588,9 @@ ssrf              ── ya listo ──► solo outbound
 
 | # | Ítem | Ruta | Notas |
 |---|------|------|-------|
-| 1 | Overview | `/v2/operate/overview` | + card/KPI “Webhooks” (triggers enabled + deliveries 24h) |
-| 2 | Jobs | `/v2/operate/jobs` | existente (incluye filtro `?status=failed` para fallidos) |
-| 3 | **Webhooks** | `/v2/operate/webhooks` | **nuevo** · `available: true` al ship Fase 1 |
+| 1 | Overview | `/admin/operate/overview` | + card/KPI “Webhooks” (triggers enabled + deliveries 24h) |
+| 2 | Jobs | `/admin/operate/jobs` | existente (incluye filtro `?status=failed` para fallidos) |
+| 3 | **Webhooks** | `/admin/operate/webhooks` | **nuevo** · `available: true` al ship Fase 1 |
 | 4 | Autoscaling | … | existente |
 | 5 | Metrics | … | existente |
 
@@ -598,7 +598,7 @@ Footer / Home quick links: opcional enlace “Webhooks” junto a Jobs (misma ol
 
 **No** aparece en Build ni Manage en V1. Deep-link desde ficha de agente = mejora posterior (D9).
 
-### 13.2 Página `/v2/operate/webhooks`
+### 13.2 Página `/admin/operate/webhooks`
 
 ```
 ┌─ Webhooks ────────────────────────────────────── [Refresh] [+ New inbound trigger]
@@ -621,7 +621,7 @@ Footer / Home quick links: opcional enlace “Webhooks” junto a Jobs (misma ol
 |---------|-----------|
 | Name | nombre del trigger |
 | Status | badge Enabled / Disabled |
-| Agent | nombre + link a `/v2/build/agents` (o playground) |
+| Agent | nombre + link a `/admin/build/agents` (o playground) |
 | Endpoint | path corto `/api/v1/hooks/{id}` + botón **Copy URL** (URL absoluta del origin) |
 | Secret | `whsec_ab12…` (prefix) · no plaintext |
 | Last delivery | relative time + status badge |

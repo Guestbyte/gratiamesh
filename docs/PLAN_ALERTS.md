@@ -89,7 +89,7 @@ Configurable **en la suite** (+ defaults instancia):
 | Destinatarios | **Híbrido (D8):** roles y/o emails; unión dedupe. Default sugerido: rol `admin` |
 | Triggers | `pass_rate < pass_rate_min` · `comparison.regression` · opcional “solo schedule” |
 | Canal | SMTP instancia |
-| Payload | Suite name, run id, pass_rate, delta, link `/v2/operate/eval-runs?run_id=` |
+| Payload | Suite name, run id, pass_rate, delta, link `/admin/operate/eval-runs?run_id=` |
 
 **Deps:** summary/comparison ya en `eval_runs`.  
 **Complejidad:** `L` / ~400 LOC (suite + hook post-run + settings SMTP) / riesgo medio.
@@ -117,7 +117,7 @@ Configurable **en la suite** (+ defaults instancia):
 | **2a** | A-FINOPS soft-warn: firing + mail al % cuota / spend_cap (D6) | ✅ MVP | M–L | medio |
 | **2b** | A-FINOPS pause HITL `awaiting_approval` (mismo umbral; post-MVP slice) | ⬜ | L | medio–alto |
 | **3** | Quiet hours (D10) · Slack delivery · quiet hours endurecidos | ⬜ | M | bajo |
-| **UI-O** | Operate `/v2/operate/alerts` inbox (§7.2) — trigger: Slack **o** primer pack Security/Reliability | ✅ impl | M | bajo | · oportunidad documentada también en [`PLAN_PROMETHEUS_GRAFANA` §3.6](PLAN_PROMETHEUS_GRAFANA.md) (B · superficie Alertas; sin dashboard Official de firings) |
+| **UI-O** | Operate `/admin/operate/alerts` inbox (§7.2) — trigger: Slack **o** primer pack Security/Reliability | ✅ impl | M | bajo | · oportunidad documentada también en [`PLAN_PROMETHEUS_GRAFANA` §3.6](PLAN_PROMETHEUS_GRAFANA.md) (B · superficie Alertas; sin dashboard Official de firings) |
 | **4** | Pack **Knowledge** (A-KNOW) | ✅ impl | M | medio |
 | **5** | Pack **Security** (opt-in) | ✅ impl | M | medio (ruido) |
 | **6** | Pack **Reliability** (digests / umbrales) | ✅ impl | M | medio |
@@ -210,7 +210,7 @@ Enfoque **qué puede hacer el usuario / ops** al cerrar cada fase. Sin estimaci�
 
 | Capacidad | Detalle |
 |-----------|---------|
-| Rail | **Operate → Alerts** `/v2/operate/alerts` (§7.3) |
+| Rail | **Operate → Alerts** `/admin/operate/alerts` (§7.3) |
 | Lista | Filtros kind/status/recurso/rango; detalle + deep-links |
 | Overview | KPI firings 24h |
 | Trigger ship | Slack (Fase 3) **o** primer pack Security/Reliability (D7) |
@@ -449,10 +449,10 @@ Eval notify: **Operate → Eval suites** (no Settings).
 | … | **Alerts** | nuevo · `available: true` solo al ship UI-O |
 | … | Autoscaling | existente |
 
-Ruta: **`/v2/operate/alerts`**.  
+Ruta: **`/admin/operate/alerts`**.  
 Overview: KPI **Firings 24h** (sent / skipped / failed) + link a la página.
 
-Patrón visual: mismo shell que [`/v2/operate/webhooks`](WEBHOOKS_PLAN.md) (KPIs + toolbar + tabla + empty state).
+Patrón visual: mismo shell que [`/admin/operate/webhooks`](WEBHOOKS_PLAN.md) (KPIs + toolbar + tabla + empty state).
 
 #### 7.3.2 Wireframe
 
@@ -571,7 +571,7 @@ Ramas menores al implementar (no bloquean diseño): retención/purge de firings;
 
 ### UI-O (§7.3) ✅ impl
 
-- [x] `/v2/operate/alerts` lista + filtros + detalle + deep-links.
+- [x] `/admin/operate/alerts` lista + filtros + detalle + deep-links.
 - [x] Rules + Firings: KPI filter cards, multi-select, bulk actions (enable/disable/severity/reset; delete firings).
 - [x] Overview KPI firings 24h.
 - [x] Link Settings ↔ Operate bidireccional.

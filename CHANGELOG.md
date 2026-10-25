@@ -63,6 +63,14 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - feat(app): complete P2/P2.5 end-user chat shell and branding
 
+## [0.6.1] - 2026-10-25
+
+### Changed
+
+- **Console admin UI** moved from `/v2/*` to **`/admin/*`** (pages, embed, OIDC allowlist, alert links). Legacy `/v2/*` and flat paths redirect to `/admin/*`.
+- **Public site:** `gratiamesh.com/` serves marketing `landing/` via Caddy; **Live demo** → `/admin/login` (Compose and bare `Caddyfile.public`).
+- Docs and Playwright console E2E updated for `/admin` URLs.
+
 ## [Unreleased]
 
 ### Security
@@ -114,7 +122,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Added
 - **Estimador orientativo de costo por ejecución:** editor de agentes consulta precios exactos mantenidos por administradores (USD por millón de tokens) y muestra una proyección solo cuando hay un tope `max_tokens_per_run`; no inventa precios ni sincroniza tarifas en vivo. Mig. 00099.
-- **Agent run-detail nativo (R4/R9, 2026-10-11):** listado `/v2/operate/runs` y traza por run (steps/tools, knowledge hits, latencia y error class) con acceso del propietario, redacción de secretos y límites de almacenamiento · migration 00098 · run traces persistidos por defecto; export OTel de spans con payloads sigue opt-in para no volcar prompts/tool data a logs.
+- **Agent run-detail nativo (R4/R9, 2026-10-11):** listado `/admin/operate/runs` y traza por run (steps/tools, knowledge hits, latencia y error class) con acceso del propietario, redacción de secretos y límites de almacenamiento · migration 00098 · run traces persistidos por defecto; export OTel de spans con payloads sigue opt-in para no volcar prompts/tool data a logs.
 - **Búsqueda híbrida full-text:** tercera rama PostgreSQL `tsvector` + `ts_rank_cd` en RRF (pgvector + pg_trgm + FTS), con columna `search_vector` generada e índice GIN (mig. 00097). Tests de ID exacto y ramas léxicas vacías.
 - **Fuzzing F1–F2 (2026-10-04):** propiedades deterministas (`testing/quick`) + campañas Go fuzz acotadas para sanitización del protocolo de chat, ruteo MIME, extracción UTF-8/Tika y prioridades de jobs. `make fuzz` es independiente de Postgres; `test-all` lo incluye. Sin dependencias nuevas ni cambios de runtime.
 - **R3 follow-ups (2026-10-04):** códigos de error diferenciados en el gate de
@@ -131,7 +139,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
   Settings). Migración 00096.
 - **Bare-metal F2 ✅ (2026-10-04):** sandboxes MCP remotos por URL + probe
   (`POST /api/v1/sandboxes/probe-url`, probe persistido por sandbox, UI
-  `/v2/build/sandboxes` con badge Reachable/Unreachable); operator k8s degrada
+  `/admin/build/sandboxes` con badge Reachable/Unreachable); operator k8s degrada
   501 limpio en bare; sin migración (reusa `internal_base_url`).
 - **Bare-metal F0/F1 (P0):** despliegue self-host sin k8s.
   - F0 (composición de deps + dev compose) ya disponible: `deploy/bare/` —
@@ -146,7 +154,7 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
     `internal_base_url` editable en admin, `POST /api/v1/sandboxes/probe-url`
     (handshake MCP initialize, sin persistir) y `POST /api/v1/sandboxes/{id}/probe`
     (persiste reachable/unreachable + latencia + fecha en `config.probe`);
-    UI `/v2/build/sandboxes` con campo URL, botón Probe y badge por sandbox;
+    UI `/admin/build/sandboxes` con campo URL, botón Probe y badge por sandbox;
     probe anónimo sin transmitir el secreto MCP compartido (URLs que exijan auth
     no son probeables); operator K8s degrada a noop sin k8s. Docs:
     [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) §Remote sandboxes.

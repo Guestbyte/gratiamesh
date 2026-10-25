@@ -224,7 +224,7 @@ Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Escala Deplo
 1. Confirmar que **HPA/KEDA Helm están off** para el mismo target (exclusión mutua — ver [`DEPLOY.md`](DEPLOY.md) §Escalado).
 2. Settings → Autoscaling: `enabled=true`, `dry_run=true`, targets deseados on.
 3. Worker pods tienen `GRATIA_WORKER_DEPLOYMENT_NAME` / `GRATIA_API_DEPLOYMENT_NAME` y RBAC `deployments` get/update/patch.
-4. Observar UI Operate → **Autoscaling** (`/v2/operate/autoscaling`) o API:
+4. Observar UI Operate → **Autoscaling** (`/admin/operate/autoscaling`) o API:
    ```bash
    curl -fsSk -b cookies.txt \
      'https://gratiamesh.local/api/v1/admin/autoscaling/events?limit=20'
@@ -245,7 +245,7 @@ Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Escala Deplo
 ## 3. Failed Jobs (DLQ)
 
 > Los jobs fallidos viven en la misma cola `background_jobs` (estado `failed`).
-> UI: **Operate → Jobs** con filtro `Failed` (`/v2/operate/jobs?status=failed`).
+> UI: **Operate → Jobs** con filtro `Failed` (`/admin/operate/jobs?status=failed`).
 
 ### Ver Jobs Fallados
 

@@ -15,7 +15,7 @@ test.describe('v2 agent versions', () => {
   test('created agent has v1 and versions endpoint lists it', async ({ page }) => {
     const name = `e2e-ver-${Date.now()}`;
     await page.getByTestId('v2-agents-new').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=new/);
     await page.getByTestId('v2-agent-edit-name').fill(name);
     const createRes = page.waitForResponse(
       (r) => r.url().includes('/api/v1/agents') && r.request().method() === 'POST' && r.status() === 201,
@@ -106,7 +106,7 @@ test.describe('v2 agent versions', () => {
     const rows = page.locator('tbody tr');
     await expect(rows.first()).toBeVisible({ timeout: 15000 });
     await rows.first().getByTestId('v2-agents-edit').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=/);
     await expect(page.getByTestId('v2-agent-edit-live-version')).toBeVisible({ timeout: 15000 });
     const versions = page.getByTestId('v2-agent-edit-versions');
     await versions.locator('summary').click();

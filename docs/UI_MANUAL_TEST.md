@@ -6,7 +6,7 @@ Entorno de esta pasada: **https://gratiamesh.com** (alias TLS: `https://vps-78b5
 
 | | |
 |---|---|
-| Login consola | https://gratiamesh.com/v2/login |
+| Login consola | https://gratiamesh.com/admin/login |
 | Chat de producto | https://gratiamesh.com/app/ |
 | Usuario | `root` / `root` (solo este entorno de prueba) |
 | Seed | `fixtures/seed/dev-baseline.json` vía `scripts/seed-import.sh` |
@@ -76,23 +76,23 @@ Agentes de pruebas de memoria (`mem-read-*`, `mem-write-*`) pueden seguir en la 
 
 | # | Acción | Esperado |
 |---|---|---|
-| 0.1 | Abre https://vps-78b52581.vps.ovh.net/v2/login | Formulario con email y contraseña. La página no queda en blanco. |
-| 0.2 | Si ya hay sesión, abre el menú de la inicial (arriba a la derecha) → **Log out** y vuelve al login | Vuelves a `/v2/login`. |
+| 0.1 | Abre https://vps-78b52581.vps.ovh.net/admin/login | Formulario con email y contraseña. La página no queda en blanco. |
+| 0.2 | Si ya hay sesión, abre el menú de la inicial (arriba a la derecha) → **Log out** y vuelve al login | Vuelves a `/admin/login`. |
 
 ## 1. Acceso
 
 | # | Acción | Esperado |
 |---|---|---|
 | 1.1 | Email `root`, contraseña `no-es-la-clave`, **Sign in** | Mensaje de error en el formulario. No entras a la consola. |
-| 1.2 | Email `root`, contraseña `root`, **Sign in** | Entras a `/v2/`. Arriba a la derecha se ve el nombre del usuario `root`. |
-| 1.3 | Recarga `/v2/` | Sigues dentro. No te devuelve al login. |
+| 1.2 | Email `root`, contraseña `root`, **Sign in** | Entras a `/admin/`. Arriba a la derecha se ve el nombre del usuario `root`. |
+| 1.3 | Recarga `/admin/` | Sigues dentro. No te devuelve al login. |
 
 ## 2. Home
 
 | # | Acción | Esperado |
 |---|---|---|
-| 2.1 | En `/v2/` mira las tarjetas y los accesos (Agents, Datasources, Jobs) | La home pinta números o ceros, sin error rojo de carga. |
-| 2.2 | Pulsa el acceso **Agents** | URL `/v2/build/agents`. El rail izquierdo es **Build**. |
+| 2.1 | En `/admin/` mira las tarjetas y los accesos (Agents, Datasources, Jobs) | La home pinta números o ceros, sin error rojo de carga. |
+| 2.2 | Pulsa el acceso **Agents** | URL `/admin/build/agents`. El rail izquierdo es **Build**. |
 
 ## 3. Modelos
 
@@ -110,8 +110,8 @@ Agentes de pruebas de memoria (`mem-read-*`, `mem-write-*`) pueden seguir en la 
 | 4.1 | Build → **Agents** | Ves `GratiaMesh Assistant`. Si el seed de modelos corrió, también `Chat Assistant`, `PoC Echo` y `Support Supervisor`. |
 | 4.2 | Busca `support` | `Support RAG` y `Support Supervisor`, o cero filas si no hubo modelos (`BLOQUEADO`). |
 | 4.3 | KPI o filtro **supervisor** | Solo supervisores. `Support Supervisor` si existe. Al quitar el filtro vuelven las hojas. |
-| 4.4 | Abre `Chat Assistant` o, si no está, `GratiaMesh Assistant` | Editor en `/v2/build/agents/edit?id=…` con nombre y system prompt. **Back** vuelve a la lista sin pedir guardar si no cambiaste nada. |
-| 4.5 | En la lista, pulsa ▶ (Run in Playground) de `PoC Echo` o de `GratiaMesh Assistant` | Abre `/v2/build/playground` con ese agente elegido. |
+| 4.4 | Abre `Chat Assistant` o, si no está, `GratiaMesh Assistant` | Editor en `/admin/build/agents/edit?id=…` con nombre y system prompt. **Back** vuelve a la lista sin pedir guardar si no cambiaste nada. |
+| 4.5 | En la lista, pulsa ▶ (Run in Playground) de `PoC Echo` o de `GratiaMesh Assistant` | Abre `/admin/build/playground` con ese agente elegido. |
 
 ## 5. Tools
 
@@ -168,7 +168,7 @@ Agentes de pruebas de memoria (`mem-read-*`, `mem-write-*`) pueden seguir en la 
 | 10.3 | Manage → **Users** | Hay una fila `root`. |
 | 10.4 | Abre `root` y cierra sin guardar ni borrar | Ficha de usuario visible. |
 | 10.5 | Menú de la inicial → **Log out** | Vuelves al login. |
-| 10.6 | Con la sesión cerrada, abre https://vps-78b52581.vps.ovh.net/v2/build/agents | Te manda a `/v2/login`. No se ve la tabla de agentes. |
+| 10.6 | Con la sesión cerrada, abre https://vps-78b52581.vps.ovh.net/admin/build/agents | Te manda a `/admin/login`. No se ve la tabla de agentes. |
 | 10.7 | Entra otra vez con `root` / `root` | Consuela de nuevo. |
 
 ## 11. Jobs y chat de producto
@@ -194,8 +194,8 @@ Prueba en **teléfono real** o emulador (ancho ~390px). Tras el fix de shell v2 
 
 | # | Acción | Esperado |
 |---|---|---|
-| 13.1 | Abre https://gratiamesh.com/v2/login en portrait | Formulario legible; sin barras de scroll horizontal en la página. |
-| 13.2 | Tras login, ve a `/v2/build/agents` | No aparece la fila de secciones (Home, Build, …) del banner; sí el botón **☰** (menú). |
+| 13.1 | Abre https://gratiamesh.com/admin/login en portrait | Formulario legible; sin barras de scroll horizontal en la página. |
+| 13.2 | Tras login, ve a `/admin/build/agents` | No aparece la fila de secciones (Home, Build, …) del banner; sí el botón **☰** (menú). |
 | 13.3 | Pulsa **☰** | Se abre la paleta de búsqueda/navegación (campo de búsqueda visible). Ciérrala con Esc o clic fuera. |
 | 13.4 | En la misma página, mira debajo del banner | El rail de **Build** es una **franja horizontal** deslizable (Models, Agents, …), no una columna fija a la izquierda. |
 | 13.5 | Abre https://gratiamesh.com/app/ | Barra superior con **☰** y título; el chat ocupa el ancho útil (sidebar oculto por defecto). |

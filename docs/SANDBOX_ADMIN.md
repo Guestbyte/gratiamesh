@@ -6,7 +6,7 @@ Compose puede desplegar runners con `GRATIA_SANDBOX_OPERATOR=docker` y el perfil
 
 | UI | URL | Notas |
 |----|-----|--------|
-| **v2 (preferida)** | https://gratiamesh.local/v2/build/sandboxes | Alpine + tokens `--g2-*`; KPIs, bulk delete, logs, runtime % |
+| **v2 (preferida)** | https://gratiamesh.local/admin/build/sandboxes | Alpine + tokens `--g2-*`; KPIs, bulk delete, logs, runtime % |
 | **v1** | https://gratiamesh.local/admin/sandboxes | Monaco CDN; E2E `e2e/sandboxes.spec.ts` |
 
 Confirmaciones destructivas: siempre `window.gmConfirm` (no `window.confirm`).
@@ -126,7 +126,7 @@ arbitrarios (ver [Clave de plataforma en llamadas MCP](#clave-de-plataforma-en-l
 Si el runner remoto es el runner de GratiaMesh (valida la clave), añade su host a
 `GRATIA_MCP_PLATFORM_KEY_HOSTS`.
 
-- **Formulario:** en `/v2/build/sandboxes`, campo **Remote MCP URL (bare metal)**
+- **Formulario:** en `/admin/build/sandboxes`, campo **Remote MCP URL (bare metal)**
   en New/Edit + botón **Probe** que hace un handshake MCP `initialize` (timeout 5 s)
   y muestra *Reachable (N ms)* / *Unreachable*. No adjunta autenticación aparte ni
   transmite `GRATIA_MCP_PUBLISH_KEY`; endpoints que la exijan no serán alcanzables

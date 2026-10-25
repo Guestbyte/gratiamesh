@@ -69,7 +69,7 @@ gratiamesh llm providers delete openrouter --yes $SRV
 
 ## 4. UI v2 — paridad con CLI
 
-Abrir `https://gratiamesh.local/v2/build/models`
+Abrir `https://gratiamesh.local/admin/build/models`
 
 | # | Pestaña | Verificación |
 |---|---------|--------------|

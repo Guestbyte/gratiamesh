@@ -48,7 +48,7 @@ D0 deps ──► D1 MCP transport + bearer ──► D2 PoC manual/smoke
 | D1.2 | Bearer desde config servidor | Reutilizar `auth_type` / secret en JSON `mcp_servers.config` **o** mig `00100_mcp_server_auth.sql` si hace falta columna `auth_secret_enc` (AES-GCM vía helper compartido con webhooks) | `mcp_auth.go`, `queries/mcp*.sql`, sqlc | Tests regresión MEM-0 + bearer a URL externa |
 | D1.3 | Parser SSE | Si `Content-Type: text/event-stream`, acumular `data:` hasta JSON-RPC del `id` | `mcp_transport.go` | Test con fixture SSE |
 | D1.4 | Sesión MCP | `Mcp-Session-Id` tras `initialize`; `notifications/initialized`; cache init key = `url\|hash(secret)` | idem | Test 404 sesión → re-init |
-| D1.5 | UI MCP (opcional en D1, obligatorio antes D4) | `/v2/build/tools` MCP: Auth none / platform key / bearer, secret write-only, `has_secret` en GET | frontend + handler | Smoke manual |
+| D1.5 | UI MCP (opcional en D1, obligatorio antes D4) | `/admin/build/tools` MCP: Auth none / platform key / bearer, secret write-only, `has_secret` en GET | frontend + handler | Smoke manual |
 | D1.6 | Registro servidor ai-memory interno | Seed o doc: URL `http://127.0.0.1:49374/mcp` (host) / `http://ai-memory:49374/mcp` (compose), `auth_type=bearer`, secret desde env admin | `fixtures/` o Settings | `curl` manual con token |
 
 **Complejidad:** `M` / ~250–350 LOC / riesgo **medio** (regresión MCP sandbox) / `internal/tools/` / `make test` + `make fuzz` en parser SSE.
@@ -152,8 +152,8 @@ POST agent-memories
 
 | # | Paso | Ruta / artefacto | Detalle |
 |---|------|------------------|---------|
-| D4.1 | Navegación | `V2Layout` / Discover | Entrada **Memorias** (`/v2/discover/memories`) |
-| D4.2 | Lista | `memories.astro` + `public/lib/v2/memories.js` | KPIs: total, agentes, estado sidecar, última actividad |
+| D4.1 | Navegación | `AdminLayout` / Discover | Entrada **Memorias** (`/admin/discover/memories`) |
+| D4.2 | Lista | `memories.astro` + `public/lib/admin/memories.js` | KPIs: total, agentes, estado sidecar, última actividad |
 | D4.3 | Crear/editar | Modal o página | name, slug, description, write_budget_per_run, TTL optional |
 | D4.4 | Detalle tabs | **Agentes** (grid bind R/W), **Contenido** (iframe/link RO a `/web` vía proxy admin si hace falta), **Probar** (P4) |
 | D4.5 | Agent editor | `agent-edit.js` + astro | Sección **Memorias compartidas** separada de Knowledge; modal vincular |
@@ -176,7 +176,7 @@ POST agent-memories
 | D5.1 | TTL default por memoria | Campo + passthrough ai-memory store options cuando API lo exponga |
 | D5.2 | Purga al borrar memoria | Job deprovision con confirmación UI (`gmConfirm`) |
 | D5.3 | Export DSAR | Admin export proyecto (backup tar) + audit log |
-| D5.4 | Operate KPIs | `/v2/operate/…` o dashboard existente: `gratiamesh_agent_memory_*` |
+| D5.4 | Operate KPIs | `/admin/operate/…` o dashboard existente: `gratiamesh_agent_memory_*` |
 | D5.5 | Alert sidecar down | Integrar health en alerts plan §PLAN_ALERTS o badge Settings |
 | D5.6 | HITL escrituras (opcional) | Enlazar L2 gates: write team memory requiere aprobación — **solo si roadmap #1 activo** |
 | D5.7 | Doc ops | `docs/MEMORY_ADMIN.md` | backup, rotate pepper, upgrade 2.6.x digest |
@@ -269,7 +269,7 @@ Cada bloque es mergeable con gates propios.
 | [`PLAN_AI_MEMORY.md`](PLAN_AI_MEMORY.md) | Sidecar, tools allowlist, §10 escenarios smoke |
 | [`deploy/bare/README.md`](../deploy/bare/README.md) | `memory-up` |
 | [`docs/TEST_VPS_OVH.md`](TEST_VPS_OVH.md) | Validación remota |
-| [`gratia-frontend/public/lib/v2/agent-edit.js`](../gratia-frontend/public/lib/v2/agent-edit.js) | Patrón knowledge_ids → memory members |
+| [`gratia-frontend/public/lib/admin/agent-edit.js`](../gratia-frontend/public/lib/admin/agent-edit.js) | Patrón knowledge_ids → memory members |
 
 ---
 
