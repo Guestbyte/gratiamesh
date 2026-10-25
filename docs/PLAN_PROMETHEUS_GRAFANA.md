@@ -4,7 +4,7 @@
 > **Flota (2026-10-19):** el dashboard Official **Agent** incluye la tabla `gratia_metrics.v_agent_fleet` (actividad, tokens 30d, eval, errores de tools, `review_hint`). No sustituye acciones de consola ni agentes fuera de la instancia.  
 > **Encaje roadmap:** **#14** cerrado · sustituye el alcance “solo docs” de [`PLAN_ALERTS.md`](PLAN_ALERTS.md) fase 7  
 > **Diferido (no bloquea cierre):** F7 SSO-B (OIDC) · F8 SpendAnomaly / ROI · contact points Slack/webhook → [`TODO_DEFERRED`](private/docs/TODO_DEFERRED.md)  
-> **No confundir con:** plano de **alertas in-app** (SMTP/Slack + `alert_firings`) · Operate `/v2/operate/metrics` · Marimo ([`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md) — descartado)  
+> **No confundir con:** plano de **alertas in-app** (SMTP/Slack + `alert_firings`) · Operate `/admin/operate/metrics` · Marimo ([`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md) — descartado)  
 > **Refs:** [`OPERATIONS.md`](OPERATIONS.md) §2 · [`TODO_DONE.md`](TODO_DONE.md) · `make observability-up`
 
 ---
@@ -46,7 +46,7 @@ Al instalar GratiaMesh (Helm / `platform install` / `make prod`), el admin puede
 |-------|------------|
 | `GET /metrics` | ✅ texto Prometheus; gated por `metrics.view` ([`routes_system.go`](../gratia-backend/internal/server/routes_system.go)) |
 | Contadores | ✅ uptime, mem, goroutines, queue, RAG, extraction, eval, autoscaling, guardrails, context_policy, … ([`handlers/metrics.go`](../gratia-backend/internal/handlers/metrics.go), `internal/metrics/`) |
-| Operate metrics | ✅ parsea `/metrics` + overview API ([`/v2/operate/metrics`](../gratia-frontend/src/pages/v2/operate/metrics.astro)) |
+| Operate metrics | ✅ parsea `/metrics` + overview API ([`/admin/operate/metrics`](../gratia-frontend/src/pages/admin/operate/metrics.astro)) |
 | Helm chart | ❌ sin Prometheus/Grafana; README k3s-dev lista “añadir prometheus + grafana” como próximo paso |
 | `make dev-observability` | ⚠️ citado en `STATUS.md` / `AGENTS.md`; **no existe** target en Makefile raíz — gap a cerrar al implementar |
 | Tracing | ✅ OTLP LangSmith/Langfuse opt-in (independiente de este plan) |

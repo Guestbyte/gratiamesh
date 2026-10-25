@@ -1,18 +1,18 @@
 ---
-/** Legacy admin route → Console (/v2/login/). */
+/** Legacy admin route → Console (/admin/login/). */
 export const prerender = true;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0;url=/v2/login/" />
+    <meta http-equiv="refresh" content="0;url=/admin/login/" />
     <title>Redirecting…</title>
     <script is:inline>
-      location.replace('/v2/login/' + location.search + location.hash);
+      location.replace('/admin/login/' + location.search + location.hash);
     </script>
   </head>
   <body>
-    <p><a href="/v2/login/">Continue to Console</a></p>
+    <p><a href="/admin/login/">Continue to Console</a></p>
   </body>
 </html>

@@ -199,7 +199,7 @@ Matriz según convención repo (`AGENTS.md` §14 — sin estimaciones temporales
 | **1** | `panel_ising.go`: binarización, `FitIsingPanel` (EM + pseudo-likelihood), `IsingDecision`, fallback weighted | L | ~600 | medio | `internal/eval/` | unit + golden synthetic (panel correlacionado → mejora vs majority) |
 | **2** | Runner: resolver panel, `ScorePanelCase` paralelo, 2ª pasada de decisión, persistir `panel_votes` + fit | L | ~400 | alto | `evalrunner/`, `internal/jobs/` | smoke k3s suite llm_panel |
 | **2** | Summary/comparison + métricas Prometheus | M | ~200 | medio | `evalrunner/run.go`, `compare.go`, `metrics/` | smoke LLM compare |
-| **3** | UI Operate: edit suite (panel), run detail (redundancy + heatmap correlación), banner warning | L | ~600 | medio | `eval-*.astro`, `public/lib/v2/` | E2E `operate-eval.spec.ts` ampliado |
+| **3** | UI Operate: edit suite (panel), run detail (redundancy + heatmap correlación), banner warning | L | ~600 | medio | `eval-*.astro`, `public/lib/admin/` | E2E `operate-eval.spec.ts` ampliado |
 | **3** | API `/eval/runs/{id}/panel` + CLI `eval runs panel` | M | ~200 | bajo | handlers + `gratiamesh-cli/` | `make test-cli` + curl |
 
 **Dependencia clave:** Fase 3 (dashboard) puede empezar en paralelo con Fase 2 (runner) porque consume JSONB ya persistido; pero la **medida** de mejora (Fase "4", no contada) requiere golden con `expected_answer` real.

@@ -1,18 +1,18 @@
 ---
-/** Legacy admin route → Console (/v2/build/tools/). */
+/** Legacy admin route → Console (/admin/build/tools/). */
 export const prerender = true;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0;url=/v2/build/tools/" />
+    <meta http-equiv="refresh" content="0;url=/admin/build/tools/" />
     <title>Redirecting…</title>
     <script is:inline>
-      location.replace('/v2/build/tools/' + location.search + location.hash);
+      location.replace('/admin/build/tools/' + location.search + location.hash);
     </script>
   </head>
   <body>
-    <p><a href="/v2/build/tools/">Continue to Console</a></p>
+    <p><a href="/admin/build/tools/">Continue to Console</a></p>
   </body>
 </html>

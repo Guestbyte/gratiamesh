@@ -19,7 +19,7 @@ Authz never trusts JWT `role` alone. `/auth/me` returns `permissions`, `roles` (
 1. Open **Manage → Groups** → **New group** → name `auditors`.
 2. Check role **`analyst`** (or `readonly`).
 3. Select member users → **Save**.
-4. Confirm: user opens `/v2/operate/metrics`, cannot create agents (`POST /api/v1/agents` → 403).
+4. Confirm: user opens `/admin/operate/metrics`, cannot create agents (`POST /api/v1/agents` → 403).
 
 Alternative without groups: **Users** → edit user → assign role `analyst`.
 
@@ -27,7 +27,7 @@ Alternative without groups: **Users** → edit user → assign role `analyst`.
 
 Groups **do not** carry permission codes. They inherit **roles**. The admin path is: **RBAC → custom role (permission matrix) → Groups → attach that role → members**.
 
-| Team | Custom role (example name) | Permissions | What they see in `/v2` |
+| Team | Custom role (example name) | Permissions | What they see in `/admin` |
 |------|----------------------------|-------------|------------------------|
 | **A — Eval operators** | `eval-operators` | `ui.admin_access`, `eval.read`, `eval.manage` | Operate → Eval datasets / suites / runs. Create, import, run, schedule, cancel, prompt-improve. |
 | **B — Eval + FinOps viewers** | `eval-viewers` (or `finops`) | `ui.admin_access`, `eval.read`, `metrics.view` | Eval **results** (runs, PDF) + Operate → **Metrics**. No create/run/delete (those buttons hide without `eval.manage`). |
@@ -49,7 +49,7 @@ The Groups form shows **Effective permissions** (union of the checked roles) so 
 | Create/edit users, group members | `users.manage` **or** (groups) `rbac.manage` |
 | Assign system roles to users | `rbac.assign` |
 | Custom roles / permission matrix | `rbac.manage` |
-| Enter `/v2` shell | `ui.admin_access` |
+| Enter `/admin` shell | `ui.admin_access` |
 
 ## UI behaviour
 

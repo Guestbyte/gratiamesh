@@ -244,7 +244,7 @@ Nuevo `templates/ai-memory.yaml` siguiendo el patrón de `tika.yaml` / `observab
 | `Mcp-Session-Id` | idem | capturar en `initialize`, reenviar; reinicializar ante 404 de sesión |
 | `notifications/initialized` | idem | tras `initialize` (spec) |
 | Clave de cache de init | idem | `server|url|hash(credencial)` (rotar el token no debe reutilizar un init viejo) |
-| API/UI de MCP servers | handlers + `/v2/build/tools` (MCP) | campo Auth (none / platform key / bearer), write-only; GET devuelve `has_secret` |
+| API/UI de MCP servers | handlers + `/admin/build/tools` (MCP) | campo Auth (none / platform key / bearer), write-only; GET devuelve `has_secret` |
 | Tests | `mcp_transport_test.go` | httptest que reproduce 401/406/SSE/sesión; fuzz del parser SSE (encaja en `make fuzz`) |
 
 Con esto `mcp.go` (475 líneas hoy) baja de ~400 líneas (regla de calidad de QA).

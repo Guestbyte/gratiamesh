@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 
 const CASES: { from: string; to: RegExp }[] = [
-  { from: '/', to: /\/v2\/?$/ },
-  { from: '/login', to: /\/v2\/login\/?/ },
-  { from: '/agents', to: /\/v2\/build\/agents\/?/ },
-  { from: '/knowledge', to: /\/v2\/discover\/knowledge\/?/ },
-  { from: '/admin/jobs', to: /\/v2\/operate\/jobs\/?/ },
-  { from: '/chat?agent=x', to: /\/v2\/build\/playground\/?\?agent=x/ },
+  { from: '/login', to: /\/admin\/login\/?/ },
+  { from: '/agents', to: /\/admin\/build\/agents\/?/ },
+  { from: '/knowledge', to: /\/admin\/discover\/knowledge\/?/ },
+  { from: '/admin/jobs', to: /\/admin\/operate\/jobs\/?/ },
+  { from: '/chat?agent=x', to: /\/admin\/build\/playground\/?\?agent=x/ },
+  { from: '/admin/build/agents', to: /\/admin\/build\/agents\/?/ },
 ];
 
 for (const { from, to } of CASES) {

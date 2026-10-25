@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const sandbox = {};
-const source = fs.readFileSync(path.join(__dirname, '../../public/lib/v2/markdown-safety.js'), 'utf8');
+const source = fs.readFileSync(path.join(__dirname, '../../public/lib/admin/markdown-safety.js'), 'utf8');
 vm.runInNewContext(source, sandbox);
 const { isSafeMarkdownHref } = sandbox.GratiaMarkdownSafety;
 
@@ -14,7 +14,7 @@ test('allows http(s), mailto, and same-origin relative links', () => {
     'https://example.com/report',
     'http://example.com/report',
     'mailto:ops@example.com',
-    '/v2/agents',
+    '/admin/agents',
     './guide',
     '../guide',
     '#section',

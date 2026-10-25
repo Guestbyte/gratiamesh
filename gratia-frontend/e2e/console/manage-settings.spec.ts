@@ -4,7 +4,7 @@ test.describe('v2 manage settings', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/manage/settings');
+    await page.goto('/admin/manage/settings');
   });
 
   test('loads settings and shows the save action disabled', async ({ page }) => {

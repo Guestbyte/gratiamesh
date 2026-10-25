@@ -39,7 +39,7 @@ func (s *Server) registerOIDCRoutes(deps routeDeps) {
 		OperationID: "callbackOIDC",
 		Tags:        []string{"Auth"},
 		Responses: map[int]docs.Response{
-			http.StatusFound: {Description: "Redirect to /v2 or /app"},
+			http.StatusFound: {Description: "Redirect to /admin or /app"},
 		},
 	})
 

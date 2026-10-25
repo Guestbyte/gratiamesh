@@ -4,7 +4,7 @@ test.describe('v2 build models', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/build/models');
+    await page.goto('/admin/build/models');
   });
 
   test('loads the models table', async ({ page }) => {
