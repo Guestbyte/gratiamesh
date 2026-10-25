@@ -107,7 +107,8 @@ Sin Tika (perfil `tika` no levantado). Postgres + Bifrost + SeaweedFS en Docker;
 ```bash
 # Desde el repo (agente / portátil), con .secrets/vps-ovh-test.env:
 make vps-sync              # solo rsync
-make vps-deploy            # rsync + frontend-embed + build-binaries + bare-host-restart
+make vps-compose-deploy    # producción gratiamesh.com: imágenes Docker 0.x + compose (recomendado)
+make vps-deploy            # bare host (binarios en ~/gratiamesh; no sustituye compose en :443)
 VPS_DEPLOY_EMBED=0 make vps-deploy   # solo Go (UI ya embebida en el sync)
 
 # En deploy/bare/.env (make bare-env):
