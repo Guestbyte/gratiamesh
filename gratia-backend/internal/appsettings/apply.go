@@ -333,9 +333,12 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 // (PLAN_END_USER_CHAT P2). Only validated hex colours and a fixed radius enum
 // are accepted; free-form CSS is intentionally rejected (OSS MVP).
 type BrandTheme struct {
-	Primary string `json:"primary,omitempty"`
-	Accent  string `json:"accent,omitempty"`
-	Radius  string `json:"radius,omitempty"`
+	Primary   string `json:"primary,omitempty"`
+	Secondary string `json:"secondary,omitempty"`
+	Accent    string `json:"accent,omitempty"`
+	Surface   string `json:"surface,omitempty"`
+	OnPrimary string `json:"on_primary,omitempty"`
+	Radius    string `json:"radius,omitempty"`
 }
 
 const (
@@ -359,11 +362,10 @@ func normalizeBrandTheme(raw json.RawMessage) []byte {
 		return brandThemeDefaults
 	}
 	out := map[string]interface{}{}
-	if c, ok := in["primary"].(string); ok && validHexColor(c) {
-		out["primary"] = strings.ToLower(c)
-	}
-	if c, ok := in["accent"].(string); ok && validHexColor(c) {
-		out["accent"] = strings.ToLower(c)
+	for _, key := range []string{"primary", "secondary", "accent", "surface", "on_primary"} {
+		if c, ok := in[key].(string); ok && validHexColor(c) {
+			out[key] = strings.ToLower(c)
+		}
 	}
 	if r, ok := in["radius"].(string); ok {
 		switch r {

@@ -27,6 +27,7 @@
         breakerSaving: false,
         breakerForm: { enabled: true, failure_threshold: 5, open_timeout_seconds: 30 },
         avatarUrl: '',
+        faviconUrl: '',
         form: {},
         chatLlms: [],
         orig: '',
@@ -418,16 +419,28 @@
         },
         hydrateBrand(data) {
           const bt = this.parseQuota(data.brand_theme) || {};
+          this.form.brand_primary = typeof bt.primary === 'string' && bt.primary ? bt.primary : '#0f766e';
+          this.form.brand_secondary = typeof bt.secondary === 'string' && bt.secondary ? bt.secondary : '#64748b';
           this.form.brand_accent = typeof bt.accent === 'string' && bt.accent ? bt.accent : '#6366f1';
+          this.form.brand_surface = typeof bt.surface === 'string' && bt.surface ? bt.surface : '#1e293b';
+          this.form.brand_on_primary = typeof bt.on_primary === 'string' && bt.on_primary ? bt.on_primary : '#ffffff';
           this.form.brand_radius = bt.radius || 'md';
           this.form.show_powered_by = data.show_powered_by !== false;
           this.form._brand_raw = bt;
+          this.faviconUrl = data.branding_favicon_url || data.favicon_url || '';
         },
         brandPayload() {
           const raw = (this.form._brand_raw && typeof this.form._brand_raw === 'object') ? this.form._brand_raw : {};
           const out = Object.assign({}, raw);
-          const accent = String(this.form.brand_accent || '').trim();
-          out.accent = /^#[0-9a-fA-F]{6}$/.test(accent) ? accent.toLowerCase() : '';
+          const hex = (v) => {
+            const s = String(v || '').trim();
+            return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : '';
+          };
+          out.primary = hex(this.form.brand_primary);
+          out.secondary = hex(this.form.brand_secondary);
+          out.accent = hex(this.form.brand_accent);
+          out.surface = hex(this.form.brand_surface);
+          out.on_primary = hex(this.form.brand_on_primary);
           out.radius = this.form.brand_radius || 'md';
           return out;
         },
@@ -732,6 +745,37 @@
             await this.load();
           } catch (_e) {
             this.error = 'Failed to remove avatar.';
+          }
+        },
+
+        async uploadFavicon(ev) {
+          const file = ev.target.files && ev.target.files[0];
+          if (!file) return;
+          const body = new FormData();
+          body.append('file', file);
+          try {
+            const res = await fetch('/api/v1/app-settings/branding/favicon', {
+              method: 'POST',
+              body,
+              credentials: 'include',
+            });
+            if (!res.ok) throw new Error('upload failed');
+            this.faviconUrl = '/api/v1/branding/favicon';
+            await this.load();
+          } catch (_e) {
+            this.error = 'Favicon upload failed.';
+          } finally {
+            ev.target.value = '';
+          }
+        },
+
+        async deleteFavicon() {
+          try {
+            await fetch('/api/v1/app-settings/branding/favicon', { method: 'DELETE', credentials: 'include' });
+            this.faviconUrl = '';
+            await this.load();
+          } catch (_e) {
+            this.error = 'Failed to remove favicon.';
           }
         },
 
