@@ -4,7 +4,7 @@ test.describe('v2 manage identity (OIDC)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test('lists identity page and creates then deletes a provider', async ({ page }) => {
-    await page.goto('/v2/manage/identity');
+    await page.goto('/admin/manage/identity');
     await expect(page.getByTestId('v2-identity-new')).toBeVisible({ timeout: 20000 });
     await expect(page.getByTestId('v2-identity-redirect')).toContainText('/api/v1/auth/oidc/callback');
 

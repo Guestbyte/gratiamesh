@@ -1,0 +1,322 @@
+---
+import '@styles/global.css';
+import '@lib/gratia-v2-theme.css';
+import FaviconLinks from '@components/FaviconLinks.astro';
+
+export const prerender = true;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <FaviconLinks />
+    <title>Setup — GratiaMesh</title>
+    <style>
+      [x-cloak] { display: none !important; }
+      .setup { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem 1rem; background: var(--g2-bg); color: var(--g2-text-1); color-scheme: dark; font-family: var(--g2-font-sans), system-ui, sans-serif; }
+      .setup__card { width: min(720px, 100%); background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 12px; padding: 1.5rem; color: var(--g2-text-1); }
+      .setup h1, .setup label, .setup li { color: var(--g2-text-1); }
+      .setup h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
+      .setup p.lead { margin: 0 0 1rem; color: var(--g2-text-2); }
+      .setup label { display: block; font-size: 0.85rem; margin: 0.75rem 0 0.25rem; }
+      .setup input, .setup select, .setup textarea { width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border-radius: 8px; border: 1px solid var(--g2-border); background: var(--g2-grey-8); color: var(--g2-text-1); caret-color: var(--g2-text-1); color-scheme: dark; }
+      .setup input::placeholder, .setup textarea::placeholder { color: var(--g2-text-3); opacity: 1; }
+      .setup select option { color: var(--g2-text-1); background: var(--g2-surface); }
+      .setup textarea { min-height: 6rem; }
+      .setup__row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+      .setup__row > * { flex: 1 1 12rem; min-width: 0; }
+      @media (max-width: 480px) {
+        .setup { padding: 1.25rem 0.75rem; }
+        .setup__card { padding: 1.15rem 0.9rem; }
+        .setup__row { flex-direction: column; }
+        .setup__row > * { flex: 1 1 auto; width: 100%; }
+      }
+      .setup button { margin-top: 1rem; padding: 0.55rem 0.9rem; border-radius: 8px; border: 0; background: var(--g2-accent, #3b6cff); color: white; cursor: pointer; }
+      .setup button[disabled] { opacity: 0.6; cursor: default; }
+      .setup button.secondary { background: transparent; color: var(--g2-text-1); border: 1px solid var(--g2-border); }
+      .setup__error { color: #d4534a; margin: 0.75rem 0 0; }
+      .setup__hint { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--g2-text-2); }
+      .setup__ok { color: #2f9e6b; }
+      .setup__miss { color: #d4534a; }
+      .setup__secret { position: relative; }
+      .setup__secret input { padding-right: 2.6rem; }
+      .setup button.setup__eye { position: absolute; right: 0.3rem; top: 50%; transform: translateY(-50%); margin: 0; padding: 0.2rem; width: 2rem; height: 2rem; display: grid; place-items: center; background: transparent; color: var(--g2-text-2); border: 0; }
+      .setup__eye svg { width: 1.15rem; height: 1.15rem; }
+      .setup__meter { display: flex; gap: 0.35rem; margin-top: 0.7rem; }
+      .setup__meter span { flex: 1; height: 4px; border-radius: 99px; background: var(--g2-border, #3a3a3a); }
+      .setup__meter span.on-1 { background: #d4534a; }
+      .setup__meter span.on-2 { background: #c48a2a; }
+      .setup__meter span.on-3 { background: #3b6cff; }
+      .setup__meter span.on-4 { background: #2f9e6b; }
+      .setup__meter-label { margin: 0.35rem 0 0; font-size: 0.8rem; }
+      .setup__meter-label.on-1 { color: #d4534a; }
+      .setup__meter-label.on-2 { color: #c48a2a; }
+      .setup__meter-label.on-3 { color: #7aa2ff; }
+      .setup__meter-label.on-4 { color: #2f9e6b; }
+    </style>
+  </head>
+  <body>
+    <main class="setup" x-data="g2Setup()" x-init="boot()" data-testid="setup-shell">
+      <div class="setup__card">
+        <h1 x-text="heading">Set up Gratia</h1>
+        <p class="lead" x-show="phase === 'boot'">Checking this instance…</p>
+
+        <section x-show="phase === 'health'" x-cloak data-testid="setup-health">
+          <p class="lead">Waiting for Postgres, Bifrost, and object storage.</p>
+          <ul>
+            <template x-for="row in healthRows" :key="row.name">
+              <li><span x-text="row.name"></span>: <span :class="row.ok ? 'setup__ok' : 'setup__miss'" x-text="row.value"></span></li>
+            </template>
+          </ul>
+        </section>
+
+        <section x-show="phase === 'password'" x-cloak data-testid="setup-password">
+          <p class="lead">Choose a password for this console. It replaces the built-in default.</p>
+          <form @submit.prevent="savePassword">
+            <label for="setup-password">New password</label>
+            <div class="setup__secret">
+              <input id="setup-password" :type="showPassword ? 'text' : 'password'" x-model="password" autocomplete="new-password" required data-testid="setup-password-input" />
+              <button type="button" class="setup__eye" @click="showPassword = !showPassword" :aria-label="showPassword ? 'Hide password' : 'Show password'" data-testid="setup-password-toggle">
+                <svg x-show="!showPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg x-show="showPassword" x-cloak viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-4.4"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a18.4 18.4 0 0 1-3.2 4.2"/><path d="M6.1 6.1C3.7 7.8 2 12 2 12s3.5 7 10 7a10.7 10.7 0 0 0 4.1-.8"/></svg>
+              </button>
+            </div>
+            <div class="setup__meter" data-testid="setup-password-meter" aria-hidden="true">
+              <template x-for="i in 4" :key="i">
+                <span :class="passwordScore >= i ? 'on-' + passwordScore : ''"></span>
+              </template>
+            </div>
+            <p class="setup__meter-label" :class="passwordScore ? 'on-' + passwordScore : ''" x-text="passwordLabel" x-show="password"></p>
+            <p class="setup__hint">Use at least 10 characters, with upper case, lower case, and a number.</p>
+            <label for="setup-password-2">Confirm password</label>
+            <div class="setup__secret">
+              <input id="setup-password-2" :type="showPassword ? 'text' : 'password'" x-model="password2" autocomplete="new-password" required data-testid="setup-password-confirm" />
+            </div>
+            <p class="setup__error" x-show="error" x-text="error" data-testid="setup-error"></p>
+            <button type="submit" :disabled="busy || !passwordReady" data-testid="setup-password-submit">Save password</button>
+          </form>
+        </section>
+
+        <section x-show="phase === 'model'" x-cloak data-testid="setup-model">
+          <p class="lead">One chat model for the assistant. It must accept images, declare tool calling, offer at least 16384 tokens of context, and answer a probe within 20 seconds. Embedding models are not accepted.</p>
+          <form @submit.prevent="saveModel">
+            <div class="setup__row">
+              <div>
+                <label for="setup-kind">Provider</label>
+                <select id="setup-kind" x-model="providerKind" @change="syncProviderName" required data-testid="setup-provider-kind">
+                  <option value="" disabled>Select provider</option>
+                  <template x-for="k in kinds" :key="k">
+                    <option :value="k" x-text="k"></option>
+                  </template>
+                </select>
+              </div>
+              <div>
+                <label for="setup-provider">Provider id</label>
+                <input id="setup-provider" x-model="providerName" required data-testid="setup-provider-name" />
+              </div>
+            </div>
+            <label for="setup-key">API key</label>
+            <input id="setup-key" type="password" x-model="apiKey" autocomplete="off" required data-testid="setup-api-key" />
+            <label for="setup-model-name">Model name</label>
+            <input id="setup-model-name" x-model="modelName" placeholder="openai/gpt-4o" required data-testid="setup-model-name" />
+            <ul x-show="reasons.length" data-testid="setup-reasons">
+              <template x-for="reason in reasons" :key="reason">
+                <li class="setup__miss" x-text="reason"></li>
+              </template>
+            </ul>
+            <p class="setup__error" x-show="error" x-text="error"></p>
+            <button type="submit" :disabled="busy" data-testid="setup-model-submit">Probe and continue</button>
+          </form>
+        </section>
+      </div>
+    </main>
+    <script is:inline>
+      function scoreSetupPassword(value) {
+        const text = String(value || '');
+        if (!text || text === 'root') return text ? 1 : 0;
+        let classes = 0;
+        if (/[a-z]/.test(text)) classes += 1;
+        if (/[A-Z]/.test(text)) classes += 1;
+        if (/[0-9]/.test(text)) classes += 1;
+        if (/[^A-Za-z0-9]/.test(text)) classes += 1;
+        if (text.length < 8) return 1;
+        if (text.length >= 12 && classes >= 3) return 4;
+        if (text.length >= 10 && classes >= 3) return 3;
+        if (classes >= 2) return 2;
+        return 1;
+      }
+      document.addEventListener('alpine:init', () => {
+        window.Alpine.data('g2Setup', () => ({
+          phase: 'boot',
+          busy: false,
+          error: '',
+          reasons: [],
+          healthRows: [],
+          healthTimer: null,
+          password: '',
+          password2: '',
+          showPassword: false,
+          kinds: ['openrouter', 'openai', 'anthropic', 'google', 'gemini', 'azure', 'groq', 'mistral', 'cohere', 'ollama', 'bedrock', 'custom'],
+          providerKind: '',
+          providerName: '',
+          apiKey: '',
+          modelName: '',
+          assistantId: '',
+          get heading() {
+            if (this.phase === 'password') return 'Administrator password';
+            if (this.phase === 'model') return 'Base model';
+            return 'Set up Gratia';
+          },
+          get passwordScore() {
+            return scoreSetupPassword(this.password);
+          },
+          get passwordLabel() {
+            return ['', 'Too weak', 'Fair', 'Good', 'Strong'][this.passwordScore] || '';
+          },
+          get passwordReady() {
+            return this.passwordScore >= 3 && this.password === this.password2 && this.password !== 'root';
+          },
+          async boot() {
+            try {
+              const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+              if (!meRes.ok) {
+                window.location.replace('/admin/login/?next=' + encodeURIComponent('/admin/setup/'));
+                return;
+              }
+              const me = await meRes.json();
+              if (!me.setup_required) {
+                window.location.replace('/admin/');
+                return;
+              }
+            } catch (_e) {
+              window.location.replace('/admin/login/?next=' + encodeURIComponent('/admin/setup/'));
+              return;
+            }
+            await this.refresh();
+          },
+          async refresh() {
+            const healthy = await this.pollHealth();
+            if (!healthy) {
+              this.phase = 'health';
+              this.scheduleHealth();
+              return;
+            }
+            this.stopHealth();
+            const res = await fetch('/api/v1/setup', { credentials: 'include' });
+            if (res.status === 401) {
+              window.location.replace('/admin/login/?next=' + encodeURIComponent('/admin/setup/'));
+              return;
+            }
+            if (!res.ok) {
+              this.error = 'Setup status is unavailable.';
+              return;
+            }
+            const data = await res.json();
+            if (!data.setup_required) {
+              window.location.replace('/admin/');
+              return;
+            }
+            this.assistantId = data.assistant_id || '';
+            if (data.password_is_default) {
+              this.phase = 'password';
+              return;
+            }
+            this.phase = 'model';
+          },
+          scheduleHealth() {
+            if (this.healthTimer) return;
+            this.healthTimer = setInterval(() => this.refresh(), 3000);
+          },
+          stopHealth() {
+            if (this.healthTimer) clearInterval(this.healthTimer);
+            this.healthTimer = null;
+          },
+          async pollHealth() {
+            try {
+              const res = await fetch('/health', { credentials: 'include' });
+              const data = res.ok ? await res.json() : {};
+              const rows = [
+                { name: 'Postgres', value: data.db || 'unavailable', ok: data.db === 'ok' },
+                { name: 'Bifrost', value: data.bifrost || 'unavailable', ok: data.bifrost === 'ok' },
+                { name: 'Storage', value: data.storage || 'unavailable', ok: data.storage === 'ok' },
+              ];
+              this.healthRows = rows;
+              return rows.every((r) => r.ok);
+            } catch (_e) {
+              this.healthRows = [
+                { name: 'Postgres', value: 'unavailable', ok: false },
+                { name: 'Bifrost', value: 'unavailable', ok: false },
+                { name: 'Storage', value: 'unavailable', ok: false },
+              ];
+              return false;
+            }
+          },
+          syncProviderName() {
+            if (!this.providerKind) return;
+            if (!this.providerName || this.kinds.includes(this.providerName)) this.providerName = this.providerKind;
+          },
+          async savePassword() {
+            this.error = '';
+            if (this.passwordScore < 3 || this.password === 'root') {
+              this.error = 'Use at least 10 characters, with upper case, lower case, and a number.';
+              return;
+            }
+            if (this.password !== this.password2) {
+              this.error = 'Passwords do not match.';
+              return;
+            }
+            this.busy = true;
+            try {
+              const res = await fetch('/api/v1/users/me', {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: this.password }),
+              });
+              if (!res.ok) {
+                this.error = 'Could not save the password.';
+                return;
+              }
+              this.password = '';
+              this.password2 = '';
+              this.phase = 'model';
+            } finally {
+              this.busy = false;
+            }
+          },
+          async saveModel() {
+            this.error = '';
+            this.reasons = [];
+            this.busy = true;
+            try {
+              const res = await fetch('/api/v1/setup/base-model', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  provider_name: this.providerName,
+                  provider_kind: this.providerKind,
+                  api_key: this.apiKey,
+                  model_name: this.modelName,
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok || data.ok === false) {
+                this.reasons = Array.isArray(data.reasons) ? data.reasons : [];
+                this.error = this.reasons.length ? '' : (data.error || 'The model was not accepted.');
+                return;
+              }
+              this.assistantId = data.assistant_id || this.assistantId;
+              this.apiKey = '';
+              window.location.replace('/admin/?assistant=open');
+            } finally {
+              this.busy = false;
+            }
+          },
+        }));
+      });
+    </script>
+  </body>
+</html>

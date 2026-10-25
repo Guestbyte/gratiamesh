@@ -35,7 +35,7 @@ Los escenarios van de **menor a mayor complejidad de configuración** (L0 → L1
 |--------------|---------------------|----------------|
 | API en verde | Todos | `GET /health` → `db`, `bifrost`, `storage` ok |
 | Usuario admin | L2+ en consola | Seed `root`/`root` (rotar fuera de dev) o wizard L1 |
-| Proveedor LLM con clave | L2–L16 (chat real) | Wizard `/v2/setup`, Build → Models, o `OPENROUTER_API_KEY` + `make seed` |
+| Proveedor LLM con clave | L2–L16 (chat real) | Wizard `/admin/setup`, Build → Models, o `OPENROUTER_API_KEY` + `make seed` |
 | Seed `dev-baseline` | L3–L12 con nombres fijos | `scripts/seed-import.sh` / `make seed` (ver [`fixtures/seed/dev-baseline.json`](../fixtures/seed/dev-baseline.json)) |
 | Sandboxes MCP publicados | L3–L4, L12 | Seed crea `poc-*` y `demo-sandbox`; en bare compose revisar URLs de MCP |
 | Embeddings model | L5–L6, L13 | Modelo `text-embedding-3-small` (u otro) + knowledge indexado |
@@ -79,7 +79,7 @@ Cada bloque incluye: **persona**, **objetivo GTM**, **configuración en Gratia**
 **Simulación:**
 
 1. `curl -fsS http://127.0.0.1:8080/health` (o URL pública).
-2. Abrir `/v2/login` o `/app/login`.
+2. Abrir `/admin/login` o `/app/login`.
 3. Login admin (credenciales del entorno).
 
 **Éxito:** health verde; login sin pantalla en blanco; `/api/v1/version` devuelve versión y commit.
@@ -102,10 +102,10 @@ Cada bloque incluye: **persona**, **objetivo GTM**, **configuración en Gratia**
 
 **Simulación:**
 
-1. Login → redirect a `/v2/setup` si `setup_required`.
+1. Login → redirect a `/admin/setup` si `setup_required`.
 2. Cambiar contraseña de `root` (obligatorio).
 3. Elegir proveedor (p. ej. OpenRouter), pegar API key, elegir modelo que cumpla umbral (tools, contexto, imagen según plan).
-4. Esperar probe OK → redirección a `/v2/?assistant=open`.
+4. Esperar probe OK → redirección a `/admin/?assistant=open`.
 
 **Éxito:** wizard no reaparece; `gratia-assistant` tiene `llm_id`; panel del asistente abre en home.
 
@@ -279,7 +279,7 @@ Cada bloque incluye: **persona**, **objetivo GTM**, **configuración en Gratia**
 - `platformassist.Ensure` en arranque crea **GratiaMesh Assistant** (`gratia-assistant`) y tools `gm_*` ([`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md)).
 - Grupos `gratia-platform-read` / `gratia-platform-write` en el agente (seed).
 
-**Simulación (consola `/v2/` panel asistente o chat con modelo `agent:gratia-assistant`):
+**Simulación (consola `/admin/` panel asistente o chat con modelo `agent:gratia-assistant`):
 
 1. «¿Está sana la instancia?» → debe usar `gm_health` o equivalente.
 2. «Lista los agentes habilitados» → `gm_list_agents`.
@@ -313,7 +313,7 @@ Cada bloque incluye: **persona**, **objetivo GTM**, **configuración en Gratia**
 
 **Éxito:** run termina; scores coherentes; comparación muestra delta; fallos explicables (judge reason).
 
-Ref: [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md), UI `/v2/operate/eval-*`.
+Ref: [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md), UI `/admin/operate/eval-*`.
 
 ---
 

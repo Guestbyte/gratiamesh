@@ -73,7 +73,7 @@ make memory-happy-path
 |-------|--------|
 | Sidecar enabled + root token | Manage → Settings → Agent memory |
 | Memories **ready** (not pending/failed) | Discover → Memorias |
-| Stuck provision | [Operate → Jobs → `AgentMemorySyncJob`](/v2/operate/jobs?kind=AgentMemorySyncJob) |
+| Stuck provision | [Operate → Jobs → `AgentMemorySyncJob`](/admin/operate/jobs?kind=AgentMemorySyncJob) |
 | Prometheus | `gratia_memory_sync_total{outcome="ready"}` on `/metrics` |
 
 Stale api/worker on `:8080` / `:8081` after deploy → `make bare-host-restart` (see symptom table).

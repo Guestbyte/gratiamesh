@@ -30,7 +30,7 @@ test.describe('v2 operate agent runs', () => {
         offset: 0,
       } });
     });
-    await page.goto('/v2/operate/runs');
+    await page.goto('/admin/operate/runs');
   });
 
   test('shows run outcomes and opens the native tool and error trace', async ({ page }) => {

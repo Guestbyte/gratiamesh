@@ -5,7 +5,7 @@ test.describe('v2 discover memories', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/discover/memories');
+    await page.goto('/admin/discover/memories');
     await ensureLocaleEn(page);
   });
 

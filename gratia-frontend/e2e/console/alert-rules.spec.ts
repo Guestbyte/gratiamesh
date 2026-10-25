@@ -4,7 +4,7 @@ test.use({ storageState: 'e2e/.auth/user.json' });
 
 test.describe('Alert rules (unified Alerts page)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/operate/alerts?tab=rules');
+    await page.goto('/admin/operate/alerts?tab=rules');
   });
 
   test('loads alert rules tab with KPI cards and table', async ({ page }) => {
@@ -109,9 +109,9 @@ test.describe('Alert rules (unified Alerts page)', () => {
     await expect(page.getByTestId('v2-alerts-help-modal')).toBeHidden();
   });
 
-  test('legacy /v2/operate/alert-rules redirects to the rules tab', async ({ page }) => {
-    await page.goto('/v2/operate/alert-rules');
-    await expect(page).toHaveURL(/\/v2\/operate\/alerts\/?\?tab=rules/);
+  test('legacy /admin/operate/alert-rules redirects to the rules tab', async ({ page }) => {
+    await page.goto('/admin/operate/alert-rules');
+    await expect(page).toHaveURL(/\/admin\/operate\/alerts\/?\?tab=rules/);
     await expect(page.getByTestId('v2-alert-rules-table')).toBeVisible({ timeout: 15000 });
   });
 });

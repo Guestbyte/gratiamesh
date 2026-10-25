@@ -5,7 +5,7 @@ test.describe('v2 build tools', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/build/tools');
+    await page.goto('/admin/build/tools');
     await ensureLocaleEn(page);
   });
 

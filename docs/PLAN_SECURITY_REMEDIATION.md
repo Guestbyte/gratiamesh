@@ -13,7 +13,7 @@ Cerrar los caminos de escalada de privilegios y de exposición de secretos más 
 Criterios superiores de diseño:
 
 1. La API y el ejecutor de herramientas son los puntos de aplicación de políticas (PEP); el frontend, el prompt del agente, la lista de acciones y un parámetro `confirm=true` no son controles de autorización.
-2. `ui.admin_access` controla exclusivamente el shell `/v2`. Se conserva para `developer`, `analyst` y `readonly` cuando la matriz de roles así lo determine; no equivale a permiso de escritura.
+2. `ui.admin_access` controla exclusivamente el shell `/admin`. Se conserva para `developer`, `analyst` y `readonly` cuando la matriz de roles así lo determine; no equivale a permiso de escritura.
 3. `platform_assistant.use` abre el widget. El permiso de la acción del agente debe coincidir con el de la operación HTTP equivalente. El asistente no administra roles, permisos ni grupos.
 4. `chat.execute` es obligatorio en toda operación que inicia una ejecución de agente/LLM. Lecturas y archivos continúan sujetos a permisos de historial y propiedad.
 5. Sin autorización o política egress explícita, la decisión es denegar. Las restricciones de alcance por recurso/tenant fuera del modelo actual no se inventan en esta wave.
@@ -101,7 +101,7 @@ Antes de editar runtime:
 
 ### Pruebas de aceptación
 
-- `readonly` y `analyst` mantienen acceso visual autorizado a `/v2`, pero POST/PUT/DELETE de escritura responde 403 sin permiso específico.
+- `readonly` y `analyst` mantienen acceso visual autorizado a `/admin`, pero POST/PUT/DELETE de escritura responde 403 sin permiso específico.
 - Sin `chat.execute`, los runs vía cookie, JWT y API key fallan antes de llamar al agente/LLM.
 - Usuario con `chat.execute` solo puede leer y borrar sesiones/respuestas según su scope; otro owner recibe 403/404 indistinguible conforme contrato.
 - Un agente con `gm_users_create`, `gm_settings_update` o `gm_mcp_create` ligado no elude permisos del usuario en ejecución, aun si se invoca por tool discovery/expansión o bajo prompt injection de fixture.
@@ -200,9 +200,9 @@ Antes de editar runtime:
 
 ### Archivos principales
 
-- `gratia-frontend/public/lib/v2/assistant-widget.js`
+- `gratia-frontend/public/lib/admin/assistant-widget.js`
 - `public/lib/ui/` y `src/components/ui/Toast.astro`
-- `src/layouts/V2Layout.astro`, `src/layouts/AppLayout.astro`
+- `src/layouts/AdminLayout.astro`, `src/layouts/AppLayout.astro`
 - `public/lib/app/chat.js` y `src/pages/app/index.astro`
 - `gratia-backend/internal/handlers/chat_attachments.go`
 - `internal/handlers/chat_my_documents.go`
@@ -224,7 +224,7 @@ Antes de editar runtime:
 
 - Tests de unidad/build y Playwright confirman no ejecución de HTML/JS del modelo, documentos o errores.
 - Upload abusivo excede el límite y recibe 413/400 sin memoria no acotada ni almacenamiento parcial.
-- Headers comprobados para `/v2`, `/app`, API, SSE, login y file responses; CSP no rompe flujos aprobados.
+- Headers comprobados para `/admin`, `/app`, API, SSE, login y file responses; CSP no rompe flujos aprobados.
 - `npm audit --omit=dev` sin Critical/High sin excepción documentada; lockfile reproducible.
 
 ## W6 — Firma de webhooks y confianza de proxy (P1/P2)
@@ -306,7 +306,7 @@ Las fases 1 y 2 pueden organizarse como tarjetas paralelas si cada una tiene QA 
 
 ### Frontend/browser
 
-- Vitest/unit para URL policy/renderer/Toast; Playwright para `/v2` shell, tool UI y archivos como usuario admin, analyst y readonly.
+- Vitest/unit para URL policy/renderer/Toast; Playwright para `/admin` shell, tool UI y archivos como usuario admin, analyst y readonly.
 - Probar notificación de CSP Report-Only sin recoger cuerpos/secretos; transición a enforce solo tras revisar reports.
 - `npm ci`, audit prod, build Astro, tests E2E del flujo login/logout/chat/upload/editor.
 

@@ -29,7 +29,7 @@
 
 | Código | Qué autoriza |
 |--------|----------------|
-| `ui.admin_access` | Entrar a `/v2` |
+| `ui.admin_access` | Entrar a `/admin` |
 | `users.read` | Listar/ver users |
 | `users.manage` | CRUD users, enable/disable |
 | `rbac.assign` | Asignar roles **system** a users (Users UI) |
@@ -273,11 +273,11 @@ Ejemplo: user con `deploy` pero sin `commands` → replicas editables; editor de
 | Multi-select roles en ficha user | `rbac.assign` |
 | Ver página Manage/RBAC (read) | `rbac.assign` **o** `rbac.manage` |
 | Crear custom / editar matriz / plantillas | `rbac.manage` |
-| Assistant pide cambiar roles | **Sin tool** → link a `/v2/manage/rbac` o Users |
+| Assistant pide cambiar roles | **Sin tool** → link a `/admin/manage/rbac` o Users |
 
 ---
 
-## 5. Nav `/v2` ↔ permiso mínimo
+## 5. Nav `/admin` ↔ permiso mínimo
 
 | Nav item | Mostrar si |
 |----------|------------|
@@ -301,7 +301,7 @@ Ejemplo: user con `deploy` pero sin `commands` → replicas editables; editor de
 | Manage/Import-Export | `import_export.manage` |
 | Product / My Documents | **No** exige `ui.admin_access` — entrada desde `/app` |
 
-Sin `ui.admin_access` → hard redirect fuera de `/v2` (salvo rutas end-user acordadas).
+Sin `ui.admin_access` → hard redirect fuera de `/admin` (salvo rutas end-user acordadas).
 
 ---
 
@@ -342,5 +342,5 @@ Sin `ui.admin_access` → hard redirect fuera de `/v2` (salvo rutas end-user aco
 ## 8. Referencias
 
 - [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) — decisiones grill + fases  
-- UI: `gratia-frontend/public/lib/v2/{shell,knowledge,sandboxes}.js` · pages `v2/discover/*` · `v2/build/*`  
+- UI: `gratia-frontend/public/lib/admin/{shell,knowledge,sandboxes}.js` · pages `admin/discover/*` · `admin/build/*`  
 - Avatares: plan §1 · GTM §2.1  

@@ -4,7 +4,7 @@
 > **Encaje:** amplía [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §10. RBAC local **ya es** el motor de autorización; este plan **no** lo sustituye.  
 > **No es** [`FEDERATION_PLAN.md`](FEDERATION_PLAN.md) (federación **entre instancias** GratiaMesh). Aquí *federar* = **identidad humana** vía IdP externo.
 
-**Complejidad:** `XL` · **~LOC:** ~1.5k–2.5k (backend + migración + UI login/settings) · **Riesgo:** alto (auth, lock-out, cookies) · **Superficie:** `internal/auth`, `handlers/auth*`, `migrations`, login `/v2` `/app`, settings, CLI · **Verificación:** unit OIDC mock + E2E IdP de prueba + break-glass local
+**Complejidad:** `XL` · **~LOC:** ~1.5k–2.5k (backend + migración + UI login/settings) · **Riesgo:** alto (auth, lock-out, cookies) · **Superficie:** `internal/auth`, `handlers/auth*`, `migrations`, login `/admin` `/app`, settings, CLI · **Verificación:** unit OIDC mock + E2E IdP de prueba + break-glass local
 
 ---
 
@@ -31,7 +31,7 @@ El producto sigue siendo **una instancia, un datastore PostgreSQL, un plano de c
 | `password_hash` | `NOT NULL` | OIDC-only: sentinel no verificable (`*` / vacío con CHECK) |
 | API keys `sl_*` | independientes del IdP | **No** federar; siguen impersonando al user GM |
 | CLI | `gratiamesh auth login` email/password | Device-code o “open browser” en fase 1.5 |
-| UI login | `/v2/login`, `/app/login` email+password | Botón “Continuar con {IdP}” |
+| UI login | `/admin/login`, `/app/login` email+password | Botón “Continuar con {IdP}” |
 | Auditoría login | `LoginAuditLogger` + webhooks + alerts | Nuevos outcomes `oidc_*` |
 | Secrets | `JWT_SECRET` archivo; SMTP cifrado | Client secret OIDC cifrado (mismo patrón SMTP / `PLAN_ENCRYPTION_AT_REST`) |
 
@@ -153,7 +153,7 @@ CREATE TABLE gratia.oidc_auth_states (
     provider_id   UUID NOT NULL REFERENCES gratia.oidc_providers(id) ON DELETE CASCADE,
     nonce         TEXT NOT NULL,
     code_verifier TEXT NOT NULL,
-    redirect_after TEXT NOT NULL DEFAULT '/v2/',
+    redirect_after TEXT NOT NULL DEFAULT '/admin/',
     prompt_none   BOOLEAN NOT NULL DEFAULT false, -- silent SSO; callback no reintenta
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -192,16 +192,16 @@ ALTER TABLE gratia.user_group_members
 
 La página de login de Gratia **no puede leer** cookies de Entra/Keycloak (otro origen). “¿El navegador ya tiene sesión?” son **capas distintas**:
 
-| Capa | Dónde vive | ¿La página `/v2/login` la ve? | Confiar |
+| Capa | Dónde vive | ¿La página `/admin/login` la ve? | Confiar |
 |------|------------|--------------------------------|---------|
-| **A. Sesión Gratia** | cookie `gratia_access_token` (HttpOnly, SameSite=**Strict**, hoy TTL **15 min**) | Solo vía `GET /api/v1/auth/me` (`credentials: include`) | **Sí.** Si `/me` = 200, **no mostrar formulario**: redirect `/v2` o `/app` según `ui.admin_access`. |
+| **A. Sesión Gratia** | cookie `gratia_access_token` (HttpOnly, SameSite=**Strict**, hoy TTL **15 min**) | Solo vía `GET /api/v1/auth/me` (`credentials: include`) | **Sí.** Si `/me` = 200, **no mostrar formulario**: redirect `/admin` o `/app` según `ui.admin_access`. |
 | **B. Refresh Gratia** | hoy el refresh JWT **no** va en cookie de browser (sí en body para CLI) | No | Plan P3: cookie `gratia_refresh_token` HttpOnly **Lax o Strict**, rotación; el login page / shell llama `POST /auth/refresh` si access caducó. |
 | **C. Sesión IdP** | cookies de `login.microsoftonline.com` / Keycloak | **No.** JS de GM no las ve | **No confiar a ciegas.** Se **pregunta** al IdP con OIDC (`prompt=none` o redirect normal). Si el IdP aún tiene SSO, el usuario no ve password de GM ni a veces ni la del IdP. |
 
-**Hoy (hueco):** `V2Layout` sí usa `/auth/me` y redirige a login si 401. **`/v2/login` no llama `/auth/me` al cargar**: si el user abre `/v2/login` con cookie válida, **vuelve a ver el formulario**. Eso hay que cerrar independientemente del IdP.
+**Hoy (hueco):** `AdminLayout` sí usa `/auth/me` y redirige a login si 401. **`/admin/login` no llama `/auth/me` al cargar**: si el user abre `/admin/login` con cookie válida, **vuelve a ver el formulario**. Eso hay que cerrar independientemente del IdP.
 
 ```text
-GET /v2/login  o  GET /app/login
+GET /admin/login  o  GET /app/login
         │
         ├─ GET /api/v1/auth/me
         │     200 → redirect destino (confiar sesión GM). Fin.
@@ -224,7 +224,7 @@ GET /v2/login  o  GET /app/login
 ### 6.1 Human (browser) — N proveedores
 
 ```text
-1. GET /api/v1/auth/oidc/start?provider=<id|name>&next=/v2/[&prompt=none]
+1. GET /api/v1/auth/oidc/start?provider=<id|name>&next=/admin/[&prompt=none]
      • `provider` obligatorio si hay N enabled (o se usa `default` / hint)
      • 404/400 si provider desconocido o disabled
      • genera state, nonce, PKCE verifier
@@ -244,7 +244,7 @@ GET /v2/login  o  GET /app/login
      • mint JWT GM (igual que LoginHandler) + SetAuthCookie Strict
      • set cookie Lax `gratia_oidc_hint`=<provider_id> Max-Age=90d Path=/
      • borra state
-     • 302 next (allowlist paths /v2 /app)
+     • 302 next (allowlist paths /admin /app)
 
 4. Peticiones posteriores: middleware JWT actual. El IdP ya no participa.
 ```
@@ -291,7 +291,7 @@ Tabla `oidc_user_links` UNIQUE `(issuer,sub)` evita dos GM users para el mismo I
 | Entrada | Comportamiento |
 |---------|----------------|
 | User pulsa botón | `GET /auth/oidc/start?provider=<name\|id>` |
-| Deep link / bookmark | `/v2/login?idp=entra` o start directo (intranet, “Login with Microsoft”) |
+| Deep link / bookmark | `/admin/login?idp=entra` o start directo (intranet, “Login with Microsoft”) |
 | Cookie `gratia_oidc_hint` | Tras sesión GM caducada: silent `prompt=none` **solo** ese provider |
 | Email tipeado (HRD) | Dominio ∈ `email_domains` del provider → resaltar botón o auto-start **si** el user pulsa continuar (no redirigir al primer keystroke) |
 | `is_default=true` | Botón primario visual. **No** auto-redirect en visita fría (híbrido: hay que ver el form local) |
@@ -321,8 +321,8 @@ El usuario **autentica en la página de Keycloak** (password, MFA, tema, políti
 
 ```text
 Recomendado (OIDC Authorization Code + PKCE, SP-initiated)
-  User → https://gratia.ejemplo/v2/login  (botón Keycloak)
-       o  https://gratia.ejemplo/api/v1/auth/oidc/start?provider=keycloak&next=/v2/
+  User → https://gratia.ejemplo/admin/login  (botón Keycloak)
+       o  https://gratia.ejemplo/api/v1/auth/oidc/start?provider=keycloak&next=/admin/
        o  tile "GratiaMesh" en Keycloak Account Console (Root URL = esa start)
             → 302 authorize Keycloak
             → si ya hay SSO del realm: Keycloak NO pide password otra vez
@@ -334,7 +334,7 @@ Si el usuario **ya está logado en Keycloak** (intranet, otras apps del mismo re
 | Cómo lo pide el cliente | ¿Hacerlo? | Cómo |
 |-------------------------|-----------|------|
 | “Que entren con usuario/clave de Keycloak” | **Sí, default** | Provider OIDC + botón / `?idp=keycloak` |
-| “Que no vean el form de Gratia; van al tile de Keycloak” | **Sí** | Client Keycloak: *Root URL* / *Home URL* / *Base URL* = `https://<gm>/api/v1/auth/oidc/start?provider=keycloak&next=/v2/`. El form híbrido sigue existiendo para `root` / break-glass. |
+| “Que no vean el form de Gratia; van al tile de Keycloak” | **Sí** | Client Keycloak: *Root URL* / *Home URL* / *Base URL* = `https://<gm>/api/v1/auth/oidc/start?provider=keycloak&next=/admin/`. El form híbrido sigue existiendo para `root` / break-glass. |
 | “Si ya abrí el correo/intranet Keycloak, Gratia no pregunte” | **Sí** | SSO del realm + `prompt=none` con hint tras la primera vez (§6.0) |
 | “Poner oauth2-proxy / Gatekeeper / Traefik forward-auth **delante** de GM y fiar `X-Forwarded-User`” | **No** | Doble sesión, rompe JWT GM, CLI, `sl_*`, cookie Strict, JIT/RBAC, emergency `root`. El IdP no debe autorizar APIs de Gratia. |
 | “Validar el access_token de Keycloak en cada request GM” | **No** | GM es el STS (§3). Keycloak no sustituye `HasPermission`. |
@@ -471,7 +471,7 @@ Columna `user_roles.source`: el floor JIT y los roles mapeados del IdP nacen `oi
 
 Tras mint JWT, `next` allowlist. Default:
 
-- si `HasPermission(ui.admin_access)` → `/v2/`  
+- si `HasPermission(ui.admin_access)` → `/admin/`  
 - else → `/app/`
 
 Igual que el login local actual (`role` derivado). Un JIT `operator` cae en chat end-user, no en Console.
@@ -498,7 +498,7 @@ Dependencias: `github.com/coreos/go-oidc/v3`, `golang.org/x/oauth2`. Sin SDK Ent
 
 ### 7.9 Errores de callback → UI
 
-Redirect `/v2/login?oidc_error=<code>` (nunca tokens). Códigos estables i18n:
+Redirect `/admin/login?oidc_error=<code>` (nunca tokens). Códigos estables i18n:
 
 | code | Cuándo |
 |------|--------|
@@ -583,7 +583,7 @@ Ejemplo Entra:
 
 | Usuario en Entra | Mapa en GM | Efecto en Gratia |
 |------------------|------------|------------------|
-| App role `Gratia.Developer` | `map_kind=role` → `developer` | Build agents/knowledge; `/v2` |
+| App role `Gratia.Developer` | `map_kind=role` → `developer` | Build agents/knowledge; `/admin` |
 | App role `Gratia.Analyst` | → `analyst` | Metrics/jobs read |
 | Grupo `sg-gratia-auditors` (GUID `aaaaaaaa-…`) | → user_group `auditors` (rol `analyst`) | Igual vía grupo |
 | Ningún mapa | solo `default_role=operator` | Solo `/app` |
@@ -700,7 +700,7 @@ Un custom role GM (`finops`) también es `target` válido: se crea en Manage →
 | Caso | Esperado |
 |------|----------|
 | JIT sin mapas | solo `operator` oidc |
-| Token con `Gratia.Developer` mapeado | `operator` ∪ `developer`; entra `/v2` |
+| Token con `Gratia.Developer` mapeado | `operator` ∪ `developer`; entra `/admin` |
 | Segundo login sin ese app role | se quita `developer` oidc; `operator` queda |
 | Admin local había dado `developer` | no se quita al perder el app role |
 | Mapa a `superadmin` | PUT maps 422 |
@@ -711,7 +711,7 @@ Un custom role GM (`finops`) también es `target` válido: se crea en Manage →
 
 ## 9. Configuración (ops)
 
-### 9.1 UI Manage → Identity (`/v2/manage/identity`, `settings.manage`)
+### 9.1 UI Manage → Identity (`/admin/manage/identity`, `settings.manage`)
 
 No meter N IdPs en Settings. Página dedicada (§11.3). Campos del formulario (espejo de `oidc_providers`):
 
@@ -748,7 +748,7 @@ Helm values `oidc:` para k3s-dev (IdP de lab).
 
 1. Client confidential, Standard flow ON, Direct access grants OFF, Implicit OFF.  
 2. Valid redirect URI exacta: `https://<gm>/api/v1/auth/oidc/callback`.  
-3. *Root URL* / Home URL = `https://<gm>/api/v1/auth/oidc/start?provider=keycloak&next=/v2/` (tile “entrar a Gratia”).  
+3. *Root URL* / Home URL = `https://<gm>/api/v1/auth/oidc/start?provider=keycloak&next=/admin/` (tile “entrar a Gratia”).  
 4. Mapper Group Membership → claim `groups`; email + email verified.  
 5. No Gatekeeper / oauth2-proxy delante de GM (§6.6).
 
@@ -783,12 +783,12 @@ Login local: si `sso_only` (setting) **y** no emergency → `POST /auth/login` 4
 
 ### 11.1 Login: no volver a pedir credenciales si ya hay sesión GM
 
-Hoy `V2Layout` / `AppLayout` llaman `GET /api/v1/auth/me` y, si 401, mandan a `/v2/login`. **El propio login no hace `/me`**: abrir `/v2/login` con cookie viva muestra el formulario otra vez.
+Hoy `AdminLayout` / `AppLayout` llaman `GET /api/v1/auth/me` y, si 401, mandan a `/admin/login`. **El propio login no hace `/me`**: abrir `/admin/login` con cookie viva muestra el formulario otra vez.
 
 P3c **obligatorio** en `g2Login` / `appLogin` `init()`:
 
 1. `fetch('/api/v1/auth/me', { credentials: 'include' })`  
-2. Si 200 → `location` = `safeNextUrl()` o `/v2/` / `/app/` según `ui.admin_access`. **No pintar el form.**  
+2. Si 200 → `location` = `safeNextUrl()` o `/admin/` / `/app/` según `ui.admin_access`. **No pintar el form.**  
 3. Si 401 y existe refresh cookie → `POST /auth/refresh`; si 200, repetir (2).  
 4. Si sigue 401 y hay `gratia_oidc_hint` y **no** `?force_login=1` ni `sessionExpired` recién marcado → `location = /api/v1/auth/oidc/start?provider=…&prompt=none&next=…`  
 5. Si el IdP responde `login_required` / `interaction_required` → volver a `/login?oidc_error=sso_silent_failed` **sin** reintentar silent. Pintar botones + form.  
@@ -813,7 +813,7 @@ E2E: mock OIDC (Dex/Keycloak testcontainers **o** httptest discovery) — no dep
 
 OIDC **no** va como un bloque más en Settings (ese scroll ya cubre runtime, SMTP, quotas…). N providers + mapas de grupos es CRUD, como Groups/RBAC.
 
-**Navegación:** rail Manage → **Identity** (`/v2/manage/identity`). Permiso: `settings.manage` para mutar; `settings.read` ve la lista. Mapas IdP→rol/grupo: también `rbac.manage` (el PUT maps ya lo exige). Settings gana un enlace corto “SSO providers → Identity” + kill switch de incidente (`GRATIA_OIDC_ENABLED` reflejado, no editable ahí si viene de env).
+**Navegación:** rail Manage → **Identity** (`/admin/manage/identity`). Permiso: `settings.manage` para mutar; `settings.read` ve la lista. Mapas IdP→rol/grupo: también `rbac.manage` (el PUT maps ya lo exige). Settings gana un enlace corto “SSO providers → Identity” + kill switch de incidente (`GRATIA_OIDC_ENABLED` reflejado, no editable ahí si viene de env).
 
 **Lista**
 
@@ -834,7 +834,7 @@ OIDC **no** va como un bloque más en Settings (ese scroll ya cubre runtime, SMT
 3. **Provisioning** — JIT on + chips de `allowed_email_domains` (obligatorio para enable). `default_role` select de roles system **excepto** admin/superadmin. HRD `email_domains` (no solapar).  
 4. **Maps** — tabla `idp_value` → `map_kind` (role \| user_group) → picker de **roles GM** o **grupos GM existentes**. Empty state: “Crea el grupo `eval-operators` en Groups y el rol custom en RBAC, luego mapea el grupo Keycloak aquí.” Preview: “Keycloak `/eval-builders` → grupo GM `eval-operators` → rol `eval-operators` → `eval.manage`”. Denylist `superadmin`.  
 
-**Preview login:** strip de botones como se verán en `/v2/login` (orden `sort_order`, default resaltado).
+**Preview login:** strip de botones como se verán en `/admin/login` (orden `sort_order`, default resaltado).
 
 **Users:** columna/badge `OIDC` / `Local` / `local_and_oidc`; deshabilitar “reset password” si no hay hash.
 
@@ -899,7 +899,7 @@ Receta en [`RBAC.md`](RBAC.md): rol custom `eval-operators` vs `eval-viewers` (`
 | Account takeover por email | No auto-link sin `email_verified`; allowlist dominio |
 | Lock-out IdP caído | Login local + `GRATIA_EMERGENCY_LOCAL_LOGIN` |
 | Secret en logs | Nunca loguear `code`, tokens IdP, client_secret |
-| Redirect open | `next` solo `/v2/`, `/app/` o el path exacto; `path.Clean`; rechaza `..`, `\` y controles. `redirect_uri` siempre el ACS canónico (`CanonicalRedirectURI`), ignorando el valor guardado |
+| Redirect open | `next` solo `/admin/`, `/app/` o el path exacto; `path.Clean`; rechaza `..`, `\` y controles. `redirect_uri` siempre el ACS canónico (`CanonicalRedirectURI`), ignorando el valor guardado |
 | Issuer claro / metadata | `https` por defecto. `GRATIA_OIDC_ALLOW_HTTP_ISSUER` solo para laboratorio. Discovery bloquea link-local, `169.254.169.254`, hostname `localhost` y metadata; RFC1918 sigue permitido (Keycloak interno) |
 | SSRF en Test | Cliente con DNS pin, sin proxy, ≤3 redirects, timeout 10s. El 502 dice `discovery failed` (sin cuerpo del IdP) |
 | Access token sin firma | Grupos del access token solo si el JWT verifica con JWKS (`SkipClientIDCheck` + `SkipIssuerCheck` para Entra). Token opaco o firma inválida: se ignoran |
@@ -946,7 +946,7 @@ Auditoría: outcomes `oidc_start`, `oidc_success`, `oidc_denied`, `oidc_provisio
 ## 17. Referencias
 
 - Código: `internal/auth/{jwt,middleware,password}.go`, `handlers/auth.go`, `routes_auth.go`, `migrations/00071` (`auth_method`)  
-- UI: `gratia-frontend/src/pages/v2/login.astro`, `src/pages/app/login.astro`  
+- UI: `gratia-frontend/src/pages/admin/login.astro`, `src/pages/app/login.astro`  
 - [`docs/RBAC.md`](RBAC.md) · [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) §10  
 - `coreos/go-oidc/v3` + `golang.org/x/oauth2`  
 - [Microsoft identity platform — OIDC](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc)  

@@ -159,12 +159,12 @@ Validar enum; rechazar valores desconocidos con 400.
 
 ## 7. UI
 
-### 7.1 Ficha modelo — `/v2/build/models`
+### 7.1 Ficha modelo — `/admin/build/models`
 
 - Select junto a Temperature: *Default (provider)* | none | minimal | low | medium | high | xhigh.
 - Visible solo para `type=llm` (ocultar en embeddings).
 
-### 7.2 Ficha agente — `/v2/build/agents`
+### 7.2 Ficha agente — `/admin/build/agents`
 
 - Select: *Use LLM default* | none | minimal | … | xhigh.
 - Hint: “Overrides linked model reasoning effort when set” (i18n en/es).

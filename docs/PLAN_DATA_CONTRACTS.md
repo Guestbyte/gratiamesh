@@ -12,7 +12,7 @@
 | Hallazgo | Impacto en el plan |
 |----------|--------------------|
 | **Promote ya escribe `production` directo** (`discovery.promoteDataProduct` / `promoteGlossary`) | El gate "Certify" **no es UI nueva aislada**: se engancha en `PromoteFinding` + endpoint de re-certify. Hoy "production" es claim al validar finding, sin checks de calidad. |
-| **No existe UI `/v2/manage/data-products`** | La superficie UI real es: **bandeja Data Intelligence del knowledge** + **bind en Agents** (+ futuro catalog del knowledge). No inventar CRUD DP como prerequisito. |
+| **No existe UI `/admin/manage/data-products`** | La superficie UI real es: **bandeja Data Intelligence del knowledge** + **bind en Agents** (+ futuro catalog del knowledge). No inventar CRUD DP como prerequisito. |
 | **CDM Parquet/`manifest.json` = I4+ ⬜** (`PLAN_KNOWLEDGE_DISCOVERY`) | El plan **no** puede asumir DuckDB-over-Parquet en MVP. `QualityCheckJob` V1 = checks **metadata/PG**; V2 = Parquet tras `PublishCatalogSnapshotJob`. |
 | **`lookup_definition` = I4+ ⬜** | Enforcement de glosario: diseñado, **no implementado**. No marcar como ✅. |
 | **Linaje JSONB + tabla `data_lineage`** era duplicado | MVP: **solo tabla** `data_lineage`. Sin columna JSONB redundante. |
@@ -222,7 +222,7 @@ Structured output / judges / SQL validator existentes se **reutilizan** para `va
 | **Operate → Alerts** | Pack/reglas `data_quality` (Fase B). |
 | **Nueva página CRUD data-products** | **No requerida en MVP.** Opcional post-MVP si hace falta editar quality_rules fuera de la bandeja. |
 
-Eval datasets (`/v2/operate/eval-*`) **sin cambios**.
+Eval datasets (`/admin/operate/eval-*`) **sin cambios**.
 
 ---
 

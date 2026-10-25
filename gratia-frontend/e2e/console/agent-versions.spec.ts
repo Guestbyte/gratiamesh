@@ -8,14 +8,14 @@ test.describe('v2 agent versions', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/build/agents');
+    await page.goto('/admin/build/agents');
     await ensureLocaleEn(page);
   });
 
   test('created agent has v1 and versions endpoint lists it', async ({ page }) => {
     const name = `e2e-ver-${Date.now()}`;
     await page.getByTestId('v2-agents-new').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=new/);
     await page.getByTestId('v2-agent-edit-name').fill(name);
     const createRes = page.waitForResponse(
       (r) => r.url().includes('/api/v1/agents') && r.request().method() === 'POST' && r.status() === 201,
@@ -38,7 +38,7 @@ test.describe('v2 agent versions', () => {
 
   test('publish flow: save → PUT keeps live version; draft endpoint round-trips', async ({ page }) => {
     const name = `e2e-ver-${Date.now()}`;
-    await page.goto('/v2/build/agents/edit?id=new');
+    await page.goto('/admin/build/agents/edit?id=new');
     await page.getByTestId('v2-agent-edit-name').fill(name);
     const createRes = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes('/api/v1/agents') && r.status() === 201,
@@ -64,7 +64,7 @@ test.describe('v2 agent versions', () => {
 
   test('restore endpoint creates next version from v1', async ({ page }) => {
     const name = `e2e-ver-${Date.now()}`;
-    await page.goto('/v2/build/agents/edit?id=new');
+    await page.goto('/admin/build/agents/edit?id=new');
     await page.getByTestId('v2-agent-edit-name').fill(name);
     const createRes = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes('/api/v1/agents') && r.status() === 201,
@@ -106,7 +106,7 @@ test.describe('v2 agent versions', () => {
     const rows = page.locator('tbody tr');
     await expect(rows.first()).toBeVisible({ timeout: 15000 });
     await rows.first().getByTestId('v2-agents-edit').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=/);
     await expect(page.getByTestId('v2-agent-edit-live-version')).toBeVisible({ timeout: 15000 });
     const versions = page.getByTestId('v2-agent-edit-versions');
     await versions.locator('summary').click();
