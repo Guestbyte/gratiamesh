@@ -45,7 +45,7 @@ func MaybeQuotaWarning(ctx context.Context, q *db.Queries, subjects guardrails.S
 			return
 		}
 		msg := FormatQuotaWarnMessage(subject, used, reserved, spec.LimitTokens, warnPct, string(spec.Period))
-		link := PublicBaseURL() + "/v2/manage/settings"
+		link := PublicBaseURL() + "/admin/manage/settings"
 		// Dedupe per subject + UTC hour so repeated requests don't spam.
 		hour := now.UTC().Format("2006010215")
 		dedupe := fmt.Sprintf("%s:%s:%s", KindQuotaWarning, subject, hour)

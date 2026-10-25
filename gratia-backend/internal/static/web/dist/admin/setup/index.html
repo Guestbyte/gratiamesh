@@ -1,0 +1,189 @@
+<!DOCTYPE html><html lang="en" data-theme="dark" data-astro-cid-76fejkvx> <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"><link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="manifest" href="/site.webmanifest"><meta name="theme-color" content="#1a1a1a"><title>Setup — GratiaMesh</title><link rel="stylesheet" href="/_astro/FaviconLinks.DZJtKChn.css">
+<style>:root{--g2-grey-14: #2b2418;--g2-grey-16: #332b1e;--g2-grey-20: #3d3422;--g2-grey-12: #1f1a12;--g2-grey-8: #17130e;--g2-grey-5: #100d09;--g2-grey-96: #f5f2ec;--g2-grey-94: #efeade;--g2-grey-38: #5c4a36;--g2-grey-68: #b4a68f;--g2-grey-82: #d4cbbb;--g2-grey-32: #4e4030;--g2-brand-40: #c08a32;--g2-brand-60: #d9a94e;--g2-brand-70: #b98a2e;--g2-brand-100: #e6c77f;--g2-brand-160: #6b5429;--g2-bg: #f7f2e8;--g2-bg-hover: var(--g2-grey-96);--g2-surface: #fffdf8;--g2-surface-2: var(--g2-grey-96);--g2-surface-3: var(--g2-grey-94);--g2-border: #d9cdbb;--g2-border-strong: #bfae96;--g2-text-1: var(--g2-grey-14);--g2-text-2: var(--g2-grey-38);--g2-text-3: #74634e;--g2-text-disabled: #97876f;--g2-brand: var(--g2-brand-60);--g2-brand-hover: var(--g2-brand-40);--g2-brand-fg: #2b2418;--g2-brand-link: var(--g2-brand-60);--g2-ring: var(--g2-brand-60);--g2-muted: #6a5943;--g2-success: #4a7a3c;--g2-warning: #b96a2e;--g2-danger: #b2473a;--g2-info: #4e7b56;&[data-theme=dark]{--g2-bg: var(--g2-grey-5);--g2-bg-2: var(--g2-grey-12);--g2-surface: var(--g2-grey-12);--g2-surface-2: var(--g2-grey-16);--g2-surface-3: var(--g2-grey-20);--g2-border: #3a3024;--g2-border-strong: #55432e;--g2-text-1: #f5ede0;--g2-text-2: var(--g2-grey-68);--g2-text-3: #a99a82;--g2-text-disabled: #7a6e58;--g2-brand: var(--g2-brand-70);--g2-brand-hover: #c89a3d;--g2-brand-fg: #2b2418;--g2-brand-link: var(--g2-brand-100);--g2-ring: var(--g2-brand-100);--g2-success: #6f9e63;--g2-warning: #d98e3a;--g2-danger: #c96a5a;--g2-info: var(--g2-brand-100);--g2-muted: #a99a82}--g2-radius-sm: 4px;--g2-radius-md: 6px;--g2-radius-lg: 8px;--g2-radius-xl: 10px;--g2-stroke-1: 1px;--g2-stroke-2: 2px;--g2-space-1: 4px;--g2-space-2: 8px;--g2-space-3: 12px;--g2-space-4: 16px;--g2-space-5: 24px;--g2-shadow-2: 0 2px 4px rgb(0 0 0 / .03);--g2-shadow-8: 0 8px 16px rgb(0 0 0 / .07);--g2-shadow-16: 0 16px 32px rgb(0 0 0 / .12);--g2-font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;--g2-font-mono: "IBM Plex Mono", "Cascadia Code", "SF Mono", Consolas, "Courier New", monospace;--g2-font-size-caption: 12px;--g2-font-size-body: 14px;--g2-font-size-subtitle: 16px;--g2-font-size-title: 20px;--g2-font-size-display: 28px;--g2-font-weight-normal: 400;--g2-font-weight-medium: 500;--g2-font-weight-semibold: 600;--g2-font-weight-bold: 700}[x-cloak]{display:none!important}
+</style>
+<link rel="stylesheet" href="/_astro/setup.CbTKmJ93.css"><script type="module" src="/_astro/page.lQInjubX.js"></script></head> <body data-astro-cid-76fejkvx> <main class="setup" x-data="g2Setup()" x-init="boot()" data-testid="setup-shell" data-astro-cid-76fejkvx> <div class="setup__card" data-astro-cid-76fejkvx> <h1 x-text="heading" data-astro-cid-76fejkvx>Set up Gratia</h1> <p class="lead" x-show="phase === 'boot'" data-astro-cid-76fejkvx>Checking this instance…</p> <section x-show="phase === 'health'" x-cloak data-testid="setup-health" data-astro-cid-76fejkvx> <p class="lead" data-astro-cid-76fejkvx>Waiting for Postgres, Bifrost, and object storage.</p> <ul data-astro-cid-76fejkvx> <template x-for="row in healthRows" :key="row.name" data-astro-cid-76fejkvx> <li data-astro-cid-76fejkvx><span x-text="row.name" data-astro-cid-76fejkvx></span>: <span :class="row.ok ? 'setup__ok' : 'setup__miss'" x-text="row.value" data-astro-cid-76fejkvx></span></li> </template> </ul> </section> <section x-show="phase === 'password'" x-cloak data-testid="setup-password" data-astro-cid-76fejkvx> <p class="lead" data-astro-cid-76fejkvx>Choose a password for this console. It replaces the built-in default.</p> <form @submit.prevent="savePassword" data-astro-cid-76fejkvx> <label for="setup-password" data-astro-cid-76fejkvx>New password</label> <div class="setup__secret" data-astro-cid-76fejkvx> <input id="setup-password" :type="showPassword ? 'text' : 'password'" x-model="password" autocomplete="new-password" required data-testid="setup-password-input" data-astro-cid-76fejkvx> <button type="button" class="setup__eye" @click="showPassword = !showPassword" :aria-label="showPassword ? 'Hide password' : 'Show password'" data-testid="setup-password-toggle" data-astro-cid-76fejkvx> <svg x-show="!showPassword" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" data-astro-cid-76fejkvx><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" data-astro-cid-76fejkvx></path><circle cx="12" cy="12" r="3" data-astro-cid-76fejkvx></circle></svg> <svg x-show="showPassword" x-cloak viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" data-astro-cid-76fejkvx><path d="M3 3l18 18" data-astro-cid-76fejkvx></path><path d="M10.6 10.6A3 3 0 0 0 12 15a3 3 0 0 0 2.4-4.4" data-astro-cid-76fejkvx></path><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a18.4 18.4 0 0 1-3.2 4.2" data-astro-cid-76fejkvx></path><path d="M6.1 6.1C3.7 7.8 2 12 2 12s3.5 7 10 7a10.7 10.7 0 0 0 4.1-.8" data-astro-cid-76fejkvx></path></svg> </button> </div> <div class="setup__meter" data-testid="setup-password-meter" aria-hidden="true" data-astro-cid-76fejkvx> <template x-for="i in 4" :key="i" data-astro-cid-76fejkvx> <span :class="passwordScore >= i ? 'on-' + passwordScore : ''" data-astro-cid-76fejkvx></span> </template> </div> <p class="setup__meter-label" :class="passwordScore ? 'on-' + passwordScore : ''" x-text="passwordLabel" x-show="password" data-astro-cid-76fejkvx></p> <p class="setup__hint" data-astro-cid-76fejkvx>Use at least 10 characters, with upper case, lower case, and a number.</p> <label for="setup-password-2" data-astro-cid-76fejkvx>Confirm password</label> <div class="setup__secret" data-astro-cid-76fejkvx> <input id="setup-password-2" :type="showPassword ? 'text' : 'password'" x-model="password2" autocomplete="new-password" required data-testid="setup-password-confirm" data-astro-cid-76fejkvx> </div> <p class="setup__error" x-show="error" x-text="error" data-testid="setup-error" data-astro-cid-76fejkvx></p> <button type="submit" :disabled="busy || !passwordReady" data-testid="setup-password-submit" data-astro-cid-76fejkvx>Save password</button> </form> </section> <section x-show="phase === 'model'" x-cloak data-testid="setup-model" data-astro-cid-76fejkvx> <p class="lead" data-astro-cid-76fejkvx>One chat model for the assistant. It must accept images, declare tool calling, offer at least 16384 tokens of context, and answer a probe within 20 seconds. Embedding models are not accepted.</p> <form @submit.prevent="saveModel" data-astro-cid-76fejkvx> <div class="setup__row" data-astro-cid-76fejkvx> <div data-astro-cid-76fejkvx> <label for="setup-kind" data-astro-cid-76fejkvx>Provider</label> <select id="setup-kind" x-model="providerKind" @change="syncProviderName" required data-testid="setup-provider-kind" data-astro-cid-76fejkvx> <option value="" disabled data-astro-cid-76fejkvx>Select provider</option> <template x-for="k in kinds" :key="k" data-astro-cid-76fejkvx> <option :value="k" x-text="k" data-astro-cid-76fejkvx></option> </template> </select> </div> <div data-astro-cid-76fejkvx> <label for="setup-provider" data-astro-cid-76fejkvx>Provider id</label> <input id="setup-provider" x-model="providerName" required data-testid="setup-provider-name" data-astro-cid-76fejkvx> </div> </div> <label for="setup-key" data-astro-cid-76fejkvx>API key</label> <input id="setup-key" type="password" x-model="apiKey" autocomplete="off" required data-testid="setup-api-key" data-astro-cid-76fejkvx> <label for="setup-model-name" data-astro-cid-76fejkvx>Model name</label> <input id="setup-model-name" x-model="modelName" placeholder="openai/gpt-4o" required data-testid="setup-model-name" data-astro-cid-76fejkvx> <ul x-show="reasons.length" data-testid="setup-reasons" data-astro-cid-76fejkvx> <template x-for="reason in reasons" :key="reason" data-astro-cid-76fejkvx> <li class="setup__miss" x-text="reason" data-astro-cid-76fejkvx></li> </template> </ul> <p class="setup__error" x-show="error" x-text="error" data-astro-cid-76fejkvx></p> <button type="submit" :disabled="busy" data-testid="setup-model-submit" data-astro-cid-76fejkvx>Probe and continue</button> </form> </section> </div> </main> <script>
+      function scoreSetupPassword(value) {
+        const text = String(value || '');
+        if (!text || text === 'root') return text ? 1 : 0;
+        let classes = 0;
+        if (/[a-z]/.test(text)) classes += 1;
+        if (/[A-Z]/.test(text)) classes += 1;
+        if (/[0-9]/.test(text)) classes += 1;
+        if (/[^A-Za-z0-9]/.test(text)) classes += 1;
+        if (text.length < 8) return 1;
+        if (text.length >= 12 && classes >= 3) return 4;
+        if (text.length >= 10 && classes >= 3) return 3;
+        if (classes >= 2) return 2;
+        return 1;
+      }
+      document.addEventListener('alpine:init', () => {
+        window.Alpine.data('g2Setup', () => ({
+          phase: 'boot',
+          busy: false,
+          error: '',
+          reasons: [],
+          healthRows: [],
+          healthTimer: null,
+          password: '',
+          password2: '',
+          showPassword: false,
+          kinds: ['openrouter', 'openai', 'anthropic', 'google', 'gemini', 'azure', 'groq', 'mistral', 'cohere', 'ollama', 'bedrock', 'custom'],
+          providerKind: '',
+          providerName: '',
+          apiKey: '',
+          modelName: '',
+          assistantId: '',
+          get heading() {
+            if (this.phase === 'password') return 'Administrator password';
+            if (this.phase === 'model') return 'Base model';
+            return 'Set up Gratia';
+          },
+          get passwordScore() {
+            return scoreSetupPassword(this.password);
+          },
+          get passwordLabel() {
+            return ['', 'Too weak', 'Fair', 'Good', 'Strong'][this.passwordScore] || '';
+          },
+          get passwordReady() {
+            return this.passwordScore >= 3 && this.password === this.password2 && this.password !== 'root';
+          },
+          async boot() {
+            try {
+              const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+              if (!meRes.ok) {
+                window.location.replace('/admin/login/?next=' + encodeURIComponent('/admin/setup/'));
+                return;
+              }
+              const me = await meRes.json();
+              if (!me.setup_required) {
+                window.location.replace('/admin/');
+                return;
+              }
+            } catch (_e) {
+              window.location.replace('/admin/login/?next=' + encodeURIComponent('/admin/setup/'));
+              return;
+            }
+            await this.refresh();
+          },
+          async refresh() {
+            const healthy = await this.pollHealth();
+            if (!healthy) {
+              this.phase = 'health';
+              this.scheduleHealth();
+              return;
+            }
+            this.stopHealth();
+            const res = await fetch('/api/v1/setup', { credentials: 'include' });
+            if (res.status === 401) {
+              window.location.replace('/admin/login/?next=' + encodeURIComponent('/admin/setup/'));
+              return;
+            }
+            if (!res.ok) {
+              this.error = 'Setup status is unavailable.';
+              return;
+            }
+            const data = await res.json();
+            if (!data.setup_required) {
+              window.location.replace('/admin/');
+              return;
+            }
+            this.assistantId = data.assistant_id || '';
+            if (data.password_is_default) {
+              this.phase = 'password';
+              return;
+            }
+            this.phase = 'model';
+          },
+          scheduleHealth() {
+            if (this.healthTimer) return;
+            this.healthTimer = setInterval(() => this.refresh(), 3000);
+          },
+          stopHealth() {
+            if (this.healthTimer) clearInterval(this.healthTimer);
+            this.healthTimer = null;
+          },
+          async pollHealth() {
+            try {
+              const res = await fetch('/health', { credentials: 'include' });
+              const data = res.ok ? await res.json() : {};
+              const rows = [
+                { name: 'Postgres', value: data.db || 'unavailable', ok: data.db === 'ok' },
+                { name: 'Bifrost', value: data.bifrost || 'unavailable', ok: data.bifrost === 'ok' },
+                { name: 'Storage', value: data.storage || 'unavailable', ok: data.storage === 'ok' },
+              ];
+              this.healthRows = rows;
+              return rows.every((r) => r.ok);
+            } catch (_e) {
+              this.healthRows = [
+                { name: 'Postgres', value: 'unavailable', ok: false },
+                { name: 'Bifrost', value: 'unavailable', ok: false },
+                { name: 'Storage', value: 'unavailable', ok: false },
+              ];
+              return false;
+            }
+          },
+          syncProviderName() {
+            if (!this.providerKind) return;
+            if (!this.providerName || this.kinds.includes(this.providerName)) this.providerName = this.providerKind;
+          },
+          async savePassword() {
+            this.error = '';
+            if (this.passwordScore < 3 || this.password === 'root') {
+              this.error = 'Use at least 10 characters, with upper case, lower case, and a number.';
+              return;
+            }
+            if (this.password !== this.password2) {
+              this.error = 'Passwords do not match.';
+              return;
+            }
+            this.busy = true;
+            try {
+              const res = await fetch('/api/v1/users/me', {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: this.password }),
+              });
+              if (!res.ok) {
+                this.error = 'Could not save the password.';
+                return;
+              }
+              this.password = '';
+              this.password2 = '';
+              this.phase = 'model';
+            } finally {
+              this.busy = false;
+            }
+          },
+          async saveModel() {
+            this.error = '';
+            this.reasons = [];
+            this.busy = true;
+            try {
+              const res = await fetch('/api/v1/setup/base-model', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  provider_name: this.providerName,
+                  provider_kind: this.providerKind,
+                  api_key: this.apiKey,
+                  model_name: this.modelName,
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok || data.ok === false) {
+                this.reasons = Array.isArray(data.reasons) ? data.reasons : [];
+                this.error = this.reasons.length ? '' : (data.error || 'The model was not accepted.');
+                return;
+              }
+              this.assistantId = data.assistant_id || this.assistantId;
+              this.apiKey = '';
+              window.location.replace('/admin/?assistant=open');
+            } finally {
+              this.busy = false;
+            }
+          },
+        }));
+      });
+    </script> </body> </html>

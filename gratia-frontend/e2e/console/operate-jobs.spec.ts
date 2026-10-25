@@ -4,7 +4,7 @@ test.describe('v2 operate jobs', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/operate/jobs');
+    await page.goto('/admin/operate/jobs');
   });
 
   test('loads the jobs list and summary KPIs', async ({ page }) => {

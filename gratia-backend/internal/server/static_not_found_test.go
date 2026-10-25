@@ -11,8 +11,8 @@ import (
 func TestStaticAssetExists(t *testing.T) {
 	fsys := fstest.MapFS{
 		"index.html":              &fstest.MapFile{Data: []byte("home")},
-		"v2/index.html":           &fstest.MapFile{Data: []byte("console")},
-		"v2/build/agents/index.html": &fstest.MapFile{Data: []byte("agents")},
+		"admin/index.html":              &fstest.MapFile{Data: []byte("console")},
+		"admin/build/agents/index.html": &fstest.MapFile{Data: []byte("agents")},
 		"404.html":                &fstest.MapFile{Data: []byte("missing")},
 		"favicon.ico":             &fstest.MapFile{Data: []byte("ico")},
 	}
@@ -21,12 +21,12 @@ func TestStaticAssetExists(t *testing.T) {
 		want bool
 	}{
 		{"/", true},
-		{"/v2/", true},
-		{"/v2/build/agents/", true},
+		{"/admin/", true},
+		{"/admin/build/agents/", true},
 		{"/favicon.ico", true},
 		{"/404.html", true},
 		{"/nope", false},
-		{"/v2/missing", false},
+		{"/admin/missing", false},
 	}
 	for _, tc := range cases {
 		if got := staticAssetExists(fsys, tc.path); got != tc.want {

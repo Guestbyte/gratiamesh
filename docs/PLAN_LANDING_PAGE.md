@@ -19,7 +19,7 @@
 | Formato | **1 página** (`index.html`), SPA estática, sin build system obligatorio (HTML+CSS+JS vanilla) |
 | Idiomas | **EN por defecto** + ES con toggle JS en la misma página (`?lang=` + `localStorage`) |
 | Hosting | GitHub Pages: `guestbyte.github.io/gratiamesh/` (proyect page) vía GitHub Action |
-| Dominio custom | **`gratiamesh.com`** — ver [`PLAN_GRATIAMESH_COM.md`](PLAN_GRATIAMESH_COM.md) (landing en `/` vía Caddy + CTA Demo → `/v2/login`) |
+| Dominio custom | **`gratiamesh.com`** — ver [`PLAN_GRATIAMESH_COM.md`](PLAN_GRATIAMESH_COM.md) (landing en `/` vía Caddy + CTA Demo → `/admin/login`) |
 | Fuera de alcance | Blog, docs de producto, pricing de servicios (la landing enlaza al repo, no duplica) |
 
 **Métrica de éxito inicial (no vanity):** CTA hacia GitHub repo / quickstart; Lighthouse ≥ 95 en Performance, Accessibility, SEO; cero JS frameworks.
@@ -89,7 +89,7 @@ Añadido en la iteración Jobs-first (2026-09-17). Cada sección principal lleva
 
 | Posición | Primario | Secundario |
 |----------|----------|------------|
-| Hero | En **gratiamesh.com:** `Live demo` → `/v2/login` (ver `PLAN_GRATIAMESH_COM.md`). En Pages: Demo absoluto a producción. | `Get started in 30 minutes` → `#quickstart` · `View on GitHub` → repo |
+| Hero | En **gratiamesh.com:** `Live demo` → `/admin/login` (ver `PLAN_GRATIAMESH_COM.md`). En Pages: Demo absoluto a producción. | `Get started in 30 minutes` → `#quickstart` · `View on GitHub` → repo |
 | Tras Workflow | `Try the quickstart` (anchor `#quickstart`) | `Read the architecture` → `ARCHITECTURE.md` |
 | CTA final | `Start weaving` → GitHub repo | `Read the roadmap` → `PUBLIC_ROADMAP.md` |
 | Footer | GitHub · Docs · Roadmap · Apache-2.0 license | — |
@@ -107,7 +107,7 @@ Orden optimizado para el funnels técnico + no-técnico (research §2):
 | 1 | **Hero** / Hero | Qué es + para quién + trust en 5 s | Logo SVG Grati + H1 + 2 CTA + chips de trust + **captura UI `build/agents` + Grati greet** |
 | 2 | **Trust strip** | Prueba sin scroll: Apache-2.0, PostgreSQL 18, OpenAI-compatible, self-host | Fila de badges estáticos |
 | 3 | **Pilares** / Why GratiaMesh | Los 4 pilares del §3.2 con icono SVG inline | Grid 2×2 de cards |
-| 4 | **Cómo funciona** / How it works | Workflow en 3 pasos (conectar → tejer → responder) + **captura real de UI Console** (modo claro, datos demo) | Ruta de hilo SVG + poses de Grati (`weave`, `thinking`, `guide`) + screenshot `/v2` |
+| 4 | **Cómo funciona** / How it works | Workflow en 3 pasos (conectar → tejer → responder) + **captura real de UI Console** (modo claro, datos demo) | Ruta de hilo SVG + poses de Grati (`weave`, `thinking`, `guide`) + screenshot `/admin` |
 | 5 | **Quickstart** / Get started | Código real copiable (research §2.3) | Terminal falsa con botón copy |
 | 6 | **Para quién** / Who it's for | 3 audiencias con caso de uso concreto (Educación, ONG, PYME/equipos) | 3 cards con Grati en distintas poses |
 | 7 | **Gobernanza** / Principles | 6 mini-tarjetas de principios éticos (soberanía, guardrails, IA≠juicio, anti-lock-in, auditoría, cuotas) | Grid compacto |
@@ -166,13 +166,13 @@ Contraste verificado: `--honey` + tinta cálida ≥ 7:1 (mismos valores que usa 
 | Componente | Descripción | Notas |
 |------------|-------------|-------|
 | `TopBar` | Sticky, translúcido con blur al scroll; logo SVG inline + **4 anchors internos** (Why, How it works, Quickstart, FAQ) + toggle ES/EN + toggle tema + CTA `Get started`. Enlace externo discreto `GitHub ›` en el extremo derecho (desktop) | Sin JS salvo toggles/copy |
-| `Hero` | Badge pill (Apache-2.0 · open source), H1 display serif, subhead 1 frase, 2 CTAs, **captura de UI Console (`/v2/build/agents`) inclinada de fondo + Grati `greet` superpuesta en primer plano**, hilo SVG animado sutl | Entrada escalonada |
+| `Hero` | Badge pill (Apache-2.0 · open source), H1 display serif, subhead 1 frase, 2 CTAs, **captura de UI Console (`/admin/build/agents`) inclinada de fondo + Grati `greet` superpuesta en primer plano**, hilo SVG animado sutl | Entrada escalonada |
 | `TrustChips` | Fila de 4-5 badges de **hechos** (no contadores): `Apache-2.0 license` · `Self-host · no cloud` · `PostgreSQL 18` · `OpenAI-compatible API` · `Local models supported`. Sin badge de stars en v1 (dependencia externa + señales vacías si <100); se añade un badge live en v1.1 con tracción real | Estático, sin imágenes externas |
 | `PillarCard` | Icono SVG inline (trazado a mano, trazo 2px tinta) + título + 2 frases + enlace "→ detalle en docs" | Grid 2×2 |
 | `WorkflowStep` | Número grande serif, mini-illustración Grati, texto; conectados por hilo SVG punteado que se dibuja al scroll (`stroke-dashoffset`) | Uno por paso |
 | `Terminal` | Ventana estilo terminal con dot-headers, código con highlight manual mínimo, botón copy (`navigator.clipboard`) | El bloque más importante de la página |
 | `AudienceCard` | Grati pose + título público + caso de uso en 3 líneas + enlace al preset/quidkstart correspondiente | 3 unidades |
-| `ConsoleShot` | Captura real de la UI Console: **`/v2/build/agents`** tras `make seed` (modo claro, datos `dev-baseline.json`), dentro de un marco de navegador/hilo; ancla visual del producto | 1 pieza, hero-adjacent |
+| `ConsoleShot` | Captura real de la UI Console: **`/admin/build/agents`** tras `make seed` (modo claro, datos `dev-baseline.json`), dentro de un marco de navegador/hilo; ancla visual del producto | 1 pieza, hero-adjacent |
 | `PrincipleChip` | Icono + título + 1 frase; grid 3×2 | Sin imágenes |
 | `StackStrip` | Lista horizontal de tecnologías en Plex Mono con separadores de hilo | — |
 | `FAQ` | `<details>/<summary>` nativo estilizado | Accesible sin JS |
@@ -274,7 +274,7 @@ cp docs/brand/favicon/{favicon.ico,favicon-32x32.png,apple-touch-icon.png} landi
 
 - Uso con `<picture>` + fallback PNG. Presupuesto total de página: **< 500 KB** (hero ~120 KB, 3 cards ~60 KB c/u, fuentes ~60 KB, CSS+JS ~40 KB).
 - **OG image:** generar 1200×630 desde `grati-greet.png` (recorte con margen, texto mínimo) — pendiente de arte (misma pose `fly`/`greet` que recomienda BRAND_GRATI §7 para redes).
-- **Captura de UI Console (`ConsoleShot`):** durante la implementación, levantar `make bare-compose-up` + `make seed` (fixture `dev-baseline.json`), loguearse en `/v2` modo claro y capturar **`/v2/build/agents`** (vista de lista de agentes con avatares — la más storytelling-friendly; webhook `poc-python`, `murcia-tourism` visible) con Playwright viewport ~1440×900. Optimizar a WebP (≤ 150 KB) → `landing/assets/ui-console.webp`. Se usa con `<picture>` igual que las ilustraciones. *(Requiere datos demo — seed; ver §12.5.)*
+- **Captura de UI Console (`ConsoleShot`):** durante la implementación, levantar `make bare-compose-up` + `make seed` (fixture `dev-baseline.json`), loguearse en `/admin` modo claro y capturar **`/admin/build/agents`** (vista de lista de agentes con avatares — la más storytelling-friendly; webhook `poc-python`, `murcia-tourism` visible) con Playwright viewport ~1440×900. Optimizar a WebP (≤ 150 KB) → `landing/assets/ui-console.webp`. Se usa con `<picture>` igual que las ilustraciones. *(Requiere datos demo — seed; ver §12.5.)*
 
 ---
 
@@ -355,7 +355,7 @@ Riesgos: **badge de stars de shields.io eliminado de la TopBar** (decisión §12
 2. **Idioma por defecto:** ✅ **EN por defecto** (decisión validada — público OSS global y technical-buyer evalúa mejor en EN). ES como alternativa opcional en toggle; el copy EN es fuente de verdad.
 3. **CTA de servicios:** ¿incluimos ya una mención discreta a "servicios profesionales opcionales" en el FAQ (recomendado por estrategia Open Max) o mantenemos la página 100 % comunidad? *(recomendación: incluirla — es coherente con el modelo Open Max y responde la objecion de coste)*
 4. **Tema por defecto:** ✅ marfil claro (identidad Silk Moth) con toggle oscuro.
-5. **Screenshots reales de la UI Console** en la landing (mejor conversión según research) vs ilustraciones puras de Grati: ✅ **incluimos una captura real de la UI Console** (`/v2`, modo claro, datos demo) en la sección *How it works* — la más potente según research. Grati acompaña como hilo emocional. La captura se genera con una **sesión demo** (seed + `make bare-compose-up` local) durante la implementación; requiere que decidas si hago yo el seed o prefieres capturarla tú con tus datos reales.
+5. **Screenshots reales de la UI Console** en la landing (mejor conversión según research) vs ilustraciones puras de Grati: ✅ **incluimos una captura real de la UI Console** (`/admin`, modo claro, datos demo) en la sección *How it works* — la más potente según research. Grati acompaña como hilo emocional. La captura se genera con una **sesión demo** (seed + `make bare-compose-up` local) durante la implementación; requiere que decidas si hago yo el seed o prefieres capturarla tú con tus datos reales.
 
 ---
 

@@ -4,7 +4,7 @@ test.describe('v2 manage users', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/manage/users');
+    await page.goto('/admin/manage/users');
   });
 
   test('loads the users table', async ({ page }) => {

@@ -50,7 +50,7 @@ const { title, requireAuth = true } = Astro.props;
               return;
             }
             if (u.setup_required) {
-              window.location.replace('/v2/setup/');
+              window.location.replace('/admin/setup/');
               return;
             }
             if (u.role && u.role !== 'user') {
