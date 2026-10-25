@@ -1,8 +1,23 @@
-# Public TLS (Let's Encrypt). Set GRATIA_PUBLIC_HOST before starting Caddy.
-#   export GRATIA_PUBLIC_HOST=vps-78b52581.vps.ovh.net
+# Public TLS (Let's Encrypt). Set GRATIA_PUBLIC_HOST and GRATIA_LANDING_ROOT before starting Caddy.
+#   export GRATIA_PUBLIC_HOST=gratiamesh.com,www.gratiamesh.com
+#   export GRATIA_LANDING_ROOT=$HOME/gratiamesh/landing
 #   caddy run --config deploy/bare/Caddyfile.public
 
 {$GRATIA_PUBLIC_HOST} {
 	encode gzip
-	reverse_proxy 127.0.0.1:8080
+
+	@product path /api* /v1* /admin* /app* /v2* /health /livez /metrics /docs* /openapi.json /.well-known* /login* /_astro* /lib*
+	handle @product {
+		reverse_proxy 127.0.0.1:8080
+	}
+
+	@landing path / /assets/* /styles.css /landing.js
+	handle @landing {
+		root * {$GRATIA_LANDING_ROOT}
+		file_server
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8080
+	}
 }

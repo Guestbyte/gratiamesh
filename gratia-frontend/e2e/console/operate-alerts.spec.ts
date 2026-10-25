@@ -4,7 +4,7 @@ test.describe('v2 operate Alerts', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test('loads the alerts inbox with KPIs and table or empty state', async ({ page }) => {
-    await page.goto('/v2/operate/alerts');
+    await page.goto('/admin/operate/alerts');
     await expect(page.getByTestId('v2-alerts-help')).toBeVisible();
     await expect(page.getByTestId('v2-alerts-kpis')).toBeVisible();
     const panel = page.getByTestId('v2-alerts-firings-panel');
@@ -12,7 +12,7 @@ test.describe('v2 operate Alerts', () => {
   });
 
   test('opens the help modal and closes it', async ({ page }) => {
-    await page.goto('/v2/operate/alerts');
+    await page.goto('/admin/operate/alerts');
     await page.getByTestId('v2-alerts-help').click();
     const dialog = page.locator('[data-testid="v2-alerts-help-modal"] .g2-dialog').filter({ visible: true });
     await expect(dialog).toBeVisible();
@@ -22,7 +22,7 @@ test.describe('v2 operate Alerts', () => {
   });
 
   test('open firing detail when a row is clicked', async ({ page }) => {
-    await page.goto('/v2/operate/alerts');
+    await page.goto('/admin/operate/alerts');
     const row = page.locator('[data-testid="v2-alerts-table"] tbody tr').first();
     if (!(await row.count())) {
       test.skip();
@@ -36,7 +36,7 @@ test.describe('v2 operate Alerts', () => {
   });
 
   test('status KPI filters the table', async ({ page }) => {
-    await page.goto('/v2/operate/alerts');
+    await page.goto('/admin/operate/alerts');
     const table = page.locator('[data-testid="v2-alerts-table"]');
     if (!(await table.count()) || !(await table.isVisible())) {
       test.skip();
@@ -51,7 +51,7 @@ test.describe('v2 operate Alerts', () => {
   });
 
   test('bulk bar appears when selecting firings', async ({ page }) => {
-    await page.goto('/v2/operate/alerts');
+    await page.goto('/admin/operate/alerts');
     const table = page.locator('[data-testid="v2-alerts-table"]');
     if (!(await table.count()) || !(await table.isVisible())) {
       test.skip();

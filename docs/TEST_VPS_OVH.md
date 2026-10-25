@@ -95,7 +95,8 @@ chmod 600 .env
 docker compose --profile memory --profile public up -d
 ```
 
-- UI: `https://vps-78b52581.vps.ovh.net/v2/login` (Caddy en el mismo Compose).
+- Home: `https://gratiamesh.com/` → landing (`landing/` vía Caddy). Console: `https://gratiamesh.com/admin/login`.
+- UI (hostname VPS): `https://vps-78b52581.vps.ovh.net/admin/login` (Caddy en el mismo Compose).
 - Tras el wizard, añadir `APP_ENV=production` a `.env` y volver a hacer `up`.
 - Borrado completo: `docker compose --profile memory --profile public down -v`.
 
@@ -106,7 +107,8 @@ Sin Tika (perfil `tika` no levantado). Postgres + Bifrost + SeaweedFS en Docker;
 ```bash
 # Desde el repo (agente / portátil), con .secrets/vps-ovh-test.env:
 make vps-sync              # solo rsync
-make vps-deploy            # rsync + frontend-embed + build-binaries + bare-host-restart
+make vps-compose-deploy    # producción gratiamesh.com: imágenes Docker 0.x + compose (recomendado)
+make vps-deploy            # bare host (binarios en ~/gratiamesh; no sustituye compose en :443)
 VPS_DEPLOY_EMBED=0 make vps-deploy   # solo Go (UI ya embebida en el sync)
 
 # En deploy/bare/.env (make bare-env):
@@ -147,7 +149,7 @@ Seguir [`deploy/bare/README.md`](../deploy/bare/README.md) y [`docs/PLAN_BARE_ME
 
 ## Guión de prueba manual en la UI
 
-Consola: `https://vps-78b52581.vps.ovh.net/v2/login` (`root` / `root`).
+Consola: `https://vps-78b52581.vps.ovh.net/admin/login` (`root` / `root`).
 
 El guión numerado para devolver feedback por paso está en [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md). El seed de agentes, modelos, tools y datasources es `make seed` con `GRATIA_URL=https://vps-78b52581.vps.ovh.net`. Los modelos se crean si el proveedor `openrouter` ya tiene clave, o si `OPENROUTER_API_KEY` está definida. La clave vive en el proveedor compartido, no en cada fila LLM.
 

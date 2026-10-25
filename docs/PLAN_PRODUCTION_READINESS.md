@@ -22,7 +22,7 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 | R1 | Eval primero, funcionalidad después | 🟢 Implementado | Eval Suite MVP cerrado (datasets versionados, judges, compare, soft/hard gate) |
 | R2 | Contexto como presupuesto | 🟢 Implementado | Context policy F0–F3 cerrado (`internal/agents/contextpolicy`) |
 | R3 | Límites de autonomía antes de producción | 🟢 Implementado (G-1) | Guardrails FinOps + doom-loop + DLQ + kill-switch global y circuit breaker Bifrost (`00096`) |
-| R4 | Logging para debug a ciegas 2 a.m. | 🟢 Implementado (G-2) | Run-detail nativo `/v2/operate/runs` con tools, knowledge hits y error class; traza interna persistida por defecto · export OTel de payloads sigue opt-in por privacidad |
+| R4 | Logging para debug a ciegas 2 a.m. | 🟢 Implementado (G-2) | Run-detail nativo `/admin/operate/runs` con tools, knowledge hits y error class; traza interna persistida por defecto · export OTel de payloads sigue opt-in por privacidad |
 | R5 | Escalera prompt → RAG → fine-tune | 🟢 Implementado | Prompt auto-improve + RAG hybrid + harness `precision@k` · sin fine-tune por diseño |
 | R6 | Cerebro separado de manos | 🟡 Parcial | Harness determinista ✅ · **sin contrato explícito ni validación formal de la tool call** |
 | R7 | Versionar prompts como código | 🟢 Implementado | `agent_versions` (mig `00095`) + hard gate + sello `target_agent_version` |
@@ -78,7 +78,7 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 | Gap | Detalle | Prioridad |
 |-----|---------|-----------|
 | ✅ Run traces internos por defecto (G-2) | Los steps/tools/knowledge/error se persisten en `agent_run_traces` con redacción y límites. Exportar spans con prompts/payloads a stdout u OTLP continúa opt-in. | Cerrado; datos locales del run disponibles sin colector externo |
-| ✅ Run-detail nativo (G-2, 2026-10-11) | `/api/v1/agent-runs` + `/api/v1/agent-runs/{id}/trace` y `/v2/operate/runs`; trazas limitadas/redactadas y filtradas por propietario. Queda pendiente un probe manual con un run fallido real en una instancia operativa. | Cerrado con residual de smoke |
+| ✅ Run-detail nativo (G-2, 2026-10-11) | `/api/v1/agent-runs` + `/api/v1/agent-runs/{id}/trace` y `/admin/operate/runs`; trazas limitadas/redactadas y filtradas por propietario. Queda pendiente un probe manual con un run fallido real en una instancia operativa. | Cerrado con residual de smoke |
 | 🟡 Captura limitada de argumentos/resultados | Run-detail guarda args/results redactados y truncados (2 KiB por campo); el probe de reproducción del fallo sigue requiriendo un flujo manual. | Media |
 
 ---
@@ -125,7 +125,7 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 
 | Gap | Detalle | Prioridad |
 |-----|---------|-----------|
-| **🔴 Sin proyección de costo por función pre-build** | No existe “¿cuánto costará este agente/tool por run?” en el **editor** (`/v2/build/agents/edit`). Hoy se estiman tokens de *input* en quota, pero no el cost/run proyectado en diseño (el artículo: “lo que en dev cuesta centavos, a escala arruina la viabilidad”) | **Alta** |
+| **🔴 Sin proyección de costo por función pre-build** | No existe “¿cuánto costará este agente/tool por run?” en el **editor** (`/admin/build/agents/edit`). Hoy se estiman tokens de *input* en quota, pero no el cost/run proyectado en diseño (el artículo: “lo que en dev cuesta centavos, a escala arruina la viabilidad”) | **Alta** |
 | 🟡 **Precios hardcodeados** | `const USDPerToken = 0.00001` en `internal/evalrunner/run.go` (usado en `run_case.go` para budgets `MaxCostUSD`). No es billing ni precio real por modelo; Bifrost billing UI pendiente | Media |
 | ⬜ Spend anomaly alerting | F8 Grafana diferido (`PLAN_PROMETHEUS_GRAFANA.md`); alertas FinOps solo soft-warn ≥80 % | Baja |
 
@@ -135,7 +135,7 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 
 **Cubierto (las 4 hipótesis del detective tienen herramienta):** *datos obsoletos* → vistas RO `v_usage_daily/v_jobs_status/v_knowledge_health/v_eval_runs_summary/v_audit_*` (mig `00082–00084`) + `rag_retrieval_*` · *tools que fallaron en silencio* → `ToolExecutionHit{Result,Backend}` + `tool_invocations` · *límites de reintentos* → `classifyError` (`transient_timeout|transient_connection|transient_rate_limit|transient_5xx|permanent_unsupported`) en DLQ (`internal/jobs/dlq_middleware.go:22-50`) + reaper · *evidencia antes de tocar prompt* → eval suite + compare + `gm_audit_search` (`PLATFORM_ASSISTANT.md`).
 
-**Estado:** ✅ G-2 cerró el gap del escritorio único: `/v2/operate/runs` enlaza la ejecución con su traza y error class. No sustituye las vistas agregadas de Grafana/eval/jobs/usage.
+**Estado:** ✅ G-2 cerró el gap del escritorio único: `/admin/operate/runs` enlaza la ejecución con su traza y error class. No sustituye las vistas agregadas de Grafana/eval/jobs/usage.
 
 ---
 
@@ -149,7 +149,7 @@ Convalidar cada una de las 9 reglas del artículo contra **lo implementado de ve
 
 **G-2 · Agent run-detail nativo (escritorio del detective) — ✅ cerrado 2026-10-11** — Complejidad `M` / backend + Astro / riesgo medio.
 - Persistencia `agent_run_traces`: hasta 50 tools, args/result truncados y redaccionados, knowledge hits y `error_class`; límite de almacenamiento conservador.
-- API autenticada y filtrada por propietario: `GET /api/v1/agent-runs` + `GET /api/v1/agent-runs/{id}/trace`; UI `/v2/operate/runs` con paginación y modal de detalle.
+- API autenticada y filtrada por propietario: `GET /api/v1/agent-runs` + `GET /api/v1/agent-runs/{id}/trace`; UI `/admin/operate/runs` con paginación y modal de detalle.
 - Las trazas nativas del run se guardan localmente por defecto. Exportar spans que pueden contener prompts/args/resultados a stdout u OTLP sigue opt-in para evitar exposición accidental en logs.
 - Verificación: suites Go focalizadas pasan en serie; `npm run build` genera 53 páginas; Playwright `operate-runs.spec.ts` pasa con 1 worker. Smoke de un run fallido real no ejecutado.
 

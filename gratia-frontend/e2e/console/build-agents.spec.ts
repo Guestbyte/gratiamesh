@@ -5,7 +5,7 @@ test.describe('v2 build agents', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/build/agents');
+    await page.goto('/admin/build/agents');
     await ensureLocaleEn(page);
   });
 
@@ -17,7 +17,7 @@ test.describe('v2 build agents', () => {
 
   test('new agent button navigates to the editor page', async ({ page }) => {
     await page.getByTestId('v2-agents-new').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=new/);
     await expect(page.getByTestId('v2-agent-edit-name')).toBeVisible();
     await expect(page.getByTestId('v2-agent-edit-llm')).toBeVisible();
     // Behavior fold must be open to reach the reasoning field
@@ -28,7 +28,7 @@ test.describe('v2 build agents', () => {
 
   test('editor page shows data contracts and glossary pickers', async ({ page }) => {
     await page.getByTestId('v2-agents-new').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=new/);
     // Open Knowledge fold to reach data products / glossary pickers
     await page.getByTestId('v2-agent-edit-knowledge').locator('summary').click();
     const picker = page.getByTestId('v2-agent-edit-data-products');
@@ -45,7 +45,7 @@ test.describe('v2 build agents', () => {
     const row = rows.first();
     const name = (await row.locator('.g2-cell-name').textContent())?.trim() || '';
     await row.getByTestId('v2-agents-edit').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=/);
     await expect(page.getByTestId('v2-agent-edit-name')).toHaveValue(name);
     // Behavior fold must be open to reach the reasoning field
     await page.getByTestId('v2-agent-edit-behavior').locator('summary').click();
@@ -68,7 +68,7 @@ test.describe('v2 build agents', () => {
     test.skip(!(await badge.count()), 'no agent with evalWarning');
     const row = page.locator('tbody tr').filter({ has: badge }).first();
     await row.getByTestId('v2-agents-edit').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=/);
     // Soft-gate warning is computed from the latest suite run; skip when the
     // list badge is stale relative to the agent payload.
     const banner = page.getByTestId('v2-agent-edit-eval-banner');

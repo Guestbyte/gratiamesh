@@ -7,16 +7,16 @@ import (
 )
 
 const (
-	loginV2  = "/v2/login"
+	loginAdmin  = "/admin/login"
 	loginApp = "/app/login"
 )
 
-// SafeNext allowlists post-login paths under /v2/ and /app/.
-// Prefix checks alone accept /v2evil and /apple; path.Clean plus a boundary stops that
-// and browser-normalised open redirects such as /v2/..//evil.example.
+// SafeNext allowlists post-login paths under /admin/ and /app/.
+// Prefix checks alone accept /adminevil and /apple; path.Clean plus a boundary stops that
+// and browser-normalised open redirects such as /admin/..//evil.example.
 func SafeNext(raw, fallback string) string {
 	if fallback == "" {
-		fallback = "/v2/"
+		fallback = "/admin/"
 	}
 	raw = strings.TrimSpace(raw)
 	if raw == "" || len(raw) > 512 || strings.Contains(raw, `\`) || strings.Contains(raw, "..") {
@@ -35,10 +35,10 @@ func SafeNext(raw, fallback string) string {
 		return fallback
 	}
 	cleaned := path.Clean(u.Path)
-	if cleaned == "/v2" || cleaned == "/app" {
+	if cleaned == "/admin" || cleaned == "/app" {
 		cleaned += "/"
 	}
-	if cleaned != "/v2/" && cleaned != "/app/" && !strings.HasPrefix(cleaned, "/v2/") && !strings.HasPrefix(cleaned, "/app/") {
+	if cleaned != "/admin/" && cleaned != "/app/" && !strings.HasPrefix(cleaned, "/admin/") && !strings.HasPrefix(cleaned, "/app/") {
 		return fallback
 	}
 	out := cleaned
@@ -54,15 +54,15 @@ func SafeNext(raw, fallback string) string {
 // DefaultNext chooses Console vs end-user chat from ui.admin_access.
 func DefaultNext(hasAdmin bool) string {
 	if hasAdmin {
-		return "/v2/"
+		return "/admin/"
 	}
 	return "/app/"
 }
 
-// LoginErrorURL builds /v2/login?oidc_error= or /app/login depending on next.
+// LoginErrorURL builds /admin/login?oidc_error= or /app/login depending on next.
 func LoginErrorURL(next, code string) string {
-	page := loginV2
-	if strings.HasPrefix(SafeNext(next, "/v2/"), "/app") {
+	page := loginAdmin
+	if strings.HasPrefix(SafeNext(next, "/admin/"), "/app") {
 		page = loginApp
 	}
 	q := url.Values{}
@@ -71,7 +71,7 @@ func LoginErrorURL(next, code string) string {
 	}
 	if next != "" {
 		q.Set("next", SafeNext(next, ""))
-		if q.Get("next") == "/v2/" || q.Get("next") == "" {
+		if q.Get("next") == "/admin/" || q.Get("next") == "" {
 			q.Del("next")
 		}
 	}

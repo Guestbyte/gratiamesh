@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps vps-sync vps-deploy test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-down
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps vps-sync vps-deploy vps-compose-deploy test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-down
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -93,6 +93,7 @@ help: check-go
 	@echo "  make test-e2e-bare     Playwright against http://127.0.0.1:8080 (no k3s pf)"
 	@echo "  make vps-sync          Rsync repo → OVH test VPS (.secrets/vps-ovh-test.env)"
 	@echo "  make vps-deploy        vps-sync + build + bare-host-restart on VPS"
+	@echo "  make vps-compose-deploy  vps-sync + Docker images + gratiamesh-compose up (public VPS)"
 	@echo "  make test-e2e-vps      Playwright against GRATIA_PUBLIC_URL (default OVH host)"
 	@echo "  make functional-vps    API functional smoke (agents + provider) on GRATIA_PUBLIC_URL"
 	@echo "  Docs: deploy/bare/README.md"
@@ -246,6 +247,10 @@ vps-sync:
 vps-deploy:
 	@chmod +x $(ROOT)/scripts/vps-sync.sh $(ROOT)/scripts/vps-deploy.sh
 	@$(ROOT)/scripts/vps-deploy.sh
+
+vps-compose-deploy:
+	@chmod +x $(ROOT)/scripts/vps-sync.sh $(ROOT)/scripts/vps-compose-deploy.sh
+	@$(ROOT)/scripts/vps-compose-deploy.sh
 
 test-e2e-vps: frontend-install
 	@echo "[test-e2e-vps] Playwright → $(GRATIA_PUBLIC_URL)"

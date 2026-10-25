@@ -1,18 +1,18 @@
 ---
-/** Legacy admin route → Console (/v2/manage/users/). */
+/** Legacy admin route → Console (/admin/manage/users/). */
 export const prerender = true;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0;url=/v2/manage/users/" />
+    <meta http-equiv="refresh" content="0;url=/admin/manage/users/" />
     <title>Redirecting…</title>
     <script is:inline>
-      location.replace('/v2/manage/users/' + location.search + location.hash);
+      location.replace('/admin/manage/users/' + location.search + location.hash);
     </script>
   </head>
   <body>
-    <p><a href="/v2/manage/users/">Continue to Console</a></p>
+    <p><a href="/admin/manage/users/">Continue to Console</a></p>
   </body>
 </html>

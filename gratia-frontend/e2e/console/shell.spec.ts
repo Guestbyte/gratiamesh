@@ -5,14 +5,14 @@ test.describe('v2 shell and navigation', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/');
+    await page.goto('/admin/');
     await ensureLocaleEn(page);
   });
 
   test('home banner has no Alpine ReferenceErrors', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
-    await page.goto('/v2/');
+    await page.goto('/admin/');
     await expect(page.getByTestId('v2-home-health')).toBeVisible();
     await expect(page.locator('.g2-project')).toContainText(/GratiaMesh/i);
     await expect(page.getByTestId('v2-cmdk-open')).toBeVisible();
@@ -74,7 +74,7 @@ test.describe('v2 shell and navigation', () => {
     await expect(page.locator('.g2-rail')).toHaveCount(0);
   });
 
-  test('flyout Models navs to /v2/build/models and Data Agents is available', async ({ page }) => {
+  test('flyout Models navs to /admin/build/models and Data Agents is available', async ({ page }) => {
     const nav = page.locator('nav[aria-label="Sections"]');
     await nav.getByRole('button', { name: 'Build' }).hover();
     const flyout = nav.locator('.g2-flyout', { hasText: 'Models' });
@@ -84,37 +84,37 @@ test.describe('v2 shell and navigation', () => {
     await expect(flyout.getByRole('menuitem', { name: /Data Agents soon/i })).toHaveCount(0);
 
     await flyout.getByRole('menuitem', { name: 'Data Agents', exact: true }).click();
-    await page.waitForURL('/v2/build/data-agents/');
+    await page.waitForURL('/admin/build/data-agents/');
     await expect(page.getByTestId('v2-data-agents-new')).toBeVisible();
 
     await nav.getByRole('button', { name: 'Build' }).hover();
     await nav.locator('.g2-flyout', { hasText: 'Agents' }).getByRole('menuitem', { name: 'Agents', exact: true }).click();
-    await page.waitForURL('/v2/build/agents/');
+    await page.waitForURL('/admin/build/agents/');
     await expect(page.getByTestId('v2-agents-new')).toBeVisible();
   });
 
   test('left rail navigates to Users and Settings', async ({ page }) => {
     // Users es la única sección Build/Manage con rail; entra directo para tenerlo.
-    await page.goto('/v2/manage/users');
+    await page.goto('/admin/manage/users');
     // Settings también aparece en el footer v2; scope the grid next to scope it.
     await page.locator('.g2-rail').getByRole('link', { name: 'Settings' }).click();
-    await page.waitForURL('/v2/manage/settings/');
+    await page.waitForURL('/admin/manage/settings/');
     await expect(page.getByTestId('v2-settings-save')).toBeVisible();
 
     await page.getByRole('link', { name: 'Users', exact: true }).click();
-    await page.waitForURL('/v2/manage/users/');
+    await page.waitForURL('/admin/manage/users/');
     await expect(page.getByTestId('v2-users-new')).toBeVisible();
   });
 
   test('build rail includes Data Agents and navigates to the page', async ({ page }) => {
-    await page.goto('/v2/build/models');
+    await page.goto('/admin/build/models');
     const rail = page.locator('.g2-rail');
     await expect(rail.getByRole('link', { name: 'Models', exact: true })).toHaveClass(/g2-rail__item--active/);
     await expect(rail.getByRole('link', { name: 'Agents', exact: true })).toBeVisible();
     await expect(rail.getByRole('link', { name: 'Data Agents', exact: true })).toBeVisible();
     await expect(rail.getByRole('link', { name: /Data Agents soon/i })).toHaveCount(0);
     await rail.getByRole('link', { name: 'Data Agents', exact: true }).click();
-    await page.waitForURL('/v2/build/data-agents/');
+    await page.waitForURL('/admin/build/data-agents/');
     await expect(page.getByTestId('v2-data-agents-new')).toBeVisible();
   });
 
@@ -127,7 +127,7 @@ test.describe('v2 shell and navigation', () => {
 
     // Se cierra al navegar.
     await page.getByRole('link', { name: 'Manage: Users' }).click();
-    await page.waitForURL('/v2/manage/users/');
+    await page.waitForURL('/admin/manage/users/');
     await expect(page.getByTestId('v2-users-new')).toBeVisible();
   });
 
@@ -143,7 +143,7 @@ test.describe('v2 shell and navigation', () => {
     await page.click('.g2-profile__menu');
     await page.getByRole('button', { name: 'Log out' }).click();
 
-    await page.waitForURL('/v2/login/');
+    await page.waitForURL('/admin/login/');
     await expect(page.getByTestId('v2-login-card')).toBeVisible();
   });
 });
@@ -152,7 +152,7 @@ test.describe('v2 footer', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/');
+    await page.goto('/admin/');
   });
 
   test('renders brand, version badge and status pill', async ({ page }) => {
@@ -185,7 +185,7 @@ test.describe('v2 footer', () => {
   });
   test('narrow viewport uses menu control without horizontal page scroll', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/v2/build/agents');
+    await page.goto('/admin/build/agents');
     await ensureLocaleEn(page);
     await expect(page.getByTestId('v2-mobile-nav')).toBeVisible();
     await expect(page.locator('nav[aria-label="Sections"]')).toBeHidden();
@@ -201,7 +201,7 @@ test.describe('v2 footer', () => {
 
   test('manage settings form stacks on narrow viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/v2/manage/settings');
+    await page.goto('/admin/manage/settings');
     await ensureLocaleEn(page);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,

@@ -1618,7 +1618,7 @@
   "groups": {
     "title": "Groups",
     "subtitle": "Teams inherit roles for all members. Assign people here; define role matrices on RBAC.",
-    "subtitleHtml": "Teams inherit roles for all members. Assign people here; define role matrices on <a href=\"/v2/manage/rbac\">RBAC</a>. Groups do not have permissions of their own.",
+    "subtitleHtml": "Teams inherit roles for all members. Assign people here; define role matrices on <a href=\"/admin/manage/rbac\">RBAC</a>. Groups do not have permissions of their own.",
     "recipesHtml": "Capability recipe: custom role on RBAC, then attach it here. <strong>Eval operators</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>eval.manage</code>. <strong>Eval / FinOps viewers</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>metrics.view</code> (results and spend, no create/run).",
     "effectivePerms": "Effective permissions",
     "effectivePermsEmpty": "No permissions yet — pick at least one role, or create a custom role on RBAC.",

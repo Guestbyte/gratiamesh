@@ -4,7 +4,7 @@ test.use({ storageState: 'e2e/.auth/user.json' });
 
 test.describe('Product menu (v2)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/');
+    await page.goto('/admin/');
   });
 
   test('banner exposes Product section with Overview, Chat and My Documents', async ({ page }) => {
@@ -20,7 +20,7 @@ test.describe('Product menu (v2)', () => {
   });
 
   test('Overview page renders chat KPIs from live metrics', async ({ page }) => {
-    await page.goto('/v2/product/overview');
+    await page.goto('/admin/product/overview');
     await expect(page.getByTestId('v2-product-chat-kpis')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('v2-product-refresh')).toBeVisible();
 
@@ -29,7 +29,7 @@ test.describe('Product menu (v2)', () => {
   });
 
   test('My Documents page renders uploader and empty table gracefully', async ({ page }) => {
-    await page.goto('/v2/product/my-documents');
+    await page.goto('/admin/product/my-documents');
     await expect(page.getByTestId('v2-mydocs-upload')).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('v2-mydocs-ready-note')).toBeVisible();
     // Endpoint future: la tabla existe pero permanece oculta hasta que haya documentos.

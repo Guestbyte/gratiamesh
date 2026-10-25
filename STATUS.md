@@ -7,7 +7,7 @@
 - **Tool calls acotados ✅:** el agente valida argumentos con el schema registrado, limita payloads y rechaza números/schema extremos; las respuestas LLM streaming/no-streaming están limitadas y los errores SSE no se convierten en EOF limpio. Pruebas `internal/agents` y `internal/llmgateway` pasan; QA independiente aprobado. Sin rollout.
 - **Auditoría de fiabilidad NASA/JPL — revisión parcial:** se confirmaron controles SSRF y varios límites de extracción en los paquetes focalizados; se registraron dos riesgos para seguimiento: `max_images` OCR sin techo administrativo y posible ejecución duplicada tras reclaim de jobs con lease perdido. No es auditoría completa ni declaración de conformidad; ver [`docs/PLAN_NASA_POWER_OF_TEN_GRATIAMESH.md`](docs/PLAN_NASA_POWER_OF_TEN_GRATIAMESH.md).
 - **Estimador orientativo de costo por ejecución:** el editor muestra una proyección con precios exactos cargados por administración; requiere tope por ejecución y deja claro que no es tarifa en vivo. Sin precios configurados, no muestra un costo inventado.
-- **Run-detail R4/R9 ✅ (2026-10-11):** `/v2/operate/runs` y API de listado/traza autenticadas por propietario; persistencia interna por ejecución de tools/knowledge/error class con redacción y límites · migración 00098 · export OTel de payloads sigue opt-in · suites Go focalizadas + build Astro (53 páginas) + Playwright de 1 test/1 worker pasan. Sin smoke de run fallido real.
+- **Run-detail R4/R9 ✅ (2026-10-11):** `/admin/operate/runs` y API de listado/traza autenticadas por propietario; persistencia interna por ejecución de tools/knowledge/error class con redacción y límites · migración 00098 · export OTel de payloads sigue opt-in · suites Go focalizadas + build Astro (53 páginas) + Playwright de 1 test/1 worker pasan. Sin smoke de run fallido real.
 - **RRF full-text ✅ (2026-10-11):** búsqueda híbrida incorpora FTS PostgreSQL (`search_vector` GENERATED + GIN, `plainto_tsquery('simple')`, `ts_rank_cd`) como tercera rama junto a pgvector y pg_trgm · migración 00097 · tests de repo/retrieval pasan.
 - **Reasoning body passthrough ✅ (2026-10-11):** en el path de chat de agentes, el `reasoning` explícito del body gana; si se omite, se conserva agente > LLM. Aplica a streaming y no-streaming · tests focalizados pasan · commit `82d7ccb5`.
 - **Auditoría seguridad — olas 1–2 / W4 tranche 2 + follow-up ✅ (2026-10-07):** authz chat/tools, JWT y XSS; DSN PostgreSQL read-only con timeout/dial SSRF-safe; secretos ligados al destino; límites multipart/S3 con `GetLimited` obligatorio; SSRF-safe MCP/S3; DuckDB fail-closed/path jail y bootstrap CSV/Parquet separado del runtime (external access apagado al consultar). QA independiente PASS, build estático de 4 binarios y API local health 200. Suite Go pasa salvo dos pruebas sensibles al estado/contención de la BD compartida (el paquete `jobs` pasó al reintentarlo completo); E2E import/export dirigido 2/2. Sin rollout Helm/producción. Riesgo residual: external access durante la lectura bootstrap allowlisted; egress completo y extract-schema siguen pendientes. Plan: [`docs/PLAN_SECURITY_REMEDIATION.md`](docs/PLAN_SECURITY_REMEDIATION.md).
@@ -18,18 +18,18 @@
 
 ## TL;DR
 
-- **Bare-metal F2 ✅ (2026-10-04):** sandboxes MCP remotos por URL + probe (`probe-url` / `{id}/probe`, estado en `config.probe`) · UI `/v2/build/sandboxes` campo "Remote MCP URL" + Probe · probe anónimo, sin transmitir el secreto MCP compartido · docs [`docs/SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan [`docs/PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md)
+- **Bare-metal F2 ✅ (2026-10-04):** sandboxes MCP remotos por URL + probe (`probe-url` / `{id}/probe`, estado en `config.probe`) · UI `/admin/build/sandboxes` campo "Remote MCP URL" + Probe · probe anónimo, sin transmitir el secreto MCP compartido · docs [`docs/SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan [`docs/PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md)
 - **Fuzzing F1–F2 ✅ (2026-10-04):** property checks con `testing/quick` + fuzz targets Go para chat protocol, MIME/Tika y prioridades de jobs · `make fuzz` · sin deps nuevas ni cambios de runtime · [`docs/PLAN_FUZZING_PROPERTY_TESTS.md`](docs/PLAN_FUZZING_PROPERTY_TESTS.md). Run-detail (R4/R9) permanece como wave visible paralela.
 - **Bare-metal F1 ✅ (2026-10-04):** `make build-binaries` genera binarios estáticos Linux amd64/arm64 de api+worker (`bin/gratia-*-linux-*`, CGO=0, versión `VERSION-gitsha` inyectada en `internal/build`) · docs [`RELEASE_BINARIES.md`](docs/RELEASE_BINARIES.md) · plan [`PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md)
 - **Stack local:** `cd deploy/k3s-dev && make dev` → https://gratiamesh.local, login `root` / `root`
 - **PostgreSQL 18:** fases A–C ✅ — [`docs/PLAN_POSTGRES_18.md`](docs/PLAN_POSTGRES_18.md) (`io_method=worker`, mig `00091` uuidv7)
 - **Seed demo:** `make seed` (en `deploy/k3s-dev/`; requiere `OPENROUTER_API_KEY` en `.env`) — opcional; el copiloto `gratia-assistant` se asegura en cada arranque (`platformassist.Ensure`)
 - **Plataforma Go** (pods api + worker, `GRATIA_ROLE`) con UI Astro embebida en api (`make frontend-embed` tras cambios en `gratia-frontend/src/`)
-- **Agent / model evaluation (MVP cerrado · Épicas 0–6):** datasets versionados, suites, runs async (`KindEvalRun`), judges (exact/contains/similarity/`llm_adherence`), compare vs last success, schedule presets, soft gate en agente, UI Operate `/v2/operate/eval-*`. Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). E2E: `e2e/console/operate-eval.spec.ts`.
+- **Agent / model evaluation (MVP cerrado · Épicas 0–6):** datasets versionados, suites, runs async (`KindEvalRun`), judges (exact/contains/similarity/`llm_adherence`), compare vs last success, schedule presets, soft gate en agente, UI Operate `/admin/operate/eval-*`. Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). E2E: `e2e/console/operate-eval.spec.ts`.
 - **Alertas plataforma (MVP 0–2a ✅):** SMTP + `alert_firings` + A-EVAL email + FinOps soft-warn % · Settings → Alerts · suite notify · [`docs/PLAN_ALERTS.md`](docs/PLAN_ALERTS.md). Post-MVP: HITL pause, Slack, Operate inbox, packs Knowledge/Security/Reliability.
 - **Autoscaler interno (MVP cerrado · fases 0–4):** job `AutoscaleReconcileJob` escala **worker** (cola), **sandbox** (invokes) y **api** (HTTP p95/RPS/5xx). Kill-switch + dry-run en Settings. Operate → eventos. Prometheus `gratiamesh_autoscaling_*`. Default **off**. **No combinar** con HPA/KEDA Helm. Tests: `go test ./internal/autoscaling/` (+ PG). Plan: [`docs/PLAN_INTERNAL_AUTOSCALER.md`](docs/PLAN_INTERNAL_AUTOSCALER.md). Fase 5 vertical aplazada (FinOps).
-- **Gratia Console (UI admin):** shell Alpine + tokens `--g2-*` en `/v2/…`. Única UI admin; rutas legacy redirigen (Go + stubs). E2E `e2e/console/` · [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md)
-- **UI Console 2026-09:** paleta brand "Silk Moth" (miel/ocre, Plex) · **avatares** agentes+LLMs (SeaweedFS; mascota fija en `gratia-assistant`) · **editor de agentes dedicado** `/v2/build/agents/edit?id=…` (2 columnas, URL única, dirty tracking) · widget asistente redimensionable + fullscreen + avatar · sesión expirada avisa y vuelve a `?next=` · **página DLQ retirada** (fold en Jobs `?status=failed`)
+- **Gratia Console (UI admin):** shell Alpine + tokens `--g2-*` en `/admin/…`. Única UI admin; rutas legacy redirigen (Go + stubs). E2E `e2e/console/` · [`gratia-frontend/docs/UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md)
+- **UI Console 2026-09:** paleta brand "Silk Moth" (miel/ocre, Plex) · **avatares** agentes+LLMs (SeaweedFS; mascota fija en `gratia-assistant`) · **editor de agentes dedicado** `/admin/build/agents/edit?id=…` (2 columnas, URL única, dirty tracking) · widget asistente redimensionable + fullscreen + avatar · sesión expirada avisa y vuelve a `?next=` · **página DLQ retirada** (fold en Jobs `?status=failed`)
 - **MCP sandboxes (plataforma):** operator K8s + runners **Python / Node / Go** (Go con imagen prebuilt `gratiamesh-mcp-go:local`), publish/deploy/test/logs, undeploy al borrar, seed PoC (`add`/`fetch_post`/`fibonacci`/`workload`). Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) · plan: [`SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md)
 - **Hardening sandboxes (cerrado local · 2026-08-25):** P0–P2 ✅ (Secret, PSS, NP, auth `/mcp`, caps, `script_policy`/`egress`, validador estructural + `POST …/commands/validate`, MCP admin gate `allowed_tools`). **Aplazado:** egress FQDN allowlist. **Futuro:** gVisor/Kata ([`RUNTIME_SANDBOXING_PLAN`](docs/RUNTIME_SANDBOXING_PLAN.md)). Ops: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md).
 - **FinOps / guardrails:** `token_quota` (periodo, user∧agent∧llm) + `agents.run_budget` (spend_cap / max_retries por run) + `require_rag_citation`
@@ -51,10 +51,10 @@
 |------|-----------|
 | **Brand "Silk Moth"** | Paleta miel/ocre derivada de la mascota Grati en tokens `--g2-*` (light+dark, WCAG AA) · IBM Plex Sans/Mono · commit `2058e147`, `b29a4b19` |
 | **Avatares agentes/LLMs** | Upload PNG/JPEG/WebP ≤2 MB → SeaweedFS (`agents/`/`llms/`) · `avatarUrl` en DTOs · fallback iniciales · visible en listas, fichas, playground y chat `/app` · mascota fija no editable en `gratia-assistant` (embed, 403 en POST/DELETE, `DeleteAgent` protegido) · commits `3c2658f2`, `963e5524`, `9577eaa2` |
-| **Editor agentes dedicado** | Modal → página `/v2/build/agents/edit?id=<uuid>` estilo WordPress (2 columnas: identidad/behavior vs publish/model/quota/danger) · dirty tracking + `gmConfirm` · duplicar vía `?from=` · deep-link legacy `?edit=` redirige · E2E `agent-edit.spec.ts` · commit `f3c6c1e5` |
+| **Editor agentes dedicado** | Modal → página `/admin/build/agents/edit?id=<uuid>` estilo WordPress (2 columnas: identidad/behavior vs publish/model/quota/danger) · dirty tracking + `gmConfirm` · duplicar vía `?from=` · deep-link legacy `?edit=` redirige · E2E `agent-edit.spec.ts` · commit `f3c6c1e5` |
 | **Widget asistente** | Redimensionable con grip en esquina + tamaño persistido (`localStorage`) · fullscreen toggle · avatar + i18n resize/fullscreen · commits `9118472d`, `b52d68fc`, `f2b0f5b6` |
-| **Sesión expirada** | Interceptor global `fetch` 401 → toast + redirect `/v2/login?next=<url>` · banner en login · commit `95ef6228` |
-| **Página DLQ retirada** | Redundante con Jobs (misma API, menos acciones, permiso inconsistente) · links repoint a `/v2/operate/jobs?status=failed` · deep-link `?status=` + redirect 302 legacy · `-1.3k LOC` · commit `d2b68be3` |
+| **Sesión expirada** | Interceptor global `fetch` 401 → toast + redirect `/admin/login?next=<url>` · banner en login · commit `95ef6228` |
+| **Página DLQ retirada** | Redundante con Jobs (misma API, menos acciones, permiso inconsistente) · links repoint a `/admin/operate/jobs?status=failed` · deep-link `?status=` + redirect 302 legacy · `-1.3k LOC` · commit `d2b68be3` |
 | **Jobs fixes** | Stop double-marshaling args (`QualityCheckJob`/`EvalRunJob`/`ReembedGraphEntitiesJob`) · footer panel width · commit `0c019164`, `cf80c8e9` |
 | **Mig 00092** | `bifrost_sync_state.entity_type` acepta `'llm'` (reconciler fallaba en cada sync) |
 
@@ -75,7 +75,7 @@
 | **Judges** | `exact_match`, `contains`, `similarity`, `llm_adherence` (+ judge LLM suite/settings) |
 | **Schedule** | Presets `15m\|1h\|6h\|24h` + `next_run_at` ticker · mig **00075** |
 | **Soft gate** | `evalWarning` en GET/PUT agente si suite falla `pass_rate_min` (no bloquea save) |
-| **UI Operate** | `/v2/operate/eval-datasets`, `eval-suites`, `eval-runs` + overview shortcut · i18n |
+| **UI Operate** | `/admin/operate/eval-datasets`, `eval-suites`, `eval-runs` + overview shortcut · i18n |
 | **Tests** | Unit judges/soft_gate · E2E `operate-eval.spec.ts` (6) · smoke LLM compare local |
 
 Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). Post-MVP: target `llm`, judge catalog, continuous eval, CLI.
@@ -87,7 +87,7 @@ Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). Post-MVP
 | Área | Entregado |
 |------|-----------|
 | **Chat end-user `/app`** | Primer shell ChatGPT-like para `role=user` (`/app`, `/app/login`, `/app/settings`): layout propio sin rail admin, historial de sesiones, composer con **streaming SSE**, selector de agente, preferencias (tema/locale/agente por defecto persistidas en `users.preferences`). Plan: [`docs/PLAN_END_USER_CHAT.md`](docs/PLAN_END_USER_CHAT.md). |
-| **Gate por rol** | Login v1/v2 y shell `/v2` redirigen `role=user` → `/app`; admins pueden probar `/app` con banner. |
+| **Gate por rol** | Login v1/v2 y shell `/admin` redirigen `role=user` → `/app`; admins pueden probar `/app` con banner. |
 | **Brand pack (white-label)** | `app_settings.brand_theme` (accent/radius) + `show_powered_by` servidos por `GET /api/v1/branding`; login y `/app` aplican CSS vars; admin Settings UI permite editarlos. |
 | **Alias API `/api/v1/chat/*`** | Alias estable de sessions/messages/run/attachments para que `/app` no filtre el nombre "playground" (D10). |
 | **Adjuntos imagen** | Upload multipart en el composer de `/app` (`POST …/sessions/{id}/attachments`) con vista previa y `attachment_ids` en el run. |
@@ -130,7 +130,7 @@ Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). Post-MVP
 | **Go runtime** | Imagen prebuilt `gratiamesh-mcp-go:local` (`make mcp-go-image` / `docker-build-mcp-go`, **solo local**); Ready ~10s vs ~99s; cache binarios comando por hash de source |
 | **Bench** | Comando seed `workload` (mismo algo ops+mb en 3 langs); PoC `fibonacci` / `fetch_post` multi-runtime |
 | **CLI** | `gratiamesh sandbox publish\|deploy\|restart\|logs\|test\|commands` |
-| **UI v2** | Páginas `/v2/build|discover|operate|manage/…` + Alpine + `--g2-*`; sandboxes/playground/tools/agents/models; confirmaciones `gmConfirm` |
+| **UI v2** | Páginas `/admin/build|discover|operate|manage/…` + Alpine + `--g2-*`; sandboxes/playground/tools/agents/models; confirmaciones `gmConfirm` |
 | **UI v2 i18n** | EN/ES shell + home/hubs + list chrome + sandboxes/playground (~682 claves); E2E locale/confirm sandboxes+playground (`a09bce3f`, `f3aa49f5`). ⬜ formularios profundos · [`UI_PLAN.md`](gratia-frontend/docs/UI_PLAN.md) §0 |
 | **UI v1** | `/admin/sandboxes` sigue válido (E2E); migración gradual a v2 |
 | **Hardening P0+P1** | ✅ publish key Secret + CT compare · securityContext non-root/RO + emptyDir `/tmp` · NetworkPolicy · auth `/mcp` (reusa key) · source ≤128 KiB · timeout ≤120s · sin traceback JSON Python |
@@ -286,7 +286,7 @@ Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). Post-MVP
 | Tool-calling fallback (`attempt_completion` anti-loop) | ✅ Roo Code ≥ 3.54 / OpenAI tool semantics |
 | Agent empty-completion fallback (HTTP 200, no 502) | ✅ ErrEmptyCompletion / ErrLLMUpstream |
 | Agent run sync + SSE opcional | ✅ |
-| **Widget assistant admin (UI v2)** | ✅ FAB en `V2Layout` · gate admin+ready · chat rico + adjuntos imagen + render markdown · sesiones `metadata.source=admin-assistant-widget` excluidas del Playground · E2E 4 passed · [`ASSISTANT_WIDGET_PLAN.md`](docs/ASSISTANT_WIDGET_PLAN.md) |
+| **Widget assistant admin (UI v2)** | ✅ FAB en `AdminLayout` · gate admin+ready · chat rico + adjuntos imagen + render markdown · sesiones `metadata.source=admin-assistant-widget` excluidas del Playground · E2E 4 passed · [`ASSISTANT_WIDGET_PLAN.md`](docs/ASSISTANT_WIDGET_PLAN.md) |
 | Supervisor / chain / leaf | ✅ |
 | Eino ADK runtime (`ChatModelAgent + AgentTool`) | ✅ leaf + router; router sobre minimax-m3 |
 | `rag_mode` per-agent (`always` / `tool_only` / `auto`) | ✅ migración 00028 |

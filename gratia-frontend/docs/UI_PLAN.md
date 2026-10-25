@@ -2,7 +2,7 @@
 
 > **Versión**: 1.2  
 > **Actualizado**: 2026-09-07  
-> **Estado**: **Gratia Console** es la única UI admin (antes “v2”). Rutas legacy redirigen a `/v2/…` (stubs Astro + redirects Go). E2E: `e2e/console/`. End-user: `/app/*`.
+> **Estado**: **Gratia Console** es la única UI admin (antes “v2”). Rutas legacy redirigen a `/admin/…` (stubs Astro + redirects Go). E2E: `e2e/console/`. End-user: `/app/*`.
 
 ---
 
@@ -11,7 +11,7 @@
 | Eje | Decisión |
 |-----|----------|
 | Nombre | **Gratia Console** |
-| URL | `/v2/…` (prefijo histórico) |
+| URL | `/admin/…` (prefijo histórico) |
 | Legacy admin | Retirada ✅ |
 | E2E | `e2e/console/*.spec.ts` |
 
@@ -19,9 +19,9 @@
 
 > Secciones siguientes: diseño histórico. Sustituir “v2” por **Gratia Console**.
 >
-> **Nota (2026-09-10):** la página DLQ v2 (`/v2/operate/dlq`) fue retirada: es
+> **Nota (2026-09-10):** la página DLQ v2 (`/admin/operate/dlq`) fue retirada: es
 > redundante con **Operate → Jobs**, que filtra por `Failed` (KPI clicable o
-> deep-link `/v2/operate/jobs?status=failed`). Las secciones históricas que la
+> deep-link `/admin/operate/jobs?status=failed`). Las secciones históricas que la
 > mencionan (`/admin/dlq`, dlq.astro) quedan obsoletas.
 
 
@@ -67,7 +67,7 @@
 ---
 
 ## 3. Estructura de Navegación (Sidebar) ⛔ DISEÑO HISTÓRICO v1
-> Sustituido por el shell de Gratia Console (`V2Layout.astro`): banner superior
+> Sustituido por el shell de Gratia Console (`AdminLayout.astro`): banner superior
 > con secciones + rail izquierdo. La entrada "DLQ" fue retirada (ver nota §0).
 
 ```
@@ -188,7 +188,7 @@
 
 ### 4.3 Agents (`/agents`) — ⛔ diseño histórico (v1 modal) · hoy: lista + editor dedicado
 > **Actualizado (2026-09-10):** el create/edit ya no es modal — navega a
-> `/v2/build/agents/edit?id=<uuid>` (página dedicada estilo WordPress, 2 columnas,
+> `/admin/build/agents/edit?id=<uuid>` (página dedicada estilo WordPress, 2 columnas,
 > dirty tracking, duplicar con `?from=`). Ver `agent-edit.js` + `edit.astro`.
 
 **Layout**: Sidebar + toolbar + tabla + modal create/edit
@@ -336,8 +336,8 @@
 
 ### 4.9 DLQ Admin (`/admin/dlq`) ⛔ OBSOLETO
 > **Retirado (2026-09-10).** La página DLQ v2 se eliminó: es redundante con
-> **Operate → Jobs** (`/v2/operate/jobs`, filtro `?status=failed` con deep-link
-> y redirect 302 desde `/v2/operate/dlq`). La tabla interna `gratia.failed_jobs`
+> **Operate → Jobs** (`/admin/operate/jobs`, filtro `?status=failed` con deep-link
+> y redirect 302 desde `/admin/operate/dlq`). La tabla interna `gratia.failed_jobs`
 > (DLQ del runner) sigue existiendo para alertas/webhooks; no tiene UI.
 > El diseño v1 que sigue se conserva solo como referencia histórica.
 **Layout**: Sidebar + filters + tabla + detail panel
@@ -478,7 +478,7 @@ Props: message, type (success|error|info), duration
 ### Flujo 4: Admin DLQ → Retry ⛔ OBSOLETO
 ```
 > Retirado (2026-09-10): los jobs fallidos se gestionan en
-> Operate → Jobs con filtro Failed (deep-link /v2/operate/jobs?status=failed).
+> Operate → Jobs con filtro Failed (deep-link /admin/operate/jobs?status=failed).
 ```
 
 ---
@@ -550,7 +550,7 @@ Props: message, type (success|error|info), duration
 | `GET /api/v1/datasources` | `/datasources` | DataTable |
 | `GET /api/v1/users` | `/users` | DataTable |
 | `GET /v1/providers` | `/llms` | DataTable |
-| `GET /api/v1/admin/background-jobs?status=failed` | `/v2/operate/jobs` | DataTable (filtro Failed) |
+| `GET /api/v1/admin/background-jobs?status=failed` | `/admin/operate/jobs` | DataTable (filtro Failed) |
 | `GET /metrics` | `/metrics` | Cards |
 
 ---

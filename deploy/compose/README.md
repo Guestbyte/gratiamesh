@@ -20,7 +20,7 @@ chmod 600 .env
 docker compose --profile memory up -d
 ```
 
-Console: http://127.0.0.1:8080/v2/login (`root` / `root` until you change it).
+Console: http://127.0.0.1:8080/admin/login (`root` / `root` until you change it).
 
 ## Public VPS (HTTPS)
 
@@ -65,7 +65,7 @@ From a checkout: `make compose-up` / `make compose-down`.
 | Postgres, Bifrost, SeaweedFS | Dev credentials in the YAML (rotate for hardened prod) |
 | api, worker | `guestbyte/gratiamesh:api` / `:worker` |
 | ai-memory | Profile `memory` |
-| Caddy | Profile `public` — TLS on 80/443, API on loopback only, Grafana at `/grafana/` when observability is on |
+| Caddy | Profile `public` — TLS on 80/443; **`/`** serves repo `landing/` (bind mount); **`/admin/*`**, `/app/*`, API → api. Grafana at `/grafana/` when observability is on |
 | `sandbox-operator` | Profile `sandbox` — Docker Engine sidecar (socket only here). Set `GRATIA_SANDBOX_OPERATOR=docker` and `GRATIA_SANDBOX_OPERATOR_TOKEN` in `.env`. |
 | MCP runners | One container per sandbox on `mcp_isolated` or `mcp_web` (not on `data`). See [`docs/PLAN_SANDBOX_OPERATOR_DOCKER.md`](../../docs/PLAN_SANDBOX_OPERATOR_DOCKER.md). |
 

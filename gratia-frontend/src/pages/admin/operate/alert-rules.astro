@@ -1,0 +1,21 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<!-- Legacy route: alert rules live in /admin/operate/alerts (tab Rules).
+     Keep this path so previous links (emails, bookmarks, resource cards) still work. -->
+<AdminLayout title="Alert Rules" activeSection="Operate" activeRail="Alerts" requireAuth>
+  <PageStyles />
+  <div class="g2-page">
+    <div class="g2-empty" data-testid="v2-alert-rules-redirect">Redirecting…</div>
+  </div>
+  <script is:inline>
+    window.location.replace('/admin/operate/alerts?tab=rules');
+  </script>
+  <noscript>
+    <meta http-equiv="refresh" content="0;url=/admin/operate/alerts?tab=rules" />
+  </noscript>
+</AdminLayout>
