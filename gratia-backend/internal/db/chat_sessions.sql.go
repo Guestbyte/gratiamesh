@@ -169,6 +169,20 @@ func (q *Queries) UpdateChatSessionActivity(ctx context.Context, arg UpdateChatS
 	return err
 }
 
+const updateChatSessionMetadata = `-- name: UpdateChatSessionMetadata :exec
+UPDATE gratia.chat_sessions SET metadata = $2, updated_at = now() WHERE id = $1
+`
+
+type UpdateChatSessionMetadataParams struct {
+	ID       uuid.UUID `db:"id" json:"id"`
+	Metadata []byte    `db:"metadata" json:"metadata"`
+}
+
+func (q *Queries) UpdateChatSessionMetadata(ctx context.Context, arg UpdateChatSessionMetadataParams) error {
+	_, err := q.db.Exec(ctx, updateChatSessionMetadata, arg.ID, arg.Metadata)
+	return err
+}
+
 const updateChatSessionTitle = `-- name: UpdateChatSessionTitle :exec
 UPDATE gratia.chat_sessions SET title = $2, updated_at = now() WHERE id = $1
 `
