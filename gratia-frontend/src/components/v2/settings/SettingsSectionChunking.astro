@@ -1,0 +1,88 @@
+        <section id="section-chunking" data-sec="chunking" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            </span>
+            <div class="g2-sec__head-text">
+              <div class="g2-sec__title-row">
+                <h2 class="g2-sec__title" data-i18n="settings.secChunking">Chunking</h2>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-help-btn"
+                  @click="openHelp('chunking')"
+                  data-testid="v2-settings-chunking-help"
+                  :aria-label="helpTitle('chunking')"
+                  :title="helpTitle('chunking')"
+                >ℹ</button>
+              </div>
+              <p class="g2-sec__desc" data-i18n="settings.descChunking">Defaults used when a collection has no explicit value.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.chunkSize">Chunk size</span>
+                <small data-i18n="settings.chunkSizeHint">Characters per retrieved text chunk.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.default_chunk_size" type="number" min="64" step="100" class="g2-input g2-input--num" data-testid="v2-settings-chunk-size" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.chunkOverlap">Chunk overlap</span>
+                <small data-i18n="settings.chunkOverlapHint">Shared characters between neighbor chunks.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.default_chunk_overlap" type="number" min="0" step="20" class="g2-input g2-input--num" data-testid="v2-settings-chunk-overlap" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.hnswM">HNSW m</span>
+                <small data-i18n="settings.hnswMHint">Graph degree used the next time the partial index is rebuilt (2–100).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.hnsw_m" type="number" min="2" max="100" class="g2-input g2-input--num" data-testid="v2-settings-hnsw-m" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.hnswEfConstruction">HNSW ef_construction</span>
+                <small data-i18n="settings.hnswEfConstructionHint">Build-time candidate list (4–400). Higher values cost more index time.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.hnsw_ef_construction" type="number" min="4" max="400" class="g2-input g2-input--num" data-testid="v2-settings-hnsw-ef-construction" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.hnswEfSearch">HNSW ef_search</span>
+                <small data-i18n="settings.hnswEfSearchHint">Search-time candidate list (1–1000). Queries raise it to at least twice k.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.hnsw_ef_search" type="number" min="1" max="1000" class="g2-input g2-input--num" data-testid="v2-settings-hnsw-ef-search" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.rebuildHnsw">Rebuild HNSW index</span>
+                <small data-i18n="settings.rebuildHnswHint">Enqueues a background job. Save the parameters first so the job reads them.</small>
+              </div>
+              <div class="g2-row__control">
+                <button type="button" class="g2-btn" @click="rebuildHnsw()" :disabled="hnswRebuilding" data-testid="v2-settings-hnsw-rebuild"
+                  x-text="hnswRebuilding ? '…' : t('settings.rebuildHnsw', 'Rebuild HNSW index')"></button>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.dataSeal">Secret seal</span>
+                <small data-i18n="settings.dataSealHint">How provider keys and connector secrets are sealed at rest.</small>
+              </div>
+              <div class="g2-row__control">
+                <span class="g2-badge" data-testid="v2-settings-data-seal" x-text="(form.data_seal_active ? 'active' : 'inactive') + ' · ' + (form.data_seal_mode || 'missing')"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+

@@ -1,0 +1,123 @@
+        <section id="section-smtp" data-sec="smtp" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            </span>
+            <div class="g2-sec__head-text">
+              <div class="g2-sec__title-row">
+                <h2 class="g2-sec__title" data-i18n="settings.secSmtp">SMTP</h2>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-help-btn"
+                  @click="openHelp('smtp')"
+                  data-testid="v2-settings-smtp-help"
+                  :aria-label="helpTitle('smtp')"
+                  :title="helpTitle('smtp')"
+                >ℹ</button>
+              </div>
+              <p class="g2-sec__desc" data-i18n="settings.descSmtp">Instance email delivery channel. Alert rules live on Operate resources (eval suites) and under Token quotas (FinOps soft-warn).</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row" x-show="!form.smtp_configured" x-cloak>
+              <div class="g2-notice g2-notice--warn" style="width:100%" data-testid="v2-settings-smtp-hint">
+                <span data-i18n="settings.smtpMissingHint">SMTP is not configured. Product alerts will be recorded as skipped until host and from are set.</span>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.smtpHost">SMTP host</span>
+                <small data-i18n="settings.smtpHostHint">e.g. smtp.example.com</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.smtp_host" type="text" class="g2-input" data-testid="v2-settings-smtp-host" autocomplete="off" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.smtpPort">Port</span>
+              </div>
+              <div class="g2-row__control" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
+                <input x-model.number="form.smtp_port" type="number" min="1" max="65535" class="g2-input g2-input--num" data-testid="v2-settings-smtp-port" />
+                <label class="g2-switch-row" style="gap:0.5rem">
+                  <label class="g2-switch">
+                    <input type="checkbox" x-model="form.smtp_tls" data-testid="v2-settings-smtp-tls" />
+                    <span class="g2-switch__track" aria-hidden="true"></span>
+                  </label>
+                  <span data-i18n="settings.smtpTls">STARTTLS</span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.smtpFrom">From address</span>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.smtp_from" type="email" class="g2-input" data-testid="v2-settings-smtp-from" autocomplete="off" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.smtpUsername">Username</span>
+                <small data-i18n="settings.smtpUsernameHint">Optional; leave empty for open relay / IP allowlist.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.smtp_username" type="text" class="g2-input" data-testid="v2-settings-smtp-user" autocomplete="off" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.smtpPassword">Password</span>
+                <small x-text="form.has_smtp_password ? t('settings.smtpPasswordSet', 'Password is set (leave blank to keep).') : t('settings.smtpPasswordHint', 'Stored encrypted; never shown again.')"></small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.smtp_password" type="password" class="g2-input" data-testid="v2-settings-smtp-password" autocomplete="new-password" placeholder="••••••••" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.testSmtp">Test channel</span>
+                <small data-i18n="settings.testSmtpHint">Sends a test email using current saved settings (save first if you changed host).</small>
+              </div>
+              <div class="g2-row__control" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+                <input x-model="smtpTestTo" type="email" class="g2-input" style="max-width:220px" data-testid="v2-settings-smtp-test-to" :placeholder="t('settings.testSmtpTo', 'Optional recipient')" />
+                <button type="button" class="g2-btn" @click="testSmtp()" :disabled="smtpTesting" data-testid="v2-settings-smtp-test"
+                  x-text="smtpTesting ? t('settings.testing', 'Sending…') : t('settings.sendTest', 'Send test')"></button>
+                <span class="g2-cell-muted" x-show="smtpTestMsg" x-text="smtpTestMsg" data-testid="v2-settings-smtp-test-msg"></span>
+              </div>
+            </div>
+            <div class="g2-row" style="flex-direction:column;align-items:stretch">
+              <div class="g2-row__label" style="margin-bottom:0.5rem">
+                <span data-i18n="settings.recentFirings">Recent deliveries</span>
+                <small data-i18n="settings.recentFiringsHint">Last emails the channel attempted (any product alert). Full inbox will live under Operate → Alerts later.</small>
+              </div>
+              <div data-testid="v2-settings-alert-firings">
+                <p class="g2-cell-muted" x-show="!alertFirings.length" x-text="t('settings.noFirings', 'No deliveries yet.')"></p>
+                <table class="g2-table" x-show="alertFirings.length" style="width:100%;font-size:0.875rem">
+                  <thead>
+                    <tr>
+                      <th x-text="t('common.time', 'Time')"></th>
+                      <th x-text="t('settings.firingKind', 'Kind')"></th>
+                      <th x-text="t('common.status', 'Status')"></th>
+                      <th x-text="t('settings.firingResource', 'Resource')"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="f in alertFirings" :key="f.id">
+                      <tr>
+                        <td x-text="fmtFiringTime(f.created_at)"></td>
+                        <td><span class="g2-badge g2-badge--neutral" x-text="f.kind"></span></td>
+                        <td>
+                          <span class="g2-badge" :class="firingStatusClass(f.status)" x-text="f.status"></span>
+                          <span class="g2-cell-muted" x-show="f.skip_reason" x-text="' · ' + f.skip_reason"></span>
+                        </td>
+                        <td class="g2-cell-muted" x-text="(f.resource_type || '') + (f.resource_id ? ' · ' + f.resource_id.slice(0, 8) : '')"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
