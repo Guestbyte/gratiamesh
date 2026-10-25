@@ -236,6 +236,7 @@ services:
     networks: [app]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - ${GRATIA_MCP_DOCKER_BUNDLE_ROOT:-/var/lib/gratiamesh/mcp-bundles}:${GRATIA_MCP_DOCKER_BUNDLE_ROOT:-/var/lib/gratiamesh/mcp-bundles}
     deploy:
       resources:
         limits:
@@ -251,6 +252,7 @@ services:
       GRATIA_SANDBOX_OPERATOR_TOKEN: ${GRATIA_SANDBOX_OPERATOR_TOKEN:?set GRATIA_SANDBOX_OPERATOR_TOKEN when using profile sandbox}
       GRATIA_MCP_DOCKER_NETWORK_INTERNAL: gratiamesh_mcp_isolated
       GRATIA_MCP_DOCKER_NETWORK_WEB: gratiamesh_mcp_web
+      GRATIA_MCP_DOCKER_BUNDLE_ROOT: ${GRATIA_MCP_DOCKER_BUNDLE_ROOT:-/var/lib/gratiamesh/mcp-bundles}
       GRATIA_MCP_GO_IMAGE: ${GRATIA_MCP_GO_IMAGE:-docker.io/guestbyte/gratiamesh:mcp-go}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/health >/dev/null 2>&1 || exit 1"]
