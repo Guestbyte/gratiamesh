@@ -185,11 +185,64 @@ export const prerender = true;
             </div>
             <div class="g2-row">
               <div class="g2-row__label">
+                <span>Primary color</span>
+                <small>Main buttons and links on the end-user chat (#RRGGBB).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_primary" type="color" class="g2-input g2-input--color" data-testid="v2-settings-brand-primary" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Secondary color</span>
+                <small>Chips, badges and secondary accents.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_secondary" type="color" class="g2-input g2-input--color" data-testid="v2-settings-brand-secondary" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
                 <span>Accent color</span>
-                <small>Chat button, highlights and accents on the end-user UI (hex #RRGGBB).</small>
+                <small>Composer highlights and focus rings (#RRGGBB).</small>
               </div>
               <div class="g2-row__control">
                 <input x-model="form.brand_accent" type="color" list="brand-accent-presets" class="g2-input g2-input--color" data-testid="v2-settings-brand-accent" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Surface color</span>
+                <small>Panels and sidebar background tint.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_surface" type="color" class="g2-input g2-input--color" data-testid="v2-settings-brand-surface" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Text on primary</span>
+                <small>Label color on primary buttons.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_on_primary" type="color" class="g2-input g2-input--color" data-testid="v2-settings-brand-on-primary" />
+              </div>
+            </div>
+            <div class="g2-row g2-row--avatar">
+              <div class="g2-row__label">
+                <span>Favicon</span>
+                <small>Browser tab icon for /app and login (PNG/JPEG/WebP, max 2 MB).</small>
+              </div>
+              <div class="g2-row__control g2-row__control--avatar">
+                <img x-show="faviconUrl" :src="faviconUrl + '?t=' + Date.now()" class="g2-avatar-lg" alt="" width="32" height="32" data-testid="v2-settings-favicon-preview" />
+                <div class="g2-avatar-actions">
+                  <label class="g2-btn g2-btn--sm">
+                    <span data-i18n="common.upload">Upload</span>
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="g2-hidden-file" @change="uploadFavicon($event)" data-testid="v2-settings-favicon-upload" />
+                  </label>
+                  <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="deleteFavicon()" x-show="faviconUrl" data-testid="v2-settings-favicon-delete">Remove</button>
+                  <a class="g2-btn g2-btn--sm" href="/app/" target="_blank" rel="noopener" data-testid="v2-settings-chat-preview">Preview chat</a>
+                </div>
               </div>
             </div>
             <div class="g2-row">

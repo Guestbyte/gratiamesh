@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
@@ -19,6 +20,8 @@ import (
 
 type ListSessionsResponse struct {
 	Sessions []db.GratiaChatSession `json:"sessions"`
+	Total    int64                  `json:"total"`
+	HasMore  bool                   `json:"has_more"`
 }
 
 // ListChatSessions returns the caller's own sessions, newest first.
@@ -43,10 +46,32 @@ func ListChatSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	limit := 50
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			if n > 100 {
+				n = 100
+			}
+			limit = n
+		}
+	}
+	offset := 0
+	if raw := r.URL.Query().Get("offset"); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 0 {
+			offset = n
+		}
+	}
+
+	total, err := queries.CountChatSessionsByUser(ctx, userID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/chat_sessions", err)
+		return
+	}
+
 	sessions, err := queries.ListChatSessions(ctx, db.ListChatSessionsParams{
 		UserID: userID,
-		Limit:  100,
-		Offset: 0,
+		Limit:  int32(limit),
+		Offset: int32(offset),
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/chat_sessions", err)
@@ -65,8 +90,14 @@ func ListChatSessions(w http.ResponseWriter, r *http.Request) {
 		sessions = filtered
 	}
 
+	hasMore := int64(offset+len(sessions)) < total
+
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(ListSessionsResponse{Sessions: sessions})
+	_ = json.NewEncoder(w).Encode(ListSessionsResponse{
+		Sessions: sessions,
+		Total:    total,
+		HasMore:  hasMore,
+	})
 }
 
 func DeleteChatSession(w http.ResponseWriter, r *http.Request) {
@@ -91,12 +122,11 @@ func DeleteChatSession(w http.ResponseWriter, r *http.Request) {
 }
 
 type PatchSessionRequest struct {
-	Title string `json:"title"`
+	Title  *string `json:"title"`
+	Pinned *bool   `json:"pinned"`
 }
 
-// PatchChatSession updates only the title field. An empty title clears
-// the override (Valid=false) so the SPA can fall back to its computed
-// "first message" preview.
+// PatchChatSession updates title and/or pinned flag in session metadata.
 func PatchChatSession(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -109,19 +139,38 @@ func PatchChatSession(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
-
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-	if _, ok := requireSessionOwner(w, r, queries, sessionID); !ok {
+	if req.Title == nil && req.Pinned == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "no fields to update")
 		return
 	}
 
-	if err := queries.UpdateChatSessionTitle(ctx, db.UpdateChatSessionTitleParams{
-		ID:    sessionID,
-		Title: pgtype.Text{String: req.Title, Valid: req.Title != ""},
-	}); err != nil {
-		httpx.WriteInternalError(w, "handlers/chat_sessions", err)
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	sess, ok := requireSessionOwner(w, r, queries, sessionID)
+	if !ok {
 		return
+	}
+
+	if req.Title != nil {
+		title := *req.Title
+		if err := queries.UpdateChatSessionTitle(ctx, db.UpdateChatSessionTitleParams{
+			ID:    sessionID,
+			Title: pgtype.Text{String: title, Valid: title != ""},
+		}); err != nil {
+			httpx.WriteInternalError(w, "handlers/chat_sessions", err)
+			return
+		}
+	}
+
+	if req.Pinned != nil {
+		meta := mergeSessionMetadataBool(sess.Metadata, "pinned", *req.Pinned)
+		if err := queries.UpdateChatSessionMetadata(ctx, db.UpdateChatSessionMetadataParams{
+			ID:       sessionID,
+			Metadata: meta,
+		}); err != nil {
+			httpx.WriteInternalError(w, "handlers/chat_sessions", err)
+			return
+		}
 	}
 
 	w.WriteHeader(http.StatusNoContent)
