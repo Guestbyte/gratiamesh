@@ -91,7 +91,7 @@ Evitar **"experiment"** como nombre principal (ambiguo con A/B genérico).
 | Activo | Ubicación | Notas |
 |--------|-----------|-------|
 | **Eval datasets / suites / runs (MVP)** | `migrations/00072–00075`, `queries/eval_*.sql`, `internal/eval/`, `handlers/eval_*.go`, `jobs/worker_eval_run.go` | Batch agent eval, judges, compare, schedule, soft gate |
-| UI Operate Evaluation | `/v2/operate/eval-{datasets,suites,runs}` | i18n EN/ES · E2E `e2e/console/operate-eval.spec.ts` |
+| UI Operate Evaluation | `/admin/operate/eval-{datasets,suites,runs}` | i18n EN/ES · E2E `e2e/console/operate-eval.spec.ts` |
 | Harness retrieval `precision@k` | `internal/retrieval/eval_harness.go` | Complementario (solo RAG retrieval) |
 | Corpus golden Acme | `fixtures/golden/` | Fuente de casos; importable a Eval Dataset |
 | `usage_log` `source=eval` | handlers + SQL | Tokens/coste por caso de eval |

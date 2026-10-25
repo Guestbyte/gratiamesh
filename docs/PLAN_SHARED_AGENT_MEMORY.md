@@ -200,7 +200,7 @@ Icono + una línea de ayuda cada uno (copiar tono Foundry: “use X para Y”).
 
 **P3 — Vincular en agente como “Knowledge → Add”**
 
-En `/v2/build/agents/edit`, sección **Memorias compartidas** separada de Knowledge:
+En `/admin/build/agents/edit`, sección **Memorias compartidas** separada de Knowledge:
 
 - Botón **Vincular memoria** → modal lista memorias existentes + nivel read/write.
 - Chips con badge R/W; enlace “Crear memoria” abre Discover en nueva pestaña.

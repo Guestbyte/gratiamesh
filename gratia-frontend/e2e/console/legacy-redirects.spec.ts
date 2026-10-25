@@ -6,7 +6,7 @@ const CASES: { from: string; to: RegExp }[] = [
   { from: '/knowledge', to: /\/admin\/discover\/knowledge\/?/ },
   { from: '/admin/jobs', to: /\/admin\/operate\/jobs\/?/ },
   { from: '/chat?agent=x', to: /\/admin\/build\/playground\/?\?agent=x/ },
-  { from: '/v2/build/agents', to: /\/admin\/build\/agents\/?/ },
+  { from: '/admin/build/agents', to: /\/admin\/build\/agents\/?/ },
 ];
 
 for (const { from, to } of CASES) {

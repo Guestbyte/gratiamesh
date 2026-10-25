@@ -45,7 +45,7 @@ Clasificar **todas** las tools (builtin, HTTP, MCP, browser, platform) en tiers 
 
 ### 3.1 Admin — Agent / Tool policy
 
-En `/v2/build/agents` → pestaña **Governance**:
+En `/admin/build/agents` → pestaña **Governance**:
 
 | Control | Comportamiento UX |
 |---------|-------------------|

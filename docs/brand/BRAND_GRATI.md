@@ -337,7 +337,7 @@ Copia de despliegue en `gratia-frontend/public/` (Astro → `dist/` → `go:embe
 - `/android-chrome-192x192.png`, `/android-chrome-512x512.png`
 - `/site.webmanifest`
 
-Enlazados vía `gratia-frontend/src/components/FaviconLinks.astro` en `BaseLayout`, `AuthLayout`, `V2Layout` y `/v2/login`.
+Enlazados vía `gratia-frontend/src/components/FaviconLinks.astro` en `BaseLayout`, `AuthLayout`, `AdminLayout` y `/admin/login`.
 
 Tras cambiar favicons: `make frontend-embed` (rebuild Astro + sync embed + air en k3s-dev).
 

@@ -10,7 +10,7 @@ test.describe('first-run wizard', () => {
     await page.getByTestId('v2-login-password').fill('root');
     await page.getByTestId('v2-login-submit').click();
 
-    await page.waitForURL(/\/v2\//);
+    await page.waitForURL(/\/admin\//);
     if (!page.url().includes('/admin/setup')) {
       test.skip(true, 'this database already completed setup');
     }

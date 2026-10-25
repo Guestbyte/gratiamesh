@@ -1,6 +1,6 @@
 # Plan — `gratiamesh.com`: landing en `/` + CTA Demo → Console admin
 
-> **Estado:** en curso — Console en **`/admin/`** (sin prefijo `/v2` en UI); landing en `/` vía Caddy en Compose público.  
+> **Estado:** implementado (0.6.1) — Console en **`/admin/`**; landing en `/` vía Caddy (Compose + bare público).  
 > **Objetivo:** que **`https://gratiamesh.com/`** (y `www`) muestre la **landing de marketing** (`landing/`), con un botón **Demo** que lleve a la **Gratia Console** (`/admin/`), sin romper `/app`, API ni TLS en el VPS de prueba/producción.  
 > **Relacionado:** [`PLAN_LANDING_PAGE.md`](PLAN_LANDING_PAGE.md) (contenido y diseño) · [`TEST_VPS_OVH.md`](TEST_VPS_OVH.md) (Compose público) · [`GTM_POSITIONING.md`](GTM_POSITIONING.md).
 
