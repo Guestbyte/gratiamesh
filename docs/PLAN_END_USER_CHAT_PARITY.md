@@ -3,7 +3,7 @@
 > **Documento vivo.** Investigación de las funcionalidades / UX del chat frontend de **SofIA** (`frontend-react/`, React 19 + Vite + TS) para replicarlas —con paridad de experiencia— en el chat end-user de **GratiaMesh** (`/app`, Astro 5 + Alpine).  
 > **Fecha:** 2026-08-27  
 > **Fuente investigada:** `frontend-react` (SofIA) — ver inventario en §2.  
-> **Estado:** investigación + plan de paridad. **MVP de paridad:** fases Q0–Q2.  
+> **Estado:** investigación + plan de paridad. **MVP de paridad:** fases Q0–Q2. **Shell de producto** (header, favoritos, branding completo): fase **P2.5** en [`PLAN_END_USER_CHAT.md`](PLAN_END_USER_CHAT.md) (D12–D15).  
 > **Complejidad total:** `XL` / ~3–5k LOC (FE dominante + glue BE) / riesgo **medio** / `gratia-frontend` + handlers + (opcional) respuestas RAG/voice.
 
 **Relacionados:** [`PLAN_END_USER_CHAT.md`](PLAN_END_USER_CHAT.md) (MVP P0–P2 de Gratia ya implementado) · [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) (solo referencia tools/MCP).
@@ -76,9 +76,11 @@
 | Streaming SSE | ✅ (vía agent/session run; parseo texto simple, no JSON Patch) |
 | Composer con adjuntos imagen | ✅ upload multipart + preview + `attachment_ids` |
 | Draft simple | ⚠️ parcial (sin persistencia multi-hilo en `localStorage`) |
-| Branding white-label (nombre/logo/colores/favicon) | ✅ `brand_theme`, favicon no aún (P2.1 parcial) |
+| Branding white-label (nombre/logo/colores/favicon) | ⏳ `brand_theme` accent/radius; falta primary/secondary/favicon (P2) |
 | Preferencias (tema, locale, agente default) | ✅ `users.preferences` + `/app/settings` |
-| Empty state / nueva conversación | ✅ |
+| Empty state / nueva conversación | ✅ chips agente en empty; **sin** header selector (→ P2.5) |
+| Header selector modelo/agente | ❌ → **P2.5.1** (paridad SofIA §2.5) |
+| Favoritos agente/LLM/hilos | ❌ → **P2.5.3–P2.5.4** |
 | Responsive básico / comandos | ⚠️ mobile 480px; sin shortcuts avanzados |
 
 ### 3.2 Gap de paridad (construir en Gratia)
@@ -103,6 +105,11 @@
 | G17 | **Compartir hilo (roles read/write + público)** | endpoint + UI | `XL` / ~800–1200 | **FE + BE** |
 | G18 | **Título auto por LLM** | llamada rename tras crear hilo | `S`–`M` | FE + BE |
 | G19 | **Shortcuts (Enter/Delete/…)** | keydown handling | `S` | FE |
+| G20 | **Header persistente agente + modelo** | Topbar P2.5.1; alineado SofIA layout | `M` / ~200–350 | FE |
+| G21 | **Favoritos agentes/LLM** | `preferences.favorite_*` + estrella en UI | `M` / ~150–250 | FE + BE whitelist |
+| G22 | **Hilos pinned / destacados** | Campo sesión + sección sidebar | `S`–`M` / ~100–200 | FE + BE |
+| G23 | **Brand tokens primary/secondary** | Cerrar P2 + `gmApplyBranding` | `M` / ~150–250 | FE + BE |
+| G24 | **Deep-link `/app/c/{id}`** | Ruta Astro + hydrate | `S` / ~80–120 | FE |
 
 ---
 
@@ -131,7 +138,7 @@ Cierra la experiencia "día a día" del chat: leer, editar, copiar, cancelar, na
 | Q1.1 | G5 thinking/reasoning toggle |
 | Q1.2 | G4 citas/fuentes RAG (consumir `sources`) |
 | Q1.3 | G9 export hilo/respuesta (MD/PDF) |
-| Q1.4 | G13 Mis Documentos / RAG personal (BE: scope docs + fuentes) |
+| Q1.4 | G13 Mis Documentos / RAG personal (BE: scope docs + fuentes) — **UI upload/list en sidebar `/app` parcial**; retrieval scope usuario aún pendiente |
 | Q1.5 | G10 adjuntos multi-bloque + drag&drop + paste + dedupe |
 
 - **Complejidad:** `L` / ~1–1.5k LOC (FE + BE) / **medio-alto** (RAG personal toca retrieval) / `retrieval/` + `handlers/` + `/app`  
@@ -174,20 +181,35 @@ Cierra la experiencia "día a día" del chat: leer, editar, copiar, cancelar, na
 
 | Fase | Nombre | Valor | Coste | Riesgo | Salida |
 |------|--------|-------|-------|--------|--------|
-| **Q0** | Rally UX núcleo | **Alto** (día a día) | `L` | medio | Editar/truncar, copiar, cancelar, markdown, scroll, drafts, infinito |
-| **Q1** | Respuestas ricas + RAG | Alto | `L` | medio-alto | Thinking, fuentes, export, Mis Documentos |
+| **P2.5** | Shell `/app` + branding | **Alto** (percepción producto) | `L` | medio | Header, favoritos, tokens, deep-link — [`PLAN_END_USER_CHAT.md`](PLAN_END_USER_CHAT.md) |
+| **Q0** | Rally UX núcleo | **Alto** (día a día) | `L` | medio | Editar/truncar, copiar, cancelar, markdown; pend. drafts/infinito scroll |
+| **Q1** | Respuestas ricas + RAG | Alto | `L` | medio-alto | Thinking, fuentes, export; G13 retrieval personal pendiente |
 | **Q2** | Voz/sonido/compartir | Medio (voice) / Alto (sharing) | `L`–`XL` | alto (G17) | STT/TTS, chime, compartir hilo |
 
-**Orden recomendado:** **Q0 primero** (retorno inmediato en la UX, bajo riesgo), después **Q1** (valor RAG/export), y **Q2** como opcional — empezando por sonido/G18 (baratos) y dejando **G17 compartir** y **G13 Mis Documentos** para el final (mayor coste BE).
+**Orden recomendado:** **P2.5** (G20–G24 + cerrar P2) si la prioridad es “se ve y se configura como producto” → **Q0** restante (infinito scroll sesiones G7, drafts G12, scroll-to-bottom G6 si falta pulir) → **Q1** → **Q2** opcional. **G17 compartir** y **G13 retrieval personal** al final (mayor coste BE).
+
+### Fase P2.5 — Shell (plan maestro)
+
+Detalle ítems y API en [`PLAN_END_USER_CHAT.md`](PLAN_END_USER_CHAT.md) §5 fase P2.5 y §6.4–6.5. Cubre G20–G24 sin duplicar especificación.
 
 ---
 
-## 8. Checklist de arranque (Q0)
-- [ ] Ampliar `/app/index.astro`: editar mensaje (lápiz + truncar + reenvío)
-- [ ] Copiar texto plano / markdown (clipboard API + desmarkdown)
-- [ ] Botón cancelar generación (AbortController conservando parcial)
-- [ ] Renderer markdown sanitizado en `/app` (tablas, code, listas)
-- [ ] Botón scroll-to-bottom + espaciado
-- [ ] Drafts multi-hilo en `localStorage`
-- [ ] Infinito scroll histórico (paginación `chat/sessions`)
-- [ ] E2E ampliado + `make frontend-embed`
+## 8. Checklist Q0 (paridad UX núcleo)
+
+- [x] Editar mensaje usuario + truncar/regenerar (G1)
+- [x] Copiar texto / markdown (G2)
+- [x] Cancelar generación con AbortController (G11)
+- [x] Markdown assistant sanitizado + code copy (G3)
+- [ ] Scroll-to-bottom flotante + espaciado Claude-style (G6) — revisar si autoscroll actual basta
+- [ ] Drafts multi-hilo en `localStorage` (G12)
+- [ ] Infinito scroll histórico sesiones (G7) — listado hoy carga todo en una petición
+- [x] Menú por hilo rename/delete (G8 parcial)
+- [x] E2E base `e2e/end-user-chat.spec.ts`
+
+## 9. Checklist P2.5 (shell + branding — ver plan maestro)
+
+- [ ] G20 header agente/modelo
+- [ ] G21 favoritos agente/LLM
+- [ ] G22 hilos pinned
+- [ ] G23 primary/secondary/favicon
+- [ ] G24 deep-link `/app/c/{id}`
