@@ -1,18 +1,18 @@
 ---
-/** Legacy admin route → Console (/v2/discover/data-retrievers/). */
+/** Legacy admin route → Console (/admin/discover/data-retrievers/). */
 export const prerender = true;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0;url=/v2/discover/data-retrievers/" />
+    <meta http-equiv="refresh" content="0;url=/admin/discover/data-retrievers/" />
     <title>Redirecting…</title>
     <script is:inline>
-      location.replace('/v2/discover/data-retrievers/' + location.search + location.hash);
+      location.replace('/admin/discover/data-retrievers/' + location.search + location.hash);
     </script>
   </head>
   <body>
-    <p><a href="/v2/discover/data-retrievers/">Continue to Console</a></p>
+    <p><a href="/admin/discover/data-retrievers/">Continue to Console</a></p>
   </body>
 </html>
