@@ -20,7 +20,7 @@ func MaybeDiscoveryFindingDataProduct(ctx context.Context, q *db.Queries, knowle
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/discover/knowledge?q=" + knowledgeID.String()
+	link := PublicBaseURL() + "/admin/discover/knowledge?q=" + knowledgeID.String()
 	dedupe := fingerprint
 	if dedupe == "" {
 		dedupe = knowledgeID.String() + ":" + time.Now().UTC().Format("20060102")
@@ -53,7 +53,7 @@ func MaybeAutoscalingScaled(ctx context.Context, q *db.Queries, eventID int64, t
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/operate/autoscaling"
+	link := PublicBaseURL() + "/admin/operate/autoscaling"
 	window := time.Now().UTC().Format("2006010215")
 	svc.Fire(ctx, FireInput{
 		Kind:         KindAutoscalingScaled,
@@ -98,7 +98,7 @@ func MaybeDLQSpike(ctx context.Context, q *db.Queries, jobKind string) {
 		return
 	}
 	window := time.Now().UTC().Format("2006010215")
-	link := PublicBaseURL() + "/v2/operate/jobs?status=failed"
+	link := PublicBaseURL() + "/admin/operate/jobs?status=failed"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindDLQSpike,
 		Severity:     SeverityWarning,
@@ -136,7 +136,7 @@ func MaybeJobsReaperReclaimed(ctx context.Context, q *db.Queries, reclaimed int6
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/operate/jobs"
+	link := PublicBaseURL() + "/admin/operate/jobs"
 	window := time.Now().UTC().Format("2006010215")
 	svc.Fire(ctx, FireInput{
 		Kind:         KindJobsReaperReclaimed,
@@ -180,7 +180,7 @@ func MaybeMCPInvokeError(ctx context.Context, q *db.Queries, serverName, toolNam
 		return
 	}
 	window := time.Now().UTC().Format("2006010215")
-	link := PublicBaseURL() + "/v2/operate/alerts"
+	link := PublicBaseURL() + "/admin/operate/alerts"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindMCPInvokeErrorBurst,
 		Severity:     SeverityWarning,

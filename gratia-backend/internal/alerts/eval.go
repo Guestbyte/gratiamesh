@@ -40,7 +40,7 @@ func MaybeEvalRunAlert(ctx context.Context, q *db.Queries, suite db.GratiaEvalSu
 	}
 
 	base := PublicBaseURL()
-	link := fmt.Sprintf("%s/v2/operate/eval-runs?run_id=%s", base, run.ID.String())
+	link := fmt.Sprintf("%s/admin/operate/eval-runs?run_id=%s", base, run.ID.String())
 	passRate := warn.PassRate
 	delta := ""
 	if len(run.Comparison) > 0 {

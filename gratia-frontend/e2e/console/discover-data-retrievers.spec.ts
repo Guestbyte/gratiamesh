@@ -5,7 +5,7 @@ test.describe('v2 discover data retrievers', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/discover/data-retrievers');
+    await page.goto('/admin/discover/data-retrievers');
     await ensureLocaleEn(page);
   });
 

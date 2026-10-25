@@ -5,7 +5,7 @@ test.describe('v2 build playground', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/build/playground');
+    await page.goto('/admin/build/playground');
     await ensureLocaleEn(page);
   });
 
@@ -84,7 +84,7 @@ test.describe('v2 build playground', () => {
       return Array.isArray(rows) && rows[0]?.id ? String(rows[0].id) : '';
     });
     if (!agentId) test.skip();
-    await page.goto('/v2/build/playground?agent=' + encodeURIComponent(agentId));
+    await page.goto('/admin/build/playground?agent=' + encodeURIComponent(agentId));
     await ensureLocaleEn(page);
     await expect(page.getByTestId('v2-playground-target')).toHaveValue('agent:' + agentId, {
       timeout: 15000,

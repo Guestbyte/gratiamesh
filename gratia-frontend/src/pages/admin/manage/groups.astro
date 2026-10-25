@@ -1,0 +1,597 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Groups" activeSection="Manage" activeRail="Groups">
+  <PageStyles />
+  <div class="g2-page" x-data="g2Groups()" x-init="init()">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="groups.title"><span data-i18n="groups.title">Groups</span></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('list')" data-testid="v2-groups-help" :aria-label="helpTitle('list')" :title="helpTitle('list')">ℹ</button>
+        </div>
+        <p class="g2-page__sub" x-html="t('groups.subtitleHtml')">
+          Teams inherit roles for all members. Assign people here; define role matrices on
+          <a href="/admin/manage/rbac">RBAC</a>. Groups do not have permissions of their own.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="g2-btn g2-btn--primary"
+        x-show="canManage"
+        x-cloak
+        :title="canManage ? '' : gmRequiresTitle('users.manage')"
+        @click="openCreate()"
+        data-testid="v2-groups-new"
+      >+ New group</button>
+    </header>
+
+    <p x-show="!canManage && loaded" x-cloak class="g2-callout">
+      Read-only: viewing groups requires <code>users.read</code> (or RBAC assign).
+      Creating or editing requires <code>users.manage</code> or <code>rbac.manage</code>.
+    </p>
+    <p class="g2-callout" data-testid="v2-groups-recipes" x-html="t('groups.recipesHtml')">
+      Capability recipe: custom role on RBAC, then attach it here.
+      <strong>Eval operators</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>eval.manage</code>.
+      <strong>Eval / FinOps viewers</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>metrics.view</code>
+      (results and spend, no create/run).
+    </p>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input
+          type="search"
+          class="g2-input"
+          x-model="q"
+          placeholder="Filter by name…"
+          data-testid="v2-groups-search"
+        />
+      </div>
+      <span class="g2-toolbar__count" x-text="filtered.length + ' of ' + groups.length + ' groups'"></span>
+    </div>
+
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty">Loading…</div>
+      <table x-show="!loading && filtered.length" class="g2-table" data-testid="v2-groups-table">
+        <thead>
+          <tr>
+            <th>Group</th>
+            <th>Roles</th>
+            <th>Members</th>
+            <th class="g2-table__th-actions"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="g in filtered" :key="g.id">
+            <tr>
+              <td>
+                <strong class="g2-cell-name" x-text="g.name"></strong>
+                <div class="g2-muted" x-text="g.description || ''"></div>
+              </td>
+              <td>
+                <template x-for="rn in (g.roles || [])" :key="rn">
+                  <span class="g2-badge g2-badge--brand" style="margin-right:0.25rem" x-text="rn"></span>
+                </template>
+                <span class="g2-muted" x-show="!(g.roles && g.roles.length)">—</span>
+              </td>
+              <td x-text="g.memberCount ?? 0"></td>
+              <td class="g2-table__td-actions">
+                <button
+                  type="button"
+                  class="g2-icon-btn"
+                  title="View / edit"
+                  @click="openEdit(g)"
+                  data-testid="v2-groups-edit"
+                >✎</button>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-icon-btn--danger"
+                  title="Delete"
+                  x-show="canManage"
+                  x-cloak
+                  :disabled="!canManage"
+                  :title="canManage ? 'Delete group' : gmRequiresTitle('users.manage')"
+                  @click="confirmDelete(g)"
+                  data-testid="v2-groups-delete"
+                >🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !filtered.length" class="g2-empty" data-testid="v2-groups-empty">
+        No groups yet. Create one to assign team roles (e.g. <code>builders</code>, <code>auditors</code>).
+      </p>
+    </div>
+
+    <div x-show="dialog" x-cloak class="g2-overlay" @click.self="dialog = false" data-testid="v2-groups-modal">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Group form">
+        <header class="g2-dialog__header">
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="form.id ? t('groups.modalTitleEdit', 'Edit group') : t('groups.modalTitleNew', 'New group')"></h2>
+            <button
+              type="button"
+              class="g2-icon-btn g2-help-btn"
+              @click="openHelp('form')"
+              data-testid="v2-groups-form-help"
+              :aria-label="helpTitle('form')"
+              :title="helpTitle('form')"
+            >ℹ</button>
+          </div>
+          <button type="button" class="g2-icon-btn" @click="dialog = false" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body g2-group-form">
+          <p x-show="error" class="g2-error" x-text="error" data-testid="v2-groups-error"></p>
+
+          <div class="g2-form-group">
+            <div class="g2-form-group__title" data-i18n="groups.secIdentity"><span data-i18n="groups.secIdentity">Identity</span></div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="groups.name">Name</span>
+                <small data-i18n="groups.nameHint">Lowercase kebab-case. Unique per instance.</small>
+              </div>
+              <div class="g2-row__control">
+                <input
+                  class="g2-input"
+                  x-model="form.name"
+                  :disabled="!canManage || !!form.id"
+                  :title="!canManage ? gmRequiresTitle('users.manage') : (form.id ? t('groups.nameFixed', 'Name is fixed after create.') : '')"
+                  placeholder="builders"
+                  data-testid="v2-groups-name"
+                />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="groups.description">Description</span>
+              </div>
+              <div class="g2-row__control">
+                <input
+                  class="g2-input"
+                  x-model="form.description"
+                  :disabled="!canManage"
+                  :title="!canManage ? gmRequiresTitle('users.manage') : ''"
+                  data-testid="v2-groups-desc"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="g2-form-group">
+            <div class="g2-form-group__title" data-i18n="groups.secRoles"><span data-i18n="groups.secRoles">Roles</span></div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="groups.inheritedRoles">Inherited roles</span>
+                <small data-i18n="groups.rolesHint">Every member gets the union of these roles (plus any roles assigned directly on Users). Scopes are <strong>global</strong> — not “only this knowledge”.</small>
+              </div>
+              <div class="g2-row__control g2-row__control--stack">
+                <div class="g2-radio-row" style="flex-wrap:wrap;gap:0.5rem;" data-testid="v2-groups-roles">
+                  <template x-for="r in catalogRoles" :key="r.id">
+                    <label
+                      class="g2-radio"
+                      :class="{ 'g2-radio--disabled': !canManage }"
+                      :title="!canManage ? gmRequiresTitle('users.manage') : (r.description || r.name)"
+                    >
+                      <input
+                        type="checkbox"
+                        :value="r.name"
+                        :checked="form.roleNames.includes(r.name)"
+                        :disabled="!canManage"
+                        @change="toggleRole(r.name, $event.target.checked)"
+                      />
+                      <span x-text="r.name"></span>
+                    </label>
+                  </template>
+                </div>
+                <p class="g2-field__hint" x-show="inheritedPerms.length" data-testid="v2-groups-effective-perms">
+                  <span x-text="t('groups.effectivePerms', 'Effective permissions')"></span>:
+                  <template x-for="code in inheritedPerms" :key="code">
+                    <code class="g2-badge g2-badge--neutral" style="margin:0.15rem 0.2rem 0 0;display:inline-block" x-text="code"></code>
+                  </template>
+                </p>
+                <p class="g2-field__hint" x-show="!inheritedPerms.length" x-text="t('groups.effectivePermsEmpty', 'No permissions yet — pick at least one role, or create a custom role on RBAC.')"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="g2-form-group">
+            <div class="g2-form-group__title" data-i18n="groups.secMembers"><span data-i18n="groups.secMembers">Members</span></div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="groups.members">Members</span>
+                <small data-i18n="groups.membersHint">Search and select users. Members inherit the group roles.</small>
+              </div>
+              <div class="g2-row__control g2-row__control--stack" data-testid="v2-groups-members">
+                <input
+                  type="search"
+                  class="g2-input"
+                  x-model="memberQuery"
+                  :disabled="!canManage"
+                  :title="!canManage ? gmRequiresTitle('users.manage') : ''"
+                  placeholder="Filter users…"
+                />
+                <div class="g2-rbac-perms">
+                  <template x-for="u in filteredUsers" :key="u.id">
+                    <label
+                      class="g2-check"
+                      :title="!canManage ? gmRequiresTitle('users.manage') : (u.email || '')"
+                    >
+                      <input
+                        type="checkbox"
+                        :checked="form.userIds.includes(u.id)"
+                        :disabled="!canManage"
+                        @change="toggleMember(u.id, $event.target.checked)"
+                      />
+                      <span>
+                        <strong x-text="u.name || u.email"></strong>
+                        <small class="g2-muted" x-text="u.email"></small>
+                      </span>
+                    </label>
+                  </template>
+                </div>
+                <p class="g2-field__hint" x-text="t('groups.selectedCount', '{n} selected', { n: form.userIds.length })"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="g2-dialog__footer g2-group-form__footer">
+          <button type="button" class="g2-btn" @click="dialog = false" x-text="t('common.cancel', 'Cancel')"></button>
+          <button
+            type="button"
+            class="g2-btn g2-btn--primary"
+            x-show="canManage"
+            x-cloak
+            :disabled="saving || !form.name.trim()"
+            :title="canManage ? '' : gmRequiresTitle('users.manage')"
+            @click="save()"
+            data-testid="v2-groups-save"
+            x-text="saving ? t('common.saving', 'Saving…') : t('common.save', 'Save')"
+          >Save</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-groups-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="groups-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="groups-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-groups-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+
+    .g2-dialog__header { flex-shrink: 0; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-dialog__body { min-height: 0; }
+    .g2-dialog__body > * { min-width: 0; }
+    .g2-dialog__footer { flex-shrink: 0; }
+
+    /* Group form (dialog) — two-column grouped layout */
+    .g2-group-form { gap: 1.15rem; padding: 1rem 1.15rem; flex: 1 1 auto; min-height: 0; }
+    .g2-form-group {
+      border: 1px solid var(--g2-border); border-radius: 10px;
+      background: color-mix(in srgb, var(--g2-bg) 40%, transparent);
+      overflow: visible;
+      flex: 0 0 auto;
+    }
+    .g2-form-group__title {
+      font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--g2-text-3); padding: 0.6rem 1rem;
+      border-bottom: 1px solid var(--g2-border);
+      border-radius: 10px 10px 0 0;
+      background: color-mix(in srgb, var(--g2-surface-2) 40%, transparent);
+    }
+    .g2-group-form .g2-row {
+      display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.25rem;
+      padding: 0.95rem 1rem; border-bottom: 1px solid var(--g2-border);
+      align-items: start;
+    }
+    .g2-group-form .g2-row:last-child { border-bottom: none; }
+    .g2-group-form .g2-row__label { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; overflow: visible; }
+    .g2-group-form .g2-row__label span { font-size: 0.85rem; font-weight: 500; color: var(--g2-text-1); }
+    .g2-group-form .g2-row__label small {
+      font-size: 0.75rem; color: var(--g2-text-3); line-height: 1.45;
+      display: block; white-space: normal; overflow: visible;
+    }
+    .g2-group-form .g2-row__control { display: flex; align-items: center; min-width: 0; overflow: visible; }
+    .g2-group-form .g2-row__control--stack { flex-direction: column; align-items: flex-start; gap: 0.55rem; }
+    .g2-group-form .g2-row__control--stack .g2-input { width: 100%; }
+    .g2-group-form .g2-row__control input:disabled { opacity: 0.65; cursor: not-allowed; }
+    .g2-group-form .g2-radio-row { flex-wrap: wrap; row-gap: 0.45rem; }
+    .g2-group-form .g2-rbac-perms { max-height: 26vh; width: 100%; }
+    .g2-group-form__footer { background: var(--g2-surface-2); flex-shrink: 0; }
+    @media (max-width: 640px) {
+      .g2-group-form .g2-row { grid-template-columns: 1fr; gap: 0.5rem; }
+    }
+
+    .g2-muted { color: var(--g2-text-3); font-size: 0.8rem; }
+    .g2-rbac-perms {
+      max-height: 50vh; overflow: auto; display: grid; gap: 0.35rem;
+      padding: 0.5rem; border: 1px solid var(--g2-border); border-radius: var(--g2-radius-md, 8px);
+    }
+    .g2-check { display: flex; gap: 0.5rem; align-items: flex-start; font-size: 0.85rem; }
+    .g2-check small { display: block; }
+    .g2-radio--disabled { opacity: 0.55; cursor: not-allowed; }
+  </style>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      Alpine.data('g2Groups', () => ({
+        loaded: false,
+        loading: true,
+        canManage: false,
+        groups: [],
+        users: [],
+        catalogRoles: [],
+        q: '',
+        memberQuery: '',
+        dialog: false,
+        saving: false,
+        error: '',
+        form: { id: '', name: '', description: '', roleNames: [], userIds: [] },
+        helpSec: null,
+        helpCatalog: {
+          list: {
+            titleKey: 'groups.helpListTitle', title: 'About Groups',
+            intros: [{ key: 'groups.helpListIntro', fallback: 'Groups are reusable teams: every member inherits the roles listed on the group. Role matrices live on RBAC.' }],
+            fields: [
+              { labelKey: 'groups.name', label: 'Name', textKey: 'groups.helpListName', fallback: 'Display name of the team.' },
+              { labelKey: 'groups.inheritedRoles', label: 'Roles', textKey: 'groups.helpListRoles', fallback: 'Roles every member inherits, in addition to their direct roles on Users.' },
+              { labelKey: 'groups.members', label: 'Members', textKey: 'groups.helpListMembers', fallback: 'How many people are in the group.' },
+              { labelKey: 'groups.viewEdit', label: 'View / edit', textKey: 'groups.helpListEdit', fallback: 'Opens the form to change description, roles and members.' },
+              { labelKey: 'groups.delete', label: 'Delete', textKey: 'groups.helpListDelete', fallback: 'Removes the group. Members keep their direct roles — no cascading delete.' },
+            ],
+            noteKey: 'groups.helpListNote', noteFallback: 'Requires users.read to view; users.manage or rbac.manage to create or edit.',
+          },
+          form: {
+            titleKey: 'groups.helpFormTitle', title: 'About the group form',
+            intros: [{ key: 'groups.helpFormIntro', fallback: 'Create or edit a team. The name is fixed after creation — plan it before saving.' }],
+            fields: [
+              { labelKey: 'groups.name', label: 'Name', textKey: 'groups.helpFormName', fallback: 'Lowercase kebab-case, unique per instance. Disabled on edit.' },
+              { labelKey: 'groups.description', label: 'Description', textKey: 'groups.helpFormDesc', fallback: 'Optional one-liner shown on the groups list.' },
+              { labelKey: 'groups.inheritedRoles', label: 'Inherited roles', textKey: 'groups.helpFormRoles', fallback: 'Union of roles every member receives. Scopes are global — a role here applies everywhere. Groups have no permissions of their own; create a custom role on RBAC first.' },
+              { labelKey: 'groups.effectivePerms', label: 'Effective permissions', textKey: 'groups.helpFormPerms', fallback: 'Live union of permission codes from the checked roles (what members can actually do).' },
+              { labelKey: 'groups.members', label: 'Members', textKey: 'groups.helpFormMembers', fallback: 'People in the group. You can search as you type.' },
+            ],
+            noteKey: 'groups.helpFormNote', noteFallback: 'Requires users.manage or rbac.manage to change anything.',
+          },
+        },
+
+        t(key, fallback, params) {
+          return window.t(key, fallback, params);
+        },
+        gmRequiresTitle(code) {
+          return (window.gmRequiresTitle && window.gmRequiresTitle(code)) || ('Requires `' + code + '`');
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
+        },
+
+        get filtered() {
+          const q = this.q.trim().toLowerCase();
+          if (!q) return this.groups;
+          return this.groups.filter((g) => (g.name + ' ' + (g.description || '')).toLowerCase().includes(q));
+        },
+
+        get filteredUsers() {
+          const q = this.memberQuery.trim().toLowerCase();
+          const list = this.users || [];
+          if (!q) return list;
+          return list.filter((u) => ((u.name || '') + ' ' + (u.email || '')).toLowerCase().includes(q));
+        },
+
+        get inheritedPerms() {
+          const names = new Set(this.form.roleNames || []);
+          const codes = new Set();
+          for (const r of this.catalogRoles || []) {
+            if (!names.has(r.name)) continue;
+            for (const p of (r.permissions || [])) codes.add(p);
+          }
+          return Array.from(codes).sort();
+        },
+
+        async init() {
+          const me = await fetch('/api/v1/auth/me', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null));
+          const perms = (me && me.permissions) || [];
+          const canView =
+            perms.includes('users.read') ||
+            perms.includes('users.manage') ||
+            perms.includes('rbac.assign') ||
+            perms.includes('rbac.manage');
+          if (!canView) {
+            this.loaded = true;
+            this.loading = false;
+            return;
+          }
+          this.canManage = perms.includes('users.manage') || perms.includes('rbac.manage');
+          await this.reload();
+          this.loaded = true;
+          this.loading = false;
+        },
+
+        async reload() {
+          const [groups, roles, users] = await Promise.all([
+            fetch('/api/v1/rbac/groups', { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])),
+            fetch('/api/v1/rbac/roles', { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])),
+            fetch('/api/v1/users', { credentials: 'include' }).then((r) => (r.ok ? r.json() : [])),
+          ]);
+          this.groups = Array.isArray(groups) ? groups : [];
+          this.catalogRoles = Array.isArray(roles) ? roles : [];
+          this.users = Array.isArray(users) ? users : [];
+        },
+
+        openCreate() {
+          this.form = { id: '', name: '', description: '', roleNames: [], userIds: [] };
+          this.memberQuery = '';
+          this.dialog = true;
+        },
+
+        async openEdit(g) {
+          this.memberQuery = '';
+          this.form = {
+            id: g.id,
+            name: g.name,
+            description: g.description || '',
+            roleNames: [...(g.roles || [])],
+            userIds: [],
+          };
+          this.dialog = true;
+          const members = await fetch('/api/v1/rbac/groups/' + g.id + '/members', { credentials: 'include' }).then((r) =>
+            r.ok ? r.json() : [],
+          );
+          this.form.userIds = (Array.isArray(members) ? members : []).map((m) => m.id);
+        },
+
+        toggleRole(name, on) {
+          if (on) {
+            if (!this.form.roleNames.includes(name)) this.form.roleNames.push(name);
+          } else {
+            this.form.roleNames = this.form.roleNames.filter((n) => n !== name);
+          }
+        },
+
+        toggleMember(id, on) {
+          if (on) {
+            if (!this.form.userIds.includes(id)) this.form.userIds.push(id);
+          } else {
+            this.form.userIds = this.form.userIds.filter((x) => x !== id);
+          }
+        },
+
+        async save() {
+          this.saving = true;
+          this.error = '';
+          try {
+            const name = this.form.name.trim().toLowerCase();
+            let groupId = this.form.id;
+            let res;
+            if (groupId) {
+              res = await fetch('/api/v1/rbac/groups/' + groupId, {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  description: this.form.description,
+                  roleNames: this.form.roleNames,
+                }),
+              });
+            } else {
+              res = await fetch('/api/v1/rbac/groups', {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  name,
+                  description: this.form.description,
+                  roleNames: this.form.roleNames,
+                }),
+              });
+            }
+            if (!res.ok) {
+              const err = await res.json().catch(() => ({}));
+              this.error = err.error || err.message || 'Save failed';
+              return;
+            }
+            const body = await res.json().catch(() => ({}));
+            groupId = body.id || groupId;
+            const memRes = await fetch('/api/v1/rbac/groups/' + groupId + '/members', {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ userIds: this.form.userIds }),
+            });
+            if (!memRes.ok) {
+              const err = await memRes.json().catch(() => ({}));
+              this.error = err.error || 'Could not update members';
+              return;
+            }
+            this.dialog = false;
+            await this.reload();
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async confirmDelete(g) {
+          const ok = window.gmConfirm
+            ? await window.gmConfirm({
+                message: 'Delete group ' + g.name + '? Members keep their direct roles.',
+                danger: true,
+                confirmText: 'Delete',
+              })
+            : false;
+          if (!ok) return;
+          const res = await fetch('/api/v1/rbac/groups/' + g.id, { method: 'DELETE', credentials: 'include' });
+          if (!res.ok && res.status !== 204) {
+            this.error = 'Could not delete group';
+            return;
+          }
+          await this.reload();
+        },
+      }));
+    });
+  </script>
+</AdminLayout>

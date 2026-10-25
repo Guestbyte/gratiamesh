@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test';
 import { ensureLocaleEn } from './_helpers';
 
-// Dedicated agent editor page: /v2/build/agents/edit?id=<uuid> · ?id=new ·
+// Dedicated agent editor page: /admin/build/agents/edit?id=<uuid> · ?id=new ·
 // ?id=new&from=<uuid> (duplicate). WordPress-style two-column layout.
 test.describe('v2 agent edit page', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/build/agents');
+    await page.goto('/admin/build/agents');
     await ensureLocaleEn(page);
   });
 
@@ -103,7 +103,7 @@ test.describe('v2 agent edit page', () => {
         }),
       });
     });
-    await page.goto('/v2/build/agents/edit/?id=new');
+    await page.goto('/admin/build/agents/edit/?id=new');
     const model = page.getByTestId('v2-agent-edit-llm');
     await expect(model.locator('option:not([value=""])').first()).toBeAttached({ timeout: 15000 });
     await model.selectOption({ index: 1 });
@@ -154,7 +154,7 @@ test.describe('v2 agent edit page', () => {
       return res.ok ? await res.json() : [];
     });
     test.skip(!agents.length, 'no agents');
-    await page.goto('/v2/build/agents?edit=' + agents[0].id);
+    await page.goto('/admin/build/agents?edit=' + agents[0].id);
     await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=/, { timeout: 15000 });
     await expect(page.getByTestId('v2-agent-edit-name')).toBeVisible();
   });

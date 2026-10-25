@@ -52,7 +52,7 @@ func printStartupBanner(addr string, startedAt time.Time) {
 	}
 	isDev := env == "dev" || env == "development" || version == "dev"
 
-	header := "GratiaMesh v2  ·  " + version
+	header := "GratiaMesh  ·  " + version
 	meta := make([]string, 0, 2)
 	if commit != "" {
 		meta = append(meta, "commit "+commit)

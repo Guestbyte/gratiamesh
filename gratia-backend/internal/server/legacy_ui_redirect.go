@@ -2,10 +2,13 @@ package server
 
 import "strings"
 
-// legacyAdminUIRedirect maps retired admin UI paths to Gratia Console (/v2/…).
+// legacyAdminUIRedirect maps retired admin UI paths to Gratia Console (/admin/…).
 // Exact "/metrics" is Prometheus (handled elsewhere); only "/metrics/" hits this map
 // after TrimSuffix → "/metrics".
 func legacyAdminUIRedirect(path string) (string, bool) {
+	if target, ok := legacyV2ToAdminRedirect(path); ok {
+		return target, true
+	}
 	p := path
 	if p != "/" {
 		p = strings.TrimSuffix(p, "/")
@@ -14,23 +17,36 @@ func legacyAdminUIRedirect(path string) (string, bool) {
 	return target, ok
 }
 
+// legacyV2ToAdminRedirect preserves bookmarks from the retired /v2/ URL prefix.
+func legacyV2ToAdminRedirect(path string) (string, bool) {
+	clean := strings.TrimSuffix(path, "/")
+	if clean == "/v2" {
+		return "/admin/", true
+	}
+	if !strings.HasPrefix(clean, "/v2/") {
+		return "", false
+	}
+	suffix := strings.TrimPrefix(clean, "/v2")
+	if suffix == "/operate/dlq" {
+		return "/admin/operate/jobs?status=failed", true
+	}
+	return "/admin" + suffix + "/", true
+}
+
 var legacyAdminUIPaths = map[string]string{
-	"/":                "/v2/",
-	"/login":           "/v2/login/",
-	"/agents":          "/v2/build/agents/",
-	"/llms":            "/v2/build/models/",
-	"/tools":           "/v2/build/tools/",
-	"/data-agents":     "/v2/build/data-agents/",
-	"/playground":      "/v2/build/playground/",
-	"/chat":            "/v2/build/playground/",
-	"/admin/sandboxes": "/v2/build/sandboxes/",
-	"/knowledge":       "/v2/discover/knowledge/",
-	"/datasources":     "/v2/discover/datasources/",
-	"/data-retrievers": "/v2/discover/data-retrievers/",
-	"/admin/jobs":      "/v2/operate/jobs/",
-	// Retired v2 DLQ page (folded into Jobs with the failed filter).
-	"/v2/operate/dlq":  "/v2/operate/jobs?status=failed",
-	"/metrics":         "/v2/operate/metrics/",
-	"/users":           "/v2/manage/users/",
-	"/settings":        "/v2/manage/settings/",
+	"/login":           "/admin/login/",
+	"/agents":          "/admin/build/agents/",
+	"/llms":            "/admin/build/models/",
+	"/tools":           "/admin/build/tools/",
+	"/data-agents":     "/admin/build/data-agents/",
+	"/playground":      "/admin/build/playground/",
+	"/chat":            "/admin/build/playground/",
+	"/admin/sandboxes": "/admin/build/sandboxes/",
+	"/knowledge":       "/admin/discover/knowledge/",
+	"/datasources":     "/admin/discover/datasources/",
+	"/data-retrievers": "/admin/discover/data-retrievers/",
+	"/admin/jobs":      "/admin/operate/jobs/",
+	"/metrics":         "/admin/operate/metrics/",
+	"/users":           "/admin/manage/users/",
+	"/settings":        "/admin/manage/settings/",
 }

@@ -1,0 +1,649 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Jobs" activeSection="Operate" activeRail="Jobs">
+  <PageStyles />
+  <!-- Jobs v2 — cola gratia.background_jobs con KPIs, filtros, bulk y acciones. -->
+  <div class="g2-page" x-data="g2Jobs()" x-init="initFromUrl(); load()">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="common.jobs"><span data-i18n="common.jobs">Jobs</span></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-jobs-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
+        <p class="g2-page__sub" data-i18n="jobs.subtitle"><span data-i18n="jobs.subtitle">Monitor and manage the background job queue.</span></p>
+      </div>
+      <button type="button" class="g2-btn" @click="load()" data-testid="v2-jobs-refresh">⟳ <span data-i18n="common.refresh">Refresh</span></button>
+    </header>
+
+    <!-- Summary KPIs (click = status filter) -->
+    <div class="g2-kpis" data-testid="v2-jobs-summary">
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === '' }"
+        @click="setStatus('')"
+        data-testid="v2-jobs-kpi-all"
+      >
+        <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
+        <span class="g2-kpi__value" x-text="summary.total ?? '—'"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'pending' }"
+        @click="setStatus('pending')"
+        data-testid="v2-jobs-kpi-pending"
+      >
+        <span class="g2-kpi__label" x-text="t('common.pending', 'Pending')"></span>
+        <span class="g2-kpi__value" x-text="summary.pending ?? '—'"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'running' }"
+        @click="setStatus('running')"
+        data-testid="v2-jobs-kpi-running"
+      >
+        <span class="g2-kpi__label" x-text="t('common.running', 'Running')"></span>
+        <span class="g2-kpi__value" x-text="summary.running ?? '—'"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'failed' }"
+        @click="setStatus('failed')"
+        data-testid="v2-jobs-kpi-failed"
+      >
+        <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
+        <span class="g2-kpi__value" x-text="summary.failed ?? '—'"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': statusFilter === 'completed' }"
+        @click="setStatus('completed')"
+        data-testid="v2-jobs-kpi-completed"
+      >
+        <span class="g2-kpi__label" x-text="t('common.completed', 'Completed')"></span>
+        <span class="g2-kpi__value" x-text="summary.completed ?? '—'"></span>
+      </button>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input
+          x-model="q"
+          type="search"
+          :placeholder="t('jobs.filterPlaceholder', 'Search ID, kind, args or error…')"
+          class="g2-input"
+          @input.debounce.300ms="load()"
+          data-testid="v2-jobs-search"
+        />
+      </div>
+      <select x-model="statusFilter" class="g2-input g2-input--select" @change="reload()" data-testid="v2-jobs-status">
+        <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
+        <option value="pending" x-text="t('common.pending', 'Pending')"></option>
+        <option value="running" x-text="t('common.running', 'Running')"></option>
+        <option value="failed" x-text="t('common.failed', 'Failed')"></option>
+        <option value="completed" x-text="t('common.completed', 'Completed')"></option>
+      </select>
+      <select x-model="kindFilter" class="g2-input g2-input--select" @change="reload()" data-testid="v2-jobs-kind">
+        <option value="" x-text="t('jobs.allJobTypes', 'All job types')"></option>
+        <template x-for="k in kinds" :key="k.kind">
+          <option :value="k.kind" x-text="k.kind"></option>
+        </template>
+      </select>
+      <button type="button" class="g2-btn" @click="kindsOpen = !kindsOpen" data-testid="v2-jobs-kinds-toggle"
+        x-text="kindsPausedCount > 0 ? t('jobs.kindsPausedLabel', 'Job kinds ({n} paused)', { n: kindsPausedCount }) : t('jobs.kindsLabel', 'Job kinds')"></button>
+      <span class="g2-toolbar__count" x-text="t('jobs.jobsCount', '{n} jobs', { n: total })"></span>
+    </div>
+
+    <div class="g2-table-wrap" x-cloak x-show="kindsOpen" data-testid="v2-jobs-kinds-panel" style="margin-bottom:0.75rem">
+      <div x-show="!kinds.length" class="g2-empty" x-text="t('jobs.noKinds', 'No job kinds configured.')"></div>
+      <table x-show="kinds.length" class="g2-table">
+        <thead>
+          <tr>
+            <th x-text="t('jobs.kindCol', 'Kind')"></th>
+            <th x-text="t('common.description', 'Description')"></th>
+            <th x-text="t('jobs.queueCol', 'Queue')"></th>
+            <th style="width:7rem" x-text="t('jobs.pausedCol', 'Paused')"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="k in kinds" :key="'kind-' + k.kind">
+            <tr>
+              <td class="g2-cell-mono" x-text="k.kind"></td>
+              <td class="g2-cell-muted" x-text="k.description || '—'"></td>
+              <td class="g2-cell-muted" x-text="(k.pending||0) + 'p · ' + (k.running||0) + 'r · ' + (k.failed||0) + 'f'"></td>
+              <td>
+                <button
+                  type="button"
+                  class="g2-btn g2-btn--sm"
+                  :class="k.paused ? 'g2-btn--primary' : ''"
+                  @click="setKindPaused(k.kind, !k.paused)"
+                  :data-testid="'v2-jobs-kind-pause-' + k.kind"
+                  x-text="k.paused ? t('jobs.resume', 'Resume') : t('jobs.pause', 'Pause')"
+                ></button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Bulk bar -->
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-jobs-bulk">
+      <span class="g2-bulk-bar__count" x-text="t('common.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
+      <button type="button" class="g2-btn" @click="bulkAction('retry')" :disabled="!selectedIds.length" x-text="t('common.requeueSelected', 'Requeue selected')"></button>
+      <button type="button" class="g2-btn" @click="bulkAction('cancel')" :disabled="!selectedIds.length" x-text="t('common.cancelSelected', 'Cancel selected')"></button>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkAction('delete')" :disabled="!selectedIds.length" x-text="t('common.deleteSelected', 'Delete selected')"></button>
+      <button type="button" class="g2-btn g2-btn--danger" @click="filterAction('cancel')" x-text="t('common.cancelAllMatching', 'Cancel all matching')"></button>
+      <button type="button" class="g2-btn g2-btn--danger" @click="filterAction('delete')" x-text="t('common.deleteAllMatching', 'Delete all matching')"></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="clearSelection()" x-text="t('common.clearSelection', 'Clear')"></button>
+    </div>
+
+    <!-- Table -->
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+      <table x-show="!loading && items.length" class="g2-table" data-testid="v2-jobs-table">
+        <thead>
+          <tr>
+            <th style="width:28px">
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('jobs.selectAll', 'Select all on this page')" data-testid="v2-jobs-select-all" />
+            </th>
+            <th x-text="t('jobs.colId', 'ID')"></th>
+            <th x-text="t('jobs.colKind', 'Kind')"></th>
+            <th x-text="t('common.status', 'Status')"></th>
+            <th x-text="t('jobs.colAttempts', 'Attempts')"></th>
+            <th x-text="t('jobs.colError', 'Error')"></th>
+            <th x-text="t('jobs.colCreated', 'Created')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="j in items" :key="j.id">
+            <tr>
+              <td>
+                <input
+                  type="checkbox"
+                  class="g2-checkbox"
+                  :checked="selectedIds.includes(j.id)"
+                  @change="toggleSelect(j.id)"
+                  :aria-label="`Select job ${j.id}`"
+                />
+              </td>
+              <td class="g2-cell-mono" x-text="j.id"></td>
+              <td><span class="g2-cell-name" x-text="j.kind"></span></td>
+              <td>
+                <span class="g2-badge" :class="statusClass(j.status)" x-text="j.status"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="`${j.attempts}/${j.maxAttempts}`"></td>
+              <td>
+                <span class="g2-cell-muted g2-cell-trunc" :title="j.lastError || ''" x-text="truncate(j.lastError, 60)"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="fmtDate(j.createdAt)"></td>
+              <td class="g2-table__td-actions">
+                <button
+                  type="button"
+                  class="g2-icon-btn"
+                  title="Details"
+                  @click="openDetails(j)"
+                  data-testid="v2-jobs-detail"
+                >👁</button>
+                <button
+                  type="button"
+                  class="g2-icon-btn"
+                  title="Requeue"
+                  @click="retryJob(j)"
+                  x-show="j.status === 'failed' || j.status === 'completed'"
+                  data-testid="v2-jobs-requeue"
+                >⟳</button>
+                <button
+                  type="button"
+                  class="g2-icon-btn"
+                  title="Cancel"
+                  @click="cancelJob(j)"
+                  x-show="j.status === 'pending' || j.status === 'running'"
+                  data-testid="v2-jobs-cancel"
+                >✕</button>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-icon-btn--danger"
+                  title="Delete"
+                  @click="deleteJob(j)"
+                  x-show="j.status === 'failed' || j.status === 'completed'"
+                  data-testid="v2-jobs-delete"
+                >🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !items.length" class="g2-empty" x-text="t('jobs.noMatch', 'No jobs match the current filters.')"></p>
+
+      <!-- Pagination -->
+      <div class="g2-pager" x-show="!loading && total > 0">
+        <span class="g2-toolbar__count" x-text="range"></span>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(-1)" :disabled="page <= 1" x-text="t('common.prev', 'Prev')"></button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="changePage(1)" :disabled="page * limit >= total" x-text="t('common.next', 'Next')"></button>
+      </div>
+    </div>
+
+    <!-- DIALOG: details -->
+    <div x-show="detailTarget" x-cloak class="g2-overlay" @click.self="detailTarget = null">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('jobs.detailsAria', 'Job details')">
+        <header class="g2-dialog__header">
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title"><span x-text="t('jobs.detailsTitle', 'Job #{id}', { id: detailTarget?.id })"></span></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('detail')" data-testid="v2-jobs-detail-help" :aria-label="helpTitle('detail')" :title="helpTitle('detail')">ℹ</button>
+          </div>
+          <button type="button" class="g2-icon-btn" @click="detailTarget = null" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="detailTarget">
+          <div class="g2-badge-row">
+            <span class="g2-badge" :class="badgeClass(detailTarget.status)" x-text="detailTarget.status"></span>
+            <span class="g2-badge g2-badge--neutral" x-text="detailTarget.kind"></span>
+          </div>
+          <dl class="g2-dl">
+            <div><dt>Created</dt><dd x-text="fmtFull(detailTarget.createdAt)"></dd></div>
+            <div><dt>Scheduled</dt><dd x-text="fmtFull(detailTarget.scheduledAt)"></dd></div>
+            <div><dt>Started</dt><dd x-text="fmtFull(detailTarget.startedAt)"></dd></div>
+            <div><dt>Completed</dt><dd x-text="fmtFull(detailTarget.completedAt)"></dd></div>
+            <div><dt>Attempts</dt><dd x-text="`${detailTarget.attempts} / ${detailTarget.maxAttempts}`"></dd></div>
+            <div><dt>Priority</dt><dd x-text="detailTarget.priority"></dd></div>
+            <div x-show="detailTarget.workerId"><dt>Worker</dt><dd x-text="detailTarget.workerId"></dd></div>
+          </dl>
+          <div class="g2-detail-section">
+            <div class="g2-detail-section__label">Args (JSON)</div>
+            <pre class="g2-pre" x-text="prettyArgs"></pre>
+          </div>
+          <div class="g2-detail-section" x-show="detailTarget.lastError">
+            <div class="g2-detail-section__label">Last error</div>
+            <pre class="g2-pre g2-pre--error" x-text="detailTarget.lastError"></pre>
+          </div>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="detailAction('retry')" x-show="detailTarget.status === 'failed' || detailTarget.status === 'completed'">Requeue</button>
+          <button type="button" class="g2-btn" @click="detailAction('cancel')" x-show="detailTarget.status === 'pending' || detailTarget.status === 'running'">Cancel</button>
+          <button type="button" class="g2-btn g2-btn--danger" @click="detailAction('delete')" x-show="detailTarget.status === 'failed' || detailTarget.status === 'completed'">Delete</button>
+          <button type="button" class="g2-btn" @click="detailTarget = null">Close</button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-jobs-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="jobs-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="jobs-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-jobs-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Jobs', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'jobs.helpPageTitle', title: 'About Jobs',
+            intros: [{ key: 'jobs.helpPageIntro', fallback: 'The PostgreSQL-backed background job queue. Every async task (ingestion, reindex, sync, eval…) runs here.' }],
+            fields: [
+              { labelKey: 'jobs.colKind', label: 'Kind', textKey: 'jobs.helpKind', fallback: 'The job type (worker_sync_*, ingest, reindex, eval run…).' },
+              { labelKey: 'common.status', label: 'Status', textKey: 'jobs.helpStatus', fallback: 'pending → running → completed; terminal failures land in Failed jobs.' },
+              { labelKey: 'jobs.colAttempts', label: 'Attempts', textKey: 'jobs.helpAttempts', fallback: 'How many times the job has been (re)tried out of its max.' },
+              { labelKey: 'jobs.colError', label: 'Error', textKey: 'jobs.helpError', fallback: 'Last error message — hover for the full text.' },
+              { labelKey: 'jobs.kindsLabel', label: 'Job kinds', textKey: 'jobs.helpKinds', fallback: 'Per-kind pause control: running jobs finish, new ones are not claimed.' },
+              { labelKey: 'jobs.colActions', label: 'Actions', textKey: 'jobs.helpActions', fallback: 'View details, requeue a failed/completed job, cancel a pending/running one, or delete.' },
+            ],
+            noteKey: 'jobs.helpNote', noteFallback: 'Bulk actions affect only the current page selection; “All matching” uses the current filters across pages.',
+          },
+          detail: {
+            titleKey: 'jobs.helpDetailTitle', title: 'Job details',
+            intros: [{ key: 'jobs.helpDetailIntro', fallback: 'Full information about a single job, including its JSON arguments and last error.' }],
+            fields: [
+              { labelKey: 'jobs.requeue', label: 'Requeue', textKey: 'jobs.helpDetailRequeue', fallback: 'Re-run a failed or completed job with the same arguments.' },
+              { labelKey: 'jobs.cancel', label: 'Cancel', textKey: 'jobs.helpDetailCancel', fallback: 'Abort a pending or running job.' },
+              { labelKey: 'jobs.delete', label: 'Delete', textKey: 'jobs.helpDetailDelete', fallback: 'Permanently remove the record.' },
+            ],
+          },
+        },
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
+        },
+        items: [],
+        total: 0,
+        loading: true,
+        saving: false,
+        q: '',
+        statusFilter: '',
+        kindFilter: '',
+        page: 1,
+        limit: 50,
+        summary: { pending: '—', running: '—', failed: '—', completed: '—', total: '—' },
+        kinds: [],
+        kindsOpen: false,
+        selectedIds: [],
+        detailTarget: null,
+
+        get kindsPausedCount() {
+          return (this.kinds || []).filter((k) => k.paused).length;
+        },
+        get allSelected() {
+          return this.items.length > 0 && this.items.every((j) => this.selectedIds.includes(j.id));
+        },
+        get range() {
+          if (!this.total) return '';
+          const from = (this.page - 1) * this.limit + 1;
+          const to = Math.min(this.page * this.limit, this.total);
+          return `${from}–${to} of ${this.total}`;
+        },
+        get prettyArgs() {
+          const j = this.detailTarget;
+          if (!j) return '';
+          try {
+            let txt = typeof j.args === 'string' ? j.args : JSON.stringify(j.args);
+            // El backend serializa `args` como base64 cuando es []byte.
+            if (/^[A-Za-z0-9+/]+={0,2}$/.test(txt.trim()) && !txt.trim().startsWith('{')) {
+              const dec = atob(txt);
+              if (dec.startsWith('{') || dec.startsWith('[')) txt = dec;
+            }
+            return JSON.stringify(JSON.parse(txt), null, 2);
+          } catch {
+            return typeof j.args === 'string' ? j.args : '';
+          }
+        },
+
+        async loadSummary() {
+          try {
+            const res = await fetch('/api/v1/admin/background-jobs/summary', { credentials: 'include' });
+            if (!res.ok) return;
+            this.summary = await res.json();
+          } catch (_e) {
+            /* keep dashes */
+          }
+        },
+
+        async loadKinds() {
+          try {
+            const res = await fetch('/api/v1/admin/background-jobs/kinds', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            this.kinds = data?.items || [];
+          } catch (_e) {
+            this.kinds = [];
+          }
+        },
+
+        async setKindPaused(kind, paused) {
+          const ok = await window.gmConfirm({
+            title: paused ? this.t('jobs.pauseKindTitle', 'Pause job kind') : this.t('jobs.resumeKindTitle', 'Resume job kind'),
+            message: paused
+              ? this.t('jobs.pauseKindMsg', 'Pause {kind}? Running jobs of this kind finish; no new ones are claimed or enqueued.', { kind })
+              : this.t('jobs.resumeKindMsg', 'Resume {kind}? Pending jobs and schedulers can run again.', { kind }),
+            confirmText: paused ? this.t('jobs.pause', 'Pause') : this.t('jobs.resume', 'Resume'),
+            danger: !!paused,
+          });
+          if (!ok) return;
+          try {
+            const res = await fetch('/api/v1/admin/background-jobs/kinds/' + encodeURIComponent(kind), {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ paused: !!paused }),
+            });
+            if (!res.ok) {
+              const body = await res.json().catch(() => ({}));
+              await window.gmConfirm({
+                title: this.t('common.error', 'Error'),
+                message: body.error || ('HTTP ' + res.status),
+                confirmText: 'OK',
+                infoOnly: true,
+              });
+              return;
+            }
+            await this.loadKinds();
+            await this.load();
+          } catch (e) {
+            await window.gmConfirm({
+              title: this.t('common.error', 'Error'),
+              message: String(e?.message || e),
+              confirmText: 'OK',
+              infoOnly: true,
+            });
+          }
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const params = new URLSearchParams({ limit: String(this.limit), offset: String((this.page - 1) * this.limit) });
+            if (this.statusFilter) params.set('status', this.statusFilter);
+            if (this.kindFilter) params.set('kind', this.kindFilter);
+            if (this.q.trim()) params.set('q', this.q.trim());
+            const res = await fetch('/api/v1/admin/background-jobs?' + params.toString(), { credentials: 'include' });
+            if (!res.ok) throw new Error('unauthorized');
+            const data = await res.json();
+            this.items = data?.items || [];
+            this.total = data?.total ?? 0;
+          } catch (_e) {
+            this.items = [];
+            this.total = 0;
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        reload() {
+          this.page = 1;
+          this.selectedIds = [];
+          this.load();
+          this.loadSummary();
+        },
+
+        setStatus(s) {
+          this.statusFilter = s;
+          this.reload();
+          // Sync ?status= for shareable/filtered deep links (e.g. alert emails).
+          try {
+            const url = new URL(window.location.href);
+            if (s) url.searchParams.set('status', s);
+            else url.searchParams.delete('status');
+            window.history.replaceState(null, '', url.pathname + (url.search || '') + url.hash);
+          } catch (_e) { /* non-browser ctx */ }
+        },
+
+        // Seed filters from ?status= and ?kind= (deep links; unknown values ignored).
+        initFromUrl() {
+          try {
+            const params = new URLSearchParams(window.location.search);
+            const s = params.get('status') || '';
+            const valid = ['', 'pending', 'running', 'failed', 'completed'];
+            if (valid.includes(s)) this.statusFilter = s;
+            const k = (params.get('kind') || '').trim();
+            if (k) this.kindFilter = k;
+          } catch (_e) { /* non-browser ctx */ }
+        },
+
+        changePage(delta) { this.page = Math.max(1, this.page + delta); this.load(); },
+
+        toggleSelect(id) {
+          this.selectedIds = this.selectedIds.includes(id)
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
+        },
+        clearSelection() { this.selectedIds = []; },
+        toggleAll(checked) {
+          this.selectedIds = checked ? this.items.map((j) => j.id) : [];
+        },
+
+        async retryJob(j) { await this.jobAction(`/api/v1/admin/background-jobs/${j.id}/retry`, 'POST', j); },
+        async cancelJob(j) { await this.jobAction(`/api/v1/admin/background-jobs/${j.id}/cancel`, 'POST', j); },
+        async deleteJob(j) { await this.jobAction(`/api/v1/admin/background-jobs/${j.id}`, 'DELETE', j); },
+
+        async jobAction(url, method, _j) {
+          this.saving = true;
+          try {
+            await fetch(url, { method, credentials: 'include' });
+          } catch (_e) { /* toast-ish not available; ignore */ }
+          this.saving = false;
+          await this.reload();
+        },
+
+        async detailAction(action) {
+          const j = this.detailTarget;
+          this.detailTarget = null;
+          if (action === 'retry') await this.retryJob(j);
+          else if (action === 'cancel') await this.cancelJob(j);
+          else await this.deleteJob(j);
+        },
+        openDetails(j) { this.detailTarget = j; },
+
+        async bulkAction(action) {
+          if (!this.selectedIds.length) return;
+          const destructive = action === 'delete' || action === 'cancel';
+          if (destructive) {
+            const ok = await window.gmConfirm({
+              title: action === 'delete' ? 'Delete jobs' : 'Cancel jobs',
+              message: `${action === 'delete' ? 'Delete' : 'Cancel'} ${this.selectedIds.length} selected job(s)?`,
+              confirmText: action === 'delete' ? 'Delete' : 'Cancel',
+              danger: action === 'delete',
+            });
+            if (!ok) return;
+          }
+          const ids = this.selectedIds.slice(0, 200);
+          await fetch(`/api/v1/admin/background-jobs/bulk/${action}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ ids }),
+          });
+          await this.reload();
+        },
+
+        async filterAction(action) {
+          const destructive = action === 'delete' || action === 'cancel';
+          if (destructive) {
+            const ok = await window.gmConfirm({
+              title: action === 'delete' ? 'Delete matching jobs' : 'Cancel matching jobs',
+              message: `${action === 'delete' ? 'Delete' : 'Cancel'} all jobs matching the current filters?`,
+              confirmText: action === 'delete' ? 'Delete' : 'Cancel',
+              danger: action === 'delete',
+            });
+            if (!ok) return;
+          }
+          const body = {
+            status: this.statusFilter || '',
+            kind: this.kindFilter || '',
+            q: this.q.trim() || '',
+          };
+          await fetch(`/api/v1/admin/background-jobs/bulk/${action}-filter`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(body),
+          });
+          await this.reload();
+        },
+
+        statusClass(s) {
+          switch (s) {
+            case 'pending': return 'g2-badge--neutral';
+            case 'running': return 'g2-badge--brand';
+            case 'failed': return 'g2-badge--danger';
+            case 'completed': return 'g2-badge--success';
+            default: return 'g2-badge--neutral';
+          }
+        },
+        badgeClass(s) { return this.statusClass(s); },
+
+        truncate(s, n) {
+          if (!s) return '—';
+          const t = String(s);
+          return t.length > n ? t.slice(0, n) + '…' : t;
+        },
+        fmtDate(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleDateString();
+        },
+        fmtFull(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleString();
+        },
+      }));
+    });
+  </script>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+  </style>
+</AdminLayout>

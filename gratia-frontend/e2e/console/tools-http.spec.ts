@@ -12,14 +12,14 @@ test.describe('Tools external HTTP (v2)', () => {
       (r) => r.url().includes('/api/v1/tools/http-endpoints') && r.request().method() === 'GET',
       { timeout: 20000 },
     );
-    await page.goto('/v2/build/tools');
+    await page.goto('/admin/build/tools');
     expect((await toolsRes).ok()).toBeTruthy();
     expect((await httpRes).ok()).toBeTruthy();
     await expect(page.getByTestId('v2-tools-new')).toBeVisible();
   });
 
   test('MCP tool edit shows External access section', async ({ page }) => {
-    await page.goto('/v2/build/tools');
+    await page.goto('/admin/build/tools');
     await expect(page.getByTestId('v2-tools-new')).toBeVisible({ timeout: 20000 });
 
     // Prefer an MCP row; fall back to first edit button.

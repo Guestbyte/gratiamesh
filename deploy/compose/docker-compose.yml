@@ -291,6 +291,7 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
+      - ../../landing:/srv/landing:ro
     # Port 80 redirects to the public HTTPS name; probing it from inside fails TLS.
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null --timeout=3 http://127.0.0.1:2019/config/"]
@@ -470,6 +471,15 @@ configs:
         @grafana path /grafana /grafana/*
         handle @grafana {
           reverse_proxy grafana:3000
+        }
+        @product path /api* /v1* /admin* /app* /v2* /health /livez /metrics /docs* /openapi.json /.well-known* /login* /_astro* /lib*
+        handle @product {
+          reverse_proxy api:8080
+        }
+        @landing path / /assets/* /styles.css /landing.js
+        handle @landing {
+          root * /srv/landing
+          file_server
         }
         handle {
           reverse_proxy api:8080

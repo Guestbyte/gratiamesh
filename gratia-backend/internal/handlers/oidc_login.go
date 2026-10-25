@@ -75,14 +75,14 @@ func StartOIDC(queries *db.Queries) http.HandlerFunc {
 		_ = queries.ReapOIDCAuthStates(r.Context())
 		promptNone := r.URL.Query().Get("prompt") == "none"
 		if len(r.URL.Query().Get("provider")) > 128 {
-			http.Redirect(w, r, oidcauth.LoginErrorURL("/v2/", "provider_disabled"), http.StatusFound)
+			http.Redirect(w, r, oidcauth.LoginErrorURL("/admin/", "provider_disabled"), http.StatusFound)
 			return
 		}
 		rawNext := r.URL.Query().Get("next")
 		if len(rawNext) > 512 {
 			rawNext = ""
 		}
-		next := oidcauth.SafeNext(rawNext, "/v2/")
+		next := oidcauth.SafeNext(rawNext, "/admin/")
 		p, err := resolveOIDCProvider(r.Context(), queries, r.URL.Query().Get("provider"))
 		if err != nil || !p.Enabled {
 			if audit != nil {
@@ -136,10 +136,10 @@ func StartOIDC(queries *db.Queries) http.HandlerFunc {
 // ResumeOIDC reads the HttpOnly hint cookie and starts silent SSO, or bounces to login.
 func ResumeOIDC(queries *db.Queries) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		next := oidcauth.SafeNext(r.URL.Query().Get("next"), "/v2/")
+		next := oidcauth.SafeNext(r.URL.Query().Get("next"), "/admin/")
 		c, err := r.Cookie(oidcHintCookie)
 		if err != nil || strings.TrimSpace(c.Value) == "" || !oidcauth.SSOEnabled() {
-			page := "/v2/login?oidc_skip=1"
+			page := "/admin/login?oidc_skip=1"
 			if strings.HasPrefix(next, "/app") {
 				page = "/app/login?oidc_skip=1"
 			}
@@ -195,7 +195,7 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			if audit != nil {
 				audit.Outcome = "oidc_denied"
 			}
-			http.Redirect(w, r, oidcauth.LoginErrorURL("/v2/", "denied"), http.StatusFound)
+			http.Redirect(w, r, oidcauth.LoginErrorURL("/admin/", "denied"), http.StatusFound)
 			return
 		}
 
@@ -205,7 +205,7 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			if audit != nil {
 				audit.Outcome = "oidc_state"
 			}
-			http.Redirect(w, r, oidcauth.LoginErrorURL("/v2/", "state"), http.StatusFound)
+			http.Redirect(w, r, oidcauth.LoginErrorURL("/admin/", "state"), http.StatusFound)
 			return
 		}
 		cookie, _ := r.Cookie(oidcStateCookie)
@@ -214,7 +214,7 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			if audit != nil {
 				audit.Outcome = "oidc_state"
 			}
-			http.Redirect(w, r, oidcauth.LoginErrorURL("/v2/", "state"), http.StatusFound)
+			http.Redirect(w, r, oidcauth.LoginErrorURL("/admin/", "state"), http.StatusFound)
 			return
 		}
 		st, err := queries.GetOIDCAuthState(r.Context(), state)
@@ -224,7 +224,7 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 			if audit != nil {
 				audit.Outcome = "oidc_state"
 			}
-			http.Redirect(w, r, oidcauth.LoginErrorURL("/v2/", "state"), http.StatusFound)
+			http.Redirect(w, r, oidcauth.LoginErrorURL("/admin/", "state"), http.StatusFound)
 			return
 		}
 		provider, err := queries.GetOIDCProvider(r.Context(), st.ProviderID)
