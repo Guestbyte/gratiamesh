@@ -4,7 +4,7 @@ test.describe('v2 manage groups (RBAC P1)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test('lists groups and creates a group with roles', async ({ page }) => {
-    await page.goto('/v2/manage/groups');
+    await page.goto('/admin/manage/groups');
     await expect(page.getByTestId('v2-groups-new')).toBeVisible({ timeout: 20000 });
     await expect(page.getByTestId('v2-groups-recipes')).toContainText('eval.manage');
 

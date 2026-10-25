@@ -20,7 +20,7 @@ func MaybeKnowledgeErrorAlert(ctx context.Context, q *db.Queries, knowledgeID uu
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/discover/knowledge?q=" + knowledgeID.String()
+	link := PublicBaseURL() + "/admin/discover/knowledge?q=" + knowledgeID.String()
 	svc.Fire(ctx, FireInput{
 		Kind:         KindKnowledgeError,
 		Severity:     SeverityWarning,
@@ -48,7 +48,7 @@ func MaybeKnowledgeTikaDown(ctx context.Context, q *db.Queries, knowledgeID uuid
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/discover/knowledge?q=" + knowledgeID.String()
+	link := PublicBaseURL() + "/admin/discover/knowledge?q=" + knowledgeID.String()
 	window := time.Now().UTC().Format("2006010215")
 	svc.Fire(ctx, FireInput{
 		Kind:         KindKnowledgeTikaDown,
@@ -77,7 +77,7 @@ func MaybeKnowledgeGraphMutationFailed(ctx context.Context, q *db.Queries, mutat
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/discover/knowledge?q=" + knowledgeID.String()
+	link := PublicBaseURL() + "/admin/discover/knowledge?q=" + knowledgeID.String()
 	svc.Fire(ctx, FireInput{
 		Kind:         KindKnowledgeGraphMutFail,
 		Severity:     SeverityWarning,
@@ -106,7 +106,7 @@ func MaybeDiscoveryFindingPII(ctx context.Context, q *db.Queries, knowledgeID uu
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/discover/knowledge?q=" + knowledgeID.String()
+	link := PublicBaseURL() + "/admin/discover/knowledge?q=" + knowledgeID.String()
 	dedupe := fingerprint
 	if dedupe == "" {
 		dedupe = knowledgeID.String() + ":" + time.Now().UTC().Format("20060102")
@@ -139,7 +139,7 @@ func MaybeDatasourceProbeFailed(ctx context.Context, q *db.Queries, datasourceID
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/build/data-retrievers"
+	link := PublicBaseURL() + "/admin/build/data-retrievers"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindDatasourceProbeFail,
 		Severity:     SeverityWarning,
@@ -169,7 +169,7 @@ func MaybeEvalRunFailed(ctx context.Context, q *db.Queries, runID, suiteID uuid.
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/operate/eval-runs"
+	link := PublicBaseURL() + "/admin/operate/eval-runs"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindEvalRunFailed,
 		Severity:     SeverityWarning,
@@ -207,7 +207,7 @@ func MaybeAgentGuardrailHit(ctx context.Context, q *db.Queries, runID, agentID u
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/build/agents"
+	link := PublicBaseURL() + "/admin/build/agents"
 	dedupeID := runID.String()
 	if runID == uuid.Nil {
 		dedupeID = agentID.String() + ":" + time.Now().UTC().Format("200601021504")
@@ -250,10 +250,10 @@ func MaybeRbacUserRolesChanged(ctx context.Context, q *db.Queries, userID uuid.U
 		Payload: map[string]any{
 			"user_id": userID.String(),
 			"roles":   roles,
-			"link":    PublicBaseURL() + "/v2/manage/users",
+			"link":    PublicBaseURL() + "/admin/manage/users",
 		},
 		Subject: "[GratiaMesh] User roles changed: " + userID.String(),
-		Body:    "User RBAC roles were replaced.\nUser: " + userID.String() + "\nRoles: " + fmt.Sprint(roles) + "\n\nOpen: " + PublicBaseURL() + "/v2/manage/users\n",
+		Body:    "User RBAC roles were replaced.\nUser: " + userID.String() + "\nRoles: " + fmt.Sprint(roles) + "\n\nOpen: " + PublicBaseURL() + "/admin/manage/users\n",
 	})
 }
 
@@ -278,10 +278,10 @@ func MaybeRbacRolePermissionsChanged(ctx context.Context, q *db.Queries, roleID 
 			"role_id":     roleID.String(),
 			"role_name":   roleName,
 			"permissions": perms,
-			"link":        PublicBaseURL() + "/v2/manage/users",
+			"link":        PublicBaseURL() + "/admin/manage/users",
 		},
 		Subject: "[GratiaMesh] Role permissions changed: " + roleName,
-		Body:    "Role permissions were replaced.\nRole: " + roleName + " (" + roleID.String() + ")\n\nOpen: " + PublicBaseURL() + "/v2/manage/users\n",
+		Body:    "Role permissions were replaced.\nRole: " + roleName + " (" + roleID.String() + ")\n\nOpen: " + PublicBaseURL() + "/admin/manage/users\n",
 	})
 }
 
@@ -305,10 +305,10 @@ func MaybeUserCreated(ctx context.Context, q *db.Queries, userID uuid.UUID, emai
 		Payload: map[string]any{
 			"user_id": userID.String(),
 			"email":   email,
-			"link":    PublicBaseURL() + "/v2/manage/users",
+			"link":    PublicBaseURL() + "/admin/manage/users",
 		},
 		Subject: "[GratiaMesh] User created: " + email,
-		Body:    "A new user was created.\nEmail: " + email + "\nID: " + userID.String() + "\n\nOpen: " + PublicBaseURL() + "/v2/manage/users\n",
+		Body:    "A new user was created.\nEmail: " + email + "\nID: " + userID.String() + "\n\nOpen: " + PublicBaseURL() + "/admin/manage/users\n",
 	})
 }
 
@@ -351,11 +351,11 @@ func MaybeWebhookInboundAuthFailed(ctx context.Context, q *db.Queries, triggerID
 			"threshold":    threshold,
 			"last_reason":  reason,
 			"last_trigger": triggerID.String(),
-			"link":         PublicBaseURL() + "/v2/operate/alerts",
+			"link":         PublicBaseURL() + "/admin/operate/alerts",
 		},
 		Subject: fmt.Sprintf("[GratiaMesh] %d inbound webhook auth failures in %d min", n, windowMin),
 		Body: fmt.Sprintf("%d inbound webhook auth failures in the last %d minutes (threshold %d).\nLast reason: %s\n\nOpen: %s\n",
-			n, windowMin, threshold, reason, PublicBaseURL()+"/v2/operate/alerts"),
+			n, windowMin, threshold, reason, PublicBaseURL()+"/admin/operate/alerts"),
 	})
 }
 
@@ -369,7 +369,7 @@ func MaybeConfigImportFailed(ctx context.Context, q *db.Queries, importID uuid.U
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/manage/settings"
+	link := PublicBaseURL() + "/admin/manage/settings"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindConfigImportFailed,
 		Severity:     SeverityWarning,
@@ -397,7 +397,7 @@ func MaybeConfigExportFailed(ctx context.Context, q *db.Queries, exportID uuid.U
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/manage/settings"
+	link := PublicBaseURL() + "/admin/manage/settings"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindConfigExportFailed,
 		Severity:     SeverityWarning,

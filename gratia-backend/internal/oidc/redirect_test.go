@@ -3,37 +3,37 @@ package oidc
 import "testing"
 
 func TestSafeNext(t *testing.T) {
-	if SafeNext("/v2/operate/jobs", "/v2/") != "/v2/operate/jobs" {
+	if SafeNext("/admin/operate/jobs", "/admin/") != "/admin/operate/jobs" {
 		t.Fatal("path")
 	}
-	if SafeNext("https://evil.example/v2/", "/v2/") != "/v2/" {
+	if SafeNext("https://evil.example/admin/", "/admin/") != "/admin/" {
 		t.Fatal("abs")
 	}
-	if SafeNext("//evil.example", "/v2/") != "/v2/" {
+	if SafeNext("//evil.example", "/admin/") != "/admin/" {
 		t.Fatal("protocol-relative")
 	}
-	if SafeNext("/login", "/v2/") != "/v2/" {
+	if SafeNext("/login", "/admin/") != "/admin/" {
 		t.Fatal("other path")
 	}
-	if SafeNext("/app/c/xyz", "/v2/") != "/app/c/xyz" {
+	if SafeNext("/app/c/xyz", "/admin/") != "/app/c/xyz" {
 		t.Fatal("app")
 	}
-	if SafeNext("/v2evil", "/v2/") != "/v2/" {
+	if SafeNext("/adminevil", "/admin/") != "/admin/" {
 		t.Fatal("prefix bypass")
 	}
-	if SafeNext("/apple", "/v2/") != "/v2/" {
+	if SafeNext("/apple", "/admin/") != "/admin/" {
 		t.Fatal("app prefix bypass")
 	}
-	if SafeNext("/v2/..//evil.example", "/v2/") != "/v2/" {
+	if SafeNext("/admin/..//evil.example", "/admin/") != "/admin/" {
 		t.Fatal("traversal")
 	}
-	if SafeNext("/v2\\evil", "/v2/") != "/v2/" {
+	if SafeNext("/v2\\evil", "/admin/") != "/admin/" {
 		t.Fatal("backslash")
 	}
-	if SafeNext("/v2/\n/evil", "/v2/") != "/v2/" {
+	if SafeNext("/admin/\n/evil", "/admin/") != "/admin/" {
 		t.Fatal("crlf")
 	}
-	if SafeNext("/v2/", "/v2/") != "/v2/" {
+	if SafeNext("/admin/", "/admin/") != "/admin/" {
 		t.Fatal("exact v2")
 	}
 }
@@ -43,12 +43,12 @@ func TestLoginErrorURL(t *testing.T) {
 	if u != "/app/login?oidc_error=domain_blocked" && u != "/app/login?next=%2Fapp%2F&oidc_error=domain_blocked" {
 		if u != "/app/login?oidc_error=domain_blocked" {
 			// next may be omitted when default
-			if LoginErrorURL("/v2/", "state") != "/v2/login?oidc_error=state" {
-				t.Fatalf("v2 %s", LoginErrorURL("/v2/", "state"))
+			if LoginErrorURL("/admin/", "state") != "/admin/login?oidc_error=state" {
+				t.Fatalf("v2 %s", LoginErrorURL("/admin/", "state"))
 			}
 		}
 	}
-	if got := LoginErrorURL("/v2/", "state"); got != "/v2/login?oidc_error=state" {
+	if got := LoginErrorURL("/admin/", "state"); got != "/admin/login?oidc_error=state" {
 		t.Fatalf("got %s", got)
 	}
 }

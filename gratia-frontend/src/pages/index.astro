@@ -1,18 +1,22 @@
 ---
-/** Legacy admin route → Console (/v2/). */
+/** Root: marketing landing is served at / in production (Caddy). This stub is for direct API/dev access. */
 export const prerender = true;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0;url=/v2/" />
-    <title>Redirecting…</title>
-    <script is:inline>
-      location.replace('/v2/' + location.search + location.hash);
-    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GratiaMesh</title>
   </head>
   <body>
-    <p><a href="/v2/">Continue to Console</a></p>
+    <main>
+      <h1>GratiaMesh</h1>
+      <p>
+        <a href="/admin/">Admin Console</a>
+        ·
+        <a href="/app/">Chat</a>
+      </p>
+    </main>
   </body>
 </html>

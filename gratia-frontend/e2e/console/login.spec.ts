@@ -4,7 +4,7 @@ test.describe('console login', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/login');
+    await page.goto('/admin/login');
   });
 
   test('loads the login form', async ({ page }) => {
@@ -26,14 +26,14 @@ test.describe('console login', () => {
     await expect(error).toContainText(/Invalid credentials/i);
   });
 
-  test('redirects to /v2/ after successful login', async ({ page }) => {
+  test('redirects to /admin/ after successful login', async ({ page }) => {
     await expect(page.getByTestId('v2-login-card')).toBeVisible({ timeout: 20000 });
     await page.getByTestId('v2-login-email').fill('root');
     await page.getByTestId('v2-login-password').fill('root');
     await page.getByTestId('v2-login-submit').click();
 
     await page.waitForURL(/\/v2\/(setup\/?)?$/);
-    if (page.url().includes('/v2/setup')) {
+    if (page.url().includes('/admin/setup')) {
       await expect(page.getByTestId('setup-shell')).toBeVisible();
     } else {
       await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
@@ -45,7 +45,7 @@ test.describe('console login skip-form', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test('redirects to console when a Gratia session already exists', async ({ page }) => {
-    await page.goto('/v2/login');
+    await page.goto('/admin/login');
     await page.waitForURL(/\/v2\/?$/, { timeout: 20000 });
     await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
   });

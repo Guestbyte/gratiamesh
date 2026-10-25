@@ -129,11 +129,11 @@ func MaybeLoginFailed(ctx context.Context, q *db.Queries, outcome, userID string
 			"window_min":   windowMin,
 			"threshold":    threshold,
 			"last_outcome": outcome,
-			"link":         PublicBaseURL() + "/v2/operate/alerts",
+			"link":         PublicBaseURL() + "/admin/operate/alerts",
 		},
 		Subject: fmt.Sprintf("[GratiaMesh] %d failed logins in %d min", n, windowMin),
 		Body: fmt.Sprintf("%d failed login attempts in the last %d minutes (threshold %d).\n\nOpen alerts: %s\n",
-			n, windowMin, threshold, PublicBaseURL()+"/v2/operate/alerts"),
+			n, windowMin, threshold, PublicBaseURL()+"/admin/operate/alerts"),
 	})
 }
 
@@ -176,11 +176,11 @@ func MaybeRbacDenied(ctx context.Context, q *db.Queries, userID, permission, pat
 			"threshold":       threshold,
 			"last_permission": permission,
 			"last_path":       path,
-			"link":            PublicBaseURL() + "/v2/operate/alerts",
+			"link":            PublicBaseURL() + "/admin/operate/alerts",
 		},
 		Subject: fmt.Sprintf("[GratiaMesh] %d RBAC denials in %d min", n, windowMin),
 		Body: fmt.Sprintf("%d sensitive RBAC denials in the last %d minutes (threshold %d).\nLast: %s %s (%s)\n\nOpen: %s\n",
-			n, windowMin, threshold, method, path, permission, PublicBaseURL()+"/v2/operate/alerts"),
+			n, windowMin, threshold, method, path, permission, PublicBaseURL()+"/admin/operate/alerts"),
 	})
 }
 
@@ -195,7 +195,7 @@ func MaybeKnowledgeReindexAlert(ctx context.Context, q *db.Queries, row db.Grati
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/discover/knowledge?q=" + row.KnowledgeID.String()
+	link := PublicBaseURL() + "/admin/discover/knowledge?q=" + row.KnowledgeID.String()
 	errText := ""
 	if row.ErrorText.Valid {
 		errText = row.ErrorText.String
@@ -235,7 +235,7 @@ func MaybeKnowledgeDegradedAlert(ctx context.Context, q *db.Queries, knowledgeID
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/discover/knowledge?q=" + knowledgeID.String()
+	link := PublicBaseURL() + "/admin/discover/knowledge?q=" + knowledgeID.String()
 	svc.Fire(ctx, FireInput{
 		Kind:         KindKnowledgeDegraded,
 		Severity:     SeverityWarning,
@@ -273,10 +273,10 @@ func MaybeAPIKeyRotated(ctx context.Context, q *db.Queries, userID uuid.UUID) {
 		Recipients:   defaultRecipients(ctx, q),
 		Payload: map[string]any{
 			"user_id": userID.String(),
-			"link":    PublicBaseURL() + "/v2/manage/users",
+			"link":    PublicBaseURL() + "/admin/manage/users",
 		},
 		Subject: "[GratiaMesh] API key rotated for " + userID.String(),
-		Body:    "A user API key was regenerated.\nUser: " + userID.String() + "\n\nOpen: " + PublicBaseURL() + "/v2/manage/users\n",
+		Body:    "A user API key was regenerated.\nUser: " + userID.String() + "\n\nOpen: " + PublicBaseURL() + "/admin/manage/users\n",
 	})
 }
 
@@ -290,7 +290,7 @@ func MaybeAgentRunFailed(ctx context.Context, q *db.Queries, runID, agentID uuid
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/operate/jobs"
+	link := PublicBaseURL() + "/admin/operate/jobs"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindAgentRunFailed,
 		Severity:     SeverityWarning,
@@ -321,7 +321,7 @@ func MaybeBackgroundJobFailed(ctx context.Context, q *db.Queries, jobID int64, k
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/operate/jobs?status=failed"
+	link := PublicBaseURL() + "/admin/operate/jobs?status=failed"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindBackgroundJobFailed,
 		Severity:     SeverityWarning,
@@ -351,7 +351,7 @@ func MaybeSandboxDeployFailed(ctx context.Context, q *db.Queries, sandboxID uuid
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/build/sandboxes"
+	link := PublicBaseURL() + "/admin/build/sandboxes"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindSandboxDeployFailed,
 		Severity:     SeverityWarning,
@@ -381,7 +381,7 @@ func MaybeWebhookExhausted(ctx context.Context, q *db.Queries, deliveryID uuid.U
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/operate/webhooks"
+	link := PublicBaseURL() + "/admin/operate/webhooks"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindWebhookExhausted,
 		Severity:     SeverityWarning,

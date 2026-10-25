@@ -1,0 +1,1024 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Tools" activeSection="Build" activeRail="Tools">
+  <PageStyles />
+  <script src="/lib/ui/code-editor.js" is:inline></script>
+  <!-- Tools v2 — tools lógicas expuestas a los agentes (MCP, API, SQL, RAG). -->
+  <div class="g2-page" x-data="g2Tools()" x-init="load()">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="common.tools"><span data-i18n="common.tools">Tools</span></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-tools-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+        </div>
+        <p class="g2-page__sub" data-i18n="tools.subtitle"><span data-i18n="tools.subtitle">Logical tools exposed to agents (MCP, API, SQL, RAG).</span></p>
+      </div>
+      <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-tools-new">
+        + <span x-text="t('common.newTool', 'New tool')"></span>
+      </button>
+    </header>
+
+    <div class="g2-kpis" data-testid="v2-tools-kpis">
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': typeFilter === '' && statusFilter === '' && sandboxFilter === '' }" @click="clearFilters()" data-testid="v2-tools-kpi-all">
+        <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
+        <span class="g2-kpi__value" x-text="tools.length"></span>
+      </button>
+      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'enabled' }" @click="setStatusFilter(statusFilter === 'enabled' ? '' : 'enabled')" data-testid="v2-tools-kpi-enabled">
+        <span class="g2-kpi__label" x-text="t('common.enabled', 'Enabled')"></span>
+        <span class="g2-kpi__value" x-text="countEnabled"></span>
+      </button>
+      <template x-for="k in typeCounts" :key="k.key">
+        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': typeFilter === k.key }" @click="setTypeFilter(typeFilter === k.key ? '' : k.key)">
+          <span class="g2-kpi__label" x-text="k.label"></span>
+          <span class="g2-kpi__value" x-text="k.count"></span>
+        </button>
+      </template>
+    </div>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input x-model="q" type="search" :placeholder="t('tools.filterPlaceholder', 'Filter by name, type or description…')" class="g2-input" data-testid="v2-tools-search" />
+      </div>
+      <select x-model="typeFilter" class="g2-input g2-input--select" data-testid="v2-tools-type">
+        <option value="" x-text="t('common.allTypes', 'All types')"></option>
+        <option value="mcp" x-text="t('tools.typeMcp', 'MCP')"></option>
+        <option value="api" x-text="t('tools.typeApi', 'API')"></option>
+        <option value="sql" x-text="t('tools.typeSql', 'SQL')"></option>
+        <option value="rag" x-text="t('tools.typeRag', 'RAG')"></option>
+      </select>
+      <select x-model="sandboxFilter" class="g2-input g2-input--select" data-testid="v2-tools-sandbox">
+        <option value="" x-text="t('tools.allSandboxes', 'All sandboxes')"></option>
+        <template x-for="s in sandboxFilterOptions" :key="s">
+          <option :value="s" x-text="s"></option>
+        </template>
+      </select>
+      <select x-model="groupFilter" class="g2-input g2-input--select" data-testid="v2-tools-group">
+        <option value="" x-text="t('tools.allGroups', 'All groups')"></option>
+        <template x-for="g in toolGroups" :key="g.id">
+          <option :value="g.id" x-text="g.name"></option>
+        </template>
+      </select>
+      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-tools-status">
+        <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
+        <option value="enabled" x-text="t('common.enabled', 'Enabled')"></option>
+        <option value="disabled" x-text="t('common.disabled', 'Disabled')"></option>
+      </select>
+      <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filteredTools.length, m: tools.length })"></span>
+    </div>
+
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-tools-bulk">
+      <span class="g2-bulk-bar__count" x-text="t('common.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-tools-bulk-delete" x-text="t('common.deleteSelected', 'Delete selected')"></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" x-text="t('common.clearSelection', 'Clear')"></button>
+    </div>
+
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+      <table x-show="!loading && filteredTools.length" class="g2-table" data-testid="v2-tools-table">
+        <thead>
+          <tr>
+            <th style="width:28px">
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('tools.selectAll', 'Select all tools')" data-testid="v2-tools-select-all" />
+            </th>
+            <th x-text="t('common.name', 'Name')"></th>
+            <th x-text="t('common.type', 'Type')"></th>
+            <th x-text="t('tools.colGroup', 'Group')"></th>
+            <th x-text="t('tools.colSandbox', 'Sandbox')"></th>
+            <th x-text="t('common.description', 'Description')"></th>
+            <th x-text="t('common.status', 'Status')"></th>
+            <th x-text="t('tools.colHttp', 'HTTP')"></th>
+            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="tool in filteredTools" :key="tool.id">
+            <tr>
+              <td>
+                <input type="checkbox" class="g2-checkbox" :checked="selectedIds.includes(tool.id)" @change="toggleSelect(tool.id)" :aria-label="`Select ${tool.name}`" />
+              </td>
+              <td>
+                <span class="g2-cell-mono g2-cell-name" x-text="tool.name"></span>
+              </td>
+              <td>
+                <span class="g2-badge" :class="typeBadge(tool)" x-text="typeLabel(tool)"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="groupName(tool) || '—'"></td>
+              <td class="g2-cell-muted" x-text="sandboxName(tool) || '—'"></td>
+              <td class="g2-cell-muted" x-text="truncate(descOf(tool), 60)"></td>
+              <td>
+                <span class="g2-status" :class="tool.enabled ? 'ok' : 'off'" x-text="tool.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"></span>
+              </td>
+              <td>
+                <span x-show="httpEnabledFor(tool.id)" class="g2-badge g2-badge--brand" x-text="t('tools.httpOn', 'HTTP')"></span>
+                <span x-show="!httpEnabledFor(tool.id)" class="g2-cell-muted">—</span>
+              </td>
+              <td class="g2-table__td-actions">
+                <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="openEdit(tool)" data-testid="v2-tools-edit">✏️</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="openDelete(tool)" data-testid="v2-tools-delete">🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !filteredTools.length" class="g2-empty" x-text="t('tools.noMatch', 'No tools match the current filters.')"></p>
+    </div>
+
+    <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('tools.formAria', 'Tool form')">
+        <header class="g2-dialog__header">
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="editing ? t('common.editTool', 'Edit tool') : t('common.newTool', 'New tool')"></h2>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('form')" data-testid="v2-tools-form-help" :aria-label="helpTitle('form')" :title="helpTitle('form')">ℹ</button>
+          </div>
+          <button type="button" class="g2-icon-btn" @click="closeModal()" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="save()">
+          <div class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.nameRequired', 'Name *')"></span>
+              <input x-model="form.name" type="text" placeholder="add" required class="g2-input g2-cell-mono" data-testid="v2-tools-form-name" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.type', 'Type')"></span>
+              <select x-model="form.type" class="g2-input g2-input--select" data-testid="v2-tools-form-type" @change="onTypeChange()">
+                <option value="mcp" x-text="t('tools.typeMcp', 'MCP')"></option>
+                <option value="api" x-text="t('tools.typeApi', 'API')"></option>
+                <option value="sql" x-text="t('tools.typeSql', 'SQL')"></option>
+                <option value="rag" x-text="t('tools.typeRag', 'RAG')"></option>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('tools.colGroup', 'Group')"></span>
+              <select x-model="form.groupId" class="g2-input g2-input--select" data-testid="v2-tools-form-group"
+                :disabled="form.name.startsWith('gm_')">
+                <template x-for="g in writableGroups()" :key="g.id">
+                  <option :value="g.id" x-text="g.name"></option>
+                </template>
+              </select>
+              <span x-show="form.name.startsWith('gm_')" class="g2-field__hint" x-text="t('tools.gmGroupHint', 'GM tools are assigned to system platform groups automatically.')"></span>
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
+              <textarea x-model="form.description" rows="2" :placeholder="t('tools.descriptionPlaceholder', 'For the LLM tool picker')" class="g2-input" data-testid="v2-tools-form-description"></textarea>
+            </label>
+          </div>
+
+          <div x-show="form.type === 'mcp'" class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('tools.mcpServer', 'MCP server')"></span>
+              <select x-model="form.mcpServer" class="g2-input g2-input--select" data-testid="v2-tools-form-mcp-server" @change="onMcpServerChange()">
+                <option value="" x-text="t('tools.selectMcpServer', 'Select MCP server…')"></option>
+                <template x-for="m in mcpServers" :key="m.id">
+                  <option :value="m.name" x-text="m.name"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field" x-show="form.mcpServer">
+              <span class="g2-field__label" x-text="t('tools.mcpAuthType', 'MCP auth')"></span>
+              <select x-model="form.mcpAuthType" class="g2-input g2-input--select" data-testid="v2-tools-form-mcp-auth-type">
+                <option value="none" x-text="t('tools.mcpAuthNone', 'None')"></option>
+                <option value="bearer" x-text="t('tools.mcpAuthBearer', 'Bearer token')"></option>
+                <option value="gratia_key" x-text="t('tools.mcpAuthGratiaKey', 'Gratia MCP key')"></option>
+              </select>
+            </label>
+            <label class="g2-field" x-show="form.mcpServer && form.mcpAuthType === 'bearer'">
+              <span class="g2-field__label" x-text="t('tools.mcpAuthSecret', 'Bearer secret')"></span>
+              <input x-model="form.mcpAuthSecret" type="password" class="g2-input" autocomplete="new-password" data-testid="v2-tools-form-mcp-auth-secret" :placeholder="form.mcpHasAuthSecret ? t('tools.secretKeep', 'Leave blank to keep') : ''" />
+            </label>
+            <label class="g2-field g2-field--span" x-show="form.mcpServer">
+              <span class="g2-field__label" x-text="t('tools.mcpGate', 'Admin gate (allowed MCP commands)')"></span>
+              <input
+                x-model="form.mcpAllowedTools"
+                type="text"
+                class="g2-input"
+                data-testid="v2-tools-form-mcp-gate"
+                :placeholder="t('tools.mcpGatePlaceholder', 'Leave empty = all commands. Comma-separated names, e.g. add, fetch_post')"
+              />
+              <p class="g2-field__hint" x-text="t('tools.mcpGateHint', 'Restricts which remote MCP tool names can be created or invoked for this server. Empty means ungated. Save applies the gate to the MCP server.')"></p>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('tools.mcpCommand', 'MCP command')"></span>
+              <select x-model="form.mcpCommand" class="g2-input g2-input--select" data-testid="v2-tools-form-mcp-command">
+                <option value="" x-text="t('tools.selectCommand', 'Select command…')"></option>
+                <template x-for="c in mcpCommands" :key="c.name">
+                  <option :value="c.name" x-text="c.enabled === false ? t('tools.commandDisabled', '{name} (disabled)', { name: c.name }) : c.name"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('tools.timeoutSec', 'Execution timeout (seconds)')"></span>
+              <input x-model.number="form.timeoutSec" type="number" min="1" max="3600" class="g2-input" />
+              <p class="g2-field__hint" x-text="t('tools.timeoutHint', 'Hard limit in the MCP pod. Default 60s. Agent waits up to this + 5s grace.')"></p>
+            </label>
+            <div class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('tools.inputSchema', 'Input schema (JSON)')"></span>
+              <div id="v2-tool-schema-editor" class="g2-code-editor-mount"></div>
+              <p class="g2-field__hint"><span x-text="t('tools.inputSchemaHint', 'MCP commands are defined in each sandbox. Manage them at')"></span> <a href="/admin/build/sandboxes" x-text="'Build → ' + t('common.sandboxes', 'Sandboxes')"></a>.</p>
+            </div>
+          </div>
+
+          <div x-show="form.type !== 'mcp'" class="g2-field g2-field--span">
+            <span class="g2-field__label" x-text="t('tools.configJson', 'Config (JSON)')"></span>
+            <div id="v2-tool-config-editor" class="g2-code-editor-mount"></div>
+          </div>
+
+          <div class="g2-switch-row">
+            <label class="g2-switch">
+              <input x-model="form.enabled" type="checkbox" data-testid="v2-tools-form-enabled" />
+              <span class="g2-switch__track" aria-hidden="true"></span>
+            </label>
+            <span class="g2-field__label" x-text="t('common.enabled', 'Enabled')"></span>
+          </div>
+
+          <div x-show="editing && form.type === 'mcp'" x-cloak class="g2-field g2-field--span" style="margin-top:1rem;border-top:1px solid var(--g2-border, #e5e7eb);padding-top:1rem" data-testid="v2-tools-http">
+            <button type="button" class="g2-btn g2-btn--ghost" style="padding:0;margin-bottom:0.5rem" @click="httpOpen = !httpOpen" data-testid="v2-tools-http-toggle">
+              <span x-text="httpOpen ? '▾' : '▸'"></span>
+              <span x-text="t('tools.httpAccess', 'External HTTP access')"></span>
+              <span x-show="http.enabled" class="g2-badge g2-badge--brand" style="margin-left:0.5rem" x-text="t('tools.httpOn', 'HTTP')"></span>
+            </button>
+            <div x-show="httpOpen">
+              <p class="g2-field__hint" x-text="t('tools.httpHint', 'Lets callers run this tool with curl and a user API key (sl_*). No LLM. Auth is the same key as the rest of the API.')"></p>
+              <div class="g2-switch-row" style="margin:0.75rem 0">
+                <label class="g2-switch">
+                  <input x-model="http.enabled" type="checkbox" data-testid="v2-tools-http-enabled" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+                <span class="g2-field__label" x-text="t('tools.httpEnable', 'Enable HTTP access')"></span>
+              </div>
+              <div class="g2-form-grid" x-show="http.enabled">
+                <label class="g2-field g2-field--span">
+                  <span class="g2-field__label" x-text="t('tools.httpUrl', 'Endpoint URL')"></span>
+                  <div style="display:flex;gap:0.5rem;align-items:center">
+                    <input type="text" class="g2-input g2-cell-mono" readonly :value="httpAbsoluteUrl()" data-testid="v2-tools-http-url" />
+                    <button type="button" class="g2-btn" @click="copyText(httpAbsoluteUrl())" x-text="t('common.copy', 'Copy')"></button>
+                  </div>
+                </label>
+                <label class="g2-field g2-field--span">
+                  <span class="g2-field__label" x-text="t('tools.httpCurl', 'curl example')"></span>
+                  <textarea class="g2-input g2-cell-mono" rows="4" readonly :value="httpCurlSnippet()" data-testid="v2-tools-http-curl"></textarea>
+                  <button type="button" class="g2-btn" style="margin-top:0.35rem" @click="copyText(httpCurlSnippet())" x-text="t('common.copy', 'Copy')"></button>
+                  <p class="g2-field__hint" x-text="t('tools.httpKeyHint', 'Use sl_* (user API key) or a scoped tk_* key below. Manage → Users regenerates sl_*.')"></p>
+                </label>
+                <div class="g2-field g2-field--span" style="margin-top:0.75rem" data-testid="v2-tools-http-keys">
+                  <span class="g2-field__label" x-text="t('tools.httpKeys', 'Scoped keys (tk_*)')"></span>
+                  <p class="g2-field__hint" x-text="t('tools.httpKeysHint', 'Least-privilege keys bound to this Function URL only. Plaintext shown once on create.')"></p>
+                  <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.5rem 0;align-items:end">
+                    <label class="g2-field" style="flex:1;min-width:8rem">
+                      <span class="g2-field__label" x-text="t('tools.httpKeyName', 'Name')"></span>
+                      <input type="text" class="g2-input" x-model="httpKeyName" data-testid="v2-tools-http-key-name" placeholder="ci-partner" />
+                    </label>
+                    <label class="g2-field" style="flex:1;min-width:10rem">
+                      <span class="g2-field__label" x-text="t('tools.httpKeyExpires', 'Expires (RFC3339, optional)')"></span>
+                      <input type="text" class="g2-input g2-cell-mono" x-model="httpKeyExpires" data-testid="v2-tools-http-key-expires" placeholder="2027-01-01T00:00:00Z" />
+                    </label>
+                    <button type="button" class="g2-btn g2-btn--primary" :disabled="httpKeyBusy || !editingId || !http.enabled" @click="createHttpKey()" data-testid="v2-tools-http-key-create" x-text="httpKeyBusy ? t('common.saving', 'Saving…') : t('tools.httpKeyCreate', 'Create key')"></button>
+                  </div>
+                  <p x-show="httpKeyPlain" x-cloak class="g2-field__hint" style="word-break:break-all">
+                    <strong x-text="t('tools.httpKeyOnce', 'Copy now (shown once):')"></strong>
+                    <code class="g2-cell-mono" x-text="httpKeyPlain" data-testid="v2-tools-http-key-plain"></code>
+                    <button type="button" class="g2-btn" @click="copyText(httpKeyPlain)" x-text="t('common.copy', 'Copy')"></button>
+                  </p>
+                  <ul style="list-style:none;padding:0;margin:0.5rem 0" data-testid="v2-tools-http-key-list">
+                    <template x-for="k in httpKeys" :key="k.id">
+                      <li style="display:flex;gap:0.75rem;align-items:center;padding:0.35rem 0;border-bottom:1px solid var(--g2-border,#e5e7eb)">
+                        <span class="g2-cell-mono" x-text="k.key_prefix + '…'"></span>
+                        <span x-text="k.name"></span>
+                        <span class="g2-cell-muted" x-show="k.expires_at" x-text="k.expires_at"></span>
+                        <span class="g2-badge" x-show="k.revoked_at" x-text="t('tools.httpKeyRevoked', 'revoked')"></span>
+                        <button type="button" class="g2-btn g2-btn--danger" style="margin-left:auto" x-show="!k.revoked_at" @click="revokeHttpKey(k)" x-text="t('tools.httpKeyRevoke', 'Revoke')"></button>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('tools.httpRate', 'Rate limit / min')"></span>
+                  <input x-model.number="http.rateLimitPerMinute" type="number" min="0" class="g2-input" data-testid="v2-tools-http-rate" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('tools.httpTimeout', 'Timeout (ms)')"></span>
+                  <input x-model.number="http.timeoutMs" type="number" min="1000" max="60000" class="g2-input" data-testid="v2-tools-http-timeout" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('tools.httpMaxBody', 'Max body (bytes)')"></span>
+                  <input x-model.number="http.maxBodyBytes" type="number" min="1024" class="g2-input" data-testid="v2-tools-http-maxbody" />
+                </label>
+                <label class="g2-field g2-field--span">
+                  <span class="g2-field__label" x-text="t('tools.httpIP', 'IP allowlist (CIDR, optional)')"></span>
+                  <input x-model="http.ipAllowlistText" type="text" class="g2-input" placeholder="10.0.0.0/8, 203.0.113.5" data-testid="v2-tools-http-ip" />
+                </label>
+              </div>
+              <div class="g2-field g2-field--span" style="margin-top:1rem;border-top:1px dashed var(--g2-border, #e5e7eb);padding-top:0.75rem" data-testid="v2-tools-try">
+                <span class="g2-field__label" x-text="t('tools.tryTitle', 'Test with args')"></span>
+                <p class="g2-field__hint" x-text="t('tools.tryHint', 'Admin try via session auth (not Function URL). Same MCP executor.')"></p>
+                <textarea class="g2-input g2-cell-mono" rows="4" x-model="tryArgsText" data-testid="v2-tools-try-args" placeholder="{}"></textarea>
+                <div style="display:flex;gap:0.5rem;align-items:center;margin-top:0.5rem">
+                  <button type="button" class="g2-btn g2-btn--primary" :disabled="trying || !editingId" @click="runTry()" data-testid="v2-tools-try-run" x-text="trying ? t('tools.trying', 'Running…') : t('tools.tryRun', 'Run test')"></button>
+                </div>
+                <pre x-show="tryResult" x-cloak class="g2-cell-mono" style="margin-top:0.75rem;white-space:pre-wrap;max-height:12rem;overflow:auto" x-text="tryResult" data-testid="v2-tools-try-result"></pre>
+              </div>
+            </div>
+          </div>
+          <p x-show="editing === false && form.type === 'mcp'" class="g2-field__hint" x-text="t('tools.httpSaveFirst', 'Save the tool first to configure external HTTP access.')"></p>
+
+          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+
+          <footer class="g2-dialog__footer">
+            <button type="button" class="g2-btn" @click="closeModal()" x-text="t('common.cancel', 'Cancel')"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))" data-testid="v2-tools-save"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-tools-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="tools-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="tools-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-tools-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Tools', () => ({
+        helpSec: null,
+        helpCatalog: {
+          page: {
+            titleKey: 'tools.helpPageTitle', title: 'About Tools',
+            intros: [{ key: 'tools.helpPageIntro', fallback: 'Logical tools exposed to agents: MCP servers, API tools, SQL probes and RAG retrievers.' }],
+            fields: [
+              { labelKey: 'common.newTool', label: 'New tool', textKey: 'tools.helpNew', fallback: 'creates a tool from a backend: mcp, api, sql or rag.' },
+              { labelKey: 'common.tools', label: 'Tool types', textKey: 'tools.helpKinds', fallback: 'MCP tool, HTTP API call, SQL query against a datasource, or knowledge retrieval.' },
+            ],
+            noteKey: 'tools.helpNote', noteFallback: 'Tools declared here become invocable by agents once attached to them.',
+          },
+          form: {
+            titleKey: 'tools.helpFormTitle', title: 'Tool form',
+            intros: [{ key: 'tools.helpFormIntro', fallback: 'Configure the tool type, backend connection and invocation parameters.' }],
+            fields: [
+              { labelKey: 'tools.backend', label: 'Backend', textKey: 'tools.helpFormBackend', fallback: 'mcp (server), api (URL+mapping), sql (datasource+query), rag (knowledge).' },
+              { labelKey: 'tools.schema', label: 'Schema', textKey: 'tools.helpFormSchema', fallback: 'input/output JSON schema exposed to the agent.' },
+              { labelKey: 'tools.enabled', label: 'Enabled', textKey: 'tools.helpFormEnabled', fallback: 'disabled tools stay declared but cannot be invoked.' },
+            ],
+          },
+        },
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
+        },
+        tools: [],
+        toolGroups: [],
+        mcpServers: [],
+        sandboxes: [],
+        commandsBySandbox: {},
+        mcpCommands: [],
+        loading: true,
+        saving: false,
+        q: '',
+        typeFilter: '',
+        statusFilter: '',
+        sandboxFilter: '',
+        groupFilter: '',
+        selectedIds: [],
+        modalOpen: false,
+        editing: false,
+        editingId: '',
+        error: '',
+        httpOpen: false,
+        httpSummaries: [],
+        http: { id: '', enabled: false, endpointPath: '', rateLimitPerMinute: 60, maxBodyBytes: 65536, timeoutMs: 30000, ipAllowlistText: '' },
+        httpKeys: [],
+        httpKeyName: '',
+        httpKeyExpires: '',
+        httpKeyPlain: '',
+        httpKeyBusy: false,
+        tryArgsText: '{}',
+        tryResult: '',
+        trying: false,
+        form: { name: '', type: 'mcp', description: '', enabled: true, groupId: '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', mcpAuthType: 'none', mcpAuthSecret: '', mcpHasAuthSecret: false, timeoutSec: 60, schemaText: '', configText: '{}' },
+
+        httpEnabledFor(toolId) {
+          return (this.httpSummaries || []).some((h) => String(h.tool_id || h.toolId) === String(toolId) && h.enabled);
+        },
+        blankHttp() {
+          return { id: '', enabled: false, endpointPath: '', rateLimitPerMinute: 60, maxBodyBytes: 65536, timeoutMs: 30000, ipAllowlistText: '' };
+        },
+        httpAbsoluteUrl() {
+          const path = this.http.endpointPath || '';
+          if (!path) return '';
+          return window.location.origin + path;
+        },
+        httpCurlSnippet() {
+          const url = this.httpAbsoluteUrl() || 'https://gratiamesh.example/api/v1/t/<endpoint-id>';
+          return `curl -sS -X POST '${url}' \\\n  -H "Authorization: Bearer \${GRATIA_API_KEY}" \\\n  -H 'Content-Type: application/json' \\\n  -H "Idempotency-Key: $(uuidgen)" \\\n  -d '{}'`;
+        },
+        async copyText(text) {
+          try {
+            await navigator.clipboard.writeText(text || '');
+          } catch (_e) { /* ignore */ }
+        },
+        applyHttpPayload(data) {
+          const allow = data.ip_allowlist || data.ipAllowlist || [];
+          this.http = {
+            id: data.id || '',
+            enabled: !!data.enabled,
+            endpointPath: data.endpoint_path || data.endpointPath || '',
+            rateLimitPerMinute: data.rate_limit_per_minute ?? data.rateLimitPerMinute ?? 60,
+            maxBodyBytes: data.max_body_bytes ?? data.maxBodyBytes ?? 65536,
+            timeoutMs: data.timeout_ms ?? data.timeoutMs ?? 30000,
+            ipAllowlistText: Array.isArray(allow) ? allow.join(', ') : '',
+          };
+        },
+        async loadHttp(toolId) {
+          this.http = this.blankHttp();
+          this.httpKeys = [];
+          this.httpKeyPlain = '';
+          if (!toolId) return;
+          try {
+            const res = await fetch('/api/v1/tools/' + toolId + '/http', { credentials: 'include' });
+            if (res.ok) this.applyHttpPayload(await res.json());
+          } catch (_e) { /* ignore */ }
+          await this.loadHttpKeys(toolId);
+        },
+        async loadHttpKeys(toolId) {
+          this.httpKeys = [];
+          if (!toolId) return;
+          try {
+            const res = await fetch('/api/v1/tools/' + toolId + '/http/keys', { credentials: 'include' });
+            if (res.ok) this.httpKeys = await res.json();
+          } catch (_e) { /* ignore */ }
+        },
+        async createHttpKey() {
+          if (!this.editingId || !this.http.enabled) return;
+          const name = (this.httpKeyName || '').trim();
+          if (!name) {
+            this.error = this.t('tools.httpKeyNameRequired', 'Key name is required.');
+            return;
+          }
+          this.httpKeyBusy = true;
+          this.httpKeyPlain = '';
+          try {
+            const body = { name };
+            if ((this.httpKeyExpires || '').trim()) body.expires_at = this.httpKeyExpires.trim();
+            const res = await fetch('/api/v1/tools/' + this.editingId + '/http/keys', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+            this.httpKeyPlain = data.api_key || '';
+            this.httpKeyName = '';
+            this.httpKeyExpires = '';
+            await this.loadHttpKeys(this.editingId);
+          } catch (e) {
+            this.error = e.message || String(e);
+          } finally {
+            this.httpKeyBusy = false;
+          }
+        },
+        async revokeHttpKey(k) {
+          if (!this.editingId || !k || !k.id) return;
+          const ok = await window.gmConfirm({
+            title: this.t('tools.httpKeyRevokeTitle', 'Revoke key'),
+            message: this.t('tools.httpKeyRevokeMsg', 'Revoke this tk_* key? Callers using it will get 401.'),
+            danger: true,
+            confirmText: this.t('tools.httpKeyRevoke', 'Revoke'),
+          });
+          if (!ok) return;
+          try {
+            const res = await fetch('/api/v1/tools/' + this.editingId + '/http/keys/' + k.id, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              throw new Error(data.error || ('HTTP ' + res.status));
+            }
+            await this.loadHttpKeys(this.editingId);
+          } catch (e) {
+            this.error = e.message || String(e);
+          }
+        },
+        async saveHttp(toolId) {
+          if (!toolId || this.form.type !== 'mcp') return true;
+          const allow = (this.http.ipAllowlistText || '').split(/[,\s]+/).map((s) => s.trim()).filter(Boolean);
+          const body = {
+            enabled: !!this.http.enabled,
+            rate_limit_per_minute: Number(this.http.rateLimitPerMinute) || 60,
+            max_body_bytes: Number(this.http.maxBodyBytes) || 65536,
+            timeout_ms: Number(this.http.timeoutMs) || 30000,
+            ip_allowlist: allow,
+          };
+          const res = await fetch('/api/v1/tools/' + toolId + '/http', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(body),
+          });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            this.error = data.error || this.t('tools.httpSaveFailed', 'Could not save HTTP access settings.');
+            return false;
+          }
+          this.applyHttpPayload(await res.json());
+          return true;
+        },
+        async runTry() {
+          if (!this.editingId || this.form.type !== 'mcp') return;
+          this.trying = true;
+          this.tryResult = '';
+          this.error = '';
+          let body = this.tryArgsText || '{}';
+          try {
+            JSON.parse(body);
+          } catch (_e) {
+            this.error = this.t('tools.tryInvalidJson', 'Test args must be valid JSON.');
+            this.trying = false;
+            return;
+          }
+          try {
+            const res = await fetch('/api/v1/tools/' + this.editingId + '/invoke', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.tryResult = JSON.stringify({ error: data.error || ('HTTP ' + res.status) }, null, 2);
+              return;
+            }
+            this.tryResult = typeof data.result === 'string' ? data.result : JSON.stringify(data, null, 2);
+          } catch (e) {
+            this.tryResult = String(e.message || e);
+          } finally {
+            this.trying = false;
+          }
+        },
+
+        get countEnabled() { return this.tools.filter((t) => t.enabled).length; },
+        get allSelected() {
+          return this.filteredTools.length > 0 && this.filteredTools.every((t) => this.selectedIds.includes(t.id));
+        },
+        groupName(t) {
+          const gid = t.groupId || t.group_id || '';
+          const g = (this.toolGroups || []).find((x) => String(x.id) === String(gid));
+          return g ? g.name : '';
+        },
+        writableGroups() {
+          return (this.toolGroups || []).filter((g) => !g.isSystem || g.slug === 'ungrouped');
+        },
+        typeLabel(t) { return String(t.toolType || t.tool_type || 'custom').toUpperCase(); },
+        typeOf(t) { return String(t.toolType || t.tool_type || 'custom').toLowerCase(); },
+        typeBadge(t) {
+          const v = this.typeOf(t);
+          if (v === 'mcp') return 'g2-badge--brand';
+          if (v === 'api') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+        descOf(t) {
+          const d = t.description;
+          if (d && typeof d === 'object' && 'String' in d) return d.String || '';
+          return d || '';
+        },
+        parseConfig(raw) {
+          if (!raw) return {};
+          if (typeof raw === 'object' && !Array.isArray(raw)) return raw;
+          try {
+            if (typeof raw !== 'string') return {};
+            if (raw.startsWith('{') || raw.startsWith('[')) return JSON.parse(raw);
+            return JSON.parse(atob(raw));
+          } catch (_e) { return {}; }
+        },
+        sandboxName(t) {
+          return this.parseConfig(t.config).mcp_server_name || '';
+        },
+        get typeCounts() {
+          const map = {};
+          for (const t of this.tools) {
+            const k = this.typeOf(t) || 'other';
+            map[k] = (map[k] || 0) + 1;
+          }
+          return Object.entries(map).map(([key, count]) => ({ key, label: key.toUpperCase(), count }));
+        },
+        get sandboxFilterOptions() {
+          const names = new Set();
+          for (const t of this.tools) {
+            const n = this.sandboxName(t);
+            if (n) names.add(n);
+          }
+          for (const s of this.sandboxes) {
+            if (s.name) names.add(s.name);
+          }
+          for (const m of this.mcpServers) {
+            if (m.name) names.add(m.name);
+          }
+          return [...names].sort();
+        },
+        truncate(s, n) {
+          if (!s) return '—';
+          const str = String(s);
+          return str.length > n ? str.slice(0, n) + '…' : str;
+        },
+        get filteredTools() {
+          const query = this.q.trim().toLowerCase();
+          return this.tools.filter((t) => {
+            const tt = this.typeOf(t);
+            const desc = this.descOf(t);
+            const hay = `${t.name} ${tt} ${desc}`.toLowerCase();
+            if (query && !hay.includes(query)) return false;
+            if (this.typeFilter && tt !== this.typeFilter) return false;
+            if (this.statusFilter === 'enabled' && !t.enabled) return false;
+            if (this.statusFilter === 'disabled' && t.enabled) return false;
+            if (this.sandboxFilter && this.sandboxName(t) !== this.sandboxFilter) return false;
+            if (this.groupFilter && String(t.groupId || t.group_id || '') !== String(this.groupFilter)) return false;
+            return true;
+          });
+        },
+        setTypeFilter(v) { this.typeFilter = v; this.selectedIds = []; },
+        setStatusFilter(v) { this.statusFilter = v; this.selectedIds = []; },
+        clearFilters() { this.typeFilter = ''; this.statusFilter = ''; this.sandboxFilter = ''; this.groupFilter = ''; this.selectedIds = []; },
+        toggleSelect(id) {
+          this.selectedIds = this.selectedIds.includes(id)
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
+        },
+        toggleAll(checked) {
+          this.selectedIds = checked ? this.filteredTools.map((t) => t.id) : [];
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const [tr, mr, sr, gr, hr] = await Promise.all([
+              fetch('/api/v1/tools', { credentials: 'include' }),
+              fetch('/api/v1/mcp/servers', { credentials: 'include' }),
+              fetch('/api/v1/sandboxes', { credentials: 'include' }),
+              fetch('/api/v1/tool-groups', { credentials: 'include' }),
+              fetch('/api/v1/tools/http-endpoints', { credentials: 'include' }),
+            ]);
+            this.tools = (tr.ok ? await tr.json() : []) || [];
+            this.mcpServers = (mr.ok ? await mr.json() : []) || [];
+            this.sandboxes = (sr.ok ? await sr.json() : []) || [];
+            this.toolGroups = (gr.ok ? await gr.json() : []) || [];
+            this.httpSummaries = (hr.ok ? await hr.json() : []) || [];
+            const cmds = {};
+            await Promise.all(this.sandboxes.map(async (s) => {
+              try {
+                const r = await fetch('/api/v1/sandboxes/' + s.id + '/commands', { credentials: 'include' });
+                cmds[s.id] = r.ok ? (await r.json()) || [] : [];
+              } catch (_e) { cmds[s.id] = []; }
+            }));
+            this.commandsBySandbox = cmds;
+          } catch (_e) {
+            this.tools = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        commandsForMcp(mcpName) {
+          const sb = this.sandboxes.find((s) => {
+            const linked = this.mcpServers.find((m) => m.id === (s.mcpServerId || s.mcp_server_id));
+            return linked?.name === mcpName || s.name === mcpName;
+          });
+          let cmds = sb ? (this.commandsBySandbox[sb.id] || []) : [];
+          const srv = this.mcpServers.find((m) => m.name === mcpName);
+          const gate = srv?.allowed_tools ?? srv?.allowedTools;
+          if (Array.isArray(gate) && gate.length) {
+            const allow = new Set(gate.map((n) => String(n)));
+            cmds = cmds.filter((c) => allow.has(c.name));
+          }
+          return cmds;
+        },
+        fillMcpGateFromServer() {
+          const srv = this.mcpServers.find((m) => m.name === this.form.mcpServer);
+          const list = srv?.allowed_tools ?? srv?.allowedTools;
+          this.form.mcpAllowedTools = Array.isArray(list) ? list.join(', ') : '';
+          this.form.mcpAuthType = srv?.auth_type || srv?.authType || 'none';
+          this.form.mcpHasAuthSecret = !!(srv?.has_auth_secret || srv?.hasAuthSecret);
+          this.form.mcpAuthSecret = '';
+        },
+        onMcpServerChange() {
+          this.mcpCommands = this.commandsForMcp(this.form.mcpServer);
+          this.fillMcpGateFromServer();
+          if (!this.mcpCommands.some((c) => c.name === this.form.mcpCommand)) this.form.mcpCommand = '';
+        },
+        mcpAuthConfigPayload() {
+          const authType = (this.form.mcpAuthType || 'none').trim();
+          const cfg = { auth_type: authType };
+          const secret = String(this.form.mcpAuthSecret || '').trim();
+          if (authType === 'bearer' && secret) cfg.auth_secret = secret;
+          return cfg;
+        },
+        async onTypeChange() {
+          await this.mountEditors();
+        },
+
+        blankForm() {
+          const ungrouped = (this.toolGroups || []).find((g) => g.slug === 'ungrouped');
+          return { name: '', type: 'mcp', description: '', enabled: true, groupId: ungrouped?.id || '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', mcpAuthType: 'none', mcpAuthSecret: '', mcpHasAuthSecret: false, timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}' };
+        },
+        async openCreate() {
+          this.editing = false;
+          this.editingId = '';
+          this.error = '';
+          this.httpOpen = false;
+          this.http = this.blankHttp();
+          this.tryArgsText = '{}';
+          this.tryResult = '';
+          this.form = this.blankForm();
+          this.mcpCommands = [];
+          this.modalOpen = true;
+          await this.$nextTick();
+          await this.mountEditors();
+        },
+        async openEdit(t) {
+          this.editing = true;
+          this.editingId = t.id;
+          this.error = '';
+          this.httpOpen = false;
+          this.tryArgsText = '{}';
+          this.tryResult = '';
+          const cfg = this.parseConfig(t.config);
+          const type = this.typeOf(t);
+          this.form = {
+            name: t.name || '',
+            type,
+            description: this.descOf(t),
+            enabled: t.enabled !== false,
+            groupId: t.groupId || t.group_id || '',
+            mcpServer: cfg.mcp_server_name || '',
+            mcpCommand: cfg.mcp_tool_name || t.name || '',
+            mcpAllowedTools: '',
+            timeoutSec: Math.max(1, Math.round((cfg.timeout_ms || 60000) / 1000)),
+            schemaText: JSON.stringify(cfg.input_schema || { type: 'object' }, null, 2),
+            configText: JSON.stringify(type === 'mcp' ? {} : cfg, null, 2),
+          };
+          this.mcpCommands = this.commandsForMcp(this.form.mcpServer);
+          this.fillMcpGateFromServer();
+          if (type === 'mcp') await this.loadHttp(t.id);
+          else this.http = this.blankHttp();
+          this.modalOpen = true;
+          await this.$nextTick();
+          await this.mountEditors();
+        },
+        closeModal() {
+          this.modalOpen = false;
+          if (window.GMCodeEditor) {
+            GMCodeEditor.dispose('v2-tool-schema');
+            GMCodeEditor.dispose('v2-tool-config');
+          }
+        },
+        async mountEditors() {
+          if (!window.GMCodeEditor) return;
+          const type = this.form.type;
+          if (type === 'mcp') {
+            GMCodeEditor.dispose('v2-tool-config');
+            const el = document.getElementById('v2-tool-schema-editor');
+            if (!el) return;
+            await GMCodeEditor.create(el, { id: 'v2-tool-schema', language: 'json', value: this.form.schemaText, height: '180px' });
+          } else {
+            GMCodeEditor.dispose('v2-tool-schema');
+            const el = document.getElementById('v2-tool-config-editor');
+            if (!el) return;
+            await GMCodeEditor.create(el, { id: 'v2-tool-config', language: 'json', value: this.form.configText, height: '220px' });
+          }
+        },
+
+        async save() {
+          if (!this.form.name.trim()) {
+            this.error = 'Name is required.';
+            return;
+          }
+          let config = {};
+          if (this.form.type === 'mcp') {
+            let inputSchema = { type: 'object' };
+            try {
+              inputSchema = JSON.parse((window.GMCodeEditor && GMCodeEditor.getValue('v2-tool-schema')) || this.form.schemaText || '{}');
+            } catch (_e) {
+              this.error = 'Invalid input schema JSON.';
+              return;
+            }
+            config = {
+              mcp_server_name: this.form.mcpServer,
+              mcp_tool_name: this.form.mcpCommand,
+              timeout_ms: Math.max(1, parseInt(this.form.timeoutSec, 10) || 60) * 1000,
+              input_schema: inputSchema,
+            };
+          } else {
+            try {
+              config = JSON.parse((window.GMCodeEditor && GMCodeEditor.getValue('v2-tool-config')) || this.form.configText || '{}');
+            } catch (_e) {
+              this.error = 'Invalid config JSON.';
+              return;
+            }
+          }
+          this.saving = true;
+          this.error = '';
+          if (this.form.type === 'mcp' && this.form.mcpServer) {
+            const srv = this.mcpServers.find((m) => m.name === this.form.mcpServer);
+            if (srv) {
+              const raw = (this.form.mcpAllowedTools || '').trim();
+              const allowed = raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+              const gateRes = await fetch('/api/v1/mcp/servers/' + srv.id, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                  allowed_tools: allowed,
+                  enabled: srv.enabled !== false,
+                  config: this.mcpAuthConfigPayload(),
+                }),
+              });
+              if (!gateRes.ok) {
+                const data = await gateRes.json().catch(() => ({}));
+                this.error = data.error || this.t('tools.gateSaveFailed', 'Could not save the MCP admin gate.');
+                this.saving = false;
+                return;
+              }
+              const updated = await gateRes.json().catch(() => null);
+              if (updated) {
+                this.mcpServers = this.mcpServers.map((m) => (m.id === srv.id ? updated : m));
+              }
+            }
+          }
+          const body = {
+            name: this.form.name.trim(),
+            tool_type: this.form.type,
+            description: (this.form.description || '').trim(),
+            config,
+            enabled: !!this.form.enabled,
+          };
+          if (this.form.groupId && !this.form.name.startsWith('gm_')) body.group_id = this.form.groupId;
+          try {
+            const url = this.editing ? '/api/v1/tools/' + this.editingId : '/api/v1/tools';
+            const res = await fetch(url, {
+              method: this.editing ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.error = data.error || 'Could not save the tool.';
+              return;
+            }
+            const saved = await res.json().catch(() => null);
+            const toolId = this.editingId || saved?.id;
+            if (this.form.type === 'mcp' && toolId) {
+              if (!(await this.saveHttp(toolId))) return;
+            }
+            if (this.form.type === 'mcp') await this.syncLinkedCommandTimeout();
+            this.closeModal();
+            await this.load();
+          } catch (_e) {
+            this.error = 'An error occurred. Try again.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async syncLinkedCommandTimeout() {
+          const mcpName = this.form.mcpServer;
+          const commandName = this.form.mcpCommand;
+          const timeoutSec = Math.max(1, parseInt(this.form.timeoutSec, 10) || 60);
+          const sb = this.sandboxes.find((s) => {
+            const linked = this.mcpServers.find((m) => m.id === (s.mcpServerId || s.mcp_server_id));
+            return linked?.name === mcpName || s.name === mcpName;
+          });
+          if (!sb) return;
+          const cmd = (this.commandsBySandbox[sb.id] || []).find((c) => c.name === commandName);
+          if (!cmd) return;
+          const desc = cmd.description?.String || cmd.description || '';
+          const schema = cmd.inputSchema || cmd.input_schema || { type: 'object' };
+          await fetch(`/api/v1/sandboxes/${sb.id}/commands/${cmd.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              name: cmd.name,
+              description: desc,
+              source_code: cmd.sourceCode || cmd.source_code || '',
+              enabled: cmd.enabled !== false,
+              input_schema: schema,
+              execution_timeout_sec: timeoutSec,
+            }),
+          });
+        },
+
+        async openDelete(t) {
+          const ok = await window.gmConfirm({
+            title: 'Delete tool',
+            message: `Delete ${t.name}? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await fetch('/api/v1/tools/' + t.id, { method: 'DELETE', credentials: 'include' });
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+        async bulkDelete() {
+          if (!this.selectedIds.length) return;
+          const ok = await window.gmConfirm({
+            title: 'Delete tools',
+            message: `Delete ${this.selectedIds.length} tools? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await Promise.all(this.selectedIds.map((id) => fetch('/api/v1/tools/' + id, { method: 'DELETE', credentials: 'include' })));
+            this.selectedIds = [];
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .g2-field--span { grid-column: 1 / -1; }
+  </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+
+</AdminLayout>

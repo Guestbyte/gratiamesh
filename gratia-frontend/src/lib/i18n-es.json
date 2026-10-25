@@ -1618,7 +1618,7 @@
   "groups": {
     "title": "Grupos",
     "subtitle": "Los equipos heredan roles para todos sus miembros. Asigna personas aquí; define las matrices de roles en RBAC.",
-    "subtitleHtml": "Los equipos heredan roles para todos sus miembros. Asigna personas aquí; define las matrices de roles en <a href=\"/v2/manage/rbac\">RBAC</a>. Los grupos no tienen permisos propios.",
+    "subtitleHtml": "Los equipos heredan roles para todos sus miembros. Asigna personas aquí; define las matrices de roles en <a href=\"/admin/manage/rbac\">RBAC</a>. Los grupos no tienen permisos propios.",
     "recipesHtml": "Receta de capacidades: rol custom en RBAC y luego asígnalo aquí. <strong>Operadores de eval</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>eval.manage</code>. <strong>Visores eval / FinOps</strong> = <code>ui.admin_access</code> + <code>eval.read</code> + <code>metrics.view</code> (resultados y gasto, sin crear ni ejecutar).",
     "effectivePerms": "Permisos efectivos",
     "effectivePermsEmpty": "Aún no hay permisos — elige al menos un rol, o crea un rol custom en RBAC.",

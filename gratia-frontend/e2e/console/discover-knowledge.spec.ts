@@ -5,7 +5,7 @@ test.describe('v2 discover knowledge', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/discover/knowledge');
+    await page.goto('/admin/discover/knowledge');
     await ensureLocaleEn(page);
   });
 
@@ -165,10 +165,10 @@ test.describe('v2 discover knowledge', () => {
   });
 
   test('left rail navigate from overview to knowledge', async ({ page }) => {
-    await page.goto('/v2/discover/overview');
+    await page.goto('/admin/discover/overview');
     const rail = page.locator('.g2-rail');
     await rail.getByRole('link', { name: 'Knowledge', exact: true }).click();
-    await page.waitForURL('/v2/discover/knowledge/');
+    await page.waitForURL('/admin/discover/knowledge/');
     await expect(page.getByTestId('v2-knowledge-new')).toBeVisible();
   });
 });
