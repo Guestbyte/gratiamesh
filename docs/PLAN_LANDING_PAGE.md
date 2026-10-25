@@ -19,7 +19,7 @@
 | Formato | **1 página** (`index.html`), SPA estática, sin build system obligatorio (HTML+CSS+JS vanilla) |
 | Idiomas | **EN por defecto** + ES con toggle JS en la misma página (`?lang=` + `localStorage`) |
 | Hosting | GitHub Pages: `guestbyte.github.io/gratiamesh/` (proyect page) vía GitHub Action |
-| Dominio custom | Opcional más adelante (ver §12) |
+| Dominio custom | **`gratiamesh.com`** — ver [`PLAN_GRATIAMESH_COM.md`](PLAN_GRATIAMESH_COM.md) (landing en `/` vía Caddy + CTA Demo → `/v2/login`) |
 | Fuera de alcance | Blog, docs de producto, pricing de servicios (la landing enlaza al repo, no duplica) |
 
 **Métrica de éxito inicial (no vanity):** CTA hacia GitHub repo / quickstart; Lighthouse ≥ 95 en Performance, Accessibility, SEO; cero JS frameworks.
@@ -89,7 +89,7 @@ Añadido en la iteración Jobs-first (2026-09-17). Cada sección principal lleva
 
 | Posición | Primario | Secundario |
 |----------|----------|------------|
-| Hero | `Get started in 30 minutes` → anchor `#quickstart` (comandos en página) o `deploy/bare/README.md` | `View on GitHub` → `https://github.com/Guestbyte/gratiamesh` |
+| Hero | En **gratiamesh.com:** `Live demo` → `/v2/login` (ver `PLAN_GRATIAMESH_COM.md`). En Pages: Demo absoluto a producción. | `Get started in 30 minutes` → `#quickstart` · `View on GitHub` → repo |
 | Tras Workflow | `Try the quickstart` (anchor `#quickstart`) | `Read the architecture` → `ARCHITECTURE.md` |
 | CTA final | `Start weaving` → GitHub repo | `Read the roadmap` → `PUBLIC_ROADMAP.md` |
 | Footer | GitHub · Docs · Roadmap · Apache-2.0 license | — |
@@ -351,7 +351,7 @@ Riesgos: **badge de stars de shields.io eliminado de la TopBar** (decisión §12
 
 ## 12. Preguntas abiertas (decidir antes de implementar)
 
-1. **Dominio:** ✅ `guestbyte.github.io/gratiamesh/` es suficiente para v1 (canonical y OG apuntan ahí). Un dominio propio se decide en v2 (afecta canonical/OG y caché de badges).
+1. **Dominio:** ✅ GitHub Pages sigue como mirror/staging. **Producción:** `gratiamesh.com` sirve la misma `landing/` en `/` en el VPS (Caddy); canonical/OG pasan a `https://gratiamesh.com/` tras cutover. Plan operativo: [`PLAN_GRATIAMESH_COM.md`](PLAN_GRATIAMESH_COM.md).
 2. **Idioma por defecto:** ✅ **EN por defecto** (decisión validada — público OSS global y technical-buyer evalúa mejor en EN). ES como alternativa opcional en toggle; el copy EN es fuente de verdad.
 3. **CTA de servicios:** ¿incluimos ya una mención discreta a "servicios profesionales opcionales" en el FAQ (recomendado por estrategia Open Max) o mantenemos la página 100 % comunidad? *(recomendación: incluirla — es coherente con el modelo Open Max y responde la objecion de coste)*
 4. **Tema por defecto:** ✅ marfil claro (identidad Silk Moth) con toggle oscuro.
