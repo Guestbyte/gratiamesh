@@ -46,10 +46,14 @@ func currentUser(w http.ResponseWriter, r *http.Request, queries *db.Queries) (d
 // allowedPreferenceKeys are the only keys permitted in users.preferences.
 // Any other key is rejected to avoid arbitrary blobs growing the row.
 var allowedPreferenceKeys = map[string]bool{
-	"theme":            true,
-	"locale":           true,
-	"default_agent_id": true,
+	"theme":               true,
+	"locale":              true,
+	"default_agent_id":    true,
+	"favorite_agent_ids":  true,
+	"favorite_llm_ids":    true,
 }
+
+const maxFavoriteIDs = 20
 
 // PatchCurrentUser updates the authenticated user's own profile and
 // preferences (self-service, PLAN_END_USER_CHAT P1). Not admin-gated: the
@@ -81,7 +85,10 @@ func PatchCurrentUser(w http.ResponseWriter, r *http.Request) {
 
 	var prefs []byte
 	if patch.Preferences != nil {
-		clean := map[string]any{}
+		existing := map[string]any{}
+		if len(user.Preferences) > 0 {
+			_ = json.Unmarshal(user.Preferences, &existing)
+		}
 		for k, v := range *patch.Preferences {
 			if !allowedPreferenceKeys[k] {
 				continue
@@ -91,7 +98,7 @@ func PatchCurrentUser(w http.ResponseWriter, r *http.Request) {
 				if s != "dark" && s != "light" {
 					continue
 				}
-				clean[k] = s
+				existing[k] = s
 				continue
 			}
 			if k == "locale" {
@@ -100,22 +107,27 @@ func PatchCurrentUser(w http.ResponseWriter, r *http.Request) {
 				if s != "en" && s != "es" {
 					continue
 				}
-				clean[k] = s
+				existing[k] = s
 				continue
 			}
 			if k == "default_agent_id" {
 				s, _ := v.(string)
 				if s == "" {
-					clean[k] = nil
+					existing[k] = nil
 					continue
 				}
 				if _, err := uuid.Parse(s); err == nil {
-					clean[k] = s
+					existing[k] = s
 				}
 				continue
 			}
+			if k == "favorite_agent_ids" || k == "favorite_llm_ids" {
+				ids := normalizeFavoriteUUIDList(v, maxFavoriteIDs)
+				existing[k] = ids
+				continue
+			}
 		}
-		prefs, _ = json.Marshal(clean)
+		prefs, _ = json.Marshal(existing)
 	}
 
 	// Persist password separately so a failed PATCH doesn't leave the account
