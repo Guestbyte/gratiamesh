@@ -276,7 +276,7 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 | Ítem | Nota |
 |------|------|
 | `pgField` / `pgTime` / `formatDurationSecs` → `common.js` | ✅ reutilizable en otras páginas |
-| `knowledge/page.js` | ✅ 4.164 LOC; helpers en `common.js`; split 4 módulos ⬜ |
+| `knowledge/page.js` | ✅ split en `public/lib/v2/knowledge/*` + `common.js`; `sandboxes/*`, `chat-markdown.js`, settings partials |
 | E2E `knowledge-detail.spec.ts` | ✅ docs + reindex confirm + graph nodes tab |
 
 ---

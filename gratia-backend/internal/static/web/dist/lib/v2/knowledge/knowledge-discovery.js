@@ -1,0 +1,389 @@
+/* g2KnowledgeDiscoveryPart — mixin for g2Knowledge */
+(function () {
+  window.g2KnowledgeDiscoveryPart = function () {
+    return {
+        findings: [],
+        findingsTotal: 0,
+        findingsLoading: false,
+        findingsStatus: '',
+        findingsType: '',
+        findingsOpen: true,
+
+        catalog: [],
+        catalogLoading: false,
+        catalogOpen: true,
+        gateResult: null,
+        gateForDpId: '',
+        lineage: [],
+        lineageLoading: false,
+        lineageOpen: false,
+        lineageForDpId: '',
+
+        // Data contract UI (PLAN_DATA_CONTRACTS.md §5 UI admin).
+        async loadCatalog() {
+          if (!this.detail?.id) return;
+          this.catalogLoading = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/catalog`, { credentials: 'include' });
+            if (!res.ok) {
+              this.detailError = `Could not load catalog (${res.status}).`;
+              return;
+            }
+            const data = await res.json();
+            this.catalog = data?.data_products || [];
+          } catch (e) {
+            this.detailError = e.message || 'Could not load catalog.';
+          } finally {
+            this.catalogLoading = false;
+          }
+        },
+        validationBadgeClass(status) {
+          const s = String(status || 'unknown').toLowerCase();
+          if (s === 'passed') return 'g2-badge--success';
+          if (s === 'failed') return 'g2-badge--danger';
+          if (s === 'degraded') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+        dpStatusClass(status) {
+          const s = String(status || '').toLowerCase();
+          if (s === 'production' || s === 'published') return 'g2-badge--success';
+          if (s === 'in_review') return 'g2-badge--warn';
+          if (s === 'deprecated' || s === 'archived') return 'g2-badge--danger';
+          return 'g2-badge--neutral';
+        },
+        fmtAge(after) {
+          if (!after) return '—';
+          const ms = Date.now() - new Date(after).getTime();
+          if (ms < 60000) return this.t('knowledge.ageJustNow', 'just now');
+          if (ms < 3600000) return this.t('knowledge.ageMin', '{n}m ago', { n: Math.max(1, Math.floor(ms / 60000)) });
+          if (ms < 86400000) return this.t('knowledge.ageHour', '{n}h ago', { n: Math.floor(ms / 3600000) });
+          return this.t('knowledge.ageDay', '{n}d ago', { n: Math.floor(ms / 86400000) });
+        },
+        async certifyDp(dp) {
+          if (!dp?.id) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.certifyTitle', 'Certify data product'),
+            message: this.t('knowledge.certifyConfirm', 'Run the data contract gate and promote to production if it passes?'),
+            confirmText: this.t('knowledge.certifyRun', 'Run gate'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/catalog/products/${dp.id}/certify`, {
+              method: 'POST',
+              credentials: 'include',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Certify failed.';
+              return;
+            }
+            this.gateResult = data?.gate || null;
+            this.gateForDpId = dp.id;
+            await this.loadCatalog();
+          } catch (e) {
+            this.detailError = e.message || 'Certify failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        gateItemClass(item) {
+          return item?.passed ? 'g2-badge--success' : 'g2-badge--danger';
+        },
+        async openLineage(dp) {
+          if (!dp?.id) return;
+          this.lineageForDpId = dp.id;
+          this.lineageOpen = true;
+          this.lineageLoading = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/catalog/products/${dp.id}/lineage`, { credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            this.lineage = data?.items || [];
+          } catch (e) {
+            this.lineage = [];
+            this.detailError = e.message || 'Could not load lineage.';
+          } finally {
+            this.lineageLoading = false;
+          }
+        },
+
+
+        findingSummary(f) {
+          const p = f?.payload || {};
+          const type = f?.finding_type || f?.findingType || '';
+          if (type === 'pii') {
+            return `${p.pii_type || 'pii'}${p.column_name ? ' · ' + p.column_name : ''}${p.field ? ' · ' + p.field : ''}${p.sample ? ' · ' + p.sample : ''}`;
+          }
+          if (type === 'glossary_term') return p.term || 'term';
+          if (type === 'data_product_candidate') return `${p.kind || 'dp'}: ${p.name || '—'}`;
+          return type || 'finding';
+        },
+        findingEvidence(f) {
+          const ev = f?.evidence || {};
+          const parts = [];
+          if (ev.file_name) parts.push(ev.file_name);
+          if (ev.column_name) parts.push('col ' + ev.column_name);
+          if (ev.source) parts.push(ev.source);
+          return parts.join(' · ') || '—';
+        },
+        findingMetaLine(f) {
+          const conf = typeof f?.confidence === 'number' ? f.confidence.toFixed(2) : '—';
+          const by = f?.detected_by || f?.detectedBy || '';
+          return `conf ${conf}${by ? ' · ' + by : ''}`;
+        },
+        findingStatusClass(status) {
+          const s = String(status || '').toLowerCase();
+          if (s === 'validated') return 'g2-badge--success';
+          if (s === 'rejected') return 'g2-badge--danger';
+          if (s === 'in_review') return 'g2-badge--warn';
+          return 'g2-badge--neutral';
+        },
+        isFindingTerminal(f) {
+          const s = String(f?.status || '').toLowerCase();
+          return s === 'validated' || s === 'rejected';
+        },
+        async loadFindings() {
+          if (!this.detail?.id) return;
+          if (this.discoveryProfile(this.detail) === 'off') {
+            this.findings = [];
+            this.findingsTotal = 0;
+            return;
+          }
+          this.findingsLoading = true;
+          try {
+            const qs = new URLSearchParams({ limit: '100' });
+            if (this.findingsStatus) qs.set('status', this.findingsStatus);
+            if (this.findingsType) qs.set('finding_type', this.findingsType);
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/findings?${qs}`, {
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              this.findings = [];
+              this.findingsTotal = 0;
+              this.detailError = `Could not load findings (${res.status}).`;
+              return;
+            }
+            const data = await res.json();
+            this.findings = data?.items || [];
+            this.findingsTotal = data?.total ?? this.findings.length;
+          } catch (e) {
+            this.findings = [];
+            this.findingsTotal = 0;
+            this.detailError = e.message || 'Could not load findings.';
+          } finally {
+            this.findingsLoading = false;
+          }
+        },
+        async patchFinding(f, status) {
+          if (!this.detail?.id || !f?.id) return;
+          const title =
+            status === 'validated' ? this.t('knowledge.findingsValidateTitle', 'Validate finding')
+              : status === 'rejected' ? this.t('knowledge.findingsRejectTitle', 'Reject finding')
+              : this.t('knowledge.findingsUpdateTitle', 'Update finding');
+          const message =
+            status === 'validated' ? this.t('knowledge.findingsValidateConfirm', 'Validate this finding and promote it to the certified catalog?')
+              : status === 'rejected' ? this.t('knowledge.findingsRejectConfirm', 'Discard this finding? It will not enter the certified catalog.')
+              : this.t('knowledge.findingsReviewConfirm', 'Move this finding to in review?');
+          const ok = await window.gmConfirm({
+            title,
+            message,
+            danger: status === 'rejected',
+            confirmText: status === 'validated' ? this.t('knowledge.findingsValidate', 'Validate')
+              : status === 'rejected' ? this.t('knowledge.findingsReject', 'Reject')
+              : this.t('common.continue', 'Continue'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/findings/${f.id}`, {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Update failed.';
+              return;
+            }
+            await this.loadFindings();
+            // If this was a data_product_candidate promotion, the certified
+            // catalog may have changed (create + certify gate).
+            await this.loadCatalog();
+          } catch (e) {
+            this.detailError = e.message || 'Update failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async runDiscoveryScan() {
+          if (!this.detail?.id) return;
+          if (this.discoveryProfile(this.detail) === 'off') {
+            this.detailError = this.t('knowledge.findingsProfileOff', 'Set Data Intelligence to Light (or higher) in Edit first.');
+            return;
+          }
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.findingsScanTitle', 'Run Data Intelligence'),
+            message: this.t('knowledge.findingsScanConfirm', 'Enqueue a discovery scan for this collection?'),
+            confirmText: this.t('knowledge.findingsRunScan', 'Run discovery scan'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/discover`, {
+              method: 'POST',
+              credentials: 'include',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Could not queue scan.';
+              return;
+            }
+            setTimeout(() => this.loadFindings(), 1500);
+          } catch (e) {
+            this.detailError = e.message || 'Could not queue scan.';
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async uploadDocs(ev) {
+          const files = Array.from(ev.target?.files || []);
+          ev.target.value = '';
+          if (!files.length || !this.detail?.id) return;
+          this.saving = true;
+          this.detailError = '';
+          try {
+            for (const file of files) {
+              const fd = new FormData();
+              fd.append('file', file);
+              const res = await fetch(`/api/v1/knowledge/${this.detail.id}/documents/upload`, {
+                method: 'POST',
+                body: fd,
+                credentials: 'include',
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                this.detailError = data.error || 'Upload failed.';
+                break;
+              }
+            }
+            await this.loadDocs();
+            await this.load();
+            this.detail = this.rows.find((x) => x.id === this.detail.id) || this.detail;
+          } catch (e) {
+            this.detailError = e.message || 'Upload failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async syncOne(k) {
+          if (!k?.id) return;
+          const st = this.sourceType(k);
+          const path = this.syncPath(st);
+          if (!path) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.syncTitle', 'Sync collection'),
+            message: this.t('knowledge.syncConfirm', 'Sync {name} from {source}?', { name: k.name, source: st }),
+            confirmText: this.t('common.sync', 'Sync'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          this.detailError = '';
+          try {
+            const res = await fetch(`/api/v1/knowledge/${k.id}/${path}`, {
+              method: 'POST',
+              credentials: 'include',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Sync failed.';
+              if (!this.detailOpen && window.gmConfirm) {
+                await window.gmConfirm({ title: this.t('knowledge.syncFailed', 'Sync failed'), message: this.detailError, infoOnly: true, danger: true });
+              }
+              return;
+            }
+            await this.load();
+            if (this.detail?.id === k.id) {
+              this.detail = this.rows.find((x) => x.id === k.id) || this.detail;
+              await this.loadDocs();
+            }
+          } catch (e) {
+            this.detailError = e.message || 'Sync failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async reindex(k) {
+          if (!k?.id) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.reindexTitle', 'Reindex collection'),
+            message: this.t('knowledge.reindexConfirm', 'Reindex {name}? Existing vectors will be rebuilt.', { name: k.name }),
+            confirmText: this.t('common.reindex', 'Reindex'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${k.id}/reindex`, { method: 'POST', credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Reindex failed.';
+              return;
+            }
+            await this.load();
+            if (this.detail?.id === k.id) {
+              this.detail = this.rows.find((x) => x.id === k.id) || this.detail;
+              await this.loadDocs();
+            }
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async deleteOne(k, fromDetail) {
+          if (!k?.id) return;
+          const ok = await window.gmConfirm({
+            title: 'Delete collection',
+            message: `Delete ${k.name}? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await fetch('/api/v1/knowledge/' + k.id, { method: 'DELETE', credentials: 'include' });
+            if (fromDetail) this.closeDetail();
+            this.selectedIds = this.selectedIds.filter((id) => id !== k.id);
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async bulkDelete() {
+          if (!this.selectedIds.length) return;
+          const ok = await window.gmConfirm({
+            title: 'Delete collections',
+            message: `Delete ${this.selectedIds.length} collections? This can't be undone.`,
+            confirmText: 'Delete',
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await Promise.all(
+              this.selectedIds.map((id) =>
+                fetch('/api/v1/knowledge/' + id, { method: 'DELETE', credentials: 'include' }),
+              ),
+            );
+            this.selectedIds = [];
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+    };
+  };
+})();

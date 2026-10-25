@@ -1,0 +1,118 @@
+        <section id="section-autoscaling" data-sec="autoscaling" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M10 19V9M16 19v-6M22 19V7"/><path d="M2 19h20"/></svg>
+            </span>
+            <div class="g2-sec__head-text">
+              <div class="g2-sec__title-row">
+                <h2 class="g2-sec__title" data-i18n="settings.secAutoscaling">Autoscaling</h2>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-help-btn"
+                  @click="openHelp('autoscaling')"
+                  data-testid="v2-settings-autoscaling-help"
+                  :aria-label="helpTitle('autoscaling')"
+                  :title="helpTitle('autoscaling')"
+                >ℹ</button>
+              </div>
+              <p class="g2-sec__desc" data-i18n="settings.descAutoscaling">Internal horizontal scaler for worker (queue) and sandboxes (tool invocations). Disable cluster HPA/KEDA when this is on.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingEnabled">Enable autoscaler</span>
+                <small data-i18n="settings.autoscalingEnabledHint">Global kill-switch. When off, no reconcile jobs run.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.as_enabled" data-testid="v2-settings-as-enabled" />
+                  <span class="g2-switch__track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingDryRun">Dry run</span>
+                <small data-i18n="settings.autoscalingDryRunHint">Record decisions without changing Deployment replicas.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.as_dry_run" data-testid="v2-settings-as-dry-run" />
+                  <span class="g2-switch__track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingWorkerMin">Worker min replicas</span>
+                <small data-i18n="settings.autoscalingWorkerMinHint">Never scale the worker below this (phase 1 floor is 1).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_worker_min" type="number" min="1" max="32" class="g2-input g2-input--num" data-testid="v2-settings-as-worker-min" />
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingWorkerMax">Worker max replicas</span>
+                <small data-i18n="settings.autoscalingWorkerMaxHint">Hard cap for queue-driven scale-up.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_worker_max" type="number" min="1" max="64" class="g2-input g2-input--num" data-testid="v2-settings-as-worker-max" />
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingTargetJobs">Target jobs per replica</span>
+                <small data-i18n="settings.autoscalingTargetJobsHint">Desired pending jobs each worker replica should absorb.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_target_jobs" type="number" min="1" max="100" class="g2-input g2-input--num" data-testid="v2-settings-as-target-jobs" />
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingSandboxDefaults">Sandbox defaults enabled</span>
+                <small data-i18n="settings.autoscalingSandboxDefaultsHint">When on, running sandboxes inherit autoscaling unless they opt out. Prefer per-sandbox enable in Deploy.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.as_sb_defaults_enabled" data-testid="v2-settings-as-sb-defaults" />
+                  <span class="g2-switch__track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingSandboxMax">Sandbox default max replicas</span>
+                <small data-i18n="settings.autoscalingSandboxMaxHint">Default cap for MCP sandbox Deployments (override per sandbox).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_sb_max" type="number" min="1" max="32" class="g2-input g2-input--num" data-testid="v2-settings-as-sb-max" />
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingAPIEnabled">API autoscaling</span>
+                <small data-i18n="settings.autoscalingAPIEnabledHint">Scale the API Deployment from HTTP p95/RPS/5xx. Disable Helm HPA when on.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.as_api_enabled" data-testid="v2-settings-as-api-enabled" />
+                  <span class="g2-switch__track"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.as_enabled && form.as_api_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.autoscalingAPIMax">API max replicas</span>
+                <small data-i18n="settings.autoscalingAPIMaxHint">Hard cap for API scale-up (min is always ≥ 1).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.as_api_max" type="number" min="1" max="32" class="g2-input g2-input--num" data-testid="v2-settings-as-api-max" />
+              </div>
+            </div>
+            <p class="g2-sec__note" data-i18n="settings.autoscalingNote">Starts in dry-run. Turn dry-run off only after reviewing autoscaling_events and confirming HPA/KEDA are disabled for the worker.</p>
+          </div>
+        </section>
+

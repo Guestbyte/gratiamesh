@@ -147,79 +147,13 @@
           } catch (_e) {}
         },
 
-        // --- Markdown rendering (safe: escape, then transform) ---
-        escapeHTML(s) {
-          return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        },
-        inlineMarkup(s) {
-          let h = this.escapeHTML(s)
-            .replace(/`([^`\n]+)`/g, '<code>$1</code>')
-            .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-          h = h.replace(/(^|[^*\s])\*([^*\n]+)\*/g, '$1<em>$2</em>')
-            .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
-            .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
-          return h;
-        },
-        isMdTableSep(line) {
-          const cells = String(line || '').trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
-          return cells.length > 1 && cells.every((c) => /^:?-{3,}:?$/.test(c));
-        },
-        isMdTableRow(line) {
-          const s = String(line || '').trim();
-          return s.includes('|') && (s.match(/\|/g) || []).length >= 2 && !this.isMdTableSep(s);
-        },
-        mdCells(line) {
-          let s = String(line || '').trim();
-          if (s.startsWith('|')) s = s.slice(1);
-          if (s.endsWith('|')) s = s.slice(0, -1);
-          return s.split('|').map((c) => c.trim());
-        },
-        renderMarkdown(md) {
-          if (!md) return '';
-          const lines = String(md).split('\n');
-          let html = '', inCode = false, inUl = false, inOl = false, codeLang = '';
-          const closeLists = () => {
-            if (inUl) { html += '</ul>'; inUl = false; }
-            if (inOl) { html += '</ol>'; inOl = false; }
-          };
-          for (let i = 0; i < lines.length; i++) {
-            const raw = lines[i];
-            if (/^\s*```/.test(raw)) {
-              closeLists();
-              if (inCode) { html += '</code></pre></div>'; inCode = false; }
-              else { codeLang = raw.replace(/^\s*```/, '').trim(); html += '<div class="app-code"><div class="app-code__head"><span>' + this.escapeHTML(codeLang) + '</span><button type="button" class="app-code__copy" data-code>Copy</button></div><pre><code>'; inCode = true; }
-              continue;
-            }
-            if (inCode) { html += this.escapeHTML(raw) + '\n'; continue; }
-            const line = raw.replace(/\s+$/, '');
-            if (this.isMdTableRow(line) && this.isMdTableSep(lines[i + 1] || '')) {
-              closeLists();
-              const header = this.mdCells(line);
-              const rows = [];
-              i += 2;
-              while (i < lines.length && this.isMdTableRow(lines[i])) { rows.push(this.mdCells(lines[i])); i++; }
-              i--;
-              const cell = (c) => '<td>' + this.inlineMarkup(c || '') + '</td>';
-              html += '<div class="app-table-wrap"><table><thead><tr>' + header.map((c) => '<th>' + this.inlineMarkup(c) + '</th>').join('') + '</tr></thead><tbody>';
-              for (const r of rows) html += '<tr>' + header.map((_, j) => cell(r[j])).join('') + '</tr>';
-              html += '</tbody></table></div>';
-              continue;
-            }
-            const h = line.match(/^(#{1,4})\s+(.*)$/);
-            if (h) { closeLists(); html += '<h' + (h[1].length + 1) + '>' + this.inlineMarkup(h[2]) + '</h' + (h[1].length + 1) + '>'; continue; }
-            if (/^(\*{3,}|-{3,}|_{3,})\s*$/.test(line.trim())) { closeLists(); html += '<hr>'; continue; }
-            if (/^>\s?/.test(line)) { closeLists(); html += '<blockquote>' + this.inlineMarkup(line.replace(/^>\s?/, '')) + '</blockquote>'; continue; }
-            if (/^\s*[-*+]\s+/.test(line)) { if (!inUl) { if (inOl) { html += '</ol>'; inOl = false; } html += '<ul>'; inUl = true; } html += '<li>' + this.inlineMarkup(line.replace(/^\s*[-*+]\s+/, '')) + '</li>'; continue; }
-            if (/^\s*\d+\.\s+/.test(line)) { if (!inOl) { if (inUl) { html += '</ul>'; inUl = false; } html += '<ol>'; inOl = true; } html += '<li>' + this.inlineMarkup(line.replace(/^\s*\d+\.\s+/, '')) + '</li>'; continue; }
-            closeLists();
-            if (!line.trim()) continue;
-            html += '<p>' + this.inlineMarkup(line) + '</p>';
-          }
-          if (inCode) html += '</code></pre></div>';
-          if (inUl) html += '</ul>';
-          if (inOl) html += '</ol>';
-          return html;
-        },
+        // --- Markdown rendering (see /lib/app/chat-markdown.js) ---
+        escapeHTML(s) { return window.gmAppMarkdown.escapeHTML(s); },
+        inlineMarkup(s) { return window.gmAppMarkdown.inlineMarkup(s); },
+        isMdTableSep(line) { return window.gmAppMarkdown.isMdTableSep(line); },
+        isMdTableRow(line) { return window.gmAppMarkdown.isMdTableRow(line); },
+        mdCells(line) { return window.gmAppMarkdown.mdCells(line); },
+        renderMarkdown(md) { return window.gmAppMarkdown.renderMarkdown(md); },
 
         // --- drafts (multi-thread persistence, G12) ---
         draftKey() { return 'gratia.app.draft.' + (this.sessionId || 'new'); },
