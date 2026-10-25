@@ -21,7 +21,12 @@ if [[ -n "${SSHPASS:-}" ]] && command -v sshpass >/dev/null 2>&1; then
 fi
 
 echo "[vps-compose-deploy] copying compose file + override (VERSION=$VERSION)…"
-scp -o StrictHostKeyChecking=accept-new \
+SCP=(scp -o StrictHostKeyChecking=accept-new)
+if [[ -n "${SSHPASS:-}" ]] && command -v sshpass >/dev/null 2>&1; then
+  export SSHPASS
+  SCP=(sshpass -e scp -o StrictHostKeyChecking=accept-new)
+fi
+"${SCP[@]}" \
   "$ROOT/deploy/compose/docker-compose.yml" \
   "${VPS_TEST_SSH}:gratiamesh-compose/docker-compose.yml"
 
