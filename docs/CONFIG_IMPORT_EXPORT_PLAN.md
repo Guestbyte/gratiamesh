@@ -237,7 +237,7 @@ Auth: `role=admin` only.
 
 ### 6.4 UI
 
-Ruta: `/v2/manage/import-export` (Manage).
+Ruta: `/admin/manage/import-export` (Manage).
 
 Pantallas:
 
@@ -358,7 +358,7 @@ Cada fila = lo que el **admin** puede hacer cuando la épica está cerrada.
 | F7 | Subir bundle e importar con dry-run (plan) | Import planner | L | ~400 | alto | `configbundle/import` | F2, H |
 | F8 | Remapear URLs/hosts antes de apply | Remap wizard | M | ~200 | medio | import + UI step | F7 |
 | F9 | Aplicar import (merge, secretos A/C) | Import applier | L | ~350 | alto | handlers, tx por recurso | F7, F8 |
-| F10 | UI Manage: export / import / history / schedules | Admin UI | M | ~500 | bajo | `v2/manage/import-export.astro`, E2E | F4–F9 |
+| F10 | UI Manage: export / import / history / schedules | Admin UI | M | ~500 | bajo | `admin/manage/import-export.astro`, E2E | F4–F9 |
 | F11 | CLI `config export` / `import` | CLI | S | ~200 | bajo | `gratiamesh-cli` | F4, F7 |
 | F12 | Identidad estable knowledge/datasource | Schema | S–M | ~80 + SQL | medio | migrations, export/import | — |
 
@@ -435,7 +435,7 @@ Cada fila = lo que el **admin** puede hacer cuando la épica está cerrada.
 
 | Tarea | Qué hace | Cx / LOC |
 |-------|----------|----------|
-| E1 | Página `/v2/manage/import-export.astro` + nav Manage | S / ~40 |
+| E1 | Página `/admin/manage/import-export.astro` + nav Manage | S / ~40 |
 | E2 | **Export form**: presets scope, árbol tipos, A/C, passphrase modal, mirror datasource | M / ~220 |
 | E3 | **History**: tabla exports, download + passphrase modal, re-mirror | M / ~120 |
 | E4 | **Import wizard**: upload → dry-run table → remap grid → preview → `gmConfirm` apply | L / ~200 |
@@ -569,8 +569,8 @@ Todas cerradas para MVP:
 - **2026-08-27** — Épicas B+C: AES-GCM passphrase (`crypto.go`); `config_exports` + `ExportConfigJob`; admin API create/list/get/download.
 - **2026-08-27** — Épica D: parse/plan/replace/apply; `config_imports` + `POST/GET …/config-imports` (dry-run + merge); tests parse/remap/secrets merge.
 - **2026-08-27** — Épica H: `slug` UNIQUE en knowledge/datasources; export/import por slug (`00063`).
-- **2026-08-27** — Épica E: UI `/v2/manage/import-export` (export/import/history) + E2E smoke.
+- **2026-08-27** — Épica E: UI `/admin/manage/import-export` (export/import/history) + E2E smoke.
 - **2026-08-27** — Épica F: `config_export_schedules` (`00065`) + ticker; mirror S3/MinIO datasource + remirror; UI Schedules; `GRATIA_EXPORT_PASSPHRASE` para schedule C.
 - **2026-08-27** — Épica G: CLI `gratiamesh config export|import` + docs/CLI.md. MVP import/export **cerrado** (A–H).
-- **2026-08-28** — Épica H2 UI: slug visible/editable en `/v2/discover/knowledge` y `/v2/discover/datasources`; list API knowledge incluye `slug`.
+- **2026-08-28** — Épica H2 UI: slug visible/editable en `/admin/discover/knowledge` y `/admin/discover/datasources`; list API knowledge incluye `slug`.
 - **2026-08-28** — MVP cerrado. Modo B y perfiles de remap marcados fuera de alcance.

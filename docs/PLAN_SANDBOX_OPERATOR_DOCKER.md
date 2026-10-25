@@ -134,7 +134,7 @@ La misma tabla vive en el servidor: `operator.SanitizeSandboxConfig(mode, config
 
 ## 5. Flujo de UI
 
-Una sola página (`/v2/build/sandboxes`). Los textos salen de `controls` + i18n. No hay una segunda consola “Compose”.
+Una sola página (`/admin/build/sandboxes`). Los textos salen de `controls` + i18n. No hay una segunda consola “Compose”.
 
 ### 5.1 Lista
 

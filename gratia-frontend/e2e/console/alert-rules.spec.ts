@@ -111,7 +111,7 @@ test.describe('Alert rules (unified Alerts page)', () => {
 
   test('legacy /admin/operate/alert-rules redirects to the rules tab', async ({ page }) => {
     await page.goto('/admin/operate/alert-rules');
-    await expect(page).toHaveURL(/\/v2\/operate\/alerts\/?\?tab=rules/);
+    await expect(page).toHaveURL(/\/admin\/operate\/alerts\/?\?tab=rules/);
     await expect(page.getByTestId('v2-alert-rules-table')).toBeVisible({ timeout: 15000 });
   });
 });

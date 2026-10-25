@@ -5,6 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WITH_EMBED="${VPS_DEPLOY_EMBED:-1}"
 GOARCHES="${GOARCHES:-amd64}"
+VERSION="$(cat "$ROOT/VERSION" 2>/dev/null || echo dev)"
 
 "$ROOT/scripts/vps-sync.sh"
 
@@ -27,16 +28,17 @@ cd ~/gratiamesh
 "
 
 if [[ "$WITH_EMBED" == 1 ]]; then
-  REMOTE_CMD+="make frontend-embed GOARCHES=$GOARCHES build-binaries
+  REMOTE_CMD+="VERSION=$VERSION make frontend-embed GOARCHES=$GOARCHES build-binaries
 "
 else
-  REMOTE_CMD+="GOARCHES=$GOARCHES make build-binaries
+  REMOTE_CMD+="VERSION=$VERSION GOARCHES=$GOARCHES make build-binaries
 "
 fi
 
-REMOTE_CMD+="make bare-host-restart
+REMOTE_CMD+="make -C deploy/bare bare-host-restart
+make -C deploy/bare bare-caddy-public-down bare-caddy-public-up
 "
 
-echo "[vps-deploy] remote build (embed=$WITH_EMBED) + bare-host-restart…"
+echo "[vps-deploy] remote build VERSION=$VERSION (embed=$WITH_EMBED) + bare-host-restart + caddy reload…"
 "${SSH[@]}" bash -lc "$REMOTE_CMD"
 echo "[vps-deploy] done"

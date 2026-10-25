@@ -42,7 +42,7 @@ chmod 600 .env
 docker compose --profile memory up -d
 ```
 
-Console: http://127.0.0.1:8080/v2/login (`root` / `root` — change it after the first login).
+Console: http://127.0.0.1:8080/admin/login (`root` / `root` — change it after the first login).
 
 **Public VPS** (DNS A/AAAA → server IP, firewall allows 22, 80, 443):
 

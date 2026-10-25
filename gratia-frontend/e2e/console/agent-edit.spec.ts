@@ -17,7 +17,7 @@ test.describe('v2 agent edit page', () => {
     const row = rows.first();
     const name = (await row.locator('.g2-cell-name').textContent())?.trim() || '';
     await row.getByTestId('v2-agents-edit').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=/);
     await expect(page.getByTestId('v2-agent-edit-name')).toBeVisible();
     await expect(page.getByTestId('v2-agent-edit-name')).toHaveValue(name);
     // Two-column WordPress layout is present
@@ -37,14 +37,14 @@ test.describe('v2 agent edit page', () => {
     await expect(advanced).not.toHaveAttribute('open');
     // Back to list
     await page.getByRole('link', { name: /← Agents/i }).click();
-    await page.waitForURL(/\/v2\/build\/agents/);
+    await page.waitForURL(/\/admin\/build\/agents/);
     await expect(page.getByTestId('v2-agents-table')).toBeVisible();
   });
 
   test('creates an agent via the editor page and URL gets the id', async ({ page }) => {
     const name = `e2e-ae-${Date.now()}`;
     await page.getByTestId('v2-agents-new').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=new/);
     await expect(page.getByTestId('v2-agent-edit-title')).toContainText(/New agent/i);
     await page.getByTestId('v2-agent-edit-name').fill(name);
     const llm = page.getByTestId('v2-agent-edit-llm');
@@ -72,7 +72,7 @@ test.describe('v2 agent edit page', () => {
     expect(effort).toBe('high');
 
     // URL now carries the created agent id (unique address per agent)
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=[0-9a-f-]{36}/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=[0-9a-f-]{36}/);
     const savedId = new URL(page.url()).searchParams.get('id')!;
     expect(savedId).toBeTruthy();
 
@@ -85,7 +85,7 @@ test.describe('v2 agent edit page', () => {
     const dialog = page.locator('#app-confirm-dialog');
     await expect(dialog).toBeVisible();
     await dialog.locator('#app-confirm-ok').click();
-    await page.waitForURL(/\/v2\/build\/agents\/?$/);
+    await page.waitForURL(/\/admin\/build\/agents\/?$/);
     await expect(page.locator('.g2-cell-name', { hasText: name })).toHaveCount(0, { timeout: 15000 });
   });
 
@@ -116,7 +116,7 @@ test.describe('v2 agent edit page', () => {
 
   test('dirty tracking: edit prompt marks unsaved, discard reverts', async ({ page }) => {
     await page.getByTestId('v2-agents-new').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=new/);
     await page.getByTestId('v2-agent-edit-name').fill('dirty-probe');
     // Open Behavior fold to reach the system prompt field
     await page.getByTestId('v2-agent-edit-behavior').locator('summary').click();
@@ -137,7 +137,7 @@ test.describe('v2 agent edit page', () => {
     const row = rows.first();
     const name = (await row.locator('.g2-cell-name').textContent())?.trim() || '';
     await row.getByTestId('v2-agents-duplicate').click();
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=new&from=/);
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=new&from=/);
     await expect(page.getByTestId('v2-agent-edit-name')).toBeVisible();
     const value = await page.getByTestId('v2-agent-edit-name').inputValue();
     if (name) expect(value.startsWith(name)).toBeTruthy();
@@ -155,7 +155,7 @@ test.describe('v2 agent edit page', () => {
     });
     test.skip(!agents.length, 'no agents');
     await page.goto('/admin/build/agents?edit=' + agents[0].id);
-    await page.waitForURL(/\/v2\/build\/agents\/edit\/\?id=/, { timeout: 15000 });
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=/, { timeout: 15000 });
     await expect(page.getByTestId('v2-agent-edit-name')).toBeVisible();
   });
 });

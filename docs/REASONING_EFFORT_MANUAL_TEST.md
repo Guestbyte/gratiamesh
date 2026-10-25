@@ -41,7 +41,7 @@ Resuelve paso a paso: un tren va a 60 mph durante 2.5 horas. ¿Qué distancia re
 
 | # | Paso | Esperado | ☐ |
 |---|------|----------|---|
-| 1.1 | Abrir `/v2/build/models` → New / Edit un LLM (type=llm) | Select **Reasoning effort** visible (junto a Temperature) | |
+| 1.1 | Abrir `/admin/build/models` → New / Edit un LLM (type=llm) | Select **Reasoning effort** visible (junto a Temperature) | |
 | 1.2 | Type = embeddings | Select reasoning **oculto** | |
 | 1.3 | LLM chat: effort = `medium` → Save | Guarda sin error; al reabrir el edit, valor = `medium` | |
 | 1.4 | Effort vacío (Default provider) → Save → reabrir | Campo vacío (NULL en DB) | |
@@ -59,7 +59,7 @@ curl -fsSk -H "Authorization: Bearer $GM_KEY" "$GM/api/v1/llm" \
 
 | # | Paso | Esperado | ☐ |
 |---|------|----------|---|
-| 2.1 | `/v2/build/agents` → New / Edit | Select **Reasoning effort** con opción “Use LLM default” | |
+| 2.1 | `/admin/build/agents` → New / Edit | Select **Reasoning effort** con opción “Use LLM default” | |
 | 2.2 | Agente sin effort (vacío) + LLM del §1 con `medium` | Al guardar y reabrir: select vacío (hereda) | |
 | 2.3 | Mismo agente → effort = `none` → Save → reabrir | Valor = `none` (override explícito) | |
 | 2.4 | Cambiar a `high` → Save → reabrir | Valor = `high` | |
