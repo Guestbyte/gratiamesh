@@ -137,6 +137,22 @@ func TestShouldSendPlatformKey(t *testing.T) {
 	}
 }
 
+func TestShouldSendPlatformKey_DockerOperator(t *testing.T) {
+	t.Setenv(envK8sNamespace, "")
+	t.Setenv(envPlatformKeyHosts, "")
+	t.Setenv(envSandboxOperator, "docker")
+	if !shouldSendPlatformKey("http://gratiamesh-mcp-prueba2:8080/mcp", nil) {
+		t.Fatal("docker-managed runner host must be treated as platform runner")
+	}
+	if shouldSendPlatformKey("http://gratiamesh-mcp-prueba2:49374/mcp", nil) {
+		t.Fatal("wrong port must not match docker runner")
+	}
+	t.Setenv(envSandboxOperator, "")
+	if shouldSendPlatformKey("http://gratiamesh-mcp-prueba2:8080/mcp", nil) {
+		t.Fatal("without GRATIA_SANDBOX_OPERATOR=docker, bare hostname must not auto-trust")
+	}
+}
+
 func TestShouldSendPlatformKey_CustomNamespace(t *testing.T) {
 	t.Setenv(envK8sNamespace, "Tenant-A")
 	t.Setenv(envPlatformKeyHosts, "")
