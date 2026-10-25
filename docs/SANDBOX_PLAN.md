@@ -15,7 +15,7 @@
 | Runners Python / Node / Go | ✅ | `operator/assets` · Go prebuilt `gratiamesh-mcp-go` |
 | Go: cache binarios por hash source | ✅ | runner `assets/main.go` |
 | UI admin v1 `/admin/sandboxes` | ✅ | + E2E |
-| UI admin v2 `/v2/build/sandboxes` | 🟡 | Alpine/`--g2-*`; parity en progreso |
+| UI admin v2 `/admin/build/sandboxes` | 🟡 | Alpine/`--g2-*`; parity en progreso |
 | CLI `gratiamesh sandbox *` | ✅ | |
 | Seed PoC multi-lang + `workload` bench | ✅ | `fixtures/seed/dev-baseline.json` |
 | Publish-key hardening (constant-time, fail-closed, Secret) | ✅ | handlers + operator env |

@@ -15,12 +15,12 @@
 | # | Decisión | Valor | Fecha |
 |---|---------|-------|-------|
 | D1 | Modelo de despliegue | **Una empresa por instalación** de GratiaMesh; branding singleton actual | 2026-08-26 |
-| D2 | Relación con Playground | **Superficie distinta.** Playground = harness admin (`/playground`, `/v2/build/playground`). Chat end-user = producto final | 2026-08-26 |
+| D2 | Relación con Playground | **Superficie distinta.** Playground = harness admin (`/playground`, `/admin/build/playground`). Chat end-user = producto final | 2026-08-26 |
 | D3 | Relación con clientes `/v1` | El chat nativo **no sustituye** Open WebUI / SDKs; es el **cliente de referencia** embebido en el binario | 2026-08-26 |
 | D4 | Posicionamiento | Capa **L7 experiencia end-user** encima del core de contexto gobernado; **no** pivot a “clon de ChatGPT” | 2026-08-26 |
 | D5 | White-label | Self-host branded (nombre, logo, theme pack). White-label profundo / CSS custom = servicio (`OPEN_SOURCE_STRATEGY` L7) | 2026-08-26 |
 | D6 | Auth MVP | Login existente; usuarios creados por admin. Self-register / invites = fase P3 | 2026-08-26 |
-| D7 | Prefijo de rutas UI | Propuesto **`/app/*`** (chat) vs **`/v2/*`** (admin). `/chat` hoy redirige a playground — **no** reutilizar sin romper | 2026-08-26 |
+| D7 | Prefijo de rutas UI | Propuesto **`/app/*`** (chat) vs **`/admin/*`** (admin). `/chat` hoy redirige a playground — **no** reutilizar sin romper | 2026-08-26 |
 | D8 | Path de conversación canónico (MVP) | Reutilizar **sesiones playground + agent/session run con streaming**; UI nueva. Convergencia a `/v1/responses` = evolución opcional (P5) | 2026-08-26 |
 
 *Pendientes al implementar (actualizar tabla):* path exacto login unificado vs `/app/login` (D9), rename API `playground/sessions` → alias `chat/sessions` (D10), flag “Powered by GratiaMesh” (D11).
@@ -46,14 +46,14 @@ Una empresa despliega GratiaMesh y ofrece a sus usuarios finales una interfaz de
 4. Preferencias personales (tema, idioma, agente por defecto).
 5. Apariencia de **marca de la empresa** (nombre, logo, colores), no de “panel GratiaMesh admin”.
 
-El admin sigue usando `/v2/…` para agentes, knowledge, usuarios, settings y branding.
+El admin sigue usando `/admin/…` para agentes, knowledge, usuarios, settings y branding.
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
 │  Instancia GratiaMesh (1 empresa)                        │
 │                                                          │
 │   /app/*          Chat end-user (NUEVO)                  │
-│   /v2/*           Admin / operador (existente)           │
+│   /admin/*           Admin / operador (existente)           │
 │   /v1/*           API OpenAI-compatible (existente)      │
 │   /api/v1/*       API REST plataforma (existente)        │
 └──────────────────────────────────────────────────────────┘
@@ -69,7 +69,7 @@ Un usuario con `role=user`:
 4. Cambia tema e idioma en preferencias.
 5. Respeta cuotas de tokens ya configuradas.
 
-Un `role=admin` puede seguir entrando a `/v2` y, opcionalmente, abrir `/app` para probar la experiencia.
+Un `role=admin` puede seguir entrando a `/admin` y, opcionalmente, abrir `/app` para probar la experiencia.
 
 ### 1.2 Anti-objetivos
 
@@ -90,7 +90,7 @@ Un `role=admin` puede seguir entrando a `/v2` y, opcionalmente, abrir `/app` par
 |-------|--------|-------|
 | `/chat` | Redirect | `gratia-frontend/src/pages/chat.astro` → `/playground/` |
 | `/playground` | Admin chat v1 | Split-pane harness |
-| `/v2/build/playground` | Admin chat v2 | Alpine + i18n; bajo rail **Build** |
+| `/admin/build/playground` | Admin chat v2 | Alpine + i18n; bajo rail **Build** |
 | SSE en UI Playground | Parcial | API soporta stream; UI usa sobre todo `POST …/run` sync JSON |
 | Cliente de referencia end-user | **Ausente** | Estrategia asume clientes `/v1` (Open WebUI, etc.) |
 
@@ -172,7 +172,7 @@ El Playground **no** llama a `/v1/chat/completions`; usa sesiones + agent/sessio
 flowchart LR
   subgraph ui["Frontend Astro"]
     APP["/app/* End-user shell"]
-    ADM["/v2/* Admin shell"]
+    ADM["/admin/* Admin shell"]
     LOGIN["Login branded"]
   end
 
@@ -204,7 +204,7 @@ flowchart LR
 
 ### 3.1 Separación de shells
 
-| | End-user `/app` | Admin `/v2` |
+| | End-user `/app` | Admin `/admin` |
 |--|-----------------|-------------|
 | Audiencia | `role=user` (+ admin en modo prueba) | `role=admin` |
 | Nav | Sidebar hilos + docs; **topbar agente/modelo (P2.5)**; Preferencias | Build · Discover · Operate · Manage |
@@ -216,10 +216,10 @@ flowchart LR
 | Rol | Destino por defecto |
 |-----|---------------------|
 | `user` | `/app` |
-| `admin` | `/v2` (enlace “Abrir chat” → `/app`) |
+| `admin` | `/admin` (enlace “Abrir chat” → `/app`) |
 | No auth | `/login` (o `/app/login` si se unifica — D9) |
 
-Si un `user` navega a `/v2/*` → redirect a `/app` (o 403 + mensaje).  
+Si un `user` navega a `/admin/*` → redirect a `/app` (o 403 + mensaje).  
 Si un `admin` navega a `/app` → permitido.
 
 ### 3.3 Path de runtime (MVP, D8)
@@ -271,7 +271,7 @@ Estimaciones según convención del repo: **complejidad / ~LOC / riesgo / superf
 | P0.3 | Envío de mensaje + **streaming SSE** en UI |
 | P0.4 | Selector de agente (lista `GET /api/v1/agents` filtrada luego en P4) |
 | P0.5 | Branding en header + login (`GET /api/v1/branding`) |
-| P0.6 | Redirect post-login por rol; bloquear `/v2` a `user` |
+| P0.6 | Redirect post-login por rol; bloquear `/admin` a `user` |
 | P0.7 | Adjuntos básicos (reusar upload playground) |
 | P0.8 | E2E Playwright: login user → chat → mensaje (mock o stack) |
 | P0.9 | i18n EN/ES del shell `/app` (claves nuevas, no mezclar copy admin) |
@@ -304,7 +304,7 @@ Estimaciones según convención del repo: **complejidad / ~LOC / riesgo / superf
 |------|-------------|--------|
 | P2.1 | Campos settings: primary/accent (o token set limitado), favicon URL/upload | ⏳ **parcial:** solo `accent` + `radius` en `brand_theme`; sin `primary`/`secondary` ni favicon |
 | P2.2 | Login + `/app` aplican CSS variables desde branding público | ⏳ **parcial:** `--accent`, `--app-radius` vía `branding.js`; falta mapa completo `--app-*` |
-| P2.3 | Admin Settings UI: editar theme pack + preview | ⏳ **parcial:** color accent + radius en `/v2/manage/settings`; sin preview `/app` |
+| P2.3 | Admin Settings UI: editar theme pack + preview | ⏳ **parcial:** color accent + radius en `/admin/manage/settings`; sin preview `/app` |
 | P2.4 | Flag opcional `show_powered_by` (default true en OSS) | ✅ |
 
 - **Complejidad:** `M` / ~250–400 / **bajo** / app_settings + branding handlers + UI  
@@ -591,7 +591,7 @@ Alineado a [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §3 L7.
 - [x] Layout end-user sin rail admin
 - [x] Cliente JS `public/lib/app/chat.js` (sesiones + SSE)
 - [x] Post-login redirect por `role` en login v1/v2
-- [x] Guard en shell `/v2` para `role=user`
+- [x] Guard en shell `/admin` para `role=user`
 - [x] Aplicar branding existente en `/app`
 - [x] E2E mínimo · `make frontend-embed`
 - [x] Alias `/api/v1/chat/*` (D10)

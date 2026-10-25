@@ -151,11 +151,11 @@ test.describe('v2 operate evaluation', () => {
   test('cross-nav between eval pages works', async ({ page }) => {
     await page.goto('/admin/operate/eval-datasets');
     await page.getByTestId('v2-eval-datasets-link-suites').click();
-    await expect(page).toHaveURL(/\/v2\/operate\/eval-suites/);
+    await expect(page).toHaveURL(/\/admin\/operate\/eval-suites/);
     await page.getByTestId('v2-eval-suites-link-runs').click();
-    await expect(page).toHaveURL(/\/v2\/operate\/eval-runs/);
+    await expect(page).toHaveURL(/\/admin\/operate\/eval-runs/);
     await page.getByTestId('v2-eval-runs-link-suites').click();
-    await expect(page).toHaveURL(/\/v2\/operate\/eval-suites/);
+    await expect(page).toHaveURL(/\/admin\/operate\/eval-suites/);
   });
 
   test('operate overview has evaluation shortcut', async ({ page }) => {

@@ -2,7 +2,7 @@
 
 > **Estado:** 🛠️ DE-A…E implementado en código (dashboard Official + gauges PG/S3 + counters + alertas + presets) · abierto: SLO stale / DuckDB / definición fina data products · **Actualizado:** 2026-09-06  
 > **Encaje:** [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) F4 ampliación · F3 PG RO · avatar GTM **no formalizado aún** (propuesta: **DE — Data Engineer**)  
-> **No confundir con:** Overview (pulso plataforma) · FinOps (tokens/$) · CISO (guardrails) · Operate `/v2/operate/metrics`  
+> **No confundir con:** Overview (pulso plataforma) · FinOps (tokens/$) · CISO (guardrails) · Operate `/admin/operate/metrics`  
 > **Refs:** knowledge ingest jobs · RAG · graph · datasources · data agents / DuckDB (`DATA_AGENT_PLAN`, `DUCKDB_OPPORTUNITIES`) · SeaweedFS
 
 ---

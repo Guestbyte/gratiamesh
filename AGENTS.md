@@ -71,10 +71,10 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 │       └── static/                    # embed.go + web/dist/ (Astro build embebida)
 └── gratia-frontend/                   # Astro 5 + Tailwind v4 + Playwright
     ├── astro.config.mjs · package.json · playwright.config.ts
-    ├── src/pages/v2/                  # Gratia Console (admin UI) bajo `/v2/…`
+    ├── src/pages/admin/                  # Gratia Console (admin UI) bajo `/admin/…`
     ├── src/pages/app/                 # End-user chat `/app/*`
     ├── src/pages/*.astro              # Redirects legacy → Console
-    ├── src/{components,layouts,lib,styles}/   # V2Layout, AppLayout, theme, i18n
+    ├── src/{components,layouts,lib,styles}/   # AdminLayout, AppLayout, theme, i18n
     ├── e2e/console/                   # Playwright Console (+ end-user / responses en e2e/)
     └── docs/UI_PLAN.md
 ```
@@ -104,10 +104,10 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 | Memoria / colección Wiki (eval) | `docs/MARKDOWN_MEMORY_EVALUATION.md` |
 | Workflows + sandboxes (plan unificado) | `docs/SANDBOX_PLAN.md` · ops `docs/SANDBOX_ADMIN.md` · runtime isolation `docs/RUNTIME_SANDBOXING_PLAN.md` |
 | Webhooks (inbound HMAC → agente; outbound planeado) | `docs/WEBHOOKS_PLAN.md` (diferido; ver `TODO_DEFERRED`) |
-| Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/v2/operate/eval-*` · API `/api/v1/eval/…` · tools `gm_list_eval_*` / `gm_get_eval_*` |
+| Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/admin/operate/eval-*` · API `/api/v1/eval/…` · tools `gm_list_eval_*` / `gm_get_eval_*` |
 | Fuzzing / property-based testing (propuesto) | `docs/PLAN_FUZZING_PROPERTY_TESTS.md` · `make fuzz` stdlib (0 deps) · `fuzz` judge en Eval · regresión permanente |
-| Plan de UI (Gratia Console, Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/v2/…` · E2E `e2e/console/` |
-| Editor de agentes (página dedicada 2 col) | `src/pages/v2/build/agents/edit.astro` + `public/lib/v2/agent-edit.js` · URLs `/v2/build/agents/edit?id=<uuid>|new[&from=]` · E2E `agent-edit.spec.ts` |
+| Plan de UI (Gratia Console, Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/admin/…` · E2E `e2e/console/` |
+| Editor de agentes (página dedicada 2 col) | `src/pages/admin/build/agents/edit.astro` + `public/lib/admin/agent-edit.js` · URLs `/admin/build/agents/edit?id=<uuid>|new[&from=]` · E2E `agent-edit.spec.ts` |
 | Avatares agentes/LLMs (SeaweedFS + mascota fija asistente) | `handlers/agent_avatar.go` · `handlers/llm_avatar.go` · `GET/POST/DELETE /api/v1/{agents|llm}/{id}/avatar` · asistente `gratia-assistant` locked (mascota embed, 403 en POST/DELETE) |
 | Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
 | Prometheus + Grafana (#14 ✅ cerrado · stack opt-in) | `docs/PLAN_PROMETHEUS_GRAFANA.md` · alertas humanas ≠ ops: `docs/PLAN_ALERTS.md` |
@@ -295,7 +295,7 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 - JS vanilla con `<script is:inline>`. **Sin React en cliente.**
 - Tailwind v4 vía `@tailwindcss/vite`. Estilos en `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`.
 - Componentes reutilizables: `src/components/ui/` y `src/components/layout/`.
-- **Confirmaciones modales:** SIEMPRE `window.gmConfirm({...})` (montado en `AppLayout`/`V2Layout` vía `ConfirmDialog.astro`). **Prohibido** `window.confirm/alert/prompt` en flujos de app. En E2E asentar con `#app-confirm-ok` / `#app-confirm-cancel`.
+- **Confirmaciones modales:** SIEMPRE `window.gmConfirm({...})` (montado en `AppLayout`/`AdminLayout` vía `ConfirmDialog.astro`). **Prohibido** `window.confirm/alert/prompt` en flujos de app. En E2E asentar con `#app-confirm-ok` / `#app-confirm-cancel`.
 - Tras tocar `gratia-frontend/src/` o `public/lib/`: `make frontend-embed` re-sincroniza el `dist` embebido y triggea rebuild de Air en el contenedor (**Node ≥ 22.12**).
 
 ### Build (release)
@@ -367,7 +367,7 @@ Tablas completas en `README.md` §Endpoints. Resumen:
 - **Users / Agents / Knowledge / Datasources / Chat sessions / Dashboard:** CRUD bajo `/api/v1/...`
 - **Knowledge avanzado:** `POST /api/v1/knowledge/upload`, `POST /api/v1/knowledge/{id}/reindex`, `POST /api/v1/knowledge/{id}/search` (RAG híbrido)
 - **Datasource probe:** `POST /api/v1/datasources/{id}/probe`
-- **Admin jobs (incluye failed/DLQ):** `/api/v1/admin/background-jobs*` (+ `?status=failed`, bulk, kinds) · UI Operate → Jobs (`/v2/operate/jobs?status=failed`; la página DLQ v2 fue retirada)
+- **Admin jobs (incluye failed/DLQ):** `/api/v1/admin/background-jobs*` (+ `?status=failed`, bulk, kinds) · UI Operate → Jobs (`/admin/operate/jobs?status=failed`; la página DLQ v2 fue retirada)
 - **Evaluation:** `/api/v1/eval/datasets|suites|runs` (+ publish version, suite run/schedule, run compare/results)
 - **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, **`POST /v1/responses`** (recommended: LLM + native agents, conversations, FinOps quotas), `POST /v1/chat/completions` (legacy OpenAI-compatible: multimodal `content` array con `image_url` base64/http/https, tool-calling con `attempt_completion` anti-loop fallback, streaming SSE con chunk final `usage`)
 
