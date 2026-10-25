@@ -23,7 +23,7 @@ Hasta cerrar grill, las filas sin fecha son **recomendaciones**.
 | D14 | Credencial en `/t/{id}` | **Solo `sl_*`**. No JWT / cookie de sesión | 2026-08-30 |
 | D5 | Tipos V1 | **Solo `mcp`**. Prohibido `platform`. `api`/`sql`/`rag` fuera | 2026-08-30 |
 | D12 | Stubs `api`/`sql`/`rag` | Fuera de V1 (sin executor hoy) | 2026-08-30 |
-| D8 | UI | Sección **External access** colapsada en el **modal de edit** de `/v2/build/tools` (solo `mcp`). No página detalle ni Operate | 2026-08-30 |
+| D8 | UI | Sección **External access** colapsada en el **modal de edit** de `/admin/build/tools` (solo `mcp`). No página detalle ni Operate | 2026-08-30 |
 | D11 | HMAC | **No en V1.** Auth = `sl_*` solamente. HMAC (si acaso) con `tk_*` §4.1 | 2026-08-30 |
 | D7 | Contrato HTTP | Sync. Timeout **30s default / 60s max**. `200` éxito · `504` timeout · `502` MCP error. No 200+`ok:false` | 2026-08-30 |
 | D10 | HITL | **Sin gate en V1.** Cualquier MCP opted-in es publicable. Sin columna `allow_unattended`. Revisitar con [`PLAN_TOOL_HITL_GATES`](PLAN_TOOL_HITL_GATES.md) | 2026-08-30 |
@@ -83,7 +83,7 @@ Sí, si se usa para **evitar** un agente donde no hace falta LLM (consultas, ref
 | Pieza | Estado | Ruta / símbolo |
 |-------|--------|----------------|
 | CRUD tools | ✅ | `GET/POST/PUT/DELETE /api/v1/tools` · admin write |
-| UI tools | ✅ lista + modal create/edit | `/v2/build/tools` · **sin ficha de detalle**, sin invoke |
+| UI tools | ✅ lista + modal create/edit | `/admin/build/tools` · **sin ficha de detalle**, sin invoke |
 | Executor MCP | ✅ | `tools.MCPTool` → `Tool.Run` → JSON-RPC `tools/call` |
 | Invoke MCP “admin test” | ✅ **sesión admin** | `POST /api/v1/sandboxes/{id}/commands/{id}/test` · `InvokeMCPToolAtURL` |
 | `POST /api/v1/tools/{id}/invoke` | ❌ **documentado, no existe** | `SANDBOX_PLAN` §entrada única · `routes_tools.go` solo CRUD |
@@ -466,7 +466,7 @@ V1 **no** incluye: platform tools, sql/rag executors, `tk_*`, async poll, OpenAP
 - Unit: schema reject extra/missing required; body cap; rate limit **aunque** el Bearer sea válido.
 - Integration: MCP mock → `POST /t/{id}` 200 + fila `tool_invocations`.
 - Negativo: disabled → 404; Bearer no `sl_*` (JWT) → 401; IP deny → 403.
-- E2E: admin enable en `/v2/build/tools` → copy URL; curl con `sl_*` de fixture `root`.
+- E2E: admin enable en `/admin/build/tools` → copy URL; curl con `sl_*` de fixture `root`.
 - `go list -deps ./internal/agents/...` sigue sin `db` (handler/tools fuera del grafo).
 
 ---
@@ -519,7 +519,7 @@ V1 **no** incluye: platform tools, sql/rag executors, `tk_*`, async poll, OpenAP
 | 2026-08-30 | Grill **D13 = cualquier usuario habilitado** (enable sigue admin). **D9 = actor OBO** del Bearer. |
 | 2026-08-30 | Grill **D14 = solo `sl_*`** en `/t/{id}` (sin JWT/cookie). Try UI = ruta admin separada. |
 | 2026-08-30 | Grill **D5 = solo mcp**; D12 = `api`/`sql`/`rag` fuera de V1. `platform` no publicable. |
-| 2026-08-30 | Grill **D8 = sección colapsada en modal edit** `/v2/build/tools` (no detalle, no Operate). |
+| 2026-08-30 | Grill **D8 = sección colapsada en modal edit** `/admin/build/tools` (no detalle, no Operate). |
 | 2026-08-30 | Grill **D11 = sin HMAC** en V1. Knobs: rate limit, IP allowlist, timeout, max body. |
 | 2026-08-30 | Grill **D7 = 30s default / 60s max**; `200` éxito, `504` timeout, `502` error MCP. |
 | 2026-08-30 | Grill **D10 = sin gate HITL** en V1 (sin `allow_unattended`). |

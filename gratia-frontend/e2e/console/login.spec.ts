@@ -32,7 +32,7 @@ test.describe('console login', () => {
     await page.getByTestId('v2-login-password').fill('root');
     await page.getByTestId('v2-login-submit').click();
 
-    await page.waitForURL(/\/v2\/(setup\/?)?$/);
+    await page.waitForURL(/\/admin\/(setup\/?)?$/);
     if (page.url().includes('/admin/setup')) {
       await expect(page.getByTestId('setup-shell')).toBeVisible();
     } else {
@@ -46,7 +46,7 @@ test.describe('console login skip-form', () => {
 
   test('redirects to console when a Gratia session already exists', async ({ page }) => {
     await page.goto('/admin/login');
-    await page.waitForURL(/\/v2\/?$/, { timeout: 20000 });
+    await page.waitForURL(/\/admin\/?$/, { timeout: 20000 });
     await expect(page.getByTestId('v2-home-refresh')).toBeVisible();
   });
 });

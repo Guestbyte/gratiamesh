@@ -11,7 +11,7 @@
 
 | Ítem | Nota |
 |------|------|
-| UI / API | `/v2/operate/runs`, `GET /api/v1/agent-runs`, `GET /api/v1/agent-runs/{id}/trace`; solo runs del propietario autenticado |
+| UI / API | `/admin/operate/runs`, `GET /api/v1/agent-runs`, `GET /api/v1/agent-runs/{id}/trace`; solo runs del propietario autenticado |
 | Traza | Migration 00098; tools y knowledge hits con args/result truncados y secretos redactados; clasificación de error; límite DB conservador |
 | Verificación | Suites Go focalizadas pasan con `-p 1`; paquete `server` compila; Astro build 53 páginas; Playwright `operate-runs.spec.ts` pasa con 1 worker · smoke de fallo real no realizado |
 | Plan | [`PLAN_PRODUCTION_READINESS.md`](PLAN_PRODUCTION_READINESS.md) G-2 |
@@ -276,7 +276,7 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 | Ítem | Nota |
 |------|------|
 | `pgField` / `pgTime` / `formatDurationSecs` → `common.js` | ✅ reutilizable en otras páginas |
-| `knowledge/page.js` | ✅ split en `public/lib/v2/knowledge/*` + `common.js`; `sandboxes/*`, `chat-markdown.js`, settings partials |
+| `knowledge/page.js` | ✅ split en `public/lib/admin/knowledge/*` + `common.js`; `sandboxes/*`, `chat-markdown.js`, settings partials |
 | E2E `knowledge-detail.spec.ts` | ✅ docs + reindex confirm + graph nodes tab |
 
 ---
@@ -335,7 +335,7 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 | Fase 1 worker | ✅ cola+edad · `AutoscaleReconcileJob` · settings JSONB + UI kill-switch/dry-run · Helm SA/RBAC worker |
 | Fase 2 sandbox | ✅ agg `tool_invocations` · `DecideSandbox` · `config.autoscaling` · scale-to-zero opt-in · UI Deploy · mig `00057` |
 | Fase 3 API | ✅ `HTTPLoadSampler` · `autoscaling_live_signals` (mig `00058`) · `DecideAPI`/`ReconcileAPI` · exclusión mutua HPA en DEPLOY |
-| Fase 4 hardening | ✅ Operate UI `/v2/operate/autoscaling` · `GET /api/v1/admin/autoscaling/events` · Prom `gratiamesh_autoscaling_*` · purge · runbook OPERATIONS |
+| Fase 4 hardening | ✅ Operate UI `/admin/operate/autoscaling` · `GET /api/v1/admin/autoscaling/events` · Prom `gratiamesh_autoscaling_*` · purge · runbook OPERATIONS |
 | Tests | ✅ unit `Decide*` + policy · integration `Reconcile*DryRun*` (PG) · handlers/metrics · E2E Operate |
 | Smoke | ✅ dry-run worker/sandbox/API · list events API · gauges Prom 24h |
 | Plan | [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md) — **MVP cerrado** |
@@ -348,13 +348,13 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 
 | Ítem | Nota |
 |------|------|
-| Gate (admin + assistant ready + LLM) | ✅ FAB en `V2Layout` · `GET /api/v1/platform/assistant` |
-| Chat rico (session sticky, send, nueva conversación) | ✅ `public/lib/v2/assistant-widget.js` · `POST /agents/{id}/run` |
+| Gate (admin + assistant ready + LLM) | ✅ FAB en `AdminLayout` · `GET /api/v1/platform/assistant` |
+| Chat rico (session sticky, send, nueva conversación) | ✅ `public/lib/admin/assistant-widget.js` · `POST /agents/{id}/run` |
 | Sesiones widget excluidas del Playground | ✅ `metadata.source=admin-assistant-widget` + filtro list |
 | Adjuntos imagen | ✅ upload/attach; exige LLM multimodal (catálogo `preferred_llm=kimi-k2.6`; `deepseek-v4-flash` text-only → 404) |
 | Render Markdown (tablas/headings/code/lists) | ✅ renderer seguro `md()` en el widget · `x-html` |
 | Tools/tokens/latencia ocultos en la vista | ✅ se procesan internamente, no se renderizan |
-| E2E | ✅ `e2e/v2/assistant-widget.spec.ts` (4 passed) |
+| E2E | ✅ `e2e/admin/assistant-widget.spec.ts` (4 passed) |
 | Unit | ✅ `TestSessionMetadataSource` |
 | Plan | [`ASSISTANT_WIDGET_PLAN.md`](ASSISTANT_WIDGET_PLAN.md) |
 
@@ -368,7 +368,7 @@ Plan: `.omo/plans/gratiamesh-refactor-plan.md` · **Paralelo con Demo Fase 2** �
 |------|------|------|
 | Shell `/app` (layout propio, sesiones, composer SSE) | P0.1–P0.4 | ✅ `AppLayout` + `/app/index.astro` |
 | Branding header + login | P0.5 | ✅ `GET /api/v1/branding` + `/app/login` |
-| Redirect por rol + bloqueo `/v2` a user | P0.6 | ✅ login v1/v2 + `V2Layout` |
+| Redirect por rol + bloqueo `/admin` a user | P0.6 | ✅ login v1/v2 + `AdminLayout` |
 | Adjuntos imagen | P0.7 | ✅ upload multipart + preview + `attachment_ids` |
 | Alias API `/api/v1/chat/*` | D10 / P5.2 | ✅ `routes_chat.go` (sesions/messages/run/attachments) |
 | E2E `/app` | P0.8 | ✅ `e2e/end-user-chat.spec.ts` |
@@ -403,7 +403,7 @@ Plan: [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md). **Diferido:** 
 | Eval suites + link agente | E1 | ✅ CRUD + `eval_suite_id` |
 | Runs async + judges + summary/compare | E2–E3 | ✅ `KindEvalRun` · mig `00074` · compare same-suite |
 | Schedule presets + soft gate | E4 / E6 | ✅ mig `00075` · `evalWarning` en agente |
-| UI Operate + E2E | E5 | ✅ `/v2/operate/eval-*` · `e2e/v2/operate-eval.spec.ts` (6) |
+| UI Operate + E2E | E5 | ✅ `/admin/operate/eval-*` · `e2e/admin/operate-eval.spec.ts` (6) |
 
 Plan: [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md). **Post-MVP:** target `llm`, judge catalog, continuous eval, CLI `eval run`.
 
@@ -454,10 +454,10 @@ Plan: [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md).
 |------|------|
 | Brand "Silk Moth" | ✅ paleta miel/ocre en `--g2-*` (light+dark, WCAG AA) + IBM Plex · `2058e147`, `b29a4b19` |
 | Avatares agentes/LLMs | ✅ SeaweedFS + `GET/POST/DELETE /api/v1/{agents,llm}/{id}/avatar` · mascota fija en `gratia-assistant` · `3c2658f2`, `963e5524`, `9577eaa2` |
-| Editor agentes dedicado | ✅ `/v2/build/agents/edit?id=…` 2 columnas, URL única, dirty tracking · E2E `agent-edit.spec.ts` · `f3c6c1e5` |
+| Editor agentes dedicado | ✅ `/admin/build/agents/edit?id=…` 2 columnas, URL única, dirty tracking · E2E `agent-edit.spec.ts` · `f3c6c1e5` |
 | Widget asistente | ✅ resize con grip persistido + fullscreen + avatar · `9118472d`, `b52d68fc`, `f2b0f5b6` |
 | Sesión expirada → login `?next=` | ✅ interceptor 401 global + banner login · `95ef6228` |
-| Página DLQ retirada (fold en Jobs) | ✅ redundante (misma API, menos acciones); links → `/v2/operate/jobs?status=failed` + redirect 302 + `?status=` deep-link · `d2b68be3` |
+| Página DLQ retirada (fold en Jobs) | ✅ redundante (misma API, menos acciones); links → `/admin/operate/jobs?status=failed` + redirect 302 + `?status=` deep-link · `d2b68be3` |
 | Jobs double-marshal fix | ✅ enqueuers pasan struct/map (no `[]byte`) · `0c019164` |
 
 ---

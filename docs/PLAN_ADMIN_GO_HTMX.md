@@ -12,7 +12,7 @@ La fricción DX del `make frontend-embed` es **real**, pero la propuesta **sobre
 
 | Pregunta | Respuesta |
 |----------|-----------|
-| ¿Vale la pena migrar Console (`/v2`) a Go+HTMX? | **No** (migración completa). Coste XL, riesgo alto, beneficio DX marginal frente a backlog P0. |
+| ¿Vale la pena migrar Console (`/admin`) a Go+HTMX? | **No** (migración completa). Coste XL, riesgo alto, beneficio DX marginal frente a backlog P0. |
 | ¿Hay bloqueos técnicos duros? | Ninguno *imposible*; sí **bloqueos de producto/arquitectura** (API dual, chat SSE, toolchain Tailwind/i18n). |
 | ¿Qué sí hacer? | Mejorar DX del embed / hot-reload; opcionalmente **islands HTMX** en 1–2 tablas CRUD si se demuestra ganancia. |
 
@@ -41,12 +41,12 @@ Motivación declarada: fricción Astro↔Go, doble mantenimiento modelos/rutas, 
 | Métrica | Valor aproximado |
 |---------|------------------|
 | Archivos bajo `gratia-frontend/src` | ~72 |
-| Páginas Console `/v2/*` | ~32 |
+| Páginas Console `/admin/*` | ~32 |
 | Specs Playwright | ~35 |
 | LOC Astro/JS/TS en `src` (wc) | ~26k |
 | Definiciones `Alpine.data` | ~38 |
 | Llamadas `fetch(` (fuera e2e) | ~300 |
-| Scripts JS pesados (`public/lib/v2/`) | p.ej. `knowledge.js` ~1.7k, `sandboxes.js` ~1.5k, `models.js` ~0.9k |
+| Scripts JS pesados (`public/lib/admin/`) | p.ej. `knowledge.js` ~1.7k, `sandboxes.js` ~1.5k, `models.js` ~0.9k |
 
 Páginas densas (no “CRUD de una tabla”): `agents`, `knowledge`, `sandboxes`, `settings`, `webhooks`, `alerts`, `eval-*`, `import-export`, playground, `/app` chat (~1.6k LOC).
 
@@ -54,7 +54,7 @@ Páginas densas (no “CRUD de una tabla”): `agents`, `knowledge`, `sandboxes`
 
 - **Astro prerender estático** + **Alpine** + `fetch` a `/api/v1/*` (principio explícito en `UI_PLAN.md`: API-first, sin React).
 - Binario Go embebe `internal/static/web/dist` (`go:embed`); producción = un artefacto.
-- Superficies distintas: **Console** `/v2/*`, **end-user chat** `/app/*`, APIs **`/api/v1`** + **`/v1`** (OpenAI-compatible), CLI, OpenAPI runtime.
+- Superficies distintas: **Console** `/admin/*`, **end-user chat** `/app/*`, APIs **`/api/v1`** + **`/v1`** (OpenAI-compatible), CLI, OpenAPI runtime.
 
 Esto **no** es una SPA pesada tipo React/Next con estado cliente gigante. La fricción principal es el **paso de sync embed**, no el modelo mental “SPA vs servidor”.
 
@@ -93,7 +93,7 @@ Esto **no** es una SPA pesada tipo React/Next con estado cliente gigante. La fri
    HTMX no es el modelo natural para streams token-a-token, tool panels, ni historial rico. Habría que mantener islas JS grandes → híbrido peor que el actual.
 
 3. **Dos productos UI**  
-   `/v2` + `/app` (+ branding white-label). Migrar “solo admin” deja Astro/Node igual; migrar ambos = reescritura total.
+   `/admin` + `/app` (+ branding white-label). Migrar “solo admin” deja Astro/Node igual; migrar ambos = reescritura total.
 
 4. **Prioridad roadmap**  
    P0 activo: bare-metal (`PLAN_BARE_METAL_DEPLOY.md`). RBAC, L2, tools/MCP, sandboxes. Una migración UI XL **compite** directamente con entrega OSS.
@@ -115,7 +115,7 @@ Esto **no** es una SPA pesada tipo React/Next con estado cliente gigante. La fri
 
 - Handlers que a veces devuelven JSON y a veces HTML sin capa clara (`HX-Request` ad-hoc en 100+ rutas).
 - Duplicar lógica de list/filter en template Go *y* en queries ya usadas por API.
-- Dejar `/app` en Astro y `/v2` en Templ → dos toolchains + dos estilos de test.
+- Dejar `/app` en Astro y `/admin` en Templ → dos toolchains + dos estilos de test.
 - “Probar HTMX” reescribiendo `sandboxes` o `knowledge` primero (peor ROI).
 
 ---
@@ -128,7 +128,7 @@ Estimaciones **sin duración temporal**.
 |------|-------------|------|--------|------------|--------------|
 | Spike: 1 página CRUD list+filter en Templ+HTMX | `M` | ~300–600 (BE+templates+CSS mínimo) | medio | `handlers/` + `internal/ui/` nuevo | smoke manual + 1 e2e |
 | Islands HTMX en tabla existente (p.ej. jobs) sin quitar Astro | `M` | ~200–400 | bajo–medio | 1 página + fragment endpoint | e2e operate-jobs |
-| Migración completa Console `/v2` | `XL` | ~15k–30k+ (reescritura) | **alto** | casi todo FE + muchos handlers + e2e | `make test-e2e` + regresión ops |
+| Migración completa Console `/admin` | `XL` | ~15k–30k+ (reescritura) | **alto** | casi todo FE + muchos handlers + e2e | `make test-e2e` + regresión ops |
 | Incluir `/app` + playground en la migración | `XL` | +5k–10k | **alto** | chat SSE, attachments | parity chat + e2e app |
 | Mejorar DX embed (watch / auto-sync / sidecar Astro en k3s-dev) | `S`–`M` | ~50–300 (Makefile/scripts/Helm) | **bajo** | `Makefile`, `deploy/k3s-dev` | cambio UI visible sin embed manual |
 
@@ -238,7 +238,7 @@ Ninguno aplica hoy.
 
 ## 10. Referencias internas usadas
 
-- Inventario páginas: `gratia-frontend/src/pages/v2/**`, `app/**`
+- Inventario páginas: `gratia-frontend/src/pages/admin/**`, `app/**`
 - Principios UI: `gratia-frontend/docs/UI_PLAN.md` (API-first, no React)
 - Chat end-user: `docs/PLAN_END_USER_CHAT.md`
 - Embed: `gratia-backend/internal/static/embed.go`, `Makefile` `frontend-embed`

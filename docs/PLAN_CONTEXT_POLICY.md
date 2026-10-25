@@ -326,7 +326,7 @@ El admin define (ficha agente / JSON) una **context policy**, por ejemplo:
 
 | Ítem | Estado | Notas |
 |------|--------|-------|
-| UI v2 `context_policy` en ficha agente (T1.6) | ✅ | campos clave + i18n en `/v2/build/agents` |
+| UI v2 `context_policy` en ficha agente (T1.6) | ✅ | campos clave + i18n en `/admin/build/agents` |
 | Métricas `context_policy_*` (T1.5) | ✅ | `GET /metrics` · truncations, prunes, summaries, tools_in_prompt |
 | Tool RAG **embeddings** ANN (T2.1) | ✅ | mig `00059` · lazy embed · fallback léxico |
 | Eval tool selection ≥50 tools (T2.5) | ✅ | `contextpolicy/eval_test.go` |

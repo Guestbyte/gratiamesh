@@ -8,7 +8,7 @@
 > anterior en una versión; el admin recupera una determinada versión (creando otra
 > nueva); esa versión estará vinculada a los Evals de alguna manera"*.
 
-**Estado:** ✅ implementado (2026-09-11, migración 00095 aplicada; unit + DB tests verdes, E2E `e2e/console/agent-versions.spec.ts` 5/5) · **Complejidad:** L · **~LOC:** ~900 (SQL ~120, Go ~450, UI ~280, tests ~250) · **Riesgo:** medio · **Superficie:** `migrations/`, `queries/`, `internal/agentversions/` (nuevo), `internal/handlers/`, `internal/server/`, `internal/eval/`, `internal/evalrunner/`, `internal/eval/promptimprove/`, `gratia-frontend/src/pages/v2/build/agents/`, `public/lib/v2/`
+**Estado:** ✅ implementado (2026-09-11, migración 00095 aplicada; unit + DB tests verdes, E2E `e2e/console/agent-versions.spec.ts` 5/5) · **Complejidad:** L · **~LOC:** ~900 (SQL ~120, Go ~450, UI ~280, tests ~250) · **Riesgo:** medio · **Superficie:** `migrations/`, `queries/`, `internal/agentversions/` (nuevo), `internal/handlers/`, `internal/server/`, `internal/eval/`, `internal/evalrunner/`, `internal/eval/promptimprove/`, `gratia-frontend/src/pages/admin/build/agents/`, `public/lib/admin/`
 
 **Notas de implementación (desviaciones menores del plan):**
 
@@ -34,7 +34,7 @@
 | D8 | Materialización del draft | **Columna JSONB `draft_config` en `agents`** (no fila separada) |
 | D9 | Gate en publish | **Reutiliza hard gate existente** (`agents.eval_suite_id` + `app_settings.eval_hard_gate_enabled`); `force=true` auditado |
 | D10 | Retención | **Sin límite** |
-| D11 | UI | **Editor de agente** (`/v2/build/agents/edit`): sección "Versiones" + diff en publish + restore |
+| D11 | UI | **Editor de agente** (`/admin/build/agents/edit`): sección "Versiones" + diff en publish + restore |
 | D12 | Cobertura | **Todos los agentes desde el día 1**; v1 = creación; sin flag legacy |
 | D13 | Numeración | **Estilo Git**: la versión marca el estado que **entra** en live (el live vigente siempre tiene número) |
 | D14 | Avatar | Fuera del snapshot (cosmético) |
@@ -246,7 +246,7 @@ dejar snapshot obsoleto (sello eval incorrecto).
 
 ---
 
-## 7. UI (`/v2/build/agents/edit`)
+## 7. UI (`/admin/build/agents/edit`)
 
 Extensión de la página dedicada 2-col existente (`agent-edit.js`):
 
@@ -282,7 +282,7 @@ Regresión crítica: `make test` verde (agents CRUD existente), boundary `intern
 - Paquete `internal/agentversions/` (Snapshot, Diff, Publish/Restore, legacy-rewrite) — `M` / ~350 Go / medio / nuevo paquete + `queries/agents_versions.sql` / `make test`
 - Wire en handlers + routes + OpenAPI — `M` / ~250 Go / medio / `handlers/`, `server/routes_agents.go` / tests handler + `make lint`
 - Sello eval (`target_agent_version` + `BuildTargetSnapshot`) — `S` / ~60 Go / bajo / `internal/eval/`, `queries/eval_runs.sql` / test runner
-- UI editor (draft/publish/restore/versiones + evals) — `M` / ~230 UI / medio / `src/pages/v2/build/agents/edit.astro`, `public/lib/v2/agent-edit.js`, i18n / `make frontend-embed` + E2E `agent-versions.spec.ts`
+- UI editor (draft/publish/restore/versiones + evals) — `M` / ~230 UI / medio / `src/pages/admin/build/agents/edit.astro`, `public/lib/admin/agent-edit.js`, i18n / `make frontend-embed` + E2E `agent-versions.spec.ts`
 - prompt-improve accept → publish — `S` / ~30 Go / bajo / `internal/eval/promptimprove/accept.go` / test existente ajustado
 
 **Total: L / ~1k LOC neto / riesgo medio** (regresión en UpdateAgent + flujo de agentes en chat).
@@ -312,7 +312,7 @@ Regresión crítica: `make test` verde (agents CRUD existente), boundary `intern
 
 ## 12. Referencias
 
-- Patrón sandbox: `migrations/00049_sandbox_command_source_versions.sql`, `internal/handlers/sandbox_command_versions.go`, `public/lib/v2/sandboxes.js:580` (recover con `gmConfirm`).
+- Patrón sandbox: `migrations/00049_sandbox_command_source_versions.sql`, `internal/handlers/sandbox_command_versions.go`, `public/lib/admin/sandboxes.js:580` (recover con `gmConfirm`).
 - Hard gate existente: `internal/eval/hard_gate.go`, `handlers/agents.go:173`, `migrations/00076_eval_hard_gate.sql`, override auditado `migrations/00079_eval_prompt_accept_hard_gate_override.sql`.
 - Sello preexistente: `internal/eval/snapshot.go` (`BuildTargetSnapshot`, `SystemPromptFromSnapshot`).
 - Mutaciones de agentes a respetar: `handlers/agents.go:147` (`UpdateAgent`), `internal/tools/platform/manage_agents.go:110`, `internal/eval/promptimprove/accept.go:116`.

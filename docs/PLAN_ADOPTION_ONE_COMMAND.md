@@ -45,9 +45,9 @@ Igual filosofía que producción bare ([`deploy/bare/README.md`](../deploy/bare/
 
 ## 4. Wizard (F4 bare) — pasos funcionales
 
-El detalle y el corte de implementación están en [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md). Esta tabla queda alineada con ese veredicto: `JWT_SECRET` no se pide en `/v2/setup` (lo genera el instalador, en el secreto de plataforma).
+El detalle y el corte de implementación están en [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md). Esta tabla queda alineada con ese veredicto: `JWT_SECRET` no se pide en `/admin/setup` (lo genera el instalador, en el secreto de plataforma).
 
-UI (`/v2/setup` en la primera visita de un superadmin, base nueva):
+UI (`/admin/setup` en la primera visita de un superadmin, base nueva):
 
 | Paso | Qué configura | Obligatorio | Quién |
 |------|----------------|-------------|--------|
@@ -72,7 +72,7 @@ Copy en inglés. Importar un dataset o lanzar un eval no es un paso del wizard.
 | Detect OS, Docker, RAM; abort con mensaje claro | S | script |
 | Levantar `docker compose -f docker-compose.deps.yml` (sin tika/observability) | S | ya soportado por perfiles |
 | Descargar binarios release **o** `docker compose` api/worker prod-like | M | release assets públicos (bloqueante OSS) |
-| Abrir `http://127.0.0.1:8080/v2/login` | S | — |
+| Abrir `http://127.0.0.1:8080/admin/login` | S | — |
 | README quickstart = **este script**, no k3s | S | `README.md` |
 
 **Verificación:** máquina limpia Ubuntu 22.04/24.04 con Docker; script exit 0; login; `/health` OK.
@@ -81,7 +81,7 @@ Copy en inglés. Importar un dataset o lanzar un eval no es un paso del wizard.
 
 | Entregable | Complejidad | Superficie |
 |------------|-------------|------------|
-| Flujo setup primera visita (o CLI `platform configure`) | L | frontend `/v2/setup`, API settings |
+| Flujo setup primera visita (o CLI `platform configure`) | L | frontend `/admin/setup`, API settings |
 | Persistir keys en `deploy/bare/.env` / `app_settings` | M | bare-env, Bifrost reconcile |
 | Rama eval: enlace a import dataset + template suite | M | eval UI existente |
 | `docker run` all-in-one equivalente al script | M | Dockerfile opcional |
@@ -122,6 +122,6 @@ Se comunican en roadmap como “production hardening”, no en el primer comando
 ## 8. Estado actual (referencia)
 
 - VPS OVH: `make vps-sync` / `vps-deploy` / `bare-host-up` — validación interna ✅  
-- Eval MVP: Operate `/v2/operate/eval-*` ✅  
+- Eval MVP: Operate `/admin/operate/eval-*` ✅  
 - P0 ✅ `deploy/compose/` + `install-compose.sh` + `make compose-up` + README quickstart  
 - Falta: wizard (P1, ver [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md)) + landing `#quickstart` + binarios release sin clone

@@ -43,7 +43,7 @@ Marimo server *sí* soporta SQL/Postgres (`mo.sql` + SQLAlchemy / env `PG*`) y d
 
 ## 3. Qué ya cubre el producto (sin Marimo)
 
-- Operate: `/v2/operate/overview`, `metrics`, jobs/DLQ, autoscaling, eval.
+- Operate: `/admin/operate/overview`, `metrics`, jobs/DLQ, autoscaling, eval.
 - APIs: `GET /api/v1/dashboard/*`, `/api/v1/metrics/*`, `GET /metrics` (Prom).
 - Analytics avanzado planificado: **#14** [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) (fase 7 en [`PLAN_ALERTS.md`](PLAN_ALERTS.md)).
 
