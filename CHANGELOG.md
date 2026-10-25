@@ -71,6 +71,16 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - **Public site:** `gratiamesh.com/` serves marketing `landing/` via Caddy; **Live demo** → `/admin/login` (Compose and bare `Caddyfile.public`).
 - Docs and Playwright console E2E updated for `/admin` URLs.
 
+## [0.7.0] - 2026-10-25
+
+### Features
+
+- feat(ui): move Console from /v2 to /admin and wire landing at root
+
+### Fixes
+
+- fix(frontend): merge Alpine mixins without breaking getters
+
 ## [Unreleased]
 
 ### Security
