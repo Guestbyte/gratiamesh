@@ -18,6 +18,31 @@ html:has(.app-body),
 }
 
 @media (max-width: 768px) {
+  .app-topbar {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .app-picker {
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+
+  .app-picker__btn {
+    max-width: 100%;
+  }
+
+  .app-picker__menu {
+    left: 0;
+    right: 0;
+    max-width: min(100vw - 1.5rem, 320px);
+  }
+
+  .app-topbar__title {
+    display: none;
+  }
+
   .app-login {
     padding: 1.25rem 1rem;
     align-items: flex-start;
