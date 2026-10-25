@@ -15,7 +15,7 @@ No es un atajo al Playground. Es una superficie de producto propia: copiloto ope
 | Decisión | Elección |
 |----------|----------|
 | Alcance UI | **Rico y funcional** (texto + tools + meta + adjuntos imagen + nueva conversación) |
-| Playground (página `/v2/build/playground`) | **Fuera de alcance UX.** Sin link “Abrir en Playground”, sin reutilizar markup/Alpine de esa página, sin listar el widget como feature del Playground |
+| Playground (página `/admin/build/playground`) | **Fuera de alcance UX.** Sin link “Abrir en Playground”, sin reutilizar markup/Alpine de esa página, sin listar el widget como feature del Playground |
 | Visibilidad | Solo `role === "admin"` |
 | Gate de readiness | Agente `indicator === "gratia-assistant"` + `enabled` + `llmId` presente (ideal: LLM también enabled) |
 | Si no ready | No mostrar el FAB (silencioso) |
@@ -64,10 +64,10 @@ Reutilizar **patrones visuales** `--g2-*` / clases de mensaje ya usadas en v2 (`
 ## 4. Arquitectura
 
 ```
-V2Layout.astro (todas /v2/* auth; login excluido)
+AdminLayout.astro (todas /admin/* auth; login excluido)
   ├─ ConfirmDialog / Toast (ya globales)
   └─ AssistantWidget markup + Alpine.data('g2AssistantWidget')
-         public/lib/v2/assistant-widget.js
+         public/lib/admin/assistant-widget.js
          styles: gratia-v2-shell.css o gratia-v2-assistant-widget.css
 
 Gate
@@ -102,8 +102,8 @@ No hace falta runtime especial del assistant: sigue siendo agente leaf + tools p
 
 | Artefacto | Rol |
 |-----------|-----|
-| `layouts/V2Layout.astro` | Montar widget una vez (después de Toast/Confirm) |
-| `public/lib/v2/assistant-widget.js` | Alpine `g2AssistantWidget`: gate, session, send, tools UI, attachments |
+| `layouts/AdminLayout.astro` | Montar widget una vez (después de Toast/Confirm) |
+| `public/lib/admin/assistant-widget.js` | Alpine `g2AssistantWidget`: gate, session, send, tools UI, attachments |
 | `src/styles/gratia-v2-*.css` | FAB + panel + thread compacto |
 | `i18n-en.json` / `i18n-es.json` | Claves `assistantWidget.*` |
 | `e2e/console/assistant-widget.spec.ts` | Gate hidden / FAB visible / open / send smoke (mock o env con LLM) |
@@ -115,7 +115,7 @@ No hace falta runtime especial del assistant: sigue siendo agente leaf + tools p
 
 Mostrar FAB **solo si** todas:
 
-1. Usuario autenticado en V2Layout (`requireAuth`).
+1. Usuario autenticado en AdminLayout (`requireAuth`).
 2. `me.role === "admin"`.
 3. Existe agente `gratia-assistant`.
 4. `agent.enabled === true`.
@@ -146,8 +146,8 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 
 > **Estado 2026-08-26:** Fases A–D **completadas**. Se implementó además el endpoint
 > `GET /api/v1/agents/by-indicator/{indicator}` y el handler del widget
-> (`internal/handlers/platform_assistant.go`, `public/lib/v2/assistant-widget.js`,
-> markup en `V2Layout.astro`, estilos en `gratia-v2-shell.css`, i18n EN/ES,
+> (`internal/handlers/platform_assistant.go`, `public/lib/admin/assistant-widget.js`,
+> markup en `AdminLayout.astro`, estilos en `gratia-v2-shell.css`, i18n EN/ES,
 > E2E `e2e/console/assistant-widget.spec.ts`).
 
 ### Fase A — Backend aislamiento sesión
@@ -163,11 +163,11 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 
 1. CSS FAB + panel. ✅
 2. Alpine widget: gate + open/close + empty state. ✅
-3. Montaje en `V2Layout`. ✅
+3. Montaje en `AdminLayout`. ✅
 4. i18n EN/ES. ✅
 5. E2E: FAB ausente si no admin / no llm; presente si ready (fixture). ✅ (`e2e/console/assistant-widget.spec.ts`)
 
-**Verificación:** `make frontend-embed`; smoke visual en `/v2/…`.
+**Verificación:** `make frontend-embed`; smoke visual en `/admin/…`.
 
 ### Fase C — Chat rico
 
@@ -192,7 +192,7 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 |------|---------------------------------------------------------|
 | Metadata + filter sessions | S / ~80–120 BE / bajo / handlers + queries / unit |
 | Readiness endpoint (opt) | S / ~60 BE / bajo / platformassist + routes / unit |
-| Widget shell FAB/panel + gate | M / ~200 FE / bajo / V2Layout + css + i18n / E2E gate |
+| Widget shell FAB/panel + gate | M / ~200 FE / bajo / AdminLayout + css + i18n / E2E gate |
 | Chat rico (run + tools + attach) | L / ~400–600 FE / medio / assistant-widget.js / smoke + E2E |
 | Playground exclude widget sessions | S / ~30 FE o BE / bajo / playground list / E2E list limpia |
 | Docs cross-link | S / ~40 docs / bajo / PLATFORM + UI_PLAN / review |
@@ -203,12 +203,12 @@ Si el admin deshabilita el agente o quita el LLM: ocultar FAB en el siguiente pr
 
 - [ ] Admin + assistant enabled + llmId → FAB visible en cualquier página v2 auth.
 - [ ] Non-admin o assistant sin LLM → sin FAB.
-- [ ] Login `/v2/login` → sin widget.
+- [ ] Login `/admin/login` → sin widget.
 - [ ] Abrir panel → chat multi-turno con `gratia-assistant`.
 - [ ] Invocaciones `gm_*` procesadas internamente; **no** se muestran en la vista del widget (ni tools, ni tokens, ni latencia).
 - [ ] Adjunto imagen funciona: el widget sube y adjunta la imagen, y el run responde **solo** si `gratia-assistant` usa un LLM multimodal. Con LLM text-only (`deepseek-v4-flash`) falla con 404 "No endpoints found that support image input" — requisito: ligar el assistant a un LLM con visión (p.ej. `kimi-k2.6` que es el `preferred_llm` del catálogo).
 - [ ] Nueva conversación limpia el thread y crea otra sesión.
-- [ ] Sesiones del widget **no** aparecen en `/v2/build/playground`.
+- [ ] Sesiones del widget **no** aparecen en `/admin/build/playground`.
 - [ ] Ningún CTA ni dependencia de código hacia la página Playground.
 - [ ] i18n EN/ES; `data-testid` estables (`v2-assistant-fab`, `v2-assistant-panel`, …).
 - [ ] Confirmaciones app vía `gmConfirm` solo si el widget añade deletes propios (p.ej. borrar sesión); no `window.confirm`.
@@ -234,8 +234,8 @@ La lógica del renderer Markdown (`md()`) no tiene test automatizado dedicado; s
 | Agent run | `gratia-backend/internal/handlers/agent_run.go` |
 | Chat sessions | `gratia-backend/internal/handlers/chat.go`, `routes_playground.go` |
 | Messages enhanced | `gratia-backend/internal/handlers/chat_messages_enhanced.go` |
-| V2 shell | `gratia-frontend/src/layouts/V2Layout.astro`, `public/lib/v2/shell.js` |
-| Referencia visual (no reutilizar página) | patrones `g2-msg` / tools en `pages/v2/build/playground.astro` |
+| V2 shell | `gratia-frontend/src/layouts/AdminLayout.astro`, `public/lib/admin/shell.js` |
+| Referencia visual (no reutilizar página) | patrones `g2-msg` / tools en `pages/admin/build/playground.astro` |
 
 ---
 

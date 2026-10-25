@@ -5,7 +5,7 @@ test.describe('v2 build sandboxes', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/build/sandboxes');
+    await page.goto('/admin/build/sandboxes');
     await ensureLocaleEn(page);
   });
 

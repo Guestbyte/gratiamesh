@@ -3,10 +3,25 @@
 (function () {
   "use strict";
 
+  function demoLoginUrl() {
+    if (location.hostname === "guestbyte.github.io") {
+      return "https://gratiamesh.com/admin/login";
+    }
+    return "/admin/login";
+  }
+
+  function applyDemoLinks() {
+    document.querySelectorAll("[data-demo-href]").forEach(function (a) {
+      a.setAttribute("href", demoLoginUrl());
+    });
+  }
+
   var STRINGS = {
     en: {
       "nav.why": "Why", "nav.how": "How it works", "nav.quickstart": "Quickstart", "nav.faq": "FAQ",
       "nav.cta": "Get started",
+      "nav.demo": "Live demo",
+      "hero.cta_demo": "Try the live demo",
       "hero.badge": "Apache-2.0 · open source · self-hosted",
       "hero.h1": "Connect your knowledge.<br>Govern your AI.",
       "hero.sub": "GratiaMesh is the open-source platform that connects your documents with LLMs: hybrid RAG with citations, agents with guardrails, and cost control — on your own infrastructure, on a single PostgreSQL.",
@@ -75,6 +90,8 @@
     es: {
       "nav.why": "Por qué", "nav.how": "Cómo funciona", "nav.quickstart": "Quickstart", "nav.faq": "FAQ",
       "nav.cta": "Empieza",
+      "nav.demo": "Demo en vivo",
+      "hero.cta_demo": "Probar la demo en vivo",
       "hero.badge": "Apache-2.0 · código abierto · self-hosted",
       "hero.h1": "Conecta tu conocimiento.<br>Gobierna tu IA.",
       "hero.sub": "GratiaMesh es la plataforma open source que conecta tus documentos con LLMs: RAG híbrido con citas, agentes con guardrails y control de costes — en tu propia infraestructura, con un solo PostgreSQL.",
@@ -165,6 +182,7 @@
 
   var lang = initialLang();
   applyLang(lang);
+  applyDemoLinks();
 
   var langBtn = document.getElementById("lang-toggle");
   if (langBtn) langBtn.addEventListener("click", function () {

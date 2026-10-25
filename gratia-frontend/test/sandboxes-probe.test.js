@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const publicDir = new URL('../public/lib/v2/', import.meta.url);
+const publicDir = new URL('../public/lib/admin/', import.meta.url);
 
 test('probe mixin installs before g2Sandboxes when Alpine loads after page scripts', async () => {
   const alpineInitListeners = [];

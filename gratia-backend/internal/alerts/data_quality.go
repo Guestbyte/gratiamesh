@@ -22,7 +22,7 @@ func MaybeDataQualityFailed(ctx context.Context, q *db.Queries, dpID uuid.UUID, 
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/v2/discover/knowledge?q=" + dpID.String()
+	link := PublicBaseURL() + "/admin/discover/knowledge?q=" + dpID.String()
 	svc.Fire(ctx, FireInput{
 		Kind:         KindDataQualityFailed,
 		Severity:     SeverityWarning,

@@ -74,8 +74,8 @@ Hasta G1 el producto sigue con `admin`/`user`. El plan de permisos mapea el aula
 
 | Persona | Rol RBAC | Grupo típico | UI |
 |---------|----------|--------------|-----|
-| Coordinador / IT | `admin` | `coordinators` | `/v2` completo |
-| Docente | `developer` (+ recorte) o rol **custom** | `teachers` | `/v2` knowledge + agents |
+| Coordinador / IT | `admin` | `coordinators` | `/admin` completo |
+| Docente | `developer` (+ recorte) o rol **custom** | `teachers` | `/admin` knowledge + agents |
 | Alumno | `operator` | `students` / `aula-*` | solo `/app` |
 
 Detalle: [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) **§1** (grill: sin rol system `teacher` en P0). Cuotas por rol/grupo: §6.

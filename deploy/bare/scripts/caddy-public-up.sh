@@ -30,7 +30,8 @@ if [[ -f "$PIDFILE" ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
 fi
 
 export GRATIA_PUBLIC_HOST
+export GRATIA_LANDING_ROOT="${GRATIA_LANDING_ROOT:-$HOME/gratiamesh/landing}"
 nohup caddy run --config "$BARE/Caddyfile.public" >>"$LOGDIR/caddy-public.log" 2>&1 &
 echo $! >"$PIDFILE"
 sleep 1
-echo "[caddy-public] https://${GRATIA_PUBLIC_HOST} → 127.0.0.1:8080 (log: $LOGDIR/caddy-public.log)"
+echo "[caddy-public] https://${GRATIA_PUBLIC_HOST} landing=${GRATIA_LANDING_ROOT} → api :8080 (log: $LOGDIR/caddy-public.log)"

@@ -1,18 +1,18 @@
 ---
-/** Legacy admin route → Console (/v2/build/data-agents/). */
+/** Legacy admin route → Console (/admin/build/data-agents/). */
 export const prerender = true;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0;url=/v2/build/data-agents/" />
+    <meta http-equiv="refresh" content="0;url=/admin/build/data-agents/" />
     <title>Redirecting…</title>
     <script is:inline>
-      location.replace('/v2/build/data-agents/' + location.search + location.hash);
+      location.replace('/admin/build/data-agents/' + location.search + location.hash);
     </script>
   </head>
   <body>
-    <p><a href="/v2/build/data-agents/">Continue to Console</a></p>
+    <p><a href="/admin/build/data-agents/">Continue to Console</a></p>
   </body>
 </html>
