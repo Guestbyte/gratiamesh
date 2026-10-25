@@ -64,7 +64,7 @@
           enabled: cmd.enabled !== false,
           timeoutSec: cmd.executionTimeoutSec ?? cmd.execution_timeout_sec ?? (lang === 'go' ? 60 : 30),
           schemaText: JSON.stringify(cmd.inputSchema || cmd.input_schema || { type: 'object', properties: {} }, null, 2),
-          sourceText: cmd.sourceCode || cmd.source_code || DEFAULT_SOURCES[lang],
+          sourceText: cmd.sourceCode || cmd.source_code || window.g2SandboxesDefaultSources[lang],
         };
       } else {
         this.cmdEditing = false;
@@ -77,7 +77,7 @@
           enabled: true,
           timeoutSec: lang === 'go' ? 60 : 30,
           schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2),
-          sourceText: DEFAULT_SOURCES[lang] || DEFAULT_SOURCES.python,
+          sourceText: window.g2SandboxesDefaultSources[lang] || window.g2SandboxesDefaultSources.python,
         };
       }
       this.cmdFormOpen = true;
