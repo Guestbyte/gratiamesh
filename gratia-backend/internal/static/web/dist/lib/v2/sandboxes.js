@@ -777,12 +777,25 @@ document.addEventListener('alpine:init', () => {
       } else {
         config.replicas = 1;
       }
-      if (existing && !this.isDockerRuntime()) {
+      const runtime = this.normalizeLang(this.form.runtime);
+      const prevRuntime = existing
+        ? this.normalizeLang(existing.runtimeLanguage || existing.runtime_language)
+        : '';
+      if (!existing || runtime !== prevRuntime) {
+        const d = this.deployDefaultsFor(runtime);
+        config.resources = {
+          limits: { cpu: d.cpuLimit, memory: d.memLimit },
+          requests: { cpu: d.cpuRequest, memory: d.memRequest },
+        };
+      } else if (existing && !this.isDockerRuntime()) {
         const prev = this.parseConfig(existing.config);
         const prevK8s = prev.k8s_name || prev.k8sName;
         if (prevK8s) config.k8s_name = prevK8s;
         if (prev.resources) config.resources = prev.resources;
         if (prev.image) config.image = prev.image;
+      } else if (existing) {
+        const prev = this.parseConfig(existing.config);
+        if (prev.resources) config.resources = prev.resources;
       }
       config.script_policy = this.form.scriptPolicy || 'standard';
       config.egress = this.form.egress === 'web' ? 'web' : 'internal';
