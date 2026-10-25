@@ -22,6 +22,30 @@ SET branding_avatar_mime = NULL,
     updated_at = now()
 RETURNING *;
 
+-- name: SetBrandingFaviconObject :one
+UPDATE gratia.app_settings
+SET branding_favicon_mime = $1,
+    branding_favicon_data = NULL,
+    branding_favicon_storage_key = $2,
+    updated_at = now()
+RETURNING *;
+
+-- name: SetBrandingFavicon :one
+UPDATE gratia.app_settings
+SET branding_favicon_mime = $1,
+    branding_favicon_data = $2,
+    branding_favicon_storage_key = NULL,
+    updated_at = now()
+RETURNING *;
+
+-- name: ClearBrandingFaviconObject :one
+UPDATE gratia.app_settings
+SET branding_favicon_mime = NULL,
+    branding_favicon_data = NULL,
+    branding_favicon_storage_key = NULL,
+    updated_at = now()
+RETURNING *;
+
 -- name: SetAgentAvatarStorageKey :one
 UPDATE gratia.agents
 SET avatar_storage_key = $2,

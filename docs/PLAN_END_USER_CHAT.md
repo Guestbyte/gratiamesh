@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Diseño e investigación del chat para **usuarios finales** (empleados / ciudadanos / alumnos), **no** el Playground admin.  
 > **Decisión de producto (2026-08-26):** modelo **1 marca = 1 despliegue** (opción A). No multi-tenant SaaS en este plan.  
-> **Estado:** MVP **P0–P2 implementado (2026-08-27)** ✅ · **P2 parcial** (accent/radius; falta primary/secondary/favicon/preview) · **P2.5 shell de producto** definido (header, favoritos, branding completo) — pendiente implementación · P3–P6 sin cambio  
+> **Estado:** MVP **P0–P2.5 implementado (2026-10-25)** ✅ · P3–P6 sin cambio (registro, gobernanza P4, Responses API, SSO)  
 > **Complejidad MVP:** `L` / ~1.5–2.5k LOC (FE dominante + glue BE) / riesgo **medio** / `gratia-frontend` + auth redirects + preferences  
 > **Fuera de alcance MVP:** multi-empresa en una DB, knowledge ACL por usuario, OIDC (ver [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md))
 
@@ -601,25 +601,24 @@ Alineado a [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §3 L7.
 - [x] `users.preferences` + `GET/PATCH /api/v1/users/me`
 - [x] `/app/settings` (tema, locale, agente default)
 
-### P2 — Brand pack ⏳
+### P2 — Brand pack ✅ (2026-10-25)
 
 - [x] P2.4 `show_powered_by`
-- [x] Accent + radius en admin y `GET /api/v1/branding`
-- [ ] P2.1 `primary`, `secondary`, `surface`, favicon upload
-- [ ] P2.2 Mapa `--app-*` completo en login + `/app`
-- [ ] P2.3 Preview branding en admin
+- [x] P2.1 `primary`, `secondary`, `surface`, `on_primary`, favicon upload
+- [x] P2.2 Mapa `--app-*` en `branding.js` + login + `/app`
+- [x] P2.3 Preview enlace “Preview chat” en admin Settings
 
-### P2.5 — Shell de producto ⏳
+### P2.5 — Shell de producto ✅ (2026-10-25)
 
-- [ ] P2.5.1 Topbar: selector agente (+ modelo)
-- [ ] P2.5.2 Política cambio de agente con hilo abierto
-- [ ] P2.5.3 Favoritos agente/LLM en preferences
-- [ ] P2.5.4 Hilos `pinned` + sección sidebar
-- [ ] P2.5.5 Cerrar tokens P2 + favicon
-- [ ] P2.5.6 `/app/c/{sessionId}`
-- [ ] P2.5.7 Agrupación temporal + scroll infinito sesiones
-- [ ] P2.5.8 Empty state alineado con header
-- [ ] P2.5.9 E2E ampliado
+- [x] P2.5.1 Topbar: selector agente + etiqueta modelo (`llmDisplayName`)
+- [x] P2.5.2 Cambio de agente con hilo → `gmConfirm` + nuevo chat
+- [x] P2.5.3 Favoritos agente en `preferences.favorite_agent_ids`
+- [x] P2.5.4 Hilos `pinned` en metadata + sección sidebar
+- [x] P2.5.5 Favicon API + admin upload
+- [x] P2.5.6 URL canónica `/app/c/{sessionId}` (history + pathname hydrate; SPA fallback)
+- [x] P2.5.7 Agrupación Hoy/Semana/Anteriores + scroll infinito sesiones
+- [x] P2.5.8 Topbar visible en desktop; empty state conserva chips opcionales
+- [x] P2.5.9 E2E `app-agent-picker`
 
 ### P3–P6
 
