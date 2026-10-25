@@ -40,7 +40,18 @@
     };
   }
 
+  /** Merge Alpine mixin parts without invoking getters (object spread calls getters). */
+  function mixinMerge() {
+    const out = {};
+    for (let i = 0; i < arguments.length; i++) {
+      const part = arguments[i];
+      if (part) Object.defineProperties(out, Object.getOwnPropertyDescriptors(part));
+    }
+    return out;
+  }
+
   window.g2PgText = pgText;
   window.g2FmtAge = fmtAge;
   window.g2HelpMixin = helpMixin;
+  window.g2MixinMerge = mixinMerge;
 })();
