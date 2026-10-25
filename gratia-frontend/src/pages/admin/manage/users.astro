@@ -1,0 +1,976 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Users" activeSection="Manage" activeRail="Users">
+  <PageStyles />
+  <!-- Users v2 — CRUD declarativo con Alpine sobre /api/v1/users (misma cookie). -->
+  <div class="g2-page" x-data="g2Users()" x-init="init()">
+    <!-- Page header -->
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="users.title"><span data-i18n="users.title">Users</span></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('list')" data-testid="v2-users-help" :aria-label="helpTitle('list')" :title="helpTitle('list')">ℹ</button>
+        </div>
+        <p class="g2-page__sub" data-i18n="users.subtitle"><span data-i18n="users.subtitle">Manage accounts, roles and API keys.</span></p>
+      </div>
+      <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-users-new">
+        + <span data-i18n="users.newUser"><span data-i18n="users.newUser">New user</span></span>
+      </button>
+    </header>
+
+    <!-- Summary KPIs (RBAC roles, not legacy users.role) -->
+    <div class="g2-kpis">
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': roleFilter === '' }"
+        @click="roleFilter = ''"
+        data-testid="v2-users-kpi-all"
+      >
+        <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
+        <span class="g2-kpi__value" x-text="users.length"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': roleFilter === 'admin-shell' }"
+        @click="roleFilter = 'admin-shell'"
+        data-testid="v2-users-kpi-admins"
+        title="Users with an admin-shell role (not operator-only)"
+      >
+        <span class="g2-kpi__label" x-text="t('users.kpiAdminShell', 'Admin shell')"></span>
+        <span class="g2-kpi__value" x-text="countAdminShell()"></span>
+      </button>
+      <button
+        type="button"
+        class="g2-kpi"
+        :class="{ 'g2-kpi--active': roleFilter === 'operator' }"
+        @click="roleFilter = 'operator'"
+        data-testid="v2-users-kpi-users"
+        title="Users whose only RBAC role is operator (chat /app)"
+      >
+        <span class="g2-kpi__label" x-text="t('users.kpiOperators', 'Operators')"></span>
+        <span class="g2-kpi__value" x-text="countRoleName('operator')"></span>
+      </button>
+    </div>
+
+    <!-- Toolbar: search + filters -->
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input
+          x-model="q"
+          type="search"
+          :placeholder="t('users.searchPlaceholder', 'Filter by name or email…')"
+          class="g2-input"
+          data-testid="v2-users-search"
+        />
+      </div>
+      <select x-model="roleFilter" class="g2-input g2-input--select" data-testid="v2-users-role">
+        <option value="" x-text="t('users.allRoles', 'All roles')"></option>
+        <option value="admin-shell" x-text="t('users.kpiAdminShell', 'Admin shell')"></option>
+        <option value="operator">operator</option>
+        <option value="admin">admin</option>
+        <option value="developer">developer</option>
+        <option value="analyst">analyst</option>
+        <option value="readonly">readonly</option>
+        <option value="superadmin">superadmin</option>
+      </select>
+      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-users-status">
+        <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
+        <option value="enabled" x-text="t('common.enabled', 'Enabled')"></option>
+        <option value="disabled" x-text="t('common.disabled', 'Disabled')"></option>
+      </select>
+      <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filteredUsers.length, m: users.length })"></span>
+    </div>
+
+    <!-- Bulk bar -->
+    <div class="g2-bulk-bar" x-cloak x-show="selectedIds.length > 0" :class="{ 'g2-bulk-bar--show': selectedIds.length > 0 }" data-testid="v2-users-bulk">
+      <span class="g2-bulk-bar__count" x-text="t('common.selectedCount', '{n} selected', { n: selectedIds.length })"></span>
+      <button type="button" class="g2-btn g2-btn--danger" @click="bulkDelete()" :disabled="saving" data-testid="v2-users-bulk-delete" x-text="t('common.deleteSelected', 'Delete selected')"></button>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="selectedIds = []" x-text="t('common.clearSelection', 'Clear')"></button>
+    </div>
+
+    <!-- Table -->
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+      <table x-show="!loading && filteredUsers.length" class="g2-table" data-testid="v2-users-table">
+        <thead>
+          <tr>
+            <th style="width:28px">
+              <input type="checkbox" class="g2-checkbox" :checked="allSelected" @change="toggleAll($event.target.checked)" :aria-label="t('users.selectAll', 'Select all users')" data-testid="v2-users-select-all" />
+            </th>
+            <th data-i18n="users.colUser">User</th>
+            <th data-i18n="users.colEmail">Email</th>
+            <th data-i18n="users.colRole">Role</th>
+            <th data-i18n="users.colStatus">Status</th>
+            <th data-i18n="users.colLastKeyUse">Last API key use</th>
+            <th data-i18n="users.colCreated">Created</th>
+            <th class="g2-table__th-actions" data-i18n="users.colActions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="u in filteredUsers" :key="u.id">
+            <tr>
+              <td>
+                <input
+                  type="checkbox"
+                  class="g2-checkbox"
+                  :checked="selectedIds.includes(u.id)"
+                  @change="toggleSelect(u.id)"
+                  :aria-label="`Select ${u.name || u.email}`"
+                  data-testid="v2-users-select"
+                />
+              </td>
+              <td>
+                <span class="g2-avatar" x-text="(u.name || u.email || '?').slice(0,1).toUpperCase()"></span>
+                <span class="g2-cell-name" x-text="u.name || u.email"></span>
+              </td>
+              <td class="g2-cell-mono">
+                <span x-text="u.email"></span>
+                <span class="g2-badge g2-badge--brand" x-show="u.authMethod && u.authMethod !== 'local'" x-text="u.authMethod === 'local_and_oidc' ? 'Local+OIDC' : 'OIDC'" data-testid="v2-users-auth-badge"></span>
+              </td>
+              <td>
+                <span class="g2-badge g2-badge--neutral" x-text="(u.roles && u.roles.length) ? u.roles.join(', ') : u.role"></span>
+              </td>
+              <td>
+                <span class="g2-status" :class="u.enabled ? 'ok' : 'off'" x-text="u.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"></span>
+              </td>
+              <td class="g2-cell-muted">
+                <span x-text="u.last_api_key_used_at ? fmtDate(u.last_api_key_used_at) : (u.has_api_key ? t('users.neverUsed', 'Never used') : '—')"></span>
+              </td>
+              <td class="g2-cell-muted" x-text="fmtDate(u.createdAt)"></td>
+              <td class="g2-table__td-actions">
+                <button type="button" class="g2-icon-btn" data-i18n-title="users.edit" title="Edit" @click="openEdit(u)" data-testid="v2-users-edit">
+                  ✏️
+                </button>
+                <button type="button" class="g2-icon-btn" data-i18n-title="users.regenerateKey" title="Regenerate API key" @click="openRegenerate(u)" data-testid="v2-users-apikey">🔑</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" data-i18n-title="users.delete" title="Delete" @click="openDelete(u)" data-testid="v2-users-delete">🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="!loading && !filteredUsers.length" class="g2-empty" data-i18n="users.noMatch"><span data-i18n="users.noMatch">No users match the current filters.</span></p>
+    </div>
+
+    <!-- MODAL: create / edit -->
+    <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="modalOpen = false">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="User form">
+        <header class="g2-dialog__header">
+          <div class="g2-dialog__title-row">
+            <h2 class="g2-dialog__title" x-text="editing ? t('users.modalTitleEdit', 'Edit user') : t('users.modalTitleNew', 'New user')"></h2>
+            <button
+              type="button"
+              class="g2-icon-btn g2-help-btn"
+              @click="openHelp('form')"
+              data-testid="v2-users-form-help"
+              :aria-label="helpTitle('form')"
+              :title="helpTitle('form')"
+            >ℹ</button>
+          </div>
+          <button type="button" class="g2-icon-btn" @click="modalOpen = false" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body g2-user-form" @submit.prevent="save()">
+          <div class="g2-form-group">
+            <div class="g2-form-group__title" data-i18n="users.secIdentity"><span data-i18n="users.secIdentity">Identity</span></div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="users.name">Name</span>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.name" type="text" class="g2-input" required data-testid="v2-users-form-name" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="users.email">Email</span>
+                <small x-show="editing"><span data-i18n="users.emailNotChangeable">Email can't be changed.</span></small>
+              </div>
+              <div class="g2-row__control">
+                <input
+                  x-model="form.email"
+                  type="email"
+                  class="g2-input"
+                  required
+                  :disabled="editing"
+                  data-testid="v2-users-form-email"
+                />
+              </div>
+            </div>
+            <div class="g2-row" x-show="!editing">
+              <div class="g2-row__label">
+                <span data-i18n="users.password">Password</span>
+                <small data-i18n="users.passwordHint"><span data-i18n="users.passwordHint">Min 6 characters. The user can rotate it later; store it safely now.</span></small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.password" type="password" class="g2-input" required minlength="6" data-testid="v2-users-form-password" />
+              </div>
+            </div>
+          </div>
+
+          <div class="g2-form-group">
+            <div class="g2-form-group__title" data-i18n="users.formRoles"><span data-i18n="users.formRoles">Roles (RBAC)</span></div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="users.formRoles">Roles (RBAC)</span>
+                <small data-i18n="users.rolesHint"><span data-i18n="users.rolesHint">Which areas this user reaches. Group roles included; direct roles here are for exceptions.</span></small>
+              </div>
+              <div class="g2-row__control g2-row__control--stack">
+                <div class="g2-radio-row" style="flex-wrap:wrap;gap:0.5rem;" data-testid="v2-users-roles">
+                  <template x-for="r in catalogRoles" :key="r.id">
+                    <label
+                      class="g2-radio"
+                      :title="!canAssignRoles ? gmRequiresTitle('rbac.assign') : (r.isSystem === false && !canManageRoles ? gmRequiresTitle('rbac.manage') : (r.description || r.name))"
+                    >
+                      <input
+                        type="checkbox"
+                        :value="r.name"
+                        :checked="form.roleNames.includes(r.name)"
+                        :disabled="!canAssignRoles || (r.isSystem === false && !canManageRoles)"
+                        @change="toggleRole(r.name, $event.target.checked)"
+                      />
+                      <span x-text="r.name"></span>
+                    </label>
+                  </template>
+                </div>
+                <p class="g2-field__hint" x-show="!canAssignRoles" x-text="gmRequiresTitle('rbac.assign')"></p>
+                <p class="g2-field__hint">
+                  Prefer <a href="/admin/manage/groups">Groups</a> for team-wide roles.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="g2-form-group" x-show="editing">
+            <div class="g2-form-group__title" data-i18n="users.secStatus"><span data-i18n="users.secStatus">Status</span></div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="users.enabled">Enabled</span>
+                <small data-i18n="users.enabledHint"><span data-i18n="users.enabledHint">Disabled users cannot log in or call the API; their data is kept.</span></small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input x-model="form.enabled" type="checkbox" data-testid="v2-users-form-enabled" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <details x-show="editing" x-cloak class="g2-details g2-user-form__activity" data-testid="v2-users-usage">
+            <summary class="g2-details__sum" x-text="t('users.recentActivity', 'Recent chat activity')"></summary>
+            <div class="g2-kpis" style="margin: 0.6rem 0;">
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('common.requests', 'Requests')"></span>
+                <span class="g2-kpi__value" x-text="usageStats.total_requests ?? '—'" data-testid="v2-users-usage-req"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('common.tokens', 'Tokens')" :title="t('users.tokensBreakdown', 'Total = input + output tokens')"></span>
+                <span class="g2-kpi__value" x-text="usageTokensLabel" :title="t('users.tokensBreakdown', 'Total = input + output tokens')" data-testid="v2-users-usage-tokens"></span>
+              </div>
+              <div class="g2-kpi g2-kpi--static">
+                <span class="g2-kpi__label" x-text="t('users.uniqueModels', 'Models')"></span>
+                <span class="g2-kpi__value" x-text="usageStats.unique_models ?? '—'" data-testid="v2-users-usage-models"></span>
+              </div>
+            </div>
+
+            <div class="g2-usage-filters" x-show="!usageLoading && usageRequests.length">
+              <label class="g2-usage-filter">
+                <span x-text="t('users.usageSource', 'Source')"></span>
+                <select x-model="usageSourceFilter" class="g2-input g2-input--select">
+                  <option value="" x-text="t('users.usageAllSources', 'All sources')"></option>
+                  <option value="agent" x-text="t('users.sourceAgent', 'Agent')"></option>
+                  <option value="session" x-text="t('users.sourceSession', 'Session')"></option>
+                  <option value="api" x-text="t('users.sourceApi', 'API')"></option>
+                </select>
+              </label>
+              <label class="g2-usage-filter">
+                <span x-text="t('users.usageStatus', 'Status')"></span>
+                <select x-model="usageStatusFilter" class="g2-input g2-input--select">
+                  <option value="" x-text="t('users.usageAllStatus', 'All statuses')"></option>
+                  <option value="ok" x-text="t('users.usageStatusOk', 'OK')"></option>
+                  <option value="error" x-text="t('users.usageStatusErr', 'Error')"></option>
+                </select>
+              </label>
+              <span class="g2-usage-count" x-text="usageFiltered.length + ' / ' + usageRequests.length"></span>
+            </div>
+
+            <p x-show="usageLoading" class="g2-cell-muted" x-text="t('common.loading', 'Loading…')"></p>
+            <p x-show="usageError" class="g2-error" x-text="usageError" data-testid="v2-users-usage-error"></p>
+            <div class="g2-table-wrap" x-show="!usageLoading">
+              <table class="g2-table" data-testid="v2-users-usage-table">
+                <thead>
+                  <tr>
+                    <th x-text="t('common.time', 'Time')"></th>
+                    <th x-text="t('common.model', 'Model')"></th>
+                    <th x-text="t('users.usageSource', 'Source')"></th>
+                    <th x-text="t('common.tokens', 'Tokens')"></th>
+                    <th x-text="t('common.latency', 'Latency')"></th>
+                    <th x-text="t('common.status', 'Status')"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr x-show="!usageRequests.length">
+                    <td colspan="6" class="g2-cell-muted" x-text="t('users.noActivity', 'No chat activity logged for this user')"></td>
+                  </tr>
+                  <tr x-show="usageRequests.length && !usageFiltered.length">
+                    <td colspan="6" class="g2-cell-muted" x-text="t('users.noActivityFiltered', 'No rows match the filters.')"></td>
+                  </tr>
+                  <template x-for="r in usageFiltered" :key="r.id || r.timestamp">
+                    <tr>
+                      <td class="g2-cell-muted" x-text="fmtTs(r.timestamp)"></td>
+                      <td x-text="r.model || '—'"></td>
+                      <td class="g2-cell-muted" x-text="usageSourceLabel(r.source)"></td>
+                      <td class="g2-cell-mono" x-text="usageRowTokens(r)" :title="usageRowTokensTitle(r)"></td>
+                      <td class="g2-cell-muted" x-text="r.latency_ms != null ? r.latency_ms + ' ms' : '—'"></td>
+                      <td><span class="g2-status" :class="r.status === 'ok' ? 'ok' : 'off'" x-text="r.status || '—'"></span></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </details>
+
+          <details x-show="editing" x-cloak class="g2-details g2-user-form__activity" data-testid="v2-users-alertrules">
+            <summary class="g2-details__sum" x-text="t('alertRules.resourceRules', 'Alert rules')"></summary>
+            <AlertRulesForResource resourceType="user" />
+          </details>
+
+          <p x-show="error" x-cloak class="g2-error" x-text="error"></p>
+
+          <footer class="g2-dialog__footer g2-user-form__footer">
+            <button type="button" class="g2-btn" @click="modalOpen = false" data-i18n="common.cancel"><span data-i18n="common.cancel">Cancel</span></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))"></button>
+          </footer>
+        </form>
+      </div>
+    </div>
+
+    <!-- CONFIRM: delete -->
+    <div x-show="deleteTarget" x-cloak class="g2-overlay" @click.self="deleteTarget = null">
+      <div class="g2-dialog g2-dialog--sm" role="alertdialog" data-i18n-aria="users.deleteAria" aria-label="Delete user">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" data-i18n="users.deleteUser"><span data-i18n="users.deleteUser">Delete user</span></h2>
+          <button type="button" class="g2-icon-btn" @click="deleteTarget = null" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-dialog__text">
+            <span data-i18n="users.deleteConfirm"><span data-i18n="users.deleteConfirm">Are you sure you want to delete</span></span>
+            <strong x-text="deleteTarget?.email || ''"></strong><span data-i18n="users.cantBeUndone"><span data-i18n="users.cantBeUndone">? This can't be undone.</span></span>
+          </p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="deleteTarget = null" data-i18n="common.cancel"><span data-i18n="common.cancel">Cancel</span></button>
+          <button type="button" class="g2-btn g2-btn--danger" @click="doDelete()" :disabled="saving" data-i18n="common.delete"><span data-i18n="common.delete">Delete</span></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- DIALOG: regenerated API key -->
+    <div x-show="apiKey" x-cloak class="g2-overlay" @click.self="apiKey = ''">
+      <div class="g2-dialog g2-dialog--sm" role="dialog" aria-label="API key">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" data-i18n="users.newApiKey"><span data-i18n="users.newApiKey">New API key</span></h2>
+          <button type="button" class="g2-icon-btn" @click="apiKey = ''" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-dialog__text" data-i18n="users.copyKeyNow"><span data-i18n="users.copyKeyNow">Copy this key now — it won't be shown again.</span></p>
+          <code class="g2-code" x-text="apiKey"></code>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="copyKey()" data-i18n="users.copy"><span data-i18n="users.copy">Copy</span></button>
+          <button type="button" class="g2-btn" @click="apiKey = ''" data-i18n="common.close"><span data-i18n="common.close">Close</span></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-users-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="users-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="users-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-users-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2Users', () => ({
+        users: [],
+        loading: true,
+        saving: false,
+        currentUser: null,
+        q: '',
+        roleFilter: '',
+        statusFilter: '',
+        selectedIds: [],
+        modalOpen: false,
+        editing: false,
+        catalogRoles: [],
+        canAssignRoles: false,
+        canManageRoles: false,
+        form: { id: '', name: '', email: '', password: '', role: 'user', roleNames: ['operator'], enabled: true },
+        deleteTarget: null,
+        apiKey: '',
+        usageLoading: false,
+        usageError: '',
+        usageStats: {},
+        usageRequests: [],
+        usageSourceFilter: '',
+        usageStatusFilter: '',
+        helpSec: null,
+        helpCatalog: {
+          list: {
+            titleKey: 'users.helpListTitle', title: 'About Users',
+            intros: [{ key: 'users.helpListIntro', fallback: 'Every human account on this instance. The seeded root account is also listed here.' }],
+            fields: [
+              { labelKey: 'users.kpiAdminShell', label: 'Admin shell', textKey: 'users.helpListAdminShell', fallback: 'Users whose effective roles include any RBAC role beyond operator (they reach Manage/Operate UI).' },
+              { labelKey: 'users.kpiOperators', label: 'Operators', textKey: 'users.helpListOperators', fallback: 'Users whose only RBAC role is operator (end-user chat /app).' },
+              { labelKey: 'users.colLastKeyUse', label: 'Last API key use', textKey: 'users.helpListLastKey', fallback: 'When that person last used a programmable sl_ key; “Never used” means the key exists but has never been called.' },
+              { labelKey: 'users.colCreated', label: 'Created', textKey: 'users.helpListCreated', fallback: 'Account creation date.' },
+              { labelKey: 'users.edit', label: 'Edit', textKey: 'users.helpListEdit', fallback: 'Opens the form with recent chat activity for that user.' },
+              { labelKey: 'users.regenerateKey', label: 'Regenerate API key', textKey: 'users.helpListRegen', fallback: 'Revokes the old sl_ key and issues a new one (shown once).' },
+              { labelKey: 'users.delete', label: 'Delete', textKey: 'users.helpListDelete', fallback: 'Permanently removes the account. This cannot be undone.' },
+            ],
+            noteKey: 'users.helpListNote', noteFallback: 'Roles here are RBAC roles (Groups preferred for teams). The legacy users.role column is display-only.',
+          },
+          form: {
+            titleKey: 'users.helpFormTitle', title: 'About the user form',
+            intros: [{ key: 'users.helpFormIntro', fallback: 'Create or edit a single account. Email is the login identifier; it cannot change after creation.' }],
+            fields: [
+              { labelKey: 'users.name', label: 'Name', textKey: 'users.helpFormName', fallback: 'Display name shown in the UI and chat.' },
+              { labelKey: 'users.email', label: 'Email', textKey: 'users.helpFormEmail', fallback: 'Login identifier, unique per instance. Disabled on edit.' },
+              { labelKey: 'users.password', label: 'Password', textKey: 'users.helpFormPassword', fallback: 'Minimum 6 characters. Set once; the user can rotate it after login.' },
+              { labelKey: 'users.formRoles', label: 'Roles (RBAC)', textKey: 'users.helpFormRoles', fallback: 'Which areas this user reaches. operator = end-user chat; admin-shell roles open Manage/Operate. Roles can also come from Groups — direct roles here are for exceptions.' },
+              { labelKey: 'users.enabled', label: 'Enabled', textKey: 'users.helpFormEnabled', fallback: 'Disabled users cannot log in or call the API, but their data is kept.' },
+              { labelKey: 'users.recentActivity', label: 'Recent chat activity', textKey: 'users.helpFormActivity', fallback: 'Usage snapshot (requests, tokens, models) plus the last 10 usage rows for this user on edit.' },
+            ],
+            noteKey: 'users.helpFormNote', noteFallback: 'Requires rbac.assign to change roles; rbac.manage to assign custom (non-system) roles.',
+          },
+        },
+
+        t(key, fallback, params) {
+          return window.t(key, fallback, params);
+        },
+        openHelp(sec) { this.helpSec = sec; },
+        closeHelp() { this.helpSec = null; },
+        helpMeta(sec) {
+          const id = sec || this.helpSec;
+          return (id && this.helpCatalog[id]) || null;
+        },
+        helpTitle(sec) {
+          const m = this.helpMeta(sec);
+          if (!m) return this.t('common.help', 'Help');
+          return this.t(m.titleKey, m.title || 'Help');
+        },
+        gmRequiresTitle(code) {
+          return (window.gmRequiresTitle && window.gmRequiresTitle(code)) || ('Requires `' + code + '`');
+        },
+        userRoleNames(u) {
+          if (u.roles && u.roles.length) return u.roles;
+          // Legacy fallback only for display until sync catches up (P2).
+          if (u.role === 'admin') return ['admin'];
+          return ['operator'];
+        },
+        isAdminShell(u) {
+          const names = this.userRoleNames(u);
+          return names.some((n) => n && n !== 'operator');
+        },
+        get filteredUsers() {
+          const q = this.q.trim().toLowerCase();
+          return this.users.filter((u) => {
+            if (q && !`${u.name} ${u.email}`.toLowerCase().includes(q)) return false;
+            if (this.roleFilter === 'admin-shell' && !this.isAdminShell(u)) return false;
+            else if (this.roleFilter && this.roleFilter !== 'admin-shell') {
+              const names = this.userRoleNames(u);
+              if (!names.includes(this.roleFilter)) return false;
+            }
+            if (this.statusFilter === 'enabled' && !u.enabled) return false;
+            if (this.statusFilter === 'disabled' && u.enabled) return false;
+            return true;
+          });
+        },
+
+        countRoleName(name) {
+          return this.users.filter((u) => this.userRoleNames(u).includes(name)).length;
+        },
+        countAdminShell() {
+          return this.users.filter((u) => this.isAdminShell(u)).length;
+        },
+        get usageTokensLabel() {
+          const st = this.usageStats || {};
+          const tin = Number(st.tokens_in || 0);
+          const tout = Number(st.tokens_out || 0);
+          const tt = Number(st.tokens_total || tin + tout);
+          if (!tt) return '0';
+          return `${tt.toLocaleString()}`;
+        },
+        get usageFiltered() {
+          const sf = (this.usageSourceFilter || '').toLowerCase();
+          const stf = (this.usageStatusFilter || '').toLowerCase();
+          return (this.usageRequests || []).filter((r) => {
+            if (sf) {
+              const s = String(r.source || '').toLowerCase();
+              if (sf === 'agent' && s !== 'agent') return false;
+              if (sf === 'session' && s !== 'session' && s !== 'playground') return false;
+              if (sf === 'api' && s !== 'api') return false;
+            }
+            if (stf && String(r.status || '').toLowerCase() !== stf) return false;
+            return true;
+          });
+        },
+        fmtTs(raw) {
+          if (!raw) return '—';
+          try {
+            const d = new Date(raw);
+            if (Number.isNaN(d.getTime())) return String(raw);
+            return d.toLocaleString(window.i18nLocale === 'es' ? 'es' : 'en');
+          } catch (_e) {
+            return String(raw);
+          }
+        },
+        usageSourceLabel(source) {
+          const s = String(source || '').toLowerCase();
+          if (s === 'agent') return this.t('users.sourceAgent', 'Agent');
+          if (s === 'session' || s === 'playground') return this.t('users.sourceSession', 'Session');
+          if (s === 'api') return this.t('users.sourceApi', 'API');
+          return source || '—';
+        },
+        usageRowTokens(r) {
+          const tin = r.tokens_in ?? r.tokensIn ?? 0;
+          const tout = r.tokens_out ?? r.tokensOut ?? 0;
+          const total = r.tokens_total ?? tin + tout;
+          if (!total) return '—';
+          return `${Number(total).toLocaleString()}`;
+        },
+        usageRowTokensTitle(r) {
+          const tin = Number(r.tokens_in ?? r.tokensIn ?? 0);
+          const tout = Number(r.tokens_out ?? r.tokensOut ?? 0);
+          const total = Number(r.tokens_total ?? tin + tout);
+          return `${this.t('users.tokensBreakdown', 'Total = input + output tokens')}: ${Number(total).toLocaleString()}`;
+        },
+        async loadUserUsage(userId) {
+          this.usageStats = {};
+          this.usageRequests = [];
+          this.usageError = '';
+          this.usageSourceFilter = '';
+          this.usageStatusFilter = '';
+          if (!userId) return;
+          this.usageLoading = true;
+          try {
+            const res = await fetch('/api/v1/users/' + userId + '/usage?limit=10', {
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              this.usageError = this.t('users.usageLoadFailed', 'Could not load activity');
+              return;
+            }
+            const data = await res.json();
+            this.usageStats = data.stats || {};
+            this.usageRequests = data.requests || [];
+          } catch (_e) {
+            this.usageError = this.t('users.usageLoadFailed', 'Could not load activity');
+          } finally {
+            this.usageLoading = false;
+          }
+        },
+
+        async init() {
+          const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+          if (meRes.ok) {
+            this.currentUser = await meRes.json();
+            const p = this.currentUser.permissions || [];
+            this.canAssignRoles = p.includes('rbac.assign') || p.includes('rbac.manage');
+            this.canManageRoles = p.includes('rbac.manage');
+          }
+          if (this.canAssignRoles) {
+            const rr = await fetch('/api/v1/rbac/roles', { credentials: 'include' });
+            if (rr.ok) this.catalogRoles = await rr.json();
+          }
+          await this.load();
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('edit') === 'me' && this.currentUser) {
+            this.openEdit(this.currentUser);
+          }
+        },
+
+        async load() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/users', { credentials: 'include' });
+            if (!res.ok) throw new Error('unauthorized');
+            const data = await res.json();
+            this.users = data || [];
+          } catch (_e) {
+            this.users = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+
+        toggleRole(name, on) {
+          if (on) {
+            if (!this.form.roleNames.includes(name)) this.form.roleNames.push(name);
+          } else {
+            this.form.roleNames = this.form.roleNames.filter((n) => n !== name);
+          }
+        },
+
+        openEditMe() {
+          if (this.currentUser) this.openEdit(this.currentUser);
+        },
+
+        get allSelected() {
+          return this.filteredUsers.length > 0 && this.filteredUsers.every((u) => this.selectedIds.includes(u.id));
+        },
+
+        toggleSelect(id) {
+          this.selectedIds = this.selectedIds.includes(id)
+            ? this.selectedIds.filter((x) => x !== id)
+            : [...this.selectedIds, id];
+        },
+        toggleAll(checked) {
+          this.selectedIds = checked ? this.filteredUsers.map((u) => u.id) : [];
+        },
+
+        async bulkDelete() {
+          const ids = this.selectedIds;
+          if (!ids.length) return;
+          const ok = await window.gmConfirm({
+            message: this.t('users.bulkDeleteConfirm', `Delete ${ids.length} users? This can't be undone.`, { n: ids.length }),
+            title: this.t('users.bulkDeleteTitle', 'Delete users'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            await Promise.all(ids.map((id) => fetch('/api/v1/users/' + id, { method: 'DELETE', credentials: 'include' })));
+          } catch (_e) {
+            /* best effort; reload reflects outcome */
+          } finally {
+            this.saving = false;
+            this.selectedIds = [];
+            await this.load();
+          }
+        },
+
+        openCreate() {
+          this.editing = false;
+          this.form = { id: '', name: '', email: '', password: '', role: 'user', roleNames: ['operator'], enabled: true };
+          this.usageStats = {};
+          this.usageRequests = [];
+          this.usageError = '';
+          this.modalOpen = true;
+        },
+
+        openEdit(u) {
+          this.editing = true;
+          const names = (u.roles && u.roles.length) ? [...u.roles] : (u.role === 'admin' ? ['admin'] : ['operator']);
+          this.form = { id: u.id, name: u.name || '', email: u.email, password: '', role: u.role, roleNames: names, enabled: u.enabled, hasPassword: u.hasPassword !== false, authMethod: u.authMethod || 'local' };
+          this.modalOpen = true;
+          this.loadUserUsage(u.id);
+        },
+
+        async save() {
+          this.saving = true;
+          this.error = '';
+          try {
+            const roleNames = (this.form.roleNames && this.form.roleNames.length) ? this.form.roleNames : ['operator'];
+            let userId = this.form.id;
+            if (this.editing) {
+              const res = await fetch('/api/v1/users/' + this.form.id, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                  name: this.form.name,
+                  role: this.form.role,
+                  enabled: !!this.form.enabled,
+                }),
+              });
+              if (!res.ok) throw new Error('update failed');
+            } else {
+              const res = await fetch('/api/v1/users', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({
+                  name: this.form.name,
+                  email: this.form.email,
+                  password: this.form.password,
+                  role: this.form.role,
+                  roleNames,
+                }),
+              });
+              if (res.status === 409) {
+                this.error = 'A user with this email already exists.';
+                this.saving = false;
+                return;
+              }
+              if (!res.ok) throw new Error('create failed');
+              const created = await res.json();
+              userId = created.user?.id || created.id;
+            }
+            if (this.canAssignRoles && userId) {
+              const rr = await fetch('/api/v1/users/' + userId + '/roles', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ roleNames }),
+              });
+              if (!rr.ok) {
+                const err = await rr.json().catch(() => ({}));
+                throw new Error(err.error || 'role assign failed');
+              }
+            }
+            this.modalOpen = false;
+            await this.load();
+          } catch (_e) {
+            this.error = (_e && _e.message) ? _e.message : 'An error occurred. Try again.';
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        openDelete(u) { this.deleteTarget = u; },
+
+        async doDelete() {
+          if (!this.deleteTarget) return;
+          this.saving = true;
+          try {
+            await fetch('/api/v1/users/' + this.deleteTarget.id, { method: 'DELETE', credentials: 'include' });
+            this.deleteTarget = null;
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async openRegenerate(u) {
+          try {
+            const res = await fetch('/api/v1/users/' + u.id + '/api-key/regenerate', { method: 'POST', credentials: 'include' });
+            const data = await res.json();
+            this.apiKey = data.api_key || data.key || '';
+            await this.load();
+          } catch (_e) {
+            this.apiKey = '';
+          }
+        },
+
+        async copyKey() {
+          if (navigator.clipboard) await navigator.clipboard.writeText(this.apiKey);
+        },
+
+        fmtDate(d) {
+          if (!d) return '—';
+          const dt = new Date(d);
+          return isNaN(dt) ? '—' : dt.toLocaleDateString();
+        },
+      }));
+    });
+  </script>
+
+  <style>
+    .g2-page__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-page__title { margin: 0; font-size: var(--g2-font-size-title); letter-spacing: -0.02em; }
+    .g2-page__sub { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--g2-text-3); }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+
+    .g2-toolbar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .g2-toolbar__search { display: flex; align-items: center; gap: 0.4rem; flex: 1; min-width: 200px; }
+    .g2-toolbar__icon { opacity: 0.6; }
+
+    .g2-input {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 6px;
+      color: var(--g2-text-1); padding: 0.45rem 0.6rem; font-size: 0.875rem; outline: none;
+    }
+    .g2-input:focus { border-color: var(--g2-ring); }
+    .g2-input--select { min-width: 130px; }
+
+    .g2-table-wrap { overflow-x: auto; }
+    .g2-table {
+      width: 100%; border-collapse: collapse; font-size: 0.85rem;
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+    }
+    .g2-table th {
+      text-align: left; font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--g2-text-3); padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--g2-border);
+    }
+    .g2-table td { padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--g2-border); color: var(--g2-text-1); }
+    .g2-table tbody tr:last-child td { border-bottom: none; }
+    .g2-table tbody tr:hover { background: var(--g2-surface-2); }
+
+    .g2-cell-name { font-weight: 500; }
+    .g2-avatar {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 26px; height: 26px; border-radius: 50%;
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent); color: var(--g2-brand);
+      font-weight: 700; font-size: 0.78rem; margin-right: 0.5rem; vertical-align: middle;
+    }
+    .g2-cell-mono { font-family: var(--g2-font-mono); font-size: 0.8rem; color: var(--g2-text-2); }
+    .g2-cell-muted { color: var(--g2-text-3); }
+    .g2-table__th-actions { text-align: right; }
+    .g2-table__td-actions { text-align: right; white-space: nowrap; }
+
+    .g2-badge { font-size: 0.68rem; font-weight: 600; padding: 0.1rem 0.5rem; border-radius: 999px; }
+    .g2-badge--brand { background: color-mix(in srgb, var(--g2-brand) 18%, transparent); color: var(--g2-brand); }
+    .g2-badge--neutral { background: var(--g2-surface-3); color: var(--g2-text-2); border: 1px solid var(--g2-border); }
+
+    .g2-status { font-size: 0.75rem; }
+    .g2-status.ok { color: var(--g2-success); }
+    .g2-status.off { color: var(--g2-danger); }
+    .g2-status.muted { color: var(--g2-text-3); }
+
+    .g2-icon-btn {
+      background: transparent; border: none; cursor: pointer; color: var(--g2-text-3);
+      font-size: 0.9rem; padding: 0.25rem; border-radius: 6px; margin-left: 0.15rem;
+    }
+    .g2-icon-btn:hover { background: var(--g2-surface-2); color: var(--g2-text-1); }
+    .g2-icon-btn--danger:hover { color: var(--g2-danger); background: color-mix(in srgb, var(--g2-danger) 10%, transparent); }
+
+    /* Dialog / overlay */
+    .g2-overlay {
+      position: fixed; inset: 0; z-index: 80; background: rgb(0 0 0 / 0.4);
+      display: flex; align-items: center; justify-content: center; padding: 1rem;
+    }
+    .g2-dialog {
+      width: min(480px, 94vw); background: var(--g2-surface); border: 1px solid var(--g2-border);
+      border-radius: 10px; box-shadow: var(--g2-shadow-16); display: flex; flex-direction: column; max-height: 90vh;
+    }
+    .g2-dialog--sm { width: min(420px, 94vw); }
+    .g2-dialog--lg { width: min(720px, 96vw); }
+    .g2-details { border: 1px solid var(--g2-border); border-radius: 8px; padding: 0 0.75rem 0.75rem; margin-top: 0.25rem; }
+    .g2-details__sum { cursor: pointer; font-size: 0.85rem; font-weight: 500; padding: 0.65rem 0; }
+    .g2-dialog__header { display: flex; align-items: center; justify-content: space-between; padding: 0.9rem 1rem; border-bottom: 1px solid var(--g2-border); flex-shrink: 0; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-dialog__title { margin: 0; font-size: 1rem; font-weight: 600; }
+    .g2-dialog__body { padding: 1rem; display: flex; flex-direction: column; gap: 0.85rem; overflow-y: auto; min-height: 0; }
+    .g2-dialog__body > * { min-width: 0; }
+    .g2-dialog__text { margin: 0; font-size: 0.875rem; color: var(--g2-text-2); }
+    .g2-dialog__footer { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.85rem 1rem; border-top: 1px solid var(--g2-border); flex-shrink: 0; }
+
+    /* User form (dialog) — two-column grouped layout */
+    .g2-user-form { gap: 1.15rem; padding: 1rem 1.15rem; flex: 1 1 auto; min-height: 0; }
+    .g2-form-group {
+      border: 1px solid var(--g2-border); border-radius: 10px;
+      background: color-mix(in srgb, var(--g2-bg) 40%, transparent);
+      /* Never clip: when the dialog flex-shrinks, overflow:hidden was cutting Roles/Status. */
+      overflow: visible;
+      flex: 0 0 auto;
+    }
+    .g2-form-group__title {
+      font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--g2-text-3); padding: 0.6rem 1rem;
+      border-bottom: 1px solid var(--g2-border);
+      border-radius: 10px 10px 0 0;
+      background: color-mix(in srgb, var(--g2-surface-2) 40%, transparent);
+    }
+    .g2-user-form .g2-row {
+      display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 1.25rem;
+      padding: 0.95rem 1rem; border-bottom: 1px solid var(--g2-border);
+      align-items: start;
+    }
+    .g2-user-form .g2-row:last-child { border-bottom: none; }
+    .g2-user-form .g2-row__label { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; overflow: visible; }
+    .g2-user-form .g2-row__label span { font-size: 0.85rem; font-weight: 500; color: var(--g2-text-1); }
+    .g2-user-form .g2-row__label small {
+      font-size: 0.75rem; color: var(--g2-text-3); line-height: 1.45;
+      display: block; white-space: normal; overflow: visible;
+    }
+    .g2-user-form .g2-row__control { display: flex; align-items: center; min-width: 0; overflow: visible; }
+    .g2-user-form .g2-row__control--stack { flex-direction: column; align-items: flex-start; gap: 0.55rem; }
+    .g2-user-form .g2-radio-row { flex-wrap: wrap; row-gap: 0.45rem; }
+    .g2-user-form__activity { margin-top: 0.15rem; flex: 0 0 auto; min-height: 0; }
+    .g2-user-form__activity .g2-table-wrap { max-height: 260px; overflow-y: auto; }
+    .g2-user-form__footer { background: var(--g2-surface-2); flex-shrink: 0; }
+    .g2-usage-filters { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0 0.6rem; align-items: center; }
+    .g2-usage-filter { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--g2-text-2); }
+    .g2-usage-filter select { min-width: 130px; }
+    .g2-usage-count { font-size: 0.75rem; color: var(--g2-text-3); margin-left: auto; }
+    @media (max-width: 640px) {
+      .g2-user-form .g2-row { grid-template-columns: 1fr; gap: 0.5rem; }
+    }
+
+    .g2-field { display: flex; flex-direction: column; gap: 0.35rem; }
+    .g2-field--inline { flex-direction: row; align-items: center; gap: 0.5rem; }
+    .g2-field--radio { gap: 0.45rem; }
+    .g2-field__label { font-size: 0.72rem; font-weight: 600; color: var(--g2-text-2); }
+    .g2-field__hint { margin: 0; font-size: 0.72rem; color: var(--g2-text-3); }
+    .g2-radio-row { display: flex; gap: 1rem; }
+    .g2-radio { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--g2-text-1); }
+    .g2-checkbox { width: 15px; height: 15px; }
+
+    .g2-btn {
+      border: 1px solid var(--g2-border); background: var(--g2-surface); color: var(--g2-text-1);
+      border-radius: 6px; padding: 0.4rem 0.85rem; font-size: 0.85rem; font-weight: 500; cursor: pointer;
+    }
+    .g2-btn:hover { background: var(--g2-surface-2); }
+    .g2-btn--primary { background: var(--g2-brand); border-color: var(--g2-brand); color: #fff; }
+    .g2-btn--primary:hover { background: var(--g2-brand-hover); }
+    .g2-btn--danger { background: var(--g2-danger); border-color: var(--g2-danger); color: #fff; }
+    .g2-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .g2-error { margin: 0; font-size: 0.82rem; color: var(--g2-danger); }
+    .g2-code {
+      display: block; overflow-wrap: anywhere; padding: 0.5rem 0.6rem; border-radius: 6px;
+      background: var(--g2-bg); border: 1px solid var(--g2-border); font-family: var(--g2-font-mono); font-size: 0.8rem;
+    }
+
+    [x-cloak] { display: none !important; }
+  </style>
+</AdminLayout>

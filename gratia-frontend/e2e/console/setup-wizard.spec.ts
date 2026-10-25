@@ -4,14 +4,14 @@ test.describe('first-run wizard', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test('admin entry lands on setup while it is required', async ({ page }) => {
-    await page.goto('/v2/login');
+    await page.goto('/admin/login');
     await expect(page.getByTestId('v2-login-card')).toBeVisible({ timeout: 20000 });
     await page.getByTestId('v2-login-email').fill('root');
     await page.getByTestId('v2-login-password').fill('root');
     await page.getByTestId('v2-login-submit').click();
 
     await page.waitForURL(/\/v2\//);
-    if (!page.url().includes('/v2/setup')) {
+    if (!page.url().includes('/admin/setup')) {
       test.skip(true, 'this database already completed setup');
     }
     await expect(page.getByTestId('setup-shell')).toBeVisible();

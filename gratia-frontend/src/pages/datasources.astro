@@ -1,18 +1,18 @@
 ---
-/** Legacy admin route → Console (/v2/discover/datasources/). */
+/** Legacy admin route → Console (/admin/discover/datasources/). */
 export const prerender = true;
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="refresh" content="0;url=/v2/discover/datasources/" />
+    <meta http-equiv="refresh" content="0;url=/admin/discover/datasources/" />
     <title>Redirecting…</title>
     <script is:inline>
-      location.replace('/v2/discover/datasources/' + location.search + location.hash);
+      location.replace('/admin/discover/datasources/' + location.search + location.hash);
     </script>
   </head>
   <body>
-    <p><a href="/v2/discover/datasources/">Continue to Console</a></p>
+    <p><a href="/admin/discover/datasources/">Continue to Console</a></p>
   </body>
 </html>

@@ -7,7 +7,7 @@ test.describe('v2 operate webhooks', () => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
 
-    await page.goto('/v2/operate/webhooks');
+    await page.goto('/admin/operate/webhooks');
 
     await expect(page.getByTestId('v2-webhooks-summary')).toBeVisible();
     await expect(page.getByTestId('v2-webhooks-kpi-all')).toBeVisible();
@@ -37,7 +37,7 @@ test.describe('v2 operate webhooks', () => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
 
-    await page.goto('/v2/operate/webhooks');
+    await page.goto('/admin/operate/webhooks');
     await page.getByRole('button', { name: /Outbound|Salientes/i }).click();
 
     await expect(page.getByTestId('v2-webhooks-outbound-summary')).toBeVisible();
@@ -50,7 +50,7 @@ test.describe('v2 operate webhooks', () => {
   });
 
   test('opens create inbound form', async ({ page }) => {
-    await page.goto('/v2/operate/webhooks');
+    await page.goto('/admin/operate/webhooks');
     await page.getByTestId('v2-webhooks-new').click();
     await expect(page.getByTestId('v2-webhooks-form')).toBeVisible();
     await expect(page.getByTestId('v2-webhooks-name')).toBeVisible();

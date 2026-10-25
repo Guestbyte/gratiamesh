@@ -8,7 +8,7 @@ test.describe('v2 agent versions', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/build/agents');
+    await page.goto('/admin/build/agents');
     await ensureLocaleEn(page);
   });
 
@@ -38,7 +38,7 @@ test.describe('v2 agent versions', () => {
 
   test('publish flow: save → PUT keeps live version; draft endpoint round-trips', async ({ page }) => {
     const name = `e2e-ver-${Date.now()}`;
-    await page.goto('/v2/build/agents/edit?id=new');
+    await page.goto('/admin/build/agents/edit?id=new');
     await page.getByTestId('v2-agent-edit-name').fill(name);
     const createRes = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes('/api/v1/agents') && r.status() === 201,
@@ -64,7 +64,7 @@ test.describe('v2 agent versions', () => {
 
   test('restore endpoint creates next version from v1', async ({ page }) => {
     const name = `e2e-ver-${Date.now()}`;
-    await page.goto('/v2/build/agents/edit?id=new');
+    await page.goto('/admin/build/agents/edit?id=new');
     await page.getByTestId('v2-agent-edit-name').fill(name);
     const createRes = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes('/api/v1/agents') && r.status() === 201,

@@ -130,7 +130,7 @@
               const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
               if (meRes.ok) {
                 const me = await meRes.json().catch(() => null);
-                window.location.replace(me && me.setup_required ? '/v2/setup/' : '/app/');
+                window.location.replace(me && me.setup_required ? '/admin/setup/' : '/app/');
                 return;
               }
             } catch (_e) {}
@@ -171,7 +171,7 @@
               if (res.ok) {
                 const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
                 const me = meRes.ok ? await meRes.json().catch(() => null) : null;
-                window.location.href = me && me.setup_required ? '/v2/setup/' : '/app/';
+                window.location.href = me && me.setup_required ? '/admin/setup/' : '/app/';
                 return;
               }
               this.error = 'Invalid credentials';

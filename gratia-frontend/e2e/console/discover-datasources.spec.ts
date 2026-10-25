@@ -4,7 +4,7 @@ test.describe('v2 discover datasources', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/v2/discover/datasources');
+    await page.goto('/admin/discover/datasources');
   });
 
   test('loads the datasources table with KPIs', async ({ page }) => {

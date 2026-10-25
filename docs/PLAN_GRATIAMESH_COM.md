@@ -1,7 +1,7 @@
 # Plan — `gratiamesh.com`: landing en `/` + CTA Demo → Console admin
 
-> **Estado:** plan (pendiente de implementación).  
-> **Objetivo:** que **`https://gratiamesh.com/`** (y `www`) muestre la **landing de marketing** (`landing/`), con un botón **Demo** que lleve a la **Gratia Console** (`/v2/`), sin romper `/app`, API ni TLS en el VPS de prueba/producción.  
+> **Estado:** en curso — Console en **`/admin/`** (sin prefijo `/v2` en UI); landing en `/` vía Caddy en Compose público.  
+> **Objetivo:** que **`https://gratiamesh.com/`** (y `www`) muestre la **landing de marketing** (`landing/`), con un botón **Demo** que lleve a la **Gratia Console** (`/admin/`), sin romper `/app`, API ni TLS en el VPS de prueba/producción.  
 > **Relacionado:** [`PLAN_LANDING_PAGE.md`](PLAN_LANDING_PAGE.md) (contenido y diseño) · [`TEST_VPS_OVH.md`](TEST_VPS_OVH.md) (Compose público) · [`GTM_POSITIONING.md`](GTM_POSITIONING.md).
 
 ---
@@ -12,10 +12,10 @@
 |-------|-----|
 | DNS | `gratiamesh.com` y `www` → VPS OVH (mismo bloque TLS que `vps-*.ovh.net`) |
 | Proxy | Caddy (`deploy/compose`, profile `public`): **todo** el tráfico HTTP(S) → `api:8080` salvo `/grafana/*` |
-| Raíz `/` | Astro embebido en Go: [`gratia-frontend/src/pages/index.astro`](../gratia-frontend/src/pages/index.astro) → **redirect a `/v2/`** |
+| Raíz `/` | Astro embebido en Go: [`gratia-frontend/src/pages/index.astro`](../gratia-frontend/src/pages/index.astro) → **redirect a `/admin/`** |
 | Landing | Carpeta [`landing/`](../landing/) desplegada en **GitHub Pages** (`guestbyte.github.io/gratiamesh/`), canonical/OG apuntan a Pages |
 | CTAs landing | Hero: quickstart + GitHub — **no hay “Live demo”** hacia la instancia pública |
-| Console admin | `https://gratiamesh.com/v2/login` (misma cookie host que el resto del producto) |
+| Console admin | `https://gratiamesh.com/admin/login` (misma cookie host que el resto del producto) |
 
 **Brecha:** el visitante que escribe `gratiamesh.com` entra directo al redirect de la Console, no al mensaje de producto ni al funnel marketing → prueba.
 
@@ -24,8 +24,8 @@
 ## 2. Objetivo (definición de éxito)
 
 1. **`GET /`** devuelve `landing/index.html` (200, cacheable) en `gratiamesh.com` y `www`.
-2. **Botón Demo** visible en hero y barra superior (misma jerarquía que en §3.6 de `PLAN_LANDING_PAGE.md`): destino **`/v2/login`** (misma origen; sin `target=_blank` por defecto para conservar sesión).
-3. Rutas de producto **sin cambio de URL** para usuarios existentes: `/v2/*`, `/app/*`, `/api/*`, `/v1/*`, `/health`, `/docs`, `/openapi.json`, `/metrics`, branding público, etc.
+2. **Botón Demo** visible en hero y barra superior (misma jerarquía que en §3.6 de `PLAN_LANDING_PAGE.md`): destino **`/admin/login`** (misma origen; sin `target=_blank` por defecto para conservar sesión).
+3. Rutas de producto **sin cambio de URL** para usuarios existentes: `/admin/*`, `/app/*`, `/api/*`, `/v1/*`, `/health`, `/docs`, `/openapi.json`, `/metrics`, branding público, etc.
 4. **GitHub Pages** sigue como preview de PRs/contenido; tras el cutover, **canonical y Open Graph** de la landing apuntan a `https://gratiamesh.com/`.
 5. **Verificación:** curl/browser en VPS — `/` HTML de landing; clic Demo → login Console; Lighthouse de la landing en el dominio real ≥ objetivos del plan de landing.
 
@@ -37,7 +37,7 @@
 
 | Opción | Descripción | Pros | Contras |
 |--------|-------------|------|---------|
-| **A — Mismo host, Caddy sirve `landing/`** | Reglas de path en Caddy; estático en `/` y assets de landing; proxy al API para producto | Un certificado, un dominio, Demo en `/v2` relativo, cookies ya alineadas | Hay que mantener lista de prefijos de producto y montar `landing/` en el contenedor Caddy |
+| **A — Mismo host, Caddy sirve `landing/`** | Reglas de path en Caddy; estático en `/` y assets de landing; proxy al API para producto | Un certificado, un dominio, Demo en `/admin` relativo, cookies ya alineadas | Hay que mantener lista de prefijos de producto y montar `landing/` en el contenedor Caddy |
 | **B — Apex → GitHub Pages, producto en subdominio** | `gratiamesh.com` = Pages; `console.gratiamesh.com` = VPS | Landing desacoplada del deploy del producto | Dos orígenes, cookies distintas, Demo = URL absoluta cross-subdomain, más DNS/SSL |
 | **C — Solo cambiar redirect en Go** | Servir landing desde el binario (`go:embed` landing) en `/` | Un solo servicio | Mezcla artefactos marketing + app, `make frontend-embed` más pesado, peor caché/CDN |
 
@@ -51,7 +51,7 @@ Orden de `handle` (más específico primero):
 2. **Producto (proxy `api:8080`)** — matcher `@product` con prefijos/rutas exactas:
    - `/api`, `/api/*`
    - `/v1`, `/v1/*`
-   - `/v2`, `/v2/*`
+   - `/admin`, `/admin/*`
    - `/app`, `/app/*`
    - `/health`, `/livez`, `/metrics`
    - `/docs`, `/docs/*`
@@ -64,7 +64,7 @@ Orden de `handle` (más específico primero):
    - `/` → `index.html`
    - No usar catch-all `try_files` hacia `index.html` salvo para `/` explícito (evitar enmascarar 404 de rutas inventadas que deberían ir al producto).
 
-**Conflictos de path:** la landing usa `assets/`; el embed Astro usa principalmente `/_astro/` y rutas bajo `/v2/`. Riesgo bajo en `/styles.css` y `/landing.js` (nombres propios de la landing). Si en el futuro el producto publicara un fichero homónimo en la raíz, priorizar el matcher `@product` o renombrar assets de landing (`/site/...`) — solo si aparece conflicto real.
+**Conflictos de path:** la landing usa `assets/`; el embed Astro usa principalmente `/_astro/` y rutas bajo `/admin/`. Riesgo bajo en `/styles.css` y `/landing.js` (nombres propios de la landing). Si en el futuro el producto publicara un fichero homónimo en la raíz, priorizar el matcher `@product` o renombrar assets de landing (`/site/...`) — solo si aparece conflicto real.
 
 ### 3.3 Entrega del directorio `landing/` en Compose
 
@@ -94,22 +94,22 @@ Replicar las mismas reglas en `deploy/bare/Caddyfile.public` (y `Caddyfile.docke
 
 | Entorno | URL Demo |
 |---------|----------|
-| Producción / VPS (`gratiamesh.com`) | **`/v2/login`** (relativo) |
-| GitHub Pages (`/gratiamesh/`) | **`https://gratiamesh.com/v2/login`** absoluto (subruta Pages no tiene API) |
+| Producción / VPS (`gratiamesh.com`) | **`/admin/login`** (relativo) |
+| GitHub Pages (`/gratiamesh/`) | **`https://gratiamesh.com/admin/login`** absoluto (subruta Pages no tiene API) |
 | Local agente (k3s / port-forward) | Ocultar Demo o apuntar a `GRATIA_DEMO_URL` si se define |
 
 **Implementación sugerida:** atributo `data-demo-href` en `<html>` o `<body>`:
 
-- Por defecto en build/deploy de producción: `/v2/login`.
+- Por defecto en build/deploy de producción: `/admin/login`.
 - En Pages: inyectar en workflow o segundo `index` snippet — o lógica en `landing.js`: si `location.hostname === 'guestbyte.github.io'` → URL absoluta producción.
 
-Variable de entorno **no** necesaria en el API para v1 si el destino es siempre `/v2/login` en el mismo host. Opcional documentar `LANDING_DEMO_URL` en compose solo para instancias demo con otro hostname.
+Variable de entorno **no** necesaria en el API para v1 si el destino es siempre `/admin/login` en el mismo host. Opcional documentar `LANDING_DEMO_URL` en compose solo para instancias demo con otro hostname.
 
 ### 4.2 Jerarquía de CTAs (actualizar §3.6 de `PLAN_LANDING_PAGE.md`)
 
 | Posición | Primario | Secundario |
 |----------|----------|------------|
-| Hero | **Live demo** → `/v2/login` | `Get started in 30 minutes` → `#quickstart` |
+| Hero | **Live demo** → `/admin/login` | `Get started in 30 minutes` → `#quickstart` |
 | Nav (desktop) | Botón **Demo** (`btn-primary` o `btn-secondary` según diseño) | `Get started` → `#quickstart` |
 | Tras workflow | Mantener quickstart | Añadir enlace texto “Open the Console” → Demo |
 | CTA final | Sin sustituir “Start weaving” (GitHub); opcional tercera línea “Try the live demo” |
@@ -125,7 +125,7 @@ Variable de entorno **no** necesaria en el API para v1 si el destino es siempre 
 ### 4.3 Autenticación y expectativas
 
 - El Demo **no** es login anónimo: lleva a la pantalla de login de la Console.
-- Instancia pública de prueba: credenciales seed documentadas en [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md) — **rotar** en cualquier entorno no-dev; el plan no introduce usuario demo read-only (futuro: cuenta `demo@` + rate limit + `noindex` en `/v2` para crawlers).
+- Instancia pública de prueba: credenciales seed documentadas en [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md) — **rotar** en cualquier entorno no-dev; el plan no introduce usuario demo read-only (futuro: cuenta `demo@` + rate limit + `noindex` en `/admin` para crawlers).
 - **Cookies:** `SameSite=Strict` y host único — sin cambios si landing y Console comparten `gratiamesh.com`.
 - **Rate limit / abuso:** sin cambio en v1; revisar si la instancia pública recibe tráfico masivo tras anunciar Demo.
 
@@ -134,8 +134,8 @@ Variable de entorno **no** necesaria en el API para v1 si el destino es siempre 
 ## 5. SEO y analítica
 
 - **`/`:** `title`, description, OG/Twitter, canonical `https://gratiamesh.com/`.
-- **Console `/v2`:** opcional `noindex` en layout V2 (fase posterior; no bloqueante).
-- **Sitemap:** incluir solo `https://gratiamesh.com/` (landing); no listar `/v2`.
+- **Console `/admin`:** opcional `noindex` en layout V2 (fase posterior; no bloqueante).
+- **Sitemap:** incluir solo `https://gratiamesh.com/` (landing); no listar `/admin`.
 - **Analytics:** alineado con `PLAN_LANDING_PAGE.md` §10 (Plausible/GoatCounter opt-in); evento `demo_click` en el botón si se instrumenta.
 
 ---
@@ -153,7 +153,7 @@ Variable de entorno **no** necesaria en el API para v1 si el destino es siempre 
 - [ ] Volumen `landing` → `/srv/landing:ro` en servicio `caddy`.
 - [ ] Actualizar [`deploy/compose/README.md`](../deploy/compose/README.md) y ejemplo `.env` si hace falta.
 - [ ] Espejo en `deploy/bare/Caddyfile.public`.
-- [ ] Smoke: `curl -sS https://gratiamesh.com/ | head` contiene `<title>` de landing; `curl -sS -o /dev/null -w '%{http_code}' https://gratiamesh.com/v2/login` → 200.
+- [ ] Smoke: `curl -sS https://gratiamesh.com/ | head` contiene `<title>` de landing; `curl -sS -o /dev/null -w '%{http_code}' https://gratiamesh.com/admin/login` → 200.
 
 ### Fase 2 — Landing (`landing/`)
 
@@ -194,8 +194,8 @@ Variable de entorno **no** necesaria en el API para v1 si el destino es siempre 
 
 ## 8. Checklist de aceptación
 
-- [ ] `https://gratiamesh.com/` muestra la landing (no redirect inmediato a `/v2/`).
-- [ ] “Live demo” / “Demo en vivo” lleva a `https://gratiamesh.com/v2/login` y el login carga.
+- [ ] `https://gratiamesh.com/` muestra la landing (no redirect inmediato a `/admin/`).
+- [ ] “Live demo” / “Demo en vivo” lleva a `https://gratiamesh.com/admin/login` y el login carga.
 - [ ] `https://gratiamesh.com/app/` y `https://gratiamesh.com/api/v1/ready` siguen respondiendo vía API.
 - [ ] `https://guestbyte.github.io/gratiamesh/` sigue funcionando; Demo apunta a producción.
 - [ ] `www` y apex equivalentes para `/`.
