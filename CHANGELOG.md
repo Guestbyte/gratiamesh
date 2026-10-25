@@ -39,6 +39,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - feat(sandbox): Docker operator for MCP runners in Compose
 
+## [0.4.1] - 2026-10-25
+
+### Fixes
+
+- fix(sandbox): use host bundle dir for Docker MCP runners via socket
+
 ## [Unreleased]
 
 ### Security
