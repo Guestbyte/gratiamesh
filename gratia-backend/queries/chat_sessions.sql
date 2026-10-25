@@ -15,6 +15,9 @@ LIMIT $2 OFFSET $3;
 -- name: UpdateChatSessionTitle :exec
 UPDATE gratia.chat_sessions SET title = $2, updated_at = now() WHERE id = $1;
 
+-- name: UpdateChatSessionMetadata :exec
+UPDATE gratia.chat_sessions SET metadata = $2, updated_at = now() WHERE id = $1;
+
 -- name: UpdateChatSessionActivity :exec
 UPDATE gratia.chat_sessions SET last_active_at = now(), message_count = $2 WHERE id = $1;
 
