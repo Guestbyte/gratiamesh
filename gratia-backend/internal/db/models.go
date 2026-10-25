@@ -255,6 +255,10 @@ type GratiaAppSetting struct {
 	EvalOperationalConfig []byte             `db:"eval_operational_config" json:"evalOperationalConfig"`
 	SetupCompletedAt      pgtype.Timestamptz `db:"setup_completed_at" json:"setupCompletedAt"`
 	SetupIntent           []byte             `db:"setup_intent" json:"setupIntent"`
+	// MIME type for end-user favicon (PNG/JPEG/GIF/WebP).
+	BrandingFaviconMime       pgtype.Text `db:"branding_favicon_mime" json:"brandingFaviconMime"`
+	BrandingFaviconData       []byte      `db:"branding_favicon_data" json:"brandingFaviconData"`
+	BrandingFaviconStorageKey pgtype.Text `db:"branding_favicon_storage_key" json:"brandingFaviconStorageKey"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).

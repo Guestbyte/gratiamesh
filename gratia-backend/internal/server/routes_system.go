@@ -127,6 +127,16 @@ func (s *Server) registerSystemRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/branding/favicon", http.HandlerFunc(handlers.GetBrandingFavicon), &docs.Route{
+		Summary:     "Favicon de sistema",
+		Description: "Icono de marca para /app y login (sin autenticación).",
+		OperationID: "getBrandingFavicon",
+		Tags:        []string{"Branding"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Bytes de imagen"},
+		},
+	})
+
 	s.registerRoute(http.MethodGet, "/api/v1/branding/avatar", http.HandlerFunc(handlers.GetBrandingAvatar), &docs.Route{
 		Summary:     "Avatar de sistema",
 		Description: "Imagen de marca (PNG/JPEG/GIF/WebP) sin autenticaci?n.",

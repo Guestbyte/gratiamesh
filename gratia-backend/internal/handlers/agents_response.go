@@ -36,6 +36,7 @@ type agentResponse struct {
 	CreatedAt           pgtype.Timestamptz     `json:"createdAt"`
 	UpdatedAt           pgtype.Timestamptz     `json:"updatedAt"`
 	LLMID               uuid.NullUUID          `json:"llmId"`
+	LlmDisplayName      string                 `json:"llmDisplayName,omitempty"`
 	Description         pgtype.Text            `json:"description"`
 	Temperature         pgtype.Float8          `json:"temperature"`
 	ReasoningEffort     pgtype.Text            `json:"reasoningEffort"`
@@ -183,6 +184,7 @@ func evalSoftGateForAgent(ctx context.Context, agent db.GratiaAgent) *eval.EvalW
 }
 
 func writeAgentsJSON(w http.ResponseWriter, ctx context.Context, agents []db.GratiaAgent) {
+	queries := db.New(db.Pool)
 	out := make([]agentResponse, 0, len(agents))
 	for _, a := range agents {
 		resp := newAgentResponse(a,
@@ -191,6 +193,15 @@ func writeAgentsJSON(w http.ResponseWriter, ctx context.Context, agents []db.Gra
 			effectiveToolIDsForAgent(ctx, a.ID),
 		)
 		resp.EvalWarning = evalSoftGateForAgent(ctx, a)
+		if a.LLMID.Valid {
+			if llm, err := queries.GetLLMByID(ctx, a.LLMID.UUID); err == nil {
+				if llm.ModelName != "" {
+					resp.LlmDisplayName = llm.ModelName
+				} else {
+					resp.LlmDisplayName = llm.Name
+				}
+			}
+		}
 		out = append(out, resp)
 	}
 	w.Header().Set("Content-Type", "application/json")
