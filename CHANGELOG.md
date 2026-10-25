@@ -51,6 +51,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - fix(mcp): allow Docker sandbox runner hosts in SSRF private allowlist
 
+## [0.5.0] - 2026-10-25
+
+### Features
+
+- feat(compose): publish mcp-go image and seed Go/Node sandbox deploy defaults
+
 ## [Unreleased]
 
 ### Security
