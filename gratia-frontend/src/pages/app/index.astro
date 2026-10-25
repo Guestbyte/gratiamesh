@@ -68,47 +68,71 @@ export const prerender = true;
         </div>
       </section>
 
-      <nav class="app-side__list" aria-label="Conversations">
+      <nav class="app-side__list" aria-label="Conversations" @scroll.passive="if ($el.scrollTop + $el.clientHeight >= $el.scrollHeight - 40) loadMoreSessions()">
         <template x-if="!sessionsLoaded">
           <p class="app-side__hint">Loading…</p>
         </template>
-        <template x-if="sessionsLoaded && filteredSessions.length === 0">
+        <template x-if="sessionsLoaded && orderedSessions.length === 0">
           <p class="app-side__hint">No conversations yet.</p>
         </template>
-        <template x-for="s in filteredSessions" :key="s.id">
-          <div class="app-side__row" :class="{ 'app-side__row--active': s.id === sessionId }">
-            <template x-if="renamingId === s.id">
-              <form class="app-rename" @submit.prevent="commitRename(s.id)">
-                <input x-model="renameVal[s.id]" class="app-input" @keydown.escape="renamingId=''" autofocus />
-              </form>
-            </template>
-            <template x-if="renamingId !== s.id">
-              <button
-                type="button"
-                class="app-side__item"
-                @click="openSession(s.id)"
-                :title="sessionTitle(s)"
-              >
-                <span class="app-side__item-title" x-text="sessionTitle(s)"></span>
-              </button>
-            </template>
-            <div class="app-side__act" x-show="renamingId !== s.id">
-              <button
-                type="button"
-                class="app-side__toggle-btn"
-                aria-label="Conversation options"
-                @click="toggleItemMenu(s.id)"
-                data-testid="app-item-menu"
-              >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-              </button>
-              <div x-show="itemMenu === s.id" x-cloak @click.outside="itemMenu = ''" class="app-item-menu">
-                <button type="button" class="app-item-menu__item" @click="startRename(s.id)">Rename</button>
-                <button type="button" class="app-item-menu__item app-item-menu__item--danger" @click="confirmDelete(s.id)">Delete</button>
+        <template x-if="sessionGroups().pinned.length">
+          <p class="app-side__group-label">Pinned</p>
+          <template x-for="s in sessionGroups().pinned" :key="'p'+s.id">
+            <div class="app-side__row" :class="{ 'app-side__row--active': s.id === sessionId }" x-data="{ sid: s.id }">
+              <template x-if="renamingId === s.id">
+                <form class="app-rename" @submit.prevent="commitRename(s.id)">
+                  <input x-model="renameVal[s.id]" class="app-input" @keydown.escape="renamingId=''" autofocus />
+                </form>
+              </template>
+              <template x-if="renamingId !== s.id">
+                <button type="button" class="app-side__item" @click="openSession(s.id)" :title="sessionTitle(s)">
+                  <span class="app-side__item-pin" aria-hidden="true">★</span>
+                  <span class="app-side__item-title" x-text="sessionTitle(s)"></span>
+                </button>
+              </template>
+              <div class="app-side__act" x-show="renamingId !== s.id">
+                <button type="button" class="app-side__toggle-btn" aria-label="Conversation options" @click="toggleItemMenu(s.id)" data-testid="app-item-menu">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+                </button>
+                <div x-show="itemMenu === s.id" x-cloak @click.outside="itemMenu = ''" class="app-item-menu">
+                  <button type="button" class="app-item-menu__item" @click="togglePin(s)">Unpin</button>
+                  <button type="button" class="app-item-menu__item" @click="startRename(s.id)">Rename</button>
+                  <button type="button" class="app-item-menu__item app-item-menu__item--danger" @click="confirmDelete(s.id)">Delete</button>
+                </div>
               </div>
             </div>
-          </div>
+          </template>
         </template>
+        <template x-for="group in [{key:'today',label:'Today',items:sessionGroups().today},{key:'week',label:'This week',items:sessionGroups().week},{key:'older',label:'Earlier',items:sessionGroups().older}]" :key="group.key">
+          <template x-if="group.items.length">
+            <p class="app-side__group-label" x-text="group.label"></p>
+            <template x-for="s in group.items" :key="group.key + s.id">
+              <div class="app-side__row" :class="{ 'app-side__row--active': s.id === sessionId }">
+                <template x-if="renamingId === s.id">
+                  <form class="app-rename" @submit.prevent="commitRename(s.id)">
+                    <input x-model="renameVal[s.id]" class="app-input" @keydown.escape="renamingId=''" autofocus />
+                  </form>
+                </template>
+                <template x-if="renamingId !== s.id">
+                  <button type="button" class="app-side__item" @click="openSession(s.id)" :title="sessionTitle(s)">
+                    <span class="app-side__item-title" x-text="sessionTitle(s)"></span>
+                  </button>
+                </template>
+                <div class="app-side__act" x-show="renamingId !== s.id">
+                  <button type="button" class="app-side__toggle-btn" aria-label="Conversation options" @click="toggleItemMenu(s.id)" data-testid="app-item-menu">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+                  </button>
+                  <div x-show="itemMenu === s.id" x-cloak @click.outside="itemMenu = ''" class="app-item-menu">
+                    <button type="button" class="app-item-menu__item" @click="togglePin(s)">Pin</button>
+                    <button type="button" class="app-item-menu__item" @click="startRename(s.id)">Rename</button>
+                    <button type="button" class="app-item-menu__item app-item-menu__item--danger" @click="confirmDelete(s.id)">Delete</button>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </template>
+        </template>
+        <p class="app-side__hint" x-show="sessionsLoadingMore">Loading more…</p>
       </nav>
 
       <div class="app-side__foot">
@@ -142,7 +166,29 @@ export const prerender = true;
             <path d="M4 6h16M4 12h16M4 18h16"/>
           </svg>
         </button>
-        <span class="app-topbar__title" x-text="sessionId ? sessionTitle(sessions.find(s => s.id === sessionId) || {}) : (defaultAgent?.name || 'GratiaMesh')"></span>
+        <div class="app-topbar__pickers">
+          <div class="app-picker" @click.outside="agentMenuOpen = false">
+            <button type="button" class="app-picker__btn" @click="agentMenuOpen = !agentMenuOpen" data-testid="app-agent-picker">
+              <img class="app-picker__avatar" :src="gmAgentAvatarUrl(defaultAgent)" alt="" width="22" height="22" x-show="gmAgentAvatarUrl(defaultAgent)" />
+              <span class="app-picker__avatar app-picker__avatar--fallback" x-show="!gmAgentAvatarUrl(defaultAgent)" x-text="(defaultAgent?.name || '?').slice(0,1).toUpperCase()"></span>
+              <span class="app-picker__label" x-text="defaultAgent?.name || 'Select assistant'"></span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="app-picker__menu" x-show="agentMenuOpen" x-cloak>
+              <template x-for="a in agentsForPicker" :key="a.id">
+                <div class="app-picker__row">
+                  <button type="button" class="app-picker__item" @click="selectAgent(a)">
+                    <span x-text="a.name"></span>
+                    <small x-text="a.llmDisplayName || ''"></small>
+                  </button>
+                  <button type="button" class="app-picker__star" :class="{ 'app-picker__star--on': isFavoriteAgent(a.id) }" @click.stop="toggleFavoriteAgent(a)" :aria-label="isFavoriteAgent(a.id) ? 'Remove favorite' : 'Add favorite'" data-testid="app-agent-fav">★</button>
+                </div>
+              </template>
+            </div>
+          </div>
+          <span class="app-topbar__model" x-text="activeModelLabel" title="Model configured for this assistant"></span>
+        </div>
+        <span class="app-topbar__title" x-text="sessionId ? sessionTitle(sessions.find(s => s.id === sessionId) || {}) : ''"></span>
       </header>
       <template x-if="!sessionId && !busy">
         <section class="app-empty">
@@ -173,6 +219,15 @@ export const prerender = true;
       </template>
 
       <section class="app-transcript" x-show="sessionId" x-cloak x-ref="transcript">
+        <button
+          type="button"
+          class="app-scroll-fab"
+          x-show="showScrollFab"
+          x-cloak
+          @click="scrollBottom()"
+          data-testid="app-scroll-bottom"
+          aria-label="Scroll to bottom"
+        >↓</button>
         <button
           type="button"
           class="app-load-earlier"
@@ -398,7 +453,7 @@ export const prerender = true;
   }
 
   .app-topbar {
-    display: none;
+    display: flex;
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
@@ -414,6 +469,62 @@ export const prerender = true;
     background: var(--surface);
     color: var(--text);
     cursor: pointer;
+  }
+  .app-topbar__pickers {
+    display: flex; align-items: center; gap: 0.65rem; flex: 1; min-width: 0;
+  }
+  .app-topbar__model {
+    font-size: 0.75rem; color: var(--text-muted);
+    max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .app-picker { position: relative; }
+  .app-picker__btn {
+    display: flex; align-items: center; gap: 0.4rem;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--border);
+    border-radius: var(--app-radius, var(--radius-md));
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.82rem; font-weight: 600;
+    cursor: pointer; max-width: min(240px, 42vw);
+  }
+  .app-picker__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .app-picker__avatar { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+  .app-picker__avatar--fallback {
+    display: flex; align-items: center; justify-content: center;
+    background: var(--app-primary, var(--accent)); color: var(--app-on-primary, #fff);
+    font-size: 0.7rem; font-weight: 700;
+  }
+  .app-picker__menu {
+    position: absolute; left: 0; top: calc(100% + 4px); z-index: 40;
+    min-width: 260px; max-height: 280px; overflow-y: auto;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-md); box-shadow: var(--shadow-lg); padding: 0.25rem;
+  }
+  .app-picker__row { display: flex; align-items: stretch; gap: 0; }
+  .app-picker__item {
+    flex: 1; text-align: left; padding: 0.45rem 0.55rem;
+    border: none; background: transparent; cursor: pointer; color: var(--text);
+    display: flex; flex-direction: column; gap: 0.1rem;
+  }
+  .app-picker__item small { color: var(--text-muted); font-size: 0.72rem; }
+  .app-picker__item:hover { background: color-mix(in srgb, var(--text-muted) 10%, transparent); }
+  .app-picker__star {
+    width: 2rem; border: none; background: transparent; cursor: pointer;
+    color: var(--text-muted); font-size: 1rem;
+  }
+  .app-picker__star--on { color: var(--app-accent, var(--accent)); }
+  .app-side__group-label {
+    font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--text-muted);
+    padding: 0.65rem 0.85rem 0.25rem;
+  }
+  .app-side__item-pin { margin-right: 0.25rem; color: var(--app-accent, var(--accent)); font-size: 0.72rem; }
+  .app-scroll-fab {
+    position: sticky; bottom: 0.75rem; left: 50%; transform: translateX(-50%);
+    z-index: 5; width: 2.25rem; height: 2.25rem; border-radius: 50%;
+    border: 1px solid var(--border); background: var(--surface);
+    box-shadow: var(--shadow-md); cursor: pointer;
   }
   .app-topbar__title {
     font-size: 0.9rem;

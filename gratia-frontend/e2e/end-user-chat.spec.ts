@@ -7,6 +7,7 @@ test.describe('End-user chat (/app)', () => {
     // The shell mounts inside the end-user layout (no admin rail).
     await expect(page.locator('#app-wrap')).toBeVisible();
     await expect(page.getByTestId('app-new-chat')).toBeVisible();
+    await expect(page.getByTestId('app-agent-picker')).toBeVisible();
     await expect(page.getByTestId('app-input')).toBeVisible();
     await expect(page.getByTestId('app-send')).toBeVisible();
     await expect(page.getByTestId('app-attach')).toBeVisible();
