@@ -23,7 +23,8 @@ Sin ningún tag `vX.Y.Z` en el repo, el primer build publica el contenido actual
 |-------|--------|-----------------|
 | Git | `vX.Y.Z` | Solo en un release. Apunta al commit de producto, no al commit `chore(release)`. |
 | Docker Hub | `guestbyte/gratiamesh:api-X.Y.Z` y `:worker-X.Y.Z` | El mismo release. Sin el prefijo `v`. |
-| Docker Hub | `:api` y `:worker` | Cada build de imagen en `main`. Es el canal móvil, no una versión. |
+| Docker Hub | `:sandbox-operator-X.Y.Z`, `:mcp-go-X.Y.Z` | Compose MCP operator y runner Go (sandboxes `runtime_language=go`). |
+| Docker Hub | `:api`, `:worker`, `:sandbox-operator`, `:mcp-go` | Canal móvil en cada build que toque backend/frontend/workflow. |
 | Docker Hub | `:worker-amd64` y `:worker-arm64` | Piezas de una sola arquitectura. El manifiesto `:worker` y `:worker-X.Y.Z` las junta. No son versiones. |
 
 No se publican tags `api-<sha>` ni `worker-<sha>`. El commit va dentro del binario (`/api/v1/version`) y en el tag git. Cada publicación borra las tags de ese tipo que hayan quedado en el Hub. `api-amd64` y `api-arm64` son restos de un build antiguo. La imagen de API se publica ya multi-arch bajo `:api` y `:api-X.Y.Z`.
