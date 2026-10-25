@@ -174,6 +174,7 @@ test.describe('End-user chat (/app)', () => {
     await page.goto('/app/');
 
     await expect(page.getByTestId('app-sidebar-toggle')).toBeVisible();
+    await expect(page.getByTestId('app-agent-picker')).toBeVisible();
     const overflowX = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(overflowX).toBe(false);
 
