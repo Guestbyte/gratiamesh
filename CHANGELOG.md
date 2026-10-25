@@ -45,6 +45,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - fix(sandbox): use host bundle dir for Docker MCP runners via socket
 
+## [0.4.2] - 2026-10-25
+
+### Fixes
+
+- fix(mcp): allow Docker sandbox runner hosts in SSRF private allowlist
+
 ## [Unreleased]
 
 ### Security
