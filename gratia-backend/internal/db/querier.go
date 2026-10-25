@@ -40,6 +40,7 @@ type Querier interface {
 	ClearAgentTools(ctx context.Context, agentID uuid.UUID) error
 	ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error)
 	ClearBrandingAvatarObject(ctx context.Context) (GratiaAppSetting, error)
+	ClearBrandingFaviconObject(ctx context.Context) (GratiaAppSetting, error)
 	ClearKnowledgeDocumentLastError(ctx context.Context, arg ClearKnowledgeDocumentLastErrorParams) error
 	ClearKnowledgeLastError(ctx context.Context, id uuid.UUID) error
 	ClearLLMAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaLLM, error)
@@ -569,6 +570,8 @@ type Querier interface {
 	SetAgentSponsor(ctx context.Context, arg SetAgentSponsorParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
 	SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAvatarObjectParams) (GratiaAppSetting, error)
+	SetBrandingFavicon(ctx context.Context, arg SetBrandingFaviconParams) (GratiaAppSetting, error)
+	SetBrandingFaviconObject(ctx context.Context, arg SetBrandingFaviconObjectParams) (GratiaAppSetting, error)
 	SetEvalOperationalConfig(ctx context.Context, evalOperationalConfig []byte) ([]byte, error)
 	// Agent versioning stamp (docs/PLAN_AGENT_VERSIONING.md §6).
 	SetEvalRunTargetAgentVersion(ctx context.Context, arg SetEvalRunTargetAgentVersionParams) (GratiaEvalRun, error)
@@ -605,6 +608,7 @@ type Querier interface {
 	UpdateChatMessageContent(ctx context.Context, arg UpdateChatMessageContentParams) (GratiaChatMessage, error)
 	UpdateChatMessageTelemetry(ctx context.Context, arg UpdateChatMessageTelemetryParams) error
 	UpdateChatSessionActivity(ctx context.Context, arg UpdateChatSessionActivityParams) error
+	UpdateChatSessionMetadata(ctx context.Context, arg UpdateChatSessionMetadataParams) error
 	UpdateChatSessionTitle(ctx context.Context, arg UpdateChatSessionTitleParams) error
 	UpdateConfigExportCompleted(ctx context.Context, arg UpdateConfigExportCompletedParams) (GratiaConfigExport, error)
 	UpdateConfigExportFailed(ctx context.Context, arg UpdateConfigExportFailedParams) (GratiaConfigExport, error)

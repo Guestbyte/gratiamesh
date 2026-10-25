@@ -100,6 +100,31 @@ func (s *Server) registerSettingsRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodPost, "/api/v1/app-settings/branding/favicon", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.PostBrandingFavicon)), &docs.Route{
+		Summary:     "Subir favicon de sistema",
+		Description: "PNG/JPEG/GIF/WebP, máx. 2 MB (solo admin).",
+		OperationID: "postBrandingFavicon",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Settings con favicon", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodDelete, "/api/v1/app-settings/branding/favicon", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.DeleteBrandingFavicon)), &docs.Route{
+		Summary:     "Eliminar favicon de sistema",
+		OperationID: "deleteBrandingFavicon",
+		Tags:        []string{"Settings"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Favicon eliminado", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
 	s.registerRoute(http.MethodDelete, "/api/v1/app-settings/branding/avatar", deps.withPerm("settings.manage")(http.HandlerFunc(handlers.DeleteBrandingAvatar)), &docs.Route{
 		Summary:     "Eliminar avatar de sistema",
 		OperationID: "deleteBrandingAvatar",

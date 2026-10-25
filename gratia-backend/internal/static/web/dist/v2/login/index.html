@@ -389,12 +389,36 @@ window.__i18nData = {
     });
   }
 
+  function setBrandFavicon(faviconUrl) {
+    if (!faviconUrl) return;
+    const href = String(faviconUrl) + '?t=' + Date.now();
+    let link = document.querySelector('link[data-gm-brand-favicon]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      link.setAttribute('data-gm-brand-favicon', '1');
+      document.head.appendChild(link);
+    }
+    link.href = href;
+  }
+
   function setBrandTheme(theme) {
     if (!theme || typeof theme !== 'object') return;
     const root = document.documentElement;
-    if (theme.accent && /^#[0-9a-fA-F]{6}$/.test(String(theme.accent))) {
-      root.style.setProperty('--accent', String(theme.accent));
-    }
+    const hexKeys = [
+      ['primary', '--app-primary'],
+      ['secondary', '--app-secondary'],
+      ['accent', '--app-accent'],
+      ['surface', '--app-surface'],
+      ['on_primary', '--app-on-primary'],
+    ];
+    hexKeys.forEach(([key, varName]) => {
+      const v = theme[key];
+      if (v && /^#[0-9a-fA-F]{6}$/.test(String(v))) {
+        root.style.setProperty(varName, String(v));
+        if (key === 'accent') root.style.setProperty('--accent', String(v));
+      }
+    });
     if (theme.radius) {
       const map = { sm: '6px', md: '10px', lg: '14px' };
       if (map[theme.radius]) root.style.setProperty('--app-radius', map[theme.radius]);
@@ -406,6 +430,7 @@ window.__i18nData = {
     setBrandName(data.app_display_name);
     setBrandAvatar(data.avatar_url);
     setBrandTheme(data.brand_theme);
+    if (data.favicon_url) setBrandFavicon(data.favicon_url);
   };
 
   /** Agent avatar image URL ('' when the agent has no custom avatar). */

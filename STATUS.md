@@ -92,6 +92,7 @@ Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). Post-MVP
 | **Alias API `/api/v1/chat/*`** | Alias estable de sessions/messages/run/attachments para que `/app` no filtre el nombre "playground" (D10). |
 | **Adjuntos imagen** | Upload multipart en el composer de `/app` (`POST …/sessions/{id}/attachments`) con vista previa y `attachment_ids` en el run. |
 | **E2E** | `e2e/end-user-chat.spec.ts`: shell `/app` carga, empty state, menú de perfil. |
+| **Plan ampliado (2026-10-25)** | P2 marcado parcial; nueva fase **P2.5** (topbar agente/modelo, favoritos, pinned, deep-link `/app/c/{id}`, cerrar tokens branding). Decisiones D12–D15 y checklists en [`docs/PLAN_END_USER_CHAT.md`](docs/PLAN_END_USER_CHAT.md) · paridad G20–G24 en [`docs/PLAN_END_USER_CHAT_PARITY.md`](docs/PLAN_END_USER_CHAT_PARITY.md). |
 
 ---
 
