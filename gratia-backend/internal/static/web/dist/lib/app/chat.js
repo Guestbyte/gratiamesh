@@ -34,11 +34,46 @@
         myDocsLoaded: false,
         uploadingDoc: false,
         ase: {},
+        agentMenuOpen: false,
+        favoriteAgentIds: [],
+        favoriteLlmIds: [],
+        sessionsHasMore: false,
+        sessionsOffset: 0,
+        sessionsLoadingMore: false,
+        showScrollFab: false,
 
         get filteredSessions() {
           const q = this.sessionQuery.trim().toLowerCase();
           if (!q) return this.sessions;
           return this.sessions.filter((s) => this.sessionTitle(s).toLowerCase().includes(q));
+        },
+        get orderedSessions() {
+          const list = [...this.filteredSessions];
+          list.sort((a, b) => {
+            const pa = this.sessionPinned(a) ? 1 : 0;
+            const pb = this.sessionPinned(b) ? 1 : 0;
+            if (pa !== pb) return pb - pa;
+            const ta = Date.parse(a.lastActiveAt || a.last_active_at || a.createdAt || 0) || 0;
+            const tb = Date.parse(b.lastActiveAt || b.last_active_at || b.createdAt || 0) || 0;
+            return tb - ta;
+          });
+          return list;
+        },
+        get agentsForPicker() {
+          const fav = new Set(this.favoriteAgentIds || []);
+          const list = [...(this.agents || [])];
+          list.sort((a, b) => {
+            const fa = fav.has(a.id) ? 1 : 0;
+            const fb = fav.has(b.id) ? 1 : 0;
+            if (fa !== fb) return fb - fa;
+            return String(a.name || '').localeCompare(String(b.name || ''));
+          });
+          return list;
+        },
+        get activeModelLabel() {
+          const a = this.defaultAgent;
+          if (!a) return 'No assistant';
+          return a.llmDisplayName || a.llm_display_name || (a.llmId ? 'Model linked' : 'Default model');
         },
         get assistantName() { return (this.defaultAgent && this.defaultAgent.name) || 'Assistant'; },
         get assistantAvatar() { return (this.assistantName || 'A').slice(0, 1).toUpperCase(); },
@@ -55,8 +90,61 @@
 
         sessionTitle(s) {
           if (s.title && String(s.title).trim()) return String(s.title).trim();
-          if (s.metadata && typeof s.metadata === 'object' && s.metadata.preview) return String(s.metadata.preview);
+          const meta = this.parseSessionMeta(s);
+          if (meta.preview) return String(meta.preview);
           return 'New conversation';
+        },
+        parseSessionMeta(s) {
+          if (!s) return {};
+          let m = s.metadata;
+          if (!m) return {};
+          if (typeof m === 'string') {
+            try {
+              const bin = atob(m);
+              const bytes = new Uint8Array(bin.length);
+              for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+              m = JSON.parse(new TextDecoder().decode(bytes));
+            } catch (_e) {
+              try { m = JSON.parse(m); } catch (_e2) { return {}; }
+            }
+          }
+          return (m && typeof m === 'object') ? m : {};
+        },
+        sessionPinned(s) { return !!this.parseSessionMeta(s).pinned; },
+        normalizeSession(s) {
+          const out = Object.assign({}, s);
+          out.metadata = this.parseSessionMeta(s);
+          return out;
+        },
+        sessionGroups() {
+          const now = Date.now();
+          const day = 86400000;
+          const g = { pinned: [], today: [], week: [], older: [] };
+          for (const s of this.orderedSessions) {
+            if (this.sessionPinned(s)) { g.pinned.push(s); continue; }
+            const t = Date.parse(s.lastActiveAt || s.last_active_at || s.createdAt || 0) || 0;
+            const age = now - t;
+            if (age < day) g.today.push(s);
+            else if (age < 7 * day) g.week.push(s);
+            else g.older.push(s);
+          }
+          return g;
+        },
+        isFavoriteAgent(id) { return (this.favoriteAgentIds || []).includes(id); },
+        async patchPreferences(partial) {
+          const prefs = Object.assign({}, (window.__gmMe && window.__gmMe.preferences) || {}, partial);
+          try {
+            const res = await fetch('/api/v1/users/me', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ preferences: prefs }),
+            });
+            if (res.ok) {
+              const u = await res.json();
+              window.__gmMe = u;
+            }
+          } catch (_e) {}
         },
 
         // --- Markdown rendering (safe: escape, then transform) ---
@@ -160,12 +248,18 @@
           await this.loadAgents();
           this.loadBranding();
           this.loadMyDocs();
-          // bind copy for code blocks
           this.$nextTick(() => this.bindCodeCopy());
           await this.loadSessions();
+          let deep = '';
+          try { deep = sessionStorage.getItem('gratia.app.deeplink') || ''; if (deep) sessionStorage.removeItem('gratia.app.deeplink'); } catch (_e) {}
+          const pathMatch = location.pathname.match(/^\/app\/c\/([0-9a-f-]{36})/i);
+          if (pathMatch) deep = pathMatch[1];
           const qs = new URLSearchParams(location.search);
-          if (qs.get('session')) this.openSession(qs.get('session'));
+          const sid = deep || qs.get('session');
+          if (sid) await this.openSession(sid);
           else this.draft = this.loadDraft();
+          const tr = this.$refs && this.$refs.transcript;
+          if (tr) tr.addEventListener('scroll', () => { this.showScrollFab = !this.autoScroll(); });
           this.focusInput();
         },
 
@@ -192,20 +286,34 @@
             this.userEmail = u.email || '';
             this.userInitial = name.slice(0, 1).toUpperCase();
             this.locale = (u.preferences && u.preferences.locale) || 'en';
-            if (u.preferences && u.preferences.default_agent_id) {
-              this.defaultAgent = { id: u.preferences.default_agent_id };
+            if (u.preferences) {
+              if (u.preferences.default_agent_id) {
+                this.defaultAgent = { id: u.preferences.default_agent_id };
+              }
+              this.favoriteAgentIds = Array.isArray(u.preferences.favorite_agent_ids) ? u.preferences.favorite_agent_ids : [];
+              this.favoriteLlmIds = Array.isArray(u.preferences.favorite_llm_ids) ? u.preferences.favorite_llm_ids : [];
             }
             window.__gmMe = u;
           } catch (_e) { window.location.replace('/app/login'); }
         },
-        async loadSessions() {
+        async loadSessions(append) {
+          const offset = append ? this.sessionsOffset : 0;
           try {
-            const res = await fetch('/api/v1/chat/sessions', { credentials: 'include' });
+            const res = await fetch(`/api/v1/chat/sessions?limit=50&offset=${offset}`, { credentials: 'include' });
             if (!res.ok) return;
             const data = await res.json();
-            this.sessions = (data.sessions || []).filter((s) => !s.agentId || s.agentId);
+            const batch = (data.sessions || []).map((s) => this.normalizeSession(s)).filter((s) => s.agentId || s.agent_id);
+            if (append) this.sessions = this.sessions.concat(batch);
+            else this.sessions = batch;
+            this.sessionsHasMore = !!data.has_more;
+            this.sessionsOffset = this.sessions.length;
           } catch (_e) {}
           this.sessionsLoaded = true;
+        },
+        async loadMoreSessions() {
+          if (!this.sessionsHasMore || this.sessionsLoadingMore) return;
+          this.sessionsLoadingMore = true;
+          try { await this.loadSessions(true); } finally { this.sessionsLoadingMore = false; }
         },
         async loadAgents() {
           try {
@@ -293,14 +401,32 @@
 
         setDefaultAgent(a) {
           this.defaultAgent = a;
-          const prefs = Object.assign({}, (window.__gmMe && window.__gmMe.preferences) || {}, { default_agent_id: a.id });
-          fetch('/api/v1/users/me', {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ preferences: prefs }),
-          }).catch(() => {});
-          if (!this.sessionId) this.newChat();
+          this.patchPreferences({ default_agent_id: a.id });
+        },
+        async selectAgent(a) {
+          if (!a) return;
+          const changing = this.defaultAgent && this.defaultAgent.id !== a.id;
+          if (this.sessionId && changing) {
+            const ok = await window.gmConfirm({
+              title: 'Change assistant',
+              message: 'Changing the assistant starts a new conversation. Continue?',
+              confirmText: 'New chat',
+            });
+            if (!ok) return;
+            await this.newChat();
+          }
+          this.setDefaultAgent(a);
+          this.agentMenuOpen = false;
+        },
+        async toggleFavoriteAgent(a) {
+          if (!a || !a.id) return;
+          const ids = [...(this.favoriteAgentIds || [])];
+          const i = ids.indexOf(a.id);
+          if (i >= 0) ids.splice(i, 1);
+          else ids.push(a.id);
+          if (ids.length > 20) ids.splice(0, ids.length - 20);
+          this.favoriteAgentIds = ids;
+          await this.patchPreferences({ favorite_agent_ids: ids });
         },
 
         /* ---- session navigation ---- */
@@ -314,6 +440,7 @@
           this.clearPending();
           this.draft = this.loadDraft();
           history.replaceState({}, '', '/app/');
+          this.agentMenuOpen = false;
           this.focusInput();
         },
         closeMobileSide() {
@@ -323,7 +450,7 @@
           this.closeMobileSide();
           this.persistDraft();
           this.sessionId = id;
-          history.replaceState({}, '', '/app/?session=' + id);
+          history.replaceState({}, '', '/app/c/' + id);
           this.error = '';
           this.messages = [];
           this.hasMore = false;
@@ -335,7 +462,11 @@
             this.messages = data.messages || [];
             this.hasMore = !!data.hasMore;
             const s = this.sessions.find((x) => x.id === id);
-            if (s && s.agentId && !this.defaultAgent) this.defaultAgent = { id: s.agentId };
+            const aid = s && (s.agentId || s.agent_id);
+            if (aid) {
+              const ag = this.agents.find((x) => x.id === aid) || { id: aid };
+              this.defaultAgent = ag;
+            }
           } catch (_e) { this.error = 'Could not load conversation.'; }
           this.$nextTick(() => this.scrollBottom());
         },
@@ -694,6 +825,22 @@
           this.renamingId = id;
           this.$set(this.renameVal, id, this.sessionTitle(s));
           this.$nextTick(() => { const inp = document.querySelector('.app-rename .app-input'); if (inp) inp.focus(); });
+        },
+        async togglePin(s) {
+          if (!s || !s.id) return;
+          this.itemMenu = '';
+          const pinned = !this.sessionPinned(s);
+          try {
+            const res = await fetch(`/api/v1/chat/sessions/${s.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ pinned }),
+            });
+            if (!res.ok) { this.error = 'Could not update conversation.'; return; }
+            s.metadata = Object.assign({}, this.parseSessionMeta(s), { pinned });
+            await this.loadSessions();
+          } catch (_e) { this.error = 'Could not update conversation.'; }
         },
         async commitRename(id) {
           const title = (this.renameVal[id] || '').trim();
