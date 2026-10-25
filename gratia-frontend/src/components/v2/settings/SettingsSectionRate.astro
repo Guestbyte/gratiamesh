@@ -1,0 +1,75 @@
+        <section id="section-rate" data-sec="rate" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg>
+            </span>
+            <div class="g2-sec__head-text">
+              <div class="g2-sec__title-row">
+                <h2 class="g2-sec__title" data-i18n="settings.secRateLimit">Rate limit</h2>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-help-btn"
+                  @click="openHelp('rate')"
+                  data-testid="v2-settings-rate-help"
+                  :aria-label="helpTitle('rate')"
+                  :title="helpTitle('rate')"
+                >ℹ</button>
+              </div>
+              <p class="g2-sec__desc" data-i18n="settings.descRateLimit">Guard the API against bursts.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.enableRateLimit">Enable rate limiting</span>
+                <small data-i18n="settings.enableRateLimitHint">Applies globally to API requests.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.rate_limit_enabled" data-testid="v2-settings-rate-enabled" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row" x-show="form.rate_limit_enabled" x-cloak>
+              <div class="g2-row__label">
+                <span data-i18n="settings.requestsPerMinute">Requests per minute</span>
+                <small data-i18n="settings.requestsPerMinuteHint">Per-IP allowance once enabled.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.rate_limit_per_minute" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-rate-rpm" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.evalHardGate">Eval hard gate</span>
+                <small data-i18n="settings.evalHardGateHint">Blocks agent Save and prompt-improve Accept when the linked suite fails thresholds. Accept can override with force (audited).</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.eval_hard_gate_enabled" data-testid="v2-settings-eval-hard-gate" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.evalMaxCostRun">Eval max cost per run (USD)</span>
+                <small data-i18n="settings.evalMaxCostRunHint">Optional global ceiling for eval runs (instance-wide). Suite budgets are clamped to this cap.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.eval_max_cost_usd_per_run" type="number" min="0" step="0.01" class="g2-input g2-input--num" placeholder="—" data-testid="v2-settings-eval-max-cost" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.evalMaxConcurrency">Eval max concurrency</span>
+                <small data-i18n="settings.evalMaxConcurrencyHint">Optional global cap on parallel eval cases (1–10).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.eval_max_concurrency" type="number" min="1" max="10" class="g2-input g2-input--num" placeholder="—" data-testid="v2-settings-eval-max-concurrency" />
+              </div>
+            </div>
+          </div>
+        </section>
+

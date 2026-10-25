@@ -1,0 +1,52 @@
+        <section id="section-knowledge" data-sec="knowledge" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
+            </span>
+            <div class="g2-sec__head-text">
+              <div class="g2-sec__title-row">
+                <h2 class="g2-sec__title" data-i18n="settings.secKnowledgeSync">Knowledge sync</h2>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-help-btn"
+                  @click="openHelp('knowledge')"
+                  data-testid="v2-settings-knowledge-help"
+                  :aria-label="helpTitle('knowledge')"
+                  :title="helpTitle('knowledge')"
+                >ℹ</button>
+              </div>
+              <p class="g2-sec__desc" data-i18n="settings.descKnowledgeSync">Limits for S3/Drive/Git/Web ingestion jobs.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.maxObjectsFiles">Max objects / files</span>
+                <small data-i18n="settings.maxObjectsFilesHint">Per sync run (S3, Drive, Git…).</small>
+              </div>
+              <div class="g2-row__control g2-row__control--inline">
+                <input x-model.number="form.knowledge_s3_max_objects" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-kn-s3obj" />
+                <input x-model.number="form.knowledge_s3_max_enqueue" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-kn-s3enq" :title="t('settings.maxEnqueue', 'Max enqueue')" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.enqueueBatch">Enqueue batch</span>
+                <small data-i18n="settings.enqueueBatchHint">Files queued per job slice.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.knowledge_s3_enqueue_batch" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-kn-s3batch" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.maxPendingIngests">Max pending ingests</span>
+                <small data-i18n="settings.maxPendingIngestsHint">Pause new syncs above this queue length.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.knowledge_ingest_max_pending" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-kn-pending" />
+              </div>
+            </div>
+          </div>
+        </section>
+
