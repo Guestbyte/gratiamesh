@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Diseño e investigación del chat para **usuarios finales** (empleados / ciudadanos / alumnos), **no** el Playground admin.  
 > **Decisión de producto (2026-08-26):** modelo **1 marca = 1 despliegue** (opción A). No multi-tenant SaaS en este plan.  
-> **Estado:** MVP **P0–P2 implementado (2026-08-27)** ✅ · pendientes P3–P6  
+> **Estado:** MVP **P0–P2 implementado (2026-08-27)** ✅ · **P2 parcial** (accent/radius; falta primary/secondary/favicon/preview) · **P2.5 shell de producto** definido (header, favoritos, branding completo) — pendiente implementación · P3–P6 sin cambio  
 > **Complejidad MVP:** `L` / ~1.5–2.5k LOC (FE dominante + glue BE) / riesgo **medio** / `gratia-frontend` + auth redirects + preferences  
 > **Fuera de alcance MVP:** multi-empresa en una DB, knowledge ACL por usuario, OIDC (ver [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md))
 
@@ -29,6 +29,10 @@
 | D10 | Alias API productivo | **`/api/v1/chat/sessions`** alias estable para el shell `/app` (list/get/messages/run/attachments); handler compartido con playground | 2026-08-27 |
 | D11 | Powered by | **`show_powered_by`** en `app_settings` (default true) servido por `GET /api/v1/branding` y mostrado en `/app` | 2026-08-27 |
 | D9 | Login del shell | **`/app/login`** dedicado con branding (no unificar aún); `/login` admin queda como está | 2026-08-27 |
+| D12 | Selector agente/modelo | **Barra superior persistente** en `/app` (no solo empty state); modelo visible (desde agente o selector LLM si instancia lo permite) | 2026-10-25 |
+| D13 | Favoritos | Persistidos en **`users.preferences`** (`favorite_agent_ids`, `favorite_llm_ids`; hilos vía `pinned` en sesión o `favorite_session_ids`) — sin tabla nueva en MVP P2.5 | 2026-10-25 |
+| D14 | Deep-link hilo | Ruta canónica **`/app/c/{sessionId}`** (prerender + hydrate); `/app` sin id = nuevo chat o último contexto | 2026-10-25 |
+| D15 | Orden post-MVP | Tras P0–P2: **cerrar P2 (tokens)** + **P2.5 (shell)** en paralelo FE; **P4** antes de catálogo amplio en producción; paridad SofIA vía [`PLAN_END_USER_CHAT_PARITY.md`](PLAN_END_USER_CHAT_PARITY.md) Q0–Q2 | 2026-10-25 |
 
 ---
 
@@ -203,9 +207,9 @@ flowchart LR
 | | End-user `/app` | Admin `/v2` |
 |--|-----------------|-------------|
 | Audiencia | `role=user` (+ admin en modo prueba) | `role=admin` |
-| Nav | Chats, Nuevo chat, Preferencias, Logout | Build · Discover · Operate · Manage |
-| Composer | Streaming, adjuntos, selector agente (allowlist) | Playground + paneles debug |
-| Branding | Nombre + logo + theme tokens | Mismos tokens + chrome denso corporate |
+| Nav | Sidebar hilos + docs; **topbar agente/modelo (P2.5)**; Preferencias | Build · Discover · Operate · Manage |
+| Composer | Streaming, adjuntos; agente vía sesión + default | Playground + paneles debug |
+| Branding | Nombre + logo + theme tokens (`--app-*`) | Mismos tokens + edición en Settings |
 
 ### 3.2 Post-login routing
 
@@ -242,8 +246,10 @@ Si un `admin` navega a `/app` → permitido.
 | User space (chats) | **Acoplar** | Sesiones por `user_id` |
 | User space (perfil) | **Construir (P1)** | `/users/me` |
 | Brand nombre/logo | **Acoplar** | APIs branding públicas |
-| Brand colores/favicon | **Construir (P2)** | Extender `app_settings` + Settings UI |
-| Streaming UX | **Construir (P0)** | Consumir SSE que el backend ya puede emitir |
+| Brand colores/favicon | **Construir (P2)** ⏳ parcial | Extender `app_settings` + Settings UI |
+| Header agente/modelo + favoritos | **Construir (P2.5)** | Topbar + `preferences` + pinned sessions |
+| Deep-link hilo | **Construir (P2.5)** | `/app/c/{sessionId}` |
+| Streaming UX | **Construir (P0)** ✅ | Consumir SSE que el backend ya puede emitir |
 | Allowlist agentes | **Construir (P4)** | Gobernanza chat |
 | Multi-tenant | **Fuera** | Otro plan |
 | OIDC | **Fuera MVP** | `PLAN_RBAC_AND_KEYCLOAK` |
@@ -294,16 +300,50 @@ Estimaciones según convención del repo: **complejidad / ~LOC / riesgo / superf
 
 **Entrega:** la empresa se siente “dueña” de la UI sin CSS custom a mano.
 
-| Ítem | Descripción |
-|------|-------------|
-| P2.1 | Campos settings: primary/accent (o token set limitado), favicon URL/upload |
-| P2.2 | Login + `/app` aplican CSS variables desde branding público |
-| P2.3 | Admin Settings UI: editar theme pack + preview |
-| P2.4 | Flag opcional `show_powered_by` (default true en OSS) |
+| Ítem | Descripción | Estado |
+|------|-------------|--------|
+| P2.1 | Campos settings: primary/accent (o token set limitado), favicon URL/upload | ⏳ **parcial:** solo `accent` + `radius` en `brand_theme`; sin `primary`/`secondary` ni favicon |
+| P2.2 | Login + `/app` aplican CSS variables desde branding público | ⏳ **parcial:** `--accent`, `--app-radius` vía `branding.js`; falta mapa completo `--app-*` |
+| P2.3 | Admin Settings UI: editar theme pack + preview | ⏳ **parcial:** color accent + radius en `/v2/manage/settings`; sin preview `/app` |
+| P2.4 | Flag opcional `show_powered_by` (default true en OSS) | ✅ |
 
 - **Complejidad:** `M` / ~250–400 / **bajo** / app_settings + branding handlers + UI  
 - **Verificación:** cambiar branding → login/`/app` sin hard refresh roto  
 - **Nota OSS:** CSS totalmente arbitrario / domain pack = servicio (L7), no gate de código
+
+**Token set objetivo (cerrar P2.1–P2.2):**
+
+| Token `brand_theme` | CSS var sugerida | Uso en `/app` |
+|---------------------|------------------|---------------|
+| `primary` | `--app-primary` | Botones primarios, links, focus |
+| `secondary` | `--app-secondary` | Chips, badges, acentos secundarios |
+| `accent` | `--app-accent` (alias existente `--accent`) | Composer, highlights |
+| `surface` | `--app-surface` | Paneles, sidebar |
+| `on_primary` | `--app-on-primary` | Texto sobre primary |
+| `radius` | `--app-radius` | ✅ ya aplicado |
+
+Validación servidor: hex `#RRGGBB` o vacío; rechazar `url()` / `expression()` / CSS crudo.
+
+### Fase P2.5 — Shell de producto (UX mercado + configuración admin)
+
+**Entrega:** `/app` deja de parecer MVP interno: header tipo ChatGPT/Claude, favoritos, branding completo y navegación de hilos alineada con [`PLAN_END_USER_CHAT_PARITY.md`](PLAN_END_USER_CHAT_PARITY.md) (D12–D14).
+
+| Ítem | Descripción |
+|------|-------------|
+| P2.5.1 | **Topbar persistente:** menú + **selector de agente** (avatar, nombre, búsqueda); **modelo** mostrado (nombre LLM del agente) o selector LLM si `app_settings.chat_allow_direct_llm` (opcional, default false) |
+| P2.5.2 | Cambio de agente con hilo abierto: política documentada — **nuevo hilo** por defecto al cambiar agente; aviso `gmConfirm` si hay mensajes sin enviar |
+| P2.5.3 | **Favoritos** en `PATCH /api/v1/users/me` → `preferences.favorite_agent_ids[]`, `favorite_llm_ids[]`; UI estrella en dropdown del header |
+| P2.5.4 | **Hilos destacados:** `PATCH …/chat/sessions/{id}` campo `pinned` (o `metadata.pinned`); sección “Pinned” / “Favorites” en sidebar encima del listado |
+| P2.5.5 | **Cerrar P2:** primary/secondary/surface en admin + `gmApplyBranding`; favicon `GET /api/v1/branding/favicon`; preview embebido o enlace “Open chat preview” |
+| P2.5.6 | Ruta **`/app/c/[sessionId].astro`** + sincronizar URL al abrir hilo (`history.pushState`) |
+| P2.5.7 | Sidebar: agrupación **Hoy / Esta semana / Anteriores**; paginación infinita `GET /api/v1/chat/sessions?limit=&offset=` (extender list si hace falta) |
+| P2.5.8 | Empty state reducido (marca + hint); chips de agente **opcionales** si el header ya lista el catálogo |
+| P2.5.9 | E2E: cambiar agente en topbar, pin hilo, branding primary visible, deep-link abre hilo |
+
+- **Complejidad:** `L` / ~800–1.2k LOC (FE dominante) + ~150–300 BE (pinned, list pagination, favicon, theme validation) / **medio** / `gratia-frontend/src/pages/app/*`, `handlers/branding.go`, `chat_sessions`  
+- **Verificación:** `make frontend-embed` + `e2e/end-user-chat.spec.ts` ampliado  
+- **Dependencias:** P2.1–P2.3 recomendado antes o en el mismo PR que P2.5.5; **P4** recomendado antes de desplegar muchos agentes a usuarios finales  
+- **Fuera de P2.5:** selector LLM “crudo” sin agente → **P5.1** (Responses/conversations) salvo flag explícito `chat_allow_direct_llm`
 
 ### Fase P3 — Auth producto (registro / invites)
 
@@ -382,13 +422,36 @@ Estimaciones según convención del repo: **complejidad / ~LOC / riesgo / superf
 - Tokens: reutilizar `--g2-*` o set `--app-*` derivado del brand pack (P2).
 - Tras cambios: `make frontend-embed`.
 
-### 6.4 Diferencias explícitas vs Playground
+### 6.4 Topbar persistente (P2.5 — wireframe)
+
+```text
+┌─────────────────────────────────────────────────────────────────┐
+│ [≡]  │ ▼ Asistente RRHH (avatar)  │  gpt-4o-mini ▼ │  ★ │ Título hilo… │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+| Control | Comportamiento |
+|---------|----------------|
+| Selector agente | Lista filtrada (P4); favoritos arriba; búsqueda; al elegir → `default_agent_id` + sesión nueva si ya hay hilo con otro `agent_id` |
+| Modelo | Solo lectura si el agente fija LLM; dropdown si `chat_allow_direct_llm` y sesión admite `llm_id` |
+| ★ Favorito | Toggle agente/LLM actual en `preferences` |
+| Título | Nombre de sesión; click → rename inline (misma lógica que sidebar) |
+
+En **móvil**: agente + modelo en una sola fila colapsable; título truncado.
+
+### 6.5 Sidebar hilos (P2.5)
+
+1. **Pinned** (orden manual o por `updated_at`).  
+2. **Hoy** / **Esta semana** / **Anteriores** (agrupación cliente; API puede seguir devolviendo lista plana).  
+3. **My documents** — mantener bloque actual o mover a `/app/settings` / drawer si el sidebar queda denso (decisión implementación).
+
+### 6.6 Diferencias explícitas vs Playground
 
 | Playground | `/app` |
 |------------|--------|
 | Tools / debug panels | Ocultos |
 | Deep-link editar agente | No |
-| Elegir LLM crudo | Opcional; default solo agentes |
+| Elegir LLM crudo | Opcional (P5 / flag P2.5); default solo agentes |
 | Sync JSON run | Streaming obligatorio en UX |
 | Vive bajo Build | Shell propio |
 
@@ -459,6 +522,30 @@ CREATE TABLE gratia.agent_user_grants (
 
 Enforce en create session / run.
 
+### 7.6 Favoritos y pinned (P2.5)
+
+Extensión de `preferences` en `PATCH /api/v1/users/me` (whitelist de claves en handler):
+
+```json
+{
+  "preferences": {
+    "theme": "dark",
+    "locale": "es",
+    "default_agent_id": "uuid",
+    "favorite_agent_ids": ["uuid", "uuid"],
+    "favorite_llm_ids": ["uuid"]
+  }
+}
+```
+
+Sesión (ejemplo `PATCH /api/v1/chat/sessions/{id}`):
+
+```json
+{ "pinned": true, "title": "Renombrado" }
+```
+
+Límites sugeridos: máx. 20 favoritos por tipo; validar UUIDs existen y agente/LLM habilitado (403 si P4 deniega).
+
 ---
 
 ## 8. Seguridad y privacidad
@@ -496,20 +583,49 @@ Alineado a [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §3 L7.
 
 ---
 
-## 11. Checklist de arranque implementación (P0)
+## 11. Checklists de implementación
+
+### P0 — Chat shell ✅ (2026-08-27)
 
 - [x] Crear páginas `gratia-frontend/src/pages/app/**`
 - [x] Layout end-user sin rail admin
-- [x] Cliente JS `public/lib/app/chat.js` (sesiones + SSE) — implementado inline en `/app/index.astro`
+- [x] Cliente JS `public/lib/app/chat.js` (sesiones + SSE)
 - [x] Post-login redirect por `role` en login v1/v2
 - [x] Guard en shell `/v2` para `role=user`
 - [x] Aplicar branding existente en `/app`
-- [x] E2E mínimo
-- [x] `make frontend-embed`
-- [x] Actualizar esta tabla D7–D11 al cerrar paths finales
-- [ ] Mencionar en `STATUS.md` cuando P0 aterrice
+- [x] E2E mínimo · `make frontend-embed`
+- [x] Alias `/api/v1/chat/*` (D10)
 
-**Nota:** el alias `/api/v1/chat/*` (D10) quedó implementado en `routes_chat.go` y `/app` solo consume esa familia de endpoints.
+### P1 — User space ✅
+
+- [x] `users.preferences` + `GET/PATCH /api/v1/users/me`
+- [x] `/app/settings` (tema, locale, agente default)
+
+### P2 — Brand pack ⏳
+
+- [x] P2.4 `show_powered_by`
+- [x] Accent + radius en admin y `GET /api/v1/branding`
+- [ ] P2.1 `primary`, `secondary`, `surface`, favicon upload
+- [ ] P2.2 Mapa `--app-*` completo en login + `/app`
+- [ ] P2.3 Preview branding en admin
+
+### P2.5 — Shell de producto ⏳
+
+- [ ] P2.5.1 Topbar: selector agente (+ modelo)
+- [ ] P2.5.2 Política cambio de agente con hilo abierto
+- [ ] P2.5.3 Favoritos agente/LLM en preferences
+- [ ] P2.5.4 Hilos `pinned` + sección sidebar
+- [ ] P2.5.5 Cerrar tokens P2 + favicon
+- [ ] P2.5.6 `/app/c/{sessionId}`
+- [ ] P2.5.7 Agrupación temporal + scroll infinito sesiones
+- [ ] P2.5.8 Empty state alineado con header
+- [ ] P2.5.9 E2E ampliado
+
+### P3–P6
+
+Sin checklist detallado aquí; ver tablas §5.
+
+**Nota:** paridad SofIA (editar mensaje, markdown, export, etc.) — estado en [`PLAN_END_USER_CHAT_PARITY.md`](PLAN_END_USER_CHAT_PARITY.md) §8–9.
 
 ---
 
@@ -517,12 +633,13 @@ Alineado a [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §3 L7.
 
 | Fase | Nombre | MVP? | Complejidad | Qué sale |
 |------|--------|------|-------------|----------|
-| **P0** | Chat shell | **Sí** | `L` | `/app` ChatGPT-like + SSE + branding básico + gate por rol |
-| **P1** | User space | **Sí** | `M` | Perfil + preferencias persistidas |
-| **P2** | Brand pack | **Sí** | `M` | Colores/favicon; look de empresa |
+| **P0** | Chat shell | **Sí** ✅ | `L` | `/app` + SSE + gate por rol |
+| **P1** | User space | **Sí** ✅ | `M` | Perfil + preferencias persistidas |
+| **P2** | Brand pack | **Sí** ⏳ | `M` | Tokens de marca + favicon + preview |
+| **P2.5** | Shell de producto | **Recomendado** | `L` | Header agente/modelo, favoritos, deep-link, sidebar |
 | **P3** | Auth producto | No | `M` | Invites / self-register opcional |
 | **P4** | Gobernanza | No | `L` | Allowlist agentes |
-| **P5** | Convergencia / polish | No | `M`–`L` | Responses API, share, PWA |
+| **P5** | Convergencia / polish | No | `M`–`L` | Responses API, LLM directo, share, PWA |
 | **P6** | SSO / multi-tenant | No | `XL` | Otros docs |
 
-**Orden recomendado:** P0 → P1 → P2 (MVP demo empresa) → P3 o P4 según dolor (altas de usuarios vs control de agentes).
+**Orden recomendado (2026-10-25):** cerrar **P2** + **P2.5** (experiencia white-label y UX mercado) → **P4** si hay catálogo multi-agente → **P3** o **P5** según onboarding vs API-first → paridad **Q0–Q2** en paralelo según [`PLAN_END_USER_CHAT_PARITY.md`](PLAN_END_USER_CHAT_PARITY.md).
