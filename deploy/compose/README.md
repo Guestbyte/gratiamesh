@@ -98,6 +98,17 @@ Console **Build → Sandboxes**: create commands, **Publish**, then **Deploy**. 
 
 Build the operator image locally: `docker build -t gratiamesh-sandbox-operator:local --build-arg ROLE=sandbox-operator .`
 
+**Runtimes:** Python pulls `python:3.12-alpine`; Node pulls `node:22-alpine`. **Go** needs the MCP runner image (`guestbyte/gratiamesh:mcp-go` from Docker Hub after release, or build once on the host):
+
+```bash
+docker build -t gratiamesh-mcp-go:local \
+  -f gratia-backend/internal/sandbox/operator/Dockerfile \
+  gratia-backend/internal/sandbox/operator
+# .env: GRATIA_MCP_GO_IMAGE=gratiamesh-mcp-go:local   # if Hub tag not pulled yet
+```
+
+Go sandboxes need more memory (~1 Gi limit in defaults); on a 4 GiB VPS deploy one Go runner at a time.
+
 ## Observability (optional)
 
 ```bash

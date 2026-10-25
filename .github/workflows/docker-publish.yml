@@ -43,6 +43,7 @@ jobs:
       api_tags: ${{ steps.plan.outputs.api_tags }}
       worker_semver_tag: ${{ steps.plan.outputs.worker_semver_tag }}
       sandbox_operator_tags: ${{ steps.plan.outputs.sandbox_operator_tags }}
+      mcp_go_tags: ${{ steps.plan.outputs.mcp_go_tags }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,6 +76,14 @@ jobs:
             echo "guestbyte/gratiamesh:sandbox-operator"
             if [[ "${release}" == "true" ]]; then
               echo "guestbyte/gratiamesh:sandbox-operator-${version}"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "mcp_go_tags<<EOF"
+            echo "guestbyte/gratiamesh:mcp-go"
+            if [[ "${release}" == "true" ]]; then
+              echo "guestbyte/gratiamesh:mcp-go-${version}"
             fi
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
@@ -199,6 +208,31 @@ jobs:
           tags: ${{ needs.release.outputs.sandbox_operator_tags }}
           cache-from: type=gha,scope=sandbox-operator
           cache-to: type=gha,scope=sandbox-operator,mode=max
+
+  mcp-go:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME || 'guestbyte' }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish mcp-go (Go sandbox runner)
+        uses: docker/build-push-action@v6
+        with:
+          context: gratia-backend/internal/sandbox/operator
+          file: gratia-backend/internal/sandbox/operator/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ needs.release.outputs.mcp_go_tags }}
+          cache-from: type=gha,scope=mcp-go
+          cache-to: type=gha,scope=mcp-go,mode=max
 
   worker-manifest:
     needs: [worker, release]
