@@ -1,0 +1,173 @@
+        <section id="section-general" data-sec="general" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="12" cy="18" r="2"/></svg>
+            </span>
+            <div class="g2-sec__head-text">
+              <div class="g2-sec__title-row">
+                <h2 class="g2-sec__title" data-i18n="settings.secGeneral">General</h2>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-help-btn"
+                  @click="openHelp('general')"
+                  data-testid="v2-settings-general-help"
+                  :aria-label="helpTitle('general')"
+                  :title="helpTitle('general')"
+                >ℹ</button>
+              </div>
+              <p class="g2-sec__desc" data-i18n="settings.descGeneral">Identity, branding and the dashboard summary window.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <p class="g2-callout">
+              SSO providers live on <a href="/v2/manage/identity">Manage → Identity</a>, not in this form.
+              Incident kill switch: <code>GRATIA_OIDC_ENABLED</code>.
+            </p>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.appDisplayName">App display name</span>
+                <small data-i18n="settings.appDisplayNameHint">Shown in the sidebar, login and browser title.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.app_display_name" type="text" class="g2-input" data-testid="v2-settings-name" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.logLevel">Log level</span>
+                <small data-i18n="settings.logLevelHint">DEBUG records verbose traces; INFO hides them.</small>
+              </div>
+              <div class="g2-row__control">
+                <select x-model="form.application_log_level" class="g2-input g2-input--select" data-testid="v2-settings-loglevel">
+                  <option value="DEBUG">DEBUG</option>
+                  <option value="INFO">INFO</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.dashboardWindow">Dashboard window</span>
+                <small data-i18n="settings.dashboardWindowHint">Hours averaged for the home statistics.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.dashboard_stats_hours" type="number" min="1" max="168" class="g2-input g2-input--num" data-testid="v2-settings-stats-hours" />
+              </div>
+            </div>
+            <div class="g2-row g2-row--avatar">
+              <div class="g2-row__label">
+                <span data-i18n="settings.brandingAvatar">Branding avatar</span>
+                <small data-i18n="settings.brandingAvatarHint">Shown on login, sidebar and footer.</small>
+              </div>
+              <div class="g2-row__control g2-row__control--avatar">
+                <img
+                  x-show="avatarUrl"
+                  :src="avatarUrl"
+                  class="g2-avatar-lg"
+                  alt="Brand avatar" data-i18n-aria="settings.brandAvatarAlt"
+                  data-testid="v2-settings-avatar-preview"
+                />
+                <span class="g2-avatar-lg g2-avatar-lg--fallback" x-show="!avatarUrl" aria-hidden="true">G</span>
+                <div class="g2-avatar-actions">
+                  <label class="g2-btn g2-btn--sm">
+                    <span data-i18n="common.upload">Upload</span>
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="g2-hidden-file" @change="uploadAvatar($event)" data-testid="v2-settings-avatar-upload" />
+                  </label>
+                  <button
+                    type="button"
+                    class="g2-btn g2-btn--sm g2-btn--danger"
+                    @click="deleteAvatar()"
+                    x-show="avatarUrl"
+                    data-testid="v2-settings-avatar-delete"
+                    data-i18n="common.remove"
+                  >Remove</button>
+                </div>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Primary color</span>
+                <small>Main buttons and links on the end-user chat (#RRGGBB).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_primary" type="color" class="g2-input g2-input--color" data-testid="v2-settings-brand-primary" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Secondary color</span>
+                <small>Chips, badges and secondary accents.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_secondary" type="color" class="g2-input g2-input--color" data-testid="v2-settings-brand-secondary" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Accent color</span>
+                <small>Composer highlights and focus rings (#RRGGBB).</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_accent" type="color" list="brand-accent-presets" class="g2-input g2-input--color" data-testid="v2-settings-brand-accent" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Surface color</span>
+                <small>Panels and sidebar background tint.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_surface" type="color" class="g2-input g2-input--color" data-testid="v2-settings-brand-surface" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Text on primary</span>
+                <small>Label color on primary buttons.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model="form.brand_on_primary" type="color" class="g2-input g2-input--color" data-testid="v2-settings-brand-on-primary" />
+              </div>
+            </div>
+            <div class="g2-row g2-row--avatar">
+              <div class="g2-row__label">
+                <span>Favicon</span>
+                <small>Browser tab icon for /app and login (PNG/JPEG/WebP, max 2 MB).</small>
+              </div>
+              <div class="g2-row__control g2-row__control--avatar">
+                <img x-show="faviconUrl" :src="faviconUrl + '?t=' + Date.now()" class="g2-avatar-lg" alt="" width="32" height="32" data-testid="v2-settings-favicon-preview" />
+                <div class="g2-avatar-actions">
+                  <label class="g2-btn g2-btn--sm">
+                    <span data-i18n="common.upload">Upload</span>
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="g2-hidden-file" @change="uploadFavicon($event)" data-testid="v2-settings-favicon-upload" />
+                  </label>
+                  <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="deleteFavicon()" x-show="faviconUrl" data-testid="v2-settings-favicon-delete">Remove</button>
+                  <a class="g2-btn g2-btn--sm" href="/app/" target="_blank" rel="noopener" data-testid="v2-settings-chat-preview">Preview chat</a>
+                </div>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Corner radius</span>
+                <small>Global shape for the end-user chat components.</small>
+              </div>
+              <div class="g2-row__control">
+                <select x-model="form.brand_radius" class="g2-input g2-input--select" data-testid="v2-settings-brand-radius">
+                  <option value="sm">Small</option>
+                  <option value="md">Medium</option>
+                  <option value="lg">Large</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Show "Powered by GratiaMesh"</span>
+                <small>Display the attribution footer on the end-user chat.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.show_powered_by" data-testid="v2-settings-show-powered" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+          </div>
