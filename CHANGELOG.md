@@ -57,6 +57,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - feat(compose): publish mcp-go image and seed Go/Node sandbox deploy defaults
 
+## [0.6.0] - 2026-10-25
+
+### Features
+
+- feat(app): complete P2/P2.5 end-user chat shell and branding
+
 ## [Unreleased]
 
 ### Security
