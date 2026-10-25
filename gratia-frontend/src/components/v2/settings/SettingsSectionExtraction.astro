@@ -1,0 +1,77 @@
+        <section id="section-extraction" data-sec="extraction" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
+            </span>
+            <div class="g2-sec__head-text">
+              <div class="g2-sec__title-row">
+                <h2 class="g2-sec__title" data-i18n="settings.secExtraction">Document extraction</h2>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-help-btn"
+                  @click="openHelp('extraction')"
+                  data-testid="v2-settings-extraction-help"
+                  :aria-label="helpTitle('extraction')"
+                  :title="helpTitle('extraction')"
+                >ℹ</button>
+              </div>
+              <p class="g2-sec__desc" data-i18n="settings.descExtraction">How files are parsed into text and chunks.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.extractionEngine">Extraction engine</span>
+                <small data-i18n="settings.extractionEngineHint">Apache Tika runs as a sidecar; internal mode parses natively with OCR.</small>
+              </div>
+              <div class="g2-row__control">
+                <select x-model="form.extraction_mode" class="g2-input g2-input--select" data-testid="v2-settings-extr-mode">
+                  <option value="tika" data-i18n="settings.extrTika">Apache Tika (external)</option>
+                  <option value="internal" data-i18n="settings.extrInternal">Internal (OCR + native)</option>
+                  <option value="auto" data-i18n="settings.extrAuto">Auto (per format)</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.ocrOnImages">OCR on images</span>
+                <small data-i18n="settings.ocrOnImagesHint">Vision models transcribe scanned pages and images.</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input
+                    type="checkbox"
+                    x-model="form.extraction_ocr_enabled"
+                    :disabled="form.extraction_mode !== 'internal' && form.extraction_mode !== 'auto'"
+                    data-testid="v2-settings-extr-ocr"
+                  />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.maxFileSize">Max file size</span>
+                <small data-i18n="settings.maxFileSizeHint">Bytes; 0 means the engine default.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.extraction_max_bytes" type="number" min="0" class="g2-input g2-input--num" data-testid="v2-settings-extr-bytes" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span>Graph entity extraction LLM</span>
+                <small>Default chat model for knowledge-graph entity extraction. Empty = fallback deepseek-v4-flash.</small>
+              </div>
+              <div class="g2-row__control">
+                <select x-model="form.entity_extraction_llm_id" class="g2-input g2-input--select" data-testid="v2-settings-entity-llm">
+                  <option value="">— Fallback —</option>
+                  <template x-for="llm in chatLlms" :key="llm.id">
+                    <option :value="llm.id" x-text="llm.name + (llm.model_name ? ' · ' + llm.model_name : '')"></option>
+                  </template>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+

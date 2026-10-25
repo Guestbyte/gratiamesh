@@ -1,0 +1,60 @@
+        <section id="section-observability" data-sec="observability" class="g2-sec">
+          <header class="g2-sec__head">
+            <span class="g2-sec__icon">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg>
+            </span>
+            <div class="g2-sec__head-text">
+              <div class="g2-sec__title-row">
+                <h2 class="g2-sec__title" data-i18n="settings.secObservability">Observability</h2>
+                <button
+                  type="button"
+                  class="g2-icon-btn g2-help-btn"
+                  @click="openHelp('observability')"
+                  data-testid="v2-settings-observability-help"
+                  :aria-label="helpTitle('observability')"
+                  :title="helpTitle('observability')"
+                >ℹ</button>
+              </div>
+              <p class="g2-sec__desc" data-i18n="settings.descObservability">Bundled Prometheus + Grafana (opt-in). Admin password comes from Helm values; SSO multi-user is deferred.</p>
+            </div>
+          </header>
+          <div class="g2-sec__body">
+            <div class="g2-row" x-show="!grafanaObs.enabled" x-cloak>
+              <p class="g2-cell-muted" data-i18n="settings.grafanaDisabled">Observability is off or GRATIA_GRAFANA_PUBLIC_URL is empty. Enable with make observability-up and set observability.grafana.adminPassword in Helm values.</p>
+            </div>
+            <template x-if="grafanaObs.enabled">
+              <div>
+                <div class="g2-row">
+                  <div class="g2-row__label">
+                    <span data-i18n="settings.grafanaUrl">Grafana URL</span>
+                  </div>
+                  <a class="g2-btn g2-btn--primary" :href="grafanaObs.url" target="_blank" rel="noopener" data-testid="v2-settings-grafana-open"
+                    x-text="grafanaObs.url || '—'"></a>
+                </div>
+                <div class="g2-row">
+                  <div class="g2-row__label">
+                    <span data-i18n="settings.grafanaUser">Admin user</span>
+                  </div>
+                  <code x-text="grafanaObs.admin_user || 'admin'" data-testid="v2-settings-grafana-user"></code>
+                </div>
+                <div class="g2-row">
+                  <div class="g2-row__label">
+                    <span data-i18n="settings.grafanaPassword">Admin password</span>
+                    <small data-i18n="settings.grafanaPasswordHint">From Helm observability.grafana.adminPassword (Secret GF_SECURITY_ADMIN_PASSWORD). Set on new installs via values / --set.</small>
+                  </div>
+                  <div class="g2-row" style="gap:0.5rem;align-items:center">
+                    <code data-testid="v2-settings-grafana-password"
+                      x-text="grafanaShowPass ? (grafanaObs.admin_password || '—') : '••••••••'"></code>
+                    <button type="button" class="g2-btn" @click="grafanaShowPass = !grafanaShowPass" data-testid="v2-settings-grafana-reveal"
+                      x-text="grafanaShowPass ? t('settings.hidePassword', 'Hide') : t('settings.revealPassword', 'Reveal')"></button>
+                  </div>
+                </div>
+                <div class="g2-row" style="flex-direction:column;align-items:stretch">
+                  <p class="g2-cell-muted" x-text="grafanaObs.password_source" data-testid="v2-settings-grafana-source"></p>
+                  <p class="g2-cell-muted" x-text="grafanaObs.reset_hint" data-testid="v2-settings-grafana-reset-hint"></p>
+                  <p class="g2-cell-muted" data-i18n="settings.grafanaResetNote">To reset: change the Helm value and run make observability-up (pod restart syncs password), or make observability-grafana-reset-password.</p>
+                </div>
+              </div>
+            </template>
+          </div>
+        </section>
