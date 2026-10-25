@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"github.com/docker/docker/api/types/container"
@@ -82,11 +81,10 @@ func (o *dockerOperator) Deploy(ctx context.Context, in DeployInput) (DeployResu
 		seed = []byte(fmt.Sprintf(`{"name":"","runtime_language":%q,"commands":[]}`, runner.Language))
 	}
 
-	appDir, cleanup, err := writeRunnerFiles(runner.Entrypoint, mainSrc, seed)
+	appDir, err := writeRunnerBundle(name, runner.Entrypoint, mainSrc, seed)
 	if err != nil {
 		return DeployResult{}, err
 	}
-	defer cleanup()
 
 	_ = o.removeContainer(ctx, name)
 
@@ -159,9 +157,11 @@ func (o *dockerOperator) Deploy(ctx context.Context, in DeployInput) (DeployResu
 		},
 	}, nil, name)
 	if err != nil {
+		_ = os.RemoveAll(appDir)
 		return DeployResult{}, fmt.Errorf("container create %s: %w", name, err)
 	}
 	if err := o.cli.ContainerStart(ctx, resp.ID, container.StartOptions{}); err != nil {
+		_ = os.RemoveAll(appDir)
 		return DeployResult{}, fmt.Errorf("container start %s: %w", name, err)
 	}
 
@@ -174,23 +174,6 @@ func (o *dockerOperator) Deploy(ctx context.Context, in DeployInput) (DeployResu
 }
 
 func dockerInt64Ptr(v int64) *int64 { return &v }
-
-func writeRunnerFiles(entrypoint string, main []byte, seed []byte) (dir string, cleanup func(), err error) {
-	dir, err = os.MkdirTemp("", "gratia-mcp-app-*")
-	if err != nil {
-		return "", func() {}, err
-	}
-	cleanup = func() { _ = os.RemoveAll(dir) }
-	if err := os.WriteFile(filepath.Join(dir, entrypoint), main, 0o644); err != nil {
-		cleanup()
-		return "", func() {}, err
-	}
-	if err := os.WriteFile(filepath.Join(dir, "seed.json"), seed, 0o644); err != nil {
-		cleanup()
-		return "", func() {}, err
-	}
-	return dir, cleanup, nil
-}
 
 func (o *dockerOperator) ensureNetwork(ctx context.Context, name string) error {
 	_, err := o.cli.NetworkInspect(ctx, name, network.InspectOptions{})
@@ -221,7 +204,11 @@ func (o *dockerOperator) removeContainer(ctx context.Context, name string) error
 	}
 	timeout := 10
 	_ = o.cli.ContainerStop(ctx, c.ID, container.StopOptions{Timeout: &timeout})
-	return o.cli.ContainerRemove(ctx, c.ID, container.RemoveOptions{Force: true})
+	if err := o.cli.ContainerRemove(ctx, c.ID, container.RemoveOptions{Force: true}); err != nil {
+		return err
+	}
+	removeRunnerBundle(name)
+	return nil
 }
 
 func (o *dockerOperator) Stop(ctx context.Context, k8sName string) error {
