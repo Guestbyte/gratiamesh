@@ -81,6 +81,14 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - fix(frontend): merge Alpine mixins without breaking getters
 
+## [0.7.1] - 2026-10-26
+
+### Fixes
+
+- fix(deploy): set GOMEMLIMIT and keep HPA off Go memory
+- fix(errors): replace stringly error checks with errors.Is
+- fix(scripts): use sshpass for scp in vps-compose-deploy
+
 ## [Unreleased]
 
 ### Security
