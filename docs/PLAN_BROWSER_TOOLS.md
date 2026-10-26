@@ -2,7 +2,7 @@
 
 > **Estado:** ⬜ pendiente · **Prioridad:** **media** (cola Sokai/COSMOS → GM)  
 > **Inspiración:** Sokai `src/core/ai/browser-tools/` (~47 tools, snapshot → `el_N`)  
-> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`docs/private/TODO.md`](private/TODO.md) § *Sokai/COSMOS inspiration*
+> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Sokai/COSMOS inspiration*
 
 **Refs:** [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`PLAN_TOOL_HITL_GATES.md`](PLAN_TOOL_HITL_GATES.md)
 

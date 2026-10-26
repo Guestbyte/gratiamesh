@@ -2,7 +2,7 @@
 
 > **Estado:** ⬜ pendiente · **Prioridad:** **media**  
 > **Inspiración:** COSMOS `specs/runtime-contract/runtime-credentials-v1alpha1.md` (Infisical Agent Vault MITM)  
-> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`docs/private/TODO.md`](private/TODO.md) § *Sokai/COSMOS inspiration*
+> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Sokai/COSMOS inspiration*
 
 **Refs:** [`PLAN_HERMES_WORKER.md`](PLAN_HERMES_WORKER.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) · [`PLAN_ENCRYPTION_AT_REST.md`](PLAN_ENCRYPTION_AT_REST.md) · [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md)
 

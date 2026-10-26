@@ -2,7 +2,7 @@
 
 > Estado: **WIP** — grill pausado (2026-08-28). Decisiones D1–D7 cerradas; TLS/acceso local y varios detalles de implementación **sin cerrar**.  
 > Fecha inicio: 2026-08-26  
-> Backlog: [`docs/private/TODO.md`](private/TODO.md) § *CLI platform install*  
+> Backlog: [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *CLI platform install*  
 > Relacionado: [`docs/CLI.md`](CLI.md) · [`docs/GRATIAMESH_CLI_PLAN.md`](GRATIAMESH_CLI_PLAN.md) · [`docs/DEPLOY.md`](DEPLOY.md) · [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md) · [`docs/PLAN_OSS_PUBLICATION.md`](PLAN_OSS_PUBLICATION.md)
 
 ---

@@ -157,7 +157,7 @@ Plan: [`docs/PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md). Post-MVP
 | **MCP executor** | Logs `event=call\|done`; propagación context desde `agentrun.Run` (fix `run_id` en agent/chat/responses handlers). |
 | **Doom-loop** | `agents.run_budget.doom_loop_threshold` (0=off): N consecutivos mismo tool+args → tool result sintético `[gratia:doom_loop]` sin llamar MCP; métrica Prometheus. |
 | **Tests** | `mcp_test.go`, `tool_loop_test.go`, `supervisor_doom_loop_test.go`, PoC echo golden (mock LLM). |
-| **Plan** | [`docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md`](docs/private/docs/PLAN_MURCIA_AGENT_TOOLS.md) Fase 1 ✅ · Fase 2 ✅ · **Fase 3 MVP ✅** |
+| **Plan** | [`docs/SANDBOX_PLAN.md`](docs/SANDBOX_PLAN.md) Fase 1 ✅ · Fase 2 ✅ · **Fase 3 MVP ✅** |
 
 ## Avance reciente (2026-08-08) — G1.6 + citation
 

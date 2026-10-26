@@ -3,7 +3,7 @@
 > **Fecha:** 2026-08-27 · **Rev.:** 2026-08-28 (TODO media + planes UX + avatar E)  
 > **Tipo:** investigación de inspiración de producto / soluciones  
 > **Fuentes (solo lectura):** `/home/fortiz/Projects/SofIA/sofia/sokai`, `/home/fortiz/Projects/SofIA/sofia/cosmos-core`  
-> **Avatares GTM:** [`docs/private/docs/informe-go-to-market-gratiamesh-paridad-sofia.md`](private/docs/informe-go-to-market-gratiamesh-paridad-sofia.md) · [`PRODUCT_STRATEGY.md`](private/docs/PRODUCT_STRATEGY.md) · [`PLAN_USE_CASES.md`](private/docs/PLAN_USE_CASES.md)  
+> **Avatares GTM:** ver [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) y [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md).  
 > **Relacionado:** [`arquitectura-hermes-v3.md`](arquitectura-hermes-v3.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) · [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md)
 
 ---
@@ -48,7 +48,7 @@ flowchart LR
 
 Aplicación de automatización de tareas; unidad = **Autokai** (grafo). Modos: extensión, standalone (`sokai.js`), server Node. Stack: TypeScript, React Flow, Express, Vercel AI SDK; persistencia files/browser (**sin Postgres de producto**).
 
-Útil para entender el problema que resuelven; **no** para copiar el stack ni el editor visual como producto GM (anti-patrón “factory low-code” en [`PRODUCT_STRATEGY.md`](private/docs/PRODUCT_STRATEGY.md)).
+Útil para entender el problema que resuelven; **no** para copiar el stack ni el editor visual como producto GM (anti-patrón “factory low-code” en [`PRODUCT_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md)).
 
 ### 2.2 Patrones a incorporar en Gratia
 
@@ -128,7 +128,7 @@ GratiaMesh ya fija Hermes como **brazo efímero** ([`arquitectura-hermes-v3.md`]
 | Gobernanza | usage, quotas, guardrails, tool_groups | Gates mutating/dangerous; skills bulletin |
 | Paridad Foundry | Responses + eval plans | Browser tools ≈ alternativa a CUA |
 
-### 4.2 Casos de uso ([`PLAN_USE_CASES.md`](private/docs/PLAN_USE_CASES.md))
+### 4.2 Casos de uso ([`PLAN_USE_CASES.md`](OPEN_SOURCE_STRATEGY.md))
 
 | UC | ¿Gana con estas inspiraciones? | Notas |
 |----|-------------------------------|--------|
@@ -148,7 +148,7 @@ GratiaMesh ya fija Hermes como **brazo efímero** ([`arquitectura-hermes-v3.md`]
 
 **UX admin:** wizard “Depositar credencial” (se ve una sola vez) → asignar a sandbox/agente/Job → rotar/revocar sin redeploy de código.
 
-**Plan:** [`PLAN_CREDENTIAL_EGRESS_VAULT.md`](PLAN_CREDENTIAL_EGRESS_VAULT.md) · **TODO:** [`docs/private/TODO.md`](private/TODO.md) § *Credential egress proxy*.
+**Plan:** [`PLAN_CREDENTIAL_EGRESS_VAULT.md`](PLAN_CREDENTIAL_EGRESS_VAULT.md) · **TODO:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Credential egress proxy*.
 
 #### Gates mutating/dangerous + HITL
 
@@ -158,7 +158,7 @@ GratiaMesh ya fija Hermes como **brazo efímero** ([`arquitectura-hermes-v3.md`]
 
 **UX operador:** tarjeta en chat/admin con resumen legible (*“Click en #enviar en https://…”*), botones Aprobar/Rechazar, audit de la decisión.
 
-**Plan:** [`PLAN_TOOL_HITL_GATES.md`](PLAN_TOOL_HITL_GATES.md) · **TODO:** [`docs/private/TODO.md`](private/TODO.md) § *Tool gates*.
+**Plan:** [`PLAN_TOOL_HITL_GATES.md`](PLAN_TOOL_HITL_GATES.md) · **TODO:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Tool gates*.
 
 #### Org skills / software bulletin + apply
 
@@ -168,7 +168,7 @@ GratiaMesh ya fija Hermes como **brazo efímero** ([`arquitectura-hermes-v3.md`]
 
 **UX admin:** catálogo org (skills, snapshots sandbox) → “Apply now” → toast con drift si el operador customizó local.
 
-**Plan:** [`PLAN_ORG_SKILLS_BULLETIN.md`](PLAN_ORG_SKILLS_BULLETIN.md) · **TODO:** [`docs/private/TODO.md`](private/TODO.md) § *Org skills bulletin*.
+**Plan:** [`PLAN_ORG_SKILLS_BULLETIN.md`](PLAN_ORG_SKILLS_BULLETIN.md) · **TODO:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Org skills bulletin*.
 
 #### Specs + conformance
 
@@ -178,13 +178,13 @@ GratiaMesh ya fija Hermes como **brazo efímero** ([`arquitectura-hermes-v3.md`]
 
 **UX:** desarrollador/integrador — evidencia en release; sector público — anexo técnico para pliego/ENS.
 
-**Plan:** [`PLAN_RUNTIME_CONFORMANCE.md`](PLAN_RUNTIME_CONFORMANCE.md) · **TODO:** [`docs/private/TODO.md`](private/TODO.md) § *Runtime specs*.
+**Plan:** [`PLAN_RUNTIME_CONFORMANCE.md`](PLAN_RUNTIME_CONFORMANCE.md) · **TODO:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Runtime specs*.
 
 ---
 
 ## 5. Encaje con avatares GTM
 
-Avatares de referencia ([informe GTM §1](private/docs/informe-go-to-market-gratiamesh-paridad-sofia.md), [mensajes](private/docs/PRODUCT_STRATEGY.md)):
+Avatares de referencia ([informe GTM §1](OPEN_SOURCE_STRATEGY.md), [mensajes](OPEN_SOURCE_STRATEGY.md)):
 
 | Avatar | Rol |
 |--------|-----|
@@ -248,7 +248,7 @@ Ninguna oportunidad P0–P2 **obliga** a cambiar el avatar primario ni el dream 
 
 ## 6. Backlog e implementación (prioridad media)
 
-Las oportunidades están en [`docs/private/TODO.md`](private/docs/TODO.md) § **Sokai / COSMOS inspiration (medium priority)**, cada una con plan detallado y sección **Experiencia funcional (UX)**.
+Las oportunidades están en [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § **Sokai / COSMOS inspiration (medium priority)**, cada una con plan detallado y sección **Experiencia funcional (UX)**.
 
 | # | Capacidad | Plan | Depende de |
 |---|-----------|------|------------|
@@ -285,7 +285,7 @@ Las oportunidades están en [`docs/private/TODO.md`](private/docs/TODO.md) § **
 ## 8. Recomendación
 
 1. **Tratar Sokai y COSMOS como bibliotecas de ideas**, no como piezas del deployment Gratia.
-2. **Ejecutar vía TODO media** ([`docs/private/TODO.md`](private/docs/TODO.md) § *Sokai/COSMOS inspiration*) y planes con UX documentada.
+2. **Ejecutar vía TODO media** ([`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Sokai/COSMOS inspiration*) y planes con UX documentada.
 3. **Formalizar Avatar E (sector público)** en GTM; Murcia y futuros ayuntamientos = casos bajo ese wedge, no avatares sueltos.
 4. **Mensaje:** contexto gobernado + evidencia L2 + secretos fuera del agente — no “más autonomía”.
 5. RPA visual rico o twin personal → SOW / otro producto, no Core disfrazado.
@@ -315,16 +315,16 @@ Las oportunidades están en [`docs/private/TODO.md`](private/docs/TODO.md) § **
 | [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) · [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) | Ejecución aislada |
 | [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) | Paridad Foundry |
 | [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) | Policy / tool_groups |
-| [`private/docs/PRODUCT_STRATEGY.md`](private/docs/PRODUCT_STRATEGY.md) | Avatares / ICP |
-| [`private/docs/informe-go-to-market-gratiamesh-paridad-sofia.md`](private/docs/informe-go-to-market-gratiamesh-paridad-sofia.md) | Scorecard por avatar |
+| [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | Avatares / ICP |
+| [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | Posicionamiento GTM (resumen público) |
 | [`PLAN_BROWSER_TOOLS.md`](PLAN_BROWSER_TOOLS.md) | Browser tools |
 | [`PLAN_TOOL_HITL_GATES.md`](PLAN_TOOL_HITL_GATES.md) | HITL gates |
 | [`PLAN_HERMES_WORKER.md`](PLAN_HERMES_WORKER.md) | Hermes Job |
 | [`PLAN_ORG_SKILLS_BULLETIN.md`](PLAN_ORG_SKILLS_BULLETIN.md) | Org bulletin |
 | [`PLAN_CREDENTIAL_EGRESS_VAULT.md`](PLAN_CREDENTIAL_EGRESS_VAULT.md) | Vault egress |
 | [`PLAN_RUNTIME_CONFORMANCE.md`](PLAN_RUNTIME_CONFORMANCE.md) | Conformance |
-| [`private/TODO.md`](private/TODO.md) | Backlog prioridad media |
-| [`private/docs/PLAN_USE_CASES.md`](private/docs/PLAN_USE_CASES.md) | UC-01/02 / sector público / anti UC-05 |
+| [`private/TODO.md`](../PUBLIC_ROADMAP.md) | Backlog prioridad media |
+| [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) | UC-01/02 / sector público / anti UC-05 |
 
 ### Upstream Hermes (citado por COSMOS)
 
@@ -344,5 +344,5 @@ Las oportunidades están en [`docs/private/TODO.md`](private/docs/TODO.md) § **
 - [x] Sokai / COSMOS / Hermes / browser automation documentados como patrones.
 - [x] Cuatro funcionalidades clave explicadas (§4.3) + planes con UX.
 - [x] **Avatar E (sector público)** formalizado; Murcia = caso de referencia.
-- [x] Seis ítems en [`docs/private/TODO.md`](private/TODO.md) prioridad media + planes `PLAN_*`.
+- [x] Seis ítems en [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) prioridad media + planes `PLAN_*`.
 - [x] Alineación con UC activos y anti UC-05.

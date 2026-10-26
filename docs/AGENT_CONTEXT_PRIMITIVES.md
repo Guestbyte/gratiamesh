@@ -2,7 +2,7 @@
 
 Referencia interna de producto y arquitectura (no material de marketing). Resume el marco de tres piezas que suelen usarse al diseñar agentes y cómo encaja — o no — con lo que GratiaMesh implementa hoy.
 
-Una copia local puede vivir en `docs/private/docs/TOOLS_SKILLS_KNOWLEDGE.md` (carpeta gitignored en este repo).
+Documentación extendida de skills/tools puede mantenerse en copia local gitignored (`docs/private/`, solo mantenedores).
 
 ---
 

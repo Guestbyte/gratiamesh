@@ -3,7 +3,7 @@
 > **Tipo:** comparativa competitiva de funcionalidades y características, por grupo.
 > **Fecha:** 2026-09-07 · **Estado de fuentes:** Platino (código + migraciones + docs de ambos lados; retirada Grafana #14 y alertas 100% el 2026-09-07).
 > **Marco:** ambas plataformas son **competencia** hoy. Se compara la superficie funcional de SofIA (ecosistema multi-servicio: backend, proxy, connectors, bots, messenger, cosmos-core) contra GratiaMesh (monolito Go OSS), con el backlog de GratiaMesh tratado como **WIP** (`⬜`) en la tabla. **Sokai queda excluido de la comparativa** (decisión de producto: GratiaMesh no compite en automatización visual / browser).
-> **Relacionados:** [`PARITY_REPORT.md`](PARITY_REPORT.md) · [`STATUS.md`](STATUS.md) · [`docs/private/TODO.md`](docs/private/TODO.md) · [`docs/PLAN_ALERTS.md`](PLAN_ALERTS.md) · [`docs/PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`docs/INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md)
+> **Relacionados:** [`PARITY_REPORT.md`](PARITY_REPORT.md) · [`STATUS.md`](STATUS.md) · [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) · [`docs/PLAN_ALERTS.md`](PLAN_ALERTS.md) · [`docs/PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md) · [`docs/INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md)
 
 ---
 
@@ -15,7 +15,7 @@ SofIA y GratiaMesh han dejado de ser "producto a sustituir vs sustituto" para co
 
 - **SofIA gana en amplitud de ecosistema y madurez de conectores**: bots de canal (Slack/Teams/Google Chat/WhatsApp), centralita, Messenger (traces), hooks WebSocket, scheduler con actions, deployments K8s gestionados vía API, memoria Graphiti/Neo4j, MCP multi-transporte (SSE/Streamable HTTP/WebSocket), import/export cifrado, y una capa Cosmos (runtime por usuario, Agent Vault, catálogo de software) que GratiaMesh **no tiene**. (Sokai queda fuera de la comparativa por decisión de producto.)
 - **GratiaMesh gana en gobernanza y coste de operación**: FinOps (`token_quota`, `spend_cap`, pause-HITL en WIP), guardrails (`require_rag_citation`, `doom_loop_threshold`), RBAC granular (migración `00071`/`00080`), **alertas plataforma 100%** (MVP fases 0–2a + UI-O Operate Alerts + packs Knowledge/Security/Reliability + reglas configurables `alert_rules` mig `00085`, con SMTP + `alert_firings`), **stack Grafana #14 cerrado** (Prometheus + Grafana opt-in + 6 dashboards Official), autoscaler interno (worker/sandbox/api), eval de agentes (datasets/suites/runs + judges), DLQ con clasificación de errores, todo sobre **PostgreSQL único** (datos + vectores + cola) con despliegue de **8 pods / ~1.2 Gi RAM** en prod local y imágenes de **63 MB (api)** / **146 MB (worker)**.
-- **Punto crítico para la tabla:** gran parte de lo que SofIA hace *hoy* (MCP, eval, RBAC, alertas, autoscaler, citación verificable, webhooks outbound, Tool RAG) ya está **implementado** en GratiaMesh; el resto (ACL por documento #6, pause-HITL #1, vault/bulletin prioridad media, chat end-user P3–P5, canales out-of-scope) permanece en el **backlog WIP / fuera de alcance** (`docs/private/TODO.md` roadmap #1–#14 + prioridad media Cosmos + § *Outside competitive scope*). Eso significa que la comparación "hoy vs hoy" sigue mostrando a SofIA líder en varios grupos, pero **no como ventaja estructural**: es deuda de roadmap de GratiaMesh o decisión de producto, no ausencia de diseño.
+- **Punto crítico para la tabla:** gran parte de lo que SofIA hace *hoy* (MCP, eval, RBAC, alertas, autoscaler, citación verificable, webhooks outbound, Tool RAG) ya está **implementado** en GratiaMesh; el resto (ACL por documento #6, pause-HITL #1, vault/bulletin prioridad media, chat end-user P3–P5, canales out-of-scope) permanece en el **backlog WIP / fuera de alcance** (`PUBLIC_ROADMAP.md` roadmap #1–#14 + prioridad media Cosmos + § *Outside competitive scope*). Eso significa que la comparación "hoy vs hoy" sigue mostrando a SofIA líder en varios grupos, pero **no como ventaja estructural**: es deuda de roadmap de GratiaMesh o decisión de producto, no ausencia de diseño.
 
 ---
 
@@ -26,7 +26,7 @@ SofIA y GratiaMesh han dejado de ser "producto a sustituir vs sustituto" para co
 | Lado | Fuente |
 |------|--------|
 | SofIA | Código `backend/`, `proxy/`, `hooks/`, `scheduler/`, `messenger/`, `vector/`, `admin/`, `frontend-react/`, `cosmos-core/`; migraciones Alembic; wiki `wiki/`; `plans/` |
-| GratiaMesh | Código `gratia-backend/` (migraciones Goose **00085**, routers, handlers), `STATUS.md`, `ARCHITECTURE.md`, `docs/DEPLOY.md`, `docs/OPERATIONS.md`, `docs/private/TODO.md` (backlog), `docs/PLAN_ALERTS.md` (**alertas 100%**), `docs/PLAN_PROMETHEUS_GRAFANA.md` (**#14 cerrado**), `PARITY_REPORT.md`, `INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md` |
+| GratiaMesh | Código `gratia-backend/` (migraciones Goose **00085**, routers, handlers), `STATUS.md`, `ARCHITECTURE.md`, `docs/DEPLOY.md`, `docs/OPERATIONS.md`, `PUBLIC_ROADMAP.md` (backlog), `docs/PLAN_ALERTS.md` (**alertas 100%**), `docs/PLAN_PROMETHEUS_GRAFANA.md` (**#14 cerrado**), `PARITY_REPORT.md`, `INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md` |
 
 **Leyenda de estados (por plataforma):**
 
@@ -37,7 +37,7 @@ SofIA y GratiaMesh han dejado de ser "producto a sustituir vs sustituto" para co
 | ⬜ | No implementado / WIP (en GratiaMesh: ítem en backlog privado = WIP, no "no planeado") |
 | 📋 | Diferido / fuera de roadmap (ver TODO_DEFERRED) |
 
-> **Nota de lectura:** en la columna **GratiaMesh**, `⬜` **no significa ausencia de producto**: indica que está en el backlog activo (`docs/private/TODO.md`) como WIP. El lector debe cruzar cada `⬜` con la sección §8 (roadmap) para saber si es "planeado" o "diferido".
+> **Nota de lectura:** en la columna **GratiaMesh**, `⬜` **no significa ausencia de producto**: indica que está en el backlog activo (`PUBLIC_ROADMAP.md`) como WIP. El lector debe cruzar cada `⬜` con la sección §8 (roadmap) para saber si es "planeado" o "diferido".
 
 ---
 
@@ -318,7 +318,7 @@ SofIA y GratiaMesh han dejado de ser "producto a sustituir vs sustituto" para co
 
 ## 8. Estado del backlog de GratiaMesh (WIP fuente de la tabla)
 
-Ítems del roadmap con impacto competitivo directo (ver [`docs/private/TODO.md`](docs/private/TODO.md)):
+Ítems del roadmap con impacto competitivo directo (ver [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md)):
 
 | # | Bloque | Impacto competitivo |
 |---|--------|---------------------|
@@ -343,7 +343,7 @@ SofIA y GratiaMesh han dejado de ser "producto a sustituir vs sustituto" para co
 
 ## 9. Estrategia de defensa competitiva (GratiaMesh)
 
-> **Objetivo:** cerrar, en el orden correcto, las brechas donde SofIA lidera hoy (G3 HITL, G4 ACL/citas, G5 SMB/data_retriever, G6 memoria episódica, G7 chat rico, G8 vault/bulletin/conformance), **sin replicar la amplitud del ecosistema SofIA**. Sokai (browser/RPA/workflows visuales) queda **fuera de alcance** por decisión de producto. Fuente: [`docs/private/TODO.md`](docs/private/TODO.md) + [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md).
+> **Objetivo:** cerrar, en el orden correcto, las brechas donde SofIA lidera hoy (G3 HITL, G4 ACL/citas, G5 SMB/data_retriever, G6 memoria episódica, G7 chat rico, G8 vault/bulletin/conformance), **sin replicar la amplitud del ecosistema SofIA**. Sokai (browser/RPA/workflows visuales) queda **fuera de alcance** por decisión de producto. Fuente: [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) + [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md).
 > **Principio rector:** competir en **profundidad de gobernanza**, no en catálogo. Cada ítem cierra una brecha concreta de la comparativa con criterio verificable.
 
 ### 9.1 Mapa brecha → ítem de backlog
