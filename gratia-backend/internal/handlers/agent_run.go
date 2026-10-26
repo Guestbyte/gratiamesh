@@ -54,8 +54,8 @@ type AgentRunResponse struct {
 
 // RunAgent handles POST /api/v1/agents/{id}/run. It is pure transport:
 // parse the request, prepare the session and user message, then delegate
-// to agentrun.Run. Streaming uses a single SSE frame because the underlying
-// supervisor returns a complete message (not token-by-token).
+// to agentrun.Run. When the agent has stream_responses enabled, assistant
+// text deltas are flushed as SSE frames; otherwise the client gets JSON.
 func RunAgent(w http.ResponseWriter, r *http.Request) {
 	agentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -173,12 +173,13 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	// otherwise the client (RooCode, browser EventSource, curl) buffers
 	// until the entire response is built. writeAgentStreamHeaders
 	// also flushes a flusher when one is available.
-	if req.Stream {
+	stream := req.Stream && agent.StreamResponses
+	if stream {
 		writeAgentStreamHeaders(w)
 	}
 
 	if req.Async {
-		if req.Stream {
+		if stream {
 			httpx.WriteError(w, http.StatusBadRequest, "async and stream cannot be used together")
 			return
 		}
@@ -221,14 +222,14 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		SessionID:             sessionID,
 		RunID:                 runID,
 		Store:                 store,
-		Stream:                req.Stream,
+		Stream:                stream,
 		Emit:                  streamEmitFunc(w),
 		ExtraUserKnowledgeIDs: extraUserKnowledgeIDs,
 	})
 	if err != nil {
 		webhooks.EmitAgentRunFailed(ctx, queries, runID, agentID, err.Error(), "sync")
 		alerts.MaybeAgentRunFailed(ctx, queries, runID, agentID, err.Error(), "sync")
-		if req.Stream && headersWritten(w) {
+		if stream && headersWritten(w) {
 			// SSE error: emit a structured event the client can parse,
 			// then close the stream with [DONE].
 			_, _ = w.Write([]byte("event: error\ndata: " + jsonEscape(err.Error()) + "\n\n"))
@@ -325,7 +326,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	// Streaming runs: if the runtime already emitted chunks via Emit, we
 	// persist the final message and close. Otherwise we emit the final
 	// assistant message as a single SSE frame so the client gets the response.
-	if req.Stream {
+	if stream {
 		if result.Message != nil {
 			if shouldPersistAssistantMessage(result.Message) {
 				_ = store.Append(context.Background(), sessionID, result.Message)

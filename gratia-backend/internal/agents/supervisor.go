@@ -67,6 +67,9 @@ type SupervisorConfig struct {
 	// ApproveTool, when set, may pause a mutating/dangerous call until an operator decides.
 	// A non-nil error skips execution and is returned to the model as the tool result.
 	ApproveTool func(ctx context.Context, toolName, riskTier, args string) error
+	// StreamEmit, when set, receives assistant text deltas from the model stream.
+	// Tool-call rounds are not forwarded. Nil keeps a single blocking Generate.
+	StreamEmit func(*schema.Message)
 }
 
 type SubAgent struct {

@@ -773,7 +773,7 @@ const docTitleKey = i18nKeyOf(title);
           </template>
 
           <div
-            x-show="busy"
+            x-show="busy && !streaming"
             x-cloak
             class="g2-aw-msg g2-aw-msg--assistant g2-aw-msg--pending"
             aria-live="polite"
