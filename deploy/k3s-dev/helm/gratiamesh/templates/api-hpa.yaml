@@ -13,6 +13,8 @@ spec:
     name: {{ include "gratiamesh.fullname" . }}-api
   minReplicas: {{ .Values.api.autoscaling.minReplicas }}
   maxReplicas: {{ .Values.api.autoscaling.maxReplicas }}
+  # CPU only on purpose. Do NOT add a memory metric: Go GC spikes inflate RSS
+  # and would scale out pods for free (cost), not for load. Prefer GOMEMLIMIT.
   metrics:
     - type: Resource
       resource:

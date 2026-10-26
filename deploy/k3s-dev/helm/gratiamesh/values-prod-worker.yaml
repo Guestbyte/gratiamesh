@@ -36,6 +36,8 @@ worker:
   resources:
     requests: { cpu: 1, memory: 1Gi }
     limits:   { cpu: 4, memory: 4Gi }
+  go:
+    memLimit: "3600MiB"  # ~90% of 4Gi
 
 apiConfig:
   logLevel: "info"

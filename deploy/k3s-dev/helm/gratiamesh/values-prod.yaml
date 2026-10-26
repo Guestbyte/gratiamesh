@@ -35,6 +35,8 @@ api:
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits:   { cpu: 500m, memory: 384Mi }
+  go:
+    memLimit: "345MiB"  # ~90% of 384Mi
 
 worker:
   enabled: true
@@ -48,6 +50,8 @@ worker:
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits:   { cpu: 500m, memory: 384Mi }
+  go:
+    memLimit: "345MiB"  # tight baseline; raise with limits before heavy DuckDB
 
 # ----------------------------------------------------------------------------
 # Ingress (TLS mkcert — ver make mkcert-generate; incluye gratiamesh.prod.local)
