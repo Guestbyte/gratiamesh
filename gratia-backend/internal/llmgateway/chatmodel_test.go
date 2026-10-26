@@ -232,7 +232,7 @@ func TestBifrostChatModelGenerateNoChoices(t *testing.T) {
 		{Role: schema.User, Content: "hi"},
 	})
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no choices")
+	assert.ErrorIs(t, err, llmgateway.ErrNoChoices)
 }
 
 func TestBifrostChatModelGenerateInvalidJSON(t *testing.T) {

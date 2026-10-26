@@ -99,6 +99,18 @@ func TestRejectBadClaimAndScope(t *testing.T) {
 	}
 }
 
+func TestNormalizeAndValidateGroupSyncMode(t *testing.T) {
+	in := ProviderInput{
+		Name:          "keycloak",
+		Issuer:        "https://idp.example/realms/gratia",
+		ClientID:      "gratiamesh",
+		GroupSyncMode: "not-a-mode",
+	}
+	if err := NormalizeAndValidate(&in); !errors.Is(err, ErrInvalidGroupSyncMode) {
+		t.Fatalf("got %v", err)
+	}
+}
+
 func TestHRDConflict(t *testing.T) {
 	hit := HRDConflict("entra", []string{"contoso.com"}, []struct {
 		Name    string

@@ -3,6 +3,7 @@ package alerts
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"gratia/internal/audit"
@@ -182,7 +184,8 @@ func (s Service) Fire(ctx context.Context, in FireInput) {
 	})
 	if err != nil {
 		// Unique violation = concurrent dedupe
-		if strings.Contains(err.Error(), "alert_firings_dedupe") || strings.Contains(err.Error(), "duplicate key") {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 			return
 		}
 		log.Printf("[alerts] insert firing: %v", err)
@@ -267,5 +270,5 @@ func (s Service) TestChannel(ctx context.Context, to string) error {
 }
 
 func isNoRows(err error) bool {
-	return err != nil && (err == pgx.ErrNoRows || strings.Contains(err.Error(), "no rows"))
+	return errors.Is(err, pgx.ErrNoRows)
 }
