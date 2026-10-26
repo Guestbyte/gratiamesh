@@ -70,7 +70,7 @@ docs/private/*
 
 legacy/python-v1/data/
 
-# Local checkout of the private strategy repo
+# Local checkout of the private internal repo (separate git root)
 gratiamesh-internal/
 .gstack/
 
