@@ -92,7 +92,7 @@ func NormalizeAndValidate(in *ProviderInput) error {
 		in.GroupSyncMode = "groups_and_roles"
 	}
 	if _, ok := syncModes[in.GroupSyncMode]; !ok {
-		return fmt.Errorf("invalid group_sync_mode")
+		return fmt.Errorf("%w: %q", ErrInvalidGroupSyncMode, in.GroupSyncMode)
 	}
 	domains, err := NormalizeDomains(in.AllowedEmailDomains)
 	if err != nil {

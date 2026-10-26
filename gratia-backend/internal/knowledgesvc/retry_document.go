@@ -36,7 +36,7 @@ func RetryDocumentIngest(ctx context.Context, q *db.Queries, knowledgeID, docID 
 		return err
 	}
 	if doc.KnowledgeID != knowledgeID {
-		return fmt.Errorf("not found")
+		return ErrDocumentNotFound
 	}
 	switch doc.Status {
 	case "error", "pending", "extracting", "embedding", "chunking":
