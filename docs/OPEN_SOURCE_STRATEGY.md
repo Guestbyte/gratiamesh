@@ -45,7 +45,7 @@ Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifr
 
 ## 0. Marco ético-operativo — IA centrada en la persona
 
-Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md); backlog detallado en `PUBLIC_ROADMAP.md`, privado). Marco **laico y operativo**. Detalle: [`ETHICAL_USE.md`](ETHICAL_USE.md).
+Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md)). Marco **laico y operativo**. Detalle: [`ETHICAL_USE.md`](ETHICAL_USE.md).
 
 | Principio | Implicación en GratiaMesh |
 |-----------|---------------------------|
@@ -201,9 +201,9 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 
 | Documento | Uso |
 |-----------|-----|
-| `PRODUCT_STRATEGY.md` (privado) | North star, madurez L1–L2, adopción→fluidez / hub-spoke §3.4, ICP (privado) |
-| `PLAN_USE_CASES.md` (privado) | UC-01 / UC-02 — spokes (privado) |
-| `informe-go-to-market-gratiamesh-paridad-sofia.md` (privado) | Escenarios comerciales · mensajería *adoption ≠ fluency* (privado) |
+| [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) | Prioridades públicas #1–#14 (sin fechas ni pricing) |
+| [`GTM_POSITIONING.md`](GTM_POSITIONING.md) | Mensajes *adoption ≠ fluency* y pilares de producto |
+| Este documento (`OPEN_SOURCE_STRATEGY.md`) | Licencia Open Max + packs de servicio |
 
 | | Software OSS | Con servicios | DIY multi-servicio |
 |--|--------------|---------------|-------------------|
