@@ -3,7 +3,7 @@
 > **Estado:** ⬜ pendiente · **Prioridad:** **media**  
 > **Arquitectura base:** [`arquitectura-hermes-v3.md`](arquitectura-hermes-v3.md) (cerebro Go, brazo efímero)  
 > **Inspiración:** COSMOS `images/hermes/`, skills apply, vault egress, env passthrough  
-> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`docs/private/TODO.md`](private/TODO.md) § *Sokai/COSMOS inspiration*
+> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Sokai/COSMOS inspiration*
 
 **Refs:** [`PLAN_CREDENTIAL_EGRESS_VAULT.md`](PLAN_CREDENTIAL_EGRESS_VAULT.md) · [`PLAN_ORG_SKILLS_BULLETIN.md`](PLAN_ORG_SKILLS_BULLETIN.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md)
 

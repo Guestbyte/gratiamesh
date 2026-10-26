@@ -589,7 +589,7 @@ Ramas menores al implementar (no bloquean diseño): retención/purge de firings;
 
 ## 10. Referencias
 
-- Roadmap privado `docs/private/TODO.md` (#14 Grafana · NN 06 ROI alerts)
+- Roadmap privado `PUBLIC_ROADMAP.md` (#14 Grafana · NN 06 ROI alerts)
 - [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md) §6.1 soft-warn
 - [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) — S1 movido
 - [`PLAN_ARS_PRODUCT.md`](PLAN_ARS_PRODUCT.md) A3.3

@@ -3,7 +3,7 @@
 > **Estado:** V1 opt-in implementado (2026-10-19) · **Prioridad:** **media**  
 > **Ajuste al ejecutar:** el plan pedía dangerous siempre ON. Eso pararía `gratia-assistant` y cualquier run desatendido. V1 deja `tool_hitl` **apagado por defecto** y, si el editor lo activa, pausa **mutating y dangerous** hasta 2 minutos (`POST /api/v1/hitl-requests/{id}`). La cola vive en Manage → Audit.  
 > **Inspiración:** Sokai `MUTATING_TOOLS` / `DANGEROUS_TOOLS` + confirmación (`ai-tools-bridge.ts`)  
-> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`docs/private/TODO.md`](private/TODO.md) § *Sokai/COSMOS inspiration*
+> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Sokai/COSMOS inspiration*
 
 **Refs:** [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`PLAN_BROWSER_TOOLS.md`](PLAN_BROWSER_TOOLS.md) · [`PLAN_FINOPS_TOKEN_QUOTAS.md`](PLAN_FINOPS_TOKEN_QUOTAS.md)
 

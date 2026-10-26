@@ -2,7 +2,7 @@
 
 > Gestión de **quién** puede entrar al shell admin (`/admin`) y **qué** puede hacer (API + nav), más **grupos de usuarios** y roles/permisos in-house. OIDC/Keycloak queda como fase posterior opt-in, sin bloquear el MVP de permisos.
 >
-> Alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.7 · `docs/private/TODO.md` · NN 01 (PAR ≠ este plan) · NN 24 (checklist IdP) · [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) (NHI ≠ rol humano).
+> Alineado con `DIFY_VS_GRATIAMESH_ANALYSIS.md` §11.7 · `PUBLIC_ROADMAP.md` · NN 01 (PAR ≠ este plan) · NN 24 (checklist IdP) · [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md) (NHI ≠ rol humano).
 
 **Estado:** **P1 + P2 + UI polish** (user_groups, Groups UI, effective perms UNION, legacy `users.role` out of authz, tooltips/empty-state; 2026-09-05) · **reanálisis 2026-10-19: los roles no se reabren.** ACL opcional por agente/knowledge (`resource_acl`, abierta si no hay filas) y login OIDC híbrido están en producto. Export de auditoría: `GET /api/v1/audit-events/export` (el push sigue siendo el webhook `audit.recorded`).  
 **Prioridad:** 🟡 **P3** IdP cuando piloto enterprise  
@@ -45,7 +45,7 @@
 **Opción C sigue vigente** (local + RBAC in-house + OIDC opcional), pero **orden de entrega cambiado**: C (RBAC) → grupos humanos → gate UI → OIDC (B/D).
 
 **Fuentes de avatares (investigación 2026-08-30):**  
-[`informe-go-to-market…`](private/docs/informe-go-to-market-gratiamesh-paridad-sofia.md) §1 + §2.1 · [`PLAN_USE_CASES.md`](private/docs/PLAN_USE_CASES.md) · [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md) · [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §10 (packs IdP & Access) · TODO § *GTM KPIs by avatar*.
+[`informe-go-to-market…`](OPEN_SOURCE_STRATEGY.md) §1 + §2.1 · [`PLAN_USE_CASES.md`](OPEN_SOURCE_STRATEGY.md) · [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md) · [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §10 (packs IdP & Access) · TODO § *GTM KPIs by avatar*.
 
 ---
 
@@ -714,11 +714,11 @@ Playwright: `#app-confirm-ok` para deletes; no `page.on('dialog')` de app.
 ## 15. Referencias
 
 - Código: `internal/auth/admin_middleware.go`, `server/deps.go`, `routes_*.go`, `AdminLayout.astro`, `public/lib/admin/shell.js`
-- `docs/private/TODO.md` — prioridad P0 RBAC (2026-08-30)
-- `docs/private/docs/TODO_DEFERRED.md` — investigación Dify #5
+- `PUBLIC_ROADMAP.md` — prioridad P0 RBAC (2026-08-30)
+- `PUBLIC_ROADMAP.md` (ítems diferidos resumidos) — investigación Dify #5
 - [`RBAC_PERMISSION_MATRIX.md`](RBAC_PERMISSION_MATRIX.md) — recurso × rol × formulario (grill B)
-- `docs/private/docs/TODO_INVESTIGATIONS/01_resource-groups-azure.md` — PAR
-- `docs/private/docs/TODO_INVESTIGATIONS/24_obot-mcp-k8s-idp-oauth.md` — IdP checklist
+- Investigación PAR (resource groups) — ver [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md)
+- Investigación IdP / MCP K8s — ver [`PLAN_OIDC_SSO.md`](PLAN_OIDC_SSO.md)
 - `docs/PLAN_AGENT_IDENTITY.md` — NHI
 - `docs/FEDERATION_PLAN.md` — prereq tenant (posterior)
 - [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md) — `eval.read` / `eval.manage` (mig 00072); handlers no deben usar `requireAdmin`/`ui.admin_access` encima de `withPerm`

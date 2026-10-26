@@ -2,7 +2,7 @@
 
 > **Estado:** ⬜ pendiente · **Prioridad:** **media**  
 > **Inspiración:** COSMOS `specs/runtime-contract/runtime-skills-v1alpha1.md` — modelo “tablón de anuncios, no llave maestra”  
-> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`docs/private/TODO.md`](private/TODO.md) § *Sokai/COSMOS inspiration*
+> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Sokai/COSMOS inspiration*
 
 **Refs:** [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) · [`PLAN_HERMES_WORKER.md`](PLAN_HERMES_WORKER.md) · [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) · [`PLAN_RUNTIME_CONFORMANCE.md`](PLAN_RUNTIME_CONFORMANCE.md)
 

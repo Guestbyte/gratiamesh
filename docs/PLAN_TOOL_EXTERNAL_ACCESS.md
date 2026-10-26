@@ -68,7 +68,7 @@ Admin                    GratiaMesh                         Cliente externo
 
 **Promesa de producto (L1→L2):** la organización publica *acciones* (no chat) con la misma auditoría, allowlist MCP y cuotas que el harness. El LLM queda fuera del camino caliente cuando el caller ya es determinista.
 
-Pregunta filtro de [`PRODUCT_STRATEGY.md`](private/docs/PRODUCT_STRATEGY.md):
+Pregunta filtro de [`PRODUCT_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md):
 
 > ¿Hace un despliegue más fiable, explicable y asequible?
 

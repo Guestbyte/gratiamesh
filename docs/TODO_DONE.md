@@ -181,7 +181,7 @@ Plan: [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) · manual: [`PLAYGROUND_R
 
 | Ítem | Plan | Nota |
 |------|------|------|
-| Auditoría PG `tool_invocations` | [`PLAN_DEMO_AGENT_TOOLS`](private/docs/PLAN_DEMO_AGENT_TOOLS.md) §1.1 | ✅ migración **00041**; args SHA-256 hash |
+| Auditoría PG `tool_invocations` | [`PLAN_DEMO_AGENT_TOOLS`](SANDBOX_PLAN.md) §1.1 | ✅ migración **00041**; args SHA-256 hash |
 | Logs MCP estructurados (`event=call\|done`) | §1.2 | ✅ `internal/tools/mcp.go` |
 | Tests unitarios MCP client (mock HTTP) | §1.3 | ✅ `internal/tools/mcp_test.go` |
 | Propagación `agent_id` / `run_id` / `session_id` | §1.5 | ✅ `agentrun` + handlers agent/chat/responses |
