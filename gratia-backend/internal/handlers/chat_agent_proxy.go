@@ -417,8 +417,11 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 		RunID:     uuid.New(),
 		Store:     memory.NewSliceMessageStore(messages),
 		Reasoning: reasoning,
-		Stream:    true,
+		Stream:    agent.StreamResponses,
 		Emit: func(m *schema.Message) {
+			if !agent.StreamResponses {
+				return
+			}
 			if m == nil || m.Content == "" {
 				return
 			}

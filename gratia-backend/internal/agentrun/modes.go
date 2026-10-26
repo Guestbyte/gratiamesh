@@ -75,6 +75,10 @@ func runChain(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, op
 	// are specialists and must not inherit the user's personal RAG scope.
 	stepOpts := opts
 	stepOpts.ExtraUserKnowledgeIDs = nil
+	// Chain steps stay blocking. Streaming every step would concatenate
+	// intermediate replies into one SSE transcript.
+	stepOpts.Stream = false
+	stepOpts.Emit = nil
 
 	msgs, err := opts.Store.GetMessages(ctx, opts.SessionID, agent.ChatMemoryLimit)
 	if err != nil {
@@ -154,6 +158,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 
 	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
 	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
+	var streamed bool
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
 		AgentID:              agent.ID,
 		AgentName:            agent.Name,
@@ -173,6 +178,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		ContextPolicy:        pol,
 		ExecutionGate:        runtimeconfig.Check,
 		ApproveTool:          approveTool(queries, agent, opts.RunID),
+		StreamEmit:           streamEmitFor(agent, opts, &streamed),
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -194,7 +200,23 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		ToolExecutions:  agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
 		GuardrailKind:   output.GuardrailKind,
 		ChatModel:       modelWithTools,
+		Streamed:        streamed,
 	}, nil
+}
+
+func streamEmitFor(agent db.GratiaAgent, opts Options, streamed *bool) func(*schema.Message) {
+	if !opts.Stream || !agent.StreamResponses || opts.Emit == nil {
+		return nil
+	}
+	return func(m *schema.Message) {
+		if m == nil || m.Content == "" {
+			return
+		}
+		if streamed != nil {
+			*streamed = true
+		}
+		opts.Emit(m)
+	}
 }
 
 // runSupervisor runs a routing agent that may delegate to configured children.
@@ -231,6 +253,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 
 	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
 	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
+	var streamed bool
 	supervisor := agents.NewSupervisorGraph(agents.SupervisorConfig{
 		AgentID:   agent.ID,
 		AgentName: agent.Name,
@@ -253,6 +276,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		ContextPolicy:        pol,
 		ExecutionGate:        runtimeconfig.Check,
 		ApproveTool:          approveTool(queries, agent, opts.RunID),
+		StreamEmit:           streamEmitFor(agent, opts, &streamed),
 	})
 
 	output, err := supervisor.Invoke(ctx, agents.SupervisorInput{
@@ -274,6 +298,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		ToolExecutions:  agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
 		GuardrailKind:   output.GuardrailKind,
 		ChatModel:       modelWithTools,
+		Streamed:        streamed,
 	}, nil
 }
 
