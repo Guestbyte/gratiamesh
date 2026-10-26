@@ -17,6 +17,9 @@ import (
 // under tool-heavy prompts). Callers should treat it as a retryable upstream fault.
 var ErrUpstreamEmptyCompletion = errors.New("upstream completion finish_reason=error (empty message)")
 
+// ErrNoChoices is returned when the completion JSON has an empty choices array.
+var ErrNoChoices = errors.New("no choices in completion response")
+
 type chatCompletionParse struct {
 	Choices []struct {
 		FinishReason string `json:"finish_reason"`
@@ -180,7 +183,7 @@ func parseChatCompletionBytes(raw []byte) (*schema.Message, int32, int32, error)
 		return nil, 0, 0, fmt.Errorf("decode completion: %w", err)
 	}
 	if len(result.Choices) == 0 {
-		return nil, 0, 0, errors.New("no choices in completion response")
+		return nil, 0, 0, ErrNoChoices
 	}
 
 	choice := result.Choices[0]

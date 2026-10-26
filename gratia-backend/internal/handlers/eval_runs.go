@@ -402,7 +402,7 @@ func CancelEvalRun(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusConflict, err.Error())
 			return
 		}
-		if errors.Is(err, pgx.ErrNoRows) || strings.Contains(err.Error(), "not found") {
+		if errors.Is(err, pgx.ErrNoRows) {
 			httpx.WriteError(w, http.StatusNotFound, "run not found")
 			return
 		}

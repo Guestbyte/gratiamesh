@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 )
 
 type testErr struct{ msg string }
@@ -33,13 +34,6 @@ func TestBuildEmptyFallbackMessage(t *testing.T) {
 			indicator:   "support-rag",
 			errMsg:      "",
 			mustContain: "[support-rag could not answer]",
-		},
-		{
-			name:        "no choices error",
-			agentName:   "X",
-			indicator:   "x",
-			errMsg:      "model generate: no choices in completion response",
-			mustContain: "no completion (likely context too long or content filter)",
 		},
 		{
 			name:        "context length error",
@@ -83,6 +77,13 @@ func TestBuildEmptyFallbackMessage(t *testing.T) {
 			}
 		})
 	}
+	t.Run("no choices sentinel", func(t *testing.T) {
+		err := fmt.Errorf("model generate: %w", llmgateway.ErrNoChoices)
+		msg := BuildEmptyFallbackMessage(db.GratiaAgent{Name: "X", Indicator: "x"}, err)
+		if !strings.Contains(msg.Content, "no completion (likely context too long or content filter)") {
+			t.Fatalf("got %q", msg.Content)
+		}
+	})
 }
 
 func TestIsEmptyCompletionError(t *testing.T) {
@@ -102,9 +103,15 @@ func TestIsEmptyCompletionError(t *testing.T) {
 			t.Fatal("wrapped empty completion must match")
 		}
 	})
-	t.Run("no choices text matches", func(t *testing.T) {
-		if !IsEmptyCompletionError(&testErr{msg: "model generate: no choices in completion response"}) {
-			t.Fatal("no choices must match")
+	t.Run("ErrNoChoices matches", func(t *testing.T) {
+		wrapped := fmt.Errorf("model generate: %w", llmgateway.ErrNoChoices)
+		if !IsEmptyCompletionError(wrapped) {
+			t.Fatal("ErrNoChoices must match")
+		}
+	})
+	t.Run("no choices bare text does not match", func(t *testing.T) {
+		if IsEmptyCompletionError(&testErr{msg: "model generate: no choices in completion response"}) {
+			t.Fatal("bare text must not match without sentinel")
 		}
 	})
 	t.Run("random error does not match", func(t *testing.T) {

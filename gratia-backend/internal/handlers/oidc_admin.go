@@ -141,14 +141,10 @@ func oidcWriteError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, oidcauth.ErrJITDomains), errors.Is(err, oidcauth.ErrDefaultRole),
 		errors.Is(err, oidcauth.ErrInvalidName), errors.Is(err, oidcauth.ErrInvalidIssuer),
 		errors.Is(err, oidcauth.ErrInvalidDomain), errors.Is(err, oidcauth.ErrDomainConflict),
-		errors.Is(err, oidcauth.ErrMapSuperadmin):
+		errors.Is(err, oidcauth.ErrInvalidGroupSyncMode), errors.Is(err, oidcauth.ErrMapSuperadmin):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, oidcauth.ErrorCode(err))
 		return true
 	default:
-		if strings.Contains(err.Error(), "invalid group_sync_mode") || strings.Contains(err.Error(), "client_id") {
-			httpx.WriteError(w, http.StatusUnprocessableEntity, err.Error())
-			return true
-		}
 		return false
 	}
 }

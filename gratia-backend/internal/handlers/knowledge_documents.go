@@ -17,6 +17,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -142,7 +143,7 @@ func RetryKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 	if err := knowledgesvc.RetryDocumentIngest(ctx, queries, knowledgeID, docID); err != nil {
-		if strings.Contains(err.Error(), "not found") {
+		if errors.Is(err, knowledgesvc.ErrDocumentNotFound) || errors.Is(err, pgx.ErrNoRows) {
 			http.NotFound(w, r)
 			return
 		}
@@ -205,10 +206,10 @@ func DeleteKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"deleted":         true,
-		"knowledge_id":    knowledgeID,
-		"reindex_queued":  reindexQueued,
-		"job_kind":        "ReindexKnowledgeJob",
+		"deleted":        true,
+		"knowledge_id":   knowledgeID,
+		"reindex_queued": reindexQueued,
+		"job_kind":       "ReindexKnowledgeJob",
 	})
 }
 
