@@ -69,8 +69,12 @@ api:
   resources:
     requests: { cpu: 100m, memory: 128Mi }
     limits:   { cpu: 500m, memory: 256Mi }
+  # Go soft memory limit (~90% of limits.memory). Keep in sync when changing limits.
+  go:
+    memLimit: "230MiB"
+    # gogc: "100"  # optional; leave unset for Go default. Prefer GOMEMLIMIT over GOGC knobs.
   autoscaling:
-    enabled: false  # K1: HPA CPU para api
+    enabled: false  # K1: HPA CPU para api (never memory — Go GC RSS spikes)
     minReplicas: 2
     maxReplicas: 10
     targetCPUUtilizationPercentage: 70
@@ -95,8 +99,10 @@ worker:
   resources:
     requests: { cpu: 500m, memory: 512Mi }
     limits:   { cpu: 2, memory: 2Gi }
+  go:
+    memLimit: "1800MiB"  # ~90% of 2Gi; leave headroom for DuckDB / cgo outside Go heap
   autoscaling:
-    enabled: false  # K2: KEDA ScaledObject para worker
+    enabled: false  # K2: KEDA ScaledObject para worker (cola PG, not memory)
     minReplicas: 1
     maxReplicas: 5
     pollingInterval: 15
@@ -121,6 +127,8 @@ lite:
   resources:
     requests: { cpu: 500m, memory: 512Mi }
     limits:   { cpu: 2, memory: 2Gi }
+  go:
+    memLimit: "1800MiB"
 
 # ----------------------------------------------------------------------------
 # Configuración del api
