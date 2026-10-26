@@ -78,6 +78,9 @@ legacy/python-v1/data/
 
 # Private strategy/client docs (not published)
 docs/private/
+
+# Local checkout of the private strategy repo
+gratiamesh-internal/
 .gstack/
 
 # Local agent scratch (drafts, session continuation — not product docs)
