@@ -20,6 +20,7 @@ document.addEventListener('alpine:init', () => {
     messages: [],
     draft: '',
     busy: false,
+    streaming: false,
     chatError: '',
     pendingAttachments: [],
 
@@ -517,14 +518,15 @@ document.addEventListener('alpine:init', () => {
       this.scrollToEnd();
 
       try {
-        const res = await fetch('/api/v1/agents/' + this.agentId + '/run', {
+        const res = await fetch('/api/v1/agents/' + this.agentId + '/run?stream=1', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ session_id: this.sessionId, message: text || ' ', attachment_ids: attIds }),
+          body: JSON.stringify({ session_id: this.sessionId, message: text || ' ', attachment_ids: attIds, stream: true }),
         });
-        const data = await res.json().catch(() => ({}));
+        const ct = res.headers.get('content-type') || '';
         if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
           this.chatError = this.formatRunError(data, res.status);
           if (data && data.error === 'token_quota_exceeded') {
             this.notify(this.chatError, 'warning');
@@ -534,11 +536,22 @@ document.addEventListener('alpine:init', () => {
           this.pendingAttachments = pendingSnap;
           return;
         }
-        pendingSnap.forEach((a) => { if (a.preview && a.preview.startsWith('blob:')) URL.revokeObjectURL(a.preview); });
-        if (data.session_id) {
-          this.sessionId = data.session_id;
-          this.saveStored();
+        if (ct.includes('text/event-stream') && res.body) {
+          this.streaming = true;
+          this.messages.push({ role: 'assistant', content: '' });
+          const ai = this.messages.length - 1;
+          const acc = await this.consumeSSE(res, (chunk) => {
+            this.messages[ai].content += chunk;
+            this.scrollToEnd();
+          });
+          this.streaming = false;
+          if (!acc.trim()) {
+            this.messages.pop();
+            this.chatError = this.t('assistantWidget.emptyReply', 'The assistant returned an empty reply.');
+            return;
+          }
         }
+        pendingSnap.forEach((a) => { if (a.preview && a.preview.startsWith('blob:')) URL.revokeObjectURL(a.preview); });
         await this.loadMessages();
       } catch (_e) {
         this.chatError = this.t('assistantWidget.sendConnectionError', 'Connection error while sending.');
@@ -546,9 +559,47 @@ document.addEventListener('alpine:init', () => {
         this.draft = text;
         this.pendingAttachments = pendingSnap;
       } finally {
+        this.streaming = false;
         this.busy = false;
         this.scrollToEnd();
       }
+    },
+
+    async consumeSSE(res, onDelta) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let sseBuf = '';
+      let acc = '';
+      let sseEvent = '';
+      let done = false;
+      const sseText = (payload) => {
+        try {
+          const v = JSON.parse(payload);
+          if (typeof v === 'string') return v;
+        } catch (_e) { /* raw */ }
+        return payload;
+      };
+      while (!done) {
+        const { value, done: d } = await reader.read();
+        done = d;
+        if (!value) continue;
+        sseBuf += decoder.decode(value, { stream: !done });
+        const lines = sseBuf.split('\n');
+        sseBuf = lines.pop() || '';
+        for (let line of lines) {
+          if (line.endsWith('\r')) line = line.slice(0, -1);
+          if (line.startsWith('event: ')) { sseEvent = line.slice(7).trim(); continue; }
+          if (!line.startsWith('data: ')) continue;
+          const payload = line.slice(6);
+          if (payload === '[DONE]') { done = true; break; }
+          if (sseEvent === 'error') throw new Error(sseText(payload));
+          const piece = sseText(payload);
+          acc += piece;
+          if (onDelta) onDelta(piece);
+          sseEvent = '';
+        }
+      }
+      return acc;
     },
   }));
 });
