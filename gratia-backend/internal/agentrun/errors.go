@@ -24,10 +24,10 @@ func IsEmptyCompletionError(err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, ErrEmptyCompletion) || errors.Is(err, ErrLLMUpstream) || errors.Is(err, llmgateway.ErrUpstreamEmptyCompletion) {
-		return true
-	}
-	return strings.Contains(err.Error(), "no choices")
+	return errors.Is(err, ErrEmptyCompletion) ||
+		errors.Is(err, ErrLLMUpstream) ||
+		errors.Is(err, llmgateway.ErrUpstreamEmptyCompletion) ||
+		errors.Is(err, llmgateway.ErrNoChoices)
 }
 
 // BuildEmptyFallbackMessage renders the user-facing assistant reply used
@@ -45,10 +45,11 @@ func BuildEmptyFallbackMessage(agent db.GratiaAgent, err error) *schema.Message 
 	if err != nil {
 		msg := strings.TrimSpace(err.Error())
 		switch {
-		case strings.Contains(msg, "no choices"):
+		case errors.Is(err, llmgateway.ErrNoChoices):
 			cause = "the underlying language model returned no completion (likely context too long or content filter)"
-		case strings.Contains(msg, "finish_reason=error"), strings.Contains(msg, "empty message"):
+		case errors.Is(err, llmgateway.ErrUpstreamEmptyCompletion):
 			cause = "the upstream model returned finish_reason=error with an empty message (common with Gemini+tools; retry or switch model)"
+		// ponytail: opaque upstream strings; sentinels only when providers expose typed errors
 		case strings.Contains(msg, "context length"):
 			cause = "the prompt exceeded the model's context length limit"
 		case strings.Contains(msg, "rate limit"), strings.Contains(msg, "rate_limit"):

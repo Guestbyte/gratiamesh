@@ -16,7 +16,7 @@ func writeKnowledgeEmbeddingError(w http.ResponseWriter, err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, knowledgesvc.ErrEmbeddingUnavailable) || strings.Contains(err.Error(), "embeddings:") {
+	if errors.Is(err, knowledgesvc.ErrEmbeddingUnavailable) {
 		httpx.WriteError(w, http.StatusBadGateway, friendlyEmbeddingError(err))
 		return true
 	}

@@ -226,7 +226,7 @@ func assignFloorRole(ctx context.Context, q Store, userID uuid.UUID, provider db
 }
 
 func isNoRows(err error) bool {
-	return errors.Is(err, pgx.ErrNoRows) || (err != nil && err.Error() == pgx.ErrNoRows.Error())
+	return errors.Is(err, pgx.ErrNoRows)
 }
 
 func isUniqueViolation(err error) bool {

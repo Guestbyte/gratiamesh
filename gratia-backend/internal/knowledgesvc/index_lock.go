@@ -16,18 +16,21 @@ import (
 )
 
 const (
-	IndexOwnerS3Sync    = "s3_sync"
-	IndexOwnerDriveSync = "drive_sync"
-	IndexOwnerGitSync   = "git_sync"
+	IndexOwnerS3Sync           = "s3_sync"
+	IndexOwnerDriveSync        = "drive_sync"
+	IndexOwnerGitSync          = "git_sync"
 	IndexOwnerWebSync          = "web_sync"
 	IndexOwnerMicrosoft365Sync = "microsoft365_sync"
 	IndexOwnerReindex          = "reindex"
-	IndexOwnerIngest    = "ingest"
+	IndexOwnerIngest           = "ingest"
 
 	indexLockStaleSecs = 6 * 3600
 )
 
 var ErrIndexInProgress = errors.New("knowledge index already in progress")
+
+// ErrDocumentNotFound is returned when a document id is missing or not in the collection.
+var ErrDocumentNotFound = errors.New("knowledge document not found")
 
 func IsFreshS3SyncStart(args SyncS3JobArgs) bool {
 	phase := strings.TrimSpace(args.Phase)
