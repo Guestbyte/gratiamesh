@@ -3,7 +3,7 @@
 > **Estado:** ✅ **Cerrado** (2026-09-07) — MVP F0–F6 + F3 PG + Official (6 avatars) + ops alert seed §3.6-B · grill 2026-09-05  
 > **Flota (2026-10-19):** el dashboard Official **Agent** incluye la tabla `gratia_metrics.v_agent_fleet` (actividad, tokens 30d, eval, errores de tools, `review_hint`). No sustituye acciones de consola ni agentes fuera de la instancia.  
 > **Encaje roadmap:** **#14** cerrado · sustituye el alcance “solo docs” de [`PLAN_ALERTS.md`](PLAN_ALERTS.md) fase 7  
-> **Diferido (no bloquea cierre):** F7 SSO-B (OIDC) · F8 SpendAnomaly / ROI · contact points Slack/webhook → [`TODO_DEFERRED`](private/docs/TODO_DEFERRED.md)  
+> **Diferido (no bloquea cierre):** F7 SSO-B (OIDC) · F8 SpendAnomaly / ROI · contact points Slack/webhook → [`TODO_DEFERRED`](../PUBLIC_ROADMAP.md)  
 > **No confundir con:** plano de **alertas in-app** (SMTP/Slack + `alert_firings`) · Operate `/admin/operate/metrics` · Marimo ([`PLAN_MARIMO_ADMIN.md`](PLAN_MARIMO_ADMIN.md) — descartado)  
 > **Refs:** [`OPERATIONS.md`](OPERATIONS.md) §2 · [`TODO_DONE.md`](TODO_DONE.md) · `make observability-up`
 
@@ -119,7 +119,7 @@ No dar a Grafana la `DATABASE_URL` de escritura del api.
 
 ### 3.3 Dashboards por avatar
 
-Fuente avatares: [`PLAN_RBAC` §1.2](PLAN_RBAC_AND_KEYCLOAK.md) + [`PRODUCT_STRATEGY`](private/docs/PRODUCT_STRATEGY.md) (privado).
+Fuente avatares: [`PLAN_RBAC` §1.2](PLAN_RBAC_AND_KEYCLOAK.md) + [`PRODUCT_STRATEGY`](OPEN_SOURCE_STRATEGY.md) (privado).
 
 | Folder / dashboard | Avatar | Cuándo | Paneles núcleo |
 |--------------------|--------|--------|----------------|

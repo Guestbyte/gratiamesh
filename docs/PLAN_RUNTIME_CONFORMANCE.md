@@ -2,7 +2,7 @@
 
 > **Estado:** ⬜ pendiente · **Prioridad:** **media**  
 > **Inspiración:** COSMOS `specs/` + `tests/conformance/` (contrato antes de código)  
-> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`docs/private/TODO.md`](private/TODO.md) § *Sokai/COSMOS inspiration*
+> **Informe:** [`INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md`](INFORME_SOKAI_COSMOS_VS_GRATIAMESH.md) · **Backlog:** [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) § *Sokai/COSMOS inspiration*
 
 **Refs:** [`PLAN_BROWSER_TOOLS.md`](PLAN_BROWSER_TOOLS.md) · [`PLAN_HERMES_WORKER.md`](PLAN_HERMES_WORKER.md) · [`PLAN_ORG_SKILLS_BULLETIN.md`](PLAN_ORG_SKILLS_BULLETIN.md) · [`PLAN_CREDENTIAL_EGRESS_VAULT.md`](PLAN_CREDENTIAL_EGRESS_VAULT.md)
 

@@ -1,6 +1,6 @@
 # GratiaMesh — Roadmap público
 
-> Resumen público del backlog. Detalle completo y estrategia: repositorio privado / `docs/private/`.
+> Resumen público del backlog. Detalle completo y estrategia: detalle de backlog en equipo (no publicado en el clon OSS).
 > Última actualización: 2026-09-17.
 
 ---

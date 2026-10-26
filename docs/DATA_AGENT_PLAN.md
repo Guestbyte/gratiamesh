@@ -1305,7 +1305,7 @@ Cuando `source_type` implica lectura de un **datasource PostgreSQL** externo (`s
 - Helper compartido en `internal/datasources/` (p.ej. `OpenPostgresReadOnly(ctx, config)`) usado por probe **y** extract — no duplicar DSN a mano.
 - Tests: intento de `INSERT`/`UPDATE` en sesión de extract debe fallar; query que exceda 120s se cancela.
 - Credenciales recomendadas en docs: rol solo-lectura en el lado cliente (defense in depth además del `default_transaction_read_only`).
-- Tracked en P0 Seguridad ([`TODO.md`](../PUBLIC_ROADMAP.md)) y investigación NN 23 (`docs/private/docs/TODO_INVESTIGATIONS/23_schemascribe-datasource-grounding.md`, privado).
+- Tracked en P0 Seguridad ([`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md)) e investigación schema grounding (backlog resumido en roadmap público).
 
 ### 4.4. UI del admin — campos de formularios
 

@@ -3,7 +3,7 @@
 > **Estado:** MVP cerrado (ago 2026) — F0–F3 en runtime · pendientes en §12  
 > **Problema:** el contexto que ve el modelo (historial + resultados de tools + RAG + schemas de tools) crece sin una política explícita; hoy hay límites incompletos o incorrectos.  
 > **Principio:** la compactación es **infraestructura de runtime** (como memoria, FinOps y RAG inject), no una tool de negocio que el modelo “decida” llamar.  
-> **Referencias:** [`EINO_VS_GOOGLE_ADK.md`](EINO_VS_GOOGLE_ADK.md) (middleware ADK) · investigación Tool RAG [`TODO_INVESTIGATIONS/14_tool-rag-dynamic-retrieval.md`](private/docs/TODO_INVESTIGATIONS/14_tool-rag-dynamic-retrieval.md) · [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) · [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) · `internal/agents/memory/` · `internal/agentrun/tools.go` · `handlers/tool_driven_client_messages.go`
+> **Referencias:** [`EINO_VS_GOOGLE_ADK.md`](EINO_VS_GOOGLE_ADK.md) (middleware ADK) · investigación Tool RAG [`TODO_INVESTIGATIONS/14_tool-rag-dynamic-retrieval.md`](../PUBLIC_ROADMAP.md) · [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) · [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) · `internal/agents/memory/` · `internal/agentrun/tools.go` · `handlers/tool_driven_client_messages.go`
 
 ### Estado de implementación
 

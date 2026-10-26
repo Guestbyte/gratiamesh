@@ -6,7 +6,7 @@ Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifr
 
 **North star de licencia (2026-07-20):** no *capamos* funcionalidades en el binario para monetizar. Quien clona el repo puede construir y operar el mismo software. Cobramos por **hacer que funcione en su organización** (consultoría, instalación, hardening, IdP/ENS, casos de uso) y, si aplica, por **soporte SLA** o **hosted gestionado**.
 
-**North star de producto:** plataforma **generosa y auto-hospedable** de **contexto gobernado** — gateway LLM, RAG trazable, agentes con guardrails y FinOps nativo. Madurez prometida: **L1 → L2** — ver `PRODUCT_STRATEGY.md` (privado) §3.1 (privado). Complementario a IDP/ADP (§3.2–3.3). En lenguaje org (privado §3.4): el OSS habilita **adopción** (hub); los **servicios / packs UC** activan **fluidez** (spokes).
+**North star de producto:** plataforma **generosa y auto-hospedable** de **contexto gobernado** — gateway LLM, RAG trazable, agentes con guardrails y FinOps nativo. Madurez prometida: **L1 → L2**. Complementario a IDP/ADP de delivery. El OSS habilita **adopción** (hub); los **servicios / packs UC** activan **fluidez** (spokes) — ver [`GTM_POSITIONING.md`](GTM_POSITIONING.md).
 
 **Token rationing, not tokenmaxxing:** sin planes “tokens ilimitados”. Cuotas enforced, atribución por agente/sesión, kill-switch, camino a pause-for-approval (HITL al umbral), AI-Lite layer (format conversion / OCR tabular / formateo → script/parser, no LLM upstream). KPI = ROI por agente.
 
@@ -45,7 +45,7 @@ Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifr
 
 ## 0. Marco ético-operativo — IA centrada en la persona
 
-Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md); backlog detallado en `docs/private/TODO.md`, privado). Marco **laico y operativo**. Detalle: [`ETHICAL_USE.md`](ETHICAL_USE.md).
+Principios de **IA responsable** que ordenan roadmap, GTM y segmentación (ver [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md); backlog detallado en `PUBLIC_ROADMAP.md`, privado). Marco **laico y operativo**. Detalle: [`ETHICAL_USE.md`](ETHICAL_USE.md).
 
 | Principio | Implicación en GratiaMesh |
 |-----------|---------------------------|

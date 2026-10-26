@@ -2,7 +2,7 @@
 
 > **Documento vivo (modo D).** Diseño e investigación primero; se actualiza en cada decisión o corte de implementación.  
 > **Primer corte (modo A):** solo **inbound**. Outbound queda **planeado en detalle** (§7–§8), sin código hasta promoción explícita.  
-> **Estado:** plan funcional (2026-08-26) · **Backlog:** [`TODO_DEFERRED`](private/docs/TODO_DEFERRED.md) §2 “Hooks System” · **No está** en roadmap público #1–#6.  
+> **Estado:** plan funcional (2026-08-26) · **Backlog:** [`TODO_DEFERRED`](../PUBLIC_ROADMAP.md) §2 “Hooks System” · **No está** en roadmap público #1–#6.  
 > **Complejidad primer corte:** `M` / ~300–500 LOC (+ migración + UI mínima) / riesgo **alto** / `handlers`+`jobs`+`auth`+UI  
 > **Complejidad outbound (planeado):** `L` / ~500–1k LOC / riesgo **alto** / jobs+ssrf+admin UI
 

@@ -362,7 +362,7 @@ cd gratia-backend && go test ./internal/extraction/ ./internal/knowledgesvc/ -co
   → (opcional) semáforo/cola dedicada Tika — ola ops, no V1 router
 ```
 
-No abre roadmap **#15**. Vive como **cola post-#5** en [`docs/private/TODO.md`](private/TODO.md).
+No abre roadmap **#15**. Vive como **cola post-#5** en [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md).
 
 ---
 
