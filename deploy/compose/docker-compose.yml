@@ -330,6 +330,7 @@ services:
     environment:
       GRATIA_ROLE: worker
       METRICS_PORT: "9091"
+      GOMEMLIMIT: ${GOMEMLIMIT_WORKER:-690MiB}
       APP_ENV: ${APP_ENV:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
