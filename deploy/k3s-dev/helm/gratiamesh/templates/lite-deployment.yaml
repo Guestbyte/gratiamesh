@@ -29,6 +29,7 @@ spec:
           env:
             - name: GRATIA_ROLE
               value: "api"
+            {{- include "gratiamesh.goRuntimeEnv" (.Values.lite.go | default dict) | nindent 12 }}
           envFrom:
             - configMapRef:
                 name: {{ include "gratiamesh.fullname" . }}-api-config

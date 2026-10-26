@@ -18,6 +18,8 @@ api:
   resources:
     requests: { cpu: 100m, memory: 128Mi }
     limits:   { cpu: 500m, memory: 256Mi }
+  go:
+    memLimit: "230MiB"
 
 worker:
   enabled: true
@@ -30,6 +32,8 @@ worker:
   resources:
     requests: { cpu: 500m, memory: 512Mi }
     limits:   { cpu: 2, memory: 2Gi }
+  go:
+    memLimit: "1800MiB"
 
 apiConfig:
   logLevel: "info"

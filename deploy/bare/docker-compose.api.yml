@@ -18,6 +18,8 @@ services:
     environment:
       GRATIA_ROLE: api
       PORT: "8080"
+      # Soft heap cap (Go GC). Override if you set a docker mem_limit.
+      GOMEMLIMIT: ${GOMEMLIMIT_API:-512MiB}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
       BIFROST_BASE_URL: http://bifrost:8080
@@ -55,6 +57,7 @@ services:
     environment:
       GRATIA_ROLE: worker
       METRICS_PORT: "9091"
+      GOMEMLIMIT: ${GOMEMLIMIT_WORKER:-1800MiB}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
       BIFROST_BASE_URL: http://bifrost:8080
