@@ -199,6 +199,8 @@ services:
     environment:
       GRATIA_ROLE: api
       PORT: "8080"
+      # Soft heap cap (~90% of deploy.resources.limits.memory). Do not HPA on Go RSS.
+      GOMEMLIMIT: ${GOMEMLIMIT_API:-460MiB}
       APP_ENV: ${APP_ENV:-}
       GRATIA_COOKIE_SECURE: ${GRATIA_COOKIE_SECURE:-false}
       GRATIA_PUBLIC_BASE_URL: ${GRATIA_PUBLIC_BASE_URL:-}
