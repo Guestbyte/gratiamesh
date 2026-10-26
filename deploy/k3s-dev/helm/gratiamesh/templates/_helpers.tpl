@@ -86,3 +86,22 @@ esac
 echo "Starting air (watch /app, role=${GRATIA_ROLE}, config ${AIR_CFG})..."
 exec air -c "${AIR_CFG}"
 {{- end -}}
+
+{{/*
+Go runtime env (GOMEMLIMIT / optional GOGC).
+Pass dict with optional keys: memLimit, gogc.
+GOMEMLIMIT soft-caps heap so GC returns memory before cgroup OOM; keep it
+~90% of the container memory limit. Do not drive HPA off Go RSS — GC spikes
+are normal and inflate replica count (see docs/DEPLOY.md §Go runtime memory).
+*/}}
+{{- define "gratiamesh.goRuntimeEnv" -}}
+{{- $go := . | default dict -}}
+{{- if $go.memLimit }}
+- name: GOMEMLIMIT
+  value: {{ $go.memLimit | quote }}
+{{- end }}
+{{- if $go.gogc }}
+- name: GOGC
+  value: {{ $go.gogc | quote }}
+{{- end }}
+{{- end -}}

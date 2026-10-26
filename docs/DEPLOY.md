@@ -584,6 +584,17 @@ Asumiendo el mismo baseline `values-prod.yaml` (2× api + 2× worker, postgres i
 
 > **Exclusión mutua:** si activas el autoscaler interno para un target, desactiva el homólogo Helm (`api.autoscaling` / `worker.autoscaling`). Sandboxes: autoscaling vía `sandboxes.config.autoscaling` (no KEDA).
 
+#### Go runtime memory (GOMEMLIMIT)
+
+Go’s GC can spike **RSS** under load even when the service is fine. Autoscalers that watch **memory utilization** then add pods and inflate cloud spend — often more than any language-speed gap. GratiaMesh avoids that path:
+
+| Control | Metric | Notes |
+|---------|--------|-------|
+| Helm HPA (`api-hpa.yaml`) | **CPU only** | Do **not** add a memory metric. |
+| KEDA worker | Postgres queue depth | Not RSS. |
+| Autoscaler interno | cola / HTTP p95·RPS·5xx (+ CPU); sandbox may use mem as a secondary signal with active invokes | Prefer those over raw memory for api/worker. |
+
+Pods set `GOMEMLIMIT` via Helm `api.go.memLimit` / `worker.go.memLimit` / `lite.go.memLimit` (~90% of `resources.limits.memory`). That soft-caps the heap so GC releases before cgroup OOM. Keep `memLimit` in sync when you change memory limits. Leave `GOGC` unset unless you have a profile that says otherwise (`api.go.gogc`).
 
 #### Perfil HA (K3)
 

@@ -44,6 +44,7 @@ spec:
           env:
             - name: GRATIA_ROLE
               value: {{ required "values.api.role is required (R13: api|worker)" .Values.api.role | quote }}
+            {{- include "gratiamesh.goRuntimeEnv" (.Values.api.go | default dict) | nindent 12 }}
             {{- if and .Values.api.dev .Values.api.dev.enabled .Values.devRuntime.goModCachePath }}
             - name: GOMODCACHE
               value: /go/pkg/mod
