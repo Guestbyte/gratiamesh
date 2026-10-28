@@ -89,6 +89,103 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - fix(errors): replace stringly error checks with errors.Is
 - fix(scripts): use sshpass for scp in vps-compose-deploy
 
+## [0.8.0] - 2026-10-28
+
+### Features
+
+- feat(rag): snapshot knowledge embeddings as Parquet
+- feat(rag): isolate large knowledge collections with partial HNSW
+- feat(ui): move Console from /v2 to /admin and wire landing at root
+- feat(app): complete P2/P2.5 end-user chat shell and branding
+- feat(compose): publish mcp-go image and seed Go/Node sandbox deploy defaults
+- feat(sandbox): Docker operator for MCP runners in Compose
+- feat(release): tag semver images from conventional commits
+- feat(release): tag semver images from conventional commits
+- feat(compose): publish Grafana at /grafana/ on the public host
+- feat(compose): optional Prometheus and Grafana profile
+- feat: add Caddy and public settings to the try compose file
+- feat: add a single compose file for try installs
+- feat: close setup after the model probe and open the assistant
+- feat: refine the first-run password step and interview chat
+- feat: add the first-run admin wizard
+- feat: add functional-vps smoke for agents on remote hosts
+- feat(seed): import datasources and provider credentials
+- feat(ui): edit sponsors, access lists, identity-provider sign-in, and audit download
+- feat(governance): add sponsors, resource allow lists, and OpenID login
+- feat(db): add sponsor, resource access, and OpenID login tables
+- feat(observability): add a Grafana table of agents to review first
+- feat(ui): show audit queue, tool pause, and personal-data flags
+- feat(governance): pause opted-in tool calls and refuse flagged PII
+- feat(settings): add retrieval, retention, and seal status
+- feat(data): seal credentials, index vectors, and purge by retention
+- feat(crypto): seal secrets with a WSE2 envelope
+- feat(ui): add hybrid SSO login, skip-form, and Identity admin
+- feat(auth): add OIDC SSO with PKCE, JIT, and federated grants
+- feat(ui): preview group permissions and hide eval writes without eval.manage
+- feat(eval): UX reports and FinOps caps for eval runs
+- feat(eval): judge aggregates, llm_relevance judge, and CI gates
+- feat(memory): HTTP admin provisioner and k8s ai-memory chart
+- feat(memory): RBAC, write budget, ops check, and sync metrics
+- feat(finops): estimate agent run costs
+- feat(operate): add native agent run detail
+- feat(retrieval): add full-text RRF branch
+- feat(runtime): differentiated execution-gate errors + nil chat model guard
+- feat(runtime): execution kill-switch (app_settings) + bifrost circuit breaker (R3)
+- feat(sandboxes): add remote URL probe for bare deploy
+- feat(bare): add build-binaries target (static linux amd64/arm64)
+- feat(landing): add GratiaMesh product landing page for GitHub Pages
+- feat(llm): centralize API keys on providers, drop per-model keys
+- feat(agents): version config with draft/publish and eval stamping
+- feat(agents): collapse Behavior, Knowledge and Tools cards in agent editor
+
+### Fixes
+
+- fix(compose): set GOMEMLIMIT on worker too
+- fix(compose): set GOMEMLIMIT on public api/worker
+- fix(deploy): set GOMEMLIMIT and keep HPA off Go memory
+- fix(errors): replace stringly error checks with errors.Is
+- fix(scripts): use sshpass for scp in vps-compose-deploy
+- fix(frontend): merge Alpine mixins without breaking getters
+- fix(mcp): allow Docker sandbox runner hosts in SSRF private allowlist
+- fix(sandbox): use host bundle dir for Docker MCP runners via socket
+- fix(frontend): responsive end-user /app chat, login and settings
+- fix(ui): responsive admin tables, forms, and dialogs on narrow viewports
+- fix(ui): responsive v2 shell and /app chat on mobile viewports
+- fix(release): set git identity before the annotated version tag
+- fix(deps): patch compress, jsonparser, and x/image in the api image
+- fix(deps): patch grpc, excelize, and go-billy flagged by Docker Scout
+- fix(assistant): replace a missing chat session instead of 404ing
+- fix(compose): add healthchecks, resource limits, and split networks
+- fix(setup): leave wizard provider fields empty by default
+- fix(compose): escape Caddy env placeholders for Compose interpolation
+- fix: use light text on the dark setup screen
+- fix(sonar): clear Community findings in source
+- fix(deps): patch kin-openapi and x/net flagged in the api image
+- fix(try): download Compose files with curl
+- fix(ui): repair eval runs script and webhook help scope
+- fix(ui): style injected chat markdown outside Astro scope
+- fix(ui): give chat markdown tables a visible grid
+- fix(ui): show provider display name and render chat tables
+- fix(app): keep the user turn and wait for agents before sending
+- fix(ui): separate provider label from Bifrost id and show /app replies
+- fix(ui): provider edit mask, rename cascade, and /app chat errors
+- fix: provider Test probe skips E2E placeholder models
+- fix: seed models when the provider key is already stored
+- fix(seed): fail when fixture LLMs have no provider key
+- fix(jobs): cancel work when the heartbeat loses the row
+- fix(auth): refuse the default root password in production
+- fix(auth): harden OIDC redirects, issuers, and claims
+- fix(memory): provision project scope, settings RBAC, worker port cleanup
+- fix(security): validate and bound agent tool calls
+- fix(agents): bound tool schema validation and streams
+- fix(auth): rehash legacy Argon2id passwords
+- fix(agents): validate tool arguments before execution
+- fix(chat): honor request reasoning for agent runs
+- fix(security): bound config imports and isolate DuckDB bootstrap
+- fix(tools/mcp): stop leaking X-Gratia-MCP-Key to external MCP servers (MEM-0)
+- fix(k3s-dev): install.sh — export INSTALL_K3S vars and use --disable (k3s >=1.33 removed --no-deploy); ignore .bare-migrate/
+- fix(assistant): allow agent introspection and recover unknown tool calls
+
 ## [Unreleased]
 
 ### Security
