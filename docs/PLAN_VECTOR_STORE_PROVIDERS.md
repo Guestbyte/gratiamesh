@@ -110,7 +110,7 @@
 | **License** | Apache-2.0 |
 | **Ventajas** | Excelente para edge/embedded, formato Lance columnar |
 | **Desventajas** | No es server; hay que integrarlo en proceso |
-| **Cuándo** | Si GratiaMesh quiere soportar edge deployment (futuro) |
+| **Cuándo** | Spill de un knowledge grande o multimodal, escrito por el worker. No como índice online del chat. Comparación con DuckDB+VSS y pgvector: [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md) (2026-10-28) |
 
 ### 2.8 OpenSearch k-NN
 
