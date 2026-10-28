@@ -48,6 +48,7 @@ SET current_embedding_model = $1,
     token_quota_warn_percent = $42,
     alert_default_recipients = COALESCE(sqlc.narg('alert_default_recipients')::jsonb, alert_default_recipients),
     alert_rules = COALESCE(sqlc.narg('alert_rules')::jsonb, alert_rules),
+    hnsw_partial_min_chunks = $43,
     updated_at = now()
 RETURNING *;
 

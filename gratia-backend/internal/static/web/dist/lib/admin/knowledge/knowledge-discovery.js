@@ -8,6 +8,8 @@
         findingsStatus: '',
         findingsType: '',
         findingsOpen: true,
+        snapshots: [],
+        snapshotsOpen: false,
 
         catalog: [],
         catalogLoading: false,
@@ -379,6 +381,128 @@
               ),
             );
             this.selectedIds = [];
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async loadSnapshots() {
+          if (!this.detail?.id) return;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/snapshots`, { credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Could not load snapshots.';
+              return;
+            }
+            this.snapshots = data.snapshots || [];
+          } catch (e) {
+            this.detailError = e.message || 'Could not load snapshots.';
+          }
+        },
+
+        async createSnapshot() {
+          if (!this.detail?.id) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.snapshotsCreateTitle', 'Create snapshot'),
+            message: this.t('knowledge.snapshotsCreateConfirm', 'Write a Parquet snapshot of the embeddings in {name}?', { name: this.detail.name }),
+            confirmText: this.t('knowledge.snapshotsCreate', 'Create snapshot'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          this.detailError = '';
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/snapshots`, { method: 'POST', credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Snapshot failed.';
+              if (window.gmToast) window.gmToast({ message: this.detailError, type: 'error' });
+              return;
+            }
+            if (window.gmToast) window.gmToast({ message: this.t('knowledge.snapshotsQueued', 'Snapshot queued.'), type: 'success' });
+            await this.loadSnapshots();
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async restoreSnapshot(s) {
+          if (!this.detail?.id || !s?.version) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.snapshotsRestoreTitle', 'Restore snapshot'),
+            message: this.t('knowledge.snapshotsRestoreConfirm', 'Restore this snapshot into the collection? Embeddings are replaced. The embedding model is not changed.'),
+            confirmText: this.t('knowledge.snapshotsRestore', 'Restore'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          this.detailError = '';
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/snapshots/${encodeURIComponent(s.version)}/restore`, { method: 'POST', credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Restore failed.';
+              if (window.gmToast) window.gmToast({ message: this.detailError, type: 'error' });
+              return;
+            }
+            if (window.gmToast) window.gmToast({ message: this.t('knowledge.snapshotsRestoreQueued', 'Restore queued.'), type: 'success' });
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        async deleteSnapshot(s) {
+          if (!this.detail?.id || !s?.version) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.snapshotsDeleteTitle', 'Delete snapshot'),
+            message: this.t('knowledge.snapshotsDeleteConfirm', 'Delete this snapshot from object storage?'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/snapshots/${encodeURIComponent(s.version)}`, { method: 'DELETE', credentials: 'include' });
+            if (!res.ok && res.status !== 204) {
+              const data = await res.json().catch(() => ({}));
+              this.detailError = data.error || 'Delete failed.';
+              return;
+            }
+            await this.loadSnapshots();
+          } finally {
+            this.saving = false;
+          }
+        },
+
+        downloadSnapshot(s) {
+          if (!this.detail?.id || !s?.version) return;
+          window.location.href = `/api/v1/knowledge/${this.detail.id}/snapshots/${encodeURIComponent(s.version)}/download`;
+        },
+
+        async importSnapshot(ev) {
+          const file = ev.target.files && ev.target.files[0];
+          ev.target.value = '';
+          if (!file) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.importSnapshotTitle', 'Import snapshot'),
+            message: this.t('knowledge.importSnapshotConfirm', 'Create a new collection from this embedding bundle? Vectors are copied. Nothing is re-embedded.'),
+            confirmText: this.t('knowledge.importSnapshot', 'Import snapshot'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          this.error = '';
+          try {
+            const body = new FormData();
+            body.append('file', file);
+            body.append('name', file.name.replace(/\.zip$/i, ''));
+            const res = await fetch('/api/v1/knowledge/import', { method: 'POST', credentials: 'include', body });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.error = data.error || 'Import failed.';
+              if (window.gmToast) window.gmToast({ message: this.error, type: 'error' });
+              return;
+            }
+            if (window.gmToast) window.gmToast({ message: data.status || 'imported', type: 'success' });
             await this.load();
           } finally {
             this.saving = false;

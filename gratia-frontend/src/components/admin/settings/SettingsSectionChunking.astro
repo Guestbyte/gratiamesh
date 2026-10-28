@@ -66,6 +66,15 @@
             </div>
             <div class="g2-row">
               <div class="g2-row__label">
+                <span data-i18n="settings.hnswPartialMin">Partial HNSW threshold</span>
+                <small data-i18n="settings.hnswPartialMinHint">Collections with at least this many chunks get their own HNSW graph. Smaller ones stay on the shared index.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.hnsw_partial_min_chunks" type="number" min="1" max="10000000" class="g2-input g2-input--num" data-testid="v2-settings-hnsw-partial-min" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
                 <span data-i18n="settings.rebuildHnsw">Rebuild HNSW index</span>
                 <small data-i18n="settings.rebuildHnswHint">Enqueues a background job. Save the parameters first so the job reads them.</small>
               </div>

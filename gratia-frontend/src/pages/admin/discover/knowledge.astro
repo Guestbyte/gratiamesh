@@ -18,9 +18,13 @@ export const prerender = true;
         </div>
         <p class="g2-page__sub" data-i18n="knowledge.subtitle"><span data-i18n="knowledge.subtitle">Collections for RAG, sync sources and graph memory.</span></p>
       </div>
-      <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-knowledge-new">
-        + <span x-text="t('common.newKnowledge', 'New collection')"></span>
-      </button>
+      <div class="g2-header-actions">
+        <input type="file" accept=".zip,application/zip" hidden x-ref="snapFile" @change="importSnapshot($event)" data-testid="v2-knowledge-import-file" />
+        <button type="button" class="g2-btn" @click="$refs.snapFile.click()" data-testid="v2-knowledge-import-snapshot" x-text="t('knowledge.importSnapshot', 'Import snapshot')"></button>
+        <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-knowledge-new">
+          + <span x-text="t('common.newKnowledge', 'New collection')"></span>
+        </button>
+      </div>
     </header>
 
     <div class="g2-kpis" data-testid="v2-knowledge-kpis">
@@ -815,6 +819,37 @@ export const prerender = true;
                         <span class="g2-cell-muted" x-text="ln.transform || ''"></span>
                       </div>
                     </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </details>
+
+          <details
+            x-show="detail && sourceType(detail) !== 'graph'"
+            x-cloak
+            class="g2-findings"
+            :open="snapshotsOpen"
+            data-testid="v2-knowledge-snapshots-panel"
+          >
+            <summary class="g2-findings__summary" @click.prevent="snapshotsOpen = !snapshotsOpen">
+              <span x-text="t('knowledge.snapshotsTitle', 'Snapshots')"></span>
+              <span class="g2-cell-muted" x-text="snapshots.length ? '(' + snapshots.length + ')' : ''"></span>
+            </summary>
+            <div class="g2-findings__body" x-show="snapshotsOpen">
+              <div class="g2-toolbar">
+                <button type="button" class="g2-btn g2-btn--primary" @click="createSnapshot()" :disabled="!!saving" data-testid="v2-knowledge-snapshots-create" x-text="t('knowledge.snapshotsCreate', 'Create snapshot')"></button>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="loadSnapshots()" data-testid="v2-knowledge-snapshots-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+              </div>
+              <div x-show="!snapshots.length" class="g2-empty" x-text="t('knowledge.snapshotsEmpty', 'No snapshots yet.')" data-testid="v2-knowledge-snapshots-empty"></div>
+              <template x-for="s in snapshots" :key="s.version">
+                <div class="g2-finding-card" data-testid="v2-knowledge-snapshots-item">
+                  <div class="g2-finding-card__title" x-text="s.version"></div>
+                  <div class="g2-cell-muted" x-text="(s.embedding_model || '') + ' · ' + (s.embedding_dim || '') + ' · ' + (s.row_count || 0)"></div>
+                  <div class="g2-finding-card__actions">
+                    <button type="button" class="g2-btn" @click="restoreSnapshot(s)" :disabled="!!saving" data-testid="v2-knowledge-snapshots-restore" x-text="t('knowledge.snapshotsRestore', 'Restore')"></button>
+                    <button type="button" class="g2-btn" @click="downloadSnapshot(s)" data-testid="v2-knowledge-snapshots-download" x-text="t('knowledge.snapshotsDownload', 'Download')"></button>
+                    <button type="button" class="g2-btn g2-btn--danger" @click="deleteSnapshot(s)" :disabled="!!saving" data-testid="v2-knowledge-snapshots-delete" x-text="t('common.delete', 'Delete')"></button>
                   </div>
                 </div>
               </template>
