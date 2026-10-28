@@ -2,6 +2,7 @@
 
 > **Estado:** análisis (sin plan de acción)
 > **Fecha:** 2026-06-29
+> **Vector / RAG:** no usar la extensión VSS como índice de knowledge. Decisión y comparación con Lance y pgvector en [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md) (2026-10-28).
 > **Audiencia:** decisiones de arquitectura OSS / agente IA
 > **Relacionado:** [`ARCHITECTURE.md`](../ARCHITECTURE.md) §1 (principios), [`AGENTS.md`](../AGENTS.md) §1–§7, [`docs/RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) §RAG Estructurado, [`docs/KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`docs/EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) §E5, [`TODO.md`](../PUBLIC_ROADMAP.md).
 
@@ -51,7 +52,7 @@ Por qué **no** reemplaza lo que ya tienes:
 
 - No es transaccional (no reemplaza `usage_log` ni `chat_sessions` ni `background_jobs`).
 - No es concurrente multi-writer (no sirve como datastore compartido).
-- No tiene HNSW ni búsqueda vectorial madura comparable a pgvector.
+- La extensión VSS añade HNSW, pero la persistencia es experimental y el índice tiene que caber en RAM. No es un sustituto de pgvector; ver [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md).
 - No es server-side (si quieres servir queries analíticas a varios procesos, necesitas sidecar o replicar el fichero).
 - Es OLAP, no OLTP: consultas que tocan una fila son **más lentas** que en PG.
 
