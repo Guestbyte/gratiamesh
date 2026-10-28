@@ -428,6 +428,10 @@
   font-size: 0.84rem; color: var(--text-muted);
 }
 
+.app-activity { display: flex; flex-direction: column; gap: 0.2rem; margin-top: 0.45rem; }
+.app-activity__item { font-size: 0.78rem; color: var(--text-muted); }
+.app-activity__item--running { color: var(--text); }
+
 /* Q1.2 — RAG sources */
 .app-sources { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
 .app-source {

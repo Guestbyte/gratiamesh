@@ -70,6 +70,8 @@ type GratiaAgent struct {
 	SponsorOrphaned bool `db:"sponsor_orphaned" json:"sponsorOrphaned"`
 	// When true, agent runs that request stream emit assistant text deltas over SSE.
 	StreamResponses bool `db:"stream_responses" json:"streamResponses"`
+	// When true, streamed agent runs emit localized execution-step events (event: step).
+	ShowExecutionSteps bool `db:"show_execution_steps" json:"showExecutionSteps"`
 }
 
 type GratiaAgentMemory struct {

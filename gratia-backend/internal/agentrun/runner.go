@@ -9,6 +9,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/hitlgate"
 	"gratia/internal/llmgateway"
+	"gratia/internal/runstep"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/go-chi/chi/v5/middleware"
@@ -30,6 +31,10 @@ type Options struct {
 	// Emit, when non-nil, is called for every chunk the runner produces.
 	Stream bool
 	Emit   func(*schema.Message)
+	// EmitStep, when non-nil, receives localized execution-step events.
+	// StepLocale is en or es (language of the user message).
+	EmitStep   func(runstep.Step)
+	StepLocale string
 	// ExtraUserKnowledgeIDs are user-owned knowledge collection IDs to
 	// merge into the root agent's retriever scope (Mis Documentos / Q1.4).
 	// They are NEVER taken from the client: the handler resolves them from
@@ -43,10 +48,18 @@ type Options struct {
 func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options) (result Result, runErr error) {
 	ctx, trace := agents.WithRunTrace(ctx)
 	ctx = agentmemory.WithWriteBudget(ctx)
+	var steps []runstep.Step
+	if agent.ShowExecutionSteps && opts.EmitStep != nil {
+		ctx = runstep.Bind(ctx, opts.StepLocale, func(s runstep.Step) {
+			steps = append(steps, s)
+			opts.EmitStep(s)
+		})
+	}
 	defer func() {
 		result.KnowledgeHits = trace.KnowledgeHitsCopy()
 		result.KnowledgeIDs = trace.KnowledgeIDsCopy()
 		result.ToolExecutions = trace.ToolExecutionsCopy()
+		result.ExecutionSteps = runstep.Compact(steps)
 	}()
 	scope := agents.ToolInvocationScope{
 		AgentID:   agent.ID,
