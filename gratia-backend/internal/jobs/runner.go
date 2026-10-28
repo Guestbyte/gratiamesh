@@ -442,6 +442,10 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&RebuildHNSWWorker{Queries: r.Queries}).Work
 	case KindReconcileObjects:
 		return (&ReconcileObjectsWorker{Queries: r.Queries}).Work
+	case KindKnowledgeEmbeddingSnapshot:
+		return (&KnowledgeEmbeddingSnapshotWorker{Queries: r.Queries}).Work
+	case KindKnowledgeEmbeddingRestore:
+		return (&KnowledgeEmbeddingRestoreWorker{Queries: r.Queries}).Work
 	default:
 		return nil
 	}

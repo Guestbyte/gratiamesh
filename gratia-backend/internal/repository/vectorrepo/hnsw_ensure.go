@@ -2,9 +2,11 @@ package vectorrepo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -92,9 +94,9 @@ func ListEmbeddingTargets(ctx context.Context, pool *pgxpool.Pool) ([]EmbeddingT
 	if pool == nil {
 		return nil, fmt.Errorf("hnsw: pool is nil")
 	}
-	minChunks := PartialMinChunks
-	if minChunks < 1 {
-		minChunks = 1
+	minChunks, err := resolveMinChunks(ctx, pool)
+	if err != nil {
+		return nil, err
 	}
 	rows, err := pool.Query(ctx, `
 		SELECT embedding_model, embedding_dim, NULL::uuid, count(*)::int
@@ -143,4 +145,26 @@ func EnsureForKnowledge(ctx context.Context, pool *pgxpool.Pool, knowledgeID uui
 		return nil
 	}
 	return EnsureHNSWIndexes(ctx, pool, mine, m, efConstruction, false)
+}
+
+func resolveMinChunks(ctx context.Context, pool *pgxpool.Pool) (int, error) {
+	if PartialMinChunks != DefaultPartialMinChunks {
+		if PartialMinChunks < 1 {
+			return 1, nil
+		}
+		return PartialMinChunks, nil
+	}
+	var n int32
+	err := pool.QueryRow(ctx, `SELECT hnsw_partial_min_chunks FROM gratia.app_settings LIMIT 1`).Scan(&n)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "42703" {
+			return DefaultPartialMinChunks, nil
+		}
+		return 0, fmt.Errorf("hnsw: partial min chunks: %w", err)
+	}
+	if n < 1 {
+		return DefaultPartialMinChunks, nil
+	}
+	return int(n), nil
 }

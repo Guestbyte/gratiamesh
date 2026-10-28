@@ -24,6 +24,7 @@ type Patch struct {
 	HnswM                     *int32           `json:"hnsw_m"`
 	HnswEfConstruction        *int32           `json:"hnsw_ef_construction"`
 	HnswEfSearch              *int32           `json:"hnsw_ef_search"`
+	HnswPartialMinChunks      *int32           `json:"hnsw_partial_min_chunks"`
 	ChatRetentionDays         *int32           `json:"chat_retention_days"`
 	UsageRetentionDays        *int32           `json:"usage_retention_days"`
 	AuditRetentionDays        *int32           `json:"audit_retention_days"`
@@ -292,6 +293,7 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		HnswM:                     normalizeHnsw(row.HnswM, p.HnswM, 16, 2, 100),
 		HnswEfConstruction:        normalizeHnsw(row.HnswEfConstruction, p.HnswEfConstruction, 64, 4, 400),
 		HnswEfSearch:              normalizeHnsw(row.HnswEfSearch, p.HnswEfSearch, 40, 1, 1000),
+		HnswPartialMinChunks:      normalizeHnsw(row.HnswPartialMinChunks, p.HnswPartialMinChunks, 5000, 1, 10000000),
 		RateLimitEnabled:          rateEnabled,
 		RateLimitPerMinute:        ratePerMin,
 		BrandingName:              brandingName,

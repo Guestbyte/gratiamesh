@@ -518,6 +518,7 @@
             hnsw_m: n(this.form.hnsw_m, 16),
             hnsw_ef_construction: n(this.form.hnsw_ef_construction, 64),
             hnsw_ef_search: n(this.form.hnsw_ef_search, 40),
+            hnsw_partial_min_chunks: n(this.form.hnsw_partial_min_chunks, 5000),
             chat_retention_days: n(this.form.chat_retention_days, 0),
             usage_retention_days: n(this.form.usage_retention_days, 0),
             audit_retention_days: n(this.form.audit_retention_days, 0),

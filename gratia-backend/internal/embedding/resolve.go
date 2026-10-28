@@ -131,6 +131,9 @@ func ResolveForToolRAG(ctx context.Context, q *db.Queries) (ModelSpec, bool) {
 	}, false
 }
 
+// StorageKey is the value stored in chunk_embeddings.embedding_model.
+func StorageKey(llm db.GratiaLLM) string { return storageKeyForLLM(llm) }
+
 func storageKeyForLLM(llm db.GratiaLLM) string {
 	bifrost, err := BifrostModelFromLLM(llm)
 	if err != nil {

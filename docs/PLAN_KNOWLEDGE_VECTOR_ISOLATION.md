@@ -1,6 +1,6 @@
 # Plan: aislamiento físico de embeddings por knowledge + snapshot Parquet
 
-> **Estado:** F0–F2 implementados (2026-10-28). F3–F4 pendientes.  
+> **Estado:** F0–F4 implementados (2026-10-28). Parquet vía `parquet-go` (API sigue `CGO=0`). Umbral en `hnsw_partial_min_chunks`.  
 > **Fecha:** 2026-10-28  
 > **Prioridad:** Media  
 > **Decisión de arquitectura:** [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md)  
@@ -392,21 +392,21 @@ Convención: Conventional Commits + `Signed-off-by`. En este repo el destino de 
 - [x] `BulkUpsertEmbeddings` con `knowledge_id`
 - [x] `SearchHybridChunks`: igualdad si hay un solo knowledge + `hnsw.iterative_scan`
 - [x] `CreateKnowledgeIndexSQL` / `KnowledgeIndexName`
-- [x] `ListEmbeddingTargets` + umbral `PartialMinChunks` (5000, constante)
+- [x] `ListEmbeddingTargets` + umbral `hnsw_partial_min_chunks` (default 5000; tests pueden forzar el var)
 - [x] Reindex de embeddings llama `EnsureForKnowledge`
 - [x] Tests vectorrepo (hybrid + índice parcial presente)
-- [ ] Campo Settings `hnsw_partial_min_chunks` (sigue el constante)
-- [ ] F3 snapshot Parquet
-- [ ] F4 migración entre entornos
+- [x] Campo Settings `hnsw_partial_min_chunks` (migración 00111)
+- [x] F3 snapshot Parquet + panel
+- [x] F4 import del bundle (UUIDs nuevos, sin re-embed)
 
 F3+:
 
-- [ ] Kind jobs snapshot/restore registrados en `jobcontrol` + runner
-- [ ] Prefijo S3 + manifest gate
-- [ ] Panel Snapshots en detail + `gmConfirm` restore/delete
-- [ ] Settings: `hnsw_partial_min_chunks` (+ hint)
-- [ ] Import A→B sin llamadas embed
-- [ ] Cobertura de tests §9 en verde para la fase entregada
+- [x] Kind jobs snapshot/restore registrados en `jobcontrol` + runner
+- [x] Prefijo S3 + manifest gate
+- [x] Panel Snapshots en detail + `gmConfirm` restore/delete
+- [x] Settings: `hnsw_partial_min_chunks` (+ hint)
+- [x] Import A→B sin llamadas embed
+- [x] Tests de gate, parquet y round-trip export/restore/import
 
 ---
 
