@@ -11,9 +11,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// PartialMinChunks is the collection size that gets its own HNSW graph.
-// Smaller collections stay on the shared (model, dim) index.
-var PartialMinChunks = 5000
+// DefaultPartialMinChunks is used when app_settings has no override.
+const DefaultPartialMinChunks = 5000
+
+// PartialMinChunks overrides gratia.app_settings.hnsw_partial_min_chunks when
+// it differs from DefaultPartialMinChunks. Tests set it to 1. Production
+// leaves the default and reads the settings column.
+var PartialMinChunks = DefaultPartialMinChunks
 
 // modelPattern is the only character set allowed in an index predicate.
 // CREATE INDEX cannot take a bound parameter for the expression, so the

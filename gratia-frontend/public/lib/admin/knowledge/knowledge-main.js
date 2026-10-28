@@ -665,8 +665,10 @@
           this.findingsStatus = '';
           this.findingsType = '';
           this.findingsOpen = true;
+          this.snapshotsOpen = true;
           this.initGraphSettingsFromDetail(k);
           await this.refreshDetail(k.id);
+          if (this.loadSnapshots) await this.loadSnapshots();
         },
         closeDetail() {
           this.destroyGraphCy();
@@ -678,6 +680,7 @@
           this.graphMutations = [];
           this.findings = [];
           this.findingsTotal = 0;
+          this.snapshots = [];
         },
 
         async retryDoc(d) {

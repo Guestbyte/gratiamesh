@@ -31,6 +31,7 @@ type AppSettingsResponse struct {
 	HnswM                     int32  `json:"hnsw_m"`
 	HnswEfConstruction        int32  `json:"hnsw_ef_construction"`
 	HnswEfSearch              int32  `json:"hnsw_ef_search"`
+	HnswPartialMinChunks      int32  `json:"hnsw_partial_min_chunks"`
 	ChatRetentionDays         int32  `json:"chat_retention_days"`
 	UsageRetentionDays        int32  `json:"usage_retention_days"`
 	AuditRetentionDays        int32  `json:"audit_retention_days"`
@@ -98,6 +99,7 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		HnswM:                     row.HnswM,
 		HnswEfConstruction:        row.HnswEfConstruction,
 		HnswEfSearch:              row.HnswEfSearch,
+		HnswPartialMinChunks:      row.HnswPartialMinChunks,
 		DefaultChunkSize:          row.DefaultChunkSize,
 		DefaultChunkOverlap:       row.DefaultChunkOverlap,
 		RateLimitEnabled:          row.RateLimitEnabled,

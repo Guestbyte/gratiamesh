@@ -216,6 +216,7 @@ Convención UI (**grill C**):
 | Upload / delete documents | `knowledge.upload` |
 | Sync now | `knowledge.sync` |
 | Reindex | `knowledge.reindex` |
+| Snapshots create / restore / delete / import bundle | `knowledge.update` |
 | Probe source | `knowledge.probe` |
 | Run DI scan | `knowledge.discovery_scan` |
 | Findings validate / reject / promote | `knowledge.findings_manage` |

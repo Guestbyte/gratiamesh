@@ -102,7 +102,7 @@ func (q *Queries) CreateChunk(ctx context.Context, arg CreateChunkParams) (Grati
 const createEmbedding = `-- name: CreateEmbedding :one
 INSERT INTO gratia.chunk_embeddings (chunk_id, embedding_model, embedding_dim, embedding)
 VALUES ($1, $2, $3, $4)
-RETURNING chunk_id, embedding_model, embedding_dim, embedding, created_at
+RETURNING chunk_id, embedding_model, embedding_dim, embedding, created_at, knowledge_id
 `
 
 type CreateEmbeddingParams struct {
@@ -126,6 +126,7 @@ func (q *Queries) CreateEmbedding(ctx context.Context, arg CreateEmbeddingParams
 		&i.EmbeddingDim,
 		&i.Embedding,
 		&i.CreatedAt,
+		&i.KnowledgeID,
 	)
 	return i, err
 }
@@ -170,7 +171,7 @@ func (q *Queries) GetChunkByID(ctx context.Context, id uuid.UUID) (GratiaKnowled
 }
 
 const getEmbeddingByChunkAndModel = `-- name: GetEmbeddingByChunkAndModel :one
-SELECT chunk_id, embedding_model, embedding_dim, embedding, created_at FROM gratia.chunk_embeddings WHERE chunk_id = $1 AND embedding_model = $2
+SELECT chunk_id, embedding_model, embedding_dim, embedding, created_at, knowledge_id FROM gratia.chunk_embeddings WHERE chunk_id = $1 AND embedding_model = $2
 `
 
 type GetEmbeddingByChunkAndModelParams struct {
@@ -187,6 +188,7 @@ func (q *Queries) GetEmbeddingByChunkAndModel(ctx context.Context, arg GetEmbedd
 		&i.EmbeddingDim,
 		&i.Embedding,
 		&i.CreatedAt,
+		&i.KnowledgeID,
 	)
 	return i, err
 }

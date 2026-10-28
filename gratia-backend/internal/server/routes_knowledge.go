@@ -17,6 +17,13 @@ import (
 func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	knowledgeIDParam := docs.PathParam("id", "Identificador del knowledge")
 
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/import", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.ImportKnowledgeSnapshot)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/snapshots", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledgeSnapshots)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/snapshots", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.PostKnowledgeSnapshot)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/snapshots/{version}/restore", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.PostKnowledgeSnapshotRestore)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/snapshots/{version}/download", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.DownloadKnowledgeSnapshot)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/snapshots/{version}", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.DeleteKnowledgeSnapshot)), nil)
+
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/upload", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.UploadKnowledge)), &docs.Route{
 		Summary:     "Subir knowledge",
 		Description: "Sube un archivo, extrae texto con Tika, chunking y guarda.",

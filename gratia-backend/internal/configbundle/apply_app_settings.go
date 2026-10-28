@@ -24,6 +24,7 @@ func applyAppSettings(ctx context.Context, q *db.Queries, def *AppSettingsDef) e
 		HnswM:                     def.HnswM,
 		HnswEfConstruction:        def.HnswEfConstruction,
 		HnswEfSearch:              def.HnswEfSearch,
+		HnswPartialMinChunks:      row.HnswPartialMinChunks,
 		RateLimitEnabled:          def.RateLimitEnabled,
 		RateLimitPerMinute:        def.RateLimitPerMinute,
 		BrandingName:              textOrNull(def.BrandingName),

@@ -259,6 +259,8 @@ type GratiaAppSetting struct {
 	BrandingFaviconMime       pgtype.Text `db:"branding_favicon_mime" json:"brandingFaviconMime"`
 	BrandingFaviconData       []byte      `db:"branding_favicon_data" json:"brandingFaviconData"`
 	BrandingFaviconStorageKey pgtype.Text `db:"branding_favicon_storage_key" json:"brandingFaviconStorageKey"`
+	// Collections with at least this many embedded chunks get their own partial HNSW index.
+	HnswPartialMinChunks int32 `db:"hnsw_partial_min_chunks" json:"hnswPartialMinChunks"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).
@@ -383,6 +385,7 @@ type GratiaChunkEmbedding struct {
 	EmbeddingDim   int32              `db:"embedding_dim" json:"embeddingDim"`
 	Embedding      pgvector.Vector    `db:"embedding" json:"embedding"`
 	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	KnowledgeID    uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
 }
 
 // Config definition export artifacts (defs-only bundles). See docs/CONFIG_IMPORT_EXPORT_PLAN.md.

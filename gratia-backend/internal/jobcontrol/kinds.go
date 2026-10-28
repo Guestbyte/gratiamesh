@@ -29,4 +29,6 @@ var KnownKinds = []KindMeta{
 	{Kind: "WebhookDeliveryJob", Description: "Signed outbound webhook HTTP delivery"},
 	{Kind: "EvalRunJob", Description: "Execute eval suite: agentrun per case + judges + summary"},
 	{Kind: "PromptImproveJob", Description: "Eval-driven system prompt auto-improve cycles (no agent mutation)"},
+	{Kind: "KnowledgeEmbeddingSnapshotJob", Description: "Write a Parquet embedding snapshot for one knowledge collection"},
+	{Kind: "KnowledgeEmbeddingRestoreJob", Description: "Restore chunk embeddings from a Parquet snapshot (no re-embed)"},
 }
