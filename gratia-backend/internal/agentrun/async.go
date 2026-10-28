@@ -15,6 +15,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/jobqueue"
 	"gratia/internal/llmgateway"
+	"gratia/internal/runstep"
 	"gratia/internal/runtimeconfig"
 	"gratia/internal/webhooks"
 
@@ -152,9 +153,11 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 
 	ctx, usageAcc := llmgateway.WithUsageAccumulator(ctx)
 	result, err := Run(ctx, q, agent, Options{
-		SessionID: in.SessionID,
-		RunID:     runID,
-		Store:     store,
+		SessionID:  in.SessionID,
+		RunID:      runID,
+		Store:      store,
+		EmitStep:   func(runstep.Step) {},
+		StepLocale: runstep.ResolveLocale(in.Message, "", ""),
 	})
 	if err != nil {
 		if errors.Is(err, ErrExternalAgent) || errors.Is(err, ErrPermanentRun) {
@@ -195,6 +198,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 				}
 			}
 		}
+		runMeta.ExecutionSteps = runstep.Meta(result.ExecutionSteps)
 		chatmedia.SetLastAssistantTelemetry(ctx, q, in.SessionID, usageAcc.PromptTokens, usageAcc.CompletionTokens, int32(time.Since(started).Milliseconds()), knowledges, subagents, toolExecutionsInput(result.ToolExecutions), runMeta)
 	}
 

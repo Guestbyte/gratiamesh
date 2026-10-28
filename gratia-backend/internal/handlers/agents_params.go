@@ -45,6 +45,7 @@ type CreateAgentRequest struct {
 	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
 	StreamResponses     OptionalBool                `json:"stream_responses"`
+	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
 	SponsorID           string                      `json:"sponsor_id,omitempty"`
 }
 
@@ -72,6 +73,7 @@ type UpdateAgentRequest struct {
 	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
 	StreamResponses     OptionalBool                `json:"stream_responses"`
+	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
 	ToolHITLMutating    *bool                       `json:"tool_hitl_mutating,omitempty"`
 	PIIPolicy           *string                     `json:"pii_policy,omitempty"`
 }
@@ -238,6 +240,10 @@ func buildCreateAgentParams(indicator string, req CreateAgentRequest) (db.Create
 	if req.StreamResponses.Set {
 		stream = pgtype.Bool{Bool: req.StreamResponses.Value, Valid: true}
 	}
+	var steps pgtype.Bool
+	if req.ShowExecutionSteps.Set {
+		steps = pgtype.Bool{Bool: req.ShowExecutionSteps.Value, Valid: true}
+	}
 	effort, ok := llmgateway.ReasoningEffortField(req.ReasoningEffort)
 	if !ok {
 		return db.CreateAgentParams{}, ErrInvalidReasoningEffort
@@ -260,13 +266,14 @@ func buildCreateAgentParams(indicator string, req CreateAgentRequest) (db.Create
 		ReasoningEffort:     effort,
 		ContextPolicy:       cp,
 		StreamResponses:     stream,
+		ShowExecutionSteps:  steps,
 	}, nil
 }
 
 // buildUpdateAgentParams converts a validated UpdateAgentRequest into
 // the sqlc params shape. id is parsed by the caller from the URL.
 // existingQuota / existingBudget / existingCite / existingPolicy are used when fields are omitted.
-func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota, existingBudget, existingPolicy []byte, existingCite, existingStream bool) (db.UpdateAgentParams, error) {
+func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota, existingBudget, existingPolicy []byte, existingCite, existingStream, existingSteps bool) (db.UpdateAgentParams, error) {
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		return db.UpdateAgentParams{}, ErrInvalidAgentName
@@ -323,6 +330,10 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota,
 	if req.StreamResponses.Set {
 		stream = pgtype.Bool{Bool: req.StreamResponses.Value, Valid: true}
 	}
+	steps := pgtype.Bool{Bool: existingSteps, Valid: true}
+	if req.ShowExecutionSteps.Set {
+		steps = pgtype.Bool{Bool: req.ShowExecutionSteps.Value, Valid: true}
+	}
 	effort, ok := llmgateway.ReasoningEffortField(req.ReasoningEffort)
 	if !ok {
 		return db.UpdateAgentParams{}, ErrInvalidReasoningEffort
@@ -345,5 +356,6 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota,
 		ReasoningEffort:     effort,
 		ContextPolicy:       cp,
 		StreamResponses:     stream,
+		ShowExecutionSteps:  steps,
 	}, nil
 }
