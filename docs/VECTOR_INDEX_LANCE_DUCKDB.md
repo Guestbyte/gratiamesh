@@ -7,7 +7,7 @@
 
 La pregunta es si el retrieve de knowledge puede salir de `pgvector` y leerse desde un fichero Lance o DuckDB en S3, y si Lance aporta algo que Parquet + un índice de DuckDB no cubran.
 
-**Decisión:** índice online en PostgreSQL + pgvector. Con **pocos knowledges grandes**, separación física = **HNSW parcial por `knowledge_id`** (denormalizar la columna; no particionar la tabla aún). **Lance** = snapshot/migración recuperable en S3 (float32 + manifest con gate de modelo); Parquet ZSTD solo si priorizas ~10–15 % menos disco frente a validar ANN. DuckDB+VSS no.
+**Decisión:** índice online en PostgreSQL + pgvector. Con **pocos knowledges grandes**, separación física = **HNSW parcial por `knowledge_id`** (denormalizar la columna). Snapshots y migración entre entornos = **un Parquet (ZSTD) por knowledge** + `manifest.json` (gate de modelo/dim). Lance solo si más adelante hace falta ANN en frío o spill online. DuckDB+VSS no.
 
 ---
 
@@ -68,63 +68,54 @@ Regla práctica: separación física **dentro de PG** (B/C) mientras el problema
 
 ---
 
-## 1.2 Cómo sacar partido de Lance sin mover el índice online
+## 1.2 Snapshot / migración por knowledge (Parquet), sin mover el índice online
 
 La combinación que más valor da con menos riesgo:
 
-1. **Online:** pgvector (hoy + A; B o C cuando haga falta aislamiento físico).
-2. **Offline / S3:** snapshot recuperable por knowledge en formato Lance.
+1. **Online:** pgvector + HNSW parcial por knowledge (§1.3).
+2. **Offline / S3:** un **Parquet ZSTD por knowledge** + `manifest.json`.
 
-Lance aquí no responde el chat. Es el artefacto versionado que el worker escribe a SeaweedFS. El índice que sirve el api sigue en Postgres.
+El fichero no responde el chat. El worker lo escribe a SeaweedFS; el api sigue en Postgres.
 
 ### Qué resuelve el snapshot (y qué no)
 
-| Caso de uso | ¿Lance snapshot? | Notas |
-|-------------|------------------|-------|
-| Restaurar una colección sin re-embeber (caro en tokens/tiempo) | Sí | Restore → `COPY`/`INSERT` a `chunk_embeddings` (+ chunks si van en el dataset) |
-| Eval reproducible (`precision@k` contra un corpus fijo) | Sí | Mismo dataset, misma versión Lance |
-| Archivar un knowledge frío y borrarlo de PG | Sí | El original en S3 ya está; el snapshot guarda vectores + ids |
-| Acelerar el `pg_dump` global | Parcial | Solo si después se puede **excluir** o no reconstruir embeddings desde el dump; el dump de catálogo/ACL sigue siendo `pg_dump` ([`BACKUP_POLICY.md`](BACKUP_POLICY.md)) |
-| Sustituir el backup de Postgres | No | Chats, jobs, RBAC, Bifrost no van en el dataset |
-| RAG online desde el fichero | No (aún) | Eso es la opción D; otro salto |
-
-### Por qué Lance y no otro formato para ese snapshot
-
-| Formato | Recuperar a PG | Consultar ANN sin rehidratar | Versiones / time travel | Encaje worker |
-|--------|----------------|-----------------------------|-------------------------|---------------|
-| **Lance** | Sí (Arrow → filas) | Sí (DuckDB `lance_*` o LanceDB) | Sí (MVCC del dataset) | CGO en worker, escribe a `s3://` |
-| Parquet | Sí | No (scan exacto o reindex) | No nativo | DuckDB ya lo escribe |
-| `pg_dump` de partición | Sí | No | Un fichero por dump | Ops, no producto |
-| `.duckdb` + VSS | Frágil | Experimental | Fichero monolítico | Un escritor local; malo en S3 |
-
-Parquet basta si solo quieres “guardar floats y reinsertarlos”. Lance aporta: (1) poder **validar** el snapshot con una búsqueda densa sin tocar PG, (2) versiones al reindexar sin renombrar a mano, (3) camino futuro a spill online (D) sin cambiar de formato.
+| Caso de uso | ¿Parquet snapshot? | Notas |
+|-------------|-------------------|-------|
+| Restaurar sin re-embeber | Sí | → `BulkUpsertEmbeddings` (+ chunks si van en el parquet) |
+| Migrar knowledge entre entornos Gratia | Sí | Mismo artefacto; gate de modelo (§1.5–1.6) |
+| Eval reproducible | Sí | Misma versión del parquet |
+| Archivar knowledge frío | Sí | Vectores + ids fuera de PG |
+| Sustituir `pg_dump` de la plataforma | No | Chats, RBAC, jobs siguen en PG |
+| ANN online desde el fichero | No | Eso sería spill Lance (D) |
 
 ### Rutina mínima (producto)
 
 ```
-prefijo S3:  knowledge/{knowledge_id}/snapshots/{embedding_model}/{version}.lance
-trigger:     fin de reindex OK  ·  job cron nightly  ·  acción admin “snapshot”
-contenido:   chunk_id, knowledge_id, embedding_model, embedding_dim, embedding, content?, ord?
-metadatos:   manifest.json (model, dim, row_count, source_commit, created_at, sha)
-restore:     worker lee Lance → BulkUpsertEmbeddings (+ chunks si hace falta) → encola hnsw-rebuild de esa partición/índice
+prefijo S3:  knowledge/{knowledge_id}/snapshots/{embedding_model}/{version}/
+ficheros:    embeddings.parquet   (ZSTD, float32 + ids + model + dim)
+             manifest.json        (model, dim, row_count, sha, …)
+             chunks.parquet       (opcional: content, ord)
+trigger:     fin de reindex OK  ·  cron  ·  admin export / migrate
+restore:     worker lee Parquet → BulkUpsert (+ chunks) → rebuild HNSW partial
 ```
 
-- El **api** no abre Lance (`CGO=0`).
-- Un knowledge = un árbol de objetos. Borrar la colección puede borrar el prefijo (retención aparte).
-- El snapshot **no** sustituye el HNSW de PG: tras restore se reconstruye el índice parcial (B) o el de la partición (C).
-- Cifrado: mismo SSE-S3 del bucket; el contenido de embeddings sigue en claro dentro del objeto (igual que en PG hoy — ver [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md)).
+Un knowledge = un prefijo (bundle). Se puede empaquetar en un `.tar`/zip del prefijo para transfer entre entornos; el payload canónico sigue siendo el parquet.
 
-### Orden de entrega recomendado
+- El **api** no necesita CGO nuevo (el worker ya tiene DuckDB/Parquet).
+- Tras restore: rebuild del partial HNSW de esa knowledge.
+- Cifrado: SSE-S3 del bucket; embeddings en claro dentro del objeto (igual que en PG).
 
-| Paso | Qué | Complejidad | Lance |
-|------|-----|-------------|-------|
-| 1 | `hnsw.iterative_scan` | `S` | no |
-| 2 | Separación física en PG (B o C) | `M`–`L` | no |
-| 3 | Job `knowledge_embedding_snapshot` → Lance en S3 + restore smoke | `M` | **sí** |
-| 4 | UI Operate: listar / restaurar / borrar snapshots por knowledge | `M` | sí |
-| 5 | (Opcional) spill online D reutilizando el mismo prefijo | `L` | sí, mismo formato |
+### Orden de entrega
 
-Así Lance entra como **backup/snapshot recuperable y evaluable**, no como segundo índice de chat. La separación física en pgvector y el snapshot se refuerzan: partición o índice por knowledge hace el export/restore acotado; el dataset Lance hace el artefacto portable fuera del `pg_dump`.
+| Paso | Qué | Complejidad | Formato |
+|------|-----|-------------|--------|
+| 1 | `hnsw.iterative_scan` | `S` | — |
+| 2 | HNSW parcial por knowledge (§1.3) | `M` | PG |
+| 3 | Snapshot Parquet + restore + gate modelo | `M` | Parquet |
+| 4 | Migración entre entornos (export/import) | `L` | Parquet |
+| 5 | Spill Lance online (opcional) | `L` | Lance |
+
+Separación física en PG y snapshot Parquet se refuerzan: el export/restore queda acotado a una colección.
 
 ---
 
@@ -238,14 +229,15 @@ Benchmark público (10k × 1536, feb 2026): Lance **58.67 MB** ≈ Parquet LIST 
 
 **Para snapshot recuperable (rehidratar PG sin re-embeber):** hace falta **float32 (o float16) completo**. Ahí Parquet ZSTD es un poco más pequeño; Lance cuesta ~igual y aporta validación ANN + versionado + migración (más abajo).
 
-**Recomendación de artefacto:**
+**Recomendación de artefacto (snapshot + migración):**
 
-1. **Payload canónico:** Lance (o Parquet si se prioriza solo tamaño) con columnas float32 + ids + `embedding_model` + `embedding_dim` + manifest.
-2. **No** sustituir el payload por solo IVF-PQ: no se puede restaurar el vector exacto a pgvector.
-3. Opcional: segundo objeto “index-only” Lance con PQ para eval/búsqueda fría — no es el restore.
-4. DuckDB compactado: no aporta frente a Parquet para este uso; añade CGO y un formato menos portable entre entornos.
+1. **Canónico: un Parquet por knowledge** (`embeddings.parquet`, ZSTD, vectores en `FIXED_SIZE_LIST` / lista f32) + `manifest.json` al lado.
+2. Un knowledge = un prefijo S3, p. ej. `knowledge/{id}/snapshots/{model}/{version}/` con esos dos ficheros (y opc. `chunks.parquet` si el texto viaja). No hace falta Lance para restore ni para migrar.
+3. **No** sustituir el payload por solo IVF-PQ / Lance index-only: no rehidrata float fiel a pgvector.
+4. Lance: solo si el producto pide validar ANN **sin** rehidratar PG, o spill online (D). Hasta entonces es dependencia de más.
+5. DuckDB `.duckdb`: no; peor como objeto versionado en S3.
 
-Si el texto del chunk va en el snapshot, Lance v2.2 puede ganar a Parquet en la parte textual; los MiB dominantes siguen siendo los vectores.
+Los MiB dominantes son los vectores; ZSTD + byte-stream-split en Parquet es el compactado realista (~10–15 % frente a raw).
 
 ---
 
@@ -289,7 +281,7 @@ El path S3 ya particiona por modelo: un knowledge puede tener snapshots de model
 
 ## 1.6 Migración de knowledges entre entornos Gratia (sin re-embeber)
 
-Sí, con el mismo artefacto de snapshot. Lance (o Parquet f32) es el vehículo; pgvector en el destino vuelve a ser la fuente online.
+Sí, con el mismo artefacto Parquet. Un fichero (bundle) por knowledge; pgvector en el destino vuelve a ser la fuente online.
 
 ```
 Entorno A                          Entorno B
@@ -297,10 +289,10 @@ Entorno A                          Entorno B
 knowledge + chunks + embeddings
         │
         ▼
-export job → Lance + manifest
+export job → embeddings.parquet + manifest.json
         + copia objetos originales (knowledge/… en SeaweedFS)
         │
-        ▼ transfer (S3 sync / bundle)
+        ▼ transfer (sync del prefijo o tar del bundle)
         │
         ▼
 import job → crea knowledge (nuevo UUID)
@@ -330,9 +322,11 @@ import job → crea knowledge (nuevo UUID)
 - Mismo espacio: mismo modelo lógico y dimensión. Un “text-embedding-3-small” en A vía OpenRouter y el mismo id en B cuenta como compatible si el `StorageKey` normalizado coincide.
 - Si B no puede resolver ese modelo en Bifrost, los vectores pueden cargarse pero el **query embedding** de búsquedas nuevas fallará hasta configurar el LLM — el import debe dejarlo explícito (`status=needs_embedding_llm` o similar).
 
-### Lance vs Parquet para migración
+### Parquet (canónico) vs Lance para migración
 
-Ambos sirven para “copiar floats”. Lance gana si quieres: (1) smoke de ANN en B **antes** de escribir PG, (2) versionar exports, (3) un solo formato hacia spill futuro. Parquet ZSTD gana ~10–15 % de disco en el bundle. Producto: **Lance como formato de bundle de knowledge**; Parquet solo si el operador exige máximo compactado y acepta no validar ANN en frío.
+La migración **no requiere Lance**. Un Parquet por knowledge + manifest basta: mismos floats, gate de modelo, remap de UUIDs, copia de originales S3. El worker ya habla Parquet vía DuckDB en data agents — reutilizar ese camino en el job de export/import.
+
+Lance solo aporta ANN en frío / spill futuro. No es bloqueante para “mover la colección a otro Gratia sin re-embeber”.
 
 Complejidad del flujo export/import entre entornos: **`L` / ~600–900 LOC** (job + manifest + remap UUIDs + storage copy + UI Operate) / riesgo medio (gate de modelo, ACL, objetos huérfanos).
 
@@ -434,9 +428,9 @@ Lance compite con Parquet en el lago. No compite con Postgres en la fila de chat
 
 1. **Nada en el hot path.** El HNSW parcial y la CTE híbrida cubren el RAG de texto. El siguiente ajuste, si un knowledge grande pierde recall por el filtro, es `hnsw.iterative_scan` en `SearchHybridChunks`. Complejidad `S` / ~20 LOC / riesgo bajo / `vectorrepo` / el test híbrido existente.
 
-2. **Snapshot Lance por knowledge en S3 (§1.2).** Job de export/restore. Online sigue en pgvector. Complejidad `M`. Es el primer uso productivo de Lance.
+2. **Snapshot Parquet por knowledge en S3 (§1.2, §1.4).** Job de export/restore/migración. Online sigue en pgvector. Complejidad `M`. Sin Lance.
 
-3. **Spill opt-in (D), solo si el snapshot ya existe y el tamaño de PG sigue doliendo.** Reutilizar el mismo prefijo; el worker sirve la densa de esa colección. Complejidad `L`.
+3. **Spill Lance (D), solo si el Parquet ya existe y aún hace falta ANN fuera de PG.** Complejidad `L`.
 
 4. **No usar Lance como Parquet de los data agents.** Una agregación no gana nada con un índice vectorial.
 
@@ -457,9 +451,9 @@ Lance se reserva como **formato de spill del worker**, un dataset por knowledge 
 | Dejar pgvector como índice del chat | — | 0 | bajo | — | ya cubierto por `vectorrepo` + retrieval |
 | `hnsw.iterative_scan` en la CTE híbrida | `S` | ~20 LOC | bajo | `vectorrepo` | test híbrido con filtro que deja fuera a los vecinos globales |
 | HNSW parcial por knowledge (§1.3) | `M` | ~300–500 LOC | medio | migración `knowledge_id`, `vectorrepo`, rebuild | EXPLAIN usa partial; multi-id OK |
-| Snapshot Lance + gate modelo (§1.2, §1.5) | `M` | ~300 LOC | bajo–medio | worker, manifest, storage | restore rechaza model/dim mismatch |
-| Migración entre entornos (§1.6) | `L` | ~600–900 LOC | medio | export/import, remap UUID, S3 copy | import sin re-embed; search OK tras bind LLM |
-| Spill Lance online (D) | `L` | ~600 LOC | medio | worker + RRF en Go | tras snapshot estable |
+| Snapshot Parquet + gate modelo (§1.2–1.5) | `M` | ~300 LOC | bajo–medio | worker, DuckDB/Parquet, manifest | restore rechaza model/dim mismatch |
+| Migración entre entornos vía Parquet (§1.6) | `L` | ~600–900 LOC | medio | export/import, remap UUID, S3 copy | import sin re-embed; search OK tras bind LLM |
+| Spill Lance online (D) | `L` | ~600 LOC | medio | worker + RRF en Go | opcional, después |
 | DuckDB+VSS como índice de RAG | `XL` | ~1k+ | alto | — | no |
 
 ---
