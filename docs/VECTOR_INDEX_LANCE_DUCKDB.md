@@ -7,7 +7,7 @@
 
 La pregunta es si el retrieve de knowledge puede salir de `pgvector` y leerse desde un fichero Lance o DuckDB en S3, y si Lance aporta algo que Parquet + un índice de DuckDB no cubran.
 
-**Decisión:** el índice online del RAG sigue en PostgreSQL + pgvector. La separación física por knowledge se hace primero **dentro de PG** (índice parcial o partición); **Lance** es el formato si los vectores salen a S3. DuckDB+VSS no.
+**Decisión:** el índice online del RAG sigue en PostgreSQL + pgvector. Separación física por knowledge primero **dentro de PG** (B/C). **Lance** entra como snapshot recuperable por knowledge en S3 (y solo después, si hace falta, como spill online). DuckDB+VSS no.
 
 ---
 
@@ -65,6 +65,66 @@ El agente o el usuario pide “busca en esta colección”. Postgres filtra desp
 3. **Solo SQL sobre tablas** → Parquet + DuckDB del data agent (ya). No confundir con el índice del chat.
 
 Regla práctica: separación física **dentro de PG** (B/C) mientras el problema sea recall o mantenimiento del índice; **Lance en S3** (D) cuando el problema sea tamaño de `chunk_embeddings`, multimodal, o coste de backup. No hace falta cambiar el motor del chat para “tener un fichero por knowledge”: primero B o C.
+
+---
+
+## 1.2 Cómo sacar partido de Lance sin mover el índice online
+
+La combinación que más valor da con menos riesgo:
+
+1. **Online:** pgvector (hoy + A; B o C cuando haga falta aislamiento físico).
+2. **Offline / S3:** snapshot recuperable por knowledge en formato Lance.
+
+Lance aquí no responde el chat. Es el artefacto versionado que el worker escribe a SeaweedFS. El índice que sirve el api sigue en Postgres.
+
+### Qué resuelve el snapshot (y qué no)
+
+| Caso de uso | ¿Lance snapshot? | Notas |
+|-------------|------------------|-------|
+| Restaurar una colección sin re-embeber (caro en tokens/tiempo) | Sí | Restore → `COPY`/`INSERT` a `chunk_embeddings` (+ chunks si van en el dataset) |
+| Eval reproducible (`precision@k` contra un corpus fijo) | Sí | Mismo dataset, misma versión Lance |
+| Archivar un knowledge frío y borrarlo de PG | Sí | El original en S3 ya está; el snapshot guarda vectores + ids |
+| Acelerar el `pg_dump` global | Parcial | Solo si después se puede **excluir** o no reconstruir embeddings desde el dump; el dump de catálogo/ACL sigue siendo `pg_dump` ([`BACKUP_POLICY.md`](BACKUP_POLICY.md)) |
+| Sustituir el backup de Postgres | No | Chats, jobs, RBAC, Bifrost no van en el dataset |
+| RAG online desde el fichero | No (aún) | Eso es la opción D; otro salto |
+
+### Por qué Lance y no otro formato para ese snapshot
+
+| Formato | Recuperar a PG | Consultar ANN sin rehidratar | Versiones / time travel | Encaje worker |
+|--------|----------------|-----------------------------|-------------------------|---------------|
+| **Lance** | Sí (Arrow → filas) | Sí (DuckDB `lance_*` o LanceDB) | Sí (MVCC del dataset) | CGO en worker, escribe a `s3://` |
+| Parquet | Sí | No (scan exacto o reindex) | No nativo | DuckDB ya lo escribe |
+| `pg_dump` de partición | Sí | No | Un fichero por dump | Ops, no producto |
+| `.duckdb` + VSS | Frágil | Experimental | Fichero monolítico | Un escritor local; malo en S3 |
+
+Parquet basta si solo quieres “guardar floats y reinsertarlos”. Lance aporta: (1) poder **validar** el snapshot con una búsqueda densa sin tocar PG, (2) versiones al reindexar sin renombrar a mano, (3) camino futuro a spill online (D) sin cambiar de formato.
+
+### Rutina mínima (producto)
+
+```
+prefijo S3:  knowledge/{knowledge_id}/snapshots/{embedding_model}/{version}.lance
+trigger:     fin de reindex OK  ·  job cron nightly  ·  acción admin “snapshot”
+contenido:   chunk_id, knowledge_id, embedding_model, embedding_dim, embedding, content?, ord?
+metadatos:   manifest.json (model, dim, row_count, source_commit, created_at, sha)
+restore:     worker lee Lance → BulkUpsertEmbeddings (+ chunks si hace falta) → encola hnsw-rebuild de esa partición/índice
+```
+
+- El **api** no abre Lance (`CGO=0`).
+- Un knowledge = un árbol de objetos. Borrar la colección puede borrar el prefijo (retención aparte).
+- El snapshot **no** sustituye el HNSW de PG: tras restore se reconstruye el índice parcial (B) o el de la partición (C).
+- Cifrado: mismo SSE-S3 del bucket; el contenido de embeddings sigue en claro dentro del objeto (igual que en PG hoy — ver [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md)).
+
+### Orden de entrega recomendado
+
+| Paso | Qué | Complejidad | Lance |
+|------|-----|-------------|-------|
+| 1 | `hnsw.iterative_scan` | `S` | no |
+| 2 | Separación física en PG (B o C) | `M`–`L` | no |
+| 3 | Job `knowledge_embedding_snapshot` → Lance en S3 + restore smoke | `M` | **sí** |
+| 4 | UI Operate: listar / restaurar / borrar snapshots por knowledge | `M` | sí |
+| 5 | (Opcional) spill online D reutilizando el mismo prefijo | `L` | sí, mismo formato |
+
+Así Lance entra como **backup/snapshot recuperable y evaluable**, no como segundo índice de chat. La separación física en pgvector y el snapshot se refuerzan: partición o índice por knowledge hace el export/restore acotado; el dataset Lance hace el artefacto portable fuera del `pg_dump`.
 
 ---
 
@@ -164,9 +224,9 @@ Lance compite con Parquet en el lago. No compite con Postgres en la fila de chat
 
 1. **Nada en el hot path.** El HNSW parcial y la CTE híbrida cubren el RAG de texto. El siguiente ajuste, si un knowledge grande pierde recall por el filtro, es `hnsw.iterative_scan` en `SearchHybridChunks`. Complejidad `S` / ~20 LOC / riesgo bajo / `vectorrepo` / el test híbrido existente.
 
-2. **Spill opt-in, un knowledge, cuando duela.** Condición: ese knowledge domina `pg_database_size`, o guarda blobs (imagen, audio) que no deben colarse en el chunk. Postgres guarda catálogo, ACL, texto, trigram y FTS. El worker, al cerrar el reindex, escribe `knowledge/{id}/index.lance` en el bucket. La búsqueda densa la hace el worker (Lance, o la extensión `lance` de DuckDB). El api fusiona en Go los dos top-k con el mismo RRF. Búsqueda de ese knowledge solo. El resto no se entera.
+2. **Snapshot Lance por knowledge en S3 (§1.2).** Job de export/restore. Online sigue en pgvector. Complejidad `M`. Es el primer uso productivo de Lance.
 
-3. **Snapshot de evaluación.** Exportar el corpus de un run a un dataset Lance versionado para repetir el retrieval sin tocar las tablas. Encaja con el harness de `precision@k` y con `/admin/operate/eval-*`. No es el índice de producción.
+3. **Spill opt-in (D), solo si el snapshot ya existe y el tamaño de PG sigue doliendo.** Reutilizar el mismo prefijo; el worker sirve la densa de esa colección. Complejidad `L`.
 
 4. **No usar Lance como Parquet de los data agents.** Una agregación no gana nada con un índice vectorial.
 
@@ -186,9 +246,10 @@ Lance se reserva como **formato de spill del worker**, un dataset por knowledge 
 |------|-------------|--------|--------|------------|--------------|
 | Dejar pgvector como índice del chat | — | 0 | bajo | — | ya cubierto por `vectorrepo` + retrieval |
 | `hnsw.iterative_scan` en la CTE híbrida | `S` | ~20 LOC | bajo | `vectorrepo` | test híbrido con filtro que deja fuera a los vecinos globales |
-| Spill Lance opt-in por knowledge | `L` | ~600 LOC | medio | worker, `storage`, fusión RRF en Go, prefijo S3 | un knowledge fixture; el api `CGO=0` no enlaza Lance; reindex y borrado del prefijo |
-| Export Lance solo para eval | `M` | ~200 LOC | bajo | worker + eval | repetir `precision@k` contra el snapshot |
-| DuckDB+VSS como índice de RAG | `XL` | ~1k+ y cambio de imagen | alto | api/worker, jobs, backups, E2E | no hacerlo: persistencia experimental, índice entero en RAM, un escritor, se parte la CTE |
+| Separación física en PG (B o C) | `M`–`L` | ~200–800 LOC | medio | migraciones, `vectorrepo`, job HNSW | search filtrado + rebuild por knowledge |
+| Snapshot Lance por knowledge (§1.2) | `M` | ~300 LOC | bajo–medio | worker, `storage`, job, smoke restore | export tras reindex; restore a PG vacío; `precision@k` opcional |
+| Spill Lance online (D) | `L` | ~600 LOC | medio | worker + fusión RRF en Go | solo tras snapshot estable |
+| DuckDB+VSS como índice de RAG | `XL` | ~1k+ y cambio de imagen | alto | api/worker, jobs, backups, E2E | no |
 
 ---
 
