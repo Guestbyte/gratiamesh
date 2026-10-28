@@ -12,6 +12,7 @@
 | # | Área | Experiencia que desbloquea | Estado |
 |---|------|---------------------------|--------|
 | — | **Tracing temporal de agentes** (armar en el editor, caduca solo; panel Operate) | "Veo cada paso del agente — LLM, tools, knowledge — y dónde se quedó en bucle" | 📋 propuesto — [`PLAN_AGENT_TRACING.md`](docs/PLAN_AGENT_TRACING.md) |
+| — | **Red team de agentes** (suite Eval, no un agent_type) | "Pruebo mi agente con entradas adversarias y veo si filtra un canario o llama una tool prohibida" | 📋 investigación — [`PLAN_AGENT_RED_TEAM.md`](docs/PLAN_AGENT_RED_TEAM.md) · F1 viable, F3 no |
 | — | **Fuzzing / property-based testing** (palanca de verificación; `fuzz` judge en Eval) | "La plataforma aguanta entradas inesperadas sin romperse y sin gastar LLM" | 📋 propuesto — [`PLAN_FUZZING_PROPERTY_TESTS.md`](docs/PLAN_FUZZING_PROPERTY_TESTS.md) · prioridad alta |
 | — | **Instalar GratiaMesh** (Compose + wizard; local o VPS; sin clone) | "En media hora tengo la plataforma y pruebo un agente con mis datos" — adopción OSS | **P0** ✅ `deploy/compose/` · **P1** wizard — [`PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) |
 | — | **Bare-metal / binary deploy** (Linux api+worker, deps compose, sin k8s obligatorio) | "Despliego en mi propio servidor sin k8s" — la soberanía se vuelve real para PYME/educación | **P0 activo** — [`PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md) · F0–F2 ✅ |
@@ -31,6 +32,7 @@
 - **Evaluation (MVP):** datasets versionados, suites, runs async, comparación vs baseline, schedule — UI Operate `/admin/operate/eval-*` · [`PLAN_AGENT_EVALUATION.md`](docs/PLAN_AGENT_EVALUATION.md).
 - **Fuzzing / property-based testing (propuesto):** tercera palanca de verificación — `make fuzz` stdlib (0 deps), fuzzers LLM-generados, `fuzz` judge determinista en Eval, regresión permanente · [`PLAN_FUZZING_PROPERTY_TESTS.md`](docs/PLAN_FUZZING_PROPERTY_TESTS.md).
 - **Tracing de agentes (propuesto):** ventana temporal por agente y panel de spans (petición, LLM, tools, knowledge, coste, doom-loop) · [`PLAN_AGENT_TRACING.md`](docs/PLAN_AGENT_TRACING.md).
+- **Red team de agentes (investigación):** suite Eval contra el agente propio, jueces deterministas (canario, tools prohibidas). Sin `agent_type` nuevo ni ataques en vivo · [`PLAN_AGENT_RED_TEAM.md`](docs/PLAN_AGENT_RED_TEAM.md).
 - **Self-host path:** plan bare-metal (binario + compose deps; k8s advanced) — [`PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md).
 - Detalle de features: [`STATUS.md`](STATUS.md).
 
