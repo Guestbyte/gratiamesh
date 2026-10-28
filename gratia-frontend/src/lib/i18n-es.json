@@ -868,6 +868,7 @@
     "capTokensAgent": "Limitar tokens usados por este agente",
     "requireRag": "Exigir citas RAG en las respuestas",
     "streamResponses": "Responder token a token (SSE)",
+    "showExecutionSteps": "Mostrar pasos de ejecución mientras corren las herramientas",
     "formAria": "Formulario de agente",
     "deleteTitle": "Eliminar agente",
     "deleteConfirm": "¿Seguro que quieres eliminar {name}? Esto no se puede deshacer.",

@@ -19,7 +19,7 @@ SET draft_config = NULL,
     draft_saved_by = NULL,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps
 `
 
 func (q *Queries) ClearAgentDraftConfig(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -62,6 +62,7 @@ func (q *Queries) ClearAgentDraftConfig(ctx context.Context, id uuid.UUID) (Grat
 		&i.SponsorInferred,
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
+		&i.ShowExecutionSteps,
 	)
 	return i, err
 }
@@ -273,7 +274,7 @@ const setAgentLiveVersionNumber = `-- name: SetAgentLiveVersionNumber :one
 UPDATE gratia.agents
 SET live_version_number = $2
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps
 `
 
 type SetAgentLiveVersionNumberParams struct {
@@ -321,6 +322,7 @@ func (q *Queries) SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiv
 		&i.SponsorInferred,
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
+		&i.ShowExecutionSteps,
 	)
 	return i, err
 }
@@ -332,7 +334,7 @@ SET draft_config = $2::jsonb,
     draft_saved_by = $3::uuid,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps
 `
 
 type UpdateAgentDraftConfigParams struct {
@@ -381,6 +383,7 @@ func (q *Queries) UpdateAgentDraftConfig(ctx context.Context, arg UpdateAgentDra
 		&i.SponsorInferred,
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
+		&i.ShowExecutionSteps,
 	)
 	return i, err
 }
@@ -403,7 +406,7 @@ SET name = $2,
     orchestration_config = COALESCE($15::jsonb, orchestration_config),
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps
 `
 
 type UpdateAgentLiveConfigParams struct {
@@ -483,6 +486,7 @@ func (q *Queries) UpdateAgentLiveConfig(ctx context.Context, arg UpdateAgentLive
 		&i.SponsorInferred,
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
+		&i.ShowExecutionSteps,
 	)
 	return i, err
 }

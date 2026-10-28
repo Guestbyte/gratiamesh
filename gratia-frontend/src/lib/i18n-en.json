@@ -868,6 +868,7 @@
     "capTokensAgent": "Cap tokens used by this agent",
     "requireRag": "Require RAG citation in answers",
     "streamResponses": "Stream replies token by token (SSE)",
+    "showExecutionSteps": "Show execution steps while tools run",
     "formAria": "Agent form",
     "deleteTitle": "Delete agent",
     "deleteConfirm": "Are you sure you want to delete {name}? This can't be undone.",

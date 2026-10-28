@@ -543,9 +543,13 @@ document.addEventListener('alpine:init', () => {
           const acc = await this.consumeSSE(res, (chunk) => {
             this.messages[ai].content += chunk;
             this.scrollToEnd();
+          }, (payload) => {
+            this.applyActivityStep(ai, payload);
+            this.scrollToEnd();
           });
           this.streaming = false;
-          if (!acc.trim()) {
+          const keptSteps = this.messages[ai] && (this.messages[ai].steps || []).length;
+          if (!acc.trim() && !keptSteps) {
             this.messages.pop();
             this.chatError = this.t('assistantWidget.emptyReply', 'The assistant returned an empty reply.');
             return;
@@ -565,7 +569,21 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    async consumeSSE(res, onDelta) {
+    applyActivityStep(ai, payload) {
+      let step;
+      try { step = JSON.parse(payload); } catch (_e) { return; }
+      if (!step || !step.label) return;
+      const msg = this.messages[ai];
+      if (!msg) return;
+      const steps = (msg.steps || []).slice();
+      const id = step.id || String(step.seq || steps.length);
+      const idx = steps.findIndex((s) => (s.id || String(s.seq)) === id);
+      if (idx >= 0) steps.splice(idx, 1, step);
+      else steps.push(step);
+      this.messages[ai] = Object.assign({}, msg, { steps: steps });
+    },
+
+    async consumeSSE(res, onDelta, onStep) {
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let sseBuf = '';
@@ -593,6 +611,11 @@ document.addEventListener('alpine:init', () => {
           const payload = line.slice(6);
           if (payload === '[DONE]') { done = true; break; }
           if (sseEvent === 'error') throw new Error(sseText(payload));
+          if (sseEvent === 'step') {
+            if (onStep) onStep(payload);
+            sseEvent = '';
+            continue;
+          }
           const piece = sseText(payload);
           acc += piece;
           if (onDelta) onDelta(piece);
