@@ -7,7 +7,13 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
 )
+
+// PartialMinChunks is the collection size that gets its own HNSW graph.
+// Smaller collections stay on the shared (model, dim) index.
+var PartialMinChunks = 5000
 
 // modelPattern is the only character set allowed in an index predicate.
 // CREATE INDEX cannot take a bound parameter for the expression, so the
@@ -24,6 +30,21 @@ func IndexName(model string, dim int) (string, error) {
 	}
 	sum := sha256.Sum256([]byte(model + "\x00" + strconv.Itoa(dim)))
 	return "chunk_emb_hnsw_" + hex.EncodeToString(sum[:8]), nil
+}
+
+// KnowledgeIndexName is the partial HNSW index for one collection.
+func KnowledgeIndexName(knowledgeID uuid.UUID, model string, dim int) (string, error) {
+	if knowledgeID == uuid.Nil {
+		return "", fmt.Errorf("hnsw: knowledge id is required")
+	}
+	if err := ValidateModel(model); err != nil {
+		return "", err
+	}
+	if dim <= 0 || dim > 16000 {
+		return "", fmt.Errorf("hnsw: invalid embedding dim %d", dim)
+	}
+	sum := sha256.Sum256([]byte(knowledgeID.String() + "\x00" + model + "\x00" + strconv.Itoa(dim)))
+	return "chunk_emb_hnsw_k_" + hex.EncodeToString(sum[:8]), nil
 }
 
 // ValidateModel rejects quotes, spaces, and other characters that must not
@@ -43,6 +64,29 @@ func CreateIndexSQL(model string, dim, m, efConstruction int) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	m, efConstruction = clampHNSW(m, efConstruction)
+	quoted := strings.ReplaceAll(model, "'", "")
+	return fmt.Sprintf(
+		`CREATE INDEX CONCURRENTLY IF NOT EXISTS %s ON gratia.chunk_embeddings USING hnsw ((embedding::vector(%d)) vector_cosine_ops) WITH (m = %d, ef_construction = %d) WHERE embedding_model = '%s' AND embedding_dim = %d`,
+		name, dim, m, efConstruction, quoted, dim,
+	), nil
+}
+
+// CreateKnowledgeIndexSQL is the per-collection partial HNSW.
+func CreateKnowledgeIndexSQL(knowledgeID uuid.UUID, model string, dim, m, efConstruction int) (string, error) {
+	name, err := KnowledgeIndexName(knowledgeID, model, dim)
+	if err != nil {
+		return "", err
+	}
+	m, efConstruction = clampHNSW(m, efConstruction)
+	quoted := strings.ReplaceAll(model, "'", "")
+	return fmt.Sprintf(
+		`CREATE INDEX CONCURRENTLY IF NOT EXISTS %s ON gratia.chunk_embeddings USING hnsw ((embedding::vector(%d)) vector_cosine_ops) WITH (m = %d, ef_construction = %d) WHERE knowledge_id = '%s' AND embedding_model = '%s' AND embedding_dim = %d`,
+		name, dim, m, efConstruction, knowledgeID.String(), quoted, dim,
+	), nil
+}
+
+func clampHNSW(m, efConstruction int) (int, int) {
 	if m < 2 {
 		m = 16
 	}
@@ -55,11 +99,7 @@ func CreateIndexSQL(model string, dim, m, efConstruction int) (string, error) {
 	if efConstruction > 400 {
 		efConstruction = 400
 	}
-	quoted := strings.ReplaceAll(model, "'", "")
-	return fmt.Sprintf(
-		`CREATE INDEX CONCURRENTLY IF NOT EXISTS %s ON gratia.chunk_embeddings USING hnsw ((embedding::vector(%d)) vector_cosine_ops) WITH (m = %d, ef_construction = %d) WHERE embedding_model = '%s' AND embedding_dim = %d`,
-		name, dim, m, efConstruction, quoted, dim,
-	), nil
+	return m, efConstruction
 }
 
 // EfSearch picks the session hnsw.ef_search. It is never below the dense

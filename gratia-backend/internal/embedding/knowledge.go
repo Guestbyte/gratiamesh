@@ -42,7 +42,7 @@ func IndexKnowledgeChunks(ctx context.Context, q *db.Queries, vec *vectorrepo.Ve
 		if err != nil {
 			return fmt.Errorf("embed batch: %w", err)
 		}
-		if err := vec.BulkUpsertEmbeddings(ctx, ids, embeddingModel, vectors); err != nil {
+		if err := vec.BulkUpsertEmbeddings(ctx, knowledgeID, ids, embeddingModel, vectors); err != nil {
 			return fmt.Errorf("upsert embeddings: %w", err)
 		}
 	}

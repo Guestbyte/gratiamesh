@@ -3,6 +3,8 @@ package vectorrepo
 import (
 	"strings"
 	"testing"
+
+	"github.com/google/uuid"
 )
 
 func TestCreateIndexSQLSanitizesModel(t *testing.T) {
@@ -45,6 +47,25 @@ func TestIndexNameStable(t *testing.T) {
 	}
 	if a == c {
 		t.Fatal("dim must change the name")
+	}
+}
+
+func TestCreateKnowledgeIndexSQL(t *testing.T) {
+	id := uuid.MustParse("11111111-1111-1111-1111-111111111111")
+	sql, err := CreateKnowledgeIndexSQL(id, "text-embedding-3-small", 1536, 16, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(sql, "chunk_emb_hnsw_k_") || !strings.Contains(sql, id.String()) {
+		t.Fatalf("sql = %s", sql)
+	}
+	if _, err := CreateKnowledgeIndexSQL(uuid.Nil, "m", 3, 16, 64); err == nil {
+		t.Fatal("expected reject nil knowledge")
+	}
+	a, _ := KnowledgeIndexName(id, "m", 3)
+	b, _ := IndexName("m", 3)
+	if a == b {
+		t.Fatal("per-knowledge name must differ from the shared index")
 	}
 }
 

@@ -57,5 +57,12 @@ func (w *ReindexEmbeddingsWorker) Work(ctx context.Context, job *Job) error {
 	if err := embedding.IndexKnowledgeChunks(ctx, w.Queries, vec, emb, args.KnowledgeID, model); err != nil {
 		return err
 	}
+	row, err := w.Queries.GetAppSettings(ctx)
+	if err != nil {
+		return fmt.Errorf("hnsw after reindex: settings: %w", err)
+	}
+	if err := vectorrepo.EnsureForKnowledge(ctx, db.Pool, args.KnowledgeID, int(row.HnswM), int(row.HnswEfConstruction)); err != nil {
+		return fmt.Errorf("hnsw after reindex: %w", err)
+	}
 	return nil
 }
