@@ -56,7 +56,7 @@ func TestSearchHybridChunks_findsExactIdentifierOutsideDenseAndTrigramPools(t *t
 		chunkIDs = append(chunkIDs, chunk.ID)
 	}
 	chunkVectors := append([]pgvector.Vector{pgvector.NewVector([]float32{0, 1, 0})}, vectors...)
-	if err := repo.BulkUpsertEmbeddings(ctx, chunkIDs, testEmbeddingModel, chunkVectors); err != nil {
+	if err := repo.BulkUpsertEmbeddings(ctx, kid, chunkIDs, testEmbeddingModel, chunkVectors); err != nil {
 		t.Fatalf("insert embeddings: %v", err)
 	}
 
@@ -103,7 +103,7 @@ func TestSearchHybridChunks_emptyLexicalBranchesKeepDenseResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	vec := pgvector.NewVector([]float32{1, 0, 0})
-	if err := repo.BulkUpsertEmbeddings(ctx, []uuid.UUID{chunk.ID}, testEmbeddingModel, []pgvector.Vector{vec}); err != nil {
+	if err := repo.BulkUpsertEmbeddings(ctx, kid, []uuid.UUID{chunk.ID}, testEmbeddingModel, []pgvector.Vector{vec}); err != nil {
 		t.Fatal(err)
 	}
 

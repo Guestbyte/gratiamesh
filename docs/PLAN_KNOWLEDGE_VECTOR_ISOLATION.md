@@ -1,6 +1,6 @@
 # Plan: aislamiento físico de embeddings por knowledge + snapshot Parquet
 
-> **Estado:** plan (sin implementar)  
+> **Estado:** F0–F2 implementados (2026-10-28). F3–F4 pendientes.  
 > **Fecha:** 2026-10-28  
 > **Prioridad:** Media  
 > **Decisión de arquitectura:** [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md)  
@@ -388,15 +388,16 @@ Convención: Conventional Commits + `Signed-off-by`. En este repo el destino de 
 
 ## 6. Checklist de implementación (F1+F2 mínimo viable)
 
-- [ ] Migración `00110` aplicada en dev
-- [ ] `BulkUpsertEmbeddings` con `knowledge_id`
-- [ ] `SearchHybridChunks` filtra `ce.knowledge_id`
-- [ ] `CreateIndexSQL` / `IndexName` soportan knowledge
-- [ ] `ListEmbeddingTargets` + umbral
-- [ ] Reindex encola ensure partial de esa knowledge
-- [ ] F0 `iterative_scan` en la tx de búsqueda
-- [ ] Test EXPLAIN / integración partial
-- [ ] Documentar umbral y Settings en `docs/` o UI Settings
+- [x] Migración `00110` (`knowledge_id` + trigger de backfill)
+- [x] `BulkUpsertEmbeddings` con `knowledge_id`
+- [x] `SearchHybridChunks`: igualdad si hay un solo knowledge + `hnsw.iterative_scan`
+- [x] `CreateKnowledgeIndexSQL` / `KnowledgeIndexName`
+- [x] `ListEmbeddingTargets` + umbral `PartialMinChunks` (5000, constante)
+- [x] Reindex de embeddings llama `EnsureForKnowledge`
+- [x] Tests vectorrepo (hybrid + índice parcial presente)
+- [ ] Campo Settings `hnsw_partial_min_chunks` (sigue el constante)
+- [ ] F3 snapshot Parquet
+- [ ] F4 migración entre entornos
 
 F3+:
 

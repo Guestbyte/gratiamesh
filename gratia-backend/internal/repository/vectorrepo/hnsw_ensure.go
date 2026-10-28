@@ -4,13 +4,17 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// EmbeddingTarget is one (model, dimension) pair that can own a partial HNSW index.
+// EmbeddingTarget is one HNSW index to build.
+// KnowledgeID nil means the shared index for that model and dimension.
 type EmbeddingTarget struct {
-	Model string
-	Dim   int
+	Model       string
+	Dim         int
+	KnowledgeID *uuid.UUID
+	Rows        int
 }
 
 // EnsureHNSWIndexes creates missing partial HNSW indexes. Each statement runs
@@ -30,7 +34,13 @@ func EnsureHNSWIndexes(ctx context.Context, pool *pgxpool.Pool, targets []Embedd
 }
 
 func ensureOne(ctx context.Context, pool *pgxpool.Pool, target EmbeddingTarget, m, efConstruction int, rebuild bool) error {
-	name, err := IndexName(target.Model, target.Dim)
+	var name string
+	var err error
+	if target.KnowledgeID != nil {
+		name, err = KnowledgeIndexName(*target.KnowledgeID, target.Model, target.Dim)
+	} else {
+		name, err = IndexName(target.Model, target.Dim)
+	}
 	if err != nil {
 		return err
 	}
@@ -56,7 +66,12 @@ func ensureOne(ctx context.Context, pool *pgxpool.Pool, target EmbeddingTarget, 
 		}
 	}
 
-	stmt, err := CreateIndexSQL(target.Model, target.Dim, m, efConstruction)
+	var stmt string
+	if target.KnowledgeID != nil {
+		stmt, err = CreateKnowledgeIndexSQL(*target.KnowledgeID, target.Model, target.Dim, m, efConstruction)
+	} else {
+		stmt, err = CreateIndexSQL(target.Model, target.Dim, m, efConstruction)
+	}
 	if err != nil {
 		return err
 	}
@@ -77,12 +92,23 @@ func ListEmbeddingTargets(ctx context.Context, pool *pgxpool.Pool) ([]EmbeddingT
 	if pool == nil {
 		return nil, fmt.Errorf("hnsw: pool is nil")
 	}
+	minChunks := PartialMinChunks
+	if minChunks < 1 {
+		minChunks = 1
+	}
 	rows, err := pool.Query(ctx, `
-		SELECT embedding_model, embedding_dim
+		SELECT embedding_model, embedding_dim, NULL::uuid, count(*)::int
 		FROM gratia.chunk_embeddings
 		WHERE embedding IS NOT NULL AND embedding_dim > 0 AND embedding_model <> ''
 		GROUP BY embedding_model, embedding_dim
-		ORDER BY embedding_model, embedding_dim`)
+		UNION ALL
+		SELECT embedding_model, embedding_dim, knowledge_id, count(*)::int
+		FROM gratia.chunk_embeddings
+		WHERE embedding IS NOT NULL AND embedding_dim > 0 AND embedding_model <> ''
+		  AND knowledge_id IS NOT NULL
+		GROUP BY embedding_model, embedding_dim, knowledge_id
+		HAVING count(*) >= $1
+		ORDER BY 1, 2`, minChunks)
 	if err != nil {
 		return nil, err
 	}
@@ -90,10 +116,31 @@ func ListEmbeddingTargets(ctx context.Context, pool *pgxpool.Pool) ([]EmbeddingT
 	var out []EmbeddingTarget
 	for rows.Next() {
 		var t EmbeddingTarget
-		if err := rows.Scan(&t.Model, &t.Dim); err != nil {
+		var kid *uuid.UUID
+		if err := rows.Scan(&t.Model, &t.Dim, &kid, &t.Rows); err != nil {
 			return nil, err
 		}
+		t.KnowledgeID = kid
 		out = append(out, t)
 	}
 	return out, rows.Err()
+}
+
+// EnsureForKnowledge creates the shared and per-collection indexes touched by
+// one knowledge. It does not drop existing indexes.
+func EnsureForKnowledge(ctx context.Context, pool *pgxpool.Pool, knowledgeID uuid.UUID, m, efConstruction int) error {
+	targets, err := ListEmbeddingTargets(ctx, pool)
+	if err != nil {
+		return err
+	}
+	var mine []EmbeddingTarget
+	for _, t := range targets {
+		if t.KnowledgeID != nil && *t.KnowledgeID == knowledgeID {
+			mine = append(mine, t)
+		}
+	}
+	if len(mine) == 0 {
+		return nil
+	}
+	return EnsureHNSWIndexes(ctx, pool, mine, m, efConstruction, false)
 }

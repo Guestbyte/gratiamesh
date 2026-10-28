@@ -97,7 +97,7 @@ func TestBulkUpsertEmbeddings_andSearchHybrid(t *testing.T) {
 
 	hitVec := pgvector.NewVector([]float32{1, 0, 0})
 	missVec := pgvector.NewVector([]float32{0, 1, 0})
-	if err := repo.BulkUpsertEmbeddings(ctx,
+	if err := repo.BulkUpsertEmbeddings(ctx, kid,
 		[]uuid.UUID{hit.ID, miss.ID},
 		testEmbeddingModel,
 		[]pgvector.Vector{hitVec, missVec},
@@ -106,7 +106,7 @@ func TestBulkUpsertEmbeddings_andSearchHybrid(t *testing.T) {
 	}
 
 	// Upsert again to exercise ON CONFLICT path.
-	if err := repo.BulkUpsertEmbeddings(ctx,
+	if err := repo.BulkUpsertEmbeddings(ctx, kid,
 		[]uuid.UUID{hit.ID},
 		testEmbeddingModel,
 		[]pgvector.Vector{hitVec},
@@ -135,7 +135,7 @@ func TestBulkUpsertEmbeddings_andSearchHybrid(t *testing.T) {
 
 func TestBulkUpsertEmbeddings_lengthMismatch(t *testing.T) {
 	repo := NewVectorRepo(nil)
-	err := repo.BulkUpsertEmbeddings(context.Background(),
+	err := repo.BulkUpsertEmbeddings(context.Background(), uuid.New(),
 		[]uuid.UUID{uuid.New()},
 		testEmbeddingModel,
 		nil,
@@ -166,11 +166,10 @@ func TestSearchHybridChunks_filtersByKnowledge(t *testing.T) {
 		t.Fatal(err)
 	}
 	vec := pgvector.NewVector([]float32{0.2, 0.3, 0.4})
-	if err := repo.BulkUpsertEmbeddings(ctx,
-		[]uuid.UUID{chunkA.ID, chunkB.ID},
-		testEmbeddingModel,
-		[]pgvector.Vector{vec, vec},
-	); err != nil {
+	if err := repo.BulkUpsertEmbeddings(ctx, kidA, []uuid.UUID{chunkA.ID}, testEmbeddingModel, []pgvector.Vector{vec}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.BulkUpsertEmbeddings(ctx, kidB, []uuid.UUID{chunkB.ID}, testEmbeddingModel, []pgvector.Vector{vec}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -185,5 +184,52 @@ func TestSearchHybridChunks_filtersByKnowledge(t *testing.T) {
 	}
 	if len(chunks) == 0 {
 		t.Fatal("expected results for knowledge A")
+	}
+}
+
+func TestPartialHNSWUsedForSingleKnowledge(t *testing.T) {
+	pool := testPool(t)
+	q := db.New(pool)
+	repo := NewVectorRepo(pool)
+	ctx := context.Background()
+	kid := setupVectorKnowledge(t, pool)
+	prev := PartialMinChunks
+	PartialMinChunks = 1
+	t.Cleanup(func() { PartialMinChunks = prev })
+
+	chunk, err := q.CreateChunk(ctx, db.CreateChunkParams{
+		KnowledgeID: kid, Ord: 0, Content: "partial hnsw isolation marker", CharCount: 28,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	vec := pgvector.NewVector([]float32{1, 0, 0})
+	if err := repo.BulkUpsertEmbeddings(ctx, kid, []uuid.UUID{chunk.ID}, testEmbeddingModel, []pgvector.Vector{vec}); err != nil {
+		t.Fatal(err)
+	}
+	if err := EnsureForKnowledge(ctx, pool, kid, 16, 64); err != nil {
+		t.Fatal(err)
+	}
+	name, err := KnowledgeIndexName(kid, testEmbeddingModel, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var exists bool
+	if err := pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM pg_indexes
+			WHERE schemaname = 'gratia' AND indexname = $1
+		)`, name).Scan(&exists); err != nil {
+		t.Fatal(err)
+	}
+	if !exists {
+		t.Fatalf("missing partial index %s", name)
+	}
+	chunks, err := repo.SearchHybridChunks(ctx, vec, testEmbeddingModel, []uuid.UUID{kid}, "partial hnsw", 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chunks) == 0 || chunks[0].ID != chunk.ID {
+		t.Fatalf("search after partial index: %+v", chunks)
 	}
 }

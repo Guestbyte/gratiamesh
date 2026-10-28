@@ -42,15 +42,28 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 	// set_config is local to this transaction, so the HNSW scan and the
 	// setting share a connection. A missing GUC must not fail the search.
 	_, _ = tx.Exec(ctx, `SELECT set_config('hnsw.ef_search', $1, true)`, strconv.Itoa(EfSearch(configured, k)))
+	_, _ = tx.Exec(ctx, `SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true)`)
 
-	rows, err := tx.Query(ctx, `
+	// One knowledge: equality so the planner can use the per-collection partial HNSW.
+	kcFilter := `($3::uuid[] IS NULL OR kc.knowledge_id = ANY($3))`
+	ceFilter := `($3::uuid[] IS NULL OR ce.knowledge_id = ANY($3))`
+	args := []any{embedding, embeddingModel, knowledgeIDs, k, query}
+	if len(knowledgeIDs) == 1 {
+		// Equality lets the planner pick the per-collection partial HNSW.
+		// $3 stays in the query so its uuid[] type is known.
+		kcFilter = `kc.knowledge_id = $6 AND ($3::uuid[] IS NULL OR kc.knowledge_id = ANY($3))`
+		ceFilter = `ce.knowledge_id = $6 AND ($3::uuid[] IS NULL OR ce.knowledge_id = ANY($3))`
+		args = append(args, knowledgeIDs[0])
+	}
+
+	rows, err := tx.Query(ctx, fmt.Sprintf(`
 		WITH vector_results AS (
 			SELECT kc.id, kc.knowledge_id, kc.content, 1 - (ce.embedding <=> $1) AS score,
 				ROW_NUMBER() OVER (ORDER BY ce.embedding <=> $1) AS rank
 			FROM gratia.chunk_embeddings ce
 			JOIN gratia.knowledge_chunks kc ON kc.id = ce.chunk_id
 			WHERE ce.embedding_model = $2
-			  AND ($3::uuid[] IS NULL OR kc.knowledge_id = ANY($3))
+			  AND %s
 			ORDER BY ce.embedding <=> $1
 			LIMIT $4 * 2
 		),
@@ -59,8 +72,8 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 				similarity(kc.content, $5) AS score,
 				ROW_NUMBER() OVER (ORDER BY similarity(kc.content, $5) DESC) AS rank
 			FROM gratia.knowledge_chunks kc
-			WHERE ($3::uuid[] IS NULL OR kc.knowledge_id = ANY($3))
-			  AND kc.content % $5
+			WHERE %s
+			  AND kc.content %% $5
 			ORDER BY similarity(kc.content, $5) DESC
 			LIMIT $4 * 2
 		),
@@ -71,7 +84,7 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 					ORDER BY ts_rank_cd(kc.search_vector, plainto_tsquery('simple', $5)) DESC
 				) AS rank
 			FROM gratia.knowledge_chunks kc
-			WHERE ($3::uuid[] IS NULL OR kc.knowledge_id = ANY($3))
+			WHERE %s
 			  AND kc.search_vector @@ plainto_tsquery('simple', $5)
 			ORDER BY score DESC
 			LIMIT $4 * 2
@@ -90,7 +103,7 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 		FROM combined
 		ORDER BY rrf_score DESC
 		LIMIT $4
-	`, embedding, embeddingModel, knowledgeIDs, k, query)
+	`, ceFilter, kcFilter, kcFilter), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -114,23 +127,27 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 	return chunks, nil
 }
 
-func (r *VectorRepo) BulkUpsertEmbeddings(ctx context.Context, chunkIDs []uuid.UUID, embeddingModel string, embeddings []pgvector.Vector) error {
+func (r *VectorRepo) BulkUpsertEmbeddings(ctx context.Context, knowledgeID uuid.UUID, chunkIDs []uuid.UUID, embeddingModel string, embeddings []pgvector.Vector) error {
 	if len(chunkIDs) == 0 {
 		return nil
+	}
+	if knowledgeID == uuid.Nil {
+		return fmt.Errorf("bulk upsert: knowledge id is required")
 	}
 	if len(chunkIDs) != len(embeddings) {
 		return fmt.Errorf("bulk upsert: %d chunk ids vs %d embeddings", len(chunkIDs), len(embeddings))
 	}
 	batch := &pgx.Batch{}
 	const q = `
-		INSERT INTO gratia.chunk_embeddings (chunk_id, embedding_model, embedding_dim, embedding)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO gratia.chunk_embeddings (chunk_id, knowledge_id, embedding_model, embedding_dim, embedding)
+		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (chunk_id, embedding_model) DO UPDATE SET
+			knowledge_id = EXCLUDED.knowledge_id,
 			embedding_dim = EXCLUDED.embedding_dim,
 			embedding = EXCLUDED.embedding,
 			created_at = now()`
 	for i := range chunkIDs {
-		batch.Queue(q, chunkIDs[i], embeddingModel, len(embeddings[i].Slice()), embeddings[i])
+		batch.Queue(q, chunkIDs[i], knowledgeID, embeddingModel, len(embeddings[i].Slice()), embeddings[i])
 	}
 	br := r.pool.SendBatch(ctx, batch)
 	defer br.Close()
