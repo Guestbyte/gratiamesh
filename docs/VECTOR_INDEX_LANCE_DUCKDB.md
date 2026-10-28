@@ -3,7 +3,7 @@
 > **Estado:** recomendación (sin implementación)
 > **Fecha:** 2026-10-28
 > **Audiencia:** decisión de arquitectura del RAG de knowledge
-> **Relacionado:** [`DUCKDB_OPPORTUNITIES.md`](DUCKDB_OPPORTUNITIES.md) · [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) · [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md) · [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)
+> **Relacionado:** [`PLAN_KNOWLEDGE_VECTOR_ISOLATION.md`](PLAN_KNOWLEDGE_VECTOR_ISOLATION.md) (plan de implementación) · [`DUCKDB_OPPORTUNITIES.md`](DUCKDB_OPPORTUNITIES.md) · [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) · [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md) · [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)
 
 La pregunta es si el retrieve de knowledge puede salir de `pgvector` y leerse desde un fichero Lance o DuckDB en S3, y si Lance aporta algo que Parquet + un índice de DuckDB no cubran.
 
