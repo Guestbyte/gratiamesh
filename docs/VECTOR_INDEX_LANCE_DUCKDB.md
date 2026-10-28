@@ -7,7 +7,7 @@
 
 La pregunta es si el retrieve de knowledge puede salir de `pgvector` y leerse desde un fichero Lance o DuckDB en S3, y si Lance aporta algo que Parquet + un índice de DuckDB no cubran.
 
-**Decisión:** el índice online del RAG sigue en PostgreSQL + pgvector. DuckDB+VSS no sustituye ese índice. Lance es el formato correcto el día que un knowledge concreto no quepa en Postgres o sea multimodal de verdad; hasta ese día no se construye.
+**Decisión:** el índice online del RAG sigue en PostgreSQL + pgvector. La separación física por knowledge se hace primero **dentro de PG** (índice parcial o partición); **Lance** es el formato si los vectores salen a S3. DuckDB+VSS no.
 
 ---
 
@@ -28,6 +28,43 @@ El texto del chunk, el ACL y el catálogo viven en las mismas tablas. Borrar o r
 DuckDB ya está, y no en el camino de RAG. El binario **api** es `CGO_ENABLED=0` (distroless static). El **worker** enlaza DuckDB con CGO (`//go:build duckdb`) para data agents: un fichero `.duckdb` por agente, materializado al arrancar desde Parquet/CSV o desde un `knowledge_id`, en disco local del pod (`emptyDir`), no en S3. Consultas de solo lectura. Ver `internal/dataagent/backend_duckdb.go` y `docs/RELEASE_BINARIES.md`.
 
 SeaweedFS guarda el binario original (`knowledge/`, `userdocs/`). El embedding no está ahí: está en `chunk_embeddings`.
+
+---
+
+## 1.1 Separación por knowledge — lógica vs física
+
+Hoy hay **separación lógica**, no física.
+
+| Qué | Hoy |
+|-----|-----|
+| Filas | Un chunk pertenece a un `knowledge_id`. El embedding cuelga del chunk. |
+| Búsqueda | `WHERE knowledge_id = ANY($3)` en las tres ramas. |
+| Índice ANN | Un HNSW **parcial por `(embedding_model, embedding_dim)`**. Todos los knowledges del mismo modelo comparten el grafo. |
+| Borrado | `ON DELETE CASCADE` limpia filas. El grafo HNSW no se “particiona”: se reescribe con el job de rebuild. |
+| Disco / dump | Una sola tabla `chunk_embeddings` en el volumen de Postgres. |
+
+El agente o el usuario pide “busca en esta colección”. Postgres filtra después de caminar el grafo compartido. Si la colección es pequeña frente al corpus, muchos vecinos del grafo no sirven y el recall cae. pgvector 0.8 mitiga eso con `hnsw.iterative_scan` (sigue siendo un grafo).
+
+**Separación física** = cada knowledge tiene su propio almacén de vectores (partición, índice parcial propio, o fichero). Borrar la colección borra ese almacén. La búsqueda densa no mira vectores de otras colecciones.
+
+### Opciones funcionales (qué ve el producto)
+
+| Opción | Qué cambia para el usuario / operador | Separación física | Motor / formato | Complejidad |
+|--------|----------------------------------------|-------------------|-----------------|-------------|
+| **A. Como hoy + `iterative_scan`** | Mejor recall al filtrar por colección. Misma UI, mismo backup. | No | pgvector (ya) | `S` |
+| **B. Índice HNSW parcial por knowledge** | Cada colección grande tiene su grafo. Rebuild y borrado por colección. Sigue en la misma base. | Sí, a nivel de índice | pgvector `WHERE knowledge_id = '…'` | `M` (pocas colecciones “grandes”; un índice por UUID no escala a miles) |
+| **C. Particionar `chunk_embeddings` por `knowledge_id`** | Postgres guarda cada colección en su partición. Un `CREATE INDEX` en el padre crea un HNSW por partición. Dump/vacuum/borrar se aíslan. El chat y el híbrido no cambian de contrato. | Sí, en el volumen de PG | pgvector + `PARTITION BY LIST` (o hash de pocos buckets si hay demasiados UUID) | `L` (migración, PK, joins; el embedding hoy no lleva `knowledge_id` en la fila — hay que denormalizar o particionar vía join/tabla) |
+| **D. Un dataset Lance por knowledge en S3** | Vectores (y opc. blobs) fuera de Postgres. Prefijo `knowledge/{id}/index.lance`. Borrar = borrar el prefijo. Reindex = reescribir el dataset. El chat sigue citando chunks desde PG (texto/ACL) o desde el dataset. | Sí, fuera de PG | **Lance** (formato). Motor de búsqueda: LanceDB en el worker, o DuckDB + extensión `lance` | `L` |
+| **E. Un `.duckdb` por knowledge con VSS** | Misma idea de “fichero por colección”, peor índice: HNSW experimental, entero en RAM, no nativo en S3. | Sí, fichero local | DuckDB+VSS | `XL` y **no recomendado** |
+| **F. Parquet por knowledge** | Sirve para SQL tabular (data agent). Sin ANN usable: o scan exacto o copiar a otro motor. | Sí, objetos | Parquet + DuckDB | Ya existe para data agents; **no** para RAG denso |
+
+### Qué motor / formato usar si quieres separación física
+
+1. **Sigue en Postgres y solo quieres aislamiento del grafo ANN** → opción **B** (pocos knowledges enormes) o **C** (muchos, con diseño de particiones). Mejor motor: **pgvector**. Sin segundo stack, sin CGO en el api, híbrido intacto.
+2. **Quieres sacar el peso de los vectores del volumen de Postgres / dump** → opción **D**. Mejor formato: **Lance**, un dataset por `knowledge_id` en SeaweedFS. No Parquet (no lleva índice ANN). No DuckDB+VSS (persistencia experimental, RAM, un escritor local).
+3. **Solo SQL sobre tablas** → Parquet + DuckDB del data agent (ya). No confundir con el índice del chat.
+
+Regla práctica: separación física **dentro de PG** (B/C) mientras el problema sea recall o mantenimiento del índice; **Lance en S3** (D) cuando el problema sea tamaño de `chunk_embeddings`, multimodal, o coste de backup. No hace falta cambiar el motor del chat para “tener un fichero por knowledge”: primero B o C.
 
 ---
 
