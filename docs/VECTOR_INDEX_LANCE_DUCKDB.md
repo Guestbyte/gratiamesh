@@ -7,7 +7,7 @@
 
 La pregunta es si el retrieve de knowledge puede salir de `pgvector` y leerse desde un fichero Lance o DuckDB en S3, y si Lance aporta algo que Parquet + un índice de DuckDB no cubran.
 
-**Decisión:** el índice online del RAG sigue en PostgreSQL + pgvector. Separación física por knowledge primero **dentro de PG** (B/C). **Lance** entra como snapshot recuperable por knowledge en S3 (y solo después, si hace falta, como spill online). DuckDB+VSS no.
+**Decisión:** índice online en PostgreSQL + pgvector. Con **pocos knowledges grandes**, separación física = **HNSW parcial por `knowledge_id`** (denormalizar la columna; no particionar la tabla aún). **Lance** = snapshot/migración recuperable en S3 (float32 + manifest con gate de modelo); Parquet ZSTD solo si priorizas ~10–15 % menos disco frente a validar ANN. DuckDB+VSS no.
 
 ---
 
@@ -125,6 +125,216 @@ restore:     worker lee Lance → BulkUpsertEmbeddings (+ chunks si hace falta) 
 | 5 | (Opcional) spill online D reutilizando el mismo prefijo | `L` | sí, mismo formato |
 
 Así Lance entra como **backup/snapshot recuperable y evaluable**, no como segundo índice de chat. La separación física en pgvector y el snapshot se refuerzan: partición o índice por knowledge hace el export/restore acotado; el dataset Lance hace el artefacto portable fuera del `pg_dump`.
+
+---
+
+## 1.3 Separación física en pgvector — pocos knowledges grandes
+
+Perfil de producto asumido: **pocas colecciones, cada una grande** (manuales, corpus legales, wiki interna). No miles de tenants diminutos.
+
+La doc de pgvector 0.8 encaja con eso: *“If filtering by only a few distinct values, consider partial indexing.”* Particionar la tabla entera por UUID es el camino cuando hay **muchos** valores; aquí sobra.
+
+### Diseño objetivo
+
+Un HNSW **parcial por `(knowledge_id, embedding_model, embedding_dim)`**. La query con `WHERE knowledge_id = $uuid AND embedding_model = $m` usa ese grafo. Cero vecinos de otras colecciones. Rebuild y `DROP INDEX` acotados a esa colección.
+
+Hoy el índice es solo `(embedding_model, embedding_dim)` (`hnsw_sql.go`). El filtro de knowledge llega **después** del ANN.
+
+### Bloqueo de schema
+
+`chunk_embeddings` **no tiene** `knowledge_id`. Solo `chunk_id` → join a `knowledge_chunks`. Un `CREATE INDEX … WHERE knowledge_id = …` exige la columna en la misma tabla. No se puede hacer un partial HNSW sobre un join.
+
+Paso obligatorio:
+
+```sql
+ALTER TABLE gratia.chunk_embeddings
+  ADD COLUMN knowledge_id UUID REFERENCES gratia.knowledge(id) ON DELETE CASCADE;
+
+-- backfill desde knowledge_chunks; NOT NULL después
+-- índice de apoyo: (knowledge_id, embedding_model)
+```
+
+Al insertar (`BulkUpsertEmbeddings`) denormalizar el `knowledge_id` del chunk. El cascade al borrar knowledge ya limpia embeddings vía chunk; con la FK directa también se puede borrar por colección sin pasar por chunks.
+
+### Cómo se construye el índice
+
+Misma rutina que el rebuild actual (`POST …/hnsw-rebuild`), ampliada:
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS chunk_emb_hnsw_<hash>
+ON gratia.chunk_embeddings
+USING hnsw ((embedding::vector(D)) vector_cosine_ops)
+WITH (m = …, ef_construction = …)
+WHERE knowledge_id = '<uuid>'
+  AND embedding_model = '<key>'
+  AND embedding_dim = D;
+```
+
+- Hash del nombre: `knowledge_id + model + dim` (hoy solo model+dim).
+- Trigger: fin de reindex de **esa** knowledge; no rebuild global salvo admin.
+- Knowledges **pequeños** (por debajo de un umbral, p. ej. &lt; 5k chunks): no crear partial; dejar el índice global por modelo + `hnsw.iterative_scan`. Evita proliferar índices vacíos.
+- Knowledges **grandes** (el caso Gratia): un partial por colección.
+
+### Query híbrida
+
+La CTE densa debe llevar el predicado que el planner pueda igualar al índice:
+
+- Un solo `knowledge_id` → `kc.knowledge_id = $id` **y** `ce.knowledge_id = $id` (tras denormalizar). El planner elige el partial.
+- Varios IDs (`ANY($3)`, agente con N colecciones): un partial no cubre la lista. Opciones:
+  1. `UNION ALL` de un ANN por id (N partials) + RRF después — correcto si N es 2–5.
+  2. Caer al índice global por modelo + `iterative_scan` + filtro `ANY` — correcto si N es grande.
+- `knowledgeIDs IS NULL` (búsqueda sin filtro): índice global por modelo; no se crea un partial “para todos”.
+
+Mantener **dos clases de índice**: global `(model, dim)` para el path multi-colección / sin filtro, y partials por knowledge grande. El job de rebuild lista targets `(knowledge_id, model, dim)` con `COUNT(*) >= umbral`, más los globals `(NULL, model, dim)`.
+
+### Por qué no particionar la tabla (en este perfil)
+
+| | Partial HNSW (B) | `PARTITION BY LIST (knowledge_id)` (C) |
+|--|------------------|----------------------------------------|
+| Encaje “pocos grandes” | Sí — lo que recomienda pgvector | Sobredimensionado |
+| Migración | `ADD COLUMN` + backfill + índices | Reescribir tabla, PK compuesta, detach/attach |
+| Agente multi-knowledge | UNION de pocos partials o global | Merge Append de particiones |
+| Complejidad | `M` | `L`–`XL` |
+| DROP colección | `DROP INDEX` + `DELETE` filas | `DETACH` + `DROP` partición (más limpio en disco) |
+
+Con pocas colecciones grandes, **B gana**. C solo si más adelante el vacuum/dump de la tabla única sigue doliendo con 1–2 corpus enormes.
+
+### Complejidad B
+
+| Pieza | Cambio |
+|-------|--------|
+| Migración Goose: columna + backfill | ~50 LOC SQL |
+| `BulkUpsertEmbeddings` + callers | denormalizar `knowledge_id` |
+| `hnsw_sql.go` / ensure: targets por knowledge | umbral + nombre de índice |
+| `SearchHybridChunks`: predicado en `ce` + path 1-id vs N-ids | `S`–`M` |
+| Job rebuild al cerrar reindex de una knowledge | cablear |
+| Tests: EXPLAIN usa partial; multi-id no rompe | integration |
+
+Total orientativo: **`M` / ~300–500 LOC** / riesgo medio (planner + prepared statements: el predicado del partial debe ser visible en el plan; evitar generic plans que pierdan la igualdad con el UUID).
+
+---
+
+## 1.4 Tamaño del snapshot: Lance vs Parquet vs DuckDB
+
+Los embeddings float32 **casi no comprimen**. El tamaño lo marca `N × dim × 4` bytes, no el contenedor.
+
+Fórmula: `bytes ≈ rows × dim × 4` (+ ids/texto). Ejemplos:
+
+| Corpus | Dim | Raw float32 | Orden de magnitud |
+|--------|-----|-------------|-------------------|
+| 100k chunks | 1536 | ~586 MiB | un knowledge mediano |
+| 1M chunks | 1536 | ~5.7 GiB | knowledge grande |
+| 1M chunks | 768 | ~2.9 GiB | modelos más pequeños |
+
+Benchmark público (10k × 1536, feb 2026): Lance **58.67 MB** ≈ Parquet LIST sin comprimir **58.65 MB**. Parquet LIST + byte-stream-split + ZSTD baja a **~50.8 MB** (~13 % menos). Lance gana en write/read de vectores; no en footprint raw. Fuentes: gist vector-test; discusión lance#3705 (“no compression of vector embeddings” en formatos 2.0/2.1); Lance v2.2 comprime mejor **texto/blobs**, no milagros en float32.
+
+| Formato | Tamaño relativo (solo vectores f32) | ANN sin restore | Restore a PG | Notas |
+|--------|-------------------------------------|-----------------|--------------|-------|
+| Parquet f32 + ZSTD | **Más compacto** (~0.85–0.95×) | No | Sí | Mejor si el artefacto es solo archivo muerto |
+| Lance f32 (datos) | ~1.0× raw | Sí (con índice IVF-PQ aparte) | Sí | Versiones; camino a spill |
+| Lance + IVF-PQ (índice) | Códigos PQ ≪ f32 (orden 10–30× menos en el índice) | Sí | El índice PQ **no** restaura float32 fiel | PQ es para buscar, no para rehidratar PG |
+| DuckDB `.duckdb` (+ VSS) | ≥ raw + overhead de base | Experimental | Posible | Fichero monolítico; malo como objeto S3 versionado |
+| `pg_dump` custom de filas | Similar a COPY | No | Sí | Ops, no producto |
+
+**Para snapshot recuperable (rehidratar PG sin re-embeber):** hace falta **float32 (o float16) completo**. Ahí Parquet ZSTD es un poco más pequeño; Lance cuesta ~igual y aporta validación ANN + versionado + migración (más abajo).
+
+**Recomendación de artefacto:**
+
+1. **Payload canónico:** Lance (o Parquet si se prioriza solo tamaño) con columnas float32 + ids + `embedding_model` + `embedding_dim` + manifest.
+2. **No** sustituir el payload por solo IVF-PQ: no se puede restaurar el vector exacto a pgvector.
+3. Opcional: segundo objeto “index-only” Lance con PQ para eval/búsqueda fría — no es el restore.
+4. DuckDB compactado: no aporta frente a Parquet para este uso; añade CGO y un formato menos portable entre entornos.
+
+Si el texto del chunk va en el snapshot, Lance v2.2 puede ganar a Parquet en la parte textual; los MiB dominantes siguen siendo los vectores.
+
+---
+
+## 1.5 Compatibilidad del modelo de embedding
+
+Restaurar o migrar vectores a otro knowledge / entorno **solo es seguro** si el espacio embedding es el mismo. Mezclar modelos (o la misma familia con distinta dimensión) corrompe el ANN en silencio: cosenos entre vectores de espacios distintos.
+
+### Qué ya fija Gratia
+
+- Cada knowledge tiene `embedding_llm_id` (migración 00010 / 00029).
+- `chunk_embeddings.embedding_model` = `StorageKey` (`provider/model`, a veces con sufijo).
+- `embedding_dim` se guarda por fila.
+- Un agente con varias colecciones exige el **mismo** `StorageKey` (`ResolveForAgentKnowledge`).
+
+### Contrato del snapshot (manifest)
+
+```json
+{
+  "schema_version": 1,
+  "knowledge_id_source": "…",
+  "embedding_model": "openrouter/openai/text-embedding-3-small",
+  "embedding_dim": 1536,
+  "distance": "cosine",
+  "row_count": 125000,
+  "content_included": true,
+  "created_at": "…",
+  "content_sha256": "…"
+}
+```
+
+Reglas al **restore / import**:
+
+1. Resolver el `embedding_llm_id` destino → `StorageKey` + dim esperada (probe o metadata del LLM).
+2. Si `manifest.embedding_model != StorageKey` **o** `manifest.embedding_dim != dim` → **rechazar** (HTTP 409 / error de job). No re-embeber en silencio.
+3. Si el destino no tiene ese LLM: o el operador lo crea/apunta, o el import solo materializa vectores y deja `embedding_llm_id` pendiente hasta bind — la búsqueda densa no se habilita hasta el bind compatible.
+4. Cambiar el embedding LLM de un knowledge en UI = invalidar snapshots previos de ese modelo (o marcarlos `stale`); reindex genera un snapshot nuevo con otra clave de path (`…/snapshots/{model}/…`).
+
+El path S3 ya particiona por modelo: un knowledge puede tener snapshots de modelos viejos tras un cambio de embedder; el restore elige versión + modelo explícitos.
+
+---
+
+## 1.6 Migración de knowledges entre entornos Gratia (sin re-embeber)
+
+Sí, con el mismo artefacto de snapshot. Lance (o Parquet f32) es el vehículo; pgvector en el destino vuelve a ser la fuente online.
+
+```
+Entorno A                          Entorno B
+─────────                          ─────────
+knowledge + chunks + embeddings
+        │
+        ▼
+export job → Lance + manifest
+        + copia objetos originales (knowledge/… en SeaweedFS)
+        │
+        ▼ transfer (S3 sync / bundle)
+        │
+        ▼
+import job → crea knowledge (nuevo UUID)
+           → inserta chunks (nuevos UUIDs o remap)
+           → BulkUpsertEmbeddings (mismos vectores)
+           → bind embedding_llm compatible (gate §1.5)
+           → rebuild HNSW partial de esa knowledge
+           → (opc) copia originales a storage_key nuevos
+```
+
+### Qué hay que remapear
+
+| Campo | Tratamiento |
+|-------|-------------|
+| `knowledge.id` | Nuevo UUID en B (o allowlist de “mismo id” en clones controlados) |
+| `chunk.id` | Nuevos UUIDs; tabla de mapa viejo→nuevo en el job, o ids estables en el Lance |
+| `embedding` | **Idéntico** byte-a-byte / float |
+| `embedding_model` / dim | Iguales; gate estricto |
+| `embedding_llm_id` | FK local: emparejar por `StorageKey` del LLM en B |
+| Objetos S3 originales | Copiar y reescribir `storage_key`; sin eso hay texto/chunks pero no el binario |
+| ACL / owner | Recrear en B; no viaja en el Lance de vectores |
+
+### Sin re-embeber — cuándo se cumple
+
+- Manifest compatible (§1.5).
+- Vectores float completos en el artefacto (no solo PQ).
+- Mismo espacio: mismo modelo lógico y dimensión. Un “text-embedding-3-small” en A vía OpenRouter y el mismo id en B cuenta como compatible si el `StorageKey` normalizado coincide.
+- Si B no puede resolver ese modelo en Bifrost, los vectores pueden cargarse pero el **query embedding** de búsquedas nuevas fallará hasta configurar el LLM — el import debe dejarlo explícito (`status=needs_embedding_llm` o similar).
+
+### Lance vs Parquet para migración
+
+Ambos sirven para “copiar floats”. Lance gana si quieres: (1) smoke de ANN en B **antes** de escribir PG, (2) versionar exports, (3) un solo formato hacia spill futuro. Parquet ZSTD gana ~10–15 % de disco en el bundle. Producto: **Lance como formato de bundle de knowledge**; Parquet solo si el operador exige máximo compactado y acepta no validar ANN en frío.
+
+Complejidad del flujo export/import entre entornos: **`L` / ~600–900 LOC** (job + manifest + remap UUIDs + storage copy + UI Operate) / riesgo medio (gate de modelo, ACL, objetos huérfanos).
 
 ---
 
@@ -246,10 +456,11 @@ Lance se reserva como **formato de spill del worker**, un dataset por knowledge 
 |------|-------------|--------|--------|------------|--------------|
 | Dejar pgvector como índice del chat | — | 0 | bajo | — | ya cubierto por `vectorrepo` + retrieval |
 | `hnsw.iterative_scan` en la CTE híbrida | `S` | ~20 LOC | bajo | `vectorrepo` | test híbrido con filtro que deja fuera a los vecinos globales |
-| Separación física en PG (B o C) | `M`–`L` | ~200–800 LOC | medio | migraciones, `vectorrepo`, job HNSW | search filtrado + rebuild por knowledge |
-| Snapshot Lance por knowledge (§1.2) | `M` | ~300 LOC | bajo–medio | worker, `storage`, job, smoke restore | export tras reindex; restore a PG vacío; `precision@k` opcional |
-| Spill Lance online (D) | `L` | ~600 LOC | medio | worker + fusión RRF en Go | solo tras snapshot estable |
-| DuckDB+VSS como índice de RAG | `XL` | ~1k+ y cambio de imagen | alto | api/worker, jobs, backups, E2E | no |
+| HNSW parcial por knowledge (§1.3) | `M` | ~300–500 LOC | medio | migración `knowledge_id`, `vectorrepo`, rebuild | EXPLAIN usa partial; multi-id OK |
+| Snapshot Lance + gate modelo (§1.2, §1.5) | `M` | ~300 LOC | bajo–medio | worker, manifest, storage | restore rechaza model/dim mismatch |
+| Migración entre entornos (§1.6) | `L` | ~600–900 LOC | medio | export/import, remap UUID, S3 copy | import sin re-embed; search OK tras bind LLM |
+| Spill Lance online (D) | `L` | ~600 LOC | medio | worker + RRF en Go | tras snapshot estable |
+| DuckDB+VSS como índice de RAG | `XL` | ~1k+ | alto | — | no |
 
 ---
 
