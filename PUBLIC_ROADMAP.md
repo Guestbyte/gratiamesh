@@ -13,6 +13,7 @@
 |---|------|---------------------------|--------|
 | — | **Tracing temporal de agentes** (armar en el editor, caduca solo; panel Operate) | "Veo cada paso del agente — LLM, tools, knowledge — y dónde se quedó en bucle" | 📋 propuesto — [`PLAN_AGENT_TRACING.md`](docs/PLAN_AGENT_TRACING.md) |
 | — | **Red team** (apartado de Eval: agente RED genera el dataset, juez LLM marca fallos) | "Elijo un agente RED, estudia al destino, corre la eval y veo las preguntas que el juez dio por fallidas" | 📋 investigación — [`PLAN_AGENT_RED_TEAM.md`](docs/PLAN_AGENT_RED_TEAM.md) |
+| — | **Blueprints de agente** (prompt y opciones, sin tools ni knowledge; el asistente también los crea) | "Guardo la conducta de un agente y la reutilizo; el acceso lo engancho después" | 📋 propuesto — [`PLAN_AGENT_BLUEPRINTS.md`](docs/PLAN_AGENT_BLUEPRINTS.md) |
 | — | **Fuzzing / property-based testing** (palanca de verificación; `fuzz` judge en Eval) | "La plataforma aguanta entradas inesperadas sin romperse y sin gastar LLM" | 📋 propuesto — [`PLAN_FUZZING_PROPERTY_TESTS.md`](docs/PLAN_FUZZING_PROPERTY_TESTS.md) · prioridad alta |
 | — | **Instalar GratiaMesh** (Compose + wizard; local o VPS; sin clone) | "En media hora tengo la plataforma y pruebo un agente con mis datos" — adopción OSS | **P0** ✅ `deploy/compose/` · **P1** wizard — [`PLAN_ADOPTION_ONE_COMMAND.md`](docs/PLAN_ADOPTION_ONE_COMMAND.md) |
 | — | **Bare-metal / binary deploy** (Linux api+worker, deps compose, sin k8s obligatorio) | "Despliego en mi propio servidor sin k8s" — la soberanía se vuelve real para PYME/educación | **P0 activo** — [`PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md) · F0–F2 ✅ |
@@ -33,6 +34,7 @@
 - **Fuzzing / property-based testing (propuesto):** tercera palanca de verificación — `make fuzz` stdlib (0 deps), fuzzers LLM-generados, `fuzz` judge determinista en Eval, regresión permanente · [`PLAN_FUZZING_PROPERTY_TESTS.md`](docs/PLAN_FUZZING_PROPERTY_TESTS.md).
 - **Tracing de agentes (propuesto):** ventana temporal por agente y panel de spans (petición, LLM, tools, knowledge, coste, doom-loop) · [`PLAN_AGENT_TRACING.md`](docs/PLAN_AGENT_TRACING.md).
 - **Red team (investigación, apartado de Eval):** el admin elige un agente RED que estudia prompt, tools, knowledge y reglas del destino, genera el dataset, lanza la suite y lista las filas que el juez LLM marcó fallidas · [`PLAN_AGENT_RED_TEAM.md`](docs/PLAN_AGENT_RED_TEAM.md).
+- **Blueprints de agente (propuesto):** plantilla de prompt y opciones de run, sin tools ni knowledge. El admin la guarda desde un agente; el widget puede crear otra. Aplicar copia, no hereda · [`PLAN_AGENT_BLUEPRINTS.md`](docs/PLAN_AGENT_BLUEPRINTS.md).
 - **Self-host path:** plan bare-metal (binario + compose deps; k8s advanced) — [`PLAN_BARE_METAL_DEPLOY.md`](docs/PLAN_BARE_METAL_DEPLOY.md).
 - Detalle de features: [`STATUS.md`](STATUS.md).
 
