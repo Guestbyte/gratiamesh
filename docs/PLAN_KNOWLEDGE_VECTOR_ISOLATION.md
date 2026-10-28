@@ -283,12 +283,16 @@ Triggers snapshot:
 3. Si `manifest.embedding_model != StorageKey` **o** dim ≠ → error permanente del job (`ErrPermanent`), no re-embeber.
 4. Si OK → upsert vectores; rebuild partial.
 
-### 3.6 API / UI (mínimo F3)
+### 3.6 API (mínimo F3)
 
 - `GET /api/v1/knowledge/{id}/snapshots` — lista versiones.
 - `POST …/snapshots` — encolar export.
-- `POST …/snapshots/{version}/restore` — encolar restore + `gmConfirm` en UI.
-- Permiso: `knowledge.update` o `settings.manage` (decidir uno; documentar en RBAC).
+- `POST …/snapshots/{version}/restore` — encolar restore.
+- `DELETE …/snapshots/{version}` — borrar prefijo S3.
+- `GET …/snapshots/{version}/download` — tar/zip del bundle (opcional F3.1; útil para F4).
+- Permiso: **`knowledge.update`** (misma barra que reindex). Documentar en `RBAC_PERMISSION_MATRIX.md`.
+
+UI detallada: §8.
 
 ### Criterio de cierre
 
@@ -349,9 +353,9 @@ Triggers snapshot:
 | 1 | F0 iterative_scan | — |
 | 2 | F1 migración + writers | — |
 | 3 | F2 partial HNSW + query 1-id | F1 |
-| 4 | F3 snapshot/restore jobs + API lista | F1 (F2 recomendado) |
-| 5 | F3 UI Operate snapshots | F4 API |
-| 6 | F4 import/export entre entornos | F3 |
+| 4 | F3 snapshot/restore jobs + API | F1 (F2 recomendado) |
+| 5 | F3 UI panel Snapshots en detail knowledge | F3 API |
+| 6 | F4 import bundle + UI | F3 |
 
 Convención: Conventional Commits + `Signed-off-by`. En este repo el destino de merge es `main` (ver `.cursor/rules/git-main-direct.mdc`).
 
@@ -364,8 +368,8 @@ Convención: Conventional Commits + `Signed-off-by`. En este repo el destino de 
 | F0 iterative_scan | `S` | ~30 | bajo | hybrid test filtro selectivo |
 | F1 `knowledge_id` | `M` | ~200 | medio | backfill 0 null; reindex escribe kid |
 | F2 partial HNSW | `M` | ~400 | medio | EXPLAIN partial; rebuild por kid |
-| F3 Parquet snapshot | `M` | ~350 | bajo–medio | restore + gate 409 |
-| F4 migración entornos | `L` | ~750 | medio | A→B sin embed API calls |
+| F3 Parquet snapshot + UI panel | `M` | ~350 backend + ~200 UI | bajo–medio | restore + gate 409 + E2E panel |
+| F4 migración entornos | `L` | ~750 | medio | A→B sin embed API calls + E2E import |
 
 ---
 
@@ -398,15 +402,182 @@ F3+:
 
 - [ ] Kind jobs snapshot/restore registrados en `jobcontrol` + runner
 - [ ] Prefijo S3 + manifest gate
-- [ ] API list/create/restore + `gmConfirm` en UI
+- [ ] Panel Snapshots en detail + `gmConfirm` restore/delete
+- [ ] Settings: `hnsw_partial_min_chunks` (+ hint)
 - [ ] Import A→B sin llamadas embed
+- [ ] Cobertura de tests §9 en verde para la fase entregada
 
 ---
 
-## 7. Refs
+## 8. UX / UI admin — qué cambia y qué no
+
+### Veredicto
+
+| Área | ¿Cambia? | Cómo |
+|------|----------|------|
+| Nav / menú Discover·Operate·Manage | **No** | Sin página nueva de primer nivel |
+| Manage → Import / Export | **No** (F3) | Ese flujo es defs de agentes/tools/branding, no vectores. F4 puede **enlazar** “Import embedding bundle” desde knowledge, no mezclar en el mismo tab de defs |
+| Detail de knowledge (`/admin/discover/knowledge`) | **Sí (F3)** | Nuevo panel colapsable **Snapshots** junto a Documents / Findings / Catalog |
+| Settings → Chunking / HNSW | **Sí, mínimo (F2)** | Campo `hnsw_partial_min_chunks`; el botón “Rebuild HNSW” ya existe y pasa a reconstruir también partials |
+| Operate → Jobs | **No estructural** | Aparecen kinds nuevos filtrables; link “View job” desde el panel |
+| Chat end-user `/app` | **No** | Transparente |
+| Form crear/editar collection | **Casi no** | Al cambiar `embedding_llm_id` (ya encola reindex): toast/aviso de que snapshots del modelo anterior quedan *stale* |
+
+F0–F2 son casi invisibles para el admin: mejor recall / índices. La superficie nueva de producto es F3 (y F4).
+
+### Dónde vive (patrón existente)
+
+Hoy el detail es un `g2-dialog--xl` con `g2-detail-actions` (Upload, Sync, Reindex, Edit, Delete) y `<details>` para Findings / Catalog (`knowledge.astro` + `public/lib/admin/knowledge/*.js`). Reindex ya usa `window.gmConfirm`.
+
+**Snapshots = otro `<details>`** en ese dialog, no un modal aparte ni Operate.
+
+```text
+[Detail: Collection X]
+  [Upload] [Sync] [Reindex] [Edit] [Delete]
+  … docs …
+  ▸ Findings
+  ▸ Catalog
+  ▸ Snapshots          ← nuevo
+      Modelo: openrouter/…/text-embedding-3-small · dim 1536
+      [Create snapshot]
+      tabla: version | rows | size | created | status | actions
+             20261028T… | 125k | 580 MiB | … | ready | [Restore] [Download] [Delete]
+      link: View jobs in Operate → Jobs (kind=KnowledgeEmbeddingSnapshotJob)
+```
+
+### Flujos UI
+
+1. **Create snapshot**  
+   - Botón en el panel.  
+   - `gmConfirm({ title, message: ‘Write Parquet snapshot of current embeddings to object storage?’ })`.  
+   - POST → toast “Snapshot queued” + poll lista o badge `running`.  
+   - Opcional auto tras reindex OK: sin UI extra; la fila aparece sola.
+
+2. **Restore**  
+   - `gmConfirm` **danger**: “Replace vectors for this collection with snapshot {version}? Search will use these embeddings; chunks in Postgres are kept.”  
+   - Si `manifest.model` ≠ embedding actual: **no abrir confirm de éxito** — el API 409 y toast error (“Embedding model mismatch: snapshot … vs collection …”).  
+   - Durante restore: disable Reindex/Restore; status de collection puede mostrar `restoring` si el backend lo expone (V1: solo job status).
+
+3. **Delete snapshot**  
+   - `gmConfirm` danger; DELETE prefijo S3. No borra la collection.
+
+4. **Download** (F3.1 / F4)  
+   - Descarga tar del prefijo (parquet + manifest). Misma idea que download en Import/Export.
+
+5. **Import collection (F4)**  
+   - En listado knowledge: botón secundario **Import from snapshot** (junto a New).  
+   - Dialog: file upload (tar) **o** path/URI S3; elegir/crear `embedding_llm` compatible; dry-run muestra model/dim/row_count.  
+   - Confirm → job import → abre detail de la knowledge nueva.  
+   - Si no hay LLM compatible: collection creada con banner `needs_embedding_llm` (bind en Edit).
+
+### Copy / i18n
+
+Claves bajo `knowledge.snapshots.*` (en/es como el resto). Evitar la palabra “Lance”. Hablar de “embedding snapshot” / “Parquet snapshot”. Help ℹ del detail: una línea — “Point-in-time copy of vectors for restore or move to another Gratia; does not replace platform backup.”
+
+### Settings (F2)
+
+En `SettingsSectionChunking.astro` (junto a m / ef_construction / ef_search):
+
+- `hnsw_partial_min_chunks` (number, default 5000).  
+- Hint: “Collections at or above this chunk count get their own HNSW index.”  
+- Rebuild HNSW: mismo botón; copy hint actualizado (“Rebuilds global and per-collection partial indexes”).
+
+### Qué no hacer en UI
+
+- No página `/admin/operate/snapshots`.  
+- No meter vectores en Manage → Import/Export (defs).  
+- No `window.confirm` — solo `gmConfirm` / `gmToast`.  
+- No exponer paths S3 crudos como input principal (download/upload de bundle).  
+- No gráficos de tamaño de índice en V1.
+
+### Complejidad UI
+
+| Entrega | ~LOC front | Notas |
+|---------|------------|-------|
+| Panel Snapshots + i18n + confirms | ~150–250 | `knowledge.astro` + `knowledge-*.js` |
+| Settings umbral | ~30 | `SettingsSectionChunking` + `settings.js` |
+| Import dialog F4 | ~200–300 | list + modal; reutilizar patrones IE |
+
+Tras tocar front: **`make frontend-embed`** (obligatorio).
+
+---
+
+## 9. Cobertura de tests (prevista)
+
+Obligatoria por fase. Sin suite nueva de framework: `go test` + Playwright console como el resto del repo.
+
+### F0 — iterative_scan
+
+| Tipo | Qué | Dónde |
+|------|-----|--------|
+| Unit/integration | Búsqueda con filtro selectivo no corta el `LIMIT` vs baseline documentado | `vectorrepo/repo_hybrid_test.go` |
+| — | No E2E | — |
+
+### F1 — `knowledge_id`
+
+| Tipo | Qué | Dónde |
+|------|-----|--------|
+| Migration smoke | Tras up: 0 filas `knowledge_id IS NULL` | test integración o check en `TestMain` |
+| Unit | `BulkUpsertEmbeddings` persiste `knowledge_id` | `vectorrepo/repo_test.go` |
+| Regression | Reindex path sigue OK | job test existente / smoke |
+
+### F2 — partial HNSW
+
+| Tipo | Qué | Dónde |
+|------|-----|--------|
+| Unit | `IndexName` / `CreateIndexSQL` incluyen `knowledge_id` seguro (UUID + modelPattern) | `hnsw_sql_test.go` |
+| Unit | Umbral: target partial solo si `ChunkCount >= min` | `hnsw_ensure` test |
+| Integration | Tras ensure: `pg_indexes` tiene el partial; `EXPLAIN` de search 1-id referencia ese indexname | `vectorrepo` + Postgres |
+| Integration | Multi-id / sin filtro no panic; usa global o path documentado | `repo_hybrid_test.go` |
+| Handler smoke | `POST hnsw-rebuild` encola job (ya existe patrón) | handlers settings test si hay |
+| E2E | **No** obligatorio (índice invisible). Opcional: Settings muestra campo umbral | `e2e/console` settings si se añade testid |
+
+### F3 — snapshot / restore + UI
+
+| Tipo | Qué | Dónde |
+|------|-----|--------|
+| Unit | Manifest gate: mismatch model/dim → error | paquete snapshot/`embedding` |
+| Unit | Path S3 slug sanitizado | storage helper test |
+| Integration job | Snapshot escribe parquet+manifest (SeaweedFS o mock `storage`) | `jobs` + build tag worker/duckdb si aplica |
+| Integration job | Restore mismo modelo → filas en `chunk_embeddings`; mismatch → `ErrPermanent` | idem |
+| Handler | POST snapshot 202/200; restore mismatch 409 | `handlers` + httptest |
+| E2E | Detail → panel Snapshots visible; Create → `#app-confirm-ok` → fila o toast; Restore confirm cancel/ok | `e2e/console/discover-knowledge.spec.ts` (o `…-snapshots.spec.ts`) |
+| E2E | testids: `v2-knowledge-snapshots-panel`, `v2-knowledge-snapshot-create`, `v2-knowledge-snapshot-restore`, `v2-knowledge-snapshot-delete` | |
+
+### F4 — migración
+
+| Tipo | Qué | Dónde |
+|------|-----|--------|
+| Integration | Import bundle → nueva knowledge; **cero** llamadas al gateway de embeddings (mock/contador) | job import test |
+| Integration | Remap chunk ids; search hybrid top-1 estable en fixture pequeño | vectorrepo + fixture |
+| Handler | Dry-run devuelve model/dim/rows; bind LLM missing → status `needs_embedding_llm` | handlers |
+| E2E | Import dialog: upload fixture parquet+manifest mínimo → collection en tabla | Playwright + fixture en `e2e/fixtures/` |
+
+### Transversal
+
+| Tipo | Qué |
+|------|-----|
+| Boundary | Sin imports `pgx` desde `internal/agents` (sin cambio esperado; CI existente) |
+| `make frontend-embed` | Tras UI; binario api embebe dist |
+| RBAC | Usuario sin `knowledge.update` → 403 en snapshot routes (handler test) |
+| No | Benchmark ANN de latencia en CI; no test de tamaño Parquet exacto (flake); no E2E multi-entorno real (F4 = un solo stack + fixture) |
+
+### Definición de “fase cerrada”
+
+1. Tests de la tabla de esa fase en verde con `DATABASE_URL` local.  
+2. E2E de la fase (si aplica) en verde con `make test-e2e-targeted`.  
+3. Checklist §6 marcable.  
+4. Front embedido si hubo UI.
+
+---
+
+## 10. Refs
 
 - [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md) — decisión y comparativa  
 - [`BACKUP_POLICY.md`](BACKUP_POLICY.md) — snapshot ≠ backup de plataforma  
 - [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md) — embeddings en claro en volumen/S3  
+- UI actual: `gratia-frontend/src/pages/admin/discover/knowledge.astro`, `public/lib/admin/knowledge/*`, `SettingsSectionChunking.astro`  
+- E2E: `gratia-frontend/e2e/console/discover-knowledge.spec.ts`  
 - Código: `vectorrepo/repo.go`, `hnsw_sql.go`, `hnsw_ensure.go`, `embedding/resolve.go`, `jobs/worker_reindex*.go`  
-- pgvector 0.8: partial indexes + `hnsw.iterative_scan`
+- pgvector 0.8: partial indexes + `hnsw.iterative_scan`  
+- Confirmaciones: `.cursor/rules/ui-confirm-modals.mdc` (`gmConfirm` / `#app-confirm-ok`)
