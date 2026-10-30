@@ -252,6 +252,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			}
 		}
 		if validateArgs {
+			args = NormalizeToolArguments(parameters, args)
 			if err := ValidateToolArguments(parameters, args); err != nil {
 				loopDetected := false
 				if trace := RunTraceFromContext(ctx); trace != nil && len(args) <= maxToolArgumentsLen {
@@ -261,7 +262,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 						loopDetected = true
 					}
 				}
-				feedback := invalidToolArgumentsFeedback(loopDetected)
+				feedback := invalidToolArgumentsFeedback(loopDetected, err.Error())
 				toolCtx, toolSpan := observability.StartSpan(ctx, "tool."+toolName,
 					attribute.String("langfuse.trace.name", "tool."+toolName),
 					attribute.String("langsmith.trace.name", "tool."+toolName),

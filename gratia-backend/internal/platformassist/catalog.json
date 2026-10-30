@@ -4159,6 +4159,8 @@
         "gm_compact_session",
         "gm_list_agents",
         "gm_get_agent",
+        "gm_list_llms",
+        "gm_list_users",
         "gm_get_knowledge",
         "gm_list_jobs",
         "gm_webhooks_summary",

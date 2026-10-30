@@ -289,6 +289,7 @@ export const prerender = true;
                 <div x-show="m.role !== 'user'">
                   <div class="app-msg__markdown" x-html="renderMarkdown(m.content || '')"></div>
                   <div class="app-activity" x-show="activitySteps(m).length" x-cloak>
+                    <div class="app-activity__title">Activity</div>
                     <template x-for="s in activitySteps(m)" :key="s.id || s.seq">
                       <div class="app-activity__item" :class="{ 'app-activity__item--running': s.status === 'running' }" data-testid="app-activity-step" x-text="s.label"></div>
                     </template>

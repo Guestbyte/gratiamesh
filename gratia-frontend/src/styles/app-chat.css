@@ -429,6 +429,7 @@
 }
 
 .app-activity { display: flex; flex-direction: column; gap: 0.2rem; margin-top: 0.45rem; }
+.app-activity__title { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
 .app-activity__item { font-size: 0.78rem; color: var(--text-muted); }
 .app-activity__item--running { color: var(--text); }
 
