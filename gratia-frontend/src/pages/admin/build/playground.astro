@@ -911,6 +911,7 @@ export const prerender = true;
       gap: 1rem;
       align-items: stretch;
       min-height: min(70vh, 720px);
+      max-height: min(70vh, 720px);
     }
     @media (max-width: 900px) {
       .g2-pg-layout { grid-template-columns: 1fr; min-height: 0; }
@@ -918,9 +919,13 @@ export const prerender = true;
     .g2-input--grow { flex: 1; min-width: 0; }
     .g2-pg-side {
       background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
-      padding: 0.85rem; display: flex; flex-direction: column; gap: 0.4rem; min-height: 0;
+      padding: 0.85rem; display: flex; flex-direction: column; gap: 0.4rem;
+      min-height: 0; max-height: 100%; overflow: hidden;
     }
-    .g2-session-list { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; overflow-y: auto; min-height: 12rem; }
+    .g2-session-list {
+      display: flex; flex-direction: column; gap: 0.25rem;
+      flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    }
     .g2-session-item {
       display: flex; align-items: stretch; gap: 0.15rem;
       background: transparent; border: 1px solid transparent; border-radius: 6px;

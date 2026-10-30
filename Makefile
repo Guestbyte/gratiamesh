@@ -239,7 +239,7 @@ test-e2e-bare: frontend-embed
 	@curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/health >/dev/null
 	@cd $(FRONT) && PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080 npx playwright test $(E2E_ARGS)
 
-GRATIA_PUBLIC_URL ?= https://vps.example.com
+GRATIA_PUBLIC_URL ?= https://gratiamesh.com
 vps-sync:
 	@chmod +x $(ROOT)/scripts/vps-sync.sh
 	@$(ROOT)/scripts/vps-sync.sh
@@ -255,6 +255,7 @@ vps-compose-deploy:
 test-e2e-vps: frontend-install
 	@echo "[test-e2e-vps] Playwright → $(GRATIA_PUBLIC_URL)"
 	@curl -fsSk --retry 15 --retry-delay 3 "$(GRATIA_PUBLIC_URL)/health" >/dev/null
+	@mkdir -p $(FRONT)/e2e/.auth
 	@cd $(FRONT) && PLAYWRIGHT_BASE_URL="$(GRATIA_PUBLIC_URL)" npx playwright test $(E2E_ARGS)
 
 functional-vps: ## API smoke (agents, models, datasources) on GRATIA_PUBLIC_URL (override GRATIA_URL)
