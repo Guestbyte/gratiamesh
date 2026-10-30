@@ -1,4 +1,4 @@
-# Python (legacy tree under legacy/python-v1/)
+# Python
 __pycache__
 *.pyc
 *.pyo
@@ -64,20 +64,10 @@ Untitled
 .DS_Store
 *.log
 
-# Leftover v2/ dir (docker volumes owned by root — remove with sudo rm -rf v2)
-v2/
-# ... pero las páginas del admin v2 del frontend SÍ se versionan (fuente y embed)
-!gratia-frontend/src/pages/v2/
-!gratia-frontend/src/components/v2/
-!gratia-backend/internal/static/web/dist/v2/
-!gratia-frontend/e2e/v2/
-!gratia-frontend/public/lib/v2/
-!gratia-backend/internal/static/web/dist/lib/v2/
+# Internal plans/research (not published). README is tracked.
+docs/private/*
+!docs/private/README.md
 
-legacy/python-v1/data/
-
-# Private strategy/client docs (not published)
-docs/private/
 .gstack/
 
 # Local agent scratch (drafts, session continuation — not product docs)

@@ -1,6 +1,8 @@
-# Guía de Contribución
+# GratiaMesh — Guía de Contribución
 
-> GratiaMesh v2 — Cómo añadir nuevas funcionalidades
+> Cómo añadir endpoints, workers y páginas de Console.
+
+**¿Solo quieres probar la plataforma?** → [`ONBOARDING.md`](ONBOARDING.md) (Docker Compose, sin k3s obligatorio).
 
 ## Open Source y licencia
 
@@ -22,22 +24,9 @@ Etiquetas sugeridas en PRs/issues: `core` (OSS) o `enterprise` (licencia comerci
 
 ## Entorno de desarrollo local
 
-El entorno recomendado es **k3s-dev** (`deploy/k3s-dev/`). Sustituye docker-compose.
+**Recomendado para la mayoría de contribuciones:** clone + **Compose / bare** en el host (`make bare-compose-up` o `make compose-up`). Ver [`ONBOARDING.md`](ONBOARDING.md).
 
-```bash
-cp .env.example .env
-cd deploy/k3s-dev
-make install                  # k3s (primera vez)
-make mkcert-generate && make hosts-add
-make dev                      # chart + air + bind-mount gratia-backend/
-make seed                     # opcional: LLMs, knowledge, agentes demo
-```
-
-| URL | Uso |
-|-----|-----|
-| https://gratiamesh.local | API + UI |
-| https://gratiamesh.local/v1 | OpenAI-compatible (Bearer `sl_*`) |
-| https://gratiamesh.local/docs | Swagger |
+**Avanzado (Kubernetes, sandboxes operator, chart Helm):** **k3s-dev** (`deploy/k3s-dev/`).
 
 **Hot reload backend:** editar `.go` en `gratia-backend/` — air en el pod recompila (~2–5 s).
 
@@ -185,11 +174,11 @@ Reglas:
 - La Consola suele enviar el form completo en `PUT`; los clientes parciales (CLI, tools `platform`, scripts) dependen del merge.
 - **No** hay `ETag` / `If-Match` en CRUD admin hoy (single-tenant). Concurrencia de definición (import/GitOps) se resuelve en el flujo de import, no con headers HTTP genéricos.
 - Idempotencia de **efecto** (retries que no deben duplicar trabajo) va en la cola: `jobqueue.EnqueueOpts.DedupeKey` (ver abajo), no en `Idempotency-Key` genérico de CRUD creates.
-- Excepción Function URL: `POST /api/v1/t/{id}` acepta `Idempotency-Key` opcional (cache 24h; ver `PLAN_TOOL_EXTERNAL_ACCESS.md`).
+- Excepción Function URL: `POST /api/v1/t/{id}` acepta `Idempotency-Key` opcional (cache 24h; ver código en handlers de tools).
 
 ## Cómo añadir un background job worker
 
-La cola operativa es PostgreSQL (`gratia.background_jobs`), no River. Ver [`docs/BACKGROUND_JOBS_QUEUE_PLAN.md`](BACKGROUND_JOBS_QUEUE_PLAN.md) y [`docs/PLAN_JOB_DEDUPE.md`](PLAN_JOB_DEDUPE.md).
+La cola operativa es PostgreSQL (`gratia.background_jobs`), no River. Ver [`OPERATIONS.md`](OPERATIONS.md) (jobs fallidos, DLQ vía `status=failed`).
 
 ### 1. Definir el worker
 

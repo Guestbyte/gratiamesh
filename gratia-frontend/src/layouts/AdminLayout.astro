@@ -1,9 +1,9 @@
 ---
 import '@styles/global.css';
 import '@lib/gratia-theme.css';
-import '@lib/gratia-v2-theme.css';
-import '@styles/gratia-v2-shell.css';
-import '@styles/gratia-v2-admin-responsive.css';
+import '@lib/gratia-console-theme.css';
+import '@styles/gratia-console-shell.css';
+import '@styles/gratia-console-responsive.css';
 import enDict from '@lib/i18n-en.json';
 import esDict from '@lib/i18n-es.json';
 import i18nRaw from '@lib/i18n-console.js?raw';
@@ -19,9 +19,7 @@ interface Props {
   requireAuth?: boolean;
 }
 
-// V2 layout — shell estilo Microsoft Foundry.
-// Banner superior (logo, project, search ⌘K, sections, settings/perfil)
-// + left rail por sección (estructura real de GratiaMesh) + main (breadcrumb).
+// Gratia Console layout — top banner, section rail, main content.
 const { title, activeSection = 'Home', activeRail = '', requireAuth = true } = Astro.props;
 
 // Secciones top-level (Foundry). Las secciones sin página de aterrizaje real aún
@@ -35,9 +33,8 @@ const sections = [
   { id: 'Manage', label: 'Manage', href: '/' },
 ];
 
-// Left rail real de GratiaMesh (fuente: plan gratiamesh-v2-navigation-structure).
-// `available` marca si la página v2 ya existe. Las que no están disponibles
-// navegan a Home (no existe la página aún / coming soon).
+// Left rail (Gratia Console navigation).
+// `available` marks whether the target page is implemented.
 const railItems: Record<string, { id: string; label: string; href: string; available: boolean; perm?: string | string[] | null }[]> = {
   Home: [],
   Product: [

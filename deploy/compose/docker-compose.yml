@@ -5,12 +5,12 @@
 #   curl -fsSL .../deploy/compose/docker-compose.yml -o docker-compose.yml
 #   (write .env — secrets + GRATIA_COOKIE_SECURE=false)
 #   docker compose --profile memory up -d
-#   → http://127.0.0.1:8080/v2/login
+#   → http://127.0.0.1:8080/admin/login
 #
 # Public VPS (DNS + firewall 80/443):
 #   same .env + GRATIA_PUBLIC_HOST, GRATIA_PUBLIC_BASE_URL, GRATIA_COOKIE_SECURE=true, ACME_EMAIL
 #   docker compose --profile memory --profile public up -d
-#   → https://$GRATIA_PUBLIC_HOST/v2/login
+#   → https://$GRATIA_PUBLIC_HOST/admin/login
 
 name: gratiamesh
 

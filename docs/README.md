@@ -1,0 +1,62 @@
+# Documentation index (public)
+
+Published documentation for GratiaMesh OSS. **Internal plans and research** are not in git; maintainers use `docs/private/` (see [`private/README.md`](private/README.md), gitignored).
+
+---
+
+## Start
+
+| Document | Description |
+|----------|-------------|
+| [`ONBOARDING.md`](ONBOARDING.md) | Compose-first install + contributor paths |
+| [`PRODUCT_MAP.md`](PRODUCT_MAP.md) | Core vs optional modules |
+| [`DEPLOY_PROFILES.md`](DEPLOY_PROFILES.md) | Compose profiles and minimal stack |
+| [`../STATUS.md`](../STATUS.md) | Current feature state |
+| [`../PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) | Public roadmap summary |
+
+---
+
+## Operate and deploy
+
+| Document | Description |
+|----------|-------------|
+| [`DEPLOY.md`](DEPLOY.md) | Production deployment |
+| [`OPERATIONS.md`](OPERATIONS.md) | Jobs, troubleshooting, maintenance |
+| [`RELEASE_BINARIES.md`](RELEASE_BINARIES.md) | api/worker Linux binaries |
+| [`../deploy/compose/README.md`](../deploy/compose/README.md) | Docker Compose install |
+| [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) | MCP sandboxes operations |
+
+---
+
+## Develop
+
+| Document | Description |
+|----------|-------------|
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Endpoints, workers, UI pages |
+| [`TESTING.md`](TESTING.md) | Make targets and prerequisites |
+| [`EXTENDING_AGENTS.md`](EXTENDING_AGENTS.md) | eino, Bifrost, boundaries |
+| [`CLI.md`](CLI.md) | gratiamesh CLI |
+| [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) | Admin copilot tools |
+| [`../deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md) | Advanced k3s dev |
+
+---
+
+## Architecture and product
+
+| Document | Description |
+|----------|-------------|
+| [`../ARCHITECTURE.md`](../ARCHITECTURE.md) | Stack and structure (summary) |
+| [`C4.md`](C4.md) | C4 diagrams |
+| [`FLOWS.md`](FLOWS.md) | Sequence diagrams |
+| [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | OSS scope |
+| [`REPOSITORY_LAYOUT.md`](REPOSITORY_LAYOUT.md) | Repo tree |
+
+---
+
+## Security and compliance
+
+| Document | Description |
+|----------|-------------|
+| [`../SECURITY.md`](../SECURITY.md) | Vulnerability reporting |
+| [`ETHICAL_USE.md`](ETHICAL_USE.md) | Responsible use |
+| [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Guardrails schema |

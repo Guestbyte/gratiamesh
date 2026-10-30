@@ -444,7 +444,7 @@ export const prerender = true;
           <div class="g2-notice__actions">
             <a class="g2-btn g2-btn--sm" x-show="editEvalWarning?.run_id" :href="evalRunHref(editEvalWarning)"
               data-testid="v2-agent-edit-eval-open-run" x-text="t('agents.openEvalRun', 'Open eval run')"></a>
-            <a class="g2-btn g2-btn--sm" x-show="editEvalWarning?.suite_id" :href="'/v2/operate/eval-suites'"
+            <a class="g2-btn g2-btn--sm" x-show="editEvalWarning?.suite_id" :href="'/admin/operate/eval-suites'"
               x-text="t('eval.evalSuites', 'Eval suites')"></a>
           </div>
         </div>
