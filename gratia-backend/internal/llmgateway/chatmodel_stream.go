@@ -263,5 +263,11 @@ func extractArgsPayload(envelope string) string {
 	if len(probe.Args) == 0 {
 		return ""
 	}
-	return string(probe.Args)
+	// decodeStreamChunk stores each fragment as a JSON string inside args.
+	// Return the decoded fragment so chunks concatenate into one JSON value.
+	var fragment string
+	if err := json.Unmarshal(probe.Args, &fragment); err != nil {
+		return string(probe.Args)
+	}
+	return fragment
 }
