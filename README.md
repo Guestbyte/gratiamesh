@@ -136,6 +136,7 @@ curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
 | `deploy/k3s-dev/README.md` | Local development environment (k3s + Helm + air) |
 | `docs/OPERATIONS.md` | Monitoring, troubleshooting, maintenance |
 | `docs/CONTRIBUTING.md` | How to add endpoints, workers, UI pages |
+| `docs/PLAN_DX_FIRST_IMPRESSION.md` | DX plan: first-time developer friction → concrete adjustments (onboarding, docs, embed, testing) |
 | `gratia-frontend/docs/UI_PLAN.md` | 14-page Astro plan + components |
 | `docs/REPOSITORY_LAYOUT.md` | Repo structure after promoting v2 to root |
 
