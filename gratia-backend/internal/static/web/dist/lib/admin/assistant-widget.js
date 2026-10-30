@@ -536,20 +536,33 @@ document.addEventListener('alpine:init', () => {
           this.pendingAttachments = pendingSnap;
           return;
         }
-        if (ct.includes('text/event-stream') && res.body) {
+        if (ct.includes('text/event-stream') && res.body && window.gmAgentRunSSE) {
           this.streaming = true;
           this.messages.push({ role: 'assistant', content: '' });
           const ai = this.messages.length - 1;
-          const acc = await this.consumeSSE(res, (chunk) => {
-            this.messages[ai].content += chunk;
-            this.scrollToEnd();
-          }, (payload) => {
-            this.applyActivityStep(ai, payload);
-            this.scrollToEnd();
-          });
+          const sse = window.gmAgentRunSSE;
+          let acc = '';
+          try {
+            acc = await sse.consumeAgentRunSSE(res, {
+              onDelta: (piece) => {
+                this.messages[ai].content = (this.messages[ai].content || '') + piece;
+                this.scrollToEnd();
+              },
+              onStep: (payload) => {
+                this.messages[ai] = sse.applyActivityStep(this.messages[ai], payload);
+                this.scrollToEnd();
+              },
+            });
+          } catch (err) {
+            this.messages.pop();
+            this.chatError = (err && err.message) || this.t('assistantWidget.sendConnectionError', 'Connection error while sending.');
+            this.messages = this.messages.filter((m) => m !== optimistic);
+            this.draft = text;
+            this.pendingAttachments = pendingSnap;
+            return;
+          }
           this.streaming = false;
-          const keptSteps = this.messages[ai] && (this.messages[ai].steps || []).length;
-          if (!acc.trim() && !keptSteps) {
+          if (!acc.trim() && !sse.activitySteps(this.messages[ai]).length) {
             this.messages.pop();
             this.chatError = this.t('assistantWidget.emptyReply', 'The assistant returned an empty reply.');
             return;
@@ -570,59 +583,10 @@ document.addEventListener('alpine:init', () => {
     },
 
     applyActivityStep(ai, payload) {
-      let step;
-      try { step = JSON.parse(payload); } catch (_e) { return; }
-      if (!step || !step.label) return;
       const msg = this.messages[ai];
-      if (!msg) return;
-      const steps = (msg.steps || []).slice();
-      const id = step.id || String(step.seq || steps.length);
-      const idx = steps.findIndex((s) => (s.id || String(s.seq)) === id);
-      if (idx >= 0) steps.splice(idx, 1, step);
-      else steps.push(step);
-      this.messages[ai] = Object.assign({}, msg, { steps: steps });
+      if (!msg || !window.gmAgentRunSSE) return;
+      this.messages[ai] = window.gmAgentRunSSE.applyActivityStep(msg, payload);
     },
 
-    async consumeSSE(res, onDelta, onStep) {
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let sseBuf = '';
-      let acc = '';
-      let sseEvent = '';
-      let done = false;
-      const sseText = (payload) => {
-        try {
-          const v = JSON.parse(payload);
-          if (typeof v === 'string') return v;
-        } catch (_e) { /* raw */ }
-        return payload;
-      };
-      while (!done) {
-        const { value, done: d } = await reader.read();
-        done = d;
-        if (!value) continue;
-        sseBuf += decoder.decode(value, { stream: !done });
-        const lines = sseBuf.split('\n');
-        sseBuf = lines.pop() || '';
-        for (let line of lines) {
-          if (line.endsWith('\r')) line = line.slice(0, -1);
-          if (line.startsWith('event: ')) { sseEvent = line.slice(7).trim(); continue; }
-          if (!line.startsWith('data: ')) continue;
-          const payload = line.slice(6);
-          if (payload === '[DONE]') { done = true; break; }
-          if (sseEvent === 'error') throw new Error(sseText(payload));
-          if (sseEvent === 'step') {
-            if (onStep) onStep(payload);
-            sseEvent = '';
-            continue;
-          }
-          const piece = sseText(payload);
-          acc += piece;
-          if (onDelta) onDelta(piece);
-          sseEvent = '';
-        }
-      }
-      return acc;
-    },
   }));
 });

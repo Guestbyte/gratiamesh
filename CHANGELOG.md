@@ -188,6 +188,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-10-30
+
+### Features
+
+- feat(ui): shared agent run SSE helper; stream tokens and execution steps in Playground, app chat, and assistant widget
+
 ## [0.8.1] - 2026-10-30
 
 ### Features

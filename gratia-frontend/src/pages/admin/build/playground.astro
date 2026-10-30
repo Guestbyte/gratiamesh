@@ -192,10 +192,15 @@ export const prerender = true;
                   </template>
                 </div>
                 <div class="g2-msg__text" x-text="blockText(m)" x-show="blockText(m)"></div>
+                <ul class="g2-pg-steps" x-show="activitySteps(m).length" x-cloak>
+                  <template x-for="s in activitySteps(m)" :key="s.id || s.seq">
+                    <li class="g2-pg-step" :data-status="s.status" data-testid="v2-playground-activity-step" x-text="s.label"></li>
+                  </template>
+                </ul>
               </div>
             </template>
             <div
-              x-show="busy"
+              x-show="busy && !streaming"
               x-cloak
               class="g2-msg g2-msg--assistant g2-msg--pending"
               aria-live="polite"
@@ -303,6 +308,7 @@ export const prerender = true;
     </div>
   </div>
 
+  <script src="/lib/agent-run-sse.js" is:inline></script>
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Playground', () => ({
@@ -329,6 +335,7 @@ export const prerender = true;
         currentId: '',
         draft: '',
         busy: false,
+        streaming: false,
         chatError: '',
         loadingSessions: true,
         loadingMessages: false,
@@ -534,6 +541,11 @@ export const prerender = true;
         },
         jstr(v) {
           try { return JSON.stringify(v, null, 2); } catch (_e) { return String(v); }
+        },
+        activitySteps(m) {
+          return window.gmAgentRunSSE
+            ? window.gmAgentRunSSE.activitySteps(m)
+            : (m && (m.steps || m.executionSteps)) || [];
         },
 
         async load() {
@@ -801,13 +813,62 @@ export const prerender = true;
             const body = { message: text || ' ', attachment_ids: attIds };
             let res;
             if (agentId) {
-              // Agent sessions must use the agent run endpoint (same as v1 playground).
-              res = await fetch('/api/v1/agents/' + agentId + '/run', {
+              res = await fetch('/api/v1/agents/' + agentId + '/run?stream=1', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
-                body: JSON.stringify({ session_id: this.currentId, ...body }),
+                body: JSON.stringify({ session_id: this.currentId, stream: true, ...body }),
               });
+              const ct = res.headers.get('content-type') || '';
+              if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                this.chatError = data.error || this.t('playground.runFailed', 'The run failed.');
+                this.messages = this.messages.filter((m) => m !== optimistic);
+                this.draft = text;
+                this.pendingAttachments = pendingSnap;
+                return;
+              }
+              if (ct.includes('text/event-stream') && res.body && window.gmAgentRunSSE) {
+                this.streaming = true;
+                this.messages.push({ role: 'assistant', content: '' });
+                const ai = this.messages.length - 1;
+                const sse = window.gmAgentRunSSE;
+                let acc = '';
+                try {
+                  acc = await sse.consumeAgentRunSSE(res, {
+                    onDelta: (piece) => {
+                      this.messages[ai].content = (this.messages[ai].content || '') + piece;
+                      this.scrollThreadToEnd();
+                    },
+                    onStep: (payload) => {
+                      this.messages[ai] = sse.applyActivityStep(this.messages[ai], payload);
+                      this.scrollThreadToEnd();
+                    },
+                  });
+                } catch (err) {
+                  this.messages.pop();
+                  this.chatError = (err && err.message) || this.t('playground.runFailed', 'The run failed.');
+                  this.messages = this.messages.filter((m) => m !== optimistic);
+                  this.draft = text;
+                  this.pendingAttachments = pendingSnap;
+                  return;
+                } finally {
+                  this.streaming = false;
+                }
+                if (!acc.trim() && !sse.activitySteps(this.messages[ai]).length) {
+                  this.messages.pop();
+                  this.chatError = this.t('playground.emptyReply', 'The assistant returned an empty reply.');
+                  this.messages = this.messages.filter((m) => m !== optimistic);
+                  this.draft = text;
+                  this.pendingAttachments = pendingSnap;
+                  return;
+                }
+              } else {
+                const data = await res.json().catch(() => ({}));
+                if (data.response) {
+                  this.messages.push({ role: 'assistant', content: data.response });
+                }
+              }
             } else {
               res = await fetch('/api/v1/playground/sessions/' + this.currentId + '/run', {
                 method: 'POST',
@@ -815,14 +876,14 @@ export const prerender = true;
                 credentials: 'include',
                 body: JSON.stringify(body),
               });
-            }
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-              this.chatError = data.error || this.t('playground.runFailed', 'The run failed.');
-              this.messages = this.messages.filter((m) => m !== optimistic);
-              this.draft = text;
-              this.pendingAttachments = pendingSnap;
-              return;
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                this.chatError = data.error || this.t('playground.runFailed', 'The run failed.');
+                this.messages = this.messages.filter((m) => m !== optimistic);
+                this.draft = text;
+                this.pendingAttachments = pendingSnap;
+                return;
+              }
             }
             pendingSnap.forEach((a) => { if (a.preview) URL.revokeObjectURL(a.preview); });
             // Releer el hilo enriquecido (tokens/tools/knowledge/reasoning/latencia).
@@ -834,6 +895,7 @@ export const prerender = true;
             this.draft = text;
             this.pendingAttachments = pendingSnap;
           } finally {
+            this.streaming = false;
             this.busy = false;
           }
         },
@@ -898,6 +960,12 @@ export const prerender = true;
     .g2-msg--user { background: color-mix(in srgb, var(--g2-brand) 12%, transparent); border-color: color-mix(in srgb, var(--g2-brand) 40%, transparent); }
     .g2-msg__role { font-size: 0.7rem; font-weight: 600; text-transform: uppercase; color: var(--g2-text-3); }
     .g2-msg__text { font-size: 0.875rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; margin-top: 0.3rem; }
+    .g2-pg-steps {
+      list-style: none; margin: 0.35rem 0 0; padding: 0;
+      display: flex; flex-direction: column; gap: 0.15rem;
+    }
+    .g2-pg-step { font-size: 0.78rem; color: var(--g2-text-3); }
+    .g2-pg-step[data-status="running"] { color: var(--g2-text-1); }
     .g2-composer-wrap { border-top: 1px solid var(--g2-border); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.45rem; }
     .g2-composer { display: flex; gap: 0.5rem; align-items: flex-end; }
     .g2-composer .g2-input { flex: 1; }
