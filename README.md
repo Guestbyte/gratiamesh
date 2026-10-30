@@ -1,8 +1,6 @@
 # GratiaMesh
 
-> Python (FastAPI) stack archived in [`legacy/python-v1/`](legacy/python-v1/). Tag: `legacy/python-v1-final`.
-
-Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 18**): **api** pods serve the embedded Astro UI; **worker** pods run background jobs; optional **MCP sandbox** pods. Full stack:
+> Unified **Go platform** (monorepo, **Chi + eino + Bifrost + PostgreSQL 18**): **api** pods serve the embedded Astro UI; **worker** pods run background jobs; optional **MCP sandbox** pods. Full stack:
 - **HTTP router**: `go-chi/chi/v5` with standard middleware
 - **AI orchestration**: `cloudwego/eino` (agents, RAG, memory)
 - **LLM Gateway**: Bifrost OSS with shared PostgreSQL
@@ -116,6 +114,8 @@ curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
 
 ## Documentation
 
+**Start here:** [`docs/ONBOARDING.md`](docs/ONBOARDING.md) (Docker Compose first) · full index [`docs/README.md`](docs/README.md).
+
 | Document | Description |
 |----------|-------------|
 | `docs/OPEN_SOURCE_STRATEGY.md` | Open Core model, person-centered AI ethics framework, Core vs Enterprise matrix |
@@ -136,7 +136,9 @@ curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
 | `deploy/k3s-dev/README.md` | Local development environment (k3s + Helm + air) |
 | `docs/OPERATIONS.md` | Monitoring, troubleshooting, maintenance |
 | `docs/CONTRIBUTING.md` | How to add endpoints, workers, UI pages |
-| `docs/PLAN_DX_FIRST_IMPRESSION.md` | DX plan: first-time developer friction → concrete adjustments (onboarding, docs, embed, testing) |
+| `docs/ONBOARDING.md` | Compose-first install and contributor paths |
+| `docs/PRODUCT_MAP.md` | Core platform vs optional modules |
+| `docs/DEPLOY_PROFILES.md` | Compose profiles and minimal stack |
 | `gratia-frontend/docs/UI_PLAN.md` | 14-page Astro plan + components |
 | `docs/REPOSITORY_LAYOUT.md` | Repo structure after promoting v2 to root |
 

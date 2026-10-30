@@ -1,28 +1,27 @@
-# Repository layout (2026-07)
+# Repository layout
 
-GratiaMesh **vive en la raíz** del repositorio (antes `v2/`).
+GratiaMesh lives at the **repository root** (Go monorepo + embedded Astro UI).
 
-| Ruta | Contenido |
-|------|-----------|
-| `gratia-backend/` | API Go + migraciones Goose + UI embebida (`internal/static/web/dist`) |
-| `gratia-frontend/` | Astro 5 (fuente UI; `make frontend-embed` sincroniza al backend) |
-| `deploy/k3s-dev/` | **Entorno dev local** (k3s + Helm + air hot reload) |
-| `docs/` | Operación, OSS, educación, planes |
-| `fixtures/seed/` | Fixture demo (`dev-baseline.json` → `make seed`) |
-| `presets/education/` | Packs precreados |
-| `legacy/python-v1/` | Stack Python/FastAPI archivado (tag `legacy/python-v1-final`) |
-| `docker-compose.yml` | Eliminado — dev local vía `deploy/k3s-dev/` |
-| `Makefile` | Build, tests, E2E, frontend-embed |
+| Path | Content |
+|------|---------|
+| `gratia-backend/` | Go API, Goose migrations, embedded UI (`internal/static/web/dist`) |
+| `gratia-frontend/` | Astro 5 source; `make frontend-embed` syncs into backend |
+| `deploy/compose/` | **Default OSS install** (Docker Compose, no clone required) |
+| `deploy/k3s-dev/` | Advanced dev (k3s + Helm + air) |
+| `docs/` | **Public** documentation — index [`README.md`](README.md) |
+| `docs/private/` | **Internal** plans/research (gitignored except `README.md`) |
+| `fixtures/seed/` | Demo fixture (`make seed` in k3s-dev) |
+| `presets/education/` | Education packs |
+| `Makefile` | Build, tests, E2E, `compose-up`, `frontend-embed` |
 
-**Quickstart dev:**
+**Quickstart (evaluate):** [`ONBOARDING.md`](ONBOARDING.md) · [`../deploy/compose/README.md`](../deploy/compose/README.md)
+
+**Quickstart (contribute with clone):**
 
 ```bash
 cp .env.example .env
-cd deploy/k3s-dev
-make install && make mkcert-generate && make hosts-add
-make dev && make seed    # opcional
+make bare-compose-up
+# Console: http://127.0.0.1:8080/admin/login
 ```
 
-→ https://gratiamesh.local (login `root` / `root`)
-
-Si queda un directorio `v2/` residual (volúmenes Docker con permisos root), eliminarlo con `sudo rm -rf v2`.
+Advanced k8s: [`../deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md).

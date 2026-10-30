@@ -1,0 +1,54 @@
+# Product map — core vs optional
+
+GratiaMesh is a **self-hosted context platform**: auth, agents, knowledge (RAG), tools/MCP, background jobs, and an embedded admin Console. Optional modules add eval, sandboxes, FinOps guardrails, observability stacks, and ai-memory.
+
+State of features: [`STATUS.md`](../STATUS.md). Public roadmap summary: [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md).
+
+---
+
+## Core (expected in every deployment)
+
+| Capability | Console / API | Depends on |
+|------------|---------------|------------|
+| Auth (Argon2id + JWT, API keys) | `/admin/login`, `/api/v1/auth/*` | PostgreSQL |
+| LLM gateway | Build → Models, `/v1/*` | Bifrost + PostgreSQL |
+| Agents (eino graphs) | Build → Agents, `/api/v1/agents/*` | Bifrost, optional knowledge/tools |
+| Knowledge + hybrid RAG | Discover → Knowledge, `/api/v1/knowledge/*` | PostgreSQL pgvector, worker, extraction (Tika or internal) |
+| Background jobs | Operate → Jobs | PostgreSQL `background_jobs`, worker role |
+| End-user chat | `/app/*` | Same as agents + branding settings |
+| Admin Console | `/admin/*` | API embed static UI |
+
+**Minimum runtime (Compose):** PostgreSQL, Bifrost, SeaweedFS (object storage), api + worker. Tika optional when using internal extraction mode.
+
+---
+
+## Optional modules
+
+| Module | When to enable | Notes |
+|--------|----------------|-------|
+| **ai-memory** | Compose profile `memory` | MCP memory sidecar; extra secrets in `.env` |
+| **Public HTTPS** | Compose profile `public` | Caddy + ACME |
+| **Agent / model eval** | Default in full builds | Operate → Eval *; async jobs |
+| **MCP sandboxes** | k3s or operator deploy | Build → Sandboxes; see [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) |
+| **Prometheus / Grafana** | `make observability-up` | Opt-in; not required for core |
+| **Platform assistant** | Auto on boot | Agent `gratia-assistant` + platform tools |
+| **Internal autoscaling** | Off by default | Settings; do not combine with K8s HPA |
+| **RSS / cloud knowledge sources** | Per-source config | Worker schedules sync jobs |
+
+---
+
+## Deployment paths
+
+| Path | Audience | Doc |
+|------|----------|-----|
+| **Docker Compose** | Evaluators, VPS | [`deploy/compose/README.md`](../deploy/compose/README.md), [`DEPLOY_PROFILES.md`](DEPLOY_PROFILES.md) |
+| **Linux binaries + Compose deps** | Bare metal | [`RELEASE_BINARIES.md`](RELEASE_BINARIES.md), [`DEPLOY.md`](DEPLOY.md) |
+| **k3s-dev** | Contributors, sandboxes | [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md) |
+
+---
+
+## Architecture references
+
+- Containers: [`C4.md`](C4.md)
+- Sequences (chat, ingest, jobs): [`FLOWS.md`](FLOWS.md)
+- Technical stack summary: [`ARCHITECTURE.md`](../ARCHITECTURE.md)

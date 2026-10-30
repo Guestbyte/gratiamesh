@@ -8,7 +8,7 @@
 ## 1. Qué es GratiaMesh
 
 **Plataforma Go** (monorepo, Chi + eino + Bifrost + PostgreSQL 18): pods **api** (REST + UI Astro embebida vía `go:embed`) y **worker** (jobs async, ingest), más sandboxes **MCP** opcionales. Mismo codebase, roles vía `GRATIA_ROLE` — no microservicios desacoplados para el core.
-Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apache-2.0 (ver `docs/OPEN_SOURCE_STRATEGY.md`).
+Sustituye la stack Python archivada (fuera del árbol OSS). Producto **OSS** Apache-2.0 (ver `docs/OPEN_SOURCE_STRATEGY.md`).
 
 **Principios:**
 - Monorepo Go: imágenes **api** (~distroless) y **worker** (debian-slim), mismo código.
@@ -46,10 +46,10 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 ./
 ├── README · ARCHITECTURE · STATUS · SECURITY · PARITY_REPORT · LICENSE · PUBLIC_ROADMAP.md
 ├── Makefile · Dockerfile · .env.example
-├── deploy/k3s-dev/                    # entorno dev local (k3s + Helm + air)
-├── legacy/python-v1/                  # Python/FastAPI archivado (no desarrollar)
+├── deploy/compose/                    # adopción OSS (Docker Compose)
+├── deploy/k3s-dev/                    # entorno dev avanzado (k3s + Helm + air)
 ├── .secrets/ · bin/ · docker/         # secretos, binarios, Postgres+SeaweedFS configs
-├── docs/                              # CONTRIBUTING · DEPLOY · OPERATIONS · OPEN_SOURCE_STRATEGY · …
+├── docs/                              # público: docs/README.md · planes en docs/private/ (gitignored)
 ├── gratia-backend/                    # módulo Go `gratia` (Go 1.26.8, Air, sqlc, Goose)
 │   ├── main.go · go.mod · sqlc.yaml · .air.toml · Dockerfile{,.dev}
 │   ├── migrations/                    # NNNNN_*.sql Goose (embed.go)
@@ -76,7 +76,6 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
     ├── src/pages/*.astro              # Redirects legacy → Console
     ├── src/{components,layouts,lib,styles}/   # AdminLayout, AppLayout, theme, i18n
     ├── e2e/console/                   # Playwright Console (+ end-user / responses en e2e/)
-    └── docs/UI_PLAN.md
 ```
 
 ---
@@ -85,36 +84,19 @@ Sustituye la stack Python archivada en `legacy/python-v1/`. Producto **OSS** Apa
 
 | Tarea | Dónde |
 |-------|-------|
-| Levantar stack local | `cd deploy/k3s-dev && make dev` (ver `deploy/k3s-dev/README.md`) |
+| **Empezar (Compose)** | [`docs/ONBOARDING.md`](docs/ONBOARDING.md) · [`deploy/compose/README.md`](deploy/compose/README.md) |
+| Stack k8s (avanzado) | `deploy/k3s-dev/README.md` · `make dev` |
 | Quickstart + endpoints | `README.md` |
-| Cómo añadir endpoint/worker/página | `docs/CONTRIBUTING.md` |
-| Decisiones y roadmap | `ARCHITECTURE.md`, `PUBLIC_ROADMAP.md`, `docs/OPEN_SOURCE_STRATEGY.md` |
-| Bare-metal / binario (sin k8s) | `docs/PLAN_BARE_METAL_DEPLOY.md` (P0 activo) · k3s = advanced |
-| PostgreSQL 18 (pin + uuidv7/AIO) | `docs/PLAN_POSTGRES_18.md` · chart `pgvector/pgvector:0.8.6-pg18` |
-| Casos de uso y wedge producto | `PUBLIC_ROADMAP.md`, `docs/GTM_POSITIONING.md` |
-| Estado actual de features | `STATUS.md` (multimodal, tool-calling fallback, agent empty-completion, usage en agent path, retriever logs — ver avance 2026-06-23) |
-| Despliegue producción | `docs/DEPLOY.md` |
-| Operación / jobs fallidos (DLQ) / runbooks | `docs/OPERATIONS.md` |
-| Copiloto admin + tools `platform` | `docs/PLATFORM_ASSISTANT.md` · boot `platformassist.Ensure` (`gratia-assistant`) · `internal/tools/platform/` · tool groups (`tool_groups`) |
-| OSS vs servicios | `docs/OPEN_SOURCE_STRATEGY.md` |
-| Lenguaje del core (Go; Rust out of scope) | `docs/RUST_EVALUATION.md` |
-| Plan de proveedores LLM | `docs/LLM_PROVIDERS_PLAN.md` |
-| Plan de fuentes knowledge | `docs/KNOWLEDGE_SOURCES_PLAN.md` |
-| Golden corpus + Data Intelligence | `docs/PLAN_GOLDEN_DATASETS.md` · `docs/PLAN_KNOWLEDGE_DISCOVERY.md` · `fixtures/golden/` |
-| Memoria / colección Wiki (eval) | `docs/MARKDOWN_MEMORY_EVALUATION.md` |
-| Workflows + sandboxes (plan unificado) | `docs/SANDBOX_PLAN.md` · ops `docs/SANDBOX_ADMIN.md` · runtime isolation `docs/RUNTIME_SANDBOXING_PLAN.md` |
-| Webhooks (inbound HMAC → agente; outbound planeado) | `docs/WEBHOOKS_PLAN.md` (diferido; ver `TODO_DEFERRED`) |
-| Eval agentes/modelos (MVP cerrado) | `docs/PLAN_AGENT_EVALUATION.md` · UI `/admin/operate/eval-*` · API `/api/v1/eval/…` · tools `gm_list_eval_*` / `gm_get_eval_*` |
-| Fuzzing / property-based testing (propuesto) | `docs/PLAN_FUZZING_PROPERTY_TESTS.md` · `make fuzz` stdlib (0 deps) · `fuzz` judge en Eval · regresión permanente |
-| Plan de UI (Gratia Console, Alpine/`--g2-*`) | `gratia-frontend/docs/UI_PLAN.md` · páginas `/admin/…` · E2E `e2e/console/` |
-| Editor de agentes (página dedicada 2 col) | `src/pages/admin/build/agents/edit.astro` + `public/lib/admin/agent-edit.js` · URLs `/admin/build/agents/edit?id=<uuid>|new[&from=]` · E2E `agent-edit.spec.ts` |
-| Avatares agentes/LLMs (SeaweedFS + mascota fija asistente) | `handlers/agent_avatar.go` · `handlers/llm_avatar.go` · `GET/POST/DELETE /api/v1/{agents|llm}/{id}/avatar` · asistente `gratia-assistant` locked (mascota embed, 403 en POST/DELETE) |
-| Context policy (ventana / prune / Tool RAG) | `docs/PLAN_CONTEXT_POLICY.md` |
-| Prometheus + Grafana (#14 ✅ cerrado · stack opt-in) | `docs/PLAN_PROMETHEUS_GRAFANA.md` · alertas humanas ≠ ops: `docs/PLAN_ALERTS.md` |
-| Autoscaler interno (worker / sandbox / api) | `docs/PLAN_INTERNAL_AUTOSCALER.md` · **MVP cerrado** fases 0–4 ✅ · fase 5 vertical aplazada |
-| Chat end-user (ChatGPT-style, white-label instancia) | `docs/PLAN_END_USER_CHAT.md` · `/app/*` (MVP P0–P2 ✅) · paridad con chat de referencia: `docs/PLAN_END_USER_CHAT_PARITY.md` |
-| Model catalog OpenRouter (por caso de uso) | `docs/MODEL_CATALOG.md` · seed agents · `app_settings.entity_extraction_llm_id` |
-| Estado runtime | `STATUS.md` |
+| Contribuir (handlers, UI, tests) | `docs/CONTRIBUTING.md` · `docs/EXTENDING_AGENTS.md` · `docs/TESTING.md` |
+| Roadmap / arquitectura | `PUBLIC_ROADMAP.md` · `ARCHITECTURE.md` · `docs/PRODUCT_MAP.md` |
+| Estado features | `STATUS.md` |
+| Deploy / ops | `docs/DEPLOY.md` · `docs/DEPLOY_PROFILES.md` · `docs/OPERATIONS.md` |
+| Sandboxes / assistant | `docs/SANDBOX_ADMIN.md` · `docs/PLATFORM_ASSISTANT.md` |
+| Eval (MVP) | `/admin/operate/eval-*` · `/api/v1/eval/…` |
+| Console UI | `/admin/…` · E2E `e2e/console/` |
+| Docs índice | `docs/README.md` |
+| Planes internos (no publicados) | `docs/private/` (ver `docs/private/README.md`) |
+| Model catalog | `docs/MODEL_CATALOG.md` |
 | Migraciones SQL | `gratia-backend/migrations/*.sql` |
 | Queries sqlc | `gratia-backend/queries/*.sql` |
 | Modelos sqlc generados | `gratia-backend/internal/db/` (regenerar con `make sqlc-generate`; no editar a mano salvo emergencia) |

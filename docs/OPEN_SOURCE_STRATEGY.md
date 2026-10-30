@@ -2,7 +2,7 @@
 
 Este documento define el modelo comercial y de licencia de GratiaMesh (Go + Bifrost + PostgreSQL): **producto lo más abierto posible** + **ingresos por servicios** (instalación, implementación, soporte, operación). Es la referencia para GTM, licencias y contribuciones.
 
-**Producto en alcance:** este repositorio (plataforma Go en la raíz). La línea Python está **archivada** en [`legacy/python-v1/`](../legacy/python-v1/) y no forma parte de releases públicos.
+**Producto en alcance:** este repositorio (plataforma Go en la raíz). La stack Python histórica no forma parte del árbol OSS publicado.
 
 **North star de licencia (2026-07-20):** no *capamos* funcionalidades en el binario para monetizar. Quien clona el repo puede construir y operar el mismo software. Cobramos por **hacer que funcione en su organización** (consultoría, instalación, hardening, IdP/ENS, casos de uso) y, si aplica, por **soporte SLA** o **hosted gestionado**.
 
@@ -231,7 +231,7 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 ## 9. Checklist de publicación OSS
 
 1. [x] `LICENSE` + `SECURITY.md` en la raíz
-2. [x] README raíz = producto Go; Python en `legacy/python-v1/`
+2. [x] README raíz = producto Go (sin árbol Python en el repo público)
 3. [ ] CI público: `make test`, `make lint`, imagen Docker
 4. [ ] Backlog: etiquetas `software` / `services` (sustituye `core` / `enterprise` *edition*)
 5. [ ] Release semver: notas de **producto** + catálogo de **packs de servicio** (no “edition Enterprise”)

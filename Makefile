@@ -471,8 +471,8 @@ docker-smoke:
 	@echo "[docker-smoke] HTTP checks against $(GRATIA_URL)..."
 	@curl -fsSk "$(GRATIA_URL)/health" | grep -q . || (echo "FAIL: /health" && exit 1)
 	@curl -fsSk "$(GRATIA_URL)/api/v1/ready" | grep -q . || (echo "FAIL: /ready" && exit 1)
-	@curl -fsSkL -o /dev/null -w "%{http_code}" "$(GRATIA_URL)/v2/login/" | grep -qE '200|301' || (echo "FAIL: /v2/login" && exit 1)
-	@curl -fsSk "$(GRATIA_URL)/v2/" | grep -q GratiaMesh || (echo "FAIL: /v2/ console HTML" && exit 1)
+	@curl -fsSkL -o /dev/null -w "%{http_code}" "$(GRATIA_URL)/admin/login/" | grep -qE '200|301' || (echo "FAIL: /admin/login" && exit 1)
+	@curl -fsSk "$(GRATIA_URL)/admin/" | grep -q GratiaMesh || (echo "FAIL: /admin/ console HTML" && exit 1)
 	@echo "[docker-smoke] OK"
 
 lint: vet

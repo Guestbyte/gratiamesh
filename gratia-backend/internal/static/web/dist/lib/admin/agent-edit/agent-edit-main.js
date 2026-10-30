@@ -587,7 +587,7 @@
             if (goRun) {
               window.location.href = warn.run_id
                 ? this.evalRunHref(warn)
-                : '/v2/operate/eval-suites';
+                : '/admin/operate/eval-suites';
             }
             this.editEvalWarning = warn.message ? warn : this.editEvalWarning;
             this.error = warn.message || data.error || this.t('agents.hardGateTitle', 'Save blocked by eval hard gate');
@@ -688,7 +688,7 @@
           this.error = data.error || 'Could not delete the agent.';
           return;
         }
-        window.location.href = '/v2/build/agents';
+        window.location.href = '/admin/build/agents';
       } catch (_e) {
         this.error = 'An error occurred. Try again.';
       } finally {
@@ -696,7 +696,7 @@
       }
     },
     runInPlayground() {
-      window.location.href = '/v2/build/playground?agent=' + encodeURIComponent(this.editingId);
+      window.location.href = '/admin/build/playground?agent=' + encodeURIComponent(this.editingId);
     },
     async confirmDelete() {
       const ok = await window.gmConfirm({
@@ -720,7 +720,7 @@
         danger: true,
       });
       if (goRun) {
-        window.location.href = warn.run_id ? this.evalRunHref(warn) : '/v2/operate/eval-suites';
+        window.location.href = warn.run_id ? this.evalRunHref(warn) : '/admin/operate/eval-suites';
       }
     },
     openHelp() {
@@ -741,8 +741,8 @@
     /* ── Eval helpers (same as agents.js) ───────────────────────────── */
     evalRunHref(warn) {
       const id = warn?.run_id || warn?.runId || '';
-      if (!id) return '/v2/operate/eval-runs';
-      return '/v2/operate/eval-runs?run_id=' + encodeURIComponent(id);
+      if (!id) return '/admin/operate/eval-runs';
+      return '/admin/operate/eval-runs?run_id=' + encodeURIComponent(id);
     },
     evalWarningMeta(warn) {
       if (!warn) return '';

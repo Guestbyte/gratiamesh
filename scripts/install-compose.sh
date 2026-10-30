@@ -217,9 +217,9 @@ cmd_up() {
   if uses_public_profile && [[ -f "${GRATIA_COMPOSE_DIR}/.env" ]]; then
     # shellcheck disable=SC1090
     set -a && source "${GRATIA_COMPOSE_DIR}/.env" && set +a
-    echo "  Console  ${GRATIA_PUBLIC_BASE_URL:-https://${GRATIA_PUBLIC_HOST}}/v2/login"
+    echo "  Console  ${GRATIA_PUBLIC_BASE_URL:-https://${GRATIA_PUBLIC_HOST}}/admin/login"
   else
-    echo "  Console  http://127.0.0.1:8080/v2/login"
+    echo "  Console  http://127.0.0.1:8080/admin/login"
   fi
   echo "  Stop     GRATIA_COMPOSE_DIR=${GRATIA_COMPOSE_DIR} $0 down"
 }
