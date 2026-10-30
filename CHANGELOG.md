@@ -188,6 +188,17 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-10-30
+
+### Features
+
+- feat(agents): normalize platform tool args (numeric strings, discover query aliases)
+- feat(platformassist): keep gm_list_llms and gm_list_users in assistant tool_core
+
+### Fixes
+
+- fix(ui): label execution-step timeline as Activity in app and Playground
+
 ## [0.8.2] - 2026-10-30
 
 ### Features

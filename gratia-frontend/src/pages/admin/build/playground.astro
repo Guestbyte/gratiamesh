@@ -193,6 +193,7 @@ export const prerender = true;
                 </div>
                 <div class="g2-msg__text" x-text="blockText(m)" x-show="blockText(m)"></div>
                 <ul class="g2-pg-steps" x-show="activitySteps(m).length" x-cloak>
+                  <li class="g2-pg-steps__title" x-text="t('playground.activity', 'Activity')"></li>
                   <template x-for="s in activitySteps(m)" :key="s.id || s.seq">
                     <li class="g2-pg-step" :data-status="s.status" data-testid="v2-playground-activity-step" x-text="s.label"></li>
                   </template>
@@ -965,6 +966,7 @@ export const prerender = true;
       display: flex; flex-direction: column; gap: 0.15rem;
     }
     .g2-pg-step { font-size: 0.78rem; color: var(--g2-text-3); }
+    .g2-pg-steps__title { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--g2-text-3); list-style: none; margin-bottom: 0.1rem; }
     .g2-pg-step[data-status="running"] { color: var(--g2-text-1); }
     .g2-composer-wrap { border-top: 1px solid var(--g2-border); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.45rem; }
     .g2-composer { display: flex; gap: 0.5rem; align-items: flex-end; }
