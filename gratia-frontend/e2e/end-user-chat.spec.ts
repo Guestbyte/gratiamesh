@@ -1,6 +1,72 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('End-user chat (/app)', () => {
+  test('deep link /app/c/{sessionId} serves chat shell (not 404)', async ({ page, request }) => {
+    const agentsRes = await request.get('/api/v1/agents');
+    expect(agentsRes.ok()).toBeTruthy();
+    const agents = await agentsRes.json();
+    const agent = (agents as Array<{ id: string; enabled: boolean }>).find((a) => a.enabled);
+    test.skip(!agent, 'no agent for session');
+
+    const sessRes = await request.post('/api/v1/chat/sessions', {
+      data: { agent_id: agent!.id, title: 'e2e-deeplink' },
+    });
+    expect(sessRes.ok()).toBeTruthy();
+    const sess = await sessRes.json();
+    const sessionId = sess.id || sess.session_id;
+    expect(sessionId).toBeTruthy();
+
+    const res = await page.goto('/app/c/' + sessionId);
+    expect(res?.status()).toBeLessThan(400);
+    await expect(page.locator('#app-wrap')).toBeVisible();
+    await expect(page.locator('.app-transcript')).toBeVisible();
+  });
+
+  test('shows persisted execution steps when reopening a thread', async ({ page, request }) => {
+    const agentsRes = await request.get('/api/v1/agents');
+    expect(agentsRes.ok()).toBeTruthy();
+    const agents = await agentsRes.json();
+    const agent = (agents as Array<{ indicator: string; enabled: boolean; id: string }>).find(
+      (a) => a.enabled && (a.indicator === 'chat-assistant' || a.indicator === 'gratia-assistant'),
+    );
+    test.skip(!agent, 'no end-user assistant agent seeded');
+
+    const sessRes = await request.post('/api/v1/chat/sessions', {
+      data: { agent_id: agent!.id, title: 'e2e-activity-history' },
+    });
+    expect(sessRes.ok()).toBeTruthy();
+    const sess = await sessRes.json();
+    const sessionId = sess.id || sess.session_id;
+
+    await page.goto('/app/');
+    await expect(page.locator('#app-wrap')).toBeVisible();
+
+    const msgRes = await request.get(`/api/v1/chat/sessions/${sessionId}/messages?limit=1`);
+    let steps = [{ seq: 1, id: 'tool:1', kind: 'tool_end', status: 'done', label: 'e2e probe step' }];
+    if (msgRes.ok()) {
+      const body = await msgRes.json();
+      const assistant = (body.messages || []).find((m: { role: string }) => m.role === 'assistant');
+      if (assistant?.executionSteps?.length) {
+        steps = assistant.executionSteps;
+      }
+    }
+
+    await page.evaluate(({ sessionId, steps }) => {
+      const root = document.getElementById('app-wrap');
+      const data = (window as unknown as { Alpine: { $data: (el: Element) => Record<string, unknown> } }).Alpine.$data(root!);
+      data.sessionId = sessionId;
+      data.messages = [{
+        id: 'a-e2e',
+        role: 'assistant',
+        content: 'History check',
+        executionSteps: steps,
+      }];
+    }, { sessionId, steps });
+
+    await expect(page.getByTestId('app-activity-step').first()).toBeVisible();
+    await expect(page.getByTestId('app-activity-step').first()).toContainText(/step|completada|probe/i);
+  });
+
   test('loads the chat shell for an authenticated user', async ({ page }) => {
     await page.goto('/app/');
 

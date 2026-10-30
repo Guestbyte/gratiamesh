@@ -88,6 +88,16 @@
 
         attUrl(id) { return id ? '/api/v1/chat/attachments/' + id : ''; },
 
+        normalizeMessages(list) {
+          return (list || []).map((m) => {
+            const out = Object.assign({}, m);
+            if (Array.isArray(out.executionSteps) && out.executionSteps.length && !out.steps) {
+              out.steps = out.executionSteps;
+            }
+            return out;
+          });
+        },
+
         sessionTitle(s) {
           if (s.title && String(s.title).trim()) return String(s.title).trim();
           const meta = this.parseSessionMeta(s);
@@ -393,7 +403,7 @@
           try {
             const data = await this._loadMessages(0);
             if (!data) { this.error = 'Could not load conversation.'; return; }
-            this.messages = data.messages || [];
+            this.messages = this.normalizeMessages(data.messages || []);
             this.hasMore = !!data.hasMore;
             const s = this.sessions.find((x) => x.id === id);
             const aid = s && (s.agentId || s.agent_id);
@@ -415,7 +425,7 @@
           try {
             const data = await this._loadMessages(offset);
             if (!data) { this.error = 'Could not load older messages.'; return; }
-            const older = data.messages || [];
+            const older = this.normalizeMessages(data.messages || []);
             const el = this.$refs && this.$refs.transcript;
             const anchor = el ? el.scrollHeight : 0;
             this.messages = older.concat(this.messages);
@@ -630,7 +640,7 @@
             const res = await fetch(`/api/v1/chat/sessions/${sid}/messages`, { credentials: 'include' });
             if (res.ok) {
               const data = await res.json();
-              this.messages = data.messages || [];
+              this.messages = this.normalizeMessages(data.messages || []);
               this.hasMore = !!data.hasMore;
             }
           } catch (_e) {}

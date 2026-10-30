@@ -26,6 +26,15 @@ func staticAssetExists(fsys fs.FS, urlPath string) bool {
 	return false
 }
 
+// spaIndexFallback maps client-side routes with no static file to an index.html.
+func spaIndexFallback(urlPath string) string {
+	clean := path.Clean("/" + strings.TrimPrefix(urlPath, "/"))
+	if strings.HasPrefix(clean, "/app/c/") {
+		return "app/index.html"
+	}
+	return ""
+}
+
 func openRegular(fsys fs.FS, name string) bool {
 	f, err := fsys.Open(name)
 	if err != nil {

@@ -77,6 +77,13 @@ func (s *Server) registerSystemRoutes(deps routeDeps) {
 			return
 		}
 		if staticFS != nil && !staticAssetExists(staticFS, r.URL.Path) {
+			if fb := spaIndexFallback(r.URL.Path); fb != "" && openRegular(staticFS, fb) {
+				origPath := r.URL.Path
+				r.URL.Path = "/" + fb
+				fileServer.ServeHTTP(w, r)
+				r.URL.Path = origPath
+				return
+			}
 			serveNotFoundPage(w, staticFS)
 			return
 		}

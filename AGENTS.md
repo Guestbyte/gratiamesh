@@ -488,3 +488,16 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 - `make lint` runs `go vet`. `staticcheck ./...` currently reports existing findings and the Makefile treats a non-zero staticcheck exit as “not installed”.
 - A cold Air compile inside `gratiamesh-api` / `gratiamesh-worker` can take several minutes before `/health` succeeds. Logs: `docker logs gratiamesh-api`. Dockerd log: `/var/log/dockerd.log`.
 - mkcert certs live in `~/certs`. Do not install k3s for this environment.
+- **Public staging E2E / CLI** (`root` / `root` on `https://gratiamesh.com`):
+
+```bash
+make build-cli
+./bin/gratiamesh auth login --email root --password root --server https://gratiamesh.com --profile com
+./bin/gratiamesh auth whoami --server https://gratiamesh.com --profile com
+
+make frontend-embed
+make test-e2e-vps E2E_ARGS='e2e/end-user-chat.spec.ts'
+# override: GRATIA_PUBLIC_URL=https://gratiamesh.com (Makefile default)
+```
+
+Playwright setup uses cookie auth via `e2e/auth.setup.ts` (same `root`/`root` login against `PLAYWRIGHT_BASE_URL`).
