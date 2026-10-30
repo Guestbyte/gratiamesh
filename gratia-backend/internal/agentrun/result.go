@@ -5,6 +5,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/llmgateway"
+	"gratia/internal/runstep"
 
 	"github.com/cloudwego/eino/schema"
 )
@@ -20,6 +21,7 @@ type Result struct {
 	KnowledgeIDs    []string
 	KnowledgeHits   []agents.KnowledgeHit
 	ToolExecutions  []agents.ToolExecutionHit
+	ExecutionSteps  []runstep.Step
 	GuardrailKind   string
 	ChatModel       *llmgateway.BifrostChatModel
 	// Streamed is true when the runner emitted chunks via Emit during

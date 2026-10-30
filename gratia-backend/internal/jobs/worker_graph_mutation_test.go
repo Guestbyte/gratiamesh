@@ -91,6 +91,10 @@ func TestGraphMutationWorker_idempotentReplay(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres: %v", err)
 	}
+	if err := pool.Ping(context.Background()); err != nil {
+		pool.Close()
+		t.Skipf("ping: %v", err)
+	}
 	defer pool.Close()
 	db.Pool = pool
 	q := db.New(pool)

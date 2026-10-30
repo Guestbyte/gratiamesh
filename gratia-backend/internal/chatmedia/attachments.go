@@ -103,6 +103,7 @@ type AssistantRunMeta struct {
 	ModelUsed       string
 	ReasoningEffort string
 	AgentUsed       string
+	ExecutionSteps  []map[string]any
 }
 
 // SetLastAssistantTelemetry writes usage, latency and optional run details
@@ -112,7 +113,7 @@ func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, session
 	if len(runMeta) > 0 {
 		rm = runMeta[0]
 	}
-	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 && len(tools) == 0 && rm.ModelUsed == "" && rm.ReasoningEffort == "" && rm.AgentUsed == "" {
+	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 && len(tools) == 0 && len(rm.ExecutionSteps) == 0 && rm.ModelUsed == "" && rm.ReasoningEffort == "" && rm.AgentUsed == "" {
 		return
 	}
 	mid := LastMessageIDForSession(ctx, queries, sessionID, "assistant")
@@ -140,6 +141,9 @@ func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, session
 	}
 	if rm.AgentUsed != "" {
 		meta["agent_used"] = rm.AgentUsed
+	}
+	if len(rm.ExecutionSteps) > 0 {
+		meta["execution_steps"] = rm.ExecutionSteps
 	}
 	raw, err := json.Marshal(meta)
 	if err != nil || string(raw) == "{}" {

@@ -12,6 +12,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
+	"gratia/internal/runstep"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -53,6 +54,14 @@ func Enforce(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.
 	if !guardrails.RequiresHITL(tier, policy) {
 		return nil
 	}
+	hitlID := "hitl:" + toolName
+	runstep.Emit(ctx, runstep.Step{
+		Kind:    "hitl_pending",
+		Status:  "running",
+		ID:      hitlID,
+		Tool:    toolName,
+		Display: runstep.Prettify(toolName),
+	})
 	waitCtx, cancel := context.WithTimeout(ctx, WaitTimeout)
 	defer cancel()
 
@@ -69,35 +78,69 @@ func Enforce(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.
 		ExpiresAt:   pgtype.Timestamptz{Time: time.Now().Add(WaitTimeout), Valid: true},
 	})
 	if err != nil {
-		return fmt.Errorf("hitl insert: %w", err)
+		err = fmt.Errorf("hitl insert: %w", err)
+		emitHITLResult(ctx, hitlID, toolName, err)
+		return err
 	}
 	ticker := time.NewTicker(pollEvery)
 	defer ticker.Stop()
 	for {
 		current, err := store.GetHITLRequest(waitCtx, row.ID)
 		if err != nil {
-			return fmt.Errorf("hitl poll: %w", err)
+			err = fmt.Errorf("hitl poll: %w", err)
+			emitHITLResult(ctx, hitlID, toolName, err)
+			return err
 		}
 		switch current.Status {
 		case "approved":
+			emitHITLResult(ctx, hitlID, toolName, nil)
 			return nil
 		case "rejected":
-			return fmt.Errorf("%w: tool %s", ErrRejected, toolName)
+			err = fmt.Errorf("%w: tool %s", ErrRejected, toolName)
+			emitHITLResult(ctx, hitlID, toolName, err)
+			return err
 		case "expired":
-			return fmt.Errorf("%w: tool %s", ErrExpired, toolName)
+			err = fmt.Errorf("%w: tool %s", ErrExpired, toolName)
+			emitHITLResult(ctx, hitlID, toolName, err)
+			return err
 		}
 		if current.ExpiresAt.Valid && time.Now().After(current.ExpiresAt.Time) {
-			return fmt.Errorf("%w: tool %s", ErrExpired, toolName)
+			err = fmt.Errorf("%w: tool %s", ErrExpired, toolName)
+			emitHITLResult(ctx, hitlID, toolName, err)
+			return err
 		}
 		select {
 		case <-waitCtx.Done():
 			if errors.Is(waitCtx.Err(), context.DeadlineExceeded) {
-				return fmt.Errorf("%w: tool %s", ErrExpired, toolName)
+				err = fmt.Errorf("%w: tool %s", ErrExpired, toolName)
+			} else {
+				err = waitCtx.Err()
 			}
-			return waitCtx.Err()
+			emitHITLResult(ctx, hitlID, toolName, err)
+			return err
 		case <-ticker.C:
 		}
 	}
+}
+
+func emitHITLResult(ctx context.Context, id, toolName string, err error) {
+	kind, status := "hitl_approved", "done"
+	detail := ""
+	if err != nil {
+		detail = err.Error()
+		kind, status = "hitl_rejected", "error"
+		if errors.Is(err, ErrExpired) {
+			kind = "hitl_expired"
+		}
+	}
+	runstep.Emit(ctx, runstep.Step{
+		Kind:    kind,
+		Status:  status,
+		ID:      id,
+		Tool:    toolName,
+		Display: runstep.Prettify(toolName),
+		Detail:  detail,
+	})
 }
 
 // CheckPII refuses the run when the agent denies PII and a linked collection is flagged.

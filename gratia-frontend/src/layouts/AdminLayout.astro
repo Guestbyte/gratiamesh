@@ -766,11 +766,16 @@ const docTitleKey = i18nKeyOf(title);
                 </template>
               </div>
               <div class="g2-aw-msg__text g2-aw-md" x-html="md(m.content || m.text)" x-show="(m.content || m.text)"></div>
+              <ul class="g2-aw-steps" x-show="(m.steps || m.executionSteps || []).length" x-cloak>
+                <template x-for="s in (m.steps || m.executionSteps || [])" :key="s.id || s.seq">
+                  <li class="g2-aw-step" :data-status="s.status" data-testid="aw-activity-step" x-text="s.label"></li>
+                </template>
+              </ul>
             </div>
           </template>
 
           <div
-            x-show="busy"
+            x-show="busy && !streaming"
             x-cloak
             class="g2-aw-msg g2-aw-msg--assistant g2-aw-msg--pending"
             aria-live="polite"

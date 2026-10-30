@@ -550,6 +550,9 @@ body.g2-aw-resizing .g2-aw-msg__text {
 .g2-aw-msg--user { align-self: flex-end; }
 .g2-aw-msg--assistant { align-self: flex-start; }
 .g2-aw-msg__role { font-size: 0.68rem; color: var(--g2-text-3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.g2-aw-steps { list-style: none; margin: 0.15rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.g2-aw-step { font-size: 0.75rem; color: var(--g2-text-2); }
+.g2-aw-step[data-status="running"] { color: var(--g2-text); }
 .g2-aw-msg__text {
   padding: 0.5rem 0.65rem;
   border-radius: var(--g2-radius-md);
