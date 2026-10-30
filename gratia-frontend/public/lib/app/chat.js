@@ -551,6 +551,12 @@
                     done = true;
                     break;
                   }
+                  if (sseEvent === 'step') {
+                    this.applyActivityStep(ai, payload);
+                    if (this.autoScroll()) this.scrollBottom();
+                    sseEvent = '';
+                    continue;
+                  }
                   acc += sseText(payload);
                   this.messages[ai].content = acc;
                   if (this.autoScroll()) this.scrollBottom();
@@ -566,7 +572,7 @@
             this.error = this.runErrorMessage(res, streamErr);
             return false;
           }
-          if (!String(acc).trim()) {
+          if (!String(acc).trim() && !((this.messages[ai] && this.activitySteps(this.messages[ai]) || []).length)) {
             this.messages.pop();
             this.error = 'The assistant returned an empty reply.';
             return false;
@@ -813,6 +819,24 @@
         },
         async copyText(t) {
           if (navigator.clipboard && navigator.clipboard.writeText) { try { await navigator.clipboard.writeText(t); } catch (_e) {} }
+        },
+
+        activitySteps(m) {
+          if (!m) return [];
+          return m.steps || m.executionSteps || [];
+        },
+        applyActivityStep(ai, payload) {
+          let step;
+          try { step = JSON.parse(payload); } catch (_e) { return; }
+          if (!step || !step.label) return;
+          const msg = this.messages[ai];
+          if (!msg) return;
+          const steps = (msg.steps || []).slice();
+          const id = step.id || String(step.seq || steps.length);
+          const idx = steps.findIndex((s) => (s.id || String(s.seq)) === id);
+          if (idx >= 0) steps.splice(idx, 1, step);
+          else steps.push(step);
+          this.messages[ai] = Object.assign({}, msg, { steps: steps });
         },
 
         /* ---- Q1.1 thinking / reasoning (G5) ---- */

@@ -40,3 +40,16 @@ func TestBuildCreateAgentParams_ReasoningEffort(t *testing.T) {
 	}
 	_ = llmgateway.ReasoningEffortNone
 }
+
+func TestBuildCreateAgentParams_ShowExecutionSteps(t *testing.T) {
+	params, err := buildCreateAgentParams("ind", CreateAgentRequest{
+		Name: "a", AgentType: "leaf", Enabled: true,
+		ShowExecutionSteps: OptionalBool{Set: true, Value: false},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !params.ShowExecutionSteps.Valid || params.ShowExecutionSteps.Bool {
+		t.Fatalf("got %+v", params.ShowExecutionSteps)
+	}
+}

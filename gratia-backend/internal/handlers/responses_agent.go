@@ -129,19 +129,29 @@ func streamAgentResponsesNative(w http.ResponseWriter, ctx context.Context, star
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	w.WriteHeader(http.StatusOK)
+	flusher, _ := w.(http.Flusher)
+	responses.WriteStreamEvent(w, flusher, "response.created", map[string]any{
+		"type":     "response.created",
+		"response": map[string]any{"id": publicID, "object": "response", "status": "in_progress", "model": publicModel},
+	})
 
 	var streamed strings.Builder
 	var toolCalls []schema.ToolCall
+	liveDeltas := false
 	result, runErr := agentrun.Run(ctx, queries, agent, agentrun.Options{
 		SessionID: uuid.New(),
 		RunID:     uuid.New(),
 		Store:     memory.NewSliceMessageStore(messages),
-		Stream:    true,
+		Stream:    agent.StreamResponses,
 		Emit: func(m *schema.Message) {
-			if m == nil || m.Content == "" {
+			if !agent.StreamResponses || m == nil || m.Content == "" {
 				return
 			}
 			streamed.WriteString(m.Content)
+			liveDeltas = true
+			responses.WriteStreamEvent(w, flusher, "response.output_text.delta", map[string]any{
+				"type": "response.output_text.delta", "delta": m.Content,
+			})
 		},
 	})
 
@@ -172,12 +182,7 @@ func streamAgentResponsesNative(w http.ResponseWriter, ctx context.Context, star
 	respObj := responses.BuildCompletedFromAccumulator(publicID, publicModel, content, toolCalls, usageAcc)
 	body, _ := responses.ResponseObjectToJSON(respObj)
 
-	flusher, _ := w.(http.Flusher)
-	responses.WriteStreamEvent(w, flusher, "response.created", map[string]any{
-		"type":     "response.created",
-		"response": map[string]any{"id": publicID, "object": "response", "status": "in_progress", "model": publicModel},
-	})
-	if streamed.Len() > 0 {
+	if !liveDeltas && strings.TrimSpace(content) != "" {
 		responses.WriteStreamEvent(w, flusher, "response.output_text.delta", map[string]any{
 			"type": "response.output_text.delta", "delta": content,
 		})

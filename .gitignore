@@ -68,6 +68,10 @@ Untitled
 docs/private/*
 !docs/private/README.md
 
+legacy/python-v1/data/
+
+# Local checkout of the private strategy repo
+gratiamesh-internal/
 .gstack/
 
 # Local agent scratch (drafts, session continuation — not product docs)

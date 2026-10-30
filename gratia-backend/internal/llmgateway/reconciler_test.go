@@ -19,11 +19,15 @@ import (
 func setupTestDB(t *testing.T) (*db.Queries, context.Context) {
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
-		url = "postgres://gratia:gratia@gratia-db:5432/gratia?sslmode=disable&search_path=gratia"
+		url = "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia"
 	}
 	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {
-		t.Fatalf("connect: %v", err)
+		t.Skipf("postgres unavailable: %v", err)
+	}
+	if err := pool.Ping(context.Background()); err != nil {
+		pool.Close()
+		t.Skipf("postgres unavailable: %v", err)
 	}
 	// Registered first → runs last (LIFO), after any row-cleanup callbacks below.
 	t.Cleanup(func() { pool.Close() })

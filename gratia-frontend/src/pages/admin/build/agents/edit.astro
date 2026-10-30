@@ -143,6 +143,20 @@ export const prerender = true;
             </div>
             <div class="g2-switch-row">
               <label class="g2-switch">
+                <input x-model="form.streamResponses" type="checkbox" @change="checkDirty()" data-testid="v2-agent-edit-stream" />
+                <span class="g2-switch__track" aria-hidden="true"></span>
+              </label>
+              <span class="g2-field__label" x-text="t('agents.streamResponses', 'Stream replies token by token (SSE)')"></span>
+            </div>
+            <div class="g2-switch-row">
+              <label class="g2-switch">
+                <input x-model="form.showExecutionSteps" type="checkbox" @change="checkDirty()" data-testid="v2-agent-edit-steps" />
+                <span class="g2-switch__track" aria-hidden="true"></span>
+              </label>
+              <span class="g2-field__label" x-text="t('agents.showExecutionSteps', 'Show execution steps while tools run')"></span>
+            </div>
+            <div class="g2-switch-row">
+              <label class="g2-switch">
                 <input x-model="form.requireRag" type="checkbox" @change="checkDirty()" />
                 <span class="g2-switch__track" aria-hidden="true"></span>
               </label>

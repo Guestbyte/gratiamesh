@@ -54,6 +54,18 @@ type SubagentRef struct {
 	Name string `json:"name"`
 }
 
+// ExecutionStep is one persisted orchestration event (localized label).
+type ExecutionStep struct {
+	Seq    int    `json:"seq"`
+	ID     string `json:"id"`
+	Kind   string `json:"kind"`
+	Status string `json:"status"`
+	Tool   string `json:"tool,omitempty"`
+	Agent  string `json:"agent,omitempty"`
+	Label  string `json:"label"`
+	Detail string `json:"detail,omitempty"`
+}
+
 type EnhancedMessage struct {
 	ID               uuid.UUID           `json:"id"`
 	SessionID        uuid.UUID           `json:"session_id"`
@@ -69,6 +81,7 @@ type EnhancedMessage struct {
 	Knowledges       []KnowledgeRef      `json:"knowledges,omitempty"`
 	Subagents        []SubagentRef       `json:"subagents,omitempty"`
 	ReasoningContent string              `json:"reasoningContent,omitempty"`
+	ExecutionSteps   []ExecutionStep     `json:"executionSteps,omitempty"`
 	ModelUsed        string              `json:"modelUsed,omitempty"`
 	ReasoningEffort  string              `json:"reasoningEffort,omitempty"`
 	Source           *MessageSource      `json:"source,omitempty"`
@@ -107,6 +120,63 @@ func formatHumanTime(now time.Time, t time.Time) string {
 	default:
 		return t.Format("02/01/2006")
 	}
+}
+
+func parseExecutionSteps(metadata []byte) []ExecutionStep {
+	if len(metadata) == 0 {
+		return nil
+	}
+	var meta map[string]interface{}
+	if err := json.Unmarshal(metadata, &meta); err != nil {
+		return nil
+	}
+	raw, ok := meta["execution_steps"].([]interface{})
+	if !ok || len(raw) == 0 {
+		return nil
+	}
+	out := make([]ExecutionStep, 0, len(raw))
+	for _, item := range raw {
+		m, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		step := ExecutionStep{}
+		if v, ok := m["id"].(string); ok {
+			step.ID = v
+		}
+		if v, ok := m["kind"].(string); ok {
+			step.Kind = v
+		}
+		if v, ok := m["status"].(string); ok {
+			step.Status = v
+		}
+		if v, ok := m["tool"].(string); ok {
+			step.Tool = v
+		}
+		if v, ok := m["agent"].(string); ok {
+			step.Agent = v
+		}
+		if v, ok := m["label"].(string); ok {
+			step.Label = v
+		}
+		if v, ok := m["detail"].(string); ok {
+			step.Detail = v
+		}
+		switch v := m["seq"].(type) {
+		case float64:
+			step.Seq = int(v)
+		case int:
+			step.Seq = v
+		}
+		if step.Label == "" {
+			continue
+		}
+		out = append(out, step)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []KnowledgeRef, subagents []SubagentRef, tools []ToolCallInfo, modelUsed, agentUsed, reasoningEffort string, latencyMs int32) {
@@ -363,6 +433,7 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 		}
 
 		reasoning, knowledges, subagents, toolsExecuted, modelUsed, agentUsed, reasoningEffort, latencyMs := parseMetadataExtra(m.Metadata)
+		msg.ExecutionSteps = parseExecutionSteps(m.Metadata)
 		msg.ReasoningContent = reasoning
 		msg.Knowledges = knowledges
 		msg.Subagents = subagents

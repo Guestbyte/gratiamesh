@@ -19,6 +19,7 @@ import (
 	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
+	"gratia/internal/runstep"
 	"gratia/internal/runtimeconfig"
 	"gratia/internal/webhooks"
 
@@ -54,8 +55,8 @@ type AgentRunResponse struct {
 
 // RunAgent handles POST /api/v1/agents/{id}/run. It is pure transport:
 // parse the request, prepare the session and user message, then delegate
-// to agentrun.Run. Streaming uses a single SSE frame because the underlying
-// supervisor returns a complete message (not token-by-token).
+// to agentrun.Run. When the agent has stream_responses enabled, assistant
+// text deltas are flushed as SSE frames; otherwise the client gets JSON.
 func RunAgent(w http.ResponseWriter, r *http.Request) {
 	agentID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -173,12 +174,17 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	// otherwise the client (RooCode, browser EventSource, curl) buffers
 	// until the entire response is built. writeAgentStreamHeaders
 	// also flushes a flusher when one is available.
-	if req.Stream {
+	// Token deltas follow stream_responses. Execution steps can stream on
+	// their own when show_execution_steps is on.
+	tokenStream := req.Stream && agent.StreamResponses
+	stepStream := req.Stream && agent.ShowExecutionSteps && !req.Async
+	sse := tokenStream || stepStream
+	if sse {
 		writeAgentStreamHeaders(w)
 	}
 
 	if req.Async {
-		if req.Stream {
+		if sse {
 			httpx.WriteError(w, http.StatusBadRequest, "async and stream cannot be used together")
 			return
 		}
@@ -221,14 +227,16 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		SessionID:             sessionID,
 		RunID:                 runID,
 		Store:                 store,
-		Stream:                req.Stream,
+		Stream:                tokenStream,
 		Emit:                  streamEmitFunc(w),
+		EmitStep:              streamStepFunc(w, stepStream),
+		StepLocale:            agentStepLocale(ctx, queries, userID, req.Message, r.Header.Get("Accept-Language")),
 		ExtraUserKnowledgeIDs: extraUserKnowledgeIDs,
 	})
 	if err != nil {
 		webhooks.EmitAgentRunFailed(ctx, queries, runID, agentID, err.Error(), "sync")
 		alerts.MaybeAgentRunFailed(ctx, queries, runID, agentID, err.Error(), "sync")
-		if req.Stream && headersWritten(w) {
+		if sse && headersWritten(w) {
 			// SSE error: emit a structured event the client can parse,
 			// then close the stream with [DONE].
 			_, _ = w.Write([]byte("event: error\ndata: " + jsonEscape(err.Error()) + "\n\n"))
@@ -325,7 +333,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	// Streaming runs: if the runtime already emitted chunks via Emit, we
 	// persist the final message and close. Otherwise we emit the final
 	// assistant message as a single SSE frame so the client gets the response.
-	if req.Stream {
+	if sse {
 		if result.Message != nil {
 			if shouldPersistAssistantMessage(result.Message) {
 				_ = store.Append(context.Background(), sessionID, result.Message)
@@ -382,7 +390,9 @@ func persistAgentAssistantTelemetry(ctx context.Context, queries *db.Queries, se
 			"name": name,
 		}}
 	}
-	chatmedia.SetLastAssistantTelemetry(ctx, queries, sessionID, tokensIn, tokensOut, int32(time.Since(start).Milliseconds()), knowledges, subagents, toolExecutionsForPersist(result), assistantRunMetaForAgent(ctx, queries, agent))
+	meta := assistantRunMetaForAgent(ctx, queries, agent)
+	meta.ExecutionSteps = runstep.Meta(result.ExecutionSteps)
+	chatmedia.SetLastAssistantTelemetry(ctx, queries, sessionID, tokensIn, tokensOut, int32(time.Since(start).Milliseconds()), knowledges, subagents, toolExecutionsForPersist(result), meta)
 }
 
 func assistantRunMetaForAgent(ctx context.Context, queries *db.Queries, agent db.GratiaAgent) chatmedia.AssistantRunMeta {
@@ -496,6 +506,38 @@ func streamEmitFunc(w http.ResponseWriter) func(*schema.Message) {
 			f.Flush()
 		}
 	}
+}
+
+func streamStepFunc(w http.ResponseWriter, enabled bool) func(runstep.Step) {
+	if !enabled || w.Header().Get("Content-Type") != "text/event-stream" {
+		return nil
+	}
+	f, _ := w.(http.Flusher)
+	return func(step runstep.Step) {
+		raw, err := json.Marshal(step)
+		if err != nil {
+			return
+		}
+		_, _ = w.Write([]byte("event: step\ndata: " + string(raw) + "\n\n"))
+		if f != nil {
+			f.Flush()
+		}
+	}
+}
+
+func agentStepLocale(ctx context.Context, queries *db.Queries, userID uuid.UUID, message, acceptLanguage string) string {
+	pref := ""
+	if userID != uuid.Nil && queries != nil {
+		if user, err := queries.GetUserByID(ctx, userID); err == nil && len(user.Preferences) > 0 {
+			var prefs struct {
+				Locale string `json:"locale"`
+			}
+			if json.Unmarshal(user.Preferences, &prefs) == nil {
+				pref = prefs.Locale
+			}
+		}
+	}
+	return runstep.ResolveLocale(message, pref, acceptLanguage)
 }
 
 // resolveAgentSession parses an incoming session_id or creates a chat_sessions

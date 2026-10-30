@@ -188,6 +188,13 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-10-30
+
+### Features
+
+- feat(agents): stream assistant tokens over SSE (`stream_responses`)
+- feat(agents): live localized execution steps during tool, delegate, and HITL runs
+
 ### Security
 - **Rehash Argon2id al iniciar sesión:** un login correcto actualiza hashes con parámetros inferiores a la política vigente (`t=2`) mediante compare-and-swap, sin sobrescribir un cambio concurrente de contraseña; los intentos fallidos no rehashean.
 - **Validación de tool calls y respuestas LLM:** los argumentos se validan contra el JSON Schema registrado sin perder precisión/keywords; exponentes extremos se rechazan antes del validador. Se acotan argumentos, schemas y respuestas upstream (streaming y no streaming), y se propagan fallos de lectura SSE. Tests focalizados y revisión independiente aprobados; sin despliegue productivo.

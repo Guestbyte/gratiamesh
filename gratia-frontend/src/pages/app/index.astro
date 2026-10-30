@@ -288,6 +288,11 @@ export const prerender = true;
                 <div x-show="m.role === 'user'" class="app-msg__text" x-text="m.content || ' '"></div>
                 <div x-show="m.role !== 'user'">
                   <div class="app-msg__markdown" x-html="renderMarkdown(m.content || '')"></div>
+                  <div class="app-activity" x-show="activitySteps(m).length" x-cloak>
+                    <template x-for="s in activitySteps(m)" :key="s.id || s.seq">
+                      <div class="app-activity__item" :class="{ 'app-activity__item--running': s.status === 'running' }" data-testid="app-activity-step" x-text="s.label"></div>
+                    </template>
+                  </div>
 
                   <!-- Q1.1 Thinking / reasoning toggle (G5) -->
                   <template x-if="m.reasoningContent">

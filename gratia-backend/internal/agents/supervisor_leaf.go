@@ -284,6 +284,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 					ToolCallID: tc.ID,
 					Name:       toolName,
 				})
+				emitRunStep(ctx, "tool_invalid_args", "error", stepID("tool", tc.ID, toolName), toolName, "", feedback)
 				toolExecuted = true
 				continue
 			}
@@ -310,6 +311,8 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 
 			output.CalledAgent = toolName
 			output.CalledAgentName = displayName
+			delegateID := stepID("delegate", tc.ID, toolName)
+			emitRunStep(ctx, "delegate_start", "running", delegateID, displayName, displayName, "")
 
 			var query string
 			_ = json.Unmarshal([]byte(args), &struct{ Query *string }{Query: &query})
@@ -325,12 +328,14 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			if err != nil {
 				span.RecordError(err)
 				span.End()
+				emitRunStep(ctx, "tool_error", "error", delegateID, displayName, displayName, err.Error())
 				return nil, nil, fmt.Errorf("sub-agent %s (%s): %w", displayName, toolName, err)
 			}
 			if subResp != nil && strings.TrimSpace(subResp.Content) != "" {
 				observability.AnnotateObservationIO(span, query, subResp.Content)
 			}
 			span.End()
+			emitRunStep(ctx, "delegate_end", "done", delegateID, displayName, displayName, "")
 			output.Message = subResp
 			return &toolRoundResult{SupervisorOutput: output, toolExecuted: true}, history, nil
 		}
@@ -350,8 +355,11 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			if tier == "" {
 				tier = guardrails.ClassifyTool(toolName, "")
 			}
+			toolStepID := stepID("tool", tc.ID, toolName)
+			emitRunStep(ctx, "tool_start", "running", toolStepID, toolName, "", "")
 			if g.config.ApproveTool != nil {
 				if err := g.config.ApproveTool(toolCtx, toolName, tier, args); err != nil {
+					emitRunStep(ctx, "tool_error", "error", toolStepID, toolName, "", err.Error())
 					errContent := fmt.Sprintf(`{"ok":false,"error":%q}`, err.Error())
 					RecordToolExecution(toolCtx, ToolExecutionHit{
 						Name:   toolName,
@@ -381,6 +389,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 					})
 					observability.AnnotateObservationIO(toolSpan, args, synthetic)
 					toolSpan.End()
+					emitRunStep(ctx, "guardrail_stop", "error", toolStepID, toolName, "", synthetic)
 					history = append(history, &schema.Message{
 						Role:       schema.Tool,
 						Content:    synthetic,
@@ -395,6 +404,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			toolStarted := time.Now()
 			result, err := t.Run(toolCtx, json.RawMessage(args))
 			if err != nil {
+				emitRunStep(ctx, "tool_error", "error", toolStepID, toolName, "", err.Error())
 				toolSpan.RecordError(err)
 				errContent := fmt.Sprintf(`{"ok":false,"error":%q}`, err.Error())
 				RecordToolExecution(toolCtx, ToolExecutionHit{
@@ -414,6 +424,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 				toolExecuted = true
 				break
 			}
+			emitRunStep(ctx, "tool_end", "done", toolStepID, toolName, "", "")
 			RecordToolExecution(toolCtx, ToolExecutionHit{
 				Name:      toolName,
 				Args:      args,

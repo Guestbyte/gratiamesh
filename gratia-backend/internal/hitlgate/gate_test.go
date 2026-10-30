@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"gratia/internal/db"
+	"gratia/internal/runstep"
 
 	"github.com/google/uuid"
 )
@@ -35,6 +36,29 @@ func TestCheckPIIDeny(t *testing.T) {
 	agent.PiiPolicy = "allow"
 	if err := CheckPII(context.Background(), store, agent); err != nil {
 		t.Fatal(err)
+	}
+}
+
+type approvingStore struct{ fakeStore }
+
+func (approvingStore) GetHITLRequest(context.Context, uuid.UUID) (db.GratiaHitlRequest, error) {
+	return db.GratiaHitlRequest{Status: "approved"}, nil
+}
+
+func TestEnforceEmitsApprovalSteps(t *testing.T) {
+	var got []runstep.Step
+	ctx := runstep.Bind(context.Background(), "en", func(s runstep.Step) {
+		got = append(got, s)
+	})
+	agent := db.GratiaAgent{ToolHitl: []byte(`{"dangerous":true}`)}
+	if err := Enforce(ctx, approvingStore{}, agent, uuid.Nil, "gm_delete_agent", "dangerous", "{}"); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Kind != "hitl_pending" || got[1].Kind != "hitl_approved" {
+		t.Fatalf("steps=%+v", got)
+	}
+	if got[0].Label == "" || got[0].ID != got[1].ID {
+		t.Fatalf("steps=%+v", got)
 	}
 }
 

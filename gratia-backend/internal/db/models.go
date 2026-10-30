@@ -68,6 +68,10 @@ type GratiaAgent struct {
 	SponsorInferred bool `db:"sponsor_inferred" json:"sponsorInferred"`
 	// True after the sponsor was disabled. The agent stays off until a new sponsor is named.
 	SponsorOrphaned bool `db:"sponsor_orphaned" json:"sponsorOrphaned"`
+	// When true, agent runs that request stream emit assistant text deltas over SSE.
+	StreamResponses bool `db:"stream_responses" json:"streamResponses"`
+	// When true, streamed agent runs emit localized execution-step events (event: step).
+	ShowExecutionSteps bool `db:"show_execution_steps" json:"showExecutionSteps"`
 }
 
 type GratiaAgentMemory struct {

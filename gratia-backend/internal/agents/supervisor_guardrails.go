@@ -2,7 +2,10 @@ package agents
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io"
+	"strings"
 
 	"gratia/internal/guardrails"
 	"gratia/internal/llmgateway"
@@ -75,6 +78,16 @@ func (g *SupervisorGraph) generateChecked(ctx context.Context, msgs []*schema.Me
 	if d := guardrails.CheckSpendCap(budget, usedTokensFromCtx(ctx)); !d.Allow {
 		return nil, guardrailStopOutput(guardrails.KindSpendCap, d), nil
 	}
+	if g.config.StreamEmit != nil {
+		resp, err := g.generateStream(ctx, msgs)
+		if err != nil {
+			return nil, nil, err
+		}
+		if d := guardrails.CheckSpendCap(budget, usedTokensFromCtx(ctx)); !d.Allow {
+			return nil, guardrailStopOutput(guardrails.KindSpendCap, d), nil
+		}
+		return resp, nil, nil
+	}
 	resp, err := g.config.ChatModel.Generate(ctx, msgs)
 	if err != nil {
 		return nil, nil, fmt.Errorf("model generate: %w", err)
@@ -84,4 +97,57 @@ func (g *SupervisorGraph) generateChecked(ctx context.Context, msgs []*schema.Me
 		return nil, guardrailStopOutput(guardrails.KindSpendCap, d), nil
 	}
 	return resp, nil, nil
+}
+
+// generateStream reads model deltas. Assistant text is forwarded live until a
+// tool call appears; tool-call chunks stay internal so the ReAct loop can run.
+// A nil stream reader falls back to Generate without emitting deltas.
+func (g *SupervisorGraph) generateStream(ctx context.Context, msgs []*schema.Message) (*schema.Message, error) {
+	if g.config.ChatModel == nil {
+		return nil, fmt.Errorf("model stream: no chat model")
+	}
+	reader, err := g.config.ChatModel.Stream(ctx, msgs)
+	if err != nil {
+		return nil, fmt.Errorf("model stream: %w", err)
+	}
+	if reader == nil {
+		resp, genErr := g.config.ChatModel.Generate(ctx, msgs)
+		if genErr != nil {
+			return nil, fmt.Errorf("model generate: %w", genErr)
+		}
+		return resp, nil
+	}
+	defer reader.Close()
+
+	var content strings.Builder
+	var tools []schema.ToolCall
+	sawTool := false
+	for {
+		chunk, recvErr := reader.Recv()
+		if recvErr != nil {
+			if errors.Is(recvErr, io.EOF) {
+				break
+			}
+			return nil, fmt.Errorf("model stream: %w", recvErr)
+		}
+		if chunk == nil {
+			continue
+		}
+		if len(chunk.ToolCalls) > 0 {
+			sawTool = true
+			tools = chunk.ToolCalls
+		}
+		if chunk.Content == "" {
+			continue
+		}
+		content.WriteString(chunk.Content)
+		if !sawTool && g.config.StreamEmit != nil {
+			g.config.StreamEmit(&schema.Message{Role: schema.Assistant, Content: chunk.Content})
+		}
+	}
+	return &schema.Message{
+		Role:      schema.Assistant,
+		Content:   content.String(),
+		ToolCalls: tools,
+	}, nil
 }
