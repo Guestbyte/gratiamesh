@@ -188,6 +188,10 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Unreleased]
 
+### Fixes
+
+- fix(llmgateway): unwrap streamed tool-call argument fragments so they stay a JSON object
+
 ## [0.8.3] - 2026-10-30
 
 ### Features
