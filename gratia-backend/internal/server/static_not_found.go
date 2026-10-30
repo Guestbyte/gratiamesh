@@ -48,6 +48,19 @@ func openRegular(fsys fs.FS, name string) bool {
 	return true
 }
 
+func serveEmbeddedFile(w http.ResponseWriter, fsys fs.FS, name string) bool {
+	b, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return false
+	}
+	if strings.HasSuffix(name, ".html") {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(b)
+	return true
+}
+
 func serveNotFoundPage(w http.ResponseWriter, fsys fs.FS) {
 	b, err := fs.ReadFile(fsys, "404.html")
 	if err != nil {
