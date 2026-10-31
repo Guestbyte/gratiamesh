@@ -25,6 +25,7 @@
         runtimeSaving: false,
         hnswRebuilding: false,
         breakerSaving: false,
+        bifrostMirrorRequired: true,
         breakerForm: { enabled: true, failure_threshold: 5, open_timeout_seconds: 30 },
         avatarUrl: '',
         faviconUrl: '',
@@ -276,19 +277,23 @@
         async loadRuntimeSafety() {
           this.runtimeError = '';
           try {
-            const [runtimeRes, breakerRes] = await Promise.all([
-              fetch('/api/v1/admin/runtime-config', { credentials: 'include' }),
-              fetch('/api/v1/admin/bifrost-breaker', { credentials: 'include' }),
-            ]);
-            if (!runtimeRes.ok || !breakerRes.ok) throw new Error('Runtime safety settings are unavailable.');
+            const runtimeRes = await fetch('/api/v1/admin/runtime-config', { credentials: 'include' });
+            if (!runtimeRes.ok) throw new Error('Runtime safety settings are unavailable.');
             const runtime = await runtimeRes.json();
-            const breaker = await breakerRes.json();
             this.runtimeEnabled = runtime.enabled === true;
-            this.breakerForm = {
-              enabled: breaker.enabled === true,
-              failure_threshold: Number(breaker.failure_threshold) || 5,
-              open_timeout_seconds: Number(breaker.open_timeout_seconds) || 30,
-            };
+            if (runtime.bifrost_mirror_required === true || runtime.bifrost_mirror_required === false) {
+              this.bifrostMirrorRequired = runtime.bifrost_mirror_required === true;
+            }
+            if (this.bifrostMirrorRequired) {
+              const breakerRes = await fetch('/api/v1/admin/bifrost-breaker', { credentials: 'include' });
+              if (!breakerRes.ok) throw new Error('Bifrost breaker settings are unavailable.');
+              const breaker = await breakerRes.json();
+              this.breakerForm = {
+                enabled: breaker.enabled === true,
+                failure_threshold: Number(breaker.failure_threshold) || 5,
+                open_timeout_seconds: Number(breaker.open_timeout_seconds) || 30,
+              };
+            }
             this.runtimeLoaded = true;
           } catch (e) {
             this.runtimeLoaded = false;
@@ -325,7 +330,7 @@
           }
         },
         async saveBreakerConfig() {
-          if (!this.runtimeLoaded || this.breakerSaving) return;
+          if (!this.runtimeLoaded || this.breakerSaving || !this.bifrostMirrorRequired) return;
           const threshold = Number(this.breakerForm.failure_threshold);
           const timeout = Number(this.breakerForm.open_timeout_seconds);
           if (!Number.isInteger(threshold) || threshold < 1 || threshold > 100 || !Number.isInteger(timeout) || timeout < 1 || timeout > 1800) {
@@ -645,6 +650,9 @@
             const res = await fetch('/api/v1/app-settings', { credentials: 'include' });
             if (!res.ok) throw new Error('unauthorized');
             const data = await res.json();
+            if (data.bifrost_mirror_required === true || data.bifrost_mirror_required === false) {
+              this.bifrostMirrorRequired = data.bifrost_mirror_required === true;
+            }
             this.form = Object.assign({}, data);
             if (!this.form.entity_extraction_llm_id) this.form.entity_extraction_llm_id = '';
             this.hydrateQuotas(data);

@@ -75,12 +75,6 @@ func (e *BifrostEmbedder) Embed(ctx context.Context, text string) (pgvector.Vect
 // via OpenRouter) hit Bifrost's provider request timeout (often 30s default).
 const EmbedBatchSize = 8
 
-// embedMaxConcurrent caps parallel Bifrost embedding calls. Firing all
-// partitions at once (hundreds of chunks) saturates Bifrost/upstream and
-// produces truncated bodies ("unexpected EOF"); sibling cancel via
-// errgroup.WithContext then amplifies the failure.
-const embedMaxConcurrent = 2
-
 const embedBatchRetries = 5
 
 func (e *BifrostEmbedder) EmbedBatch(ctx context.Context, texts []string) ([]pgvector.Vector, error) {
@@ -97,7 +91,8 @@ func (e *BifrostEmbedder) EmbedBatch(ctx context.Context, texts []string) ([]pgv
 
 	numBatches := (len(texts) + EmbedBatchSize - 1) / EmbedBatchSize
 	results := make([][]pgvector.Vector, numBatches)
-	sem := semaphore.NewWeighted(embedMaxConcurrent)
+	parallel := EmbedParallelLimit(ctx)
+	sem := semaphore.NewWeighted(parallel)
 
 	// Use Group (not WithContext): a failed batch must not cancel siblings mid-read
 	// (that surfaces as "unexpected EOF" on Decode/ReadAll).

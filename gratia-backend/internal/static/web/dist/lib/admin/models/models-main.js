@@ -26,6 +26,7 @@
     catalogRegistered: '',
     catalogPageToken: '',
     catalogNextToken: '',
+    bifrostMirrorRequired: true,
     bifrostProviders: [],
     bifrostKeys: [],
     providersListLoading: false,
@@ -188,6 +189,11 @@
       this.loading = true;
       this.page = 1;
       try {
+        const settingsRes = await fetch('/api/v1/app-settings', { credentials: 'include' });
+        if (settingsRes.ok) {
+          const settings = await settingsRes.json();
+          this.bifrostMirrorRequired = settings.bifrost_mirror_required === true;
+        }
         const res = await fetch('/api/v1/llm', { credentials: 'include' });
         this.models = res.ok ? await res.json() : [];
       } catch (_e) {
