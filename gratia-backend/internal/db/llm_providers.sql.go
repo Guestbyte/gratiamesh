@@ -14,7 +14,7 @@ import (
 
 const anyLLMProviderUsesBifrostUpstream = `-- name: AnyLLMProviderUsesBifrostUpstream :one
 SELECT EXISTS (
-  SELECT 1 FROM gratia.llm_providers WHERE upstream = 'bifrost'
+  SELECT 1 FROM gratia.llm_providers WHERE upstream = 'bifrost' AND enabled = true
 ) AS exists
 `
 
