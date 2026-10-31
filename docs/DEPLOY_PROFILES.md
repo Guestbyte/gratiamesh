@@ -11,6 +11,11 @@ What runs in each supported local/production layout. Compose is the **default** 
 | **(default)** | postgres, bifrost, seaweedfs, tika (optional off), api, worker | Core platform |
 | **`memory`** | + ai-memory | MCP persistent memory features |
 | **`public`** | + caddy | HTTPS on a public hostname |
+| **all** (override file) | api container runs the worker image as HTTP + job runner; `worker` scaled to 0 | Small host, low traffic. `make compose-up-all` |
+
+### Single container (`docker-compose.all.yml`)
+
+Same Postgres, Bifrost, and SeaweedFS volumes as the split layout. The `api` service name stays, so Caddy still proxies `api:8080`. Switching does not delete database or object data. Stop the old `gratiamesh-worker` container (`--scale worker=0`) so two job runners do not share the CPU. Expect a short restart while the new process boots. Do not use `docker compose down -v`.
 
 ### Minimal evaluation (core only)
 

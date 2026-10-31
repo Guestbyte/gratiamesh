@@ -63,7 +63,7 @@ From a checkout: `make compose-up` / `make compose-down`.
 | Service | Notes |
 |---------|--------|
 | Postgres, Bifrost, SeaweedFS | Dev credentials in the YAML (rotate for hardened prod) |
-| api, worker | `guestbyte/gratiamesh:api` / `:worker` |
+| api, worker | `guestbyte/gratiamesh:api` / `:worker`. Small host: `make compose-up-all` (worker image runs both roles; volumes unchanged) |
 | ai-memory | Profile `memory` |
 | Caddy | Profile `public` — TLS on 80/443; **`/`** serves repo `landing/` (bind mount); **`/admin/*`**, `/app/*`, API → api. Grafana at `/grafana/` when observability is on |
 | `sandbox-operator` | Profile `sandbox` — Docker Engine sidecar (socket only here). Set `GRATIA_SANDBOX_OPERATOR=docker` and `GRATIA_SANDBOX_OPERATOR_TOKEN` in `.env`. |
