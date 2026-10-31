@@ -5,7 +5,7 @@ set -euo pipefail
 GRATIA_URL="${GRATIA_URL:-https://gratiamesh.local}"
 GRATIA_USER="${GRATIA_USER:-root}"
 GRATIA_PASS="${GRATIA_PASS:-root}"
-BACKEND_URL="${GRATIA_AI_MEMORY_URL:-http://127.0.0.1:49374}"
+BACKEND_URL="${GRATIA_AI_MEMORY_URL:-http://ai-memory:49374}"
 DOCKER_CONTAINER="${GRATIA_AI_MEMORY_DOCKER_CONTAINER:-gratiamesh-ai-memory}"
 RUN_ID="${RUN_ID:-$$}"
 SLUG="happy-${RUN_ID}"
