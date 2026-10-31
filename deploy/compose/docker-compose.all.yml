@@ -1,0 +1,30 @@
+# Small-host profile: the api service runs the worker image twice
+# (GRATIA_ROLE=api and GRATIA_ROLE=worker) inside one container.
+# The split worker service is scaled to 0 by `make compose-up-all`.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.all.yml up -d --scale worker=0
+#
+# Data stays in the postgres and seaweedfs volumes. Do not pass -v / down --wipe.
+
+services:
+  api:
+    image: ${GRATIA_WORKER_IMAGE:-docker.io/guestbyte/gratiamesh:worker}
+    entrypoint: ["/bin/sh", "/opt/gratia-all.sh"]
+    volumes:
+      - ./gratia-all.sh:/opt/gratia-all.sh:ro
+    environment:
+      METRICS_PORT: "9091"
+      GOMEMLIMIT_API: ${GOMEMLIMIT_API:-400MiB}
+      GOMEMLIMIT_WORKER: ${GOMEMLIMIT_WORKER:-520MiB}
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 1280M
+          pids: 512
+        reservations:
+          cpus: "0.10"
+          memory: 128M
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9091:9091"

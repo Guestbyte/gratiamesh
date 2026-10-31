@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps vps-sync vps-deploy vps-compose-deploy test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-down
+.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps vps-sync vps-deploy vps-compose-deploy test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-up-all compose-down
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -88,6 +88,7 @@ help: check-go
 	@echo "  make bare-restore      Restore .bare-migrate SQL into bare postgres"
 	@echo "  make bare-migrate-export  Snapshot k3s PG + config-bundle → .bare-migrate/"
 	@echo "  make compose-up        Docker Compose stack (local HTTP :8080)"
+	@echo "  make compose-up-all    Same stack, one container for api+worker (volumes kept)"
 	@echo "  make memory-up         Opt-in: ai-memory sidecar (compose profile memory)"
 	@echo "  make compose-down      Stop Compose stack (volumes kept)"
 	@echo "  make test-e2e-bare     Playwright against http://127.0.0.1:8080 (no k3s pf)"
@@ -229,6 +230,10 @@ memory-happy-path-vps:
 compose-up:
 	@chmod +x $(ROOT)/scripts/install-compose.sh
 	@GRATIA_COMPOSE_DIR=$(ROOT)/deploy/compose $(ROOT)/scripts/install-compose.sh up
+
+compose-up-all: ## One container: worker image as api + job runner (keeps postgres/seaweed volumes)
+	@chmod +x $(ROOT)/deploy/compose/gratia-all.sh
+	docker compose -f $(ROOT)/deploy/compose/docker-compose.yml -f $(ROOT)/deploy/compose/docker-compose.all.yml --profile memory --profile public up -d --scale worker=0
 
 compose-down:
 	@chmod +x $(ROOT)/scripts/install-compose.sh
