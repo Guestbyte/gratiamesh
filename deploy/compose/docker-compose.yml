@@ -36,7 +36,14 @@ services:
     image: pgvector/pgvector:0.8.6-pg18
     container_name: gratiamesh-postgres
     stop_grace_period: 30s
-    command: ["postgres", "-c", "io_method=worker"]
+    command:
+      - postgres
+      - -c
+      - io_method=worker
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
     networks: [data]
     environment:
       POSTGRES_USER: gratiamesh
