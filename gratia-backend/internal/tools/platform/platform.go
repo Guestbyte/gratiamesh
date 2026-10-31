@@ -240,7 +240,7 @@ func KnownActionsForUser(ctx context.Context, queries *db.Queries) ([]string, er
 	if err != nil {
 		return nil, err
 	}
-	svc := rbac.New(queries)
+	svc := rbac.Shared(queries)
 	perms, err := svc.ListEffective(ctx, id)
 	if err != nil {
 		return nil, err

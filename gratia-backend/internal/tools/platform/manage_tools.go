@@ -49,7 +49,7 @@ func requirePerm(ctx context.Context, queries *db.Queries, code string) error {
 	if err != nil || !user.Enabled {
 		return fmt.Errorf("%s required: user not found", code)
 	}
-	svc := rbac.New(queries)
+	svc := rbac.Shared(queries)
 	ok, err := svc.HasPermission(ctx, id, code)
 	if err != nil || !ok {
 		return fmt.Errorf("%s required", code)

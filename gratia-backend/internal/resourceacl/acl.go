@@ -28,7 +28,7 @@ func Visible(ctx context.Context, q *db.Queries, resourceType string, resourceID
 	if !ok {
 		return true, nil
 	}
-	manage, err := rbac.New(q).HasPermission(ctx, uid, "rbac.manage")
+	manage, err := rbac.Shared(q).HasPermission(ctx, uid, "rbac.manage")
 	if err != nil {
 		return false, err
 	}
@@ -114,7 +114,7 @@ func callerScope(ctx context.Context, q *db.Queries) (uuid.UUID, bool, bool, err
 	if !ok {
 		return uuid.Nil, false, true, nil
 	}
-	manage, err := rbac.New(q).HasPermission(ctx, uid, "rbac.manage")
+	manage, err := rbac.Shared(q).HasPermission(ctx, uid, "rbac.manage")
 	if err != nil {
 		return uuid.Nil, false, false, err
 	}

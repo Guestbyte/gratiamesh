@@ -43,7 +43,7 @@ func canManageGroups(w http.ResponseWriter, r *http.Request, q *db.Queries) bool
 }
 
 func invalidateGroupMembers(ctx context.Context, q *db.Queries, groupID uuid.UUID) {
-	svc := rbac.New(q)
+	svc := rbac.Shared(q)
 	ids, err := q.ListUserGroupMemberIDs(ctx, groupID)
 	if err != nil {
 		return
@@ -304,7 +304,7 @@ func PutUserGroupMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	prev, _ := q.ListUserGroupMemberIDs(ctx, id)
-	svc := rbac.New(q)
+	svc := rbac.Shared(q)
 	for _, uid := range prev {
 		svc.Invalidate(uid)
 	}

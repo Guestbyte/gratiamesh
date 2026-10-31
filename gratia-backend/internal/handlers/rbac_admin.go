@@ -50,7 +50,7 @@ func requireAnyPerm(w http.ResponseWriter, r *http.Request, queries *db.Queries,
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return false
 	}
-	svc := rbac.New(queries)
+	svc := rbac.Shared(queries)
 	for _, code := range codes {
 		ok, err := svc.HasPermission(r.Context(), id, code)
 		if err != nil {
@@ -274,7 +274,7 @@ func PatchRBACRole(w http.ResponseWriter, r *http.Request) {
 		ResourceName: role.Name,
 		Summary:      "updated custom role",
 	})
-	rbac.New(q).InvalidateAll()
+	rbac.Shared(q).InvalidateAll()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(roleToAPI(role, codes))
 }
@@ -319,7 +319,7 @@ func PutRBACRolePermissions(w http.ResponseWriter, r *http.Request) {
 		Summary:      "replaced role permissions",
 	})
 	alerts.MaybeRbacRolePermissionsChanged(ctx, q, id, role.Name, req.Permissions)
-	rbac.New(q).InvalidateAll()
+	rbac.Shared(q).InvalidateAll()
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(roleToAPI(role, codes))
 }
@@ -355,7 +355,7 @@ func DeleteRBACRole(w http.ResponseWriter, r *http.Request) {
 		ResourceName: role.Name,
 		Summary:      "deleted custom role",
 	})
-	rbac.New(q).InvalidateAll()
+	rbac.Shared(q).InvalidateAll()
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -407,7 +407,7 @@ func PutUserRoles(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	svc := rbac.New(q)
+	svc := rbac.Shared(q)
 	canManage, _ := svc.HasPermission(ctx, callerID, rbac.PermRBACManage)
 	canAssign, _ := svc.HasPermission(ctx, callerID, rbac.PermRBACAssign)
 	if !canManage && !canAssign {

@@ -189,7 +189,7 @@ func hasManage(r *http.Request, q *db.Queries) bool {
 	if err != nil {
 		return false
 	}
-	ok, err := rbac.New(q).HasPermission(r.Context(), id, "rbac.manage")
+	ok, err := rbac.Shared(q).HasPermission(r.Context(), id, "rbac.manage")
 	return err == nil && ok
 }
 

@@ -283,8 +283,8 @@ func CallbackOIDC(queries *db.Queries, tokenSvc *auth.TokenService) http.Handler
 
 		user := result.User
 		user.PasswordHash = ""
-		rbac.New(queries).Invalidate(user.ID)
-		hasAdmin, _ := rbac.New(queries).HasPermission(r.Context(), user.ID, rbac.PermUIAdminAccess)
+		rbac.Shared(queries).Invalidate(user.ID)
+		hasAdmin, _ := rbac.Shared(queries).HasPermission(r.Context(), user.ID, rbac.PermUIAdminAccess)
 		next := oidcauth.SafeNext(st.RedirectAfter, oidcauth.DefaultNext(hasAdmin))
 
 		accessToken, err := tokenSvc.GenerateToken(user.ID, user.Email, user.Role, accessTokenTTL)

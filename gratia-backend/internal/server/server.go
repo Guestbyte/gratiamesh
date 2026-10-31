@@ -130,7 +130,7 @@ func (s *Server) setupRoutes() {
 	}
 	// PoolHandle tracks the live pool so late Connect() / bootstrap works.
 	queries := db.New(db.PoolHandle())
-	rbacSvc := rbac.New(queries)
+	rbacSvc := rbac.Shared(queries)
 	deps := newRouteDeps(queries, tokenSvc, rbacSvc)
 	s.metricsHandler = newMetricsHandler(deps)
 

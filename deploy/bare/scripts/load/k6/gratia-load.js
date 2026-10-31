@@ -96,8 +96,8 @@ export function setup() {
 }
 
 export function baseline() {
-  let r = get(`${BASE}/health`, "health");
-  record(r, "health", (x) => x.body && x.body.includes("ok"));
+  let   r = get(`${BASE}/livez`, "livez");
+  record(r, "livez", (x) => x.body && x.body.includes("ok"));
   r = get(`${BASE}/api/v1/ready`, "ready");
   record(r, "ready");
   r = get(`${BASE}/api/v1/version`, "version");

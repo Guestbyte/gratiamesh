@@ -226,7 +226,7 @@ func requireAdmin(w http.ResponseWriter, r *http.Request, queries *db.Queries) (
 		httpx.WriteError(w, http.StatusUnauthorized, "user not found")
 		return db.GratiaUser{}, false
 	}
-	ok, err := rbac.New(queries).HasPermission(r.Context(), id, rbac.PermUIAdminAccess)
+	ok, err := rbac.Shared(queries).HasPermission(r.Context(), id, rbac.PermUIAdminAccess)
 	if err != nil || !ok {
 		httpx.WriteError(w, http.StatusForbidden, "admin required")
 		return db.GratiaUser{}, false

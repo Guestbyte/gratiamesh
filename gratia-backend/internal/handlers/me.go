@@ -189,7 +189,7 @@ func userAPIFromUser(u db.GratiaUser) map[string]any {
 // meAPIResponse adds effective permissions, role names (direct ∪ group) and groups (P1).
 func meAPIResponse(ctx context.Context, queries *db.Queries, u db.GratiaUser) map[string]any {
 	out := userAPIFromUser(u)
-	perms, err := rbac.New(queries).ListEffective(ctx, u.ID)
+	perms, err := rbac.Shared(queries).ListEffective(ctx, u.ID)
 	if err != nil {
 		perms = []string{}
 	}

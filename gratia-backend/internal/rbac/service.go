@@ -45,6 +45,28 @@ const (
 
 const defaultCacheTTL = 60 * time.Second
 
+var (
+	sharedMu sync.Mutex
+	shared   *Service
+)
+
+// Shared is the process-wide permission cache. Handlers that called New()
+// per request missed the cache and re-ran ListEffectivePermissionCodes.
+func Shared(q Querier) *Service {
+	sharedMu.Lock()
+	defer sharedMu.Unlock()
+	if shared == nil {
+		shared = New(q)
+	}
+	return shared
+}
+
+func resetShared() {
+	sharedMu.Lock()
+	shared = nil
+	sharedMu.Unlock()
+}
+
 // Querier is the subset of db.Querier used by the RBAC service.
 type Querier interface {
 	ListEffectivePermissionCodes(ctx context.Context, userID uuid.UUID) ([]string, error)

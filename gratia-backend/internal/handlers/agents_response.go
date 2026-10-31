@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"sync"
+	"time"
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
@@ -150,6 +152,62 @@ func effectiveToolIDsForAgent(ctx context.Context, agentID uuid.UUID) []uuid.UUI
 	return out
 }
 
+// ponytail: 30s snapshot. Cleared on agent tool bind; other tool edits wait for TTL.
+const agentToolSnapTTL = 30 * time.Second
+
+type agentToolSnap struct {
+	direct, groups, effective []uuid.UUID
+	exp                       time.Time
+}
+
+var agentToolSnaps sync.Map
+
+func invalidateAgentToolSnap(agentID uuid.UUID) {
+	agentToolSnaps.Delete(agentID)
+}
+
+func toolSnapForAgent(ctx context.Context, agentID uuid.UUID) (direct, groups, effective []uuid.UUID) {
+	if v, ok := agentToolSnaps.Load(agentID); ok {
+		s := v.(agentToolSnap)
+		if time.Now().Before(s.exp) {
+			return s.direct, s.groups, s.effective
+		}
+	}
+	direct = toolIDsForAgent(ctx, agentID)
+	groups = toolGroupIDsForAgent(ctx, agentID)
+	effective = effectiveToolIDsForAgent(ctx, agentID)
+	agentToolSnaps.Store(agentID, agentToolSnap{
+		direct: direct, groups: groups, effective: effective,
+		exp: time.Now().Add(agentToolSnapTTL),
+	})
+	return direct, groups, effective
+}
+
+type llmNameSnap struct {
+	name string
+	exp  time.Time
+}
+
+var llmNameSnaps sync.Map
+
+func llmDisplayName(ctx context.Context, queries *db.Queries, id uuid.UUID) string {
+	if v, ok := llmNameSnaps.Load(id); ok {
+		s := v.(llmNameSnap)
+		if time.Now().Before(s.exp) {
+			return s.name
+		}
+	}
+	name := ""
+	if llm, err := queries.GetLLMByID(ctx, id); err == nil {
+		name = llm.ModelName
+		if name == "" {
+			name = llm.Name
+		}
+	}
+	llmNameSnaps.Store(id, llmNameSnap{name: name, exp: time.Now().Add(agentToolSnapTTL)})
+	return name
+}
+
 func writeAgentJSON(w http.ResponseWriter, status int, ctx context.Context, agent db.GratiaAgent) {
 	writeAgentJSONWithWarn(w, status, ctx, agent, "")
 }
@@ -157,11 +215,8 @@ func writeAgentJSON(w http.ResponseWriter, status int, ctx context.Context, agen
 // writeAgentJSONWithWarn also attaches an optional data-contract soft warning
 // (populated when the agent binds to data products with a failed contract).
 func writeAgentJSONWithWarn(w http.ResponseWriter, status int, ctx context.Context, agent db.GratiaAgent, warn string) {
-	resp := newAgentResponse(agent,
-		toolIDsForAgent(ctx, agent.ID),
-		toolGroupIDsForAgent(ctx, agent.ID),
-		effectiveToolIDsForAgent(ctx, agent.ID),
-	)
+	direct, groups, effective := toolSnapForAgent(ctx, agent.ID)
+	resp := newAgentResponse(agent, direct, groups, effective)
 	resp.EvalWarning = evalSoftGateForAgent(ctx, agent)
 	if warn != "" {
 		resp.DataContractWarning = warn
@@ -191,20 +246,11 @@ func writeAgentsJSON(w http.ResponseWriter, ctx context.Context, agents []db.Gra
 	queries := db.New(db.Pool)
 	out := make([]agentResponse, 0, len(agents))
 	for _, a := range agents {
-		resp := newAgentResponse(a,
-			toolIDsForAgent(ctx, a.ID),
-			toolGroupIDsForAgent(ctx, a.ID),
-			effectiveToolIDsForAgent(ctx, a.ID),
-		)
+		direct, groups, effective := toolSnapForAgent(ctx, a.ID)
+		resp := newAgentResponse(a, direct, groups, effective)
 		resp.EvalWarning = evalSoftGateForAgent(ctx, a)
 		if a.LLMID.Valid {
-			if llm, err := queries.GetLLMByID(ctx, a.LLMID.UUID); err == nil {
-				if llm.ModelName != "" {
-					resp.LlmDisplayName = llm.ModelName
-				} else {
-					resp.LlmDisplayName = llm.Name
-				}
-			}
+			resp.LlmDisplayName = llmDisplayName(ctx, queries, a.LLMID.UUID)
 		}
 		out = append(out, resp)
 	}
