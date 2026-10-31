@@ -15,7 +15,9 @@ What runs in each supported local/production layout. Compose is the **default** 
 
 ### Single container (`docker-compose.all.yml`)
 
-Same Postgres, Bifrost, and SeaweedFS volumes as the split layout. The `api` service name stays, so Caddy still proxies `api:8080`. Switching does not delete database or object data. Stop the old `gratiamesh-worker` container (`--scale worker=0`) so two job runners do not share the CPU. Expect a short restart while the new process boots. Do not use `docker compose down -v`.
+Same Postgres, Bifrost, and SeaweedFS volumes as the split layout. The `api` service name stays, so Caddy still proxies `api:8080`. Switching does not delete database or object data. The separate `worker` service is on profile `split`, so a normal `up` does not start it. Expect a short restart while the new process boots. Do not use `docker compose down -v`.
+
+The checkout deploy `make vps-compose-deploy` uses this profile on the test VPS: one `gratiamesh-worker` image, container name still `gratiamesh-api`. Split api+worker remains the Kubernetes / high-ingest layout.
 
 ### Minimal evaluation (core only)
 
