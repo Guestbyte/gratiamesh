@@ -467,10 +467,17 @@
           this.testResult = { ok: false, msg: data.error || 'Test connection failed.' };
           return;
         }
+        const prov = (this.gratiaProviders || []).find((x) => x.name === provider);
+        const viaDirect = prov && prov.upstream === 'direct';
+        const viaLabel = viaDirect
+          ? this.t('models.testConnectionViaDirect', 'direct upstream (OpenRouter)')
+          : this.t('models.testConnectionViaBifrost', 'Bifrost');
         this.testResult = {
           ok: !!data.success,
           msg: data.success
-            ? (this.form.type === 'embeddings' ? 'Connection OK — embedding model responded via Bifrost.' : 'Connection OK — model responded via Bifrost.')
+            ? (this.form.type === 'embeddings'
+              ? this.t('models.testConnectionOkEmbed', 'Connection OK — embedding model responded via {route}.', { route: viaLabel })
+              : this.t('models.testConnectionOkChat', 'Connection OK — model responded via {route}.', { route: viaLabel }))
             : (data.error || 'Connection failed.'),
         };
       } catch (_e) {
