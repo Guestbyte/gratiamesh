@@ -75,7 +75,7 @@ func ToolsForAgent(ctx context.Context, q *db.Queries, agentID uuid.UUID) ([]age
 			if _, ok := allowedToolNames[tn]; !ok {
 				continue
 			}
-			if !canWrite && (tn == "memory_write_page" || tn == "memory_message_send") {
+			if !canWrite && (tn == "memory_write_page" || tn == "memory_message_send" || tn == "memory_message_pop") {
 				continue
 			}
 			name := fmt.Sprintf("%s__%s", tn, mem.Slug)
@@ -83,7 +83,7 @@ func ToolsForAgent(ctx context.Context, q *db.Queries, agentID uuid.UUID) ([]age
 			mid, mname := memoryIDStr, memoryName
 			memSlug := mem.Slug
 			budget := writeBudget
-			desc := fmt.Sprintf("Shared agent memory %q (%s): %s", mname, mem.Slug, tn)
+			desc := memoryToolDescription(tn, mname, mem.Slug)
 			out = append(out, agents.Tool{
 				Name:        name,
 				Description: desc,
@@ -109,6 +109,19 @@ func ToolsForAgent(ctx context.Context, q *db.Queries, agentID uuid.UUID) ([]age
 		}
 	}
 	return out, nil
+}
+
+func memoryToolDescription(baseName, memoryName, slug string) string {
+	switch baseName {
+	case "memory_query":
+		return fmt.Sprintf("Search team-shared memory %q (%s) for stored pages and notes. Prefer this for client/project facts (e.g. ACME). If hits contain the answer, stop and reply from snippets.", memoryName, slug)
+	case "memory_recent":
+		return fmt.Sprintf("List recent pages in shared memory %q (%s). Use when the user asks what was stored recently.", memoryName, slug)
+	case "memory_write_page":
+		return fmt.Sprintf("Write or update a page in shared memory %q (%s). Write access only.", memoryName, slug)
+	default:
+		return fmt.Sprintf("Shared agent memory %q (%s): %s", memoryName, slug, baseName)
+	}
 }
 
 func memoryToolSchema(memoryID, slug string) map[string]interface{} {

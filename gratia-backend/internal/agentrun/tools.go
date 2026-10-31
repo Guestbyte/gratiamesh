@@ -299,3 +299,12 @@ func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string
 	}
 	return b.String()
 }
+
+func hasMemoryTools(toolList []agents.Tool) bool {
+	for _, t := range toolList {
+		if strings.HasPrefix(t.Name, "memory_query__") || strings.HasPrefix(t.Name, "memory_recent__") {
+			return true
+		}
+	}
+	return false
+}
