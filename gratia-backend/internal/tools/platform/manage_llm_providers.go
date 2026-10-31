@@ -55,12 +55,13 @@ func actionCreateLLMProvider(ctx context.Context, queries *db.Queries, args json
 		return "", err
 	}
 	var params struct {
-		Name    string                 `json:"name"`
-		Kind    string                 `json:"kind"`
-		Config  map[string]interface{} `json:"config"`
-		Enabled *bool                  `json:"enabled"`
-		APIKey  string                 `json:"api_key"`
-		Confirm bool                   `json:"confirm"`
+		Name     string                 `json:"name"`
+		Kind     string                 `json:"kind"`
+		Upstream string                 `json:"upstream"`
+		Config   map[string]interface{} `json:"config"`
+		Enabled  *bool                  `json:"enabled"`
+		APIKey   string                 `json:"api_key"`
+		Confirm  bool                   `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -75,6 +76,13 @@ func actionCreateLLMProvider(ctx context.Context, queries *db.Queries, args json
 	kind := strings.ToLower(strings.TrimSpace(params.Kind))
 	if kind == "" {
 		kind = name
+	}
+	upstream, uerr := llmgateway.CanonicalUpstream(params.Upstream)
+	if uerr != nil {
+		return "", uerr
+	}
+	if err := llmgateway.ValidateProviderUpstream(kind, upstream); err != nil {
+		return "", err
 	}
 	apiKey := strings.TrimSpace(params.APIKey)
 	if apiKey == "" {
@@ -102,6 +110,7 @@ func actionCreateLLMProvider(ctx context.Context, queries *db.Queries, args json
 		Enabled:   enabled,
 		APIKey:    sealedKey,
 		APIKeyEnc: sealedEnc,
+		Upstream:  upstream,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -123,13 +132,14 @@ func actionUpdateLLMProvider(ctx context.Context, queries *db.Queries, args json
 		return "", err
 	}
 	var params struct {
-		ID      string                 `json:"id"`
-		Name    string                 `json:"name"`
-		Kind    string                 `json:"kind"`
-		Config  map[string]interface{} `json:"config"`
-		Enabled *bool                  `json:"enabled"`
-		APIKey  string                 `json:"api_key"`
-		Confirm bool                   `json:"confirm"`
+		ID       string                 `json:"id"`
+		Name     string                 `json:"name"`
+		Kind     string                 `json:"kind"`
+		Upstream string                 `json:"upstream"`
+		Config   map[string]interface{} `json:"config"`
+		Enabled  *bool                  `json:"enabled"`
+		APIKey   string                 `json:"api_key"`
+		Confirm  bool                   `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -148,6 +158,20 @@ func actionUpdateLLMProvider(ctx context.Context, queries *db.Queries, args json
 	kind := existing.Kind
 	if s := strings.TrimSpace(params.Kind); s != "" {
 		kind = strings.ToLower(s)
+	}
+	upstream := existing.Upstream
+	if strings.TrimSpace(params.Upstream) != "" {
+		canon, uerr := llmgateway.CanonicalUpstream(params.Upstream)
+		if uerr != nil {
+			return "", uerr
+		}
+		upstream = canon
+	}
+	if upstream == "" {
+		upstream = llmgateway.UpstreamBifrost
+	}
+	if err := llmgateway.ValidateProviderUpstream(kind, upstream); err != nil {
+		return "", err
 	}
 	enabled := existing.Enabled
 	if params.Enabled != nil {
@@ -178,6 +202,7 @@ func actionUpdateLLMProvider(ctx context.Context, queries *db.Queries, args json
 		Enabled:   enabled,
 		APIKey:    apiKey,
 		APIKeyEnc: apiKeyEnc,
+		Upstream:  upstream,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -256,6 +281,7 @@ func llmProviderSummary(p db.GratiaLLMProvider) map[string]interface{} {
 		"id":          p.ID.String(),
 		"name":        p.Name,
 		"kind":        p.Kind,
+		"upstream":    llmgateway.NormalizeUpstreamPublic(p.Upstream),
 		"enabled":     p.Enabled,
 		"has_api_key": llmgateway.ProviderHasAPIKey(p),
 	}

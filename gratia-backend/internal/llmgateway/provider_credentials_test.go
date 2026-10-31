@@ -15,11 +15,12 @@ func TestResolveLLMAPIKeyFromProvider(t *testing.T) {
 	q, ctx := setupTestDB(t)
 	name := fmt.Sprintf("cred-test-%d", time.Now().UnixNano())
 	provider, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
-		Name:    name,
-		Kind:    "openrouter",
-		Config:  []byte("{}"),
-		Enabled: true,
-		APIKey:  pgtype.Text{String: "sk-shared", Valid: true},
+		Name:     name,
+		Kind:     "openrouter",
+		Config:   []byte("{}"),
+		Enabled:  true,
+		Upstream: UpstreamBifrost,
+		APIKey:   pgtype.Text{String: "sk-shared", Valid: true},
 	})
 	if err != nil {
 		t.Fatalf("create provider: %v", err)
@@ -39,11 +40,12 @@ func TestResolveLLMAPIKeyDisabledProvider(t *testing.T) {
 	q, ctx := setupTestDB(t)
 	name := fmt.Sprintf("cred-disabled-%d", time.Now().UnixNano())
 	provider, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
-		Name:    name,
-		Kind:    "openrouter",
-		Config:  []byte("{}"),
-		Enabled: false,
-		APIKey:  pgtype.Text{String: "sk-shared", Valid: true},
+		Name:     name,
+		Kind:     "openrouter",
+		Config:   []byte("{}"),
+		Enabled:  false,
+		Upstream: UpstreamBifrost,
+		APIKey:   pgtype.Text{String: "sk-shared", Valid: true},
 	})
 	require.NoError(t, err)
 	cleanupProvider(t, q, provider.ID)

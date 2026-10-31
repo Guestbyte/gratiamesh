@@ -52,10 +52,11 @@ func TestReconcileAll(t *testing.T) {
 	config, _ := json.Marshal(map[string]interface{}{"api_key": "test"})
 
 	provider, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
-		Name:    name,
-		Kind:    "openai",
-		Config:  config,
-		Enabled: true,
+		Name:     name,
+		Kind:     "openai",
+		Config:   config,
+		Enabled:  true,
+		Upstream: UpstreamBifrost,
 	})
 	if err != nil {
 		t.Fatalf("create provider: %v", err)
@@ -99,10 +100,11 @@ func TestReconcileProvider(t *testing.T) {
 	config, _ := json.Marshal(map[string]interface{}{"api_key": "test"})
 
 	provider, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
-		Name:    name,
-		Kind:    "openai",
-		Config:  config,
-		Enabled: true,
+		Name:     name,
+		Kind:     "openai",
+		Config:   config,
+		Enabled:  true,
+		Upstream: UpstreamBifrost,
 	})
 	if err != nil {
 		t.Fatalf("create provider: %v", err)
@@ -132,6 +134,41 @@ func TestReconcileProvider(t *testing.T) {
 	}
 }
 
+func TestReconcileSkipsDirectProvider(t *testing.T) {
+	q, ctx := setupTestDB(t)
+	name := fmt.Sprintf("reconcile-direct-%d", time.Now().UnixNano())
+	provider, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
+		Name:     name,
+		Kind:     "openrouter",
+		Config:   []byte("{}"),
+		Enabled:  true,
+		Upstream: UpstreamDirect,
+	})
+	if err != nil {
+		t.Fatalf("create provider: %v", err)
+	}
+	cleanupProvider(t, q, provider.ID)
+
+	called := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	client := NewBifrostClient(server.URL).(*BifrostClient)
+	status, err := client.Reconcile(ctx, q, provider.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if called {
+		t.Fatal("direct provider must not be pushed to bifrost")
+	}
+	if !status.Healthy || status.Name != name {
+		t.Fatalf("%+v", status)
+	}
+}
+
 func TestReconcileAllSetsLastSynced(t *testing.T) {
 	q, ctx := setupTestDB(t)
 
@@ -139,10 +176,11 @@ func TestReconcileAllSetsLastSynced(t *testing.T) {
 	config, _ := json.Marshal(map[string]interface{}{"api_key": "test"})
 
 	provider, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
-		Name:    name,
-		Kind:    "openai",
-		Config:  config,
-		Enabled: true,
+		Name:     name,
+		Kind:     "openai",
+		Config:   config,
+		Enabled:  true,
+		Upstream: UpstreamBifrost,
 	})
 	if err != nil {
 		t.Fatalf("create provider: %v", err)

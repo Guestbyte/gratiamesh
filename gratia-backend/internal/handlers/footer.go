@@ -117,8 +117,12 @@ func collectHealthComponents(ctx context.Context) map[string]healthComponent {
 
 	out["worker"] = probeWorker(ctx)
 
-	queries := db.New(db.Pool)
-	needBifrost, _ := llmgateway.AnyProviderRequiresBifrost(ctx, queries)
+	needBifrost := true
+	if db.Pool != nil {
+		if ok, err := llmgateway.AnyProviderRequiresBifrost(ctx, db.New(db.Pool)); err == nil {
+			needBifrost = ok
+		}
+	}
 	if needBifrost {
 		bifrostStart := time.Now()
 		bifrostResp, bifrostErr := bifrostAPI(http.MethodGet, "/v1/models", nil)

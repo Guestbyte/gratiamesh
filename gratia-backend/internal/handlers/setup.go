@@ -136,38 +136,46 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var snap setupwizard.Snapshot
-	var needsToolProbe bool
+	var upstreamModel llmgateway.UpstreamModel
 	if directRoute {
-		snap = setupwizard.Snapshot{
-			Vision:        true,
-			ContextLength: 16384,
-			Tools:         true,
+		route, rerr := llmgateway.ResolveLLMUpstreamRoute(ctx, queries, llm)
+		if rerr != nil {
+			discardSetupLLM(ctx, queries, llm, created)
+			httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
+				"ok": false, "reasons": []string{rerr.Error()},
+			})
+			return
 		}
-		needsToolProbe = true
+		dc, dok := route.Gateway.(*llmgateway.BifrostClient)
+		if !dok || dc == nil {
+			discardSetupLLM(ctx, queries, llm, created)
+			httpx.WriteError(w, http.StatusBadGateway, "direct upstream client not available")
+			return
+		}
+		upstreamModel, err = dc.FindCatalogModel(ctx, req.ModelName)
 	} else {
 		if !ok || client == nil {
 			discardSetupLLM(ctx, queries, llm, created)
 			httpx.WriteError(w, http.StatusBadGateway, "bifrost client not available")
 			return
 		}
-		upstream, err := findSetupUpstreamModel(ctx, client, req.ProviderName, req.ModelName)
-		if err != nil {
-			discardSetupLLM(ctx, queries, llm, created)
-			httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
-				"ok":      false,
-				"reasons": []string{err.Error()},
-			})
-			return
-		}
-		caps := llmcatalog.InferCapabilities(upstream.SupportedParams, upstream.InputModalities, upstream.ArchitectureModality)
-		snap = setupwizard.Snapshot{
-			Embeddings:    caps.Embeddings || strings.Contains(strings.ToLower(upstream.ArchitectureModality), "embed"),
-			Vision:        setupwizard.VisionFromModality(upstream.ArchitectureModality, upstream.InputModalities),
-			ContextLength: upstream.ContextLength,
-			Tools:         caps.Tools,
-			ParamsPresent: upstream.SupportedParams != nil,
-		}
+		upstreamModel, err = findSetupUpstreamModel(ctx, client, req.ProviderName, req.ModelName)
+	}
+	if err != nil {
+		discardSetupLLM(ctx, queries, llm, created)
+		httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
+			"ok":      false,
+			"reasons": []string{err.Error()},
+		})
+		return
+	}
+	caps := llmcatalog.InferCapabilities(upstreamModel.SupportedParams, upstreamModel.InputModalities, upstreamModel.ArchitectureModality)
+	snap := setupwizard.Snapshot{
+		Embeddings:    caps.Embeddings || strings.Contains(strings.ToLower(upstreamModel.ArchitectureModality), "embed"),
+		Vision:        setupwizard.VisionFromModality(upstreamModel.ArchitectureModality, upstreamModel.InputModalities),
+		ContextLength: upstreamModel.ContextLength,
+		Tools:         caps.Tools,
+		ParamsPresent: upstreamModel.SupportedParams != nil,
 	}
 	reasons, needsToolProbe := setupwizard.Evaluate(snap)
 	if len(reasons) > 0 {

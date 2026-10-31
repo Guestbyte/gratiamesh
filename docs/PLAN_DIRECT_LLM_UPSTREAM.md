@@ -1,6 +1,8 @@
 # Plan: proveedor en directo (OpenRouter) y Bifrost opcional
 
-Estado: implementado en rama `cursor/direct-llm-upstream-5786`.
+Estado: implementado en `cursor/direct-llm-upstream-5786` y revisado.
+
+Ajustes de la revisión: el wizard directo consulta `GET /v1/models` del proveedor (no asume visión ni contexto); un `upstream` desconocido responde 400; el cliente directo no comparte el circuit breaker de Bifrost; reconcile no empuja filas `direct`.
 
 Cada proveedor de `gratia.llm_providers` elige su ruta. Los modelos heredan esa ruta. No hay variable `GRATIA_LLM_UPSTREAM`. En la misma instancia pueden convivir un proveedor `direct` y otro `bifrost`.
 

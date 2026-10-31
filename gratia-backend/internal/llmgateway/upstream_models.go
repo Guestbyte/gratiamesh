@@ -13,18 +13,18 @@ import (
 
 // UpstreamModel is a normalized view of a Bifrost /v1/models entry.
 type UpstreamModel struct {
-	ID                 string                 `json:"id"`
-	Provider           string                 `json:"provider"`
-	ModelName          string                 `json:"model_name"`
-	Name               string                 `json:"name,omitempty"`
-	Description        string                 `json:"description,omitempty"`
-	ContextLength      int                    `json:"context_length,omitempty"`
-	SupportedParams    []string               `json:"supported_parameters,omitempty"`
-	InputModalities    []string               `json:"input_modalities,omitempty"`
-	OutputModalities   []string               `json:"output_modalities,omitempty"`
-	ArchitectureModality string               `json:"architecture_modality,omitempty"`
-	Pricing            map[string]interface{} `json:"pricing,omitempty"`
-	Raw                map[string]interface{} `json:"-"`
+	ID                   string                 `json:"id"`
+	Provider             string                 `json:"provider"`
+	ModelName            string                 `json:"model_name"`
+	Name                 string                 `json:"name,omitempty"`
+	Description          string                 `json:"description,omitempty"`
+	ContextLength        int                    `json:"context_length,omitempty"`
+	SupportedParams      []string               `json:"supported_parameters,omitempty"`
+	InputModalities      []string               `json:"input_modalities,omitempty"`
+	OutputModalities     []string               `json:"output_modalities,omitempty"`
+	ArchitectureModality string                 `json:"architecture_modality,omitempty"`
+	Pricing              map[string]interface{} `json:"pricing,omitempty"`
+	Raw                  map[string]interface{} `json:"-"`
 }
 
 // UpstreamModelsPage is a paginated upstream listing.
@@ -54,7 +54,7 @@ func (c *BifrostClient) ListUpstreamModels(ctx context.Context, provider string,
 	q.Set("provider", provider)
 	q.Set("page_size", strconv.Itoa(pageSize))
 	if strings.TrimSpace(pageToken) != "" {
-	 q.Set("page_token", strings.TrimSpace(pageToken))
+		q.Set("page_token", strings.TrimSpace(pageToken))
 	}
 	path := "/v1/models?" + q.Encode()
 	resp, err := c.doRequest(ctx, http.MethodGet, path, nil)
@@ -145,6 +145,42 @@ func stripBifrostProviderPrefix(provider, id string) string {
 		return id[idx+1:]
 	}
 	return id
+}
+
+// FindCatalogModel loads GET /v1/models and returns the row whose id matches modelName.
+// Used for direct OpenRouter setup, where the catalogue id is the model field sent upstream.
+func (c *BifrostClient) FindCatalogModel(ctx context.Context, modelName string) (UpstreamModel, error) {
+	if c == nil {
+		return UpstreamModel{}, fmt.Errorf("upstream client not available")
+	}
+	want := strings.ToLower(strings.TrimSpace(modelName))
+	if want == "" {
+		return UpstreamModel{}, fmt.Errorf("model name is required")
+	}
+	resp, err := c.doRequest(ctx, http.MethodGet, "/v1/models", nil)
+	if err != nil {
+		return UpstreamModel{}, fmt.Errorf("provider catalog is unavailable")
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		return UpstreamModel{}, fmt.Errorf("provider catalog is unavailable")
+	}
+	var parsed bifrostModelsResponse
+	if err := json.Unmarshal(body, &parsed); err != nil {
+		return UpstreamModel{}, fmt.Errorf("provider catalog is unavailable")
+	}
+	for _, row := range parsed.Data {
+		id, _ := row["id"].(string)
+		if !strings.EqualFold(strings.TrimSpace(id), want) {
+			continue
+		}
+		m := mapUpstreamModel("", row)
+		m.ID = id
+		m.ModelName = id
+		return m, nil
+	}
+	return UpstreamModel{}, fmt.Errorf("model %q is not in the provider catalog", modelName)
 }
 
 // ListProvidersWithKeys returns provider names that have at least one key in Bifrost.

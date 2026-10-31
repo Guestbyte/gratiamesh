@@ -1,9 +1,18 @@
 package llmgateway
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"gratia/internal/db"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestValidateProviderUpstream(t *testing.T) {
@@ -43,6 +52,106 @@ func TestNormalizeUpstream(t *testing.T) {
 	}
 	if normalizeUpstream("direct") != UpstreamDirect {
 		t.Fatal("direct")
+	}
+}
+
+func TestCanonicalUpstream(t *testing.T) {
+	got, err := CanonicalUpstream("")
+	if err != nil || got != UpstreamBifrost {
+		t.Fatalf("empty: %q %v", got, err)
+	}
+	got, err = CanonicalUpstream("DIRECT")
+	if err != nil || got != UpstreamDirect {
+		t.Fatalf("direct: %q %v", got, err)
+	}
+	if _, err := CanonicalUpstream("sidecar"); err == nil {
+		t.Fatal("expected reject")
+	}
+}
+
+func TestDirectGatewayChatUsesBearerAndCatalogueModel(t *testing.T) {
+	var gotAuth, gotPath, gotModel string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		gotPath = r.URL.Path
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		gotModel, _ = body["model"].(string)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"ok"}}]}`)
+	}))
+	defer srv.Close()
+
+	gw := NewOpenAICompatDirectGateway(srv.URL, "sk-test")
+	body, err := gw.ChatCompletions(context.Background(), ChatRequest{
+		Model:    "openai/gpt-4o",
+		Messages: []ChatMessage{{Role: "user", Content: "ping"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer body.Close()
+	if gotPath != "/v1/chat/completions" || gotAuth != "Bearer sk-test" || gotModel != "openai/gpt-4o" {
+		t.Fatalf("path=%q auth=%q model=%q", gotPath, gotAuth, gotModel)
+	}
+}
+
+func TestFindCatalogModel_keepsOpenRouterID(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":[{"id":"openai/gpt-4o","context_length":128000,"architecture":{"modality":"text+image->text","input_modalities":["text","image"]},"supported_parameters":["tools"]}]}`)
+	}))
+	defer srv.Close()
+	c := NewOpenAICompatDirectGateway(srv.URL, "sk").(*BifrostClient)
+	m, err := c.FindCatalogModel(context.Background(), "openai/gpt-4o")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.ID != "openai/gpt-4o" || m.ContextLength != 128000 || len(m.InputModalities) != 2 {
+		t.Fatalf("%+v", m)
+	}
+}
+
+func TestResolveLLMUpstreamRoute_directStripsGratiaPrefix(t *testing.T) {
+	q, ctx := setupTestDB(t)
+	name := fmt.Sprintf("orx-%d", time.Now().UnixNano())
+	provider, err := q.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
+		Name:     name,
+		Kind:     "openrouter",
+		Config:   []byte("{}"),
+		Enabled:  true,
+		Upstream: UpstreamDirect,
+		APIKey:   pgtype.Text{String: "sk-direct", Valid: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanupProvider(t, q, provider.ID)
+	llm, err := q.CreateLLM(ctx, db.CreateLLMParams{
+		Name:      name + "-chat",
+		Provider:  name,
+		ModelName: name + "/openai/gpt-4o",
+		Enabled:   true,
+		Extra:     []byte("{}"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = q.DeleteLLM(context.Background(), llm.ID) })
+
+	route, err := ResolveLLMUpstreamRoute(ctx, q, llm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !route.Direct || route.ModelID != "openai/gpt-4o" {
+		t.Fatalf("direct=%v model=%q", route.Direct, route.ModelID)
+	}
+	client, ok := route.Gateway.(*BifrostClient)
+	if !ok || client.BaseURL() != "https://openrouter.ai/api" || client.APIKey() != "sk-direct" {
+		t.Fatalf("base=%q key=%q", client.BaseURL(), client.APIKey())
 	}
 }
 
