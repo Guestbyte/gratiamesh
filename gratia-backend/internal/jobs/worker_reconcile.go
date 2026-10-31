@@ -51,6 +51,18 @@ func (w *ReconcileBifrostWorker) Work(ctx context.Context, job *Job) error {
 		)
 	}
 
+	need, err := BifrostMirrorRequired(ctx, w.Queries)
+	if err != nil {
+		return fmt.Errorf("bifrost mirror required: %w", err)
+	}
+	if !need {
+		out.Skipped = true
+		out.SkipReason = "no enabled provider uses upstream=bifrost"
+		log.Printf("[ReconcileBifrost] %s", out.SkipReason)
+		annotateReconcileSpan(span, out)
+		return nil
+	}
+
 	client, ok := w.Gateway.(*llmgateway.BifrostClient)
 	if !ok {
 		out.Skipped = true
