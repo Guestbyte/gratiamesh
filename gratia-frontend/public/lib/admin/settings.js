@@ -51,6 +51,8 @@
         memorySaving: false,
         memoryError: '',
         memoryForm: { enabled: false, backend_url: '', docker_container: '', provision_mode: 'http_admin', root_token: '', has_root_token: false },
+        memoryEnabledAtLoad: false,
+        memorySidecar: { reachable: false, admin_ok: false, probe_error: '', start_error: '' },
         smtpTestTo: '',
         smtpTesting: false,
         smtpTestMsg: '',
@@ -212,6 +214,13 @@
               root_token: '',
               has_root_token: h.has_root_token === true,
             };
+            this.memoryEnabledAtLoad = h.enabled === true;
+            this.memorySidecar = {
+              reachable: h.sidecar_reachable === true,
+              admin_ok: h.sidecar_admin_ok === true,
+              probe_error: h.sidecar_probe_error || '',
+              start_error: h.sidecar_start_error || '',
+            };
             this.memoryLoaded = true;
           } catch (e) {
             this.memoryLoaded = false;
@@ -220,6 +229,18 @@
         },
         async saveMemorySettings() {
           if (!this.memoryLoaded || this.memorySaving) return;
+          const enabling = !!this.memoryForm.enabled && !this.memoryEnabledAtLoad;
+          if (enabling) {
+            const ok = await window.gmConfirm({
+              title: this.t('settings.memoryEnableTitle', 'Enable agent memory'),
+              message: this.t(
+                'settings.memoryEnableConfirm',
+                'Start the ai-memory sidecar (Docker or Kubernetes) and attach memory tools to agents? This may take up to a minute on first start.'
+              ),
+              confirmText: this.t('settings.memoryEnableConfirmBtn', 'Enable and start'),
+            });
+            if (!ok) return;
+          }
           this.memorySaving = true;
           this.memoryError = '';
           try {
@@ -246,7 +267,21 @@
             this.memoryForm.provision_mode = data.provision_mode_effective || data.provision_mode || 'http_admin';
             this.memoryForm.has_root_token = data.has_root_token === true;
             this.memoryForm.root_token = '';
-            window.gmToast && window.gmToast({ message: this.t('settings.memorySaved', 'Memory settings saved'), type: 'success' });
+            this.memoryEnabledAtLoad = data.enabled === true;
+            this.memorySidecar = {
+              reachable: data.sidecar_reachable === true,
+              admin_ok: data.sidecar_admin_ok === true,
+              probe_error: data.sidecar_probe_error || '',
+              start_error: data.sidecar_start_error || '',
+            };
+            const sidecarBad = data.enabled === true && (!data.sidecar_reachable || data.sidecar_start_error);
+            if (sidecarBad) {
+              const msg = data.sidecar_start_error || data.sidecar_probe_error || this.t('settings.memorySidecarUnreachable', 'Sidecar not reachable');
+              this.memoryError = msg;
+              window.gmToast && window.gmToast({ message: msg, type: 'error' });
+            } else {
+              window.gmToast && window.gmToast({ message: this.t('settings.memorySaved', 'Memory settings saved'), type: 'success' });
+            }
           } catch (e) {
             this.memoryError = String(e?.message || e);
           } finally {

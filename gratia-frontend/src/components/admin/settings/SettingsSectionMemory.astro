@@ -66,6 +66,11 @@
               </div>
             </div>
             <p x-show="memoryError" x-cloak class="g2-error" role="alert" x-text="memoryError" data-testid="v2-settings-memory-error"></p>
+            <p x-show="memoryLoaded && memoryForm.enabled" x-cloak class="g2-hint" data-testid="v2-settings-memory-sidecar-status">
+              <span x-text="memorySidecar.reachable && memorySidecar.admin_ok
+                ? t('settings.memorySidecarOk', 'Sidecar reachable — admin API OK')
+                : (memorySidecar.start_error || memorySidecar.probe_error || t('settings.memorySidecarPending', 'Sidecar status unknown — save or refresh'))"></span>
+            </p>
           </div>
         </section>
 

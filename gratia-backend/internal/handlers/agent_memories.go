@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"regexp"
@@ -298,22 +299,31 @@ func GetMemoryHealth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cfg, _ := agentmemory.ParseRuntimeConfig(raw)
+	writeMemoryHealth(r.Context(), w, q, cfg, agentmemory.ProbeSidecar(r.Context(), cfg))
+}
+
+func writeMemoryHealth(ctx context.Context, w http.ResponseWriter, q *db.Queries, cfg agentmemory.RuntimeConfig, sidecar agentmemory.SidecarHealth) {
 	base := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(cfg.BackendURL), "/"), "/mcp")
 	statusCounts := map[string]int64{}
-	if rows, err := q.CountAgentMemoriesByStatus(r.Context()); err == nil {
+	if rows, err := q.CountAgentMemoriesByStatus(ctx); err == nil {
 		for _, row := range rows {
 			statusCounts[row.Status] = row.Count
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"enabled":           cfg.Enabled,
-		"backend_url":       base,
-		"mcp_url":           agentmemory.MCPURL(cfg.BackendURL),
-		"docker_container":  cfg.DockerContainer,
-		"provision_mode":    cfg.ProvisionMode,
-		"provision_mode_effective": agentmemory.ResolveProvisionMode(cfg),
-		"has_root_token":    cfg.HasRootToken,
-		"memory_status":     statusCounts,
+		"enabled":                    cfg.Enabled,
+		"backend_url":                base,
+		"mcp_url":                    agentmemory.MCPURL(cfg.BackendURL),
+		"docker_container":           cfg.DockerContainer,
+		"provision_mode":             cfg.ProvisionMode,
+		"provision_mode_effective":   agentmemory.ResolveProvisionMode(cfg),
+		"has_root_token":             cfg.HasRootToken,
+		"memory_status":              statusCounts,
+		"sidecar_reachable":          sidecar.Reachable,
+		"sidecar_admin_ok":           sidecar.AdminOK,
+		"sidecar_runtime_state":      sidecar.RuntimeState,
+		"sidecar_start_error":        sidecar.StartError,
+		"sidecar_probe_error":        sidecar.ProbeError,
 	})
 }
 
@@ -338,14 +348,24 @@ func PatchMemorySettings(w http.ResponseWriter, r *http.Request) {
 		patch.Enabled = *body.Enabled
 	}
 	q := db.New(db.Pool)
+	rawBefore, _ := q.GetMemoryConfig(r.Context())
+	wasCfg, _ := agentmemory.ParseRuntimeConfig(rawBefore)
+	wasEnabled := wasCfg.Enabled
 	if err := agentmemory.PatchMemoryConfig(r.Context(), q, patch, body.RootToken); err != nil {
 		httpx.WriteInternalError(w, "handlers/agent_memories", err)
 		return
 	}
+	rawAfter, err := q.GetMemoryConfig(r.Context())
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/agent_memories", err)
+		return
+	}
+	cur, _ := agentmemory.ParseRuntimeConfig(rawAfter)
+	sidecar := agentmemory.EnsureSidecarAndProbe(r.Context(), cur, wasEnabled)
 	audit.Record(r.Context(), q, audit.Event{
 		Action: "update", ResourceType: "memory_settings",
 		ResourceID: "app_settings", ResourceName: "agent_memory",
 		Summary: "updated shared agent memory sidecar settings",
 	})
-	GetMemoryHealth(w, r)
+	writeMemoryHealth(r.Context(), w, q, cur, sidecar)
 }

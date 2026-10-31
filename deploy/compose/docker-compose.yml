@@ -252,6 +252,9 @@ services:
       GRATIA_ROLE: sandbox-operator
       PORT: "8090"
       GRATIA_SANDBOX_OPERATOR_TOKEN: ${GRATIA_SANDBOX_OPERATOR_TOKEN:?set GRATIA_SANDBOX_OPERATOR_TOKEN when using profile sandbox}
+      AI_MEMORY_ROOT_TOKEN: ${AI_MEMORY_ROOT_TOKEN:-}
+      AI_MEMORY_TOKEN_PEPPER: ${AI_MEMORY_TOKEN_PEPPER:-}
+      GRATIA_AI_MEMORY_DOCKER_CONTAINER: gratiamesh-ai-memory
       GRATIA_MCP_DOCKER_NETWORK_INTERNAL: gratiamesh_mcp_isolated
       GRATIA_MCP_DOCKER_NETWORK_WEB: gratiamesh_mcp_web
       GRATIA_MCP_DOCKER_BUNDLE_ROOT: ${GRATIA_MCP_DOCKER_BUNDLE_ROOT:-/var/lib/gratiamesh/mcp-bundles}
