@@ -96,9 +96,10 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid kind")
 		return
 	}
-	upstream := llmgateway.UpstreamBifrost
-	if strings.TrimSpace(req.Upstream) != "" {
-		upstream = strings.TrimSpace(req.Upstream)
+	upstream, uerr := llmgateway.CanonicalUpstream(req.Upstream)
+	if uerr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, uerr.Error())
+		return
 	}
 	if err := llmgateway.ValidateProviderUpstream(kind, upstream); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
@@ -189,7 +190,12 @@ func UpdateLLMProvider(w http.ResponseWriter, r *http.Request) {
 	}
 	upstream := existing.Upstream
 	if strings.TrimSpace(req.Upstream) != "" {
-		upstream = strings.TrimSpace(req.Upstream)
+		canon, uerr := llmgateway.CanonicalUpstream(req.Upstream)
+		if uerr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, uerr.Error())
+			return
+		}
+		upstream = canon
 	}
 	if upstream == "" {
 		upstream = llmgateway.UpstreamBifrost

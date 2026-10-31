@@ -81,11 +81,12 @@ func createTestLLM(t *testing.T, queries *db.Queries, suffix string) db.GratiaLL
 	credName := "openai-test-cred"
 	if _, err := queries.GetLLMProviderByName(context.Background(), credName); err != nil {
 		if _, cerr := queries.CreateLLMProvider(context.Background(), db.CreateLLMProviderParams{
-			Name:    credName,
-			Kind:    "openai",
-			Config:  []byte("{}"),
-			Enabled: true,
-			APIKey:  pgtype.Text{String: "sk-test", Valid: true},
+			Name:     credName,
+			Kind:     "openai",
+			Config:   []byte("{}"),
+			Enabled:  true,
+			Upstream: "bifrost",
+			APIKey:   pgtype.Text{String: "sk-test", Valid: true},
 		}); cerr != nil {
 			t.Fatalf("create provider credential: %v", cerr)
 		}

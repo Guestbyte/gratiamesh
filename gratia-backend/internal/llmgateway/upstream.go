@@ -3,11 +3,15 @@ package llmgateway
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"gratia/internal/db"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -45,11 +49,27 @@ func DirectUpstreamAvailable(kind string) bool {
 	return ok
 }
 
+// CanonicalUpstream maps empty and "bifrost" to bifrost, "direct" to direct.
+// Any other value is rejected so it cannot fail the DB check as a 500.
+func CanonicalUpstream(v string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", UpstreamBifrost:
+		return UpstreamBifrost, nil
+	case UpstreamDirect:
+		return UpstreamDirect, nil
+	default:
+		return "", fmt.Errorf("upstream must be %q or %q", UpstreamDirect, UpstreamBifrost)
+	}
+}
+
 // ValidateProviderUpstream rejects unsupported (kind, upstream) pairs.
 func ValidateProviderUpstream(kind, upstream string) error {
-	upstream = normalizeUpstream(upstream)
+	canon, err := CanonicalUpstream(upstream)
+	if err != nil {
+		return err
+	}
 	kind = strings.ToLower(strings.TrimSpace(kind))
-	if upstream == UpstreamDirect && !DirectUpstreamAvailable(kind) {
+	if canon == UpstreamDirect && !DirectUpstreamAvailable(kind) {
 		return fmt.Errorf("direct upstream is not available for provider kind %q yet", kind)
 	}
 	return nil
@@ -96,12 +116,14 @@ func ResolveLLMUpstreamRoute(ctx context.Context, q *db.Queries, llm db.GratiaLL
 	}
 	prov, err := providerForLLM(ctx, q, llm)
 	if err != nil {
-		// No provider row: legacy bifrost-only routing.
-		return LLMUpstreamRoute{
-			Gateway: NewBifrostClient(BifrostHTTPBase()),
-			ModelID: BifrostModelID(llm.Provider, modelName),
-			Direct:  false,
-		}, nil
+		if q == nil || errors.Is(err, pgx.ErrNoRows) {
+			return LLMUpstreamRoute{
+				Gateway: NewBifrostClient(BifrostHTTPBase()),
+				ModelID: BifrostModelID(llm.Provider, modelName),
+				Direct:  false,
+			}, nil
+		}
+		return LLMUpstreamRoute{}, err
 	}
 	if normalizeUpstream(prov.Upstream) == UpstreamDirect {
 		if !DirectUpstreamAvailable(prov.Kind) {
@@ -115,7 +137,7 @@ func ResolveLLMUpstreamRoute(ctx context.Context, q *db.Queries, llm db.GratiaLL
 		gw := NewOpenAICompatDirectGateway(base, key.Value)
 		return LLMUpstreamRoute{
 			Gateway: gw,
-			ModelID: modelName,
+			ModelID: directUpstreamModelID(llm.Provider, modelName),
 			Direct:  true,
 			Kind:    prov.Kind,
 		}, nil
@@ -157,6 +179,8 @@ func NewOpenAICompatDirectGateway(baseURL, apiKey string) Gateway {
 	}
 	c := NewBifrostClientWithHTTP(baseURL, http.DefaultClient).(*BifrostClient)
 	c.apiKey = strings.TrimSpace(apiKey)
+	// Direct calls must not trip the shared Bifrost breaker.
+	c.breaker = NewCircuitBreaker(CircuitBreakerConfig{Enabled: false, FailureThreshold: 5, OpenTimeout: time.Second})
 	return c
 }
 
