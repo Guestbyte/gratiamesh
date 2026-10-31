@@ -256,6 +256,11 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	} else {
 		log.Printf("[boot] role=api: background jobs runner disabled (worker pods only)")
 	}
+	if need, err := llmgateway.AnyProviderRequiresBifrost(ctx, queries); err != nil {
+		log.Printf("[boot] bifrost reconcile: %v", err)
+	} else if !need {
+		log.Printf("[boot] ReconcileBifrostJob idle until an enabled provider uses upstream=bifrost")
+	}
 	jobs.ScheduleReconcileEvery(ctx, queries, 5*time.Minute)
 	jobs.ScheduleAutoscaleEvery(ctx, queries, 30*time.Second)
 	if role.IsAPI() {

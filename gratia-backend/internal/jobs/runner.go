@@ -467,6 +467,13 @@ func ScheduleReconcileEvery(ctx context.Context, q *db.Queries, interval time.Du
 				return
 			case <-t.C:
 				_ = observability.RunScheduledTask(ctx, "reconcile_bifrost", func(ctx context.Context) error {
+					need, err := BifrostMirrorRequired(ctx, q)
+					if err != nil {
+						return err
+					}
+					if !need {
+						return nil
+					}
 					if paused, err := jobcontrol.IsKindPaused(ctx, q, KindReconcileBifrost); err != nil {
 						return err
 					} else if paused {
