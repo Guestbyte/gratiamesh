@@ -23,7 +23,7 @@ func requirePermission(w http.ResponseWriter, r *http.Request, queries *db.Queri
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthorized")
 		return false
 	}
-	svc := rbac.New(queries)
+	svc := rbac.Shared(queries)
 	ok, err := svc.HasPermission(r.Context(), id, code)
 	if err != nil {
 		httpx.WriteError(w, http.StatusInternalServerError, "authorization check failed")

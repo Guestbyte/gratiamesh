@@ -397,6 +397,7 @@ func applyAgentToolBindings(ctx context.Context, agentID uuid.UUID, raw []string
 			return err
 		}
 	}
+	invalidateAgentToolSnap(agentID)
 	return nil
 }
 
@@ -414,6 +415,7 @@ func applyAgentToolGroupBindings(ctx context.Context, agentID uuid.UUID, raw []s
 			return err
 		}
 	}
+	invalidateAgentToolSnap(agentID)
 	return nil
 }
 

@@ -47,7 +47,7 @@ function record(res, name) {
 }
 
 export function baseline() {
-  record(http.get(`${BASE}/health`, { tags: { endpoint: "health" } }), "health");
+  record(http.get(`${BASE}/livez`, { tags: { endpoint: "livez" } }), "livez");
   record(http.get(`${BASE}/api/v1/ready`, { tags: { endpoint: "ready" } }), "ready");
   record(http.get(`${BASE}/api/v1/version`, { tags: { endpoint: "version" } }), "version");
   sleep(0.02);

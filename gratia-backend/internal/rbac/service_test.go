@@ -13,9 +13,11 @@ import (
 type fakeQuerier struct {
 	byUser map[uuid.UUID][]string
 	synced []db.SyncUserLegacyRoleParams
+	loads  int
 }
 
 func (f *fakeQuerier) ListEffectivePermissionCodes(_ context.Context, userID uuid.UUID) ([]string, error) {
+	f.loads++
 	return append([]string(nil), f.byUser[userID]...), nil
 }
 
@@ -162,5 +164,26 @@ func TestLegacyRoleFromPermissions(t *testing.T) {
 	}
 	if LegacyRoleFromPermissions([]string{PermUIAdminAccess}) != LegacyRoleAdmin {
 		t.Fatal("expected admin")
+	}
+}
+
+func TestSharedLoadsOnce(t *testing.T) {
+	resetShared()
+	t.Cleanup(resetShared)
+	uid := uuid.New()
+	fq := &fakeQuerier{byUser: map[uuid.UUID][]string{uid: {PermChatExecute}}}
+	a := Shared(fq)
+	b := Shared(fq)
+	if a != b {
+		t.Fatal("expected one shared service")
+	}
+	if _, err := a.HasPermission(context.Background(), uid, PermChatExecute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.ListEffective(context.Background(), uid); err != nil {
+		t.Fatal(err)
+	}
+	if fq.loads != 1 {
+		t.Fatalf("permission query loads = %d, want 1", fq.loads)
 	}
 }

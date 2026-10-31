@@ -140,10 +140,10 @@ func GetTokenQuotaStatus(w http.ResponseWriter, r *http.Request) {
 				httpx.WriteError(w, http.StatusUnauthorized, "Unauthorized")
 				return
 			}
-			ok, err := rbac.New(queries).HasPermission(ctx, callerID, rbac.PermUsersRead)
+			ok, err := rbac.Shared(queries).HasPermission(ctx, callerID, rbac.PermUsersRead)
 			if err != nil || !ok {
 				// Fallback: ui.admin_access covers operators who can see quotas broadly.
-				okAdmin, errAdmin := rbac.New(queries).HasPermission(ctx, callerID, rbac.PermUIAdminAccess)
+				okAdmin, errAdmin := rbac.Shared(queries).HasPermission(ctx, callerID, rbac.PermUIAdminAccess)
 				if errAdmin != nil || !okAdmin {
 					httpx.WriteError(w, http.StatusForbidden, "forbidden")
 					return

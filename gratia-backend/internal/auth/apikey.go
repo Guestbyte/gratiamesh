@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
+	"time"
 
 	"gratia/internal/db"
 
@@ -21,6 +23,41 @@ import (
 const UserAPIKeyPrefix = "sl_"
 
 const defaultAPIKeyName = "default"
+
+// ponytail: 30s in-process cache. InvalidateAPIKeyCache on key rotate / user disable.
+const apiKeyCacheTTL = 30 * time.Second
+
+type apiKeyHit struct {
+	user db.GratiaUser
+	exp  time.Time
+}
+
+var apiKeyCache sync.Map
+
+func cachedAPIUser(hash string) (db.GratiaUser, bool) {
+	v, ok := apiKeyCache.Load(hash)
+	if !ok {
+		return db.GratiaUser{}, false
+	}
+	hit := v.(apiKeyHit)
+	if time.Now().After(hit.exp) {
+		apiKeyCache.Delete(hash)
+		return db.GratiaUser{}, false
+	}
+	return hit.user, true
+}
+
+func storeAPIUser(hash string, user db.GratiaUser) {
+	apiKeyCache.Store(hash, apiKeyHit{user: user, exp: time.Now().Add(apiKeyCacheTTL)})
+}
+
+// InvalidateAPIKeyCache drops every cached sl_* lookup.
+func InvalidateAPIKeyCache() {
+	apiKeyCache.Range(func(k, _ any) bool {
+		apiKeyCache.Delete(k)
+		return true
+	})
+}
 
 // GenerateUserAPIKey crea una clave en texto plano y su hash para almacenar en BD.
 func GenerateUserAPIKey() (plain string, hash string, err error) {
@@ -70,6 +107,7 @@ func RegenerateUserAPIKey(ctx context.Context, queries *db.Queries, userID uuid.
 	if err := queries.DisableAPIKeysByUser(ctx, userID); err != nil {
 		return "", err
 	}
+	InvalidateAPIKeyCache()
 	plain, hash, err := GenerateUserAPIKey()
 	if err != nil {
 		return "", err
@@ -105,7 +143,14 @@ func UserFromAPIKey(ctx context.Context, queries *db.Queries, apiKey string) (db
 	if key == "" || !strings.HasPrefix(key, UserAPIKeyPrefix) {
 		return db.GratiaUser{}, errors.New("invalid api key format")
 	}
-	row, err := queries.GetAPIKeyByHash(ctx, HashAPIKey(key))
+	hash := HashAPIKey(key)
+	if user, ok := cachedAPIUser(hash); ok {
+		if !user.Enabled {
+			return db.GratiaUser{}, errors.New("user disabled")
+		}
+		return user, nil
+	}
+	row, err := queries.GetAPIKeyByHash(ctx, hash)
 	if err != nil {
 		return db.GratiaUser{}, errors.New("invalid api key")
 	}
@@ -116,7 +161,8 @@ func UserFromAPIKey(ctx context.Context, queries *db.Queries, apiKey string) (db
 	if !user.Enabled || !row.Enabled {
 		return db.GratiaUser{}, errors.New("user disabled")
 	}
-	_ = subtle.ConstantTimeCompare([]byte(row.KeyHash), []byte(HashAPIKey(key)))
+	_ = subtle.ConstantTimeCompare([]byte(row.KeyHash), []byte(hash))
+	storeAPIUser(hash, user)
 	return user, nil
 }
 

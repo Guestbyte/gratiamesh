@@ -167,7 +167,7 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 			RoleID: rr.ID,
 		})
 	}
-	_ = rbac.New(queries).SyncLegacyRole(ctx, user.ID)
+	_ = rbac.Shared(queries).SyncLegacyRole(ctx, user.ID)
 
 	apiKey, err := auth.CreateDefaultAPIKeyForUser(ctx, queries, user.ID)
 	if err != nil {
@@ -290,6 +290,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if existing.Enabled && !user.Enabled {
+		auth.InvalidateAPIKeyCache()
 		if sponsors, serr := userSponsorsAgents(ctx, id); serr == nil && sponsors {
 			orphanSponsoredAgents(ctx, queries, id)
 		}

@@ -28,7 +28,7 @@ type routeDeps struct {
 // newRouteDeps wires the DB-backed dependencies and authz middleware factories.
 func newRouteDeps(queries *db.Queries, tokenSvc *auth.TokenService, rbacSvc *rbac.Service) routeDeps {
 	if rbacSvc == nil {
-		rbacSvc = rbac.New(queries)
+		rbacSvc = rbac.Shared(queries)
 	}
 	withAuth := func(h http.Handler) http.Handler {
 		return tokenSvc.Middleware(queries)(h)
