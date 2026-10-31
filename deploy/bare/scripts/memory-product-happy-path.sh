@@ -90,6 +90,14 @@ print(json.dumps({
   "agent_type": "leaf",
   "description": "memory happy path read",
   "enabled": True,
+  "knowledge_ids": [],
+  "system_prompt": "Answer team/client facts from memory_query hits only; do not guess about hosting or generic ACME companies.",
+  "run_budget": {
+    "max_tool_rounds": 8,
+    "max_llm_calls": 12,
+    "tool_rounds_set": True,
+    "llm_calls_set": True,
+  },
 }))
 PY
 )"

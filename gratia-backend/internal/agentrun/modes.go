@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"gratia/internal/agentmemory"
 	"gratia/internal/agents"
 	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/agents/memory"
@@ -155,6 +156,9 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 	}
 
 	sysPrompt := enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent)
+	if hasMemoryTools(toolList) {
+		sysPrompt = agentmemory.EnrichSystemPrompt(sysPrompt)
+	}
 
 	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
 	pol, _ := contextpolicy.Parse(agent.ContextPolicy)

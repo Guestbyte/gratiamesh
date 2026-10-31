@@ -32,12 +32,14 @@ def update_agent(opener, agent_id):
         "chat_memory_limit": 20,
         "llm_id": LLM,
         "description": ag.get("description") or "",
+        "knowledge_ids": [],
         "system_prompt": (
-            f"You MUST call memory_query__{SLUG} exactly once, then answer in one sentence."
+            "Answer from memory_query snippets only; do not invent hosting/VPS details. "
+            f"Use memory_query__{SLUG} once or twice, then reply in one or two sentences."
         ),
         "run_budget": {
-            "max_tool_rounds": 32,
-            "max_llm_calls": 32,
+            "max_tool_rounds": 8,
+            "max_llm_calls": 12,
             "tool_rounds_set": True,
             "llm_calls_set": True,
         },

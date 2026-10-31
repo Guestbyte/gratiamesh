@@ -133,6 +133,12 @@ func TestMemoryHappyPathTwoAgents(t *testing.T) {
 	if err != nil || len(toolsB) == 0 {
 		t.Fatalf("tools B: err=%v len=%d", err, len(toolsB))
 	}
+	for _, tb := range toolsB {
+		n := tb.Name
+		if strings.Contains(n, "memory_write_page") || strings.Contains(n, "memory_message_send") || strings.Contains(n, "memory_message_pop") {
+			t.Fatalf("read agent must not get write tool %q", n)
+		}
+	}
 	queryTool := toolByPrefix(toolsB, "memory_query__"+slug)
 	if queryTool == nil {
 		t.Fatalf("missing query tool for slug %s", slug)
