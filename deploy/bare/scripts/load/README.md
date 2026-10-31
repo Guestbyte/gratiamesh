@@ -5,6 +5,7 @@ See `k6/gratia-load.js` (multi-scenario) and `k6/gratia-chat-write.js` (PG write
 ```bash
 export GRATIA_LOAD_API_KEY='sl_…'   # never commit
 export GRATIA_BASE_URL='https://gratiamesh.com'
+export GRATIA_LOAD_MAX_VU='100'     # default in script is 100
 docker run --rm -i -e GRATIA_LOAD_API_KEY -e GRATIA_BASE_URL \
   -v "$(pwd)/deploy/bare/scripts/load/k6:/scripts" \
   grafana/k6 run /scripts/gratia-load.js

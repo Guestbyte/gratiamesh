@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Detailed report from k6 --summary-export JSON."""
 import json
+import re
 import sys
 from pathlib import Path
 
 
 def pct(d, key, default=0):
+    if key in d and d[key] is not None:
+        return float(d[key])
+    if key == "p(99)" and "p(99)" not in d:
+        return float(d.get("p(95)", d.get("med", default)) or default)
     return float(d.get(key, d.get("med", default)) or default)
 
 
@@ -23,8 +28,22 @@ def fail_rate(fail):
         return float(fail["value"])
     if "passes" in fail and "fails" in fail:
         tot = fail["passes"] + fail["fails"]
-        return (fail["passes"] / tot) if tot else 0.0
+        return (fail["fails"] / tot) if tot else 0.0
     return 0.0
+
+
+def parse_tagged_metrics(m, prefix):
+    rows = []
+    for name, metric in m.items():
+        if not name.startswith(prefix):
+            continue
+        v = metric if isinstance(metric, dict) and "med" in metric else metric_values(m, name)
+        tag = name
+        if "{" in name:
+            tag = name.split("{", 1)[1].rstrip("}")
+        rows.append((tag, v))
+    rows.sort(key=lambda x: -pct(x[1], "p(95)"))
+    return rows
 
 
 def main():
@@ -41,10 +60,12 @@ def main():
     iters = metric_values(m, "iterations")
     vus = metric_values(m, "vus_max")
     chk = metric_values(m, "checks")
+    setup = data.get("setup_data") or {}
 
     lines = [
         "# k6 load analysis",
         f"Source: `{path}`",
+        f"Max VU (setup): {setup.get('maxVu', '?')}",
         "",
         "## Global HTTP",
         "| Metric | Value |",
@@ -64,36 +85,48 @@ def main():
         "## TTFB (http_req_waiting)",
         f"p50 {pct(wait,'med'):.1f} ms · p95 {pct(wait,'p(95)'):.1f} ms · p99 {pct(wait,'p(99)'):.1f} ms · max {pct(wait,'max'):.1f} ms",
         "",
-        "## Iteration duration (full scenario loop)",
+        "## Iteration duration",
         f"p50 {pct(it,'med'):.1f} ms · p90 {pct(it,'p(90)'):.1f} ms · p95 {pct(it,'p(95)'):.1f} ms · p99 {pct(it,'p(99)'):.1f} ms · max {pct(it,'max'):.1f} ms",
         "",
-        "## Per-endpoint latency (tags)",
+        "## Per-endpoint (`ep_ms` trend)",
     ]
-    tagged = []
-    for name, metric in m.items():
-        if not name.startswith("http_req_duration{") or "expected_response" in name:
-            continue
-        v = metric_values(m, name) if name in m else metric.get("values", metric)
-        tagged.append((name, v))
-    tagged.sort(key=lambda x: -pct(x[1], "p(95)"))
-    if tagged:
+    ep_rows = parse_tagged_metrics(m, "ep_ms{")
+    if ep_rows:
         lines += [
-            "| endpoint | p50 | p90 | p95 | p99 | max |",
-            "|----------|-----|-----|-----|-----|-----|",
+            "| tag | p50 | p90 | p95 | p99 | max |",
+            "|-----|-----|-----|-----|-----|-----|",
         ]
-        for name, v in tagged:
-            short = name.split("endpoint:")[-1].rstrip("}") if "endpoint:" in name else name
+        for tag, v in ep_rows:
+            short = tag
+            m_ep = re.search(r"endpoint:([^,}]+)", tag)
+            if m_ep:
+                short = m_ep.group(1)
             lines.append(
                 f"| {short} | {pct(v,'med'):.0f} | {pct(v,'p(90)'):.0f} | {pct(v,'p(95)'):.0f} | {pct(v,'p(99)'):.0f} | {pct(v,'max'):.0f} |"
             )
     else:
-        lines.append("_No endpoint tags in this export._")
+        lines.append("_No ep_ms tags in export._")
 
-    lines += ["", "## Checks", "| check | pass | fail |", "|-------|------|------|"]
+    fail_rows = parse_tagged_metrics(m, "http_status_fail{")
+    lines += ["", "## HTTP failures by endpoint/status"]
+    if fail_rows:
+        lines += ["| tag | count |", "|-----|-------|"]
+        for tag, v in sorted(fail_rows, key=lambda x: -float(x[1].get("count", 0))):
+            lines.append(f"| {tag} | {v.get('count', 0):.0f} |")
+    else:
+        lines.append("_None recorded._")
+
+    lines += ["", "## Checks (failures only)", "| check | pass | fail |", "|-------|------|------|"]
+    any_fail = False
     for name, c in sorted(checks.items()):
         if not name.endswith(" status"):
             continue
-        lines.append(f"| {name.replace(' status','')} | {c.get('passes',0)} | {c.get('fails',0)} |")
+        f = c.get("fails", 0)
+        if f:
+            any_fail = True
+        lines.append(f"| {name.replace(' status','')} | {c.get('passes',0)} | {f} |")
+    if not any_fail:
+        lines.append("| _all checks passed_ | | |")
 
     out = Path(sys.argv[2] if len(sys.argv) > 2 else "/opt/cursor/artifacts/load-test/load-analysis.md")
     out.write_text("\n".join(lines) + "\n")
