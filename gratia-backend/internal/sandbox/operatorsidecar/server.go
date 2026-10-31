@@ -68,7 +68,20 @@ func newV1Handler(op operator.Operator) http.Handler {
 	mux.HandleFunc("/v1/logs", h.logs)
 	mux.HandleFunc("/v1/replicas", h.replicas)
 	mux.HandleFunc("/v1/runtime-stats", h.runtimeStats)
+	mux.HandleFunc("/v1/memory-sidecar/ensure", h.ensureMemorySidecar)
 	return mux
+}
+
+func (h *v1Handler) ensureMemorySidecar(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if err := operator.EnsureAIMemorySidecar(r.Context()); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *v1Handler) deploy(w http.ResponseWriter, r *http.Request) {
