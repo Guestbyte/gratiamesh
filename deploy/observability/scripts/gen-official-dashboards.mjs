@@ -99,8 +99,16 @@ function stat(title, expr, y, x, w = 6, unit = 'none', opts = {}) {
 }
 
 function timeseries(title, targets, y, x = 0, w = 12, h = 7, unit = 'none', opts = {}) {
-  const { description = '', normal = '' } = opts;
+  const { description = '', normal = '', bars = false } = opts;
   const help = helpText(description, normal);
+  const custom = {
+    drawStyle: bars ? 'bars' : 'line',
+    lineWidth: 1,
+    fillOpacity: bars ? 80 : 10,
+    showPoints: 'never',
+    spanNulls: false,
+  };
+  if (bars) custom.stacking = { mode: 'normal', group: 'A' };
   return {
     datasource: DS,
     type: 'timeseries',
@@ -110,13 +118,7 @@ function timeseries(title, targets, y, x = 0, w = 12, h = 7, unit = 'none', opts
     description: help || undefined,
     fieldConfig: {
       defaults: {
-        custom: {
-          drawStyle: 'line',
-          lineWidth: 1,
-          fillOpacity: 10,
-          showPoints: 'never',
-          spanNulls: false,
-        },
+        custom,
         unit,
       },
       overrides: [],
@@ -234,8 +236,8 @@ function sqlTable(title, rawSql, y, x = 0, w = 12, h = 8, opts = {}) {
 }
 
 function dashboard(title, uid, description, panels, banner_md, opts = {}) {
-  const { templatingList = [], timeFrom = 'now-6h' } = opts;
-  const finalPanels = banner_md ? [banner(banner_md, 0)] : [];
+  const { templatingList = [], timeFrom = 'now-6h', bannerH = 3 } = opts;
+  const finalPanels = banner_md ? [banner(banner_md, 0, bannerH)] : [];
   finalPanels.push(...panels);
   return {
     annotations: {
@@ -303,13 +305,12 @@ function agentVariable() {
 
 const OVERVIEW_BANNER = `## How to read — GratiaMesh / Overview
 
-Pulse del proceso (Prometheus) + **negocio en PG** (\`gratia_metrics\` vía datasource GratiaMesh PG).
+Pulse del proceso API (Prometheus) + negocio en Postgres (\`gratia_metrics\`). El proxy TLS está en el dashboard **Caddy** (CPU, RAM, latencia vista por el cliente).
 
-- 🟢 **verde** = rango normal · 🟡 **amarillo** = vigilar · 🔴 **rojo** = investigar / escalar.
-- Rango recomendado: **Last 30 minutes** (Prom) · paneles PG suelen mirar **días**.
-- Sección **Business (Postgres)** = tokens/día, jobs por status, firings de producto.
-
-**Qué indica problema de escala:** *HTTP p95↑ con RPS↑* · *dbpool empty_acquire>0* · *jobs pending en rampa* · *tokens/día en salto sin rollout*.`;
+- Verde = rango cómodo en el host de prueba (~2 vCPU). Amarillo = acercándose a la cola medida. Rojo = host saturado o fallo.
+- **Latencia alta con 5xx = 0** es cola, no caída. En la VPS OVH, 100 VU quedó en p95 ~0,36 s; 500 VU en p95 ~1,2 s y p99 ~4 s, con **0% de errores HTTP**.
+- **5xx sostenido** o \`empty_acquire\` subiendo es el fallo real. El pool en Compose de la VPS es **48** conexiones: el color usa acquired/max, no un tope fijo de 30.
+- Rango útil tras una prueba de carga: **Last 1 hour**. Las tasas usan ventana de **5 minutos** (el scrape es 30 s).`;
 
 const CISO_BANNER = `## How to read — GratiaMesh / Security & Audit (avatar B)
 
@@ -351,7 +352,7 @@ Vista **por agente** (PG \`gratia_metrics\`) + **PublicOps** (sandboxes / MCP).
 
 function buildOverview() {
   nextId = 1;
-  let y = 3; // banner occupies 0..2
+  let y = 5; // banner occupies 0..4
   const panels = [];
 
   panels.push(row('Process health', y));
@@ -417,13 +418,13 @@ function buildOverview() {
   );
   panels.push(
     stat(
-      'DB acquired',
-      'max(gratia_dbpool_acquired_conns)',
-      y, 20, 4, 'short',
+      'DB pool used',
+      'max(gratia_dbpool_acquired_conns) / clamp_min(max(gratia_dbpool_max_conns), 1)',
+      y, 20, 4, 'percentunit',
       {
-        description: 'Conexiones Postgres activas ahora mismo. Cuanto más cerca de `max_conns` ⇒ más presión.',
-        normal: '<70% del máximo configurado (pgx default 30).',
-        thresholds: { warn: 21, crit: 27 },
+        description: 'Conexiones en uso dividido por el máximo del pool (acquired / max). El número absoluto cambia si subes GRATIA_DB_POOL_MAX_CONNS (48 en la VPS de prueba).',
+        normal: 'bajo 70%. Rojo desde 90%: el camino de escritura de chat llena el pool antes de devolver 5xx.',
+        thresholds: { warn: 0.7, crit: 0.9 },
       },
     ),
   );
@@ -526,9 +527,9 @@ function buildOverview() {
       'histogram_quantile(0.95, sum(rate(gratia_http_duration_seconds_bucket[5m])) by (le)) or vector(0)',
       y, 12, 6, 's',
       {
-        description: 'Latencia p95 de todos los endpoints. Si crece con RPS = capacity issue.',
-        normal: '<1s sano. >3s investigar.',
-        thresholds: { warn: 1, crit: 3 },
+        description: 'Percentil 95 de la duración HTTP medida en el proceso API (no incluye TLS de Caddy). Crece con la cola de CPU; no implica 5xx.',
+        normal: 'en la VPS de 2 vCPU, verde bajo 0,4 s (banda de 100 VU). Rojo por encima de 1,2 s: misma zona que 500 VU (p95 ~1,2 s, 0% errores). El fallo es el panel de 5xx, no este.',
+        thresholds: { warn: 0.4, crit: 1.2 },
       },
     ),
   );
@@ -547,25 +548,27 @@ function buildOverview() {
   panels.push(
     timeseries(
       'HTTP requests by status class',
-      [{ expr: 'sum by (status) (rate(gratia_http_requests_total[5m]))', legend: '{{status}}' }],
+      [{ expr: 'sum by (class) (label_replace(rate(gratia_http_requests_total[5m]), "class", "${1}xx", "status", "(\\d)\\d\\d"))', legend: '{{class}}' }],
       y, 0, 12, 7, 'reqps',
       {
-        description: 'Distribución por clase de status (200, 4xx, 5xx). Spikes 5xx sin explicación = revisar logs.',
-        normal: '200 dominante. 4xx puntuales en auth.',
+        description: 'Peticiones por segundo agrupadas en 2xx, 3xx, 4xx y 5xx. Un 429 cae en 4xx y solo aparece si GRATIA_RATE_LIMIT_ENABLED=true.',
+        normal: '2xx domina. 4xx sueltos en login. 5xx sostenido = investigar; las pruebas hasta 500 VU se quedaron en cero.',
+        bars: true,
       },
     ),
   );
   panels.push(
     timeseries(
-      'HTTP latency p50 / p95',
+      'HTTP latency p50 / p95 / p99',
       [
         { expr: 'histogram_quantile(0.50, sum(rate(gratia_http_duration_seconds_bucket[5m])) by (le))', legend: 'p50' },
         { expr: 'histogram_quantile(0.95, sum(rate(gratia_http_duration_seconds_bucket[5m])) by (le))', legend: 'p95' },
+        { expr: 'histogram_quantile(0.99, sum(rate(gratia_http_duration_seconds_bucket[5m])) by (le))', legend: 'p99' },
       ],
       y, 12, 12, 7, 's',
       {
-        description: 'Latencias p50 y p95. La p95 debería crecer mucho más lento que p50 si la carga es estable.',
-        normal: 'p50 <500ms, p95 <2s en regimen.',
+        description: 'Cola de la API. p50 es la petición típica; p95 la lenta habitual; p99 la cola cuando los dos núcleos están llenos.',
+        normal: 'en la VPS de prueba, p50 bajo 0,2 s y p95 bajo 0,4 s en carga moderada. En 500 VU, p99 ~4 s seguía con 0% de errores: p99 alto es saturación, no caída.',
       },
     ),
   );
@@ -906,6 +909,7 @@ function buildOverview() {
     'Platform pulse: process, DB pool, HTTP, jobs, RAG, agents, tokens, context, graph, eval + PG business.',
     panels,
     OVERVIEW_BANNER,
+    { bannerH: 5 },
   );
 }
 

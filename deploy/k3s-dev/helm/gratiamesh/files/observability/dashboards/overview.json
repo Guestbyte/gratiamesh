@@ -27,14 +27,14 @@
       "title": "",
       "id": 49,
       "gridPos": {
-        "h": 3,
+        "h": 5,
         "w": 24,
         "x": 0,
         "y": 0
       },
       "options": {
         "mode": "markdown",
-        "content": "## How to read — GratiaMesh / Overview\n\nPulse del proceso (Prometheus) + **negocio en PG** (`gratia_metrics` vía datasource GratiaMesh PG).\n\n- 🟢 **verde** = rango normal · 🟡 **amarillo** = vigilar · 🔴 **rojo** = investigar / escalar.\n- Rango recomendado: **Last 30 minutes** (Prom) · paneles PG suelen mirar **días**.\n- Sección **Business (Postgres)** = tokens/día, jobs por status, firings de producto.\n\n**Qué indica problema de escala:** *HTTP p95↑ con RPS↑* · *dbpool empty_acquire>0* · *jobs pending en rampa* · *tokens/día en salto sin rollout*."
+        "content": "## How to read — GratiaMesh / Overview\n\nPulse del proceso API (Prometheus) + negocio en Postgres (`gratia_metrics`). El proxy TLS está en el dashboard **Caddy** (CPU, RAM, latencia vista por el cliente).\n\n- Verde = rango cómodo en el host de prueba (~2 vCPU). Amarillo = acercándose a la cola medida. Rojo = host saturado o fallo.\n- **Latencia alta con 5xx = 0** es cola, no caída. En la VPS OVH, 100 VU quedó en p95 ~0,36 s; 500 VU en p95 ~1,2 s y p99 ~4 s, con **0% de errores HTTP**.\n- **5xx sostenido** o `empty_acquire` subiendo es el fallo real. El pool en Compose de la VPS es **48** conexiones: el color usa acquired/max, no un tope fijo de 30.\n- Rango útil tras una prueba de carga: **Last 1 hour**. Las tasas usan ventana de **5 minutos** (el scrape es 30 s)."
       },
       "transparent": true,
       "mode": "markdown"
@@ -46,7 +46,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 3
+        "y": 5
       },
       "id": 1,
       "collapsed": false
@@ -63,7 +63,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 4
+        "y": 6
       },
       "description": "Segundos desde el arranque del proceso (más alto = más tiempo sin reinicio). Reinicios cortos esperados tras `make dev` o upgrades.\n\n**Normal:** 0–∞. Tras upgrades o crashloop baja a 0; investigar si baja de horas sin rollout.",
       "fieldConfig": {
@@ -116,7 +116,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 4
+        "y": 6
       },
       "description": "Bytes vivos asignados por Go (no heap completo). Crece con tráfico, cae tras GC. **No escala** = suele indicar memoria liberada tras picos.\n\n**Normal:** <256 MiB sostenible. Picos <512 MiB en evals grandes están bien.",
       "fieldConfig": {
@@ -177,7 +177,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 4
+        "y": 6
       },
       "description": "Heap vivo (in-use) en runtime. Crece en rampa sostenida ⇒ leak o jobs enormes.\n\n**Normal:** <384 MiB estable. >512 MiB sostenido ⇒ revisar allocations.",
       "fieldConfig": {
@@ -238,7 +238,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 4
+        "y": 6
       },
       "description": "Goroutines activas. Idle normal 10–80. Subida brusca sostenida ⇒ leak o starvation (común con SSE/streaming).\n\n**Normal:** 10–200 típico. >500 vigilar, >2000 hay leak.",
       "fieldConfig": {
@@ -299,7 +299,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 4
+        "y": 6
       },
       "description": "Ciclos GC completados. Counter, no umbral directo. Lo que avisa es **la tasa** (panel siguiente).\n\n**Normal:** Crece monotónicamente. Tasa típica 0.1–1 GC/s.",
       "fieldConfig": {
@@ -346,15 +346,15 @@
         "uid": "prometheus"
       },
       "type": "stat",
-      "title": "DB acquired",
+      "title": "DB pool used",
       "id": 7,
       "gridPos": {
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 4
+        "y": 6
       },
-      "description": "Conexiones Postgres activas ahora mismo. Cuanto más cerca de `max_conns` ⇒ más presión.\n\n**Normal:** <70% del máximo configurado (pgx default 30).",
+      "description": "Conexiones en uso dividido por el máximo del pool (acquired / max). El número absoluto cambia si subes GRATIA_DB_POOL_MAX_CONNS (48 en la VPS de prueba).\n\n**Normal:** bajo 70%. Rojo desde 90%: el camino de escritura de chat llena el pool antes de devolver 5xx.",
       "fieldConfig": {
         "defaults": {
           "mappings": [],
@@ -367,15 +367,15 @@
               },
               {
                 "color": "yellow",
-                "value": 21
+                "value": 0.7
               },
               {
                 "color": "red",
-                "value": 27
+                "value": 0.9
               }
             ]
           },
-          "unit": "short"
+          "unit": "percentunit"
         },
         "overrides": []
       },
@@ -395,7 +395,7 @@
       },
       "targets": [
         {
-          "expr": "max(gratia_dbpool_acquired_conns)",
+          "expr": "max(gratia_dbpool_acquired_conns) / clamp_min(max(gratia_dbpool_max_conns), 1)",
           "legendFormat": "__auto",
           "refId": "A"
         }
@@ -413,7 +413,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 8
+        "y": 10
       },
       "description": "Asignado / heap in-use / heap reserved. Las tres líneas deberían moverse a la par en GC normal; si `sys` crece sin que `inuse` baje ⇒ fragmentación.\n\n**Normal:** In-use oscila. Sys estable o creciendo muy lento.",
       "fieldConfig": {
@@ -470,7 +470,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 8
+        "y": 10
       },
       "description": "Goroutines y tasa de GC. Subir RPS sin subir goroutines = sano. Pico de GC sostenido (>5/s) = presión de memoria.\n\n**Normal:** Goroutines planas en idle. GC entre 0.1 y 2/s.",
       "fieldConfig": {
@@ -517,7 +517,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 15
+        "y": 17
       },
       "id": 10,
       "collapsed": false
@@ -534,7 +534,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 16
+        "y": 18
       },
       "description": "Conexiones del pool pgx: total / idle / acquired / max. **Acquired ≈ max** durante minutos = cuello de botella.\n\n**Normal:** Acquired < 70% de max en regimen.",
       "fieldConfig": {
@@ -596,7 +596,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 16
+        "y": 18
       },
       "description": "Presión de acquire: si **empty_acquire > 0** el cliente esperó una conexión libre. Es la mejor señal de cuello en Postgres.\n\n**Normal:** 0 en regimen. Subida sostenida = subir max_conns o reducir carga.",
       "fieldConfig": {
@@ -648,7 +648,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 25
       },
       "id": 13,
       "collapsed": false
@@ -665,7 +665,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 24
+        "y": 26
       },
       "description": "Peticiones/segundo agregadas. Crece con carga útil, no es malo por sí mismo.\n\n**Normal:** Variable según tenant. Sin alertas aquí.",
       "fieldConfig": {
@@ -718,7 +718,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 24
+        "y": 26
       },
       "description": "Tasa de respuestas 5xx. Cualquier valor > 0 sostenido es alerta.\n\n**Normal:** 0",
       "fieldConfig": {
@@ -779,9 +779,9 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 24
+        "y": 26
       },
-      "description": "Latencia p95 de todos los endpoints. Si crece con RPS = capacity issue.\n\n**Normal:** <1s sano. >3s investigar.",
+      "description": "Percentil 95 de la duración HTTP medida en el proceso API (no incluye TLS de Caddy). Crece con la cola de CPU; no implica 5xx.\n\n**Normal:** en la VPS de 2 vCPU, verde bajo 0,4 s (banda de 100 VU). Rojo por encima de 1,2 s: misma zona que 500 VU (p95 ~1,2 s, 0% errores). El fallo es el panel de 5xx, no este.",
       "fieldConfig": {
         "defaults": {
           "mappings": [],
@@ -794,11 +794,11 @@
               },
               {
                 "color": "yellow",
-                "value": 1
+                "value": 0.4
               },
               {
                 "color": "red",
-                "value": 3
+                "value": 1.2
               }
             ]
           },
@@ -840,7 +840,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 24
+        "y": 26
       },
       "description": "Runs de agente/segundo agregados.\n\n**Normal:** Variable. Counter histórico en la serie de abajo.",
       "fieldConfig": {
@@ -893,17 +893,21 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 28
+        "y": 30
       },
-      "description": "Distribución por clase de status (200, 4xx, 5xx). Spikes 5xx sin explicación = revisar logs.\n\n**Normal:** 200 dominante. 4xx puntuales en auth.",
+      "description": "Peticiones por segundo agrupadas en 2xx, 3xx, 4xx y 5xx. Un 429 cae en 4xx y solo aparece si GRATIA_RATE_LIMIT_ENABLED=true.\n\n**Normal:** 2xx domina. 4xx sueltos en login. 5xx sostenido = investigar; las pruebas hasta 500 VU se quedaron en cero.",
       "fieldConfig": {
         "defaults": {
           "custom": {
-            "drawStyle": "line",
+            "drawStyle": "bars",
             "lineWidth": 1,
-            "fillOpacity": 10,
+            "fillOpacity": 80,
             "showPoints": "never",
-            "spanNulls": false
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
           },
           "unit": "reqps"
         },
@@ -922,8 +926,8 @@
       },
       "targets": [
         {
-          "expr": "sum by (status) (rate(gratia_http_requests_total[5m]))",
-          "legendFormat": "{{status}}",
+          "expr": "sum by (class) (label_replace(rate(gratia_http_requests_total[5m]), \"class\", \"${1}xx\", \"status\", \"(\\d)\\d\\d\"))",
+          "legendFormat": "{{class}}",
           "refId": "A"
         }
       ]
@@ -934,15 +938,15 @@
         "uid": "prometheus"
       },
       "type": "timeseries",
-      "title": "HTTP latency p50 / p95",
+      "title": "HTTP latency p50 / p95 / p99",
       "id": 19,
       "gridPos": {
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 28
+        "y": 30
       },
-      "description": "Latencias p50 y p95. La p95 debería crecer mucho más lento que p50 si la carga es estable.\n\n**Normal:** p50 <500ms, p95 <2s en regimen.",
+      "description": "Cola de la API. p50 es la petición típica; p95 la lenta habitual; p99 la cola cuando los dos núcleos están llenos.\n\n**Normal:** en la VPS de prueba, p50 bajo 0,2 s y p95 bajo 0,4 s en carga moderada. En 500 VU, p99 ~4 s seguía con 0% de errores: p99 alto es saturación, no caída.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -977,6 +981,11 @@
           "expr": "histogram_quantile(0.95, sum(rate(gratia_http_duration_seconds_bucket[5m])) by (le))",
           "legendFormat": "p95",
           "refId": "B"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum(rate(gratia_http_duration_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p99",
+          "refId": "C"
         }
       ]
     },
@@ -987,7 +996,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 37
       },
       "id": 20,
       "collapsed": false
@@ -1004,7 +1013,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 36
+        "y": 38
       },
       "description": "Jobs en cola. Si sube y no baja = worker no absorbe carga.\n\n**Normal:** <10. >50 sostenido = saturación.",
       "fieldConfig": {
@@ -1065,7 +1074,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 36
+        "y": 38
       },
       "description": "Jobs en ejecución concurrente.\n\n**Normal:** <10 típicamente. >20 sostenido = workers saturados.",
       "fieldConfig": {
@@ -1126,7 +1135,7 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 36
+        "y": 38
       },
       "description": "Jobs stale re-encolados por el reaper. Counter; sube en crashes de worker.\n\n**Normal:** Estable o crece muy lentamente. Spikes = pods muriendo.",
       "fieldConfig": {
@@ -1179,7 +1188,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 36
+        "y": 38
       },
       "description": "Jobs agotados a DLQ. Crece cuando los jobs no se recuperan tras todos los reintentos.\n\n**Normal:** Bajo. Cualquier subida sostenida ⇒ revisar failed_jobs en DB.",
       "fieldConfig": {
@@ -1232,7 +1241,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 40
+        "y": 42
       },
       "description": "Profundidad de cola y jobs corriendo.\n\n**Normal:** Pending oscila, vuelve a 0 entre picos.",
       "fieldConfig": {
@@ -1284,7 +1293,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 40
+        "y": 42
       },
       "description": "Eventos del autoscaler (24h, desde DB). Si `dry_run` alto sin `applied` = autoscaler detecta presión pero no actúa (kill-switch o dry-run).\n\n**Normal:** Pocos eventos. Plan: docs/PLAN_INTERNAL_AUTOSCALER.md.",
       "fieldConfig": {
@@ -1336,7 +1345,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 47
+        "y": 49
       },
       "description": "Tasa de decisiones en este proceso. Counter del loop interno.\n\n**Normal:** Cerca de 0 si autoscaler está off.",
       "fieldConfig": {
@@ -1383,7 +1392,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 47
+        "y": 49
       },
       "description": "Tasa de fallos por tipo de job. Identifica el job problemático.\n\n**Normal:** 0 salvo campañas de seed/eval.",
       "fieldConfig": {
@@ -1425,7 +1434,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 56
       },
       "id": 29,
       "collapsed": false
@@ -1442,7 +1451,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 55
+        "y": 57
       },
       "description": "Retrievals por segundo vs errores vs fallback topK. `degraded > 0` = reranker caído.\n\n**Normal:** Requests positivos. Errors/degraded ≈ 0.",
       "fieldConfig": {
@@ -1499,7 +1508,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 55
+        "y": 57
       },
       "description": "Calidad RAG: avg docs kept vs avg pool candidates. Si kept cae y pool estable ⇒ reranker descarta demasiado.\n\n**Normal:** kept 1–5, pool 5–30, ratio 3–15.",
       "fieldConfig": {
@@ -1556,7 +1565,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 62
+        "y": 64
       },
       "description": "Imágenes OCR procesadas (ok/error/skipped).\n\n**Normal:** ok dominante; error < 5%; skipped cuando se evita por coste.",
       "fieldConfig": {
@@ -1603,7 +1612,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 62
+        "y": 64
       },
       "description": "Latencia media y errores Tika. Tika down ⇒ errors/s en rampa y avg_s >30s.\n\n**Normal:** avg_s <10s, errors/s ≈ 0.",
       "fieldConfig": {
@@ -1650,7 +1659,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 69
+        "y": 71
       },
       "id": 34,
       "collapsed": false
@@ -1667,7 +1676,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 70
+        "y": 72
       },
       "description": "Runs de agente por status. Si `failed` > 10% de `completed` investigar logs de supervisor.\n\n**Normal:** completed >> failed (idealmente 0).",
       "fieldConfig": {
@@ -1714,7 +1723,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 70
+        "y": 72
       },
       "description": "Tokens/segundo por dirección (in/out). Subida sostenida = carga útil o job pesado.\n\n**Normal:** Variable. Plan FinOps: docs/PLAN_FINOPS_TOKEN_QUOTAS.md.",
       "fieldConfig": {
@@ -1761,7 +1770,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 70
+        "y": 72
       },
       "description": "Mensajes de chat persistidos por role.\n\n**Normal:** assistant ≈ user. Assistant < user indica errores en el run.",
       "fieldConfig": {
@@ -1808,7 +1817,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 77
+        "y": 79
       },
       "description": "Presión de contexto: truncates, prune, summaries. Subida de truncates = prompts enormes recurrentes.\n\n**Normal:** Truncates puntuales. Summaries al activar summarize_when_messages_gt.",
       "fieldConfig": {
@@ -1875,7 +1884,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 77
+        "y": 79
       },
       "description": "Extracción de entidades y mutaciones del grafo de conocimiento.\n\n**Normal:** ok dominante; mutations_fail <1%.",
       "fieldConfig": {
@@ -1937,7 +1946,7 @@
         "h": 7,
         "w": 12,
         "x": 0,
-        "y": 84
+        "y": 86
       },
       "description": "Runs y cases de eval por status/resultado.\n\n**Normal:** passed >> failed.",
       "fieldConfig": {
@@ -1989,7 +1998,7 @@
         "h": 7,
         "w": 12,
         "x": 12,
-        "y": 84
+        "y": 86
       },
       "description": "Bloqueos por guardrail (spend_cap, max_retries, quota, citation).\n\n**Normal:** Bloqueos ocasionales por cuota.",
       "fieldConfig": {
@@ -2031,7 +2040,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 91
+        "y": 93
       },
       "id": 42,
       "collapsed": false
@@ -2048,7 +2057,7 @@
         "h": 4,
         "w": 6,
         "x": 0,
-        "y": 92
+        "y": 94
       },
       "description": "Tokens in+out hoy (UTC) desde usage_log.\n\n**Normal:** Variable por tenant.",
       "fieldConfig": {
@@ -2107,7 +2116,7 @@
         "h": 4,
         "w": 6,
         "x": 6,
-        "y": 92
+        "y": 94
       },
       "description": "Filas usage_log hoy (UTC).\n\n**Normal:** Correlaciona con RPS Prom.",
       "fieldConfig": {
@@ -2166,7 +2175,7 @@
         "h": 4,
         "w": 6,
         "x": 12,
-        "y": 92
+        "y": 94
       },
       "description": "Cola real en background_jobs.\n\n**Normal:** <50 idle. >50 = JobsPendingHigh.",
       "fieldConfig": {
@@ -2233,7 +2242,7 @@
         "h": 4,
         "w": 6,
         "x": 18,
-        "y": 92
+        "y": 94
       },
       "description": "Firings SMTP/producto (no Grafana alerts).\n\n**Normal:** Bajo salvo eval/soft-warn.",
       "fieldConfig": {
@@ -2292,7 +2301,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 96
+        "y": 98
       },
       "description": "Gasto diario desde usage_log.\n\n**Normal:** Crecimiento suave.",
       "fieldConfig": {
@@ -2345,7 +2354,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 96
+        "y": 98
       },
       "description": "Inventario background_jobs.\n\n**Normal:** pending/running bajos.",
       "fieldConfig": {
@@ -2390,5 +2399,5 @@
   "timezone": "browser",
   "title": "GratiaMesh / Overview",
   "uid": "gratiamesh-overview",
-  "version": 1792396738
+  "version": 1793480031
 }
