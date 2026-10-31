@@ -34,6 +34,7 @@ type LLMProviderRequest struct {
 	Name        string                 `json:"name"`
 	DisplayName *string                `json:"display_name,omitempty"`
 	Kind        string                 `json:"kind,omitempty"`
+	Upstream    string                 `json:"upstream,omitempty"`
 	Config      map[string]interface{} `json:"config,omitempty"`
 	Enabled     *bool                  `json:"enabled,omitempty"`
 	APIKey      string                 `json:"api_key,omitempty"`
@@ -44,6 +45,7 @@ type llmProviderResponse struct {
 	Name         string             `json:"name"`
 	DisplayName  string             `json:"display_name,omitempty"`
 	Kind         string             `json:"kind"`
+	Upstream     string             `json:"upstream"`
 	Config       json.RawMessage    `json:"config,omitempty"`
 	Enabled      bool               `json:"enabled"`
 	HasAPIKey    bool               `json:"has_api_key"`
@@ -94,6 +96,14 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid kind")
 		return
 	}
+	upstream := llmgateway.UpstreamBifrost
+	if strings.TrimSpace(req.Upstream) != "" {
+		upstream = strings.TrimSpace(req.Upstream)
+	}
+	if err := llmgateway.ValidateProviderUpstream(kind, upstream); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	enabled := true
 	if req.Enabled != nil {
 		enabled = *req.Enabled
@@ -127,6 +137,7 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		Enabled:   enabled,
 		APIKey:    apiKey,
 		APIKeyEnc: apiKeyEnc,
+		Upstream:  upstream,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -176,6 +187,17 @@ func UpdateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid kind")
 		return
 	}
+	upstream := existing.Upstream
+	if strings.TrimSpace(req.Upstream) != "" {
+		upstream = strings.TrimSpace(req.Upstream)
+	}
+	if upstream == "" {
+		upstream = llmgateway.UpstreamBifrost
+	}
+	if err := llmgateway.ValidateProviderUpstream(kind, upstream); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	enabled := existing.Enabled
 	if req.Enabled != nil {
 		enabled = *req.Enabled
@@ -223,6 +245,7 @@ func UpdateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		Enabled:   enabled,
 		APIKey:    apiKey,
 		APIKeyEnc: apiKeyEnc,
+		Upstream:  upstream,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -376,6 +399,7 @@ func newLLMProviderResponse(p db.GratiaLLMProvider) llmProviderResponse {
 		Name:         p.Name,
 		DisplayName:  providerDisplayName(p.Config),
 		Kind:         p.Kind,
+		Upstream:     llmgateway.NormalizeUpstreamPublic(p.Upstream),
 		Enabled:      p.Enabled,
 		HasAPIKey:    llmProviderHasAPIKey(p),
 		LastSyncedAt: p.LastSyncedAt,

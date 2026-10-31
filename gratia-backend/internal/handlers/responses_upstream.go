@@ -28,7 +28,7 @@ func prepareResponsesBifrost(ctx context.Context, rawBody []byte) (db.GratiaLLM,
 	if err := llmHasAPIKey(ctx, llm); err != nil {
 		return db.GratiaLLM{}, nil, responses.RequestBody{}, err
 	}
-	bifrostModel, err := bifrostChatModel(llm)
+	bifrostModel, err := bifrostChatModel(ctx, llm)
 	if err != nil {
 		return db.GratiaLLM{}, nil, responses.RequestBody{}, err
 	}

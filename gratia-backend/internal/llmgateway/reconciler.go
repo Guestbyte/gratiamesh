@@ -19,6 +19,16 @@ func (c *BifrostClient) ReconcileAll(ctx context.Context, q *db.Queries) ([]Prov
 
 	statuses := make([]ProviderStatus, 0, len(providers))
 	for _, p := range providers {
+		if normalizeUpstream(p.Upstream) == UpstreamDirect {
+			statuses = append(statuses, ProviderStatus{
+				Name:     p.Name,
+				Kind:     p.Kind,
+				Enabled:  p.Enabled,
+				Healthy:  true,
+				LastSync: time.Now(),
+			})
+			continue
+		}
 		spec := ProviderSpec{
 			Provider:         BifrostProviderName(p.Name),
 			BaseProviderType: p.Kind,
@@ -54,6 +64,15 @@ func (c *BifrostClient) Reconcile(ctx context.Context, q *db.Queries, providerID
 	p, err := q.GetLLMProviderByID(ctx, providerID)
 	if err != nil {
 		return ProviderStatus{}, fmt.Errorf("get provider: %w", err)
+	}
+	if normalizeUpstream(p.Upstream) == UpstreamDirect {
+		return ProviderStatus{
+			Name:     p.Name,
+			Kind:     p.Kind,
+			Enabled:  p.Enabled,
+			Healthy:  true,
+			LastSync: time.Now(),
+		}, nil
 	}
 
 	spec := ProviderSpec{

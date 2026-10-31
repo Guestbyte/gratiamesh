@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 
@@ -28,20 +30,15 @@ func resolveLLMForChat(ctx context.Context, queries *db.Queries, model string) (
 	return db.GratiaLLM{}, fmt.Errorf("model %q not found", model)
 }
 
-func bifrostChatModel(llm db.GratiaLLM) (string, error) {
-	modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
-	if modelName == "" {
-		return "", errors.New("LLM has no valid model_name; edit the LLM and set Model Name")
-	}
-	id := llmgateway.BifrostModelID(llm.Provider, modelName)
-	if id == "" {
-		return "", errors.New("LLM provider/model_name invalid")
-	}
-	return id, nil
+func upstreamChatModelID(ctx context.Context, queries *db.Queries, llm db.GratiaLLM) (string, error) {
+	return llmgateway.UpstreamChatModelID(ctx, queries, llm)
+}
+
+func bifrostChatModel(ctx context.Context, llm db.GratiaLLM) (string, error) {
+	return upstreamChatModelID(ctx, db.New(db.Pool), llm)
 }
 
 // llmHasAPIKey checks that the LLM's provider has a usable shared credential.
-// Since migration 00094 the secret lives only on gratia.llm_providers.
 func llmHasAPIKey(ctx context.Context, llm db.GratiaLLM) error {
 	queries := db.New(db.Pool)
 	if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, llm); err != nil {
@@ -50,7 +47,7 @@ func llmHasAPIKey(ctx context.Context, llm db.GratiaLLM) error {
 	return nil
 }
 
-// prepareChatBifrost resolves gratia.llms and rewrites model to provider/model_name for Bifrost.
+// prepareChatBifrost resolves gratia.llms and rewrites model for the configured upstream route.
 func prepareChatBifrost(ctx context.Context, rawBody []byte) (db.GratiaLLM, []byte, error) {
 	var payload map[string]interface{}
 	if err := json.Unmarshal(rawBody, &payload); err != nil {
@@ -73,11 +70,11 @@ func prepareChatBifrost(ctx context.Context, rawBody []byte) (db.GratiaLLM, []by
 		return db.GratiaLLM{}, nil, err
 	}
 
-	bifrostModel, err := bifrostChatModel(llm)
+	upstreamModel, err := upstreamChatModelID(ctx, queries, llm)
 	if err != nil {
 		return db.GratiaLLM{}, nil, err
 	}
-	payload["model"] = bifrostModel
+	payload["model"] = upstreamModel
 	if llm.ReasoningEffort.Valid {
 		effort := llm.ReasoningEffort.String
 		llmgateway.InjectReasoningIfAbsent(payload, &effort)
@@ -91,6 +88,81 @@ func prepareChatBifrost(ctx context.Context, rawBody []byte) (db.GratiaLLM, []by
 
 func forwardChatToBifrost(body []byte) (*http.Response, error) {
 	return bifrostAPI(http.MethodPost, "/v1/chat/completions", body)
+}
+
+func forwardChatUpstream(ctx context.Context, llm db.GratiaLLM, body []byte) (*http.Response, error) {
+	queries := db.New(db.Pool)
+	route, err := llmgateway.ResolveLLMUpstreamRoute(ctx, queries, llm)
+	if err != nil {
+		return nil, err
+	}
+	if !route.Direct {
+		return forwardChatToBifrost(body)
+	}
+	client, ok := route.Gateway.(*llmgateway.BifrostClient)
+	if !ok || client == nil {
+		return nil, fmt.Errorf("direct upstream client unavailable")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, directChatCompletionsURL(client), bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if client.APIKey() != "" {
+		req.Header.Set("Authorization", "Bearer "+client.APIKey())
+	}
+	return http.DefaultClient.Do(req)
+}
+
+func directChatCompletionsURL(c *llmgateway.BifrostClient) string {
+	base := strings.TrimRight(c.BaseURL(), "/")
+	return base + "/v1/chat/completions"
+}
+
+func invokeLLMChat(ctx context.Context, llm db.GratiaLLM, upstreamBody []byte) ([]byte, int, error) {
+	var payload map[string]interface{}
+	if err := json.Unmarshal(upstreamBody, &payload); err != nil {
+		return nil, 0, fmt.Errorf("invalid chat payload: %w", err)
+	}
+
+	model, _ := payload["model"].(string)
+	msgsRaw, _ := payload["messages"].([]interface{})
+	messages := make([]llmgateway.ChatMessage, 0, len(msgsRaw))
+	for _, item := range msgsRaw {
+		m, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		role, _ := m["role"].(string)
+		messages = append(messages, llmgateway.ChatMessage{
+			Role:    role,
+			Content: m["content"],
+		})
+	}
+
+	stream, _ := payload["stream"].(bool)
+	req := llmgateway.ChatRequest{
+		Model:    model,
+		Messages: messages,
+		Stream:   stream,
+	}
+
+	queries := db.New(db.Pool)
+	route, err := llmgateway.ResolveLLMUpstreamRoute(ctx, queries, llm)
+	if err != nil {
+		return nil, 0, err
+	}
+	body, err := route.Gateway.ChatCompletions(ctx, req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer body.Close()
+
+	respBody, err := io.ReadAll(body)
+	if err != nil {
+		return nil, 0, err
+	}
+	return respBody, 200, nil
 }
 
 func writeChatError(w http.ResponseWriter, status int, msg string) {

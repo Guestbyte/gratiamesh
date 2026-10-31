@@ -47,12 +47,11 @@ func BuildChatModelWithReasoning(ctx context.Context, queries *db.Queries, agent
 	if err != nil || !llm.Enabled {
 		return nil
 	}
-	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
-	mid := llmgateway.BifrostModelID(llm.Provider, llmgateway.EffectiveModelName(llm.ModelName, llm.Name))
-	if mid == "" {
+	model, err := llmgateway.ChatModelForLLM(ctx, queries, llm)
+	if err != nil {
 		return nil
 	}
-	m := llmgateway.NewBifrostChatModel(gateway, mid).
+	m := model.
 		WithTemperature(llmgateway.EffectiveTemperature(agent.Temperature, llm.Temperature))
 	if reasoning := llmgateway.ResolveChatReasoning(agent.ReasoningEffort, llm.ReasoningEffort, requested); reasoning != nil {
 		m = m.WithReasoningConfig(*reasoning)

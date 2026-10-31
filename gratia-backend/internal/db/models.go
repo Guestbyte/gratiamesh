@@ -1036,6 +1036,8 @@ type GratiaLLMProvider struct {
 	APIKey pgtype.Text `db:"api_key" json:"apiKey"`
 	// AES-256-GCM sealed upstream API key (WSE1 legacy or WSE2 with key id).
 	APIKeyEnc []byte `db:"api_key_enc" json:"apiKeyEnc"`
+	// LLM call route for this provider: bifrost (gateway) or direct (upstream OpenAI-compatible API).
+	Upstream string `db:"upstream" json:"upstream"`
 }
 
 type GratiaMCPServer struct {

@@ -46,5 +46,9 @@ func bifrostIDFromLLMUUID(ctx context.Context, q *db.Queries, raw string) string
 		return ""
 	}
 	mn := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
-	return llmgateway.BifrostModelID(llm.Provider, mn)
+	mid, err := llmgateway.UpstreamChatModelID(ctx, q, llm)
+	if err != nil || mid == "" {
+		return llmgateway.BifrostModelID(llm.Provider, mn)
+	}
+	return mid
 }

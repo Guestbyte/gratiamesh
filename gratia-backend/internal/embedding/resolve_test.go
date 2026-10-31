@@ -1,6 +1,7 @@
 package embedding
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -22,7 +23,7 @@ func embeddingLLM(provider, modelName, name string) db.GratiaLLM {
 
 func TestBifrostModelFromLLM(t *testing.T) {
 	llm := embeddingLLM("openai", "text-embedding-3-small", "embed-small")
-	got, err := BifrostModelFromLLM(llm)
+	got, err := BifrostModelFromLLM(context.Background(), nil, llm)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +34,7 @@ func TestBifrostModelFromLLM(t *testing.T) {
 
 func TestBifrostModelFromLLM_rejectsChat(t *testing.T) {
 	extra, _ := json.Marshal(map[string]interface{}{"gm": map[string]interface{}{"type": "llm"}})
-	_, err := BifrostModelFromLLM(db.GratiaLLM{Name: "gpt", Provider: "openai", ModelName: "gpt-4", Enabled: true, Extra: extra})
+	_, err := BifrostModelFromLLM(context.Background(), nil, db.GratiaLLM{Name: "gpt", Provider: "openai", ModelName: "gpt-4", Enabled: true, Extra: extra})
 	if err == nil {
 		t.Fatal("expected error for non-embedding LLM")
 	}
@@ -42,7 +43,7 @@ func TestBifrostModelFromLLM_rejectsChat(t *testing.T) {
 func TestBifrostModelFromLLM_disabled(t *testing.T) {
 	llm := embeddingLLM("openai", "text-embedding-3-small", "off")
 	llm.Enabled = false
-	_, err := BifrostModelFromLLM(llm)
+	_, err := BifrostModelFromLLM(context.Background(), nil, llm)
 	if err == nil {
 		t.Fatal("expected disabled error")
 	}
@@ -50,7 +51,7 @@ func TestBifrostModelFromLLM_disabled(t *testing.T) {
 
 func TestStorageKeyForLLM_withDimensionSuffix(t *testing.T) {
 	llm := embeddingLLM("openai", "text-embedding-3-small/1536", "embed-dim")
-	key := storageKeyForLLM(llm)
+	key := storageKeyForLLM(context.Background(), nil, llm)
 	if key != "openai/text-embedding-3-small/1536" {
 		t.Fatalf("storage key = %q", key)
 	}
@@ -58,7 +59,7 @@ func TestStorageKeyForLLM_withDimensionSuffix(t *testing.T) {
 
 func TestStorageKeyForLLM_withoutSuffix(t *testing.T) {
 	llm := embeddingLLM("openai", "text-embedding-3-small", "embed-plain")
-	key := storageKeyForLLM(llm)
+	key := storageKeyForLLM(context.Background(), nil, llm)
 	if key != "openai/text-embedding-3-small" {
 		t.Fatalf("storage key = %q", key)
 	}

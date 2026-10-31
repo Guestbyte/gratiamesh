@@ -37,11 +37,10 @@ func ResolveTargetLLM(ctx context.Context, q *db.Queries, suite db.GratiaEvalSui
 	if !llm.Enabled {
 		return nil, llm, spec, fmt.Errorf("target llm disabled")
 	}
-	mid := llmgateway.BifrostModelID(llm.Provider, llmgateway.EffectiveModelName(llm.ModelName, llm.Name))
-	if mid == "" {
-		return nil, llm, spec, fmt.Errorf("target llm has empty model id")
+	model, err := llmgateway.ChatModelForLLM(ctx, q, llm)
+	if err != nil {
+		return nil, llm, spec, err
 	}
-	model := llmgateway.NewBifrostChatModel(llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()), mid)
 	temp := 0.0
 	if llm.Temperature.Valid {
 		temp = llm.Temperature.Float64

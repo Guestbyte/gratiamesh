@@ -62,3 +62,24 @@ func DefaultEmbeddingModel(ctx context.Context, q *db.Queries) string {
 func NewEmbedderFromGateway(model string) *llmgateway.BifrostEmbedder {
 	return llmgateway.NewBifrostEmbedderFromBase(llmgateway.BifrostHTTPBase(), model)
 }
+
+// NewEmbedderForLLM uses the provider upstream route when an embedding LLM row is known.
+func NewEmbedderForLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM, modelID string) (*llmgateway.BifrostEmbedder, error) {
+	return llmgateway.NewEmbedderForLLM(ctx, q, llm, modelID)
+}
+
+// NewEmbedderForKnowledge picks direct or Bifrost embedder from the collection's embedding LLM when set.
+func NewEmbedderForKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, spec ModelSpec) (*llmgateway.BifrostEmbedder, error) {
+	k, err := q.GetKnowledgeByID(ctx, knowledgeID)
+	if err == nil && k.EmbeddingLLMID.Valid {
+		llm, lerr := q.GetLLMByID(ctx, k.EmbeddingLLMID.UUID)
+		if lerr == nil {
+			return NewEmbedderForLLM(ctx, q, llm, spec.BifrostModel)
+		}
+	}
+	emb := NewEmbedderFromGateway(spec.BifrostModel)
+	if emb == nil {
+		return nil, fmt.Errorf("embedder not configured")
+	}
+	return emb, nil
+}

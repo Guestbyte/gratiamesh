@@ -15,24 +15,37 @@ const llmProbeTimeout = 45 * time.Second
 // ProbeLLM syncs the LLM credentials to Bifrost and performs a minimal upstream
 // call (chat completion or embedding) through the gateway.
 func (c *BifrostClient) ProbeLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM, embedding bool) error {
-	if c == nil {
-		return fmt.Errorf("bifrost client not available")
-	}
 	ctx, cancel := context.WithTimeout(ctx, llmProbeTimeout)
 	defer cancel()
 
+	route, err := ResolveLLMUpstreamRoute(ctx, q, llm)
+	if err != nil {
+		return err
+	}
+	if route.Direct {
+		return probeLLMViaRoute(ctx, route, llm, embedding)
+	}
+	if c == nil {
+		return fmt.Errorf("bifrost client not available")
+	}
 	if err := c.SyncLLM(ctx, q, llm); err != nil {
 		return fmt.Errorf("bifrost sync: %w", err)
 	}
+	return probeLLMViaRoute(ctx, LLMUpstreamRoute{Gateway: c, ModelID: route.ModelID, Direct: false}, llm, embedding)
+}
 
+func probeLLMViaRoute(ctx context.Context, route LLMUpstreamRoute, llm db.GratiaLLM, embedding bool) error {
 	modelName := EffectiveModelName(llm.ModelName, llm.Name)
 	if modelName == "" {
 		return fmt.Errorf("model_name is required")
 	}
-
 	if embedding {
-		modelID := NormalizeBifrostEmbeddingModel(BifrostModelID(llm.Provider, modelName))
-		embedder := NewBifrostEmbedder(c, modelID)
+		modelID := NormalizeBifrostEmbeddingModel(route.ModelID)
+		client, ok := route.Gateway.(*BifrostClient)
+		if !ok || client == nil {
+			return fmt.Errorf("embedder not configured")
+		}
+		embedder := NewBifrostEmbedder(client, modelID)
 		if embedder == nil {
 			return fmt.Errorf("embedder not configured")
 		}
@@ -41,14 +54,9 @@ func (c *BifrostClient) ProbeLLM(ctx context.Context, q *db.Queries, llm db.Grat
 		}
 		return nil
 	}
-
-	bifrostModel, err := chatModelID(llm)
-	if err != nil {
-		return err
-	}
 	temp := 0.0
-	body, err := c.ChatCompletions(ctx, ChatRequest{
-		Model:       bifrostModel,
+	body, err := route.Gateway.ChatCompletions(ctx, ChatRequest{
+		Model:       route.ModelID,
 		Messages:    []ChatMessage{{Role: "user", Content: "ping"}},
 		Stream:      false,
 		Temperature: &temp,
@@ -65,18 +73,25 @@ func (c *BifrostClient) ProbeLLM(ctx context.Context, q *db.Queries, llm db.Grat
 // the upstream catalog does not declare supported_parameters. A transport or
 // HTTP error means the model did not accept tools.
 func (c *BifrostClient) ProbeToolCalling(ctx context.Context, llm db.GratiaLLM) error {
-	if c == nil {
-		return fmt.Errorf("bifrost client not available")
-	}
 	ctx, cancel := context.WithTimeout(ctx, llmProbeTimeout)
 	defer cancel()
-	bifrostModel, err := chatModelID(llm)
+	q := db.New(db.Pool)
+	route, err := ResolveLLMUpstreamRoute(ctx, q, llm)
 	if err != nil {
 		return err
 	}
+	if !route.Direct {
+		if c == nil {
+			return fmt.Errorf("bifrost client not available")
+		}
+		if err := c.SyncLLM(ctx, q, llm); err != nil {
+			return fmt.Errorf("bifrost sync: %w", err)
+		}
+		route.Gateway = c
+	}
 	temp := 0.0
-	body, err := c.ChatCompletions(ctx, ChatRequest{
-		Model: bifrostModel,
+	body, err := route.Gateway.ChatCompletions(ctx, ChatRequest{
+		Model: route.ModelID,
 		Messages: []ChatMessage{{
 			Role:    "user",
 			Content: "Reply with ok.",

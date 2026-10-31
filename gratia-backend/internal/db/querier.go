@@ -18,6 +18,7 @@ type Querier interface {
 	AddRolePermissionByCode(ctx context.Context, arg AddRolePermissionByCodeParams) error
 	AddUserGroupMember(ctx context.Context, arg AddUserGroupMemberParams) error
 	AddUserGroupRole(ctx context.Context, arg AddUserGroupRoleParams) error
+	AnyLLMProviderUsesBifrostUpstream(ctx context.Context) (bool, error)
 	AssignOIDCUserRole(ctx context.Context, arg AssignOIDCUserRoleParams) error
 	AssignUserRole(ctx context.Context, arg AssignUserRoleParams) error
 	AttachEvalPromptImproveJobID(ctx context.Context, arg AttachEvalPromptImproveJobIDParams) (GratiaEvalPromptImproveJob, error)

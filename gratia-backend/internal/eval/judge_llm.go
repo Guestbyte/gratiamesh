@@ -160,12 +160,11 @@ func ResolveJudgeChatModel(ctx context.Context, q *db.Queries, suiteJudgeLLMID u
 	if err != nil || !llm.Enabled {
 		return nil
 	}
-	mid := llmgateway.BifrostModelID(llm.Provider, llmgateway.EffectiveModelName(llm.ModelName, llm.Name))
-	if mid == "" {
+	model, err := llmgateway.ChatModelForLLM(ctx, q, llm)
+	if err != nil {
 		return nil
 	}
-	return llmgateway.NewBifrostChatModel(llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()), mid).
-		WithTemperature(0)
+	return model.WithTemperature(0)
 }
 
 // NeedsLLMJudge reports whether any judge requires an LLM.

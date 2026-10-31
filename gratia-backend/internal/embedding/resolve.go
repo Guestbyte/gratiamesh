@@ -19,18 +19,22 @@ type ModelSpec struct {
 	StorageKey   string // key in chunk_embeddings.embedding_model (may include /dim suffix)
 }
 
-// BifrostModelFromLLM builds the provider/model id Bifrost expects.
-func BifrostModelFromLLM(llm db.GratiaLLM) (string, error) {
+// UpstreamModelFromLLM builds the model id sent on chat/embedding requests.
+func UpstreamModelFromLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM) (string, error) {
+	return llmgateway.UpstreamChatModelID(ctx, q, llm)
+}
+
+// BifrostModelFromLLM builds the provider/model id Bifrost expects (legacy name).
+func BifrostModelFromLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM) (string, error) {
 	if !llm.Enabled {
 		return "", fmt.Errorf("embedding LLM %q is disabled", llm.Name)
 	}
 	if !llmutil.IsEmbedding(llm.Extra) {
 		return "", fmt.Errorf("LLM %q is not an embedding model (set type=embeddings)", llm.Name)
 	}
-	modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
-	id := llmgateway.BifrostModelID(llm.Provider, modelName)
-	if id == "" {
-		return "", fmt.Errorf("invalid provider/model for embedding LLM %q", llm.Name)
+	id, err := UpstreamModelFromLLM(ctx, q, llm)
+	if err != nil {
+		return "", err
 	}
 	return llmgateway.NormalizeBifrostEmbeddingModel(id), nil
 }
@@ -42,13 +46,13 @@ func ResolveForKnowledge(ctx context.Context, q *db.Queries, k db.GratiaKnowledg
 		if err != nil {
 			return ModelSpec{}, fmt.Errorf("embedding llm: %w", err)
 		}
-		bifrost, err := BifrostModelFromLLM(llm)
+		bifrost, err := BifrostModelFromLLM(ctx, q, llm)
 		if err != nil {
 			return ModelSpec{}, err
 		}
 		return ModelSpec{
 			BifrostModel: bifrost,
-			StorageKey:   storageKeyForLLM(llm),
+			StorageKey:   storageKeyForLLM(ctx, q, llm),
 		}, nil
 	}
 	// Legacy rows: app_settings default
@@ -96,7 +100,7 @@ func ValidateEmbeddingLLMID(ctx context.Context, q *db.Queries, llmID uuid.UUID)
 	if err != nil {
 		return fmt.Errorf("embedding llm not found")
 	}
-	_, err = BifrostModelFromLLM(llm)
+	_, err = BifrostModelFromLLM(ctx, q, llm)
 	return err
 }
 
@@ -112,13 +116,13 @@ func ResolveForToolRAG(ctx context.Context, q *db.Queries) (ModelSpec, bool) {
 			if !llm.Enabled {
 				continue
 			}
-			bifrost, berr := BifrostModelFromLLM(llm)
+			bifrost, berr := BifrostModelFromLLM(ctx, q, llm)
 			if berr != nil {
 				continue
 			}
 			return ModelSpec{
 				BifrostModel: bifrost,
-				StorageKey:   storageKeyForLLM(llm),
+				StorageKey:   storageKeyForLLM(ctx, q, llm),
 			}, true
 		}
 	}
@@ -132,10 +136,12 @@ func ResolveForToolRAG(ctx context.Context, q *db.Queries) (ModelSpec, bool) {
 }
 
 // StorageKey is the value stored in chunk_embeddings.embedding_model.
-func StorageKey(llm db.GratiaLLM) string { return storageKeyForLLM(llm) }
+func StorageKey(ctx context.Context, q *db.Queries, llm db.GratiaLLM) string {
+	return storageKeyForLLM(ctx, q, llm)
+}
 
-func storageKeyForLLM(llm db.GratiaLLM) string {
-	bifrost, err := BifrostModelFromLLM(llm)
+func storageKeyForLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM) string {
+	bifrost, err := BifrostModelFromLLM(ctx, q, llm)
 	if err != nil {
 		return ""
 	}

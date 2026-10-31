@@ -35,6 +35,10 @@ func NewLLMSyncer() *LLMSyncer {
 // Sync forwards to BifrostClient.SyncLLM, returning a clear error when
 // the syncer wasn't initialised. Used by both AfterCreate and AfterUpdate.
 func (s *LLMSyncer) Sync(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
+	direct, err := ProviderUsesDirectUpstream(ctx, q, llm.Provider)
+	if err == nil && direct {
+		return nil
+	}
 	if s.Client == nil {
 		return fmt.Errorf("bifrost client not available")
 	}
