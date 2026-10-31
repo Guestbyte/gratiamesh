@@ -8,6 +8,41 @@ import http.cookiejar
 BASE = "https://gratiamesh.com"
 BID = "bce04ca4-a35e-456c-a67a-d3250392d895"
 SLUG = "happy-3831155"
+LLM = "b1d5c6d5-d5e1-4d56-99b6-b58db55e4b2f"
+
+
+def api_json(opener, url, method="GET", body=None, timeout=120):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(
+        url,
+        data=data,
+        headers={"Content-Type": "application/json"} if data else {},
+        method=method,
+    )
+    return json.load(opener.open(req, timeout=timeout))
+
+
+def update_agent(opener, agent_id):
+    raw = api_json(opener, BASE + f"/api/v1/agents/{agent_id}")
+    ag = raw.get("agent", raw)
+    body = {
+        "name": ag["name"],
+        "agent_type": ag.get("agent_type", "leaf"),
+        "enabled": True,
+        "chat_memory_limit": 20,
+        "llm_id": LLM,
+        "description": ag.get("description") or "",
+        "system_prompt": (
+            f"You MUST call memory_query__{SLUG} exactly once, then answer in one sentence."
+        ),
+        "run_budget": {
+            "max_tool_rounds": 32,
+            "max_llm_calls": 32,
+            "tool_rounds_set": True,
+            "llm_calls_set": True,
+        },
+    }
+    api_json(opener, BASE + f"/api/v1/agents/{agent_id}", method="PUT", body=body)
 
 ctx = ssl.create_default_context()
 opener = urllib.request.build_opener(
@@ -34,7 +69,7 @@ req = urllib.request.Request(
     headers={"Content-Type": "application/json"},
     method="PUT",
 )
-health = json.load(opener.open(req))
+health = api_json(opener, BASE + "/api/v1/admin/memory/settings", method="PUT", body=settings)
 print(
     "health reachable=",
     health.get("sidecar_reachable"),
@@ -43,22 +78,15 @@ print(
     "backend=",
     health.get("backend_url"),
 )
+update_agent(opener, BID)
 
-msg = (
-    f"Call memory_query__{SLUG} once with query 'ACME billing quarterly'. "
-    "Reply in one sentence with the fact only."
-)
-run = json.dumps({"message": msg}).encode()
-out = json.load(
-    opener.open(
-        urllib.request.Request(
-            BASE + f"/api/v1/agents/{BID}/run",
-            data=run,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        ),
-        timeout=180,
-    )
+msg = f"Search team memory for ACME billing preference (memory_query__{SLUG})."
+out = api_json(
+    opener,
+    BASE + f"/api/v1/agents/{BID}/run",
+    method="POST",
+    body={"message": msg},
+    timeout=180,
 )
 text = out.get("response") or ""
 print("READ:", text[:600])
