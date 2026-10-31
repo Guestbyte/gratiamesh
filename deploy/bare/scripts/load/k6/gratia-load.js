@@ -16,6 +16,14 @@ const authHeaders = {
 const errRate = new Rate("errors");
 const okCounter = new Counter("ok_requests");
 
+function get(url, endpoint, headers) {
+  return http.get(url, { headers, tags: { endpoint } });
+}
+
+function post(url, body, endpoint, headers) {
+  return http.post(url, body, { headers, tags: { endpoint } });
+}
+
 function record(res, name, okPred) {
   const ok = check(res, {
     [`${name} status`]: (r) => r.status >= 200 && r.status < 300,
@@ -67,8 +75,9 @@ export const options = {
         { duration: "20s", target: 1 },
         { duration: "30s", target: 5 },
         { duration: "30s", target: 10 },
-        { duration: "30s", target: 15 },
-        { duration: "60s", target: 15 },
+        { duration: "30s", target: 20 },
+        { duration: "30s", target: 50 },
+        { duration: "60s", target: 50 },
         { duration: "15s", target: 0 },
       ],
       gracefulRampDown: "10s",
@@ -106,27 +115,23 @@ export function setup() {
 }
 
 export function baseline() {
-  let r = http.get(`${BASE}/health`);
+  let r = get(`${BASE}/health`, "health");
   record(r, "health", (x) => x.body && x.body.includes("ok"));
-  r = http.get(`${BASE}/api/v1/ready`);
+  r = get(`${BASE}/api/v1/ready`, "ready");
   record(r, "ready");
-  r = http.get(`${BASE}/api/v1/version`);
+  r = get(`${BASE}/api/v1/version`, "version");
   record(r, "version");
   sleep(0.05);
 }
 
 export function authRead() {
-  let r = http.get(`${BASE}/api/v1/auth/me`, { headers: authHeaders });
+  let r = get(`${BASE}/api/v1/auth/me`, "auth_me", authHeaders);
   record(r, "auth_me", (x) => x.body && x.body.includes("permissions"));
-  r = http.get(`${BASE}/api/v1/agents?limit=20`, { headers: authHeaders });
+  r = get(`${BASE}/api/v1/agents?limit=20`, "agents_list", authHeaders);
   record(r, "agents_list");
-  r = http.get(`${BASE}/api/v1/agents/${AGENT_MEM_READ}/memories`, {
-    headers: authHeaders,
-  });
+  r = get(`${BASE}/api/v1/agents/${AGENT_MEM_READ}/memories`, "agent_memories", authHeaders);
   record(r, "agent_memories", (x) => x.body && x.body.includes("items"));
-  r = http.get(`${BASE}/api/v1/admin/background-jobs?limit=10`, {
-    headers: authHeaders,
-  });
+  r = get(`${BASE}/api/v1/admin/background-jobs?limit=10`, "jobs_list", authHeaders);
   record(r, "jobs_list");
   sleep(0.05);
 }
@@ -136,12 +141,13 @@ let sessionCounter = 0;
 export function chatWrite() {
   sessionCounter += 1;
   const title = `load-test-${__VU}-${sessionCounter}-${Date.now()}`;
-  let r = http.post(
+  let r = post(
     `${BASE}/api/v1/chat/sessions`,
     JSON.stringify({ title, agent_id: AGENT_MEM_READ }),
-    { headers: authHeaders },
+    "chat_session_create",
+    authHeaders,
   );
-  if (!record(r, "chat_session_create", (x) => x.body && x.body.includes("id"))) {
+  if (!record(r, "chat_session_create", (x) => x.body && (x.body.includes("session_id") || x.body.includes("id")))) {
     sleep(0.1);
     return;
   }
@@ -153,27 +159,26 @@ export function chatWrite() {
     errRate.add(true);
     return;
   }
-  r = http.post(
+  r = post(
     `${BASE}/api/v1/playground/sessions/${sid}/messages`,
     JSON.stringify({ content: "load test ping (no agent run)" }),
-    { headers: authHeaders },
+    "chat_message_post",
+    authHeaders,
   );
   record(r, "chat_message_post");
   sleep(0.08);
 }
 
 export function memoryAdmin() {
-  let r = http.get(`${BASE}/api/v1/admin/memory/health`, {
-    headers: authHeaders,
-  });
+  let r = get(`${BASE}/api/v1/admin/memory/health`, "memory_health", authHeaders);
   record(r, "memory_health", (x) => x.body && x.body.includes("sidecar_reachable"));
-  r = http.get(`${BASE}/api/v1/agent-memories`, { headers: authHeaders });
+  r = get(`${BASE}/api/v1/agent-memories`, "agent_memories_list", authHeaders);
   record(r, "agent_memories_list");
   sleep(0.05);
 }
 
 export function handleSummary(data) {
   return {
-    "/opt/cursor/artifacts/load-test/k6-summary.json": JSON.stringify(data, null, 2),
+    "/out/k6-summary-export.json": JSON.stringify(data, null, 2),
   };
 }
