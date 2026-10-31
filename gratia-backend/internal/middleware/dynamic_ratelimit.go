@@ -87,9 +87,23 @@ func loadRateConfig(ctx context.Context) dynamicRateConfig {
 	if perMin <= 0 {
 		perMin = 250
 	}
-	return dynamicRateConfig{
+	cfg := dynamicRateConfig{
 		enabled:   row.RateLimitEnabled,
 		perMinute: perMin,
+	}
+	if rateLimitDisabledByEnv() {
+		cfg.enabled = false
+	}
+	return cfg
+}
+
+// rateLimitDisabledByEnv disables HTTP rate limiting when GRATIA_RATE_LIMIT_ENABLED=false|0|off.
+func rateLimitDisabledByEnv() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("GRATIA_RATE_LIMIT_ENABLED"))) {
+	case "0", "false", "no", "off":
+		return true
+	default:
+		return false
 	}
 }
 

@@ -14,7 +14,8 @@
 
 name: gratiamesh
 
-# Shared runtime policy. Limits are ceilings for a 4 GiB host, not allocations.
+# Shared runtime policy. Optional per-service deploy.resources limits below
+# (postgres/api/worker omit caps on VPS-sized hosts — set in .env if needed).
 # api/worker have no HTTP healthcheck: the api image is distroless (no shell)
 # and the worker image ships without curl or wget.
 x-runtime: &runtime
@@ -37,15 +38,6 @@ services:
     stop_grace_period: 30s
     command: ["postgres", "-c", "io_method=worker"]
     networks: [data]
-    deploy:
-      resources:
-        limits:
-          cpus: "1.0"
-          memory: 1024M
-          pids: 400
-        reservations:
-          cpus: "0.10"
-          memory: 192M
     environment:
       POSTGRES_USER: gratiamesh
       POSTGRES_PASSWORD: gratiamesh
@@ -174,15 +166,6 @@ services:
     pull_policy: always
     container_name: gratiamesh-api
     networks: [app, data, mcp_isolated, mcp_web]
-    deploy:
-      resources:
-        limits:
-          cpus: "0.75"
-          memory: 512M
-          pids: 256
-        reservations:
-          cpus: "0.05"
-          memory: 64M
     depends_on:
       postgres:
         condition: service_healthy
@@ -199,8 +182,9 @@ services:
     environment:
       GRATIA_ROLE: api
       PORT: "8080"
-      # Soft heap cap (~90% of deploy.resources.limits.memory). Do not HPA on Go RSS.
-      GOMEMLIMIT: ${GOMEMLIMIT_API:-460MiB}
+      # Optional soft heap cap (unset = no GOMEMLIMIT from compose).
+      GOMEMLIMIT: ${GOMEMLIMIT_API:-}
+      GRATIA_RATE_LIMIT_ENABLED: ${GRATIA_RATE_LIMIT_ENABLED:-true}
       APP_ENV: ${APP_ENV:-}
       GRATIA_COOKIE_SECURE: ${GRATIA_COOKIE_SECURE:-false}
       GRATIA_PUBLIC_BASE_URL: ${GRATIA_PUBLIC_BASE_URL:-}
@@ -312,15 +296,6 @@ services:
     pull_policy: always
     container_name: gratiamesh-worker
     networks: [app, data]
-    deploy:
-      resources:
-        limits:
-          cpus: "0.75"
-          memory: 768M
-          pids: 256
-        reservations:
-          cpus: "0.05"
-          memory: 64M
     depends_on:
       postgres:
         condition: service_healthy
@@ -334,7 +309,8 @@ services:
     environment:
       GRATIA_ROLE: worker
       METRICS_PORT: "9091"
-      GOMEMLIMIT: ${GOMEMLIMIT_WORKER:-690MiB}
+      GOMEMLIMIT: ${GOMEMLIMIT_WORKER:-}
+      GRATIA_RATE_LIMIT_ENABLED: ${GRATIA_RATE_LIMIT_ENABLED:-true}
       APP_ENV: ${APP_ENV:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public

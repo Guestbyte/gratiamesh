@@ -14,17 +14,8 @@ services:
       - ./gratia-all.sh:/opt/gratia-all.sh:ro
     environment:
       METRICS_PORT: "9091"
-      GOMEMLIMIT_API: ${GOMEMLIMIT_API:-400MiB}
-      GOMEMLIMIT_WORKER: ${GOMEMLIMIT_WORKER:-520MiB}
-    deploy:
-      resources:
-        limits:
-          cpus: "1.50"
-          memory: 1280M
-          pids: 512
-        reservations:
-          cpus: "0.10"
-          memory: 128M
+      GOMEMLIMIT_API: ${GOMEMLIMIT_API:-}
+      GOMEMLIMIT_WORKER: ${GOMEMLIMIT_WORKER:-}
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:9091:9091"
