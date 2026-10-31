@@ -10,7 +10,7 @@
     gratiaProviderEditing: false,
     gratiaProviderEditingId: '',
     gratiaProviderTestingId: '',
-    gratiaProviderForm: { displayName: '', name: '', kind: '', apiKey: '', enabled: true },
+    gratiaProviderForm: { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true },
     gratiaProviderKeyMask: '••••••••••••',
     gratiaProviderFormError: '',
     providersLoading: false,
@@ -39,7 +39,7 @@
     openGratiaProviderCreate() {
       this.gratiaProviderEditing = false;
       this.gratiaProviderEditingId = '';
-      this.gratiaProviderForm = { displayName: '', name: '', kind: '', apiKey: '', enabled: true };
+      this.gratiaProviderForm = { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true };
       this.gratiaProviderFormError = '';
       this.gratiaProviderModalOpen = true;
     },
@@ -52,11 +52,29 @@
         displayName: p.display_name || p.name || '',
         name: p.name || '',
         kind: p.kind || '',
+        upstream: p.upstream || 'bifrost',
         apiKey: hasKey ? this.gratiaProviderKeyMask : '',
         enabled: p.enabled !== false,
       };
       this.gratiaProviderFormError = '';
       this.gratiaProviderModalOpen = true;
+    },
+
+    providerUpstreamHint() {
+      const up = (this.gratiaProviderForm.upstream || 'bifrost').trim();
+      const kind = (this.gratiaProviderForm.kind || this.gratiaProviderForm.name || '').trim().toLowerCase();
+      if (up === 'direct') {
+        if (kind && kind !== 'openrouter') {
+          return this.t('models.providerDirectUnavailable', 'Direct route is only available for OpenRouter in this release.');
+        }
+        return this.t('models.providerDirectHint', 'Model id is the provider catalogue id (e.g. openai/gpt-4o). Calls go straight to OpenRouter.');
+      }
+      return this.t('models.providerBifrostHint', 'Models route through Bifrost as provider/model.');
+    },
+
+    directKindDisabled(kind) {
+      const k = (kind || '').toLowerCase();
+      return k !== 'openrouter' && k !== '';
     },
 
     providerLabel(p) {
@@ -82,6 +100,7 @@
         name,
         display_name: displayName,
         kind: (this.gratiaProviderForm.kind || '').trim() || undefined,
+        upstream: (this.gratiaProviderForm.upstream || 'bifrost').trim(),
         enabled: !!this.gratiaProviderForm.enabled,
       };
       const apiKey = (this.gratiaProviderForm.apiKey || '').trim();

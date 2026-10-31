@@ -166,7 +166,11 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 			ocrCfg.LLMID = settings.ExtractionOcrLLMID.UUID
 			if llm, llmErr := q.GetLLMByID(ctx, settings.ExtractionOcrLLMID.UUID); llmErr == nil && llm.Enabled {
 				modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
-				ocrCfg.Model = llmgateway.BifrostModelID(llm.Provider, modelName)
+				if mid, midErr := llmgateway.UpstreamChatModelID(ctx, q, llm); midErr == nil && mid != "" {
+					ocrCfg.Model = mid
+				} else {
+					ocrCfg.Model = llmgateway.BifrostModelID(llm.Provider, modelName)
+				}
 			}
 		}
 		enabled, reason := ResolveOCREnabled(k, settings.ExtractionOcrEnabled, ocrCfg, fileName, sourceURI, jobSkipOCR)

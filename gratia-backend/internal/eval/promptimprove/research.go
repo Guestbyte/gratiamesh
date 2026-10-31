@@ -148,9 +148,8 @@ func ResolveResearcherModel(ctx context.Context, q *db.Queries, researcherLLMID 
 	if researcherLLMID.Valid {
 		llm, err := q.GetLLMByID(ctx, researcherLLMID.UUID)
 		if err == nil && llm.Enabled {
-			mid := llmgateway.BifrostModelID(llm.Provider, llmgateway.EffectiveModelName(llm.ModelName, llm.Name))
-			if mid != "" {
-				return llmgateway.NewBifrostChatModel(llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()), mid)
+			if model, merr := llmgateway.ChatModelForLLM(ctx, q, llm); merr == nil && model != nil {
+				return model
 			}
 		}
 	}
@@ -173,11 +172,11 @@ func resolveViaJudgePath(ctx context.Context, q *db.Queries, suiteJudgeLLMID uui
 	if err != nil || !llm.Enabled {
 		return nil
 	}
-	mid := llmgateway.BifrostModelID(llm.Provider, llmgateway.EffectiveModelName(llm.ModelName, llm.Name))
-	if mid == "" {
+	model, err := llmgateway.ChatModelForLLM(ctx, q, llm)
+	if err != nil || model == nil {
 		return nil
 	}
-	return llmgateway.NewBifrostChatModel(llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()), mid)
+	return model
 }
 
 // BaselinePromptForSuite extracts the effective system prompt without mutating DB.

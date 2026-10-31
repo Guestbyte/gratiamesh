@@ -12,6 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const anyLLMProviderUsesBifrostUpstream = `-- name: AnyLLMProviderUsesBifrostUpstream :one
+SELECT EXISTS (
+  SELECT 1 FROM gratia.llm_providers WHERE upstream = 'bifrost'
+) AS exists
+`
+
+func (q *Queries) AnyLLMProviderUsesBifrostUpstream(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, anyLLMProviderUsesBifrostUpstream)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const countLLMProviders = `-- name: CountLLMProviders :one
 SELECT COUNT(*) FROM gratia.llm_providers
 `
@@ -24,9 +37,9 @@ func (q *Queries) CountLLMProviders(ctx context.Context) (int64, error) {
 }
 
 const createLLMProvider = `-- name: CreateLLMProvider :one
-INSERT INTO gratia.llm_providers (name, kind, config, enabled, api_key, api_key_enc)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc
+INSERT INTO gratia.llm_providers (name, kind, config, enabled, api_key, api_key_enc, upstream)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc, upstream
 `
 
 type CreateLLMProviderParams struct {
@@ -36,6 +49,7 @@ type CreateLLMProviderParams struct {
 	Enabled   bool        `db:"enabled" json:"enabled"`
 	APIKey    pgtype.Text `db:"api_key" json:"apiKey"`
 	APIKeyEnc []byte      `db:"api_key_enc" json:"apiKeyEnc"`
+	Upstream  string      `db:"upstream" json:"upstream"`
 }
 
 func (q *Queries) CreateLLMProvider(ctx context.Context, arg CreateLLMProviderParams) (GratiaLLMProvider, error) {
@@ -46,6 +60,7 @@ func (q *Queries) CreateLLMProvider(ctx context.Context, arg CreateLLMProviderPa
 		arg.Enabled,
 		arg.APIKey,
 		arg.APIKeyEnc,
+		arg.Upstream,
 	)
 	var i GratiaLLMProvider
 	err := row.Scan(
@@ -59,6 +74,7 @@ func (q *Queries) CreateLLMProvider(ctx context.Context, arg CreateLLMProviderPa
 		&i.UpdatedAt,
 		&i.APIKey,
 		&i.APIKeyEnc,
+		&i.Upstream,
 	)
 	return i, err
 }
@@ -73,7 +89,7 @@ func (q *Queries) DeleteLLMProvider(ctx context.Context, id uuid.UUID) error {
 }
 
 const getLLMProviderByID = `-- name: GetLLMProviderByID :one
-SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc FROM gratia.llm_providers WHERE id = $1
+SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc, upstream FROM gratia.llm_providers WHERE id = $1
 `
 
 func (q *Queries) GetLLMProviderByID(ctx context.Context, id uuid.UUID) (GratiaLLMProvider, error) {
@@ -90,12 +106,13 @@ func (q *Queries) GetLLMProviderByID(ctx context.Context, id uuid.UUID) (GratiaL
 		&i.UpdatedAt,
 		&i.APIKey,
 		&i.APIKeyEnc,
+		&i.Upstream,
 	)
 	return i, err
 }
 
 const getLLMProviderByName = `-- name: GetLLMProviderByName :one
-SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc FROM gratia.llm_providers WHERE name = $1
+SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc, upstream FROM gratia.llm_providers WHERE name = $1
 `
 
 func (q *Queries) GetLLMProviderByName(ctx context.Context, name string) (GratiaLLMProvider, error) {
@@ -112,12 +129,13 @@ func (q *Queries) GetLLMProviderByName(ctx context.Context, name string) (Gratia
 		&i.UpdatedAt,
 		&i.APIKey,
 		&i.APIKeyEnc,
+		&i.Upstream,
 	)
 	return i, err
 }
 
 const listLLMProviders = `-- name: ListLLMProviders :many
-SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc FROM gratia.llm_providers ORDER BY created_at DESC
+SELECT id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc, upstream FROM gratia.llm_providers ORDER BY created_at DESC
 `
 
 func (q *Queries) ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, error) {
@@ -140,6 +158,7 @@ func (q *Queries) ListLLMProviders(ctx context.Context) ([]GratiaLLMProvider, er
 			&i.UpdatedAt,
 			&i.APIKey,
 			&i.APIKeyEnc,
+			&i.Upstream,
 		); err != nil {
 			return nil, err
 		}
@@ -201,9 +220,9 @@ func (q *Queries) SealLLMProviderAPIKey(ctx context.Context, arg SealLLMProvider
 
 const updateLLMProvider = `-- name: UpdateLLMProvider :one
 UPDATE gratia.llm_providers
-SET name = $2, kind = $3, config = $4, enabled = $5, api_key = $6, api_key_enc = $7, updated_at = now()
+SET name = $2, kind = $3, config = $4, enabled = $5, api_key = $6, api_key_enc = $7, upstream = $8, updated_at = now()
 WHERE id = $1
-RETURNING id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc
+RETURNING id, name, kind, config, enabled, last_synced_at, created_at, updated_at, api_key, api_key_enc, upstream
 `
 
 type UpdateLLMProviderParams struct {
@@ -214,6 +233,7 @@ type UpdateLLMProviderParams struct {
 	Enabled   bool        `db:"enabled" json:"enabled"`
 	APIKey    pgtype.Text `db:"api_key" json:"apiKey"`
 	APIKeyEnc []byte      `db:"api_key_enc" json:"apiKeyEnc"`
+	Upstream  string      `db:"upstream" json:"upstream"`
 }
 
 func (q *Queries) UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderParams) (GratiaLLMProvider, error) {
@@ -225,6 +245,7 @@ func (q *Queries) UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderPa
 		arg.Enabled,
 		arg.APIKey,
 		arg.APIKeyEnc,
+		arg.Upstream,
 	)
 	var i GratiaLLMProvider
 	err := row.Scan(
@@ -238,6 +259,7 @@ func (q *Queries) UpdateLLMProvider(ctx context.Context, arg UpdateLLMProviderPa
 		&i.UpdatedAt,
 		&i.APIKey,
 		&i.APIKeyEnc,
+		&i.Upstream,
 	)
 	return i, err
 }

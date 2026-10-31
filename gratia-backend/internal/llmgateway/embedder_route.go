@@ -1,0 +1,29 @@
+package llmgateway
+
+import (
+	"context"
+	"fmt"
+
+	"gratia/internal/db"
+)
+
+// NewEmbedderForLLM builds an embedder using the provider upstream route.
+func NewEmbedderForLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM, modelID string) (*BifrostEmbedder, error) {
+	route, err := ResolveLLMUpstreamRoute(ctx, q, llm)
+	if err != nil {
+		return nil, err
+	}
+	client, ok := route.Gateway.(*BifrostClient)
+	if !ok || client == nil {
+		return nil, fmt.Errorf("embedder client unavailable")
+	}
+	id := NormalizeBifrostEmbeddingModel(modelID)
+	if route.Direct {
+		id = NormalizeBifrostEmbeddingModel(route.ModelID)
+	}
+	emb := NewBifrostEmbedder(client, id)
+	if emb == nil {
+		return nil, fmt.Errorf("embedder not configured")
+	}
+	return emb, nil
+}

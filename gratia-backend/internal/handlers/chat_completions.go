@@ -273,7 +273,7 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	var body []byte
 	var statusCode int
 	if meta.Stream {
-		resp, err := forwardChatToBifrost(upstreamBody)
+		resp, err := forwardChatUpstream(ctx, llm, upstreamBody)
 		if err != nil {
 			logChatFailure(ctx, "upstream", meta, err)
 			writeChatError(w, http.StatusBadGateway, err.Error())
@@ -294,7 +294,7 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		var err error
-		body, statusCode, err = invokeBifrostChat(ctx, upstreamBody)
+		body, statusCode, err = invokeLLMChat(ctx, llm, upstreamBody)
 		if err != nil {
 			logChatFailure(ctx, "upstream", meta, err)
 			writeChatError(w, http.StatusBadGateway, err.Error())

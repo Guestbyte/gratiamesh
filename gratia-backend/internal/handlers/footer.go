@@ -11,6 +11,7 @@ import (
 	"gratia/internal/build"
 	"gratia/internal/db"
 	"gratia/internal/jobs/grpcserver"
+	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
 	"gratia/internal/storage"
 )
@@ -116,17 +117,23 @@ func collectHealthComponents(ctx context.Context) map[string]healthComponent {
 
 	out["worker"] = probeWorker(ctx)
 
-	bifrostStart := time.Now()
-	bifrostResp, bifrostErr := bifrostAPI(http.MethodGet, "/v1/models", nil)
-	if bifrostErr != nil {
-		out["bifrost"] = healthComponent{Status: "error", Detail: bifrostErr.Error(), Latency: time.Since(bifrostStart).Milliseconds()}
-	} else {
-		defer bifrostResp.Body.Close()
-		if bifrostResp.StatusCode >= 200 && bifrostResp.StatusCode < 300 {
-			out["bifrost"] = healthComponent{Status: "ok", Latency: time.Since(bifrostStart).Milliseconds()}
+	queries := db.New(db.Pool)
+	needBifrost, _ := llmgateway.AnyProviderRequiresBifrost(ctx, queries)
+	if needBifrost {
+		bifrostStart := time.Now()
+		bifrostResp, bifrostErr := bifrostAPI(http.MethodGet, "/v1/models", nil)
+		if bifrostErr != nil {
+			out["bifrost"] = healthComponent{Status: "error", Detail: bifrostErr.Error(), Latency: time.Since(bifrostStart).Milliseconds()}
 		} else {
-			out["bifrost"] = healthComponent{Status: "error", Detail: bifrostResp.Status, Latency: time.Since(bifrostStart).Milliseconds()}
+			defer bifrostResp.Body.Close()
+			if bifrostResp.StatusCode >= 200 && bifrostResp.StatusCode < 300 {
+				out["bifrost"] = healthComponent{Status: "ok", Latency: time.Since(bifrostStart).Milliseconds()}
+			} else {
+				out["bifrost"] = healthComponent{Status: "error", Detail: bifrostResp.Status, Latency: time.Since(bifrostStart).Milliseconds()}
+			}
 		}
+	} else {
+		out["bifrost"] = healthComponent{Status: "ok", Detail: "skipped"}
 	}
 	return out
 }

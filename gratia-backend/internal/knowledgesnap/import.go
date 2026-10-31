@@ -69,7 +69,7 @@ func findLLM(ctx context.Context, q *db.Queries, storageKey string) (any, bool, 
 		return nil, false, err
 	}
 	for _, llm := range rows {
-		if llm.Enabled && embedding.StorageKey(llm) == storageKey {
+		if llm.Enabled && embedding.StorageKey(ctx, q, llm) == storageKey {
 			return llm.ID, true, nil
 		}
 	}

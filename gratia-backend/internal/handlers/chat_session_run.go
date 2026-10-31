@@ -145,7 +145,7 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 	}
 	span.SetAttributes(attribute.String("gen_ai.request.model", llmResolved.Name))
 
-	body, statusCode, err := invokeBifrostChat(ctx, upstreamBody)
+	body, statusCode, err := invokeLLMChat(ctx, llmResolved, upstreamBody)
 	if err != nil {
 		logChatFailure(ctx, "upstream", parseChatRequestMeta(rawBody), err)
 		writeChatError(w, http.StatusBadGateway, err.Error())

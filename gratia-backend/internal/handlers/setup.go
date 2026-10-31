@@ -27,6 +27,7 @@ const setupAssistantIndicator = "gratia-assistant"
 type setupBaseModelRequest struct {
 	ProviderName string `json:"provider_name"`
 	ProviderKind string `json:"provider_kind"`
+	Upstream     string `json:"upstream"`
 	APIKey       string `json:"api_key"`
 	ModelName    string `json:"model_name"`
 }
@@ -87,6 +88,15 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid provider kind")
 		return
 	}
+	upstream := llmgateway.UpstreamDirect
+	if strings.TrimSpace(req.Upstream) != "" {
+		upstream = strings.TrimSpace(req.Upstream)
+	}
+	if err := llmgateway.ValidateProviderUpstream(req.ProviderKind, upstream); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	req.Upstream = upstream
 	still, err := auth.DefaultAdminPasswordStillSet(ctx, queries)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/setup", err)
@@ -102,14 +112,17 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 		writeSetupProviderError(w, err)
 		return
 	}
+	directRoute := llmgateway.NormalizeUpstreamPublic(provider.Upstream) == llmgateway.UpstreamDirect
 	client, ok := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()).(*llmgateway.BifrostClient)
-	if !ok || client == nil {
-		httpx.WriteError(w, http.StatusBadGateway, "bifrost client not available")
-		return
-	}
-	if _, err := client.Reconcile(ctx, queries, provider.ID); err != nil {
-		httpx.WriteError(w, http.StatusBadGateway, "provider sync failed")
-		return
+	if !directRoute {
+		if !ok || client == nil {
+			httpx.WriteError(w, http.StatusBadGateway, "bifrost client not available")
+			return
+		}
+		if _, err := client.Reconcile(ctx, queries, provider.ID); err != nil {
+			httpx.WriteError(w, http.StatusBadGateway, "provider sync failed")
+			return
+		}
 	}
 
 	llm, created, err := ensureSetupLLM(ctx, queries, req)
@@ -117,28 +130,44 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/setup", err)
 		return
 	}
-	if err := llmgateway.NewLLMSyncer().AfterCreate(ctx, queries, llm); err != nil {
+	if err := llmgateway.NewLLMSyncer().AfterCreate(ctx, queries, llm); err != nil && !directRoute {
 		discardSetupLLM(ctx, queries, llm, created)
 		httpx.WriteError(w, http.StatusBadGateway, "bifrost sync failed")
 		return
 	}
 
-	upstream, err := findSetupUpstreamModel(ctx, client, req.ProviderName, req.ModelName)
-	if err != nil {
-		discardSetupLLM(ctx, queries, llm, created)
-		httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
-			"ok":      false,
-			"reasons": []string{err.Error()},
-		})
-		return
-	}
-	caps := llmcatalog.InferCapabilities(upstream.SupportedParams, upstream.InputModalities, upstream.ArchitectureModality)
-	snap := setupwizard.Snapshot{
-		Embeddings:    caps.Embeddings || strings.Contains(strings.ToLower(upstream.ArchitectureModality), "embed"),
-		Vision:        setupwizard.VisionFromModality(upstream.ArchitectureModality, upstream.InputModalities),
-		ContextLength: upstream.ContextLength,
-		Tools:         caps.Tools,
-		ParamsPresent: upstream.SupportedParams != nil,
+	var snap setupwizard.Snapshot
+	var needsToolProbe bool
+	if directRoute {
+		snap = setupwizard.Snapshot{
+			Vision:        true,
+			ContextLength: 16384,
+			Tools:         true,
+		}
+		needsToolProbe = true
+	} else {
+		if !ok || client == nil {
+			discardSetupLLM(ctx, queries, llm, created)
+			httpx.WriteError(w, http.StatusBadGateway, "bifrost client not available")
+			return
+		}
+		upstream, err := findSetupUpstreamModel(ctx, client, req.ProviderName, req.ModelName)
+		if err != nil {
+			discardSetupLLM(ctx, queries, llm, created)
+			httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
+				"ok":      false,
+				"reasons": []string{err.Error()},
+			})
+			return
+		}
+		caps := llmcatalog.InferCapabilities(upstream.SupportedParams, upstream.InputModalities, upstream.ArchitectureModality)
+		snap = setupwizard.Snapshot{
+			Embeddings:    caps.Embeddings || strings.Contains(strings.ToLower(upstream.ArchitectureModality), "embed"),
+			Vision:        setupwizard.VisionFromModality(upstream.ArchitectureModality, upstream.InputModalities),
+			ContextLength: upstream.ContextLength,
+			Tools:         caps.Tools,
+			ParamsPresent: upstream.SupportedParams != nil,
+		}
 	}
 	reasons, needsToolProbe := setupwizard.Evaluate(snap)
 	if len(reasons) > 0 {
@@ -148,7 +177,11 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	started := time.Now()
-	if err := client.ProbeLLM(ctx, queries, llm, false); err != nil {
+	probeClient := client
+	if probeClient == nil {
+		probeClient, _ = llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()).(*llmgateway.BifrostClient)
+	}
+	if err := probeClient.ProbeLLM(ctx, queries, llm, false); err != nil {
 		discardSetupLLM(ctx, queries, llm, created)
 		httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
 			"ok":      false,
@@ -166,7 +199,7 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if needsToolProbe {
-		if err := client.ProbeToolCalling(ctx, llm); err != nil {
+		if err := probeClient.ProbeToolCalling(ctx, llm); err != nil {
 			discardSetupLLM(ctx, queries, llm, created)
 			httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
 				"ok":      false,
@@ -309,6 +342,7 @@ func upsertSetupProvider(ctx context.Context, queries *db.Queries, req setupBase
 			Enabled:   true,
 			APIKey:    apiKey,
 			APIKeyEnc: apiKeyEnc,
+			Upstream:  llmgateway.NormalizeUpstreamPublic(req.Upstream),
 		})
 		if cerr != nil {
 			return db.GratiaLLMProvider{}, cerr
@@ -324,6 +358,7 @@ func upsertSetupProvider(ctx context.Context, queries *db.Queries, req setupBase
 		Enabled:   true,
 		APIKey:    apiKey,
 		APIKeyEnc: apiKeyEnc,
+		Upstream:  llmgateway.NormalizeUpstreamPublic(req.Upstream),
 	})
 	if err != nil {
 		return db.GratiaLLMProvider{}, err

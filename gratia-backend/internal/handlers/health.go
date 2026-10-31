@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 	"gratia/internal/storage"
 )
 
@@ -46,21 +47,32 @@ func Health(w http.ResponseWriter, r *http.Request) {
 		out["status"] = "degraded"
 	}
 
-	// Bifrost
-	bifrostStart := time.Now()
-	bifrostResp, bifrostErr := bifrostAPI(http.MethodGet, "/v1/models", nil)
-	if bifrostErr != nil {
-		out["bifrost"] = "error"
-		out["status"] = "degraded"
-	} else {
-		bifrostResp.Body.Close()
-		if bifrostResp.StatusCode >= 200 && bifrostResp.StatusCode < 300 {
-			out["bifrost"] = "ok"
-			out["bifrost_latency_ms"] = time.Since(bifrostStart).Milliseconds()
-		} else {
+	// Bifrost — only when at least one provider uses the bifrost route.
+	needBifrost := true
+	if db.Pool != nil {
+		queries := db.New(db.Pool)
+		if ok, berr := llmgateway.AnyProviderRequiresBifrost(ctx, queries); berr == nil {
+			needBifrost = ok
+		}
+	}
+	if needBifrost {
+		bifrostStart := time.Now()
+		bifrostResp, bifrostErr := bifrostAPI(http.MethodGet, "/v1/models", nil)
+		if bifrostErr != nil {
 			out["bifrost"] = "error"
 			out["status"] = "degraded"
+		} else {
+			bifrostResp.Body.Close()
+			if bifrostResp.StatusCode >= 200 && bifrostResp.StatusCode < 300 {
+				out["bifrost"] = "ok"
+				out["bifrost_latency_ms"] = time.Since(bifrostStart).Milliseconds()
+			} else {
+				out["bifrost"] = "error"
+				out["status"] = "degraded"
+			}
 		}
+	} else {
+		out["bifrost"] = "skipped"
 	}
 
 	w.Header().Set("Content-Type", "application/json")

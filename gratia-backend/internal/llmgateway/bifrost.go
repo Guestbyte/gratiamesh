@@ -48,6 +48,22 @@ func NewBifrostClientWithHTTP(baseURL string, httpClient *http.Client) Gateway {
 	}
 }
 
+// BaseURL returns the OpenAI-compatible API root (without trailing slash).
+func (c *BifrostClient) BaseURL() string {
+	if c == nil {
+		return ""
+	}
+	return strings.TrimRight(c.baseURL, "/")
+}
+
+// APIKey returns the bearer token used on upstream requests, if any.
+func (c *BifrostClient) APIKey() string {
+	if c == nil {
+		return ""
+	}
+	return c.apiKey
+}
+
 func (c *BifrostClient) withCache(cache ModelCache) *BifrostClient {
 	c.cache = cache
 	return c

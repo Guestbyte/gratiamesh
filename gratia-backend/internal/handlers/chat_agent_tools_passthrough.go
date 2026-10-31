@@ -35,7 +35,7 @@ func runAgentToolsPassthrough(ctx context.Context, agent db.GratiaAgent, rawBody
 		return nil, http.StatusBadRequest, err
 	}
 
-	body, statusCode, err := invokeBifrostChat(ctx, upstream)
+	body, statusCode, err := invokeLLMChat(ctx, llm, upstream)
 	if err != nil {
 		return nil, http.StatusBadGateway, err
 	}
@@ -174,7 +174,7 @@ func prepareAgentToolsPassthroughUpstream(ctx context.Context, agent db.GratiaAg
 	if err != nil {
 		return nil, db.GratiaLLM{}, nil, false, err
 	}
-	bifrostModel, err := bifrostChatModel(llm)
+	bifrostModel, err := bifrostChatModel(ctx, llm)
 	if err != nil {
 		return nil, db.GratiaLLM{}, nil, false, err
 	}

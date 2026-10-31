@@ -313,6 +313,7 @@ export const prerender = true;
           <thead>
             <tr>
               <th x-text="t('providers.name', 'Provider name')"></th>
+              <th x-text="t('models.providerUpstream', 'Route')"></th>
               <th x-text="t('models.providersColKind', 'Kind')"></th>
               <th x-text="t('common.status', 'Status')"></th>
               <th x-text="t('models.apiKey', 'API key')"></th>
@@ -326,6 +327,7 @@ export const prerender = true;
                   <span class="g2-cell-name" x-text="providerLabel(p)"></span>
                   <span class="g2-cell-muted" x-show="p.display_name && p.display_name !== p.name" x-text="p.name"></span>
                 </td>
+                <td x-text="p.upstream || 'bifrost'"></td>
                 <td x-text="p.kind"></td>
                 <td><span class="g2-status" :class="p.enabled ? 'ok' : 'off'" x-text="p.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"></span></td>
                 <td><span class="g2-badge" :class="p.has_api_key ? 'g2-badge--ok' : 'g2-badge--warn'" x-text="p.has_api_key ? t('models.credentialConfigured', 'Configured') : t('models.credentialMissing', 'Missing')"></span></td>
@@ -658,6 +660,14 @@ export const prerender = true;
             <span class="g2-field__label" x-text="t('models.providerId', 'Provider id') + ' *'"></span>
             <input x-model="gratiaProviderForm.name" type="text" required autocomplete="off" class="g2-input" :placeholder="t('models.catalogProvider', 'Provider (openrouter, openai…)')" data-testid="v2-providers-form-name" />
             <p class="g2-field__hint" x-text="t('models.providerIdHint', 'Bifrost id models route on (openrouter/model). Changing it updates every model that uses this credential. Stored lowercase.')"></p>
+          </label>
+          <label class="g2-field">
+            <span class="g2-field__label" x-text="t('models.providerUpstream', 'Route')"></span>
+            <select x-model="gratiaProviderForm.upstream" class="g2-input g2-input--select" data-testid="v2-providers-form-upstream">
+              <option value="direct" x-text="t('models.providerUpstreamDirect', 'Direct')"></option>
+              <option value="bifrost" x-text="t('models.providerUpstreamBifrost', 'Bifrost')"></option>
+            </select>
+            <p class="g2-field__hint" x-text="providerUpstreamHint()"></p>
           </label>
           <label class="g2-field">
             <span class="g2-field__label" x-text="t('models.providersColKind', 'Kind')"></span>

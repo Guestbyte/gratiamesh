@@ -195,8 +195,8 @@ func embedKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) e
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrEmbeddingUnavailable, err)
 	}
-	emb := embedding.NewEmbedderFromGateway(spec.BifrostModel)
-	if emb == nil {
+	emb, err := embedding.NewEmbedderForKnowledge(ctx, q, knowledgeID, spec)
+	if err != nil || emb == nil {
 		return fmt.Errorf("%w: embedder not configured", ErrEmbeddingUnavailable)
 	}
 	vec := vectorrepo.NewVectorRepo(db.Pool)

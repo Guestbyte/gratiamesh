@@ -104,10 +104,17 @@ export const prerender = true;
           <form @submit.prevent="saveModel">
             <div class="setup__row">
               <div>
+                <label for="setup-upstream">Route</label>
+                <select id="setup-upstream" x-model="upstream" data-testid="setup-upstream">
+                  <option value="direct">Direct (OpenRouter)</option>
+                  <option value="bifrost">Bifrost</option>
+                </select>
+              </div>
+              <div>
                 <label for="setup-kind">Provider</label>
-                <select id="setup-kind" x-model="providerKind" @change="syncProviderName" required data-testid="setup-provider-kind">
+                <select id="setup-kind" x-model="providerKind" @change="syncProviderName()" required data-testid="setup-provider-kind">
                   <option value="" disabled>Select provider</option>
-                  <template x-for="k in kinds" :key="k">
+                  <template x-for="k in (upstream === 'direct' ? ['openrouter'] : kinds)" :key="k">
                     <option :value="k" x-text="k"></option>
                   </template>
                 </select>
@@ -161,6 +168,7 @@ export const prerender = true;
           kinds: ['openrouter', 'openai', 'anthropic', 'google', 'gemini', 'azure', 'groq', 'mistral', 'cohere', 'ollama', 'bedrock', 'custom'],
           providerKind: '',
           providerName: '',
+          upstream: 'direct',
           apiKey: '',
           modelName: '',
           assistantId: '',
@@ -239,7 +247,11 @@ export const prerender = true;
               const data = res.ok ? await res.json() : {};
               const rows = [
                 { name: 'Postgres', value: data.db || 'unavailable', ok: data.db === 'ok' },
-                { name: 'Bifrost', value: data.bifrost || 'unavailable', ok: data.bifrost === 'ok' },
+                {
+                  name: 'Bifrost',
+                  value: data.bifrost || 'unavailable',
+                  ok: data.bifrost === 'ok' || data.bifrost === 'skipped',
+                },
                 { name: 'Storage', value: data.storage || 'unavailable', ok: data.storage === 'ok' },
               ];
               this.healthRows = rows;
@@ -298,6 +310,7 @@ export const prerender = true;
                 body: JSON.stringify({
                   provider_name: this.providerName,
                   provider_kind: this.providerKind,
+                  upstream: this.upstream,
                   api_key: this.apiKey,
                   model_name: this.modelName,
                 }),
