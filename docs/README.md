@@ -50,6 +50,7 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`FLOWS.md`](FLOWS.md) | Sequence diagrams |
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | OSS scope |
 | [`REPOSITORY_LAYOUT.md`](REPOSITORY_LAYOUT.md) | Repo tree |
+| [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md) | Bifrost optional: per-provider direct route (OpenRouter first) |
 
 ---
 
