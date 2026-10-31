@@ -15,6 +15,7 @@ import (
 	"gratia/internal/extraction"
 	"gratia/internal/httpx"
 	"gratia/internal/jobs"
+	"gratia/internal/llmgateway"
 	"gratia/internal/rbac"
 	"gratia/internal/retention"
 
@@ -78,6 +79,8 @@ type AppSettingsResponse struct {
 	AlertDefaultRecipients json.RawMessage `json:"alert_default_recipients"`
 	// Alert rules (PLAN_ALERTS D2/D5): fixed pack toggles + params.
 	AlertRules json.RawMessage `json:"alert_rules"`
+	// BifrostMirrorRequired is true when at least one enabled provider uses upstream=bifrost.
+	BifrostMirrorRequired bool `json:"bifrost_mirror_required"`
 }
 
 func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
@@ -347,6 +350,9 @@ func decorateAppSettings(ctx context.Context, queries *db.Queries, resp AppSetti
 		resp.UsageRetentionDays = row.UsageDays
 		resp.AuditRetentionDays = row.AuditDays
 		resp.ExportRetentionDays = row.ExportDays
+	}
+	if ok, err := llmgateway.AnyProviderRequiresBifrost(ctx, queries); err == nil {
+		resp.BifrostMirrorRequired = ok
 	}
 	return resp
 }

@@ -16,7 +16,8 @@ export const prerender = true;
           <h1 class="g2-page__title" data-i18n="models.title"><span data-i18n="models.title">Models</span></h1>
           <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-models-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
         </div>
-        <p class="g2-page__sub" data-i18n="models.subtitle"><span data-i18n="models.subtitle">LLM and embedding models routed through Bifrost.</span></p>
+        <p class="g2-page__sub" x-show="bifrostMirrorRequired" data-i18n="models.subtitle"><span data-i18n="models.subtitle">LLM and embedding models routed through Bifrost.</span></p>
+        <p class="g2-page__sub" x-show="!bifrostMirrorRequired" x-cloak x-text="t('models.subtitleDirect', 'LLM and embedding models with direct upstream providers.')"></p>
       </div>
       <div class="g2-header-actions" x-show="activeTab === 'models'" x-cloak>
         <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-models-new">
@@ -239,7 +240,8 @@ export const prerender = true;
 
     <!-- Discover upstream catalog -->
     <div x-show="activeTab === 'discover'" x-cloak data-testid="v2-discover-panel">
-      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.discoverSubtitle', 'Upstream models from configured providers (via Bifrost). GratiaMesh is the source of truth — register models here, not in Bifrost directly.')"></p>
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-show="bifrostMirrorRequired" x-text="t('models.discoverSubtitle', 'Upstream models from configured providers (via Bifrost). GratiaMesh is the source of truth — register models here, not in Bifrost directly.')"></p>
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-show="!bifrostMirrorRequired" x-cloak x-text="t('models.discoverSubtitleDirect', 'Upstream models from your configured providers. GratiaMesh is the source of truth — register models here.')"></p>
       <p class="g2-callout" x-show="!gratiaProviders.length" x-text="t('models.discoverProviderHint', 'Tip: add a shared API key on the Providers tab so new models can be registered without pasting the key each time.')"></p>
       <div class="g2-toolbar">
         <div class="g2-toolbar__search">
@@ -305,7 +307,8 @@ export const prerender = true;
 
     <!-- Gratia shared provider credentials -->
     <div x-show="activeTab === 'providers'" x-cloak data-testid="v2-providers-panel">
-      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-text="t('models.gratiaProvidersSubtitle', 'Shared upstream API keys by provider. LLMs always inherit the credential from their provider; GratiaMesh syncs to Bifrost.')"></p>
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-show="bifrostMirrorRequired" x-text="t('models.gratiaProvidersSubtitle', 'Shared upstream API keys by provider. LLMs always inherit the credential from their provider; GratiaMesh syncs to Bifrost.')"></p>
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-show="!bifrostMirrorRequired" x-cloak x-text="t('models.gratiaProvidersSubtitleDirect', 'Shared upstream API keys by provider. LLMs always inherit the credential from their provider.')"></p>
       <div x-show="gratiaProvidersLoading && !gratiaProviders.length" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
       <p x-show="gratiaProvidersError" class="g2-error" data-testid="v2-providers-error" x-text="gratiaProvidersError"></p>
       <div class="g2-table-wrap">

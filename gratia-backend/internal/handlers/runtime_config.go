@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -14,6 +15,13 @@ import (
 	"gratia/internal/runtimeconfig"
 )
 
+func bifrostBreakerApplicable(ctx context.Context) (bool, error) {
+	if db.Pool == nil {
+		return false, nil
+	}
+	return llmgateway.AnyProviderRequiresBifrost(ctx, db.New(db.Pool))
+}
+
 // GetRuntimeConfig returns the persisted global agent-run switch.
 func GetRuntimeConfig(w http.ResponseWriter, r *http.Request) {
 	cfg, err := runtimeconfig.Current(r.Context())
@@ -21,7 +29,11 @@ func GetRuntimeConfig(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "runtime configuration unavailable")
 		return
 	}
-	writeJSON(w, http.StatusOK, cfg)
+	out := map[string]any{"enabled": cfg.Enabled}
+	if ok, err := bifrostBreakerApplicable(r.Context()); err == nil {
+		out["bifrost_mirror_required"] = ok
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // PatchRuntimeConfig updates only the global execution switch.
@@ -56,6 +68,15 @@ func GetBifrostBreakerConfig(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "settings unavailable")
 		return
 	}
+	applicable, err := bifrostBreakerApplicable(r.Context())
+	if err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "settings unavailable")
+		return
+	}
+	if !applicable {
+		writeJSON(w, http.StatusOK, breakerConfigResponse(llmgateway.DefaultCircuitBreakerConfig(), false))
+		return
+	}
 	var raw []byte
 	if err := db.Pool.QueryRow(r.Context(), `SELECT bifrost_breaker_config FROM gratia.app_settings LIMIT 1`).Scan(&raw); err != nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "settings unavailable")
@@ -66,11 +87,20 @@ func GetBifrostBreakerConfig(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "invalid Bifrost breaker configuration")
 		return
 	}
-	writeJSON(w, http.StatusOK, breakerConfigResponse(cfg))
+	writeJSON(w, http.StatusOK, breakerConfigResponse(cfg, true))
 }
 
 // PatchBifrostBreakerConfig persists and activates the Bifrost breaker policy.
 func PatchBifrostBreakerConfig(w http.ResponseWriter, r *http.Request) {
+	applicable, err := bifrostBreakerApplicable(r.Context())
+	if err != nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "settings unavailable")
+		return
+	}
+	if !applicable {
+		httpx.WriteError(w, http.StatusConflict, "Bifrost circuit breaker does not apply: no enabled provider uses upstream=bifrost")
+		return
+	}
 	var req struct {
 		Enabled          *bool `json:"enabled"`
 		FailureThreshold *int  `json:"failure_threshold"`
@@ -116,11 +146,12 @@ func PatchBifrostBreakerConfig(w http.ResponseWriter, r *http.Request) {
 			"open_timeout_seconds": int(canonical.OpenTimeout / time.Second),
 		},
 	})
-	writeJSON(w, http.StatusOK, breakerConfigResponse(canonical))
+	writeJSON(w, http.StatusOK, breakerConfigResponse(canonical, true))
 }
 
-func breakerConfigResponse(cfg llmgateway.CircuitBreakerConfig) map[string]any {
+func breakerConfigResponse(cfg llmgateway.CircuitBreakerConfig, applicable bool) map[string]any {
 	return map[string]any{
+		"applicable":           applicable,
 		"enabled":              cfg.Enabled,
 		"failure_threshold":    cfg.FailureThreshold,
 		"open_timeout_seconds": int(cfg.OpenTimeout / time.Second),

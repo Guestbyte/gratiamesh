@@ -64,7 +64,7 @@ export const prerender = true;
         <p class="lead" x-show="phase === 'boot'">Checking this instance…</p>
 
         <section x-show="phase === 'health'" x-cloak data-testid="setup-health">
-          <p class="lead">Waiting for Postgres, Bifrost, and object storage.</p>
+          <p class="lead" x-text="healthLead">Waiting for Postgres, Bifrost, and object storage.</p>
           <ul>
             <template x-for="row in healthRows" :key="row.name">
               <li><span x-text="row.name"></span>: <span :class="row.ok ? 'setup__ok' : 'setup__miss'" x-text="row.value"></span></li>
@@ -161,6 +161,7 @@ export const prerender = true;
           error: '',
           reasons: [],
           healthRows: [],
+          healthLead: 'Waiting for Postgres and object storage.',
           healthTimer: null,
           password: '',
           password2: '',
@@ -257,13 +258,16 @@ export const prerender = true;
               }
               rows.push({ name: 'Storage', value: data.storage || 'unavailable', ok: data.storage === 'ok' });
               this.healthRows = rows;
+              this.healthLead = rows.some((r) => r.name === 'Bifrost')
+                ? 'Waiting for Postgres, Bifrost, and object storage.'
+                : 'Waiting for Postgres and object storage.';
               return rows.every((r) => r.ok);
             } catch (_e) {
               this.healthRows = [
                 { name: 'Postgres', value: 'unavailable', ok: false },
-                { name: 'Bifrost', value: 'unavailable', ok: false },
                 { name: 'Storage', value: 'unavailable', ok: false },
               ];
+              this.healthLead = 'Waiting for Postgres and object storage.';
               return false;
             }
           },

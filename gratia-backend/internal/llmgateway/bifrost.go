@@ -87,6 +87,11 @@ func (c *BifrostClient) doRequest(ctx context.Context, method, path string, body
 }
 
 func (c *BifrostClient) executeHTTP(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
+	if err := AcquireUpstream(ctx); err != nil {
+		return nil, err
+	}
+	defer ReleaseUpstream()
+
 	breaker := c.breaker
 	if breaker == nil {
 		breaker = currentCircuitBreaker(ctx)

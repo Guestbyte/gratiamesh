@@ -142,8 +142,10 @@ window.__i18nData = {
         <span data-i18n="footer.apiLabel"><span data-i18n="footer.apiLabel">API</span></span>
         <span class="g2-health-dot" :class="health.api && health.db ? 'ok' : 'err'"></span>
         <span data-i18n="footer.dbLabel"><span data-i18n="footer.dbLabel">DB</span></span>
-        <span class="g2-health-dot" :class="health.bifrost ? 'ok' : 'err'"></span>
-        <span data-i18n="footer.llmGateway"><span data-i18n="footer.llmGateway">LLM Gateway</span></span>
+        <span x-show="healthShowBifrost" x-cloak>
+          <span class="g2-health-dot" :class="health.bifrost ? 'ok' : 'err'"></span>
+          <span data-i18n="footer.llmGateway"><span data-i18n="footer.llmGateway">LLM Gateway</span></span>
+        </span>
       </div>
       <p class="g2-login__release" x-show="releaseLabel" x-cloak x-text="releaseLabel" data-testid="v2-login-version"></p>
     </div>
@@ -160,6 +162,7 @@ window.__i18nData = {
           error: '',
           providers: [],
           health: { api: false, db: false, bifrost: false },
+          healthShowBifrost: false,
           releaseLabel: '',
           healthChecked: false,
           sessionExpired: false,
@@ -323,9 +326,11 @@ window.__i18nData = {
             try {
               const res = await fetch('/health', { cache: 'no-store' });
               const data = await res.json();
+              this.healthShowBifrost = data.bifrost != null && data.bifrost !== '';
               this.health = { api: res.ok, db: data.db === 'ok', bifrost: data.bifrost === 'ok' };
             } catch (_e) {
               this.health = { api: false, db: false, bifrost: false };
+              this.healthShowBifrost = false;
             }
             try {
               const ver = await fetch('/api/v1/version', { cache: 'no-store' });

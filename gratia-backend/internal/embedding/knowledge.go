@@ -77,9 +77,36 @@ func NewEmbedderForKnowledge(ctx context.Context, q *db.Queries, knowledgeID uui
 			return NewEmbedderForLLM(ctx, q, llm, spec.BifrostModel)
 		}
 	}
+	if emb, err := newEmbedderFromEnabledLLMs(ctx, q, spec); err == nil {
+		return emb, nil
+	}
+	need, nerr := llmgateway.AnyProviderRequiresBifrost(ctx, q)
+	if nerr == nil && !need {
+		return nil, fmt.Errorf("embedder not configured: assign an embedding LLM to the collection or register an enabled embedding model")
+	}
 	emb := NewEmbedderFromGateway(spec.BifrostModel)
 	if emb == nil {
 		return nil, fmt.Errorf("embedder not configured")
 	}
 	return emb, nil
+}
+
+func newEmbedderFromEnabledLLMs(ctx context.Context, q *db.Queries, spec ModelSpec) (*llmgateway.BifrostEmbedder, error) {
+	rows, err := q.ListLLMs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, llm := range rows {
+		if !llm.Enabled {
+			continue
+		}
+		if _, err := BifrostModelFromLLM(ctx, q, llm); err != nil {
+			continue
+		}
+		emb, err := NewEmbedderForLLM(ctx, q, llm, spec.BifrostModel)
+		if err == nil {
+			return emb, nil
+		}
+	}
+	return nil, fmt.Errorf("no enabled embedding LLM")
 }
