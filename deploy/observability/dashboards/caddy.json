@@ -1,47 +1,375 @@
 {
   "uid": "gratiamesh-caddy",
   "title": "Caddy",
-  "description": "Reverse proxy in front of the API. Prometheus job caddy.",
-  "tags": ["gratiamesh", "caddy"],
+  "description": "TLS reverse proxy in front of the API. Caps on this Compose profile: 1 CPU and 256 MiB. Prometheus job caddy.",
+  "tags": ["gratiamesh", "caddy", "official"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
+  "graphTooltip": 1,
   "time": { "from": "now-1h", "to": "now" },
   "panels": [
     {
+      "type": "text",
+      "title": "",
+      "id": 20,
+      "gridPos": { "h": 4, "w": 24, "x": 0, "y": 0 },
+      "transparent": true,
+      "options": {
+        "mode": "markdown",
+        "content": "## How to read — Caddy\n\nWhat the client waits on: TLS plus the API. Compare these percentiles with **GratiaMesh / Overview** (API only). If Caddy p95 is far above the API p95, the proxy is the queue.\n\n- **CPU** is cores used by this container. Compose caps it at **1**. The 500 VU run peaked near half a core; red means the cap is full and new TLS handshakes wait.\n- **RSS** is resident memory. Cap **256 MiB**. The same run peaked near 131 MiB. Red before the cap is the OOM warning.\n- **5xx and handler errors at 0** with high latency is a queue, the same pattern as the API load tests. A drop in **upstreams healthy** means Caddy cannot reach `api:8080`.\n- Rates use a **5 minute** window. Scrape interval is 30 s. There is no host CPU exporter; this panel is the proxy, not the whole VPS."
+      }
+    },
+    {
       "type": "stat",
-      "title": "Requests in flight",
+      "title": "In flight",
       "id": 1,
-      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "description": "HTTP requests inside Caddy right now (accepted, not finished).\n\n**Normal:** a handful at idle. Yellow from 100, red from 300. The 200 VU suite sits in the yellow band; 500 VU pushes toward red. High in-flight with 5xx still at zero is queueing.",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 4 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "sum(caddy_http_requests_in_flight)", "refId": "A" }]
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 100 },
+              { "color": "red", "value": 300 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "sum(caddy_http_requests_in_flight{job=\"caddy\"})", "refId": "A" }]
     },
     {
       "type": "stat",
       "title": "Request rate",
       "id": 2,
-      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "description": "Requests per second accepted by Caddy, all status codes.\n\n**Normal:** tracks the load test. On this VPS the full suite reached about 270 req/s at 100 VU and about 400 req/s at 500 VU. The number itself is not a failure.",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 4 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "sum(rate(caddy_http_requests_total[5m]))", "refId": "A" }],
-      "fieldConfig": { "defaults": { "unit": "reqps" } }
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "sum(rate(caddy_http_request_duration_seconds_count{job=\"caddy\"}[5m]))", "refId": "A" }]
     },
     {
-      "type": "timeseries",
-      "title": "Requests by status",
+      "type": "stat",
+      "title": "5xx rate",
       "id": 3,
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "description": "Responses per second whose status is 500–599, counted at the proxy.\n\n**Normal:** 0. Any sustained rate is a failure. Load tests through 500 VU stayed at zero; do not treat a red latency panel as a 5xx.",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 4 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "sum by (code) (rate(caddy_http_request_duration_seconds_count[5m]))", "refId": "A", "legendFormat": "{{code}}" }]
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.05 },
+              { "color": "red", "value": 0.5 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "sum(rate(caddy_http_request_duration_seconds_count{job=\"caddy\",code=~\"5..\"}[5m])) or vector(0)", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "Client p95",
+      "id": 4,
+      "description": "95th percentile of response time at Caddy (TLS + upstream). This is what a browser or k6 sees.\n\n**Normal on the 2 vCPU VPS:** green under 0.4 s, yellow until 1.2 s, red above that (the 500 VU band, still with 0% errors).",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.4 },
+              { "color": "red", "value": 1.2 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le) (rate(caddy_http_response_duration_seconds_bucket{job=\"caddy\"}[5m])))", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "Client p99",
+      "id": 5,
+      "description": "99th percentile at the proxy. This is the tail that stretched when both cores were busy (memory-admin scenario), not an error rate.\n\n**Normal:** green under 0.8 s, yellow until 2 s, red above. The 500 VU run reached about 4 s here with zero failed checks.",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.8 },
+              { "color": "red", "value": 2 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "histogram_quantile(0.99, sum by (le) (rate(caddy_http_response_duration_seconds_bucket{job=\"caddy\"}[5m])))", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "CPU cores",
+      "id": 6,
+      "description": "Process CPU of the Caddy container, in cores (1.0 = the Compose cap).\n\n**Normal:** green under 0.7, yellow until 0.95, red at the cap. The 500 VU peak was about 0.5 cores, so red means a heavier mix than that test (larger bodies or more TLS).",
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 4 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.7 },
+              { "color": "red", "value": 0.95 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "sum(rate(process_cpu_seconds_total{job=\"caddy\"}[5m]))", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "RSS",
+      "id": 7,
+      "description": "Resident memory of the Caddy process. The container limit is 256 MiB; crossing it gets the process killed.\n\n**Normal:** green under 180 MiB, yellow until 240 MiB, red above. The 500 VU peak was about 131 MiB.",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 188743680 },
+              { "color": "red", "value": 251658240 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "process_resident_memory_bytes{job=\"caddy\"}", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "Upstreams healthy",
+      "id": 8,
+      "description": "Minimum of Caddy upstream health (`api:8080` and `grafana:3000`). 1 means every configured upstream answers.\n\n**Normal:** 1. Zero means the proxy is up but a backend is not; clients see 502.",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "min(caddy_reverse_proxy_upstreams_healthy{job=\"caddy\"})", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "Goroutines",
+      "id": 9,
+      "description": "Goroutines inside the Caddy process. A slow climb that never comes back after the load test ends is a leak in the proxy, not in the API (that one is on Overview).\n\n**Normal:** under 200 at idle and during the tests we ran. Yellow from 500, red from 2000.",
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 500 },
+              { "color": "red", "value": 2000 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "go_goroutines{job=\"caddy\"}", "refId": "A" }]
+    },
+    {
+      "type": "stat",
+      "title": "Handler errors",
+      "id": 10,
+      "description": "Caddy handler failures per second (upstream reset, aborted request). These are not HTTP 5xx from the API; the API never produced a status.\n\n**Normal:** 0. A spike together with upstreams healthy = 0 means the API container stopped.",
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.05 },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      },
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "expr": "sum(rate(caddy_http_request_errors_total{job=\"caddy\"}[5m])) or vector(0)", "refId": "A" }]
     },
     {
       "type": "timeseries",
-      "title": "Duration p95",
-      "id": 4,
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "title": "Requests by status class",
+      "id": 11,
+      "description": "Requests per second stacked by status class (2xx, 3xx, 4xx, 5xx). Built from the duration histogram, which carries the status code. `caddy_http_requests_total` does not.\n\n**Normal:** 2xx fills the stack. 3xx is the login redirect. 4xx includes 401 and, only if rate limit is on, 429.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "s" } },
-      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le) (rate(caddy_http_request_duration_seconds_bucket[5m])))", "refId": "A" }]
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": { "mode": "normal", "group": "A" }
+          }
+        }
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [{
+        "expr": "sum by (class) (label_replace(sum by (code) (rate(caddy_http_request_duration_seconds_count{job=\"caddy\"}[5m])), \"class\", \"${1}xx\", \"code\", \"(\\\\d)\\\\d\\\\d\"))",
+        "legendFormat": "{{class}}",
+        "refId": "A"
+      }]
+    },
+    {
+      "type": "timeseries",
+      "title": "Client latency p50 / p95 / p99",
+      "id": 12,
+      "description": "Response duration at Caddy. p50 is the typical request, p95 the usual slow one, p99 the queue when the host is full.\n\n**Normal:** p50 under 0.2 s and p95 under 0.4 s off-peak. On the 500 VU run, p95 near 1.2 s and p99 near 4 s still had no HTTP failures.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "thresholdsStyle": { "mode": "dashed" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.4 },
+              { "color": "red", "value": 1.2 }
+            ]
+          }
+        }
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(caddy_http_response_duration_seconds_bucket{job=\"caddy\"}[5m])))", "legendFormat": "p50", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(caddy_http_response_duration_seconds_bucket{job=\"caddy\"}[5m])))", "legendFormat": "p95", "refId": "B" },
+        { "expr": "histogram_quantile(0.99, sum by (le) (rate(caddy_http_response_duration_seconds_bucket{job=\"caddy\"}[5m])))", "legendFormat": "p99", "refId": "C" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU vs 1 core cap",
+      "id": 13,
+      "description": "Caddy process CPU against the Compose limit of 1 core. The dashed lines are 0.7 and 0.95.\n\n**Normal:** stays under 0.7. The cap line at 1.0 is the cgroup ceiling; the container cannot go above it, so a flat line at 1 means every new connection waits.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "thresholdsStyle": { "mode": "dashed" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.7 },
+              { "color": "red", "value": 0.95 }
+            ]
+          }
+        }
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        { "expr": "sum(rate(process_cpu_seconds_total{job=\"caddy\"}[5m]))", "legendFormat": "caddy cores", "refId": "A" },
+        { "expr": "vector(1)", "legendFormat": "cap 1 core", "refId": "B" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "RSS vs 256 MiB cap",
+      "id": 14,
+      "description": "Resident set of the Caddy process and the container memory cap. Crossing the cap gets the process OOM-killed and clients see 502 until it restarts.\n\n**Normal:** under 180 MiB. Yellow 180–240 MiB. The 256 MiB line is the hard limit.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "thresholdsStyle": { "mode": "dashed" }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 188743680 },
+              { "color": "red", "value": 251658240 }
+            ]
+          }
+        }
+      },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "targets": [
+        { "expr": "process_resident_memory_bytes{job=\"caddy\"}", "legendFormat": "RSS", "refId": "A" },
+        { "expr": "vector(268435456)", "legendFormat": "cap 256 MiB", "refId": "B" }
+      ]
     }
   ]
 }
