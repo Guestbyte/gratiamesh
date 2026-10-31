@@ -130,6 +130,7 @@ func PutResourceACL(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/acl", err)
 		return
 	}
+	resourceacl.InvalidateResourceACL(req.ResourceType, resourceID)
 	audit.Record(ctx, queries, audit.Event{
 		Action: "acl_replaced", ResourceType: req.ResourceType,
 		ResourceID: resourceID.String(),

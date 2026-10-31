@@ -166,6 +166,18 @@ func invalidateAgentToolSnap(agentID uuid.UUID) {
 	agentToolSnaps.Delete(agentID)
 }
 
+// InvalidateAllAgentToolSnaps clears tool/LLM list caches (tool or group CRUD).
+func InvalidateAllAgentToolSnaps() {
+	agentToolSnaps.Range(func(k, _ any) bool {
+		agentToolSnaps.Delete(k)
+		return true
+	})
+	llmNameSnaps.Range(func(k, _ any) bool {
+		llmNameSnaps.Delete(k)
+		return true
+	})
+}
+
 func toolSnapForAgent(ctx context.Context, agentID uuid.UUID) (direct, groups, effective []uuid.UUID) {
 	if v, ok := agentToolSnaps.Load(agentID); ok {
 		s := v.(agentToolSnap)

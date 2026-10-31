@@ -125,10 +125,7 @@ func visibleFor(ctx context.Context, q *db.Queries, uid uuid.UUID, resourceType 
 	if principal != uuid.Nil && principal == uid {
 		return true, nil
 	}
-	n, err := q.CountResourceACL(ctx, db.CountResourceACLParams{
-		ResourceType: resourceType,
-		ResourceID:   resourceID,
-	})
+	n, err := aclRowCount(ctx, q, resourceType, resourceID)
 	if err != nil {
 		return false, err
 	}
@@ -140,6 +137,21 @@ func visibleFor(ctx context.Context, q *db.Queries, uid uuid.UUID, resourceType 
 		ResourceID:   resourceID,
 		UserID:       uid,
 	})
+}
+
+func aclRowCount(ctx context.Context, q *db.Queries, resourceType string, resourceID uuid.UUID) (int64, error) {
+	if n, ok := cachedACLCount(resourceType, resourceID); ok {
+		return n, nil
+	}
+	n, err := q.CountResourceACL(ctx, db.CountResourceACLParams{
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+	})
+	if err != nil {
+		return 0, err
+	}
+	storeACLCount(resourceType, resourceID, n)
+	return n, nil
 }
 
 func userID(ctx context.Context) (uuid.UUID, bool) {
