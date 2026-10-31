@@ -4,8 +4,6 @@
 #   caddy run --config deploy/bare/Caddyfile.public
 
 {$GRATIA_PUBLIC_HOST} {
-	encode gzip
-
 	@product path /api* /v1* /admin* /app* /v2* /health /livez /metrics /docs* /openapi.json /.well-known* /login* /_astro* /lib*
 	handle @product {
 		reverse_proxy 127.0.0.1:8080

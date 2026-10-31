@@ -191,7 +191,7 @@ services:
       PORT: "8080"
       # Optional soft heap cap (unset = no GOMEMLIMIT from compose).
       GOMEMLIMIT: ${GOMEMLIMIT_API:-}
-      GRATIA_RATE_LIMIT_ENABLED: ${GRATIA_RATE_LIMIT_ENABLED:-true}
+      GRATIA_RATE_LIMIT_ENABLED: ${GRATIA_RATE_LIMIT_ENABLED:-false}
       APP_ENV: ${APP_ENV:-}
       GRATIA_COOKIE_SECURE: ${GRATIA_COOKIE_SECURE:-false}
       GRATIA_PUBLIC_BASE_URL: ${GRATIA_PUBLIC_BASE_URL:-}
@@ -317,7 +317,7 @@ services:
       GRATIA_ROLE: worker
       METRICS_PORT: "9091"
       GOMEMLIMIT: ${GOMEMLIMIT_WORKER:-}
-      GRATIA_RATE_LIMIT_ENABLED: ${GRATIA_RATE_LIMIT_ENABLED:-true}
+      GRATIA_RATE_LIMIT_ENABLED: ${GRATIA_RATE_LIMIT_ENABLED:-false}
       APP_ENV: ${APP_ENV:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
@@ -456,7 +456,7 @@ configs:
         }
       }
       {$$GRATIA_PUBLIC_HOST} {
-        encode gzip
+        # No gzip: TLS + JSON is already CPU-bound; compression adds latency.
         # /grafana is Grafana when the observability profile is up. Otherwise Caddy returns 502.
         # Prometheus stays on 127.0.0.1:9090 and is not routed here.
         @grafana path /grafana /grafana/*

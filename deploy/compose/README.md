@@ -75,13 +75,13 @@ Ceilings below are for a 4 GiB host. Reservations are soft. Logs rotate at 10 Mi
 
 | Service | Reservation | Limit |
 |---------|-------------|-------|
-| Postgres | 192 MiB | 1024 MiB, 1 CPU |
+| Postgres | — | none (host RAM) |
 | Bifrost | 128 MiB | 512 MiB |
 | SeaweedFS | 64 MiB | 384 MiB |
-| API | 64 MiB | 512 MiB |
-| Worker | 64 MiB | 768 MiB |
+| API | — | none |
+| Worker | — | none |
 | ai-memory | 32 MiB | 256 MiB |
-| Caddy | 16 MiB | 256 MiB |
+| Caddy | 16 MiB | 256 MiB, 1 CPU |
 
 Postgres, Bifrost, SeaweedFS, ai-memory, and Caddy have healthchecks. API and worker do not: the API image is distroless and the worker image has no HTTP client to probe itself. API waits until Postgres, Bifrost, and SeaweedFS are healthy on first boot.
 
