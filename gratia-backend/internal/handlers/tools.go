@@ -156,6 +156,7 @@ func UpdateTool(w http.ResponseWriter, r *http.Request) {
 		ResourceID: tool.ID.String(), ResourceName: tool.Name,
 		Summary: "updated tool via API",
 	})
+	InvalidateAllAgentToolSnaps()
 	writeToolJSON(w, http.StatusOK, tool)
 }
 
@@ -173,6 +174,7 @@ func DeleteTool(w http.ResponseWriter, r *http.Request) {
 		Action: "delete", ResourceType: "tool",
 		ResourceID: id.String(), Summary: "deleted tool via API",
 	})
+	InvalidateAllAgentToolSnaps()
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -260,6 +262,7 @@ func SetAgentTools(w http.ResponseWriter, r *http.Request) {
 	for _, gid := range req.ToolGroupIDs {
 		_ = q.AddAgentToolGroup(ctx, db.AddAgentToolGroupParams{AgentID: agentID, GroupID: gid})
 	}
+	invalidateAgentToolSnap(agentID)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"agent_id":       agentID,

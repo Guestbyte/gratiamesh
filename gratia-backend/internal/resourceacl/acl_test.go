@@ -9,6 +9,20 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestACLCountCache(t *testing.T) {
+	InvalidateAllResourceACL()
+	id := uuid.New()
+	storeACLCount(TypeAgent, id, 0)
+	n, ok := cachedACLCount(TypeAgent, id)
+	if !ok || n != 0 {
+		t.Fatalf("cache miss: %v %d", ok, n)
+	}
+	InvalidateResourceACL(TypeAgent, id)
+	if _, ok := cachedACLCount(TypeAgent, id); ok {
+		t.Fatal("expected invalidate to clear count")
+	}
+}
+
 func TestOpenWhenNoCaller(t *testing.T) {
 	ok, err := Visible(context.Background(), nil, TypeAgent, uuid.New(), uuid.New())
 	if err != nil || !ok {

@@ -167,6 +167,7 @@ func UpdateToolGroup(w http.ResponseWriter, r *http.Request) {
 		ResourceID: g.ID.String(), ResourceName: g.Slug,
 		Summary: "updated tool group via API",
 	})
+	InvalidateAllAgentToolSnaps()
 	c, _ := q.CountToolsInGroup(ctx, g.ID)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(newToolGroupResponse(g, c))
@@ -211,6 +212,7 @@ func DeleteToolGroup(w http.ResponseWriter, r *http.Request) {
 		ResourceID: id.String(), ResourceName: existing.Slug,
 		Summary: "deleted tool group via API",
 	})
+	InvalidateAllAgentToolSnaps()
 	w.WriteHeader(http.StatusNoContent)
 }
 
