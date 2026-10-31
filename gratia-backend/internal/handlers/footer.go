@@ -84,7 +84,6 @@ func collectHealthComponents(ctx context.Context) map[string]healthComponent {
 	out := map[string]healthComponent{
 		"app":       {Status: "ok"},
 		"postgres":  {Status: "unknown"},
-		"bifrost":   {Status: "unknown"},
 		"seaweedfs": {Status: "unknown"},
 		"worker":    {Status: "unknown"},
 	}
@@ -136,8 +135,6 @@ func collectHealthComponents(ctx context.Context) map[string]healthComponent {
 				out["bifrost"] = healthComponent{Status: "error", Detail: bifrostResp.Status, Latency: time.Since(bifrostStart).Milliseconds()}
 			}
 		}
-	} else {
-		out["bifrost"] = healthComponent{Status: "ok", Detail: "skipped"}
 	}
 	return out
 }

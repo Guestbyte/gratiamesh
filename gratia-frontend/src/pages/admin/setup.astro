@@ -247,13 +247,15 @@ export const prerender = true;
               const data = res.ok ? await res.json() : {};
               const rows = [
                 { name: 'Postgres', value: data.db || 'unavailable', ok: data.db === 'ok' },
-                {
-                  name: 'Bifrost',
-                  value: data.bifrost || 'unavailable',
-                  ok: data.bifrost === 'ok' || data.bifrost === 'skipped',
-                },
-                { name: 'Storage', value: data.storage || 'unavailable', ok: data.storage === 'ok' },
               ];
+              if (data.bifrost != null && data.bifrost !== '') {
+                rows.push({
+                  name: 'Bifrost',
+                  value: data.bifrost,
+                  ok: data.bifrost === 'ok',
+                });
+              }
+              rows.push({ name: 'Storage', value: data.storage || 'unavailable', ok: data.storage === 'ok' });
               this.healthRows = rows;
               return rows.every((r) => r.ok);
             } catch (_e) {
