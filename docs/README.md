@@ -34,6 +34,7 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 |----------|-------------|
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Endpoints, workers, UI pages |
 | [`TESTING.md`](TESTING.md) | Make targets and prerequisites |
+| [`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md) | VPS HTTP/PG load benchmark (k6, reproducible) |
 | [`EXTENDING_AGENTS.md`](EXTENDING_AGENTS.md) | eino, Bifrost, boundaries |
 | [`CLI.md`](CLI.md) | gratiamesh CLI |
 | [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) | Admin copilot tools |
