@@ -71,8 +71,6 @@ func Health(w http.ResponseWriter, r *http.Request) {
 				out["status"] = "degraded"
 			}
 		}
-	} else {
-		out["bifrost"] = "skipped"
 	}
 
 	w.Header().Set("Content-Type", "application/json")

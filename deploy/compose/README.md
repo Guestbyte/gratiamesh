@@ -83,7 +83,9 @@ Ceilings below are for a 4 GiB host. Reservations are soft. Logs rotate at 10 Mi
 | ai-memory | 32 MiB | 256 MiB |
 | Caddy | 16 MiB | 128 MiB |
 
-Postgres, Bifrost, SeaweedFS, ai-memory, and Caddy have healthchecks. API and worker do not: the API image is distroless and the worker image has no HTTP client to probe itself. API waits until Postgres, Bifrost, and SeaweedFS are healthy.
+Postgres, Bifrost, SeaweedFS, ai-memory, and Caddy have healthchecks. API and worker do not: the API image is distroless and the worker image has no HTTP client to probe itself. API waits until Postgres, Bifrost, and SeaweedFS are healthy on first boot.
+
+**Direct upstream (no Bifrost):** when every *enabled* `gratia.llm_providers` row uses `upstream=direct` (OpenRouter today), Gratia skips Bifrost health/footer probes and chat goes straight to the provider API. You may `docker compose stop bifrost` on a small VPS (~512 MiB limit freed). Catalog/discover still uses Bifrost passthrough when the container is up; with Bifrost stopped use registered models only. Postgres keeps an empty `bifrost` schema plus `gratia.bifrost_sync_state` (sync metadata, typically sub‑MB) until you run reconcile again with Bifrost.
 
 See [`.env.example`](.env.example) for every knob.
 
