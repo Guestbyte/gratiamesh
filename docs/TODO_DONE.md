@@ -143,6 +143,7 @@ Docs: [`OPERATIONS.md`](OPERATIONS.md) §1.1.
 | Dockerfile multi-rol api/worker W1–W8 (build + Helm render + tamaños) | ✅ |
 | C2 / C2.b worker sin UI embebida | ⛔ descartado (Δ ~1 MB; no vale la pena) |
 | C6.a/b pgxpool env + métricas Prometheus | ✅ |
+| C6.c reindex advisory lock + job LISTEN fuera de `pgxpool` (conn dedicada; 0.8.5) | ✅ |
 | C10.a DuckDB real (`duckdb` build tag) | ✅ |
 | Auth audit register/logout | ✅ |
 | Logging Sentry (`SENTRY_DSN`) | ✅ 2026-07-04 |
