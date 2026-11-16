@@ -1,3 +1,12 @@
+## 0.8.5
+
+### Fixed
+- Knowledge reindex advisory lock and job `LISTEN` use dedicated `pgx.Conn` sessions outside `pgxpool`, so long embed/LISTEN no longer starve chat/API pool slots.
+
+### Docs
+- `OPERATIONS.md`: DB pool budget formula and session-scoped client notes; PgBouncer session-mode pointer.
+
+
 # Changelog
 
 Todos los cambios notables de este proyecto se documentan aquí.

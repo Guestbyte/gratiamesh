@@ -70,36 +70,55 @@ func StartRunner(ctx context.Context, queries *db.Queries, gateway llmgateway.Ga
 }
 
 func (r *Runner) listen(ctx context.Context) {
-	if db.Pool == nil {
-		return
-	}
 	for {
 		if ctx.Err() != nil {
 			return
 		}
-		conn, err := db.Pool.Acquire(ctx)
+		conn, err := openNotifyConn(ctx)
 		if err != nil {
 			time.Sleep(time.Second)
 			continue
 		}
-		if _, err := conn.Exec(ctx, "LISTEN "+NotifyChannel); err != nil {
-			conn.Release()
+		if err := listenNotifyLoop(ctx, conn, r.signalWake); err != nil {
+			_ = conn.Close(context.WithoutCancel(ctx))
+			if ctx.Err() != nil {
+				return
+			}
 			time.Sleep(time.Second)
 			continue
 		}
-		for {
-			if ctx.Err() != nil {
-				conn.Release()
-				return
-			}
-			n, err := conn.Conn().WaitForNotification(ctx)
-			if err != nil {
-				conn.Release()
-				break
-			}
-			if n != nil {
-				r.signalWake()
-			}
+		_ = conn.Close(context.WithoutCancel(ctx))
+		return
+	}
+}
+
+// openNotifyConn opens a dedicated session for LISTEN (outside pgxpool) so the
+// permanent wait does not consume GRATIA_DB_POOL_MAX_CONNS.
+func openNotifyConn(ctx context.Context) (*pgx.Conn, error) {
+	connectCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(connectCtx, db.DatabaseURL())
+	if err != nil {
+		return nil, fmt.Errorf("notify connect: %w", err)
+	}
+	if _, err := conn.Exec(ctx, "LISTEN "+NotifyChannel); err != nil {
+		_ = conn.Close(context.WithoutCancel(ctx))
+		return nil, fmt.Errorf("notify listen: %w", err)
+	}
+	return conn, nil
+}
+
+func listenNotifyLoop(ctx context.Context, conn *pgx.Conn, onNotify func()) error {
+	for {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		n, err := conn.WaitForNotification(ctx)
+		if err != nil {
+			return err
+		}
+		if n != nil {
+			onNotify()
 		}
 	}
 }

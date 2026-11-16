@@ -396,6 +396,36 @@ Revertir: `--set tika.enabled=true` + esperar `/version` OK. Re-ingest docs `ski
 
 ## 6. Mantenimiento
 
+### DB pool (`pgxpool`) y sesiones dedicadas
+
+Vars (defaults in `gratia-backend/internal/db/connect.go`):
+
+| Env | Default | Notes |
+|-----|---------|--------|
+| `GRATIA_DB_POOL_MAX_CONNS` | `NumCPU * 4` | Per process (api and worker each have their own pool) |
+| `GRATIA_DB_POOL_MIN_CONNS` | `2` | Warm floor |
+| `GRATIA_DB_POOL_MAX_CONN_LIFETIME` | `30m` | + 20% jitter |
+| `GRATIA_DB_POOL_MAX_CONN_IDLE` | `5m` | |
+| `GRATIA_DB_POOL_HEALTHCHECK` | `30s` | |
+
+**Budget** (all clients sharing one Postgres):
+
+```text
+api_replicas × MAX_CONNS
+  + worker_replicas × MAX_CONNS
+  + worker_replicas × 1          # dedicated LISTEN conn (outside pool)
+  + concurrent_reindexes × 1     # dedicated advisory-lock conn while reindex/embed runs
+  + Bifrost max_open_conns
+  + admin / migrations headroom
+  ≤ max_connections
+```
+
+Chat / `/v1/responses` / agent run do **not** hold a pool connection during Bifrost/SSE. Knowledge reindex keeps an advisory lock on a **dedicated** session (not a pool slot) for the whole rebuild+embed so `gratia_dbpool_acquired_conns` must not stick near max for minutes during reindex.
+
+Watch Prometheus: `gratia_dbpool_empty_acquire_total`, `gratia_dbpool_acquire_seconds_total`, `gratia_dbpool_acquired_conns`.
+
+PgBouncer (if introduced): **session** mode required — LISTEN and advisory locks are session-scoped. See [`PGBOUNCER_PRODUCTION_K8S.md`](PGBOUNCER_PRODUCTION_K8S.md).
+
 ### PostgreSQL 18 — async I/O (fase B)
 
 El chart k3s-dev fija `postgres.ioMethod: worker` → contenedor `postgres -c io_method=worker` ([`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)).

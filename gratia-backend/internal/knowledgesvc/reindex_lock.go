@@ -5,11 +5,12 @@ import (
 	"encoding/binary"
 	"fmt"
 	"log"
+	"time"
 
 	"gratia/internal/db"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5"
 )
 
 // knowledgeReindexLockKey maps a collection id to a pg_advisory_lock key.
@@ -19,24 +20,20 @@ func knowledgeReindexLockKey(id uuid.UUID) int64 {
 
 // withKnowledgeReindexLock serializes full reindex for one collection across workers.
 //
-// IMPORTANT: pg_advisory_lock is session-scoped. Acquire + unlock MUST use the
-// same *pgxpool.Conn; unlocking via Pool.Exec can hit another session and leave
-// the lock held until that connection is closed (Air reload / pool churn),
-// which surfaces as spurious "knowledge index already in progress" on ingest.
+// IMPORTANT: pg_advisory_lock is session-scoped. Lock + unlock MUST use the same
+// PostgreSQL session. We open a dedicated pgx.Conn (outside pgxpool) so the lock
+// can stay held for the whole fn — including Bifrost EmbedBatch — without
+// occupying a pool slot that chat/API need.
 func withKnowledgeReindexLock(ctx context.Context, knowledgeID uuid.UUID, fn func() error) error {
-	if db.Pool == nil {
-		return fn()
-	}
-	return withKnowledgeReindexLockPool(ctx, db.Pool, knowledgeID, fn)
-}
-
-func withKnowledgeReindexLockPool(ctx context.Context, pool *pgxpool.Pool, knowledgeID uuid.UUID, fn func() error) error {
 	key := knowledgeReindexLockKey(knowledgeID)
-	conn, err := pool.Acquire(ctx)
+
+	connectCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(connectCtx, db.DatabaseURL())
 	if err != nil {
-		return fmt.Errorf("reindex lock acquire conn: %w", err)
+		return fmt.Errorf("reindex lock connect: %w", err)
 	}
-	defer conn.Release()
+	defer conn.Close(context.WithoutCancel(ctx))
 
 	var acquired bool
 	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, key).Scan(&acquired); err != nil {

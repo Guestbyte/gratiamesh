@@ -18,6 +18,8 @@
 
 **Recomendación:** adoptar PgBouncer como **servicio compartido del chart de datos** (no sidecar por pod de Gratia), modo **`session`**, y acotar `pgxpool` por réplica. Reservar `transaction` solo tras pruebas de carga con pgvector y jobs largos.
 
+**Session-scoped clients outside `pgxpool`:** job `LISTEN` and knowledge reindex advisory locks use dedicated `pgx.Conn` sessions (see `docs/OPERATIONS.md` §DB pool). They still need session affinity through any pooler.
+
 ---
 
 ## 2. Situación actual
