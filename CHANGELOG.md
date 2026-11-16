@@ -1,12 +1,3 @@
-## 0.8.5
-
-### Fixed
-- Knowledge reindex advisory lock and job `LISTEN` use dedicated `pgx.Conn` sessions outside `pgxpool`, so long embed/LISTEN no longer starve chat/API pool slots.
-
-### Docs
-- `OPERATIONS.md`: DB pool budget formula and session-scoped client notes; PgBouncer session-mode pointer.
-
-
 # Changelog
 
 Todos los cambios notables de este proyecto se documentan aquí.
@@ -196,6 +187,16 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - fix(assistant): allow agent introspection and recover unknown tool calls
 
 ## [Unreleased]
+
+## [0.8.5] - 2026-11-16
+
+### Fixes
+
+- fix(db): knowledge reindex advisory lock and job `LISTEN` use dedicated `pgx.Conn` outside `pgxpool` (pool slots stay free during embed/LISTEN)
+
+### Docs
+
+- `OPERATIONS.md`: DB pool budget formula and session-scoped client notes; PgBouncer session-mode pointer
 
 ## [0.8.4] - 2026-10-30
 
