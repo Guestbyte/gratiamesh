@@ -21,7 +21,8 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | Document | Description |
 |----------|-------------|
 | [`DEPLOY.md`](DEPLOY.md) | Production deployment |
-| [`OPERATIONS.md`](OPERATIONS.md) | Jobs, troubleshooting, maintenance |
+| [`OPERATIONS.md`](OPERATIONS.md) | Jobs, troubleshooting, maintenance (incluye §DB pool) |
+| [`PGBOUNCER_PRODUCTION_K8S.md`](PGBOUNCER_PRODUCTION_K8S.md) | Propuesta PgBouncer (session mode; presupuesto conexiones) |
 | [`RELEASE_BINARIES.md`](RELEASE_BINARIES.md) | api/worker Linux binaries |
 | [`../deploy/compose/README.md`](../deploy/compose/README.md) | Docker Compose install |
 | [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) | MCP sandboxes operations |

@@ -26,22 +26,16 @@
 
 ### 2.1 Clientes de PostgreSQL
 
-| Cliente | Pool | Conexiones típicas (sin tuning) |
-|---------|------|----------------------------------|
-| **gratiamesh** (Deployment, N réplicas) | `pgxpool` — un pool por proceso; sin `MaxConns` explícito | Default pgx: `max(4, 4 × NumCPU)` por pod |
+| Cliente | Pool | Conexiones típicas |
+|---------|------|--------------------|
+| **gratiamesh api** (×N) | `pgxpool` por proceso; `GRATIA_DB_POOL_MAX_CONNS` (default `NumCPU×4`) | Ver `docs/OPERATIONS.md` §DB pool |
+| **gratiamesh worker** (×M) | Mismo `pgxpool` + **1** `pgx.Conn` dedicada `LISTEN` (fuera del pool) | +1 backend PG por worker siempre |
+| **reindex knowledge** | **1** `pgx.Conn` dedicada mientras dura advisory lock + embed | +1 backend PG por reindex concurrente (suele ser 0–1) |
 | **bifrost** | `max_open_conns: 20` en `bifrost_config.json` | Hasta 20 por instancia Bifrost |
 | **Goose** (migraciones al arranque) | Conexión puntual | 1 por arranque de cada pod que migre |
-| **River** (jobs async, planificado) | Compartiría el mismo `pgxpool` | Misma réplica que la API |
+| **background_jobs** | Comparte el `pgxpool` del proceso worker (claim `SKIP LOCKED`) | No es River |
 
-Referencia código pool Gratia:
-
-```15:46:gratia-backend/internal/db/connect.go
-func Connect() error {
-	// ...
-	config, err := pgxpool.ParseConfig(url)
-	// AfterConnect: registro OID tipo pgvector en cada conexión nueva
-	pool, err := pgxpool.NewWithConfig(context.Background(), config)
-```
+Pool knobs: `gratia-backend/internal/db/connect.go` (`GRATIA_DB_POOL_*`). LISTEN/advisory: fuera del pool desde **0.8.5**.
 
 ### 2.2 Despliegue
 
@@ -54,23 +48,25 @@ func Connect() error {
 
 ## 3. Problema que resuelve PgBouncer
 
-En K8s, cada réplica de `gratiamesh` abre su propio `pgxpool`. Sin límites explícitos:
+En K8s, cada réplica api/worker abre su propio `pgxpool` (límites vía `GRATIA_DB_POOL_*`). Además hay backends **fuera del pool**:
 
 ```
-conexiones_app ≈ réplicas_gratiamesh × MaxConns_pgx
-conexiones_bifrost ≈ réplicas_bifrost × max_open_conns
-total ≈ conexiones_app + conexiones_bifrost + admin + backups + margen
+conexiones ≈ (api_replicas + worker_replicas) × MaxConns_pgx
+           + worker_replicas × 1              # LISTEN dedicado
+           + concurrent_reindexes × 1         # advisory lock dedicado
+           + bifrost_replicas × max_open_conns
+           + admin / migrations / margen
 ```
 
-Ejemplo conservador (pod con `limits.cpu: 2` → NumCPU=2 → MaxConns pgx = 8):
+Ejemplo conservador (pod `limits.cpu: 2` → default MaxConns = 8; 1 worker, 0 reindex):
 
-| Réplicas Gratia | MaxConns/pod | Bifrost (×1, 20 conns) | Total orientativo |
-|-----------------|--------------|-------------------------|-------------------|
-| 1 | 8 | 20 | ~28 |
-| 3 | 8 | 20 | ~44 |
-| 5 | 8 | 20 | ~60 |
-| 10 | 8 | 20 | ~100 |
-| 10 | 16 (CPU 4) | 20 | **~180** → supera `max_connections=100` |
+| Réplicas api | MaxConns/pod | Worker (+LISTEN) | Bifrost (×1, 20) | Total orientativo |
+|--------------|--------------|------------------|------------------|-------------------|
+| 1 | 8 | 8+1 | 20 | ~37 |
+| 3 | 8 | 8+1 | 20 | ~53 |
+| 5 | 8 | 8+1 | 20 | ~69 |
+| 10 | 8 | 8+1 | 20 | ~109 → riesgo con `max_connections=100` |
+| 10 | 16 (CPU 4) | 16+1 | 20 | **~197** |
 
 PgBouncer **multiplexa** muchas conexiones de cliente (pods) sobre **pocas** conexiones reales al servidor Postgres.
 
@@ -109,19 +105,11 @@ PgBouncer **multiplexa** muchas conexiones de cliente (pods) sobre **pocas** con
 
 ### Opción C — Sin PgBouncer; solo tuning `pgxpool` + Postgres
 
-Válida si `réplicas × MaxConns` + Bifrost **siempre** &lt; 70–80% de `max_connections`.
+Válida si el presupuesto de §3 (pool + LISTEN + reindex + Bifrost) **siempre** &lt; 70–80% de `max_connections`.
 
-Implementación mínima en Go (propuesta de código futuro):
+Tuning ya implementado (`GRATIA_DB_POOL_*` en `internal/db/connect.go`; ver `docs/OPERATIONS.md` §DB pool). Fijar valores por Deployment en Helm/Compose; no hace falta otro knobs con nombres distintos.
 
-```go
-// internal/db/connect.go — propuesta
-config.MaxConns = envInt("PG_POOL_MAX_CONNS", 10)
-config.MinConns = envInt("PG_POOL_MIN_CONNS", 2)
-config.MaxConnLifetime = 30 * time.Minute
-config.MaxConnIdleTime = 5 * time.Minute
-```
-
-Helm: `PG_POOL_MAX_CONNS` distinto por entorno; HPA max replicas acotado por fórmula de la §3.
+Helm: `GRATIA_DB_POOL_MAX_CONNS` distinto por entorno/rol; HPA max replicas acotado por fórmula de la §3.
 
 ---
 
@@ -155,8 +143,8 @@ pgbouncer:
 gratiamesh:
   replicaCount: 3
   env:
-    PG_POOL_MAX_CONNS: "10"
-    PG_POOL_MIN_CONNS: "2"
+    GRATIA_DB_POOL_MAX_CONNS: "10"
+    GRATIA_DB_POOL_MIN_CONNS: "2"
   database:
     # Antes: gratia-postgres:5432
     host: gratia-pgbouncer
@@ -197,10 +185,11 @@ Bajar `max_open_conns` de 20 → 10 si todo pasa por el mismo PgBouncer.
 Documentar en el chart:
 
 ```text
-maxReplicas_gratiamesh ≤ floor((max_db_connections - conns_bifrost - reserva) / PG_POOL_MAX_CONNS)
+maxReplicas ≤ floor((max_db_connections - conns_bifrost - workers - reserva) / GRATIA_DB_POOL_MAX_CONNS)
+# workers ≈ worker_replicas × (MaxConns + 1 LISTEN); reserva incluye margen + reindex ocasional
 ```
 
-Ejemplo: Postgres `max_connections=100`, reserva 15, Bifrost 10, `PG_POOL_MAX_CONNS=10` → máx. ~7 réplicas Gratia solo por PG (PgBouncer permite relajar el cuello **server-side** con `default_pool_size`).
+Ejemplo: Postgres `max_connections=100`, reserva 15, Bifrost 10, 1 worker (MaxConns 10 + LISTEN) → `GRATIA_DB_POOL_MAX_CONNS=10` → máx. ~6 réplicas api solo por PG (PgBouncer relaja el cuello **server-side** con `default_pool_size`).
 
 ---
 
@@ -219,7 +208,7 @@ Consideraciones específicas:
 1. **`AfterConnect` + pgvector** — requiere que cada conexión de backend registre el codec; en `session` mode el mapping se mantiene en la vida de la sesión cliente↔server.
 2. **`search_path=gratia,public`** — mantener en `DATABASE_URL` (ya es obligatorio en `DEPLOY.md`).
 3. **Queries largas** (Tika ingest, embeddings bulk) — ocupan un slot server mientras corren; PgBouncer no acorta su duración.
-4. **LISTEN/NOTIFY, advisory locks, temp tables** — no usados hoy en el core; si River o DLQ los usan en el futuro, validar con `session` mode.
+4. **LISTEN/NOTIFY + advisory locks** — **en uso** (job wake `LISTEN gratia_background_jobs`; reindex `pg_advisory_lock` en conn dedicada). Obligan **`session` mode**. `transaction` mode rompería ambos.
 
 ---
 
@@ -258,7 +247,7 @@ Usuario dedicado (propuesta):
 | Fase | Acción | Criterio de éxito |
 |------|--------|-------------------|
 | **0 — Baseline** | Métricas: `pg_stat_activity`, conexiones por `application_name`, alerta si &gt; 80% `max_connections` | Dashboard o query documentada en runbook |
-| **1 — Tuning sin pooler** | `PG_POOL_MAX_CONNS` en Go + values Helm; bajar Bifrost `max_open_conns` | Carga nominal estable; conexiones acotadas |
+| **1 — Tuning sin pooler** | `GRATIA_DB_POOL_MAX_CONNS` por rol (api/worker) + values Helm; bajar Bifrost `max_open_conns` | Carga nominal estable; conexiones acotadas |
 | **2 — PgBouncer en staging** | Deploy PgBouncer; apps apuntan a `:6432`; `pool_mode=session` | E2E + `make test` + smoke chat/RAG/reindex |
 | **3 — Prod** | Cutover `DATABASE_URL`; Job migraciones directo a PG | Sin `too many connections`; latencia p95 estable |
 | **4 — Optimización** | Evaluar `transaction` + pruebas pgvector; HPA según §5.5 | Solo si fase 3 insuficiente y tests verdes |
@@ -269,10 +258,10 @@ Usuario dedicado (propuesta):
 
 - **PgBouncer:** `SHOW POOLS;`, `SHOW STATS;`, `SHOW CLIENTS;` (admin console o exporter Prometheus si se añade).
 - **Postgres:** `numbackends`, `max_connections`, waits en `pg_locks`.
-- **Gratia:** métricas existentes (`gratia_http_*`); añadir opcional gauge `gratia_db_pool_acquired` si se expone stats de `pgxpool.Stat()`.
-- **Alertas:** conexiones PG &gt; 85%; PgBouncer `cl_waiting` &gt; 0 sostenido; errores `53300` (too_many_connections).
+- **Gratia:** `gratia_http_*` + `gratia_dbpool_*` (`internal/metrics/dbpool.go`: acquired/idle/empty_acquire/acquire_seconds).
+- **Alertas:** conexiones PG &gt; 85%; `gratia_dbpool_empty_acquire_total` / acquired≈max; PgBouncer `cl_waiting` &gt; 0 sostenido; errores `53300` (too_many_connections).
 
-Runbook en `docs/OPERATIONS.md` (futuro): enlace a este doc y procedimiento de rollback (volver `DATABASE_URL` al primario).
+Runbook pool: `docs/OPERATIONS.md` §DB pool. Rollback PgBouncer: volver `DATABASE_URL` al primario Postgres.
 
 ---
 
@@ -294,29 +283,34 @@ Runbook en `docs/OPERATIONS.md` (futuro): enlace a este doc y procedimiento de r
 |---------|--------|
 | **Dev / compose** | No desplegar PgBouncer; opcional documentar perfil `docker-compose.pgbouncer.yml` solo para QA |
 | **Prod K8s, 1–2 réplicas, tráfico bajo** | Fase 1 (tuning `pgxpool`) puede bastar |
-| **Prod K8s, HPA ≥ 3, jobs River activos** | Fase 2–3 PgBouncer **`session`** + migraciones directas |
+| **Prod K8s, HPA ≥ 3, worker + jobs activos** | Fase 2–3 PgBouncer **`session`** + migraciones directas |
 | **Managed PG con proxy incluido** (RDS Proxy, etc.) | Evaluar proxy del proveedor antes de operar PgBouncer propio |
 
 ---
 
 ## 12. Tareas de implementación en el repo (backlog)
 
-- [ ] Variables `PG_POOL_MAX_CONNS`, `PG_POOL_MIN_CONNS`, lifetimes en `internal/db/connect.go`
+- [x] Variables `GRATIA_DB_POOL_*` + lifetimes en `internal/db/connect.go`
+- [x] Métricas `gratia_dbpool_*` (`internal/metrics/dbpool.go`)
+- [x] LISTEN + reindex advisory lock fuera de `pgxpool` (0.8.5); runbook en `OPERATIONS.md` §DB pool
 - [ ] Documentar fórmula HPA en chart Helm (repo chart o `docs/DEPLOY.md`)
 - [ ] Manifests / subchart PgBouncer (`k8s/` o `helm/gratia-data/`) — **no existe aún**
 - [ ] Job `gratia-migrate` con URL directa al primario
 - [ ] Actualizar `bifrost_config.json` ejemplo y `.env.example` con host pooler
 - [ ] Prueba de integración opcional: compose profile con PgBouncer
-- [ ] Entrada en `docs/OPERATIONS.md` § troubleshooting `too many connections`
+- [ ] Alerta Prometheus `too many connections` / `empty_acquire` en chart observability
 
 ---
 
 ## 13. Referencias internas
 
-- `gratia-backend/internal/db/connect.go` — pool pgx
+- `gratia-backend/internal/db/connect.go` — pool pgx (`GRATIA_DB_POOL_*`)
+- `gratia-backend/internal/jobs/runner.go` — LISTEN dedicado
+- `gratia-backend/internal/knowledgesvc/reindex_lock.go` — advisory lock dedicado
+- `docs/OPERATIONS.md` — §DB pool
 - `bifrost_config.json` — `max_open_conns`
 - `docs/DEPLOY.md` — `DATABASE_URL`, HA
 
 ---
 
-*Documento generado como propuesta de arquitectura; no implica cambios desplegados hasta completar el backlog §12.*
+*Propuesta de arquitectura PgBouncer. Pool tuning + sesiones dedicadas LISTEN/reindex ya en código (0.8.5); el resto del backlog §12 sigue pendiente de deploy.*
