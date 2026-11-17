@@ -15,6 +15,7 @@ State of features: [`STATUS.md`](../STATUS.md). Public roadmap summary: [`PUBLIC
 | Agents (eino graphs) | Build → Agents, `/api/v1/agents/*` | Bifrost, optional knowledge/tools |
 | Knowledge + hybrid RAG | Discover → Knowledge, `/api/v1/knowledge/*` | PostgreSQL pgvector, worker, extraction (Tika or internal) |
 | Background jobs | Operate → Jobs | PostgreSQL `background_jobs`, worker role |
+| Tool invocations (ops) | Operate → Tool invocations | `tool_invocations` audit log; agent `tool_policy` + doom-loop in run budget |
 | End-user chat | `/app/*` | Same as agents + branding settings |
 | Admin Console | `/admin/*` | API embed static UI |
 

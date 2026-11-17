@@ -11,14 +11,14 @@
 |---|------|---------------------------|--------|
 | — | **Instalar GratiaMesh** (Compose; local o VPS) | Probar agentes con mis datos sin montar k8s | **P0** ✅ [`deploy/compose/`](../deploy/compose/) · wizard en curso |
 | — | **Bare-metal / binarios Linux** | Desplegar api+worker sin Kubernetes obligatorio | **P0** ✅ [`docs/RELEASE_BINARIES.md`](docs/RELEASE_BINARIES.md) |
-| — | **Tracing de agentes** | Ver pasos LLM/tools/knowledge y bucles | 📋 propuesto |
+| — | **Tracing de agentes** | Ver pasos LLM/tools/knowledge y bucles | ✅ parcial · Runs + Tool invocations (2026-11-17); traza deep OTel sigue opt-in |
 | — | **Red team (Eval)** | Dataset adversarial + juez sobre un agente | 📋 investigación |
 | — | **Blueprints de agente** | Reutilizar conducta sin copiar tools/knowledge | 📋 propuesto |
-| — | **Fuzzing / property tests** | Regresión sin gastar LLM (`make fuzz`) | 📋 propuesto · prioridad alta |
+| — | **Fuzzing / property tests** | Regresión sin gastar LLM (`make fuzz`) | ✅ F1–F2 · `make fuzz` |
 | — | **RBAC / OIDC** | Cada usuario ve solo lo permitido | ⏸ pausado |
-| 1 | L2 gates (pause-HITL + schema) | Aprobación humana antes de actuar | Planificado |
-| 2 | Tools runtime | Tools auditadas, sin doom-loops | En curso · MCP PoC ✅ |
-| 3–6 | NHI, MCP policy, sandboxes, grants | Autonomía gobernada | Planificado |
+| 1 | L2 gates (pause-HITL + schema) | Aprobación humana antes de actuar | Schema ✅ · HITL motor+Audit ✅ · **bandeja Operate / chat HITL postergada** |
+| 2 | Tools runtime | Tools auditadas, sin doom-loops | ✅ A–C (doom UI, invocations, tool_policy) · MCP PoC ✅ |
+| 3–6 | NHI, MCP policy, sandboxes, grants | Autonomía gobernada | Planificado · MCP `allowed_tools` ✅; egress FQDN ⏸ |
 | 7–14 | Multi-tenant, FinOps, … | Ver backlog interno | Varios |
 
 ---

@@ -23,7 +23,7 @@ Una sesión lleva **un** `llm_id` o **un** `agent_id`.
 - **chain**: ejecuta los pasos en orden; cada paso es otro leaf. Mis Documentos solo entran en el agente raíz.
 - **external**: no se ejecuta.
 
-Antes del grafo se aplican guardrails, cuota y el chequeo de PII. El retriever junta el knowledge del agente con los documentos personales del usuario, filtrados por ACL. Las tools de riesgo pueden parar en HITL. Un run `async` encola `AgentRunJob` y el worker repite el mismo camino.
+Antes del grafo se aplican guardrails, cuota y el chequeo de PII. El retriever junta el knowledge del agente con los documentos personales del usuario, filtrados por ACL. El toolset efectivo respeta `agents.tool_policy` (allow/deny por nombre). Las tools de riesgo pueden parar en HITL (aprobación hoy en Manage → Audit; bandeja Operate postergada). Un run `async` encola `AgentRunJob` y el worker repite el mismo camino.
 
 ![Run de un agente](assets/flow-agents.png)
 

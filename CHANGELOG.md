@@ -191,6 +191,11 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 ### Features
 
 - feat(agents): expose doom-loop threshold and run signal
+- feat(tools): Operate tool-invocations page and per-agent tool_policy allow/deny
+
+### Docs
+
+- STATUS / PUBLIC_ROADMAP / TODO_DONE / GUARDRAILS: tools runtime A–C closed; HITL Operate inbox deferred
 
 ## [Unreleased]
 
