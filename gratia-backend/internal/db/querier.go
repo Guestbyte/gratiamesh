@@ -134,6 +134,7 @@ type Querier interface {
 	CountWebhookTriggers(ctx context.Context) (CountWebhookTriggersRow, error)
 	CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (GratiaAPIKey, error)
 	CreateAgent(ctx context.Context, arg CreateAgentParams) (GratiaAgent, error)
+	CreateAgentChannel(ctx context.Context, arg CreateAgentChannelParams) (GratiaAgentChannel, error)
 	CreateAgentMemory(ctx context.Context, arg CreateAgentMemoryParams) (GratiaAgentMemory, error)
 	CreateAgentRun(ctx context.Context, arg CreateAgentRunParams) (GratiaAgentRun, error)
 	// Agent versioning (docs/PLAN_AGENT_VERSIONING.md). Snapshots live in
@@ -182,6 +183,7 @@ type Querier interface {
 	CreateWebhookTrigger(ctx context.Context, arg CreateWebhookTriggerParams) (GratiaWebhookTrigger, error)
 	DecideHITLRequest(ctx context.Context, arg DecideHITLRequestParams) (GratiaHitlRequest, error)
 	DeleteAgent(ctx context.Context, id uuid.UUID) error
+	DeleteAgentChannel(ctx context.Context, id uuid.UUID) error
 	DeleteAgentMemory(ctx context.Context, id uuid.UUID) error
 	DeleteAgentMemoryMembers(ctx context.Context, memoryID uuid.UUID) error
 	DeleteAgentMemoryMembersForAgent(ctx context.Context, agentID uuid.UUID) error
@@ -244,6 +246,8 @@ type Querier interface {
 	GetAPIKeyByHash(ctx context.Context, keyHash string) (GratiaAPIKey, error)
 	GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, error)
 	GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error)
+	GetAgentChannelByAPIKeyHash(ctx context.Context, keyHash pgtype.Text) (GratiaAgentChannel, error)
+	GetAgentChannelByID(ctx context.Context, id uuid.UUID) (GratiaAgentChannel, error)
 	GetAgentMemoryByID(ctx context.Context, id uuid.UUID) (GratiaAgentMemory, error)
 	GetAgentMemoryBySlug(ctx context.Context, slug string) (GratiaAgentMemory, error)
 	GetAgentMemoryCredential(ctx context.Context, agentID uuid.UUID) (GratiaAgentMemoryCredential, error)
@@ -377,6 +381,7 @@ type Querier interface {
 	LastAutoscalingEventForTarget(ctx context.Context, arg LastAutoscalingEventForTargetParams) (GratiaAutoscalingEvent, error)
 	LatestEvalDatasetVersionID(ctx context.Context, datasetID uuid.UUID) (uuid.UUID, error)
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
+	ListAgentChannelsByAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaAgentChannel, error)
 	ListAgentMemories(ctx context.Context) ([]GratiaAgentMemory, error)
 	ListAgentMemoryMembers(ctx context.Context, memoryID uuid.UUID) ([]ListAgentMemoryMembersRow, error)
 	ListAgentMemoryMembershipsForAgent(ctx context.Context, agentID uuid.UUID) ([]ListAgentMemoryMembershipsForAgentRow, error)
@@ -566,6 +571,7 @@ type Querier interface {
 	SealKnowledgeInline(ctx context.Context, arg SealKnowledgeInlineParams) error
 	SealLLMProviderAPIKey(ctx context.Context, arg SealLLMProviderAPIKeyParams) error
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
+	SetAgentChannelKey(ctx context.Context, arg SetAgentChannelKeyParams) (GratiaAgentChannel, error)
 	SetAgentLLMByIndicator(ctx context.Context, arg SetAgentLLMByIndicatorParams) (int64, error)
 	SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiveVersionNumberParams) (GratiaAgent, error)
 	SetAgentSponsor(ctx context.Context, arg SetAgentSponsorParams) (GratiaAgent, error)
@@ -585,6 +591,7 @@ type Querier interface {
 	SyncUserLegacyRole(ctx context.Context, arg SyncUserLegacyRoleParams) error
 	TopLLMsByUsageSince(ctx context.Context, arg TopLLMsByUsageSinceParams) ([]TopLLMsByUsageSinceRow, error)
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
+	TouchAgentChannelUsed(ctx context.Context, id uuid.UUID) error
 	// Zero rows means this worker no longer owns the job (reclaimed or finished).
 	TouchBackgroundJobHeartbeat(ctx context.Context, arg TouchBackgroundJobHeartbeatParams) (int64, error)
 	TouchConversationUpdatedAt(ctx context.Context, id uuid.UUID) error
@@ -593,6 +600,7 @@ type Querier interface {
 	TryAcquireKnowledgeIndexLock(ctx context.Context, arg TryAcquireKnowledgeIndexLockParams) (GratiaKnowledge, error)
 	UpdateAgent(ctx context.Context, arg UpdateAgentParams) (GratiaAgent, error)
 	UpdateAgentCatalogBindings(ctx context.Context, arg UpdateAgentCatalogBindingsParams) (GratiaAgent, error)
+	UpdateAgentChannel(ctx context.Context, arg UpdateAgentChannelParams) (GratiaAgentChannel, error)
 	UpdateAgentDraftConfig(ctx context.Context, arg UpdateAgentDraftConfigParams) (GratiaAgent, error)
 	UpdateAgentEvalSuiteID(ctx context.Context, arg UpdateAgentEvalSuiteIDParams) (GratiaAgent, error)
 	UpdateAgentGovernance(ctx context.Context, arg UpdateAgentGovernanceParams) error

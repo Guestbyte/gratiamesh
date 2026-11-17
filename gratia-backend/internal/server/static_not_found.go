@@ -32,6 +32,13 @@ func spaIndexFallback(urlPath string) string {
 	if strings.HasPrefix(clean, "/app/c/") {
 		return "app/index.html"
 	}
+	// /embed/{uuid} → embed/index.html (channel id is client-side)
+	if strings.HasPrefix(clean, "/embed/") {
+		rest := strings.TrimPrefix(clean, "/embed/")
+		if rest != "" && !strings.Contains(rest, "/") {
+			return "embed/index.html"
+		}
+	}
 	return ""
 }
 

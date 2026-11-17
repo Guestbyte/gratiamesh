@@ -24,11 +24,15 @@ type TokenService struct {
 	secret []byte
 }
 
+const tokenUseEmbed = "embed"
+
 // Claims representa los claims utilizados en los tokens de acceso y refresh.
 type Claims struct {
-	Email string `json:"email"`
-	Role  string `json:"role"`
-	Use   string `json:"use,omitempty"` // "access" | "refresh"
+	Email           string `json:"email"`
+	Role            string `json:"role"`
+	Use             string `json:"use,omitempty"` // "access" | "refresh" | "embed"
+	EmbedChannelID  string `json:"emb,omitempty"`
+	EmbedAgentID    string `json:"aid,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -110,16 +114,39 @@ func (s *TokenService) ParseRefreshToken(tokenString string) (*Claims, error) {
 	return claims, nil
 }
 
-// ParseAccessToken valida un JWT de acceso (use vacío o "access" por compatibilidad).
+// ParseAccessToken valida un JWT de acceso (use vacío o "access" por compatibilidad)
+// o un token de canal embed (use=embed) para /api/v1/chat y /agents/.../run.
 func (s *TokenService) ParseAccessToken(tokenString string) (*Claims, error) {
 	claims, err := s.parseToken(tokenString)
 	if err != nil {
 		return nil, err
 	}
-	if claims.Use != "" && claims.Use != tokenUseAccess {
+	if claims.Use != "" && claims.Use != tokenUseAccess && claims.Use != tokenUseEmbed {
 		return nil, errors.New("not an access token")
 	}
 	return claims, nil
+}
+
+// GenerateEmbedToken mints a short-lived guest JWT for a web_embed channel.
+// Subject is the channel owner (created_by) so RBAC/chat sessions keep a real user_id.
+func (s *TokenService) GenerateEmbedToken(ownerID uuid.UUID, email, role, channelID, agentID string, ttl time.Duration) (string, error) {
+	if ttl <= 0 {
+		ttl = time.Hour
+	}
+	claims := &Claims{
+		Email:          email,
+		Role:           role,
+		Use:            tokenUseEmbed,
+		EmbedChannelID: channelID,
+		EmbedAgentID:   agentID,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   ownerID.String(),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl)),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString(s.secret)
 }
 
 func (s *TokenService) parseToken(tokenString string) (*Claims, error) {

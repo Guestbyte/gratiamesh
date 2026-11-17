@@ -179,6 +179,13 @@ func ResolveBearer(ctx context.Context, queries *db.Queries, tokenSvc *TokenServ
 		}
 		return user.ID, nil
 	}
+	if strings.HasPrefix(token, ChannelAPIKeyPrefix) {
+		ch, err := ChannelFromAPIKey(ctx, queries, token)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		return OwnerUserIDForChannel(ch)
+	}
 	claims, err := tokenSvc.ParseAccessToken(token)
 	if err != nil {
 		return uuid.Nil, errors.New("invalid token")

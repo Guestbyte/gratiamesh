@@ -1,0 +1,93 @@
+---
+import '@styles/global.css';
+import '@lib/gratia-theme.css';
+import '@styles/app-chat.css';
+import '@styles/app-chat-markdown.css';
+import '@styles/embed-chat.css';
+import FaviconLinks from '@components/FaviconLinks.astro';
+import brandingRaw from '@lib/branding.js?raw';
+
+export const prerender = true;
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <FaviconLinks />
+    <title>Chat — GratiaMesh</title>
+    <script is:inline>
+      (function () {
+        try {
+          var v = localStorage.getItem('gratia-mesh-theme');
+          document.documentElement.setAttribute('data-theme', v === 'dark' ? 'dark' : 'light');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+    <script is:inline set:html={brandingRaw}></script>
+  </head>
+  <body class="embed-body">
+    <div
+      class="embed"
+      x-data="gEmbedChat()"
+      x-init="init()"
+      data-testid="embed-chat"
+    >
+      <header class="embed__head">
+        <div class="embed__brand">
+          <img class="embed__avatar" data-gm-brand-avatar alt="" width="32" height="32" hidden />
+          <img class="embed__avatar" :src="agentAvatar" alt="" width="32" height="32" x-show="agentAvatar" />
+          <span class="embed__avatar-fallback" data-gm-brand-fallback x-show="!agentAvatar" x-text="(agentName || 'A').slice(0,1).toUpperCase()"></span>
+          <div class="embed__titles">
+            <strong class="embed__name" x-text="agentName || 'Assistant'"></strong>
+            <span class="embed__sub" data-gm-brand-name x-show="showPoweredBy">GratiaMesh</span>
+          </div>
+        </div>
+        <button type="button" class="embed__new" @click="newChat()" :disabled="busy" data-testid="embed-new"
+          x-text="tNew"></button>
+      </header>
+
+      <main class="embed__main" data-testid="embed-messages">
+        <p class="embed__status" x-show="bootError" x-cloak x-text="bootError"></p>
+        <p class="embed__status" x-show="!bootError && booting" x-text="'Loading…'"></p>
+        <template x-if="!booting && !bootError && messages.length === 0">
+          <div class="embed__empty">
+            <p x-text="welcome || ('Ask ' + (agentName || 'the assistant') + ' anything.')"></p>
+          </div>
+        </template>
+        <template x-for="(m, i) in messages" :key="i">
+          <div class="embed__bubble" :data-role="m.role">
+            <div class="embed__bubble-body" x-html="renderMd(m.content)"></div>
+          </div>
+        </template>
+        <div class="embed__busy" x-show="streaming" x-cloak>…</div>
+      </main>
+
+      <footer class="embed__foot">
+        <p class="embed__err" x-show="error" x-cloak x-text="error"></p>
+        <form class="embed__composer" @submit.prevent="send()">
+          <textarea
+            class="embed__input"
+            rows="1"
+            x-model="draft"
+            @keydown.enter.prevent="if (!$event.shiftKey) send()"
+            :disabled="busy || !!bootError"
+            :placeholder="placeholder"
+            data-testid="embed-input"
+          ></textarea>
+          <button type="submit" class="embed__send" :disabled="busy || !draft.trim() || !!bootError" data-testid="embed-send">
+            Send
+          </button>
+        </form>
+      </footer>
+    </div>
+
+    <script src="/lib/agent-run-sse.js" is:inline></script>
+    <script src="/lib/app/chat-markdown.js" is:inline></script>
+    <script src="/lib/embed/chat.js" is:inline></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.3/dist/cdn.min.js"></script>
+  </body>
+</html>

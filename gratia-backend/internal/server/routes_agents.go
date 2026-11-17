@@ -189,6 +189,35 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/avatar", deps.withPerm("agents.update")(http.HandlerFunc(handlers.PostAgentAvatar)), nil)
 	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}/avatar", deps.withPerm("agents.update")(http.HandlerFunc(handlers.DeleteAgentAvatar)), nil)
 
+	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/channels", deps.withPerm("agents.read")(http.HandlerFunc(handlers.ListAgentChannels)), &docs.Route{
+		Summary:     "List agent channels",
+		Description: "API and web_embed channels for an agent.",
+		OperationID: "listAgentChannels",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{agentIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Channels", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/channels", deps.withPerm("agents.update")(http.HandlerFunc(handlers.CreateAgentChannel)), &docs.Route{
+		Summary:     "Create agent channel",
+		Description: "Create an api (ch_*) or web_embed channel.",
+		OperationID: "createAgentChannel",
+		Tags:        []string{"Agents"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{agentIDParam},
+		RequestBody: &docs.RequestBody{Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "Created", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
+	s.registerRoute(http.MethodPatch, "/api/v1/agents/{id}/channels/{channelID}", deps.withPerm("agents.update")(http.HandlerFunc(handlers.UpdateAgentChannel)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/agents/{id}/channels/{channelID}/rotate-key", deps.withPerm("agents.update")(http.HandlerFunc(handlers.RotateAgentChannelKey)), nil)
+	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}/channels/{channelID}", deps.withPerm("agents.update")(http.HandlerFunc(handlers.DeleteAgentChannel)), nil)
+
 	s.registerRoute(http.MethodDelete, "/api/v1/agents/{id}", deps.withPerm("agents.delete")(http.HandlerFunc(handlers.DeleteAgent)), &docs.Route{
 		Summary:     "Eliminar agente",
 		Description: "Elimina un agente.",

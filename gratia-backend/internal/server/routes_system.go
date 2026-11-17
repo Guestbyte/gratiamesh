@@ -120,6 +120,17 @@ func (s *Server) registerSystemRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/embed/{channelID}/session", http.HandlerFunc(handlers.EmbedBootstrap(deps.queries, deps.tokenSvc)), &docs.Route{
+		Summary:     "Mint embed guest session",
+		Description: "Public bootstrap for /embed/{id} iframe (short-lived JWT).",
+		OperationID: "embedBootstrap",
+		Tags:        []string{"Channels"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Guest token + agent metadata", Value: docs.GenericObject()},
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/embed/{channelID}/session", http.HandlerFunc(handlers.EmbedBootstrap(deps.queries, deps.tokenSvc)), nil)
+
 	s.registerRoute(http.MethodGet, "/api/v1/branding", http.HandlerFunc(handlers.GetBrandingPublic), &docs.Route{
 		Summary:     "Branding p?blico",
 		Description: "Nombre de aplicaci?n y URL de avatar para login y shell (sin autenticaci?n).",

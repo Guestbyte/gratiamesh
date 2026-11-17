@@ -290,6 +290,125 @@ export const prerender = true;
           </div>
         </details>
 
+        <!-- Channels: expose agent outside Console -->
+        <details class="g2-sec g2-aedit__fold" open data-testid="v2-agent-edit-channels" x-show="editing">
+          <summary class="g2-sec__head g2-aedit__fold-sum">
+            <div>
+              <h2 class="g2-sec__title" x-text="t('agentChannels.title', 'Channels')"></h2>
+              <p class="g2-sec__desc" x-text="t('agentChannels.desc', 'Let other systems and websites talk to this agent — without opening the Console.')"></p>
+            </div>
+            <span class="g2-aedit__count" x-show="channels.length"
+              x-text="t('agentChannels.count', '{n} active').replace('{n}', String(channels.filter(c => c.enabled).length))"></span>
+          </summary>
+          <div class="g2-sec__body g2-achan">
+            <p class="g2-field__hint" x-show="!editing" x-text="t('agentChannels.saveFirst', 'Save the agent first, then add channels.')"></p>
+
+            <div class="g2-achan__grid">
+              <!-- API pack -->
+              <article class="g2-achan__card" data-testid="v2-agent-channel-api-pack">
+                <header class="g2-achan__card-head">
+                  <div>
+                    <h3 class="g2-achan__card-title" x-text="t('agentChannels.apiTitle', 'API')"></h3>
+                    <p class="g2-achan__card-sub" x-text="t('agentChannels.apiSub', 'Your backend calls Gratia with a key scoped to this agent.')"></p>
+                  </div>
+                  <button type="button" class="g2-btn g2-btn--primary g2-btn--sm" :disabled="channelBusy"
+                    @click="createChannel('api')" data-testid="v2-agent-channel-api-create"
+                    x-text="t('agentChannels.createApi', 'Create API key')"></button>
+                </header>
+                <div class="g2-achan__meta">
+                  <div class="g2-field">
+                    <span class="g2-field__label">POST</span>
+                    <code class="g2-achan__code" x-text="apiEndpoint"></code>
+                    <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="copyText(apiEndpoint)" x-text="t('common.copy', 'Copy')"></button>
+                  </div>
+                  <div class="g2-field">
+                    <span class="g2-field__label">model</span>
+                    <code class="g2-achan__code" x-text="editingAgentIndicator || '—'"></code>
+                    <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" :disabled="!editingAgentIndicator" @click="copyText(editingAgentIndicator)" x-text="t('common.copy', 'Copy')"></button>
+                  </div>
+                </div>
+                <pre class="g2-achan__snippet" data-testid="v2-agent-channel-api-snippet" x-text="apiCurlSnippet"></pre>
+                <template x-for="ch in channels.filter(c => c.kind === 'api')" :key="ch.id">
+                  <div class="g2-achan__row" :data-disabled="!ch.enabled">
+                    <div class="g2-achan__row-main">
+                      <strong x-text="ch.name"></strong>
+                      <span class="g2-badge" :class="ch.enabled ? 'g2-badge--ok' : 'g2-badge--warn'" x-text="ch.enabled ? t('common.enabled', 'Enabled') : t('common.disabled', 'Disabled')"></span>
+                      <code class="g2-cell-mono" x-text="ch.key_prefix ? (ch.key_prefix + '…') : 'ch_…'"></code>
+                    </div>
+                    <div class="g2-achan__row-actions">
+                      <button type="button" class="g2-btn g2-btn--sm" @click="toggleChannel(ch)" x-text="ch.enabled ? t('common.disable', 'Disable') : t('common.enable', 'Enable')"></button>
+                      <button type="button" class="g2-btn g2-btn--sm" @click="rotateChannelKey(ch)" x-text="t('agentChannels.rotate', 'Rotate key')"></button>
+                      <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="deleteChannel(ch)" x-text="t('common.delete', 'Delete')"></button>
+                    </div>
+                  </div>
+                </template>
+                <p class="g2-field__hint" x-show="!channels.some(c => c.kind === 'api')"
+                  x-text="t('agentChannels.apiEmpty', 'No scoped keys yet. Create one to get a ch_* secret (shown once).')"></p>
+              </article>
+
+              <!-- Web embed -->
+              <article class="g2-achan__card" data-testid="v2-agent-channel-embed-pack">
+                <header class="g2-achan__card-head">
+                  <div>
+                    <h3 class="g2-achan__card-title" x-text="t('agentChannels.embedTitle', 'Web embed')"></h3>
+                    <p class="g2-achan__card-sub" x-text="t('agentChannels.embedSub', 'Paste an iframe on your site. Visitors chat with this agent only.')"></p>
+                  </div>
+                  <button type="button" class="g2-btn g2-btn--primary g2-btn--sm" :disabled="channelBusy"
+                    @click="openEmbedCreate()" data-testid="v2-agent-channel-embed-create"
+                    x-text="t('agentChannels.createEmbed', 'Create embed')"></button>
+                </header>
+                <div class="g2-achan__embed-form" x-show="embedDraftOpen" x-cloak>
+                  <div class="g2-field">
+                    <span class="g2-field__label" x-text="t('common.name', 'Name')"></span>
+                    <input class="g2-input" x-model="embedDraft.name" :placeholder="t('agentChannels.embedNamePh', 'Help widget')" />
+                  </div>
+                  <div class="g2-field">
+                    <span class="g2-field__label" x-text="t('agentChannels.origins', 'Allowed origins')"></span>
+                    <input class="g2-input" x-model="embedDraft.origins" :placeholder="t('agentChannels.originsPh', 'https://docs.example.com (empty = any — demo only)')" data-testid="v2-agent-channel-embed-origins" />
+                    <p class="g2-field__hint" x-text="t('agentChannels.originsHint', 'Comma-separated. Leave empty only for demos.')"></p>
+                  </div>
+                  <div class="g2-field">
+                    <span class="g2-field__label" x-text="t('agentChannels.welcome', 'Welcome message')"></span>
+                    <input class="g2-input" x-model="embedDraft.welcome" :placeholder="t('agentChannels.welcomePh', 'Hi — how can I help?')" />
+                  </div>
+                  <div class="g2-achan__row-actions">
+                    <button type="button" class="g2-btn" @click="embedDraftOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+                    <button type="button" class="g2-btn g2-btn--primary" @click="createChannel('web_embed')" data-testid="v2-agent-channel-embed-save"
+                      x-text="t('common.create', 'Create')"></button>
+                  </div>
+                </div>
+                <template x-for="ch in channels.filter(c => c.kind === 'web_embed')" :key="ch.id">
+                  <div class="g2-achan__row" :data-disabled="!ch.enabled">
+                    <div class="g2-achan__row-main">
+                      <strong x-text="ch.name"></strong>
+                      <span class="g2-badge" :class="ch.enabled ? 'g2-badge--ok' : 'g2-badge--warn'" x-text="ch.enabled ? t('common.enabled', 'Enabled') : t('common.disabled', 'Disabled')"></span>
+                    </div>
+                    <pre class="g2-achan__snippet g2-achan__snippet--sm" x-text="ch.iframe_snippet || ''"></pre>
+                    <div class="g2-achan__row-actions">
+                      <button type="button" class="g2-btn g2-btn--sm" @click="copyText(ch.iframe_snippet)" x-text="t('agentChannels.copyIframe', 'Copy iframe')"></button>
+                      <a class="g2-btn g2-btn--sm" :href="ch.embed_url" target="_blank" rel="noopener" x-text="t('agentChannels.open', 'Open')"></a>
+                      <button type="button" class="g2-btn g2-btn--sm" @click="toggleChannel(ch)" x-text="ch.enabled ? t('common.disable', 'Disable') : t('common.enable', 'Enable')"></button>
+                      <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="deleteChannel(ch)" x-text="t('common.delete', 'Delete')"></button>
+                    </div>
+                  </div>
+                </template>
+                <p class="g2-field__hint" x-show="!channels.some(c => c.kind === 'web_embed')"
+                  x-text="t('agentChannels.embedEmpty', 'No embeds yet. Create one to get an iframe snippet.')"></p>
+              </article>
+            </div>
+
+            <!-- Show-once secret modal -->
+            <div class="g2-achan__reveal" x-show="revealedKey" x-cloak data-testid="v2-agent-channel-key-reveal">
+              <p class="g2-achan__reveal-title" x-text="t('agentChannels.keyReveal', 'Copy this key now — it will not be shown again.')"></p>
+              <code class="g2-achan__code g2-achan__code--lg" x-text="revealedKey"></code>
+              <div class="g2-achan__row-actions">
+                <button type="button" class="g2-btn g2-btn--primary" @click="copyText(revealedKey); revealedKey = ''" x-text="t('agentChannels.copyAndClose', 'Copy & close')"></button>
+                <button type="button" class="g2-btn" @click="revealedKey = ''" x-text="t('common.close', 'Close')"></button>
+              </div>
+            </div>
+          </div>
+        </details>
+
         <!-- Tools (plegada por defecto) -->
         <details class="g2-sec g2-aedit__fold" data-testid="v2-agent-edit-tools">
           <summary class="g2-sec__head g2-aedit__fold-sum">
@@ -647,6 +766,7 @@ export const prerender = true;
   <script src="/lib/admin/agent-edit/agent-edit-main.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-versions.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-tools.js" is:inline></script>
+  <script src="/lib/admin/agent-edit/agent-edit-channels.js" is:inline></script>
   <script src="/lib/admin/agent-edit.js" is:inline></script>
 
   <style>
@@ -686,6 +806,25 @@ export const prerender = true;
     .g2-aedit__fold-sum::before { content: '▸ '; color: var(--g2-text-3); }
     .g2-aedit__fold[open] .g2-aedit__fold-sum::before { content: '▾ '; }
     .g2-aedit__fold-sum:hover { background: var(--g2-surface-2); }
+    .g2-achan__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .g2-achan__card { border: 1px solid var(--g2-border); border-radius: 12px; padding: 0.9rem 1rem; background: var(--g2-surface-2, var(--g2-surface)); display: flex; flex-direction: column; gap: 0.75rem; }
+    .g2-achan__card-head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start; }
+    .g2-achan__card-title { margin: 0; font-size: 1rem; }
+    .g2-achan__card-sub { margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--g2-text-3); }
+    .g2-achan__meta { display: flex; flex-direction: column; gap: 0.45rem; }
+    .g2-achan__meta .g2-field { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0; }
+    .g2-achan__code { font-family: var(--g2-font-mono); font-size: 0.78rem; background: var(--g2-surface); border: 1px solid var(--g2-border); padding: 0.25rem 0.45rem; border-radius: 6px; word-break: break-all; }
+    .g2-achan__code--lg { display: block; padding: 0.65rem 0.75rem; font-size: 0.85rem; }
+    .g2-achan__snippet { margin: 0; padding: 0.65rem 0.75rem; border-radius: 8px; background: color-mix(in srgb, var(--g2-brand, #5b6a4a) 8%, var(--g2-surface)); border: 1px solid var(--g2-border); font-family: var(--g2-font-mono); font-size: 0.72rem; white-space: pre-wrap; word-break: break-word; max-height: 9rem; overflow: auto; }
+    .g2-achan__snippet--sm { max-height: 5rem; font-size: 0.7rem; }
+    .g2-achan__row { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.65rem 0; border-top: 1px dashed var(--g2-border); }
+    .g2-achan__row[data-disabled="true"] { opacity: 0.65; }
+    .g2-achan__row-main { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-achan__row-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .g2-achan__embed-form { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.65rem; border: 1px dashed var(--g2-border); border-radius: 8px; }
+    .g2-achan__reveal { margin-top: 0.75rem; padding: 0.85rem 1rem; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--g2-warning) 40%, var(--g2-border)); background: color-mix(in srgb, var(--g2-warning) 10%, transparent); display: flex; flex-direction: column; gap: 0.55rem; }
+    .g2-achan__reveal-title { margin: 0; font-weight: 600; font-size: 0.88rem; }
+    @media (max-width: 960px) { .g2-achan__grid { grid-template-columns: 1fr; } }
     .g2-aedit__prompt { font-family: var(--g2-font-mono); font-size: 0.82rem; resize: vertical; min-height: 9rem; }
     .g2-aedit__count { font-size: 0.75rem; color: var(--g2-text-3); white-space: nowrap; }
     .g2-aedit__group { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
