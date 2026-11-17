@@ -13,7 +13,7 @@
 | — | **Bare-metal / binarios Linux** | Desplegar api+worker sin Kubernetes obligatorio | **P0** ✅ [`docs/RELEASE_BINARIES.md`](docs/RELEASE_BINARIES.md) |
 | — | **Tracing de agentes** | Ver pasos LLM/tools/knowledge y bucles | ✅ parcial · Runs + Tool invocations (2026-11-17); traza deep OTel sigue opt-in |
 | — | **Red team (Eval)** | Dataset adversarial + juez sobre un agente | 📋 investigación |
-| — | **Blueprints de agente** | Reutilizar conducta sin copiar tools/knowledge | 📋 propuesto |
+| — | **Blueprints de agente** | Reutilizar conducta sin copiar tools/knowledge | ⏸ postergado · basta **duplicar** agente (`?from=` / editor) por ahora |
 | — | **Fuzzing / property tests** | Regresión sin gastar LLM (`make fuzz`) | ✅ F1–F2 · `make fuzz` |
 | — | **RBAC / OIDC** | Cada usuario ve solo lo permitido | ⏸ pausado |
 | 1 | L2 gates (pause-HITL + schema) | Aprobación humana antes de actuar | Schema ✅ · HITL motor+Audit ✅ · **bandeja Operate / chat HITL postergada** |
