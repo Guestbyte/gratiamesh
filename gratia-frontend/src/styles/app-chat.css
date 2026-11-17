@@ -435,7 +435,7 @@
 .app-activity__item { font-size: 0.78rem; color: var(--text-muted); }
 .app-activity__item--running { color: var(--text); }
 
-/* Q1.2 — RAG sources */
+/* Q1.2 — RAG sources / verifiable citations */
 .app-sources { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
 .app-source {
   display: inline-flex; align-items: center; gap: 0.3rem;
@@ -446,8 +446,24 @@
   transition: border-color 0.15s var(--ease-standard);
 }
 .app-source:hover { border-color: var(--accent); }
+.app-source--btn { cursor: pointer; font: inherit; }
 .app-source__name { font-weight: 600; }
 .app-source__meta { color: var(--text-muted); font-size: 0.7rem; }
+.app-cite { display: flex; flex-direction: column; gap: 0.25rem; max-width: 100%; }
+.app-cite__body {
+  border: 1px solid var(--border); background: var(--surface);
+  border-radius: var(--radius-sm); padding: 0.45rem 0.55rem;
+  max-width: min(36rem, 100%);
+}
+.app-cite__snippet {
+  margin: 0; white-space: pre-wrap; font-size: 0.78rem; line-height: 1.4; color: var(--text);
+}
+.app-cite__link {
+  display: inline-block; margin-top: 0.35rem; font-size: 0.72rem; color: var(--accent);
+  word-break: break-all; text-decoration: underline;
+}
+.app-feedback { display: flex; gap: 0.15rem; margin-top: 0.35rem; }
+.app-act--on { color: var(--accent); border-color: var(--accent); }
 
 /* Q1.3 — export menu */
 .app-composer__extras { position: relative; display: flex; align-items: center; flex-shrink: 0; }

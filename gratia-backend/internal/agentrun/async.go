@@ -199,6 +199,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 			}
 		}
 		runMeta.ExecutionSteps = runstep.Meta(result.ExecutionSteps)
+		runMeta.Citations = citationsForAsyncPersist(ctx, q, result.Citations)
 		chatmedia.SetLastAssistantTelemetry(ctx, q, in.SessionID, usageAcc.PromptTokens, usageAcc.CompletionTokens, int32(time.Since(started).Milliseconds()), knowledges, subagents, toolExecutionsInput(result.ToolExecutions), runMeta)
 	}
 
@@ -248,6 +249,26 @@ func knowledgeHitsInput(hits []agents.KnowledgeHit) []chatmedia.KnowledgeHitInpu
 		}
 	}
 	return out
+}
+
+func citationsForAsyncPersist(ctx context.Context, q *db.Queries, hits []agents.CitationHit) []map[string]string {
+	if len(hits) == 0 {
+		return nil
+	}
+	in := make([]chatmedia.CitationInput, len(hits))
+	for i, c := range hits {
+		in[i] = chatmedia.CitationInput{
+			ChunkID:     c.ChunkID,
+			KnowledgeID: c.KnowledgeID,
+			Score:       c.Score,
+			Snippet:     c.Snippet,
+			DocumentID:  c.DocumentID,
+			FileName:    c.FileName,
+			SourceURI:   c.SourceURI,
+			Via:         c.Via,
+		}
+	}
+	return chatmedia.ResolveCitations(ctx, q, in)
 }
 
 func toolExecutionsInput(hits []agents.ToolExecutionHit) []map[string]string {

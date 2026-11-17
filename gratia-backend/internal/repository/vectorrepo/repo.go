@@ -25,6 +25,9 @@ type Chunk struct {
 	Content     string
 	Score       float64 // RRF fused score
 	VectorScore float64 // cosine similarity from dense retrieval (0 when trigram-only)
+	DocumentID  uuid.NullUUID
+	FileName    string
+	SourceURI   string
 }
 
 func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.Vector, embeddingModel string, knowledgeIDs []uuid.UUID, query string, k int) ([]Chunk, error) {
@@ -99,9 +102,12 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 			FULL OUTER JOIN trigram_results tr USING (id, knowledge_id, content)
 			FULL OUTER JOIN fts_results fr USING (id, knowledge_id, content)
 		)
-		SELECT id, knowledge_id, content, rrf_score, vector_score
-		FROM combined
-		ORDER BY rrf_score DESC
+		SELECT c.id, c.knowledge_id, c.content, c.rrf_score, c.vector_score,
+			kc.document_id, COALESCE(kd.file_name, ''), COALESCE(kd.source_uri, '')
+		FROM combined c
+		JOIN gratia.knowledge_chunks kc ON kc.id = c.id
+		LEFT JOIN gratia.knowledge_documents kd ON kd.id = kc.document_id
+		ORDER BY c.rrf_score DESC
 		LIMIT $4
 	`, ceFilter, kcFilter, kcFilter), args...)
 	if err != nil {
@@ -112,7 +118,7 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 	var chunks []Chunk
 	for rows.Next() {
 		var c Chunk
-		if err := rows.Scan(&c.ID, &c.KnowledgeID, &c.Content, &c.Score, &c.VectorScore); err != nil {
+		if err := rows.Scan(&c.ID, &c.KnowledgeID, &c.Content, &c.Score, &c.VectorScore, &c.DocumentID, &c.FileName, &c.SourceURI); err != nil {
 			return nil, err
 		}
 		chunks = append(chunks, c)

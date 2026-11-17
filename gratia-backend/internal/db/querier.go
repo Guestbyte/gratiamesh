@@ -217,6 +217,7 @@ type Querier interface {
 	DeleteLLM(ctx context.Context, id uuid.UUID) error
 	DeleteLLMProvider(ctx context.Context, id uuid.UUID) error
 	DeleteMCPServer(ctx context.Context, id uuid.UUID) error
+	DeleteMessageFeedback(ctx context.Context, arg DeleteMessageFeedbackParams) error
 	DeleteOIDCAuthState(ctx context.Context, state string) error
 	DeleteOIDCProvider(ctx context.Context, id uuid.UUID) error
 	DeleteResourceACL(ctx context.Context, arg DeleteResourceACLParams) error
@@ -318,6 +319,7 @@ type Querier interface {
 	GetMCPServerByID(ctx context.Context, id uuid.UUID) (GratiaMCPServer, error)
 	GetMCPServerByName(ctx context.Context, name string) (GratiaMCPServer, error)
 	GetMemoryConfig(ctx context.Context) ([]byte, error)
+	GetMessageFeedback(ctx context.Context, arg GetMessageFeedbackParams) (GratiaFeedback, error)
 	GetOIDCAuthState(ctx context.Context, state string) (GratiaOIDCAuthState, error)
 	GetOIDCProvider(ctx context.Context, id uuid.UUID) (GratiaOIDCProvider, error)
 	GetOIDCProviderByName(ctx context.Context, name string) (GratiaOIDCProvider, error)
@@ -453,6 +455,7 @@ type Querier interface {
 	ListExpiredChatAttachmentKeys(ctx context.Context, lastActiveAt pgtype.Timestamptz) ([]string, error)
 	ListExpiredConfigExports(ctx context.Context, createdAt pgtype.Timestamptz) ([]ListExpiredConfigExportsRow, error)
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
+	ListFeedbackByUserAndMessageIDs(ctx context.Context, arg ListFeedbackByUserAndMessageIDsParams) ([]GratiaFeedback, error)
 	ListGlossaryByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaGlossary, error)
 	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
 	ListGraphEdgesForRender(ctx context.Context, knowledgeID uuid.UUID) ([]ListGraphEdgesForRenderRow, error)
@@ -700,6 +703,7 @@ type Querier interface {
 	UpsertDataAgentSchema(ctx context.Context, arg UpsertDataAgentSchemaParams) (GratiaDataAgentSchema, error)
 	UpsertDiscoveryFinding(ctx context.Context, arg UpsertDiscoveryFindingParams) (GratiaDiscoveryFinding, error)
 	UpsertGlossaryTerm(ctx context.Context, arg UpsertGlossaryTermParams) (GratiaGlossary, error)
+	UpsertMessageFeedback(ctx context.Context, arg UpsertMessageFeedbackParams) (GratiaFeedback, error)
 	UpsertToolHTTPEndpoint(ctx context.Context, arg UpsertToolHTTPEndpointParams) (GratiaToolHTTPEndpoint, error)
 	// Inserts a fresh cache row. On key conflict: reclaim if expired; otherwise
 	// DO NOTHING (active duplicate — caller keeps its own response).

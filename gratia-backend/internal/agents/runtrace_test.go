@@ -41,3 +41,23 @@ func TestRecordKnowledgeDocsEmptyWithoutTrace(t *testing.T) {
 		{MetaData: map[string]any{"knowledge_id": "k1", "vector_score": 0.9}},
 	}, KnowledgeViaTool, MinVectorScoreTool)
 }
+
+func TestRecordKnowledgeDocsCitationsTopByScore(t *testing.T) {
+	ctx, trace := WithRunTrace(context.Background())
+	docs := []*schema.Document{
+		{ID: "c1", Content: "alpha passage", MetaData: map[string]any{"knowledge_id": "k1", "vector_score": 0.6, "file_name": "a.md"}},
+		{ID: "c2", Content: "beta passage", MetaData: map[string]any{"knowledge_id": "k1", "vector_score": 0.9, "source_uri": "https://example.com/b"}},
+		{ID: "c3", Content: "gamma", MetaData: map[string]any{"knowledge_id": "k1", "vector_score": 0.7}},
+	}
+	RecordKnowledgeDocs(ctx, docs, KnowledgeViaPreinject, MinVectorScorePreinject)
+	cites := trace.CitationsCopy()
+	if len(cites) != 3 {
+		t.Fatalf("citations=%d want 3", len(cites))
+	}
+	if cites[0].ChunkID != "c2" || cites[0].SourceURI == "" {
+		t.Fatalf("top citation=%+v want c2 with uri", cites[0])
+	}
+	if cites[0].Snippet != "beta passage" {
+		t.Fatalf("snippet=%q", cites[0].Snippet)
+	}
+}

@@ -2,7 +2,10 @@ package agents
 
 import (
 	"context"
+	"sort"
+	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/cloudwego/eino/schema"
 )
@@ -21,6 +24,8 @@ const (
 const (
 	MinVectorScorePreinject = 0.50
 	MinVectorScoreTool      = 0.35
+	MaxCitationsPerRun      = 5
+	MaxCitationSnippetRunes = 500
 )
 
 // KnowledgeHit is one collection that actually contributed retrieved chunks.
@@ -29,6 +34,18 @@ type KnowledgeHit struct {
 	Chunks    int
 	BestScore float64
 	Via       string
+}
+
+// CitationHit is one retrieved passage kept for verifiable UI citations.
+type CitationHit struct {
+	ChunkID      string
+	KnowledgeID  string
+	Score        float64
+	Snippet      string
+	DocumentID   string
+	FileName     string
+	SourceURI    string
+	Via          string
 }
 
 // ToolExecutionHit records one tool invocation during an agent run.
@@ -71,6 +88,7 @@ type RunTrace struct {
 	mu              sync.Mutex
 	hits            map[string]*KnowledgeHit
 	order           []string
+	citations       []CitationHit
 	toolExecutions  []ToolExecutionHit
 	doomLastFP      string
 	doomConsecutive int
@@ -105,6 +123,7 @@ func RecordKnowledgeDocs(ctx context.Context, docs []*schema.Document, via strin
 			continue
 		}
 		t.record(id, score, via)
+		t.recordCitation(d, id, score, via)
 	}
 }
 
@@ -127,6 +146,64 @@ func (t *RunTrace) record(id string, score float64, via string) {
 	}
 }
 
+func (t *RunTrace) recordCitation(d *schema.Document, knowledgeID string, score float64, via string) {
+	if d == nil {
+		return
+	}
+	chunkID := strings.TrimSpace(d.ID)
+	if chunkID == "" {
+		return
+	}
+	c := CitationHit{
+		ChunkID:     chunkID,
+		KnowledgeID: knowledgeID,
+		Score:       score,
+		Snippet:     truncateSnippet(d.Content, MaxCitationSnippetRunes),
+		Via:         via,
+	}
+	if d.MetaData != nil {
+		c.DocumentID = metaString(d.MetaData, "document_id")
+		c.FileName = metaString(d.MetaData, "file_name")
+		c.SourceURI = metaString(d.MetaData, "source_uri")
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for i := range t.citations {
+		if t.citations[i].ChunkID == chunkID {
+			if score > t.citations[i].Score {
+				t.citations[i] = c
+			}
+			return
+		}
+	}
+	t.citations = append(t.citations, c)
+}
+
+func truncateSnippet(s string, maxRunes int) string {
+	s = strings.TrimSpace(s)
+	if maxRunes <= 0 || s == "" {
+		return s
+	}
+	if utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	runes := []rune(s)
+	return string(runes[:maxRunes]) + "…"
+}
+
+func metaString(meta map[string]any, key string) string {
+	v, ok := meta[key]
+	if !ok || v == nil {
+		return ""
+	}
+	switch x := v.(type) {
+	case string:
+		return strings.TrimSpace(x)
+	default:
+		return ""
+	}
+}
+
 // KnowledgeHitsCopy returns attributed hits in first-seen order.
 func (t *RunTrace) KnowledgeHitsCopy() []KnowledgeHit {
 	if t == nil {
@@ -139,6 +216,27 @@ func (t *RunTrace) KnowledgeHitsCopy() []KnowledgeHit {
 		if h := t.hits[id]; h != nil {
 			out = append(out, *h)
 		}
+	}
+	return out
+}
+
+// CitationsCopy returns top passages by score (cap MaxCitationsPerRun).
+func (t *RunTrace) CitationsCopy() []CitationHit {
+	if t == nil {
+		return nil
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.citations) == 0 {
+		return nil
+	}
+	out := make([]CitationHit, len(t.citations))
+	copy(out, t.citations)
+	sort.SliceStable(out, func(i, j int) bool {
+		return out[i].Score > out[j].Score
+	})
+	if len(out) > MaxCitationsPerRun {
+		out = out[:MaxCitationsPerRun]
 	}
 	return out
 }

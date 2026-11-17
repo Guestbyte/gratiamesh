@@ -313,8 +313,38 @@ export const prerender = true;
                     </div>
                   </template>
 
-                  <!-- Q1.2 RAG sources / citations (G4) -->
-                  <template x-if="(m.knowledges || []).length > 0">
+                  <!-- Verifiable citations (passages) or legacy knowledge chips -->
+                  <template x-if="(m.citations || []).length > 0">
+                    <div class="app-sources" data-testid="app-citations">
+                      <template x-for="(c, ci) in (m.citations || [])" :key="c.chunk_id || ci">
+                        <div class="app-cite" :class="{ 'app-cite--open': citationOpen[m.id + ':' + (c.chunk_id || ci)] }">
+                          <button
+                            type="button"
+                            class="app-source app-source--btn"
+                            @click="toggleCitation(m.id, c.chunk_id || ci)"
+                            data-testid="app-citation-toggle"
+                            :title="c.file_name || c.name || 'Source'"
+                          >
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15A2.5 2.5 0 0 0 6.5 22H20"/></svg>
+                            <span class="app-source__name" x-text="c.file_name || c.name || 'Source'"></span>
+                            <span class="app-source__meta" x-show="c.score" x-text="'· ' + Number(c.score).toFixed(2)"></span>
+                          </button>
+                          <div class="app-cite__body" x-show="citationOpen[m.id + ':' + (c.chunk_id || ci)]" x-cloak>
+                            <p class="app-cite__snippet" x-text="c.snippet || ''"></p>
+                            <a
+                              x-show="citationHref(c)"
+                              class="app-cite__link"
+                              :href="citationHref(c)"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              x-text="c.source_uri || 'Open source'"
+                            ></a>
+                          </div>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
+                  <template x-if="!(m.citations || []).length && (m.knowledges || []).length > 0">
                     <div class="app-sources">
                       <template x-for="k in (m.knowledges || [])" :key="k.id || k.name">
                         <span class="app-source" :title="k.name">
@@ -327,6 +357,31 @@ export const prerender = true;
                       </template>
                     </div>
                   </template>
+
+                  <div class="app-feedback" x-show="m.role !== 'user' && m.id && m.content" x-cloak data-testid="app-feedback">
+                    <button
+                      type="button"
+                      class="app-act"
+                      :class="{ 'app-act--on': m.feedback === 1 }"
+                      @click="setFeedback(m, 1)"
+                      data-testid="app-thumb-up"
+                      title="Helpful"
+                      aria-label="Thumb up"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3H14zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="app-act"
+                      :class="{ 'app-act--on': m.feedback === -1 }"
+                      @click="setFeedback(m, -1)"
+                      data-testid="app-thumb-down"
+                      title="Not helpful"
+                      aria-label="Thumb down"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3H10zM17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/></svg>
+                    </button>
+                  </div>
                 </div>
               </div>
 

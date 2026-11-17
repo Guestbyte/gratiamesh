@@ -20,6 +20,7 @@ type Result struct {
 	CalledAgentName string
 	KnowledgeIDs    []string
 	KnowledgeHits   []agents.KnowledgeHit
+	Citations       []agents.CitationHit
 	ToolExecutions  []agents.ToolExecutionHit
 	ExecutionSteps  []runstep.Step
 	GuardrailKind   string

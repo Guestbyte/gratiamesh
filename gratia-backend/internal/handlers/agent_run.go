@@ -395,6 +395,7 @@ func persistAgentAssistantTelemetry(ctx context.Context, queries *db.Queries, se
 	}
 	meta := assistantRunMetaForAgent(ctx, queries, agent)
 	meta.ExecutionSteps = runstep.Meta(result.ExecutionSteps)
+	meta.Citations = citationsForPersist(ctx, queries, result)
 	chatmedia.SetLastAssistantTelemetry(ctx, queries, sessionID, tokensIn, tokensOut, int32(time.Since(start).Milliseconds()), knowledges, subagents, toolExecutionsForPersist(result), meta)
 }
 
@@ -457,6 +458,26 @@ func knowledgeHitsForPersist(result agentrun.Result) []chatmedia.KnowledgeHitInp
 		}
 	}
 	return out
+}
+
+func citationsForPersist(ctx context.Context, queries *db.Queries, result agentrun.Result) []map[string]string {
+	if len(result.Citations) == 0 {
+		return nil
+	}
+	in := make([]chatmedia.CitationInput, len(result.Citations))
+	for i, c := range result.Citations {
+		in[i] = chatmedia.CitationInput{
+			ChunkID:     c.ChunkID,
+			KnowledgeID: c.KnowledgeID,
+			Score:       c.Score,
+			Snippet:     c.Snippet,
+			DocumentID:  c.DocumentID,
+			FileName:    c.FileName,
+			SourceURI:   c.SourceURI,
+			Via:         c.Via,
+		}
+	}
+	return chatmedia.ResolveCitations(ctx, queries, in)
 }
 
 // writeAgentStreamHeaders sets the SSE response headers and writes a

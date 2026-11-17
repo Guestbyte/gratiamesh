@@ -43,6 +43,19 @@ type KnowledgeRef struct {
 	Via       string  `json:"via,omitempty"`
 }
 
+// CitationRef is one retrieved passage shown as a verifiable source.
+type CitationRef struct {
+	ChunkID     string  `json:"chunk_id"`
+	KnowledgeID string  `json:"knowledge_id,omitempty"`
+	Name        string  `json:"name,omitempty"`
+	Snippet     string  `json:"snippet,omitempty"`
+	Score       float64 `json:"score,omitempty"`
+	DocumentID  string  `json:"document_id,omitempty"`
+	FileName    string  `json:"file_name,omitempty"`
+	SourceURI   string  `json:"source_uri,omitempty"`
+	Via         string  `json:"via,omitempty"`
+}
+
 type MessageSource struct {
 	Type string `json:"type"`
 	ID   string `json:"id"`
@@ -79,6 +92,7 @@ type EnhancedMessage struct {
 	LatencyMs        int32               `json:"latency_ms,omitempty"`
 	Tools            []ToolCallInfo      `json:"tools,omitempty"`
 	Knowledges       []KnowledgeRef      `json:"knowledges,omitempty"`
+	Citations        []CitationRef       `json:"citations,omitempty"`
 	Subagents        []SubagentRef       `json:"subagents,omitempty"`
 	ReasoningContent string              `json:"reasoningContent,omitempty"`
 	ExecutionSteps   []ExecutionStep     `json:"executionSteps,omitempty"`
@@ -86,6 +100,7 @@ type EnhancedMessage struct {
 	ReasoningEffort  string              `json:"reasoningEffort,omitempty"`
 	Source           *MessageSource      `json:"source,omitempty"`
 	Attachments      []map[string]string `json:"attachments,omitempty"`
+	Feedback         *int32              `json:"feedback,omitempty"`
 }
 
 type EnhancedListResponse struct {
@@ -179,7 +194,7 @@ func parseExecutionSteps(metadata []byte) []ExecutionStep {
 	return out
 }
 
-func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []KnowledgeRef, subagents []SubagentRef, tools []ToolCallInfo, modelUsed, agentUsed, reasoningEffort string, latencyMs int32) {
+func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []KnowledgeRef, citations []CitationRef, subagents []SubagentRef, tools []ToolCallInfo, modelUsed, agentUsed, reasoningEffort string, latencyMs int32) {
 	if len(metadata) == 0 {
 		return
 	}
@@ -248,6 +263,32 @@ func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []Knowled
 			}
 		}
 	}
+	if c, ok := meta["citations"].([]interface{}); ok {
+		for _, item := range c {
+			if cm, ok := item.(map[string]interface{}); ok {
+				ref := CitationRef{}
+				ref.ChunkID = metaStr(cm, "chunk_id")
+				ref.KnowledgeID = metaStr(cm, "knowledge_id")
+				ref.Name = metaStr(cm, "name")
+				ref.Snippet = metaStr(cm, "snippet")
+				ref.DocumentID = metaStr(cm, "document_id")
+				ref.FileName = metaStr(cm, "file_name")
+				ref.SourceURI = metaStr(cm, "source_uri")
+				ref.Via = metaStr(cm, "via")
+				switch v := cm["score"].(type) {
+				case string:
+					if f, err := strconv.ParseFloat(v, 64); err == nil {
+						ref.Score = f
+					}
+				case float64:
+					ref.Score = v
+				}
+				if ref.ChunkID != "" {
+					citations = append(citations, ref)
+				}
+			}
+		}
+	}
 	if s, ok := meta["subagents"].([]interface{}); ok {
 		for _, item := range s {
 			if sm, ok := item.(map[string]interface{}); ok {
@@ -296,6 +337,13 @@ func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []Knowled
 		}
 	}
 	return
+}
+
+func metaStr(m map[string]interface{}, key string) string {
+	if v, ok := m[key].(string); ok {
+		return strings.TrimSpace(v)
+	}
+	return ""
 }
 
 func parseLegacyToolCalls(raw []byte) []ToolCallInfo {
@@ -404,6 +452,24 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 		messages = messages[:limit]
 	}
 
+	feedbackByMsg := map[uuid.UUID]int32{}
+	if len(messages) > 0 {
+		ids := make([]uuid.UUID, len(messages))
+		for i, m := range messages {
+			ids[i] = m.ID
+		}
+		if rows, err := queries.ListFeedbackByUserAndMessageIDs(ctx, db.ListFeedbackByUserAndMessageIDsParams{
+			UserID:     session.UserID,
+			MessageIds: ids,
+		}); err == nil {
+			for _, row := range rows {
+				if row.MessageID.Valid {
+					feedbackByMsg[row.MessageID.UUID] = row.Rating
+				}
+			}
+		}
+	}
+
 	now := time.Now()
 	response := EnhancedListResponse{
 		SessionID: sessionID.String(),
@@ -432,11 +498,16 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		reasoning, knowledges, subagents, toolsExecuted, modelUsed, agentUsed, reasoningEffort, latencyMs := parseMetadataExtra(m.Metadata)
+		reasoning, knowledges, citations, subagents, toolsExecuted, modelUsed, agentUsed, reasoningEffort, latencyMs := parseMetadataExtra(m.Metadata)
 		msg.ExecutionSteps = parseExecutionSteps(m.Metadata)
 		msg.ReasoningContent = reasoning
 		msg.Knowledges = knowledges
+		msg.Citations = citations
 		msg.Subagents = subagents
+		if rating, ok := feedbackByMsg[m.ID]; ok {
+			r := rating
+			msg.Feedback = &r
+		}
 		if len(toolsExecuted) > 0 {
 			msg.Tools = toolsExecuted
 		}

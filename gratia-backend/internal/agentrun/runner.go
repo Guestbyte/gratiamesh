@@ -58,6 +58,7 @@ func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Op
 	defer func() {
 		result.KnowledgeHits = trace.KnowledgeHitsCopy()
 		result.KnowledgeIDs = trace.KnowledgeIDsCopy()
+		result.Citations = trace.CitationsCopy()
 		result.ToolExecutions = trace.ToolExecutionsCopy()
 		result.ExecutionSteps = runstep.Compact(steps)
 	}()

@@ -122,7 +122,7 @@ func reindexKnowledgeUnlockedLocked(ctx context.Context, q *db.Queries, knowledg
 		if text == "" {
 			continue
 		}
-		n, err := appendDocumentChunksFromOrd(ctx, q, knowledgeID, text, &nextOrd)
+		n, err := appendDocumentChunksFromOrd(ctx, q, knowledgeID, doc.ID, text, &nextOrd)
 		if err != nil {
 			return res, err
 		}
@@ -158,13 +158,17 @@ func appendDocumentChunks(ctx context.Context, q *db.Queries, knowledgeID, docID
 		return 0, err
 	}
 	startOrd := int32(len(existing))
-	return appendDocumentChunksFromOrd(ctx, q, knowledgeID, text, &startOrd)
+	return appendDocumentChunksFromOrd(ctx, q, knowledgeID, docID, text, &startOrd)
 }
 
-func appendDocumentChunksFromOrd(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, text string, nextOrd *int32) (int, error) {
+func appendDocumentChunksFromOrd(ctx context.Context, q *db.Queries, knowledgeID, docID uuid.UUID, text string, nextOrd *int32) (int, error) {
 	parts := extraction.Chunk(text, chunkSize, chunkOverlap)
 	if len(parts) == 0 {
 		return 0, nil
+	}
+	docRef := uuid.NullUUID{}
+	if docID != uuid.Nil {
+		docRef = uuid.NullUUID{UUID: docID, Valid: true}
 	}
 	for i, part := range parts {
 		part = strings.ToValidUTF8(part, "")
@@ -173,6 +177,7 @@ func appendDocumentChunksFromOrd(ctx context.Context, q *db.Queries, knowledgeID
 			Ord:         *nextOrd + int32(i),
 			Content:     part,
 			CharCount:   int32(len(part)),
+			DocumentID:  docRef,
 		})
 		if err != nil {
 			return 0, err
