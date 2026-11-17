@@ -197,6 +197,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - STATUS / PUBLIC_ROADMAP / TODO_DONE / GUARDRAILS: tools runtime A–C closed; HITL Operate inbox deferred
 
+## [0.11.0] - 2026-11-17
+
+### Features
+
+- feat(channels): agent API keys and web embed
+
 ## [Unreleased]
 
 ## [0.8.5] - 2026-11-16
