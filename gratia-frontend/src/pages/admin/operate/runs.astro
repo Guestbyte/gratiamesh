@@ -23,7 +23,7 @@ export const prerender = true;
       <div x-show="loading" class="g2-empty">Loading agent runs…</div>
       <table x-show="!loading && items.length" class="g2-table" data-testid="v2-operate-runs-table">
         <thead>
-          <tr><th>Created</th><th>Agent</th><th>Status</th><th>Tokens</th><th>Error class</th><th>Actions</th></tr>
+          <tr><th>Created</th><th>Agent</th><th>Status</th><th>Tokens</th><th>Signals</th><th>Actions</th></tr>
         </thead>
         <tbody>
           <template x-for="run in items" :key="run.id">
@@ -32,7 +32,11 @@ export const prerender = true;
               <td x-text="run.agent_name || run.agent_id"></td>
               <td><span class="g2-badge" :class="run.status === 'failed' ? 'g2-badge--danger' : 'g2-badge--neutral'" x-text="run.status"></span></td>
               <td class="g2-cell-mono" x-text="Number(run.tokens_in || 0) + Number(run.tokens_out || 0)"></td>
-              <td><span class="g2-badge g2-badge--danger" x-show="run.error_class" x-text="run.error_class" data-testid="v2-operate-runs-error-class"></span><span x-show="!run.error_class">—</span></td>
+              <td>
+                <span class="g2-badge g2-badge--danger" x-show="run.error_class" x-text="run.error_class" data-testid="v2-operate-runs-error-class"></span>
+                <span class="g2-badge g2-badge--neutral" x-show="run.doom_loop" data-testid="v2-operate-runs-doom-loop">doom-loop</span>
+                <span x-show="!run.error_class && !run.doom_loop">—</span>
+              </td>
               <td><button type="button" class="g2-btn g2-btn--sm" @click="openTrace(run)" data-testid="v2-operate-runs-detail">Details</button></td>
             </tr>
           </template>
@@ -58,12 +62,20 @@ export const prerender = true;
         <div class="g2-dialog__body">
           <p><strong>Status:</strong> <span x-text="detail?.status"></span></p>
           <p x-show="detail?.error_class"><strong>Error class:</strong> <span class="g2-badge g2-badge--danger" x-text="detail?.error_class" data-testid="v2-operate-runs-trace-error"></span></p>
+          <p x-show="detail?.doom_loop || hasDoomLoopTool(detail)" data-testid="v2-operate-runs-trace-doom-loop">
+            <strong>Doom-loop:</strong>
+            <span class="g2-badge g2-badge--neutral">detected</span>
+            <span class="g2-cell-muted"> — identical tool+args nudged; not a hard stop.</span>
+          </p>
           <h3>Tool calls</h3>
           <template x-for="(tool, index) in (detail?.trace?.tools || [])" :key="index">
             <article class="g2-card" style="padding:0.75rem;margin:0.5rem 0;border:1px solid var(--g2-border);border-radius:0.5rem" data-testid="v2-operate-runs-tool">
-              <div style="display:flex;justify-content:space-between;gap:0.75rem">
+              <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:center">
                 <strong x-text="tool.name" data-testid="v2-operate-runs-tool-name"></strong>
-                <span class="g2-cell-mono" x-text="tool.latency_ms + ' ms'" data-testid="v2-operate-runs-tool-latency"></span>
+                <span style="display:flex;gap:0.5rem;align-items:center">
+                  <span class="g2-badge g2-badge--neutral" x-show="isDoomLoopResult(tool.result)">doom-loop</span>
+                  <span class="g2-cell-mono" x-text="tool.latency_ms + ' ms'" data-testid="v2-operate-runs-tool-latency"></span>
+                </span>
               </div>
               <p class="g2-cell-muted">Arguments</p><pre class="g2-pre" x-text="tool.args || '—'"></pre>
               <p class="g2-cell-muted">Result</p><pre class="g2-pre" x-text="tool.result || '—'"></pre>
@@ -102,7 +114,7 @@ export const prerender = true;
           } finally { this.loading = false; }
         },
         async openTrace(run) {
-          this.detail = { run_id: run.id, status: run.status, error_class: run.error_class, trace: { tools: [], knowledge_hits: [] } };
+          this.detail = { run_id: run.id, status: run.status, error_class: run.error_class, doom_loop: !!run.doom_loop, trace: { tools: [], knowledge_hits: [] } };
           try {
             const response = await fetch(`/api/v1/agent-runs/${encodeURIComponent(run.id)}/trace`);
             if (!response.ok) throw new Error(`Unable to load run trace (${response.status})`);
@@ -112,6 +124,13 @@ export const prerender = true;
           }
         },
         closeTrace() { this.detail = null; },
+        isDoomLoopResult(result) {
+          return typeof result === 'string' && result.trimStart().startsWith('[gratia:doom_loop]');
+        },
+        hasDoomLoopTool(detail) {
+          const tools = detail?.trace?.tools || [];
+          return tools.some((tool) => this.isDoomLoopResult(tool?.result));
+        },
         async changePage(direction) {
           this.offset = Math.max(0, this.offset + direction * this.limit);
           await this.load();
