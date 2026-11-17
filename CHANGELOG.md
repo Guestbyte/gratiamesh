@@ -186,6 +186,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - fix(k3s-dev): install.sh — export INSTALL_K3S vars and use --disable (k3s >=1.33 removed --no-deploy); ignore .bare-migrate/
 - fix(assistant): allow agent introspection and recover unknown tool calls
 
+## [0.9.0] - 2026-11-17
+
+### Features
+
+- feat(agents): expose doom-loop threshold and run signal
+
 ## [Unreleased]
 
 ## [0.8.5] - 2026-11-16
