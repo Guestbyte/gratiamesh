@@ -15,7 +15,7 @@
 | **B — Invocaciones cross-session** | Console `/admin/operate/invocations` sobre `GET /api/v1/tool-invocations` · commit `e24beb92` |
 | **C — Allow/deny por agente** | Migración **00115** `agents.tool_policy`; filtro en `BuildToolset`; UI allow/deny; preset exam-mode · commit `e24beb92` |
 | **Despliegue** | `main` + `make vps-compose-deploy` → `https://gratiamesh.com` (v0.9.0) |
-| **Postergado** | Bandeja HITL Operate / confirmación en hilo de chat; egress FQDN; gVisor/Kata |
+| **Postergado** | Bandeja HITL Operate / confirmación en hilo de chat; **blueprints de agente** (basta duplicar `?from=`); egress FQDN; gVisor/Kata |
 | **Verificación** | Tests Go `guardrails`/`agentrun`; smoke API local+VPS; UI manual staging |
 
 ---
