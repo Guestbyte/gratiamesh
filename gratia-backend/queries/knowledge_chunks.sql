@@ -2,8 +2,8 @@
 SELECT * FROM gratia.knowledge_chunks WHERE id = $1;
 
 -- name: CreateChunk :one
-INSERT INTO gratia.knowledge_chunks (knowledge_id, ord, content, char_count)
-VALUES ($1, $2, $3, $4)
+INSERT INTO gratia.knowledge_chunks (knowledge_id, ord, content, char_count, document_id)
+VALUES ($1, $2, $3, $4, sqlc.narg('document_id'))
 RETURNING *;
 
 -- name: DeleteChunksByKnowledgeID :exec

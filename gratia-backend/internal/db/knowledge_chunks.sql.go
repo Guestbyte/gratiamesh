@@ -67,16 +67,17 @@ func (q *Queries) CountKnowledgeEmbeddings(ctx context.Context, knowledgeID uuid
 }
 
 const createChunk = `-- name: CreateChunk :one
-INSERT INTO gratia.knowledge_chunks (knowledge_id, ord, content, char_count)
-VALUES ($1, $2, $3, $4)
-RETURNING id, knowledge_id, ord, content, char_count, created_at, search_vector
+INSERT INTO gratia.knowledge_chunks (knowledge_id, ord, content, char_count, document_id)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, knowledge_id, ord, content, char_count, created_at, search_vector, document_id
 `
 
 type CreateChunkParams struct {
-	KnowledgeID uuid.UUID `db:"knowledge_id" json:"knowledgeId"`
-	Ord         int32     `db:"ord" json:"ord"`
-	Content     string    `db:"content" json:"content"`
-	CharCount   int32     `db:"char_count" json:"charCount"`
+	KnowledgeID uuid.UUID     `db:"knowledge_id" json:"knowledgeId"`
+	Ord         int32         `db:"ord" json:"ord"`
+	Content     string        `db:"content" json:"content"`
+	CharCount   int32         `db:"char_count" json:"charCount"`
+	DocumentID  uuid.NullUUID `db:"document_id" json:"documentId"`
 }
 
 func (q *Queries) CreateChunk(ctx context.Context, arg CreateChunkParams) (GratiaKnowledgeChunk, error) {
@@ -85,6 +86,7 @@ func (q *Queries) CreateChunk(ctx context.Context, arg CreateChunkParams) (Grati
 		arg.Ord,
 		arg.Content,
 		arg.CharCount,
+		arg.DocumentID,
 	)
 	var i GratiaKnowledgeChunk
 	err := row.Scan(
@@ -95,6 +97,7 @@ func (q *Queries) CreateChunk(ctx context.Context, arg CreateChunkParams) (Grati
 		&i.CharCount,
 		&i.CreatedAt,
 		&i.SearchVector,
+		&i.DocumentID,
 	)
 	return i, err
 }
@@ -152,7 +155,7 @@ func (q *Queries) DeleteEmbeddingsByKnowledgeID(ctx context.Context, knowledgeID
 }
 
 const getChunkByID = `-- name: GetChunkByID :one
-SELECT id, knowledge_id, ord, content, char_count, created_at, search_vector FROM gratia.knowledge_chunks WHERE id = $1
+SELECT id, knowledge_id, ord, content, char_count, created_at, search_vector, document_id FROM gratia.knowledge_chunks WHERE id = $1
 `
 
 func (q *Queries) GetChunkByID(ctx context.Context, id uuid.UUID) (GratiaKnowledgeChunk, error) {
@@ -166,6 +169,7 @@ func (q *Queries) GetChunkByID(ctx context.Context, id uuid.UUID) (GratiaKnowled
 		&i.CharCount,
 		&i.CreatedAt,
 		&i.SearchVector,
+		&i.DocumentID,
 	)
 	return i, err
 }

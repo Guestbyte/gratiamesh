@@ -158,14 +158,24 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 
 	docs := make([]*schema.Document, 0, len(chunks))
 	for _, c := range chunks {
+		meta := map[string]any{
+			"knowledge_id": c.KnowledgeID.String(),
+			"score":        c.Score,
+			"vector_score": c.VectorScore,
+		}
+		if c.DocumentID.Valid {
+			meta["document_id"] = c.DocumentID.UUID.String()
+		}
+		if c.FileName != "" {
+			meta["file_name"] = c.FileName
+		}
+		if c.SourceURI != "" {
+			meta["source_uri"] = c.SourceURI
+		}
 		docs = append(docs, &schema.Document{
-			ID:      c.ID.String(),
-			Content: c.Content,
-			MetaData: map[string]any{
-				"knowledge_id": c.KnowledgeID.String(),
-				"score":        c.Score,
-				"vector_score": c.VectorScore,
-			},
+			ID:       c.ID.String(),
+			Content:  c.Content,
+			MetaData: meta,
 		})
 	}
 

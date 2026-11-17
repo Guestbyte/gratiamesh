@@ -928,7 +928,8 @@ type GratiaKnowledgeChunk struct {
 	CharCount   int32              `db:"char_count" json:"charCount"`
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	// FTS lexeme vector (simple) for hybrid RRF third branch; auto-maintained
-	SearchVector interface{} `db:"search_vector" json:"searchVector"`
+	SearchVector interface{}   `db:"search_vector" json:"searchVector"`
+	DocumentID   uuid.NullUUID `db:"document_id" json:"documentId"`
 }
 
 type GratiaKnowledgeDocument struct {

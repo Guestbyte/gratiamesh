@@ -104,6 +104,7 @@ type AssistantRunMeta struct {
 	ReasoningEffort string
 	AgentUsed       string
 	ExecutionSteps  []map[string]any
+	Citations       []map[string]string
 }
 
 // SetLastAssistantTelemetry writes usage, latency and optional run details
@@ -113,7 +114,7 @@ func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, session
 	if len(runMeta) > 0 {
 		rm = runMeta[0]
 	}
-	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 && len(tools) == 0 && len(rm.ExecutionSteps) == 0 && rm.ModelUsed == "" && rm.ReasoningEffort == "" && rm.AgentUsed == "" {
+	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 && len(tools) == 0 && len(rm.ExecutionSteps) == 0 && len(rm.Citations) == 0 && rm.ModelUsed == "" && rm.ReasoningEffort == "" && rm.AgentUsed == "" {
 		return
 	}
 	mid := LastMessageIDForSession(ctx, queries, sessionID, "assistant")
@@ -126,6 +127,9 @@ func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, session
 	}
 	if len(knowledges) > 0 {
 		meta["knowledges"] = knowledges
+	}
+	if len(rm.Citations) > 0 {
+		meta["citations"] = rm.Citations
 	}
 	if len(subagents) > 0 {
 		meta["subagents"] = subagents
@@ -208,6 +212,59 @@ func ResolveKnowledgeRefs(ctx context.Context, queries *db.Queries, ids []string
 		hits = append(hits, KnowledgeHitInput{ID: id})
 	}
 	return ResolveKnowledgeHits(ctx, queries, hits)
+}
+
+// CitationInput is one retrieved passage persisted on assistant message metadata.
+type CitationInput struct {
+	ChunkID      string
+	KnowledgeID  string
+	Score        float64
+	Snippet      string
+	DocumentID   string
+	FileName     string
+	SourceURI    string
+	Via          string
+}
+
+// ResolveCitations turns run citations into metadata maps (adds knowledge name when possible).
+func ResolveCitations(ctx context.Context, queries *db.Queries, hits []CitationInput) []map[string]string {
+	if len(hits) == 0 {
+		return nil
+	}
+	out := make([]map[string]string, 0, len(hits))
+	for _, h := range hits {
+		chunkID := strings.TrimSpace(h.ChunkID)
+		if chunkID == "" {
+			continue
+		}
+		name := strings.TrimSpace(h.KnowledgeID)
+		kid := strings.TrimSpace(h.KnowledgeID)
+		if id, err := uuid.Parse(kid); err == nil {
+			if k, err := queries.GetKnowledgeByID(ctx, id); err == nil {
+				name = k.Name
+				kid = k.ID.String()
+			}
+		}
+		m := map[string]string{
+			"chunk_id":     chunkID,
+			"knowledge_id": kid,
+			"name":         name,
+			"snippet":      h.Snippet,
+			"score":        strconv.FormatFloat(h.Score, 'f', 3, 64),
+			"via":          h.Via,
+		}
+		if h.DocumentID != "" {
+			m["document_id"] = h.DocumentID
+		}
+		if h.FileName != "" {
+			m["file_name"] = h.FileName
+		}
+		if h.SourceURI != "" {
+			m["source_uri"] = h.SourceURI
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 // ToolExecutionInput is one executed tool for assistant message metadata.

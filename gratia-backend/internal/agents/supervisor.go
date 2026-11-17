@@ -99,6 +99,7 @@ type SupervisorOutput struct {
 	CalledAgentName string
 	KnowledgeIDs    []string
 	KnowledgeHits   []KnowledgeHit
+	Citations       []CitationHit
 	// GuardrailKind is set when the run was stopped or rewritten by a guardrail
 	// (spend_cap, max_retries, require_rag_citation).
 	GuardrailKind string
@@ -272,6 +273,7 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 			out.KnowledgeIDs = ids
 			out.KnowledgeHits = hits
 		}
+		out.Citations = RunTraceFromContext(ctx).CitationsCopy()
 		applyRequireRAGCitation(out, g.config.RequireRAGCitation)
 	}
 	return out, nil

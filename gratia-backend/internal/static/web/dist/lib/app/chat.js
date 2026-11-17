@@ -21,6 +21,7 @@
         editingId: null,
         editContent: {},
         thinkingVal: {},
+        citationOpen: {},
         dragOver: false,
         exportOpen: false,
         aborter: null,
@@ -808,6 +809,34 @@
         },
 
         /* ---- Q1.1 thinking / reasoning (G5) ---- */
+        toggleCitation(msgId, citeKey) {
+          const key = msgId + ':' + citeKey;
+          this.citationOpen = { ...this.citationOpen, [key]: !this.citationOpen[key] };
+        },
+        citationHref(c) {
+          if (!c || !c.source_uri) return '';
+          const u = String(c.source_uri);
+          if (/^https?:\/\//i.test(u)) return u;
+          return '';
+        },
+        async setFeedback(m, rating) {
+          if (!m || !m.id) return;
+          const next = m.feedback === rating ? null : rating;
+          const body = next == null ? {} : { rating: next };
+          try {
+            const res = await fetch('/api/v1/chat/messages/' + encodeURIComponent(m.id) + '/feedback', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) throw new Error('feedback failed');
+            const data = await res.json().catch(() => ({}));
+            m.feedback = data.rating == null ? null : data.rating;
+          } catch (e) {
+            if (window.gmToast) window.gmToast({ message: 'Could not save feedback', type: 'error' });
+          }
+        },
         toggleThinking(id) {
           const cur = !!this.thinkingVal[id];
           this.$set(this.thinkingVal, id, !cur);

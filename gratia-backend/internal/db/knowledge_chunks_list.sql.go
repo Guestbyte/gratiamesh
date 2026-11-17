@@ -12,7 +12,7 @@ import (
 )
 
 const listChunksByKnowledgeID = `-- name: ListChunksByKnowledgeID :many
-SELECT id, knowledge_id, ord, content, char_count, created_at, search_vector FROM gratia.knowledge_chunks
+SELECT id, knowledge_id, ord, content, char_count, created_at, search_vector, document_id FROM gratia.knowledge_chunks
 WHERE knowledge_id = $1
 ORDER BY ord ASC
 `
@@ -34,6 +34,7 @@ func (q *Queries) ListChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.
 			&i.CharCount,
 			&i.CreatedAt,
 			&i.SearchVector,
+			&i.DocumentID,
 		); err != nil {
 			return nil, err
 		}

@@ -105,6 +105,12 @@ func (s *Server) registerChatRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodGet, "/api/v1/chat/attachments/{id}", deps.withAuth(http.HandlerFunc(handlers.GetChatAttachment)), nil)
 
+	s.registerRoute(http.MethodPost, "/api/v1/chat/messages/{msgId}/feedback", deps.withAuth(http.HandlerFunc(handlers.UpsertChatMessageFeedback)), &docs.Route{
+		Tags:        []string{"Chat"},
+		Summary:     "Thumb up/down on an assistant message",
+		Description: "Upsert rating 1|-1 for the current user; omit rating to clear. Session owner only.",
+	})
+
 	s.registerRoute(http.MethodPatch, "/api/v1/chat/sessions/{id}/messages/{msgId}", deps.withAuth(http.HandlerFunc(handlers.UpdateChatMessage)), &docs.Route{
 		Summary:     "Update chat message",
 		Description: "Rewrites a message's content (edit-and-regenerate, end-user UI).",
