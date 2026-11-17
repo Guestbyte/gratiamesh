@@ -72,6 +72,8 @@ type GratiaAgent struct {
 	StreamResponses bool `db:"stream_responses" json:"streamResponses"`
 	// When true, streamed agent runs emit localized execution-step events (event: step).
 	ShowExecutionSteps bool `db:"show_execution_steps" json:"showExecutionSteps"`
+	// Optional {"allow":["tool_a"],"deny":["tool_b"]}. Empty allow = no allowlist. Deny always wins.
+	ToolPolicy []byte `db:"tool_policy" json:"toolPolicy"`
 }
 
 type GratiaAgentMemory struct {

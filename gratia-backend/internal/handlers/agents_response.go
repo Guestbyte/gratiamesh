@@ -51,6 +51,7 @@ type agentResponse struct {
 	StreamResponses     bool                   `json:"streamResponses"`
 	ShowExecutionSteps  bool                   `json:"showExecutionSteps"`
 	ToolHITL            any                    `json:"toolHitl,omitempty"`
+	ToolPolicy          any                    `json:"toolPolicy,omitempty"`
 	PIIPolicy           string                 `json:"piiPolicy"`
 	SponsorID           uuid.UUID              `json:"sponsorId"`
 	SponsorInferred     bool                   `json:"sponsorInferred"`
@@ -104,6 +105,7 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		StreamResponses:     a.StreamResponses,
 		ShowExecutionSteps:  a.ShowExecutionSteps,
 		ToolHITL:            tokenQuotaAPI(a.ToolHitl),
+		ToolPolicy:          tokenQuotaAPI(a.ToolPolicy),
 		PIIPolicy:           a.PiiPolicy,
 		SponsorID:           a.SponsorID,
 		SponsorInferred:     a.SponsorInferred,

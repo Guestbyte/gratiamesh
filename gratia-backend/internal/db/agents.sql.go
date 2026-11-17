@@ -55,7 +55,7 @@ func (q *Queries) CountAgentsByType(ctx context.Context) ([]CountAgentsByTypeRow
 const createAgent = `-- name: CreateAgent :one
 INSERT INTO gratia.agents (indicator, name, agent_type, llm_id, description, system_prompt, temperature, enabled, avatar_url, knowledge_ids, chat_memory_limit, orchestration_config, token_quota, run_budget, require_rag_citation, reasoning_effort, context_policy, stream_responses, show_execution_steps)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::jsonb, '{}'::jsonb), $13, $14, $15, $16, $17, COALESCE($18::boolean, true), COALESCE($19::boolean, true))
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy
 `
 
 type CreateAgentParams struct {
@@ -141,6 +141,7 @@ func (q *Queries) CreateAgent(ctx context.Context, arg CreateAgentParams) (Grati
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
 		&i.ShowExecutionSteps,
+		&i.ToolPolicy,
 	)
 	return i, err
 }
@@ -155,7 +156,7 @@ func (q *Queries) DeleteAgent(ctx context.Context, id uuid.UUID) error {
 }
 
 const getAgentByID = `-- name: GetAgentByID :one
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps FROM gratia.agents WHERE id = $1
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy FROM gratia.agents WHERE id = $1
 `
 
 func (q *Queries) GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -199,12 +200,13 @@ func (q *Queries) GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, 
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
 		&i.ShowExecutionSteps,
+		&i.ToolPolicy,
 	)
 	return i, err
 }
 
 const getAgentByIndicator = `-- name: GetAgentByIndicator :one
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps FROM gratia.agents WHERE indicator = $1
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy FROM gratia.agents WHERE indicator = $1
 `
 
 func (q *Queries) GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error) {
@@ -248,12 +250,13 @@ func (q *Queries) GetAgentByIndicator(ctx context.Context, indicator string) (Gr
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
 		&i.ShowExecutionSteps,
+		&i.ToolPolicy,
 	)
 	return i, err
 }
 
 const listAgents = `-- name: ListAgents :many
-SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `
 
 type ListAgentsParams struct {
@@ -308,6 +311,7 @@ func (q *Queries) ListAgents(ctx context.Context, arg ListAgentsParams) ([]Grati
 			&i.SponsorOrphaned,
 			&i.StreamResponses,
 			&i.ShowExecutionSteps,
+			&i.ToolPolicy,
 		); err != nil {
 			return nil, err
 		}
@@ -323,7 +327,7 @@ const updateAgent = `-- name: UpdateAgent :one
 UPDATE gratia.agents
 SET name = $2, agent_type = $3, llm_id = $4, description = $5, system_prompt = $6, temperature = $7, enabled = $8, avatar_url = $9, knowledge_ids = $10, chat_memory_limit = $11, orchestration_config = COALESCE($12::jsonb, orchestration_config), token_quota = $13, run_budget = $14, require_rag_citation = COALESCE($15, require_rag_citation), reasoning_effort = $16, context_policy = COALESCE($17::jsonb, context_policy), stream_responses = COALESCE($18, stream_responses), show_execution_steps = COALESCE($19, show_execution_steps), updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy
 `
 
 type UpdateAgentParams struct {
@@ -409,6 +413,7 @@ func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) (Grati
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
 		&i.ShowExecutionSteps,
+		&i.ToolPolicy,
 	)
 	return i, err
 }
@@ -419,7 +424,7 @@ SET data_product_ids = COALESCE($1, data_product_ids),
     glossary_ids = COALESCE($2, glossary_ids),
     updated_at = now()
 WHERE id = $3
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy
 `
 
 type UpdateAgentCatalogBindingsParams struct {
@@ -469,6 +474,7 @@ func (q *Queries) UpdateAgentCatalogBindings(ctx context.Context, arg UpdateAgen
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
 		&i.ShowExecutionSteps,
+		&i.ToolPolicy,
 	)
 	return i, err
 }
@@ -477,18 +483,25 @@ const updateAgentGovernance = `-- name: UpdateAgentGovernance :exec
 UPDATE gratia.agents
 SET tool_hitl = $1::jsonb,
     pii_policy = $2,
+    tool_policy = $3::jsonb,
     updated_at = now()
-WHERE id = $3
+WHERE id = $4
 `
 
 type UpdateAgentGovernanceParams struct {
-	ToolHitl  []byte    `db:"tool_hitl" json:"toolHitl"`
-	PiiPolicy string    `db:"pii_policy" json:"piiPolicy"`
-	ID        uuid.UUID `db:"id" json:"id"`
+	ToolHitl   []byte    `db:"tool_hitl" json:"toolHitl"`
+	PiiPolicy  string    `db:"pii_policy" json:"piiPolicy"`
+	ToolPolicy []byte    `db:"tool_policy" json:"toolPolicy"`
+	ID         uuid.UUID `db:"id" json:"id"`
 }
 
 func (q *Queries) UpdateAgentGovernance(ctx context.Context, arg UpdateAgentGovernanceParams) error {
-	_, err := q.db.Exec(ctx, updateAgentGovernance, arg.ToolHitl, arg.PiiPolicy, arg.ID)
+	_, err := q.db.Exec(ctx, updateAgentGovernance,
+		arg.ToolHitl,
+		arg.PiiPolicy,
+		arg.ToolPolicy,
+		arg.ID,
+	)
 	return err
 }
 
@@ -497,7 +510,7 @@ UPDATE gratia.agents
 SET system_prompt = $2,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy
 `
 
 type UpdateAgentSystemPromptParams struct {
@@ -546,6 +559,7 @@ func (q *Queries) UpdateAgentSystemPrompt(ctx context.Context, arg UpdateAgentSy
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
 		&i.ShowExecutionSteps,
+		&i.ToolPolicy,
 	)
 	return i, err
 }

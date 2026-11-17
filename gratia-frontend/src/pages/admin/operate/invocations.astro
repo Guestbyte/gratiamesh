@@ -1,0 +1,127 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Tool invocations" activeSection="Operate" activeRail="Invocations">
+  <PageStyles />
+  <main class="g2-page" x-data="g2OperateInvocations()" x-init="boot()" data-testid="v2-operate-invocations-page">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <h1 class="g2-page__title" x-text="t('invocations.title', 'Tool invocations')"></h1>
+        <p class="g2-page__sub" x-text="t('invocations.subtitle', 'Recent tool calls across agents and sessions.')"></p>
+      </div>
+      <div class="g2-header-actions" style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+        <input type="search" class="g2-input" style="min-width:12rem" x-model="agentFilter" :placeholder="t('invocations.filterAgent', 'Filter by agent…')" data-testid="v2-operate-invocations-filter" />
+        <button type="button" class="g2-btn" data-testid="v2-operate-invocations-refresh" @click="load()" :disabled="loading">⟳ Refresh</button>
+      </div>
+    </header>
+
+    <p class="g2-notice" x-show="error" x-text="error" role="alert" data-testid="v2-operate-invocations-error"></p>
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty">Loading…</div>
+      <table x-show="!loading && filtered.length" class="g2-table" data-testid="v2-operate-invocations-table">
+        <thead>
+          <tr>
+            <th x-text="t('invocations.colTime', 'Time')"></th>
+            <th x-text="t('invocations.colAgent', 'Agent')"></th>
+            <th x-text="t('invocations.colTool', 'Tool')"></th>
+            <th x-text="t('invocations.colType', 'Type')"></th>
+            <th x-text="t('invocations.colStatus', 'Status')"></th>
+            <th x-text="t('invocations.colLatency', 'Latency')"></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="row in filtered" :key="row.id">
+            <tr>
+              <td class="g2-cell-muted" x-text="fmtDate(row.createdAt)"></td>
+              <td x-text="row.agentName || row.agentIndicator || row.agentId || '—'"></td>
+              <td class="g2-cell-mono" x-text="row.toolName"></td>
+              <td x-text="row.toolType || '—'"></td>
+              <td>
+                <span class="g2-badge" :class="row.ok ? 'g2-badge--success' : 'g2-badge--danger'" x-text="row.ok ? 'OK' : 'Error'"></span>
+              </td>
+              <td class="g2-cell-mono" x-text="(row.latencyMs || 0) + ' ms'"></td>
+              <td>
+                <button type="button" class="g2-btn g2-btn--sm" @click="openDetail(row)" data-testid="v2-operate-invocations-detail">Details</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <div x-show="!loading && !filtered.length && !error" class="g2-empty" data-testid="v2-operate-invocations-empty" x-text="t('invocations.empty', 'No tool invocations yet.')"></div>
+    </div>
+
+    <div x-show="detail" x-cloak class="g2-overlay" @click.self="detail = null">
+      <section class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-operate-invocations-dialog">
+        <header class="g2-dialog__header">
+          <div>
+            <h2 class="g2-dialog__title" x-text="detail?.toolName || 'Invocation'"></h2>
+            <p class="g2-cell-muted" x-text="detail?.id"></p>
+          </div>
+          <button type="button" class="g2-icon-btn" aria-label="Close" @click="detail = null">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p><strong>Agent:</strong> <span x-text="detail?.agentName || detail?.agentId || '—'"></span></p>
+          <p><strong>Run:</strong> <span class="g2-cell-mono" x-text="detail?.runId || '—'"></span></p>
+          <p><strong>Session:</strong> <span class="g2-cell-mono" x-text="detail?.sessionId || '—'"></span></p>
+          <p x-show="detail?.errorMessage"><strong>Error:</strong> <span x-text="detail?.errorMessage"></span></p>
+          <p class="g2-cell-muted">Arguments</p>
+          <pre class="g2-pre" x-text="fmtJSON(detail?.argsJson)"></pre>
+          <p class="g2-cell-muted">Result</p>
+          <pre class="g2-pre" x-text="detail?.resultText || '—'"></pre>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2OperateInvocations', () => ({
+        items: [], loading: true, error: '', agentFilter: '', detail: null,
+        t(key, fallback) {
+          if (typeof window.t === 'function') return window.t(key, fallback);
+          return fallback;
+        },
+        get filtered() {
+          const q = (this.agentFilter || '').trim().toLowerCase();
+          if (!q) return this.items;
+          return this.items.filter((row) => {
+            const blob = [row.agentName, row.agentIndicator, row.agentId, row.toolName].join(' ').toLowerCase();
+            return blob.includes(q);
+          });
+        },
+        boot() { this.load(); },
+        async load() {
+          this.loading = true;
+          this.error = '';
+          try {
+            const response = await fetch('/api/v1/tool-invocations?limit=200', { credentials: 'same-origin' });
+            if (!response.ok) throw new Error(`Unable to load invocations (${response.status})`);
+            const data = await response.json();
+            this.items = Array.isArray(data) ? data : (data.items || []);
+          } catch (err) {
+            this.items = [];
+            this.error = err?.message || 'Unable to load invocations';
+          } finally {
+            this.loading = false;
+          }
+        },
+        openDetail(row) { this.detail = row; },
+        fmtDate(value) {
+          if (!value) return '—';
+          const date = new Date(value);
+          return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+        },
+        fmtJSON(value) {
+          if (value == null || value === '') return '—';
+          if (typeof value === 'string') return value;
+          try { return JSON.stringify(value, null, 2); } catch { return String(value); }
+        },
+      }));
+    });
+  </script>
+</AdminLayout>

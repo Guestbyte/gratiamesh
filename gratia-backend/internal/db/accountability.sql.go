@@ -198,7 +198,7 @@ SET sponsor_id = $1,
     sponsor_orphaned = false,
     updated_at = now()
 WHERE id = $2
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy
 `
 
 type SetAgentSponsorParams struct {
@@ -247,6 +247,7 @@ func (q *Queries) SetAgentSponsor(ctx context.Context, arg SetAgentSponsorParams
 		&i.SponsorOrphaned,
 		&i.StreamResponses,
 		&i.ShowExecutionSteps,
+		&i.ToolPolicy,
 	)
 	return i, err
 }
