@@ -13,6 +13,7 @@ State of features: [`STATUS.md`](../STATUS.md). Public roadmap summary: [`PUBLIC
 | Auth (Argon2id + JWT, API keys) | `/admin/login`, `/api/v1/auth/*` | PostgreSQL |
 | LLM gateway | Build → Models, `/v1/*` | Bifrost + PostgreSQL |
 | Agents (eino graphs) | Build → Agents, `/api/v1/agents/*` | Bifrost, optional knowledge/tools |
+| Agent channels (API `ch_*` + web embed) | Agent → Channels, `/api/v1/agents/{id}/channels`, `/embed/{id}`, `/v1/*` with channel key | Same agent runtime; scoped JWT/key |
 | Knowledge + hybrid RAG | Discover → Knowledge, `/api/v1/knowledge/*` | PostgreSQL pgvector, worker, extraction (Tika or internal) |
 | Background jobs | Operate → Jobs | PostgreSQL `background_jobs`, worker role |
 | Tool invocations (ops) | Operate → Tool invocations | `tool_invocations` audit log; agent `tool_policy` + doom-loop in run budget |

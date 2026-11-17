@@ -1069,6 +1069,29 @@ type GratiaMCPServer struct {
 	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 }
 
+// Agent API/embed channels inventory for Grafana (no key hashes).
+type GratiaMetricsVAgentChannel struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	AgentID        uuid.UUID          `db:"agent_id" json:"agentId"`
+	AgentIndicator string             `db:"agent_indicator" json:"agentIndicator"`
+	AgentName      string             `db:"agent_name" json:"agentName"`
+	Kind           string             `db:"kind" json:"kind"`
+	Name           string             `db:"name" json:"name"`
+	Enabled        bool               `db:"enabled" json:"enabled"`
+	OriginsCount   int32              `db:"origins_count" json:"originsCount"`
+	LastUsedAt     pgtype.Timestamptz `db:"last_used_at" json:"lastUsedAt"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+// Channel counts by kind for Overview/Operate Grafana panels.
+type GratiaMetricsVAgentChannelsByKind struct {
+	Kind     string `db:"kind" json:"kind"`
+	Total    int64  `db:"total" json:"total"`
+	Enabled  int64  `db:"enabled" json:"enabled"`
+	UsedEver int64  `db:"used_ever" json:"usedEver"`
+}
+
 type GratiaMetricsVAgentEvalRun struct {
 	RunID        uuid.UUID          `db:"run_id" json:"runId"`
 	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`

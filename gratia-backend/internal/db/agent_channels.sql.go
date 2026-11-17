@@ -12,6 +12,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countAgentChannels = `-- name: CountAgentChannels :one
+SELECT
+    COUNT(*)::bigint AS total,
+    COUNT(*) FILTER (WHERE enabled)::bigint AS enabled,
+    COUNT(*) FILTER (WHERE kind = 'api')::bigint AS api_total,
+    COUNT(*) FILTER (WHERE kind = 'api' AND enabled)::bigint AS api_enabled,
+    COUNT(*) FILTER (WHERE kind = 'web_embed')::bigint AS embed_total,
+    COUNT(*) FILTER (WHERE kind = 'web_embed' AND enabled)::bigint AS embed_enabled
+FROM gratia.agent_channels
+`
+
+type CountAgentChannelsRow struct {
+	Total        int64 `db:"total" json:"total"`
+	Enabled      int64 `db:"enabled" json:"enabled"`
+	APITotal     int64 `db:"api_total" json:"apiTotal"`
+	APIEnabled   int64 `db:"api_enabled" json:"apiEnabled"`
+	EmbedTotal   int64 `db:"embed_total" json:"embedTotal"`
+	EmbedEnabled int64 `db:"embed_enabled" json:"embedEnabled"`
+}
+
+func (q *Queries) CountAgentChannels(ctx context.Context) (CountAgentChannelsRow, error) {
+	row := q.db.QueryRow(ctx, countAgentChannels)
+	var i CountAgentChannelsRow
+	err := row.Scan(
+		&i.Total,
+		&i.Enabled,
+		&i.APITotal,
+		&i.APIEnabled,
+		&i.EmbedTotal,
+		&i.EmbedEnabled,
+	)
+	return i, err
+}
+
 const createAgentChannel = `-- name: CreateAgentChannel :one
 INSERT INTO gratia.agent_channels (
     agent_id, kind, name, enabled, key_hash, key_prefix, allowed_origins, welcome_message, created_by

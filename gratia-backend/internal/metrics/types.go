@@ -57,6 +57,8 @@ type Platform struct {
 	Tools             int64            `json:"tools"`
 	MCPServers        int64            `json:"mcp_servers"`
 	APIKeys           int64            `json:"api_keys"`
+	Channels          int64            `json:"channels"`
+	ChannelsEnabled   int64            `json:"channels_enabled"`
 	Sessions          int64            `json:"chat_sessions"`
 	Messages          int64            `json:"chat_messages"`
 	FailedJobs        int64            `json:"failed_jobs"`

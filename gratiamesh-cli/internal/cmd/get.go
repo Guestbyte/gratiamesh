@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -27,7 +28,7 @@ var getCmd = &cobra.Command{
 	Short: "List or get resources (agents, llms, knowledge, tools, mcp, sandboxes, users, jobs)",
 	Args:  cobra.RangeArgs(1, 2),
 	ValidArgs: []string{
-		"agents", "llms", "llm-providers", "knowledge", "tools", "mcp", "sandboxes", "users", "jobs",
+		"agents", "agent-channels", "llms", "llm-providers", "knowledge", "tools", "mcp", "sandboxes", "users", "jobs",
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		runOnce := func() {
@@ -66,6 +67,8 @@ func runGet(args []string) {
 						field(m, "enabled"),
 					}
 				})
+		case "agent-channels", "channels":
+			getAgentChannels(name)
 		case "llms":
 			getSimpleList("/api/v1/llm", name, []string{"name"},
 				[]string{"ID", "Name", "Provider", "Model", "Enabled"},
@@ -136,8 +139,48 @@ func runGet(args []string) {
 					}
 				})
 		default:
-			dief("Unknown resource: %s\nSupported: agents llms llm-providers knowledge tools mcp sandboxes users jobs", resource)
+			dief("Unknown resource: %s\nSupported: agents agent-channels llms llm-providers knowledge tools mcp sandboxes users jobs", resource)
 		}
+}
+
+// getAgentChannels lists channels for one agent (required NAME|ID|indicator).
+func getAgentChannels(agentRef string) {
+	if strings.TrimSpace(agentRef) == "" {
+		dief("usage: gratiamesh get agent-channels <agent-name|indicator|id>")
+	}
+	c := newClient()
+	var raw any
+	if err := c.GetJSON(context.Background(), "/api/v1/agents", &raw); err != nil {
+		die(err)
+	}
+	items := normalizeList(raw, "items", "data", "agents")
+	agent, err := findByNameOrID(items, []string{"indicator", "name"}, agentRef)
+	if err != nil {
+		die(err)
+	}
+	id := field(agent, "id")
+	var chRaw any
+	if err := c.GetJSON(context.Background(), "/api/v1/agents/"+id+"/channels", &chRaw); err != nil {
+		die(err)
+	}
+	channels := normalizeList(chRaw, "channels", "items", "data")
+	headers := []string{"ID", "Kind", "Name", "Enabled", "KeyPrefix", "LastUsed"}
+	var rows [][]string
+	for _, it := range channels {
+		m, ok := it.(map[string]any)
+		if !ok {
+			continue
+		}
+		rows = append(rows, []string{
+			shortID(field(m, "id")),
+			field(m, "kind"),
+			truncate(field(m, "name"), 24),
+			field(m, "enabled"),
+			field(m, "key_prefix", "keyPrefix"),
+			truncate(field(m, "last_used_at", "lastUsedAt"), 20),
+		})
+	}
+	printTableOrJSON(headers, rows, chRaw)
 }
 
 func getSimpleList(path, name string, nameKeys, headers []string, rowFn func(map[string]any) []string) {

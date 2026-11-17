@@ -36,16 +36,19 @@ Access JWT TTL ≈ 15m; `auth refresh` usa `POST /api/v1/auth/refresh`.
 ## List / watch
 
 ```bash
-gratiamesh get agents|llms|llm-providers|knowledge|tools|mcp|sandboxes|users|jobs
+gratiamesh get agents|agent-channels|llms|llm-providers|knowledge|tools|mcp|sandboxes|users|jobs
 gratiamesh get llm-providers openrouter
 gratiamesh llm catalog --provider openrouter --q deepseek
 gratiamesh llm sync-status
 gratiamesh llm reconcile --yes
 gratiamesh llm providers list|get|create|update|delete …
 gratiamesh get agents poc-echo
+gratiamesh get agent-channels poc-echo
 gratiamesh get jobs --status failed --watch --interval 5s
 gratiamesh health --deep --watch
 ```
+
+`get agent-channels <agent>` lista canales API/`web_embed` del agente (sin secretos). CRUD/rotate: `gratiamesh api`.
 
 ## CRUD + apply
 

@@ -46,3 +46,13 @@ DELETE FROM gratia.agent_channels WHERE id = $1;
 SELECT * FROM gratia.agent_channels
 WHERE kind = 'api' AND key_hash = $1 AND enabled = true
 LIMIT 1;
+
+-- name: CountAgentChannels :one
+SELECT
+    COUNT(*)::bigint AS total,
+    COUNT(*) FILTER (WHERE enabled)::bigint AS enabled,
+    COUNT(*) FILTER (WHERE kind = 'api')::bigint AS api_total,
+    COUNT(*) FILTER (WHERE kind = 'api' AND enabled)::bigint AS api_enabled,
+    COUNT(*) FILTER (WHERE kind = 'web_embed')::bigint AS embed_total,
+    COUNT(*) FILTER (WHERE kind = 'web_embed' AND enabled)::bigint AS embed_enabled
+FROM gratia.agent_channels;

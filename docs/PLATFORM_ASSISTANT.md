@@ -143,6 +143,19 @@ Misma fuente que dashboard/metrics HTTP (`usage_log`, counts sqlc, `metrics.Buil
 | `gm_delete_alert_firings` | `alerts.firings.bulk_delete` | Borra firings por ids |
 | `gm_test_alert_channel` | `alerts.test` | Test SMTP |
 
+### Agent channels (API `ch_*` + web embed)
+
+REST/UI en ficha agente → Channels + `/embed/{id}`. Plan: [`PLAN_AGENT_CHANNELS.md`](PLAN_AGENT_CHANNELS.md).
+
+| Tool | Action | Qué hace |
+|------|--------|----------|
+| `gm_agent_channels_summary` | `agents.channels.summary` | KPIs total/enabled por kind |
+| `gm_list_agent_channels` / `gm_get_agent_channel` | `agents.channels.list` / `.get` | List/get (sin secretos) |
+| `gm_create_agent_channel` / `gm_update_agent_channel` / `gm_delete_agent_channel` | `agents.channels.*` | CRUD (`api` devuelve key once) |
+| `gm_rotate_agent_channel_key` | `agents.channels.rotate_key` | Rotar `ch_*` (show-once) |
+
+Escrituras / rotate: admin + `confirm=true`. No confundir con webhooks Operate.
+
 ### Webhooks (inbound + outbound)
 
 REST/UI + tools assistant ✅. Detalle en [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) §4.9.

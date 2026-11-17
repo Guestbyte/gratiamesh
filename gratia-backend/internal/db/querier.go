@@ -61,6 +61,8 @@ type Querier interface {
 	CountAPIKeys(ctx context.Context) (int64, error)
 	CountAPIKeysByUser(ctx context.Context, userID uuid.UUID) (int64, error)
 	CountActiveDiscoveryRunsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
+	CountAgentChannels(ctx context.Context) (CountAgentChannelsRow, error)
+	CountAgentChannelsEnabled(ctx context.Context) (int64, error)
 	CountAgentMemoriesByStatus(ctx context.Context) ([]CountAgentMemoriesByStatusRow, error)
 	CountAgentVersions(ctx context.Context, agentID uuid.UUID) (int64, error)
 	CountAgents(ctx context.Context) (int64, error)

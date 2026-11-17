@@ -10,6 +10,9 @@ SELECT COUNT(*)::bigint FROM gratia.data_retrievers;
 -- name: CountAPIKeys :one
 SELECT COUNT(*)::bigint FROM gratia.api_keys WHERE enabled = true;
 
+-- name: CountAgentChannelsEnabled :one
+SELECT COUNT(*)::bigint FROM gratia.agent_channels WHERE enabled = true;
+
 -- name: CountBackgroundJobsByStatus :one
 SELECT COUNT(*)::bigint FROM gratia.background_jobs WHERE status = $1;
 

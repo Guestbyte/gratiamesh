@@ -16,6 +16,14 @@ func logResponsesAgentUsage(ctx context.Context, userID uuid.UUID, agent db.Grat
 	if db.Pool == nil || userID == uuid.Nil {
 		return
 	}
+	if ch := channelMetaFromCtx(ctx); ch.ChannelID != "" {
+		if extra.ChannelID == "" {
+			extra.ChannelID = ch.ChannelID
+		}
+		if extra.ChannelKind == "" {
+			extra.ChannelKind = ch.ChannelKind
+		}
+	}
 	base := map[string]interface{}{
 		"stream":          stream,
 		"model_requested": modelRequested,

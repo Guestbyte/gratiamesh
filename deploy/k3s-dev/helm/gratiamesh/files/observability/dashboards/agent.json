@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Per-agent usage, runs, tools, sessions, eval + PublicOps sandboxes/MCP.",
+  "description": "Per-agent usage, runs, tools, sessions, eval + PublicOps sandboxes/MCP + channels.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -25,7 +25,7 @@
     {
       "type": "text",
       "title": "",
-      "id": 41,
+      "id": 44,
       "gridPos": {
         "h": 3,
         "w": 24,
@@ -1878,6 +1878,117 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "Agent channels",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 98
+      },
+      "id": 41,
+      "collapsed": false
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "stat",
+      "title": "Channels (filtered)",
+      "id": 42,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 99
+      },
+      "description": "Canales del agente seleccionado (o todos).\n\n**Normal:** api + web_embed.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*)::bigint AS value FROM gratia_metrics.v_agent_channels WHERE ('${agent}' = '__all__' OR agent_id::text = '${agent}')",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
+      "type": "table",
+      "title": "Channel inventory",
+      "id": 43,
+      "gridPos": {
+        "h": 8,
+        "w": 18,
+        "x": 6,
+        "y": 99
+      },
+      "description": "api / web_embed sin secretos.\n\n**Normal:** last_used_at tras tráfico real.",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT agent_indicator, kind, name, enabled, origins_count, last_used_at, updated_at\n       FROM gratia_metrics.v_agent_channels\n       WHERE ('${agent}' = '__all__' OR agent_id::text = '${agent}')\n       ORDER BY updated_at DESC NULLS LAST\n       LIMIT 50",
+          "refId": "A"
+        }
+      ]
     }
   ],
   "schemaVersion": 39,
@@ -1916,5 +2027,5 @@
   "timezone": "browser",
   "title": "GratiaMesh / Agent",
   "uid": "gratiamesh-agent",
-  "version": 1792396738
+  "version": 1794950370
 }

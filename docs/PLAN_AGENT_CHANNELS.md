@@ -196,36 +196,17 @@ No requiere recursos Azure. El paralelismo es de **producto** (Studio Channels /
 
 ---
 
-## 6. Huecos post-MVP (obs / KPIs / Grafana / assistant / CLI) — 2026-11-17
+## 6. Huecos post-MVP — cerrado (olas 2026-11-17)
 
-Investigación tras el ship. **Motor + UI admin OK**; falta cableado “de plataforma”.
+| Área | Estado |
+|------|--------|
+| **Audit** | `audit.Record` en create/update/rotate/delete (handler + `gm_*`). |
+| **KPIs** | `platform.channels` / `channels_enabled` + cards Operate/Manage overview. |
+| **Prometheus** | `gratia_agent_channel_events_total{event,kind}`. |
+| **Grafana** | Views `gratia_metrics.v_agent_channels*` (mig `00117`) + panels Overview/Agent. |
+| **Assistant** | `gm_agent_channels_*` (+ tool_core summary/list). |
+| **CLI** | `gratiamesh get agent-channels <agent>`; CRUD vía `api`. |
+| **Usage** | `usage_log` metadata `channel_id` / `channel_kind` desde scope. |
+| **Docs** | PRODUCT_MAP / CLI / PLATFORM_ASSISTANT / esta §. |
 
-### Ya cubierto (indirecto)
-
-| Área | Qué pasa hoy |
-|------|----------------|
-| Uso tokens / runs | `ch_*` y embed usan `/v1` o `agents/.../run` → `usage_log` / agent runs como siempre (`responses_agent`, runs). No hay serie *por channel_id*. |
-| Grafana Agent / FinOps / Overview | Ven tokens/requests del **agente**; no distinguen canal. |
-| RBAC | Reusa `agents.read` / `agents.update` (CRUD admin). |
-| OpenAPI | Rutas registradas en Chi docs. |
-| `last_used_at` | Se toca en auth/bootstrap. |
-
-### Falta
-
-| Área | Hueco | Prioridad | Complejidad |
-|------|--------|-----------|-------------|
-| **KPIs / Dashboard** | `platform.api_keys` = solo `gratia.api_keys` (`sl_*`). **No cuenta** `agent_channels`. Overviews Manage/Operate no muestran canales. | should | **S** (`CountAgentChannels` + campo KPI) |
-| **Prometheus** | Sin counters `channel_*` (create/auth/embed_boot/deny). Webhooks tampoco tienen panel Prom dedicado fuerte; chat sí tiene rates genéricos. | nice | **S** |
-| **Grafana** | Sin panel “channels enabled / last_used”. CISO audita `api_key.*` user keys, no `agent_channel.*`. | nice | **S–M** (SQL view + panel) |
-| **Audit** | Create/rotate/delete channel **no** llama `audit.Record` (webhooks sí). | should | **S** |
-| **Assistant `gm_*`** | Hay suite completa de webhooks; **cero** tools de channels. `gm_get_agent` no lista canales. | should | **M** (list/get/create/rotate + summary) |
-| **CLI** | `get agents` no muestra canales; no hay `channels` / subcomando. Escape hatch: `gratiamesh api`. | should (atajo) / nice | **S** list bajo agent · **M** CRUD |
-| **Usage attribution** | Embed sessions van como usuario = **owner** del canal; metadata `source: web-embed` en sesión, pero usage_log **no** lleva `channel_id`. FinOps no separa embed vs Console. | should (si hay multi-tenant embed) | **M** |
-| **PRODUCT_MAP / CLI.md / PLATFORM_ASSISTANT** | Docs de cobertura no mencionan channels. | nice | **S** docs |
-
-### Recomendación ponytail (siguiente ola, si se pide)
-
-1. **Audit** create/rotate/delete + **KPI** `channels` / `channels_enabled` en overview.  
-2. **Assistant:** `gm_list_agent_channels`, `gm_create_agent_channel`, `gm_rotate_agent_channel_key` (espejo mínimo de webhooks).  
-3. **CLI:** `gratiamesh get agent-channels <agent>` o columna en `get agents -o wide` + `api` para el resto.  
-4. Grafana/Prom solo si ops lo pide tras ver tráfico real.
+Skill de proceso (no olvidar en features nuevas): `.cursor/skills/gratiamesh-feature-surface/SKILL.md`.

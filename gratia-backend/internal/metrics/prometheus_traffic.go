@@ -28,6 +28,9 @@ var (
 	failedJobMu sync.Mutex
 	failedJobs = map[string]*atomic.Uint64{} // key: kind|error_kind
 
+	channelMu      sync.Mutex
+	channelEvents  = map[string]*atomic.Uint64{} // key: event|kind
+
 	tikaErrors     atomic.Uint64
 	tikaDurSumNs   atomic.Uint64
 	tikaDurCount   atomic.Uint64
@@ -139,6 +142,19 @@ func IncChatMessage(role string) {
 	addLabeledCounter(&chatMsgMu, chatMsgs, role, 1)
 }
 
+// IncAgentChannel records channel lifecycle / bootstrap events (create|rotate|delete|embed_boot).
+func IncAgentChannel(event, kind string) {
+	event = sanitizeLabel(strings.ToLower(strings.TrimSpace(event)), 32)
+	if event == "" {
+		event = "unknown"
+	}
+	kind = sanitizeLabel(strings.ToLower(strings.TrimSpace(kind)), 32)
+	if kind == "" {
+		kind = "unknown"
+	}
+	addLabeledCounter(&channelMu, channelEvents, event+"|"+kind, 1)
+}
+
 // IncFailedJob increments DLQ / exhausted job counter.
 func IncFailedJob(kind, errorKind string) {
 	kind = sanitizeLabel(kind, 64)
@@ -216,6 +232,17 @@ func WriteTrafficPrometheus(w io.Writer) {
 	fmt.Fprintf(w, "# TYPE gratia_chat_messages_total counter\n")
 	writeSplitMap(w, &chatMsgMu, chatMsgs, func(key string, v uint64) {
 		fmt.Fprintf(w, "gratia_chat_messages_total{role=%q} %d\n", key, v)
+	})
+
+	fmt.Fprintf(w, "# HELP gratia_agent_channel_events_total Agent channel admin/bootstrap events\n")
+	fmt.Fprintf(w, "# TYPE gratia_agent_channel_events_total counter\n")
+	writeSplitMap(w, &channelMu, channelEvents, func(key string, v uint64) {
+		parts := strings.SplitN(key, "|", 2)
+		event, kind := "unknown", "unknown"
+		if len(parts) == 2 {
+			event, kind = parts[0], parts[1]
+		}
+		fmt.Fprintf(w, "gratia_agent_channel_events_total{event=%q,kind=%q} %d\n", event, kind, v)
 	})
 
 	fmt.Fprintf(w, "# HELP gratia_failed_jobs_total Background jobs exhausted into DLQ by kind and error_kind\n")

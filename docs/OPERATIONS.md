@@ -149,6 +149,7 @@ Bring-your-own: `observability.mode=external` + snippet de scrape + JSON en `dep
 | `gratia_llm_tokens_total` | counter | Tokens consumidos por modelo |
 | `gratia_failed_jobs_total` | counter | Jobs fallados por tipo y error_kind |
 | `gratia_chat_messages_total` | counter | Mensajes de chat por role |
+| `gratia_agent_channel_events_total` | counter | Eventos de canales agente (`event`=create\|rotate\|delete\|embed_boot, `kind`=api\|web_embed) |
 | `gratia_tika_extraction_duration` | histogram | Duración de extracción Tika |
 | `gratia_tika_extraction_errors_total` | counter | Errores de extracción Tika |
 | `gratiamesh_autoscaling_events_total{result=…}` | counter | Decisiones del autoscaler en **este proceso** (`applied` / `dry_run` / `blocked`) |

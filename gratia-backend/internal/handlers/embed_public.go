@@ -9,6 +9,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/metrics"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -56,6 +57,7 @@ func EmbedBootstrap(queries *db.Queries, tokenSvc *auth.TokenService) http.Handl
 			return
 		}
 		_ = queries.TouchAgentChannelUsed(r.Context(), ch.ID)
+		metrics.IncAgentChannel("embed_boot", "web_embed")
 
 		avatarURL := ""
 		if agent.AvatarURL.Valid && agent.AvatarURL.String != "" {

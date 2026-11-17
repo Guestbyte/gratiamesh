@@ -33,6 +33,11 @@ export const prerender = true;
         <span class="g2-kpi__label" x-text="t('manageOverview.apiKeys', 'API keys')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.api_keys)"></span>
       </div>
+      <div class="g2-kpi g2-kpi--static" data-testid="v2-manage-channels">
+        <span class="g2-kpi__label" x-text="t('manageOverview.channels', 'Agent channels')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.channels)"></span>
+        <span class="g2-kpi__detail" x-text="t('manageOverview.channelsEnabled', '{count} enabled', { count: fmtNum(platform.channels_enabled) })"></span>
+      </div>
       <div class="g2-kpi g2-kpi--static">
         <span class="g2-kpi__label" x-text="t('manageOverview.chatSessions', 'Chat sessions')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.chat_sessions)"></span>
