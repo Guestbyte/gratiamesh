@@ -68,9 +68,9 @@ Orden de evaluación (más específico primero; dentro de cada nivel, el **menor
 | `token_quota` | Límite tokens por periodo | G0 user field → G1 motor | `limit_tokens`, `period`, `on_exceed`, `sources` |
 | `spend_cap` | Techo tokens (opc. coste) **por run** | G1.6 | `max_tokens_per_run`, `max_estimated_usd` opcional, `on_exceed` |
 | `max_retries` | Tope de bucles LLM/tool en un run | G1.6 | `max_llm_calls`, `max_tool_rounds`, `on_exceed` |
-| `doom_loop` | Detección patrón repetido (mismo tool+args consecutivos) | G1.6+ | `doom_loop_threshold` en `agents.run_budget` (0=off); nudge sintético, no hard stop |
-| `tool_allowlist` | Solo tools permitidos | G1 / G3 | `allowed_tools: []` |
-| `tool_denylist` | Prohibir tools (email, computer use…) | G1 / G3 | `denied_tools: []` |
+| `doom_loop` | Detección patrón repetido (mismo tool+args consecutivos) | G1.6+ ✅ UI 2026-11 | `doom_loop_threshold` en `agents.run_budget` (0=off); nudge sintético, no hard stop; badge en Operate → Runs |
+| `tool_allowlist` | Solo tools permitidos | G3 ✅ 2026-11 | Runtime: `agents.tool_policy.allow[]` (vacío = sin allowlist). Preset: [`presets/education/exam-mode/`](../presets/education/exam-mode/) |
+| `tool_denylist` | Prohibir tools (email, computer use…) | G3 ✅ 2026-11 | Runtime: `agents.tool_policy.deny[]` (deny gana sobre allow). UI editor de agente |
 | `require_rag_citation` | Respuesta exige chunks citados | G1 / G2 | `min_sources: 1`, `knowledge_ids` opcional |
 | `content_blocklist` | Bloqueo categorías en salida/entrada | G2 | `patterns`, `categories` |
 | `session_max_duration` | Tiempo máximo sesión (menores) | G2 | `max_minutes` |
@@ -142,6 +142,7 @@ Métrica sugerida: `gratiamesh_guardrail_blocks_total{kind,attach_to}` (`kind` i
 | **G0** | Columna legacy `users.daily_token_limit` (sustituida por `token_quota` JSONB) | supersedido por G1 |
 | **G1** | Paquete `internal/guardrails/`; `token_quota` UI-first; `spend_cap`/`max_retries` en `agents.run_budget` | ✅ |
 | **G2** | `require_rag_citation` post-respuesta + presets doc | ✅ (mínimo); groups/import pack ⬜ |
+| **G3** | `tool_policy` allow/deny por agente + doom-loop UI + Operate invocations | ✅ 2026-11-17 |
 | **G2+** | Tool `export_session_sources`; Skills loader | ⬜ |
 
 ---

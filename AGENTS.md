@@ -350,6 +350,7 @@ Tablas completas en `README.md` §Endpoints. Resumen:
 - **Knowledge avanzado:** `POST /api/v1/knowledge/upload`, `POST /api/v1/knowledge/{id}/reindex`, `POST /api/v1/knowledge/{id}/search` (RAG híbrido)
 - **Datasource probe:** `POST /api/v1/datasources/{id}/probe`
 - **Admin jobs (incluye failed/DLQ):** `/api/v1/admin/background-jobs*` (+ `?status=failed`, bulk, kinds) · UI Operate → Jobs (`/admin/operate/jobs?status=failed`; la página DLQ v2 fue retirada)
+- **Tool invocations / policy:** `GET /api/v1/tool-invocations` · UI Operate → Tool invocations · `agents.tool_policy` + `run_budget.doom_loop_threshold` en editor de agente · Operate → Runs (badge doom-loop)
 - **Evaluation:** `/api/v1/eval/datasets|suites|runs` (+ publish version, suite run/schedule, run compare/results)
 - **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, **`POST /v1/responses`** (recommended: LLM + native agents, conversations, FinOps quotas), `POST /v1/chat/completions` (legacy OpenAI-compatible: multimodal `content` array con `image_url` base64/http/https, tool-calling con `attempt_completion` anti-loop fallback, streaming SSE con chunk final `usage`)
 

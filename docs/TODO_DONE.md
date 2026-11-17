@@ -7,6 +7,19 @@
 
 ---
 
+## Tools runtime A–C — cerrado 2026-11-17
+
+| Ítem | Nota |
+|------|------|
+| **A — Doom-loop usable** | `doom_loop_threshold` en editor de agente (Run budget); flag `doom_loop` en traza de run; badge Operate → Runs · commit `663e22f1` |
+| **B — Invocaciones cross-session** | Console `/admin/operate/invocations` sobre `GET /api/v1/tool-invocations` · commit `e24beb92` |
+| **C — Allow/deny por agente** | Migración **00115** `agents.tool_policy`; filtro en `BuildToolset`; UI allow/deny; preset exam-mode · commit `e24beb92` |
+| **Despliegue** | `main` + `make vps-compose-deploy` → `https://gratiamesh.com` (v0.9.0) |
+| **Postergado** | Bandeja HITL Operate / confirmación en hilo de chat; egress FQDN; gVisor/Kata |
+| **Verificación** | Tests Go `guardrails`/`agentrun`; smoke API local+VPS; UI manual staging |
+
+---
+
 ## Agent run-detail — escritorio del detective R4/R9 — cerrado 2026-10-11
 
 | Ítem | Nota |
