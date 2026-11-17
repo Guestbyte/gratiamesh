@@ -20,6 +20,17 @@ func (q *Queries) CountAPIKeys(ctx context.Context) (int64, error) {
 	return column_1, err
 }
 
+const countAgentChannelsEnabled = `-- name: CountAgentChannelsEnabled :one
+SELECT COUNT(*)::bigint FROM gratia.agent_channels WHERE enabled = true
+`
+
+func (q *Queries) CountAgentChannelsEnabled(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countAgentChannelsEnabled)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countBackgroundJobsByStatus = `-- name: CountBackgroundJobsByStatus :one
 SELECT COUNT(*)::bigint FROM gratia.background_jobs WHERE status = $1
 `

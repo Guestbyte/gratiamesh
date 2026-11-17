@@ -63,7 +63,7 @@ func (s *TokenService) Middleware(queries *db.Queries) func(http.Handler) http.H
 				_ = queries.TouchAgentChannelUsed(r.Context(), ch.ID)
 				ctx := context.WithValue(r.Context(), userIDContextKey, ownerID.String())
 				ctx = context.WithValue(ctx, emailContextKey, user.Email)
-				ctx = ContextWithEmbedScope(ctx, ch.ID, ch.AgentID)
+				ctx = ContextWithChannelScope(ctx, ch.ID, ch.AgentID, "api")
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}

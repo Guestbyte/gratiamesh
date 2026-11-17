@@ -103,6 +103,10 @@ func loadPlatform(ctx context.Context, q *db.Queries, p *Platform) {
 	if c, err := q.CountAPIKeys(ctx); err == nil {
 		p.APIKeys = c
 	}
+	if counts, err := q.CountAgentChannels(ctx); err == nil {
+		p.Channels = counts.Total
+		p.ChannelsEnabled = counts.Enabled
+	}
 	if c, err := q.CountChatSessions(ctx); err == nil {
 		p.Sessions = c
 	}

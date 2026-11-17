@@ -902,6 +902,26 @@ function buildOverview() {
       { description: 'Inventario background_jobs.', normal: 'pending/running bajos.' },
     ),
   );
+  y += 8;
+  panels.push(
+    sqlStat(
+      'Agent channels enabled (PG)',
+      `SELECT coalesce(sum(enabled),0)::bigint AS value FROM gratia_metrics.v_agent_channels_by_kind`,
+      y, 0, 6, 'short',
+      {
+        description: 'agent_channels enabled (api ch_* + web_embed).',
+        normal: 'Coincide con inventario en ficha agente.',
+      },
+    ),
+  );
+  panels.push(
+    sqlTable(
+      'Agent channels by kind (PG)',
+      `SELECT kind, total, enabled, used_ever FROM gratia_metrics.v_agent_channels_by_kind ORDER BY kind`,
+      y, 6, 18, 4,
+      { description: 'Inventario por kind (api / web_embed).', normal: 'Sin secretos.' },
+    ),
+  );
 
   return dashboard(
     'GratiaMesh / Overview',
@@ -2321,10 +2341,34 @@ function buildAgent() {
     ),
   );
 
+  y += 8;
+  panels.push(row('Agent channels', y));
+  y += 1;
+  panels.push(
+    sqlStat(
+      'Channels (filtered)',
+      `SELECT count(*)::bigint AS value FROM gratia_metrics.v_agent_channels WHERE ${af}`,
+      y, 0, 6, 'short',
+      { description: 'Canales del agente seleccionado (o todos).', normal: 'api + web_embed.' },
+    ),
+  );
+  panels.push(
+    sqlTable(
+      'Channel inventory',
+      `SELECT agent_indicator, kind, name, enabled, origins_count, last_used_at, updated_at
+       FROM gratia_metrics.v_agent_channels
+       WHERE ${af}
+       ORDER BY updated_at DESC NULLS LAST
+       LIMIT 50`,
+      y, 6, 18, 8,
+      { description: 'api / web_embed sin secretos.', normal: 'last_used_at tras tráfico real.' },
+    ),
+  );
+
   return dashboard(
     'GratiaMesh / Agent',
     'gratiamesh-agent',
-    'Per-agent usage, runs, tools, sessions, eval + PublicOps sandboxes/MCP.',
+    'Per-agent usage, runs, tools, sessions, eval + PublicOps sandboxes/MCP + channels.',
     panels,
     AGENT_BANNER,
     { templatingList: [agentVariable()], timeFrom: 'now-7d' },

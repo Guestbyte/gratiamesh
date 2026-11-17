@@ -6,9 +6,11 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/metrics"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -200,6 +202,13 @@ func CreateAgentChannel(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "create channel failed")
 		return
 	}
+	audit.Record(r.Context(), queries, audit.Event{
+		Action: "create", ResourceType: "agent_channel",
+		ResourceID: ch.ID.String(), ResourceName: ch.Name,
+		Summary: "created agent " + kind + " channel",
+		Detail:  map[string]any{"kind": kind, "agent_id": agentID.String()},
+	})
+	metrics.IncAgentChannel("create", kind)
 	dto := channelToDTO(ch, r)
 	resp := map[string]any{"channel": dto}
 	if plainKey != "" {
@@ -265,6 +274,12 @@ func UpdateAgentChannel(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "update failed")
 		return
 	}
+	audit.Record(r.Context(), queries, audit.Event{
+		Action: "update", ResourceType: "agent_channel",
+		ResourceID: updated.ID.String(), ResourceName: updated.Name,
+		Summary: "updated agent channel",
+		Detail:  map[string]any{"kind": updated.Kind, "enabled": updated.Enabled},
+	})
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"channel": channelToDTO(updated, r)})
 }
 
@@ -304,6 +319,12 @@ func RotateAgentChannelKey(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "rotate failed")
 		return
 	}
+	audit.Record(r.Context(), queries, audit.Event{
+		Action: "rotate_secret", ResourceType: "agent_channel",
+		ResourceID: updated.ID.String(), ResourceName: updated.Name,
+		Summary: "rotated agent API channel key",
+	})
+	metrics.IncAgentChannel("rotate", "api")
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"channel": channelToDTO(updated, r),
 		"api_key": plain,
@@ -332,5 +353,12 @@ func DeleteAgentChannel(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusInternalServerError, "delete failed")
 		return
 	}
+	audit.Record(r.Context(), queries, audit.Event{
+		Action: "delete", ResourceType: "agent_channel",
+		ResourceID: ch.ID.String(), ResourceName: ch.Name,
+		Summary: "deleted agent channel",
+		Detail:  map[string]any{"kind": ch.Kind},
+	})
+	metrics.IncAgentChannel("delete", ch.Kind)
 	w.WriteHeader(http.StatusNoContent)
 }

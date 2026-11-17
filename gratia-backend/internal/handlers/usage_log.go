@@ -6,12 +6,26 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// channelMetaFromCtx attaches agent_channel id/kind when the request used ch_* or embed guest.
+func channelMetaFromCtx(ctx context.Context) activityMetadata {
+	chID, ok := auth.EmbedChannelID(ctx)
+	if !ok {
+		return activityMetadata{}
+	}
+	kind := auth.ChannelKind(ctx)
+	if kind == "" {
+		kind = "api"
+	}
+	return activityMetadata{ChannelID: chID.String(), ChannelKind: kind}
+}
 
 // activityMetadata holds the optional, truncated telemetry that lands in
 // usage_log.metadata alongside the basic accounting fields. Each string is
@@ -27,6 +41,8 @@ type activityMetadata struct {
 	ClientIP          string            `json:"client_ip,omitempty"`
 	BifrostModel      string            `json:"bifrost_model,omitempty"`
 	ErrorMessage      string            `json:"error_message,omitempty"`
+	ChannelID         string            `json:"channel_id,omitempty"`
+	ChannelKind       string            `json:"channel_kind,omitempty"`
 }
 
 type activityToolRef struct {
@@ -67,6 +83,12 @@ func buildActivityMetadata(base map[string]interface{}, extra activityMetadata) 
 	}
 	if extra.ErrorMessage != "" {
 		base["error_message"] = truncateForLog(extra.ErrorMessage, 400)
+	}
+	if extra.ChannelID != "" {
+		base["channel_id"] = extra.ChannelID
+	}
+	if extra.ChannelKind != "" {
+		base["channel_kind"] = extra.ChannelKind
 	}
 	out, _ := json.Marshal(base)
 	return out
@@ -142,6 +164,14 @@ func logChatCompletionUsage(ctx context.Context, userID uuid.UUID, llm db.Gratia
 func logAgentRunUsage(ctx context.Context, userID uuid.UUID, llm *db.GratiaLLM, agent db.GratiaAgent, statusCode, latencyMs int, calledAgent, calledAgentName string, tokensIn, tokensOut int32, extra activityMetadata) {
 	if db.Pool == nil || userID == uuid.Nil {
 		return
+	}
+	if ch := channelMetaFromCtx(ctx); ch.ChannelID != "" {
+		if extra.ChannelID == "" {
+			extra.ChannelID = ch.ChannelID
+		}
+		if extra.ChannelKind == "" {
+			extra.ChannelKind = ch.ChannelKind
+		}
 	}
 	base := map[string]interface{}{
 		"agent_id":          agent.ID.String(),
