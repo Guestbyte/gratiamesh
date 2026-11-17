@@ -46,6 +46,7 @@ RETURNING *;
 UPDATE gratia.agents
 SET tool_hitl = sqlc.arg('tool_hitl')::jsonb,
     pii_policy = sqlc.arg('pii_policy'),
+    tool_policy = sqlc.arg('tool_policy')::jsonb,
     updated_at = now()
 WHERE id = sqlc.arg('id');
 

@@ -76,6 +76,8 @@ type UpdateAgentRequest struct {
 	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
 	ToolHITLMutating    *bool                       `json:"tool_hitl_mutating,omitempty"`
 	PIIPolicy           *string                     `json:"pii_policy,omitempty"`
+	ToolPolicyAllow     *[]string                   `json:"tool_policy_allow,omitempty"`
+	ToolPolicyDeny      *[]string                   `json:"tool_policy_deny,omitempty"`
 }
 
 // ErrInvalidLLMID and ErrInvalidKnowledgeID are returned by the

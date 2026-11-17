@@ -1,0 +1,15 @@
+# Exam mode — only search_knowledge (wire via agents.tool_policy).
+# YAML is documentation / seed reference (not a runtime loader in V1).
+
+id: edu-exam-tool-allowlist
+kind: tool_allowlist
+attach_to: agent
+attach_id: exam-tutor
+enabled: true
+metadata:
+  label: Solo búsqueda en knowledge (examen)
+spec:
+  # Prefill agents.tool_policy JSONB:
+  allow:
+    - search_knowledge
+  deny: []

@@ -278,8 +278,9 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if req.ToolHITLMutating != nil || req.PIIPolicy != nil {
+	if req.ToolHITLMutating != nil || req.PIIPolicy != nil || req.ToolPolicyAllow != nil || req.ToolPolicyDeny != nil {
 		policy := guardrails.ParseToolHITL(agent.ToolHitl)
+		toolPolicy := guardrails.ParseToolPolicy(agent.ToolPolicy)
 		pii := agent.PiiPolicy
 		if req.ToolHITLMutating != nil {
 			on := *req.ToolHITLMutating
@@ -289,10 +290,17 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		if req.PIIPolicy != nil {
 			pii = guardrails.NormalizePIIPolicy(*req.PIIPolicy)
 		}
+		if req.ToolPolicyAllow != nil {
+			toolPolicy.Allow = *req.ToolPolicyAllow
+		}
+		if req.ToolPolicyDeny != nil {
+			toolPolicy.Deny = *req.ToolPolicyDeny
+		}
 		if err := queries.UpdateAgentGovernance(ctx, db.UpdateAgentGovernanceParams{
-			ID:        agent.ID,
-			ToolHitl:  guardrails.MarshalToolHITL(policy),
-			PiiPolicy: pii,
+			ID:         agent.ID,
+			ToolHitl:   guardrails.MarshalToolHITL(policy),
+			PiiPolicy:  pii,
+			ToolPolicy: guardrails.MarshalToolPolicy(toolPolicy),
 		}); err != nil {
 			httpx.WriteInternalError(w, "handlers/agents", err)
 			return

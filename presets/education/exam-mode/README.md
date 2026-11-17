@@ -5,15 +5,12 @@ Evaluación: solo knowledge del curso, sin tools externas.
 ## Guardrails sugeridos
 
 ```yaml
-id: edu-exam-tool-allowlist
-kind: tool_allowlist
-attach_to: role
-attach_id: student
-spec:
-  allowed_tools:
-    - search_knowledge
+# agents.tool_policy (UI: Build → Agents → allow/deny tool names)
+allow:
+  - search_knowledge
+deny: []
 ```
 
-Combinar con `require_rag_citation` y system prompt que prohíba dar la solución final.
+Ver también [`guardrails.tool-allowlist.yaml`](guardrails.tool-allowlist.yaml). Combinar con `require_rag_citation` y system prompt que prohíba dar la solución final.
 
 Ver [`../tutor-with-citations/`](../tutor-with-citations/) como base.

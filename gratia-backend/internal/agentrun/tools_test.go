@@ -25,3 +25,11 @@ func TestBuildToolsetLeafHasNoDelegateTools(t *testing.T) {
 		t.Fatalf("expected no sub-agents for leaf, got %d", len(subAgents))
 	}
 }
+
+func TestApplyToolPolicy_DenyAndAllow(t *testing.T) {
+	in := []agents.Tool{{Name: "add"}, {Name: "search_knowledge"}, {Name: "gm_delete_agent"}}
+	out := applyToolPolicy(in, []byte(`{"allow":["add","search_knowledge"],"deny":["add"]}`))
+	if len(out) != 1 || out[0].Name != "search_knowledge" {
+		t.Fatalf("got %#v", out)
+	}
+}

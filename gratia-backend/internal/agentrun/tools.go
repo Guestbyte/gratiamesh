@@ -159,6 +159,8 @@ func BuildToolset(
 	filtered := filterCatalogTools(ctx, queries, catalog, primary, userQuery)
 	metrics.ObserveContextPolicyToolsInPrompt(len(toolList) + len(filtered))
 	toolList = append(toolList, filtered...)
+	toolList = applyToolPolicy(toolList, primary.ToolPolicy)
+	fullCatalog = applyToolPolicy(fullCatalog, primary.ToolPolicy)
 
 	if len(delegateIDs) == 0 {
 		return toolList, fullCatalog, subAgents
@@ -195,7 +197,21 @@ func BuildToolset(
 		toolList = append(toolList, tools.DefaultCallAgentTool(toolName, description, subAgents[toolName].Run))
 	}
 
-	return toolList, fullCatalog, subAgents
+	return applyToolPolicy(toolList, primary.ToolPolicy), fullCatalog, subAgents
+}
+
+func applyToolPolicy(list []agents.Tool, raw []byte) []agents.Tool {
+	policy := guardrails.ParseToolPolicy(raw)
+	if len(policy.Allow) == 0 && len(policy.Deny) == 0 {
+		return list
+	}
+	out := make([]agents.Tool, 0, len(list))
+	for _, tool := range list {
+		if guardrails.ToolAllowed(tool.Name, policy) {
+			out = append(out, tool)
+		}
+	}
+	return out
 }
 
 func filterCatalogTools(ctx context.Context, queries *db.Queries, catalog []catalogItem, primary db.GratiaAgent, userQuery string) []agents.Tool {
