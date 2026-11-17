@@ -29,6 +29,14 @@ func ChatAuthMiddleware(queries *db.Queries, tokenSvc *TokenService) func(http.H
 				return
 			}
 			ctx := context.WithValue(r.Context(), userIDContextKey, userID.String())
+			if strings.HasPrefix(strings.TrimSpace(token), ChannelAPIKeyPrefix) {
+				if ch, err := ChannelFromAPIKey(r.Context(), queries, token); err == nil {
+					_ = queries.TouchAgentChannelUsed(r.Context(), ch.ID)
+					ctx = ContextWithEmbedScope(ctx, ch.ID, ch.AgentID)
+				}
+			} else if claims, err := tokenSvc.ParseAccessToken(token); err == nil {
+				ctx = attachEmbedClaims(ctx, claims)
+			}
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}

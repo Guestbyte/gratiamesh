@@ -78,6 +78,9 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "agent not found")
 		return
 	}
+	if !enforceChannelAgent(w, ctx, agentID) {
+		return
+	}
 	if gateErr := runtimeconfig.Check(ctx); gateErr != nil {
 		message := "runtime configuration unavailable"
 		if errors.Is(gateErr, runtimeconfig.ErrExecutionDisabled) {

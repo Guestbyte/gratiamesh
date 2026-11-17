@@ -71,6 +71,9 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		writeChatError(w, chatTargetHTTPStatus(err), err.Error())
 		return
 	}
+	if !enforceChannelAgentModel(w, ctx, target) {
+		return
+	}
 	if target.kind == chatTargetAgent {
 		if message, allowed := agentExecutionGateMessage(ctx); !allowed {
 			writeChatError(w, http.StatusServiceUnavailable, message)

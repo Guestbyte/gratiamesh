@@ -87,6 +87,12 @@ func CreateChatSession(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, "invalid agent_id")
 			return
 		}
+		if forced, ok := auth.EmbedAgentID(ctx); ok {
+			agentID = forced
+		}
+		if !enforceChannelAgent(w, ctx, agentID) {
+			return
+		}
 		agent, err := queries.GetAgentByID(ctx, agentID)
 		if err != nil {
 			httpx.WriteError(w, http.StatusNotFound, "agent not found")
@@ -100,6 +106,10 @@ func CreateChatSession(w http.ResponseWriter, r *http.Request) {
 			params.Title = pgtype.Text{String: agent.Name, Valid: true}
 		}
 	} else {
+		if _, ok := auth.EmbedAgentID(ctx); ok {
+			httpx.WriteError(w, http.StatusForbidden, "embed channel requires agent_id")
+			return
+		}
 		llmID, err := uuid.Parse(req.LLMID)
 		if err != nil {
 			httpx.WriteError(w, http.StatusBadRequest, "invalid llm_id")

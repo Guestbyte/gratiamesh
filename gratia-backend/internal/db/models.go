@@ -76,6 +76,23 @@ type GratiaAgent struct {
 	ToolPolicy []byte `db:"tool_policy" json:"toolPolicy"`
 }
 
+// Admin-managed exposure channels per agent (API keys ch_* and web embed guests).
+type GratiaAgentChannel struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	AgentID        uuid.UUID          `db:"agent_id" json:"agentId"`
+	Kind           string             `db:"kind" json:"kind"`
+	Name           string             `db:"name" json:"name"`
+	Enabled        bool               `db:"enabled" json:"enabled"`
+	KeyHash        pgtype.Text        `db:"key_hash" json:"keyHash"`
+	KeyPrefix      string             `db:"key_prefix" json:"keyPrefix"`
+	AllowedOrigins []string           `db:"allowed_origins" json:"allowedOrigins"`
+	WelcomeMessage string             `db:"welcome_message" json:"welcomeMessage"`
+	CreatedBy      uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	LastUsedAt     pgtype.Timestamptz `db:"last_used_at" json:"lastUsedAt"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
 type GratiaAgentMemory struct {
 	ID                uuid.UUID          `db:"id" json:"id"`
 	Slug              string             `db:"slug" json:"slug"`

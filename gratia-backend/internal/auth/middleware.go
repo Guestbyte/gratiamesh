@@ -44,6 +44,29 @@ func (s *TokenService) Middleware(queries *db.Queries) func(http.Handler) http.H
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
+			if strings.HasPrefix(token, ChannelAPIKeyPrefix) {
+				ch, err := ChannelFromAPIKey(r.Context(), queries, token)
+				if err != nil {
+					httpx.WriteErrorFromErr(w, http.StatusUnauthorized, err)
+					return
+				}
+				ownerID, err := OwnerUserIDForChannel(ch)
+				if err != nil {
+					httpx.WriteError(w, http.StatusUnauthorized, "invalid channel api key")
+					return
+				}
+				user, err := queries.GetUserByID(r.Context(), ownerID)
+				if err != nil || !user.Enabled {
+					httpx.WriteError(w, http.StatusUnauthorized, "user disabled")
+					return
+				}
+				_ = queries.TouchAgentChannelUsed(r.Context(), ch.ID)
+				ctx := context.WithValue(r.Context(), userIDContextKey, ownerID.String())
+				ctx = context.WithValue(ctx, emailContextKey, user.Email)
+				ctx = ContextWithEmbedScope(ctx, ch.ID, ch.AgentID)
+				next.ServeHTTP(w, r.WithContext(ctx))
+				return
+			}
 
 			claims, err := s.ParseAccessToken(token)
 			if err != nil {
@@ -63,9 +86,22 @@ func (s *TokenService) Middleware(queries *db.Queries) func(http.Handler) http.H
 
 			ctx := context.WithValue(r.Context(), userIDContextKey, claims.Subject)
 			ctx = context.WithValue(ctx, emailContextKey, claims.Email)
+			ctx = attachEmbedClaims(ctx, claims)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+func attachEmbedClaims(ctx context.Context, claims *Claims) context.Context {
+	if claims == nil || claims.Use != tokenUseEmbed {
+		return ctx
+	}
+	chID, err1 := uuid.Parse(claims.EmbedChannelID)
+	agID, err2 := uuid.Parse(claims.EmbedAgentID)
+	if err1 != nil || err2 != nil {
+		return ctx
+	}
+	return ContextWithEmbedScope(ctx, chID, agID)
 }
 
 // CurrentUserID recupera el identificador del usuario autenticado desde el contexto.

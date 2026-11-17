@@ -290,6 +290,7 @@
       this.toolPickerQuery = '';
       this.expandedToolGroups = {};
       await this.refreshVersions();
+      if (typeof this.loadChannels === 'function') await this.loadChannels();
     },
     openDuplicate(a) {
       this.editing = false;
@@ -688,6 +689,7 @@
         // Direct save = legacy update path: refresh version state (the
         // current live version snapshot is rewritten server-side, plan §5).
         await this.refreshVersions();
+        if (typeof this.loadChannels === 'function') await this.loadChannels();
         window.gmToast && window.gmToast({ message: this.t('common.saved', 'Saved'), type: 'success' });
       } catch (_e) {
         this.error = 'An error occurred. Try again.';

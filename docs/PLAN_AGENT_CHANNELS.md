@@ -1,6 +1,6 @@
 # Plan técnico — Canales de agente (API + Embed)
 
-> Estado: **plan** · 2026-11-17 · no implementado.  
+> Estado: **implementado (MVP)** · 2026-11-17 · API `ch_*` + web embed.  
 > Contexto: [`CHANNELS_RESEARCH.md`](CHANNELS_RESEARCH.md) · webhooks ya en producto (`Operate → Webhooks`, [`FLOWS.md`](FLOWS.md)).
 
 ## 0. Canal “webhook” vs lo que ya existe
