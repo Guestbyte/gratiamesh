@@ -381,7 +381,9 @@ func tokenize(s string) []string {
 // they don't inflate scores of unrelated tools (e.g. "mis/para/el/esa").
 var stopWords = map[string]struct{}{
 	"the": {}, "and": {}, "for": {}, "with": {}, "that": {}, "this": {}, "from": {}, "what": {}, "which": {}, "how": {}, "its": {}, "his": {}, "her": {}, "are": {}, "was": {}, "can": {}, "you": {}, "your": {}, "use": {}, "using": {}, "about": {}, "into": {}, "does": {}, "did": {},
-	"del": {}, "las": {}, "los": {}, "una": {}, "uno": {}, "que": {}, "con": {}, "por": {}, "para": {}, "como": {}, "donde": {}, "cual": {}, "cuales": {}, "sus": {}, "mis": {}, "tus": {}, "este": {}, "esta": {}, "esto": {}, "eso": {}, "esa": {}, "esas": {}, "esos": {}, "hay": {}, "son": {}, "puedo": {}, "puede": {}, "puedes": {}, "quiero": {}, "dame": {}, "haz": {}, "desde": {}, "sobre": {}, "entre": {}, "tambien": {}, "pero": {}, "mas": {}, "muy": {}, "todo": {}, "toda": {}, "todos": {}, "todas": {},
+	// Spanish function words: bare "de"/"el"/"si" otherwise substring-match delete_*/etc and fill tool_top_k with noise.
+	"de": {}, "el": {}, "la": {}, "las": {}, "los": {}, "un": {}, "una": {}, "uno": {}, "en": {}, "al": {}, "se": {}, "lo": {}, "le": {}, "me": {}, "te": {}, "si": {}, "ya": {}, "es": {}, "mi": {}, "tu": {},
+	"del": {}, "que": {}, "con": {}, "por": {}, "para": {}, "como": {}, "donde": {}, "cual": {}, "cuales": {}, "sus": {}, "mis": {}, "tus": {}, "este": {}, "esta": {}, "esto": {}, "eso": {}, "esa": {}, "esas": {}, "esos": {}, "hay": {}, "son": {}, "puedo": {}, "puede": {}, "puedes": {}, "quiero": {}, "dame": {}, "haz": {}, "desde": {}, "sobre": {}, "entre": {}, "tambien": {}, "pero": {}, "mas": {}, "muy": {}, "todo": {}, "toda": {}, "todos": {}, "todas": {},
 }
 
 func scoreTool(m ToolMeta, qTokens []string) int {
