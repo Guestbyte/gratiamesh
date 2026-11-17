@@ -323,12 +323,21 @@ Ver [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md).
 2. **Policy:** columna `context_policy` (JSON) — truncado de tool results, prune entre rounds, summary extractivo si `summarize_when_messages_gt`, cap RAG (`max_rag_chars`), Tool RAG (`tool_retrieval`).
 3. **Compact manual:** tool `gm_compact_session` (`sessions.compact`, admin + `confirm=true`) o chat con `gratia-assistant`.
 4. **Assistant seed:** `gratia-assistant` trae `tool_retrieval=semantic` + core fijo; revisar con `GET /api/v1/agents` → `contextPolicy`.
+5. **Tool RAG (catálogos grandes):** no se inyectan todas las tools en el prompt.
+   - Ranking: embeddings (`gratia.tool_embeddings`) si hay LLM `type=embeddings` reachable; si no → keyword (+ aliases ES→EN).
+   - Cold start: se embebe hasta 32 tools/request (backlog en turns siguientes); fallos se loguean `[tool_rag]`.
+   - `tool_retrieval=off` con **>40** tools effective → soft-upgrade a `semantic` (evita dump al modelo).
+   - Cap activo post-expand ≥ core+top_k (default 48 / headroom dinámico) para que `gm_discover_tools` / recovery sigan inyectando.
+   - Invocaciones `platform` (`gm_*`) también van a `tool_invocations` (como MCP).
 
 ```bash
 # Ver policy del assistant
 curl -fsSk https://gratiamesh.local/api/v1/agents \
   -H "Authorization: Bearer $JWT" \
   | jq '.[] | select(.indicator=="gratia-assistant") | {chatMemoryLimit, contextPolicy}'
+
+# Embeddings de tools (0 = solo keyword ranking)
+# SELECT count(*), embedding_model FROM gratia.tool_embeddings GROUP BY 2;
 ```
 
 ## 5. Troubleshooting de Knowledge

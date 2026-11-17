@@ -214,6 +214,10 @@ func applyToolPolicy(list []agents.Tool, raw []byte) []agents.Tool {
 	return out
 }
 
+// largeCatalogNoRAG is the size at which tool_retrieval=off dumps too many
+// schemas into the prompt. Soft-upgrade to semantic (keyword/embed) instead.
+const largeCatalogNoRAG = 40
+
 func filterCatalogTools(ctx context.Context, queries *db.Queries, catalog []catalogItem, primary db.GratiaAgent, userQuery string) []agents.Tool {
 	if len(catalog) == 0 {
 		return nil
@@ -223,8 +227,20 @@ func filterCatalogTools(ctx context.Context, queries *db.Queries, catalog []cata
 		allTools[i] = c.tool
 	}
 	pol, err := contextpolicy.Parse(primary.ContextPolicy)
-	if err != nil || pol == nil || pol.ToolRetrieval == contextpolicy.ToolRetrievalOff {
+	if err != nil || pol == nil {
 		return allTools
+	}
+	if pol.ToolRetrieval == contextpolicy.ToolRetrievalOff {
+		if len(catalog) <= largeCatalogNoRAG {
+			return allTools
+		}
+		// ponytail: keep off for small catalogs; auto-filter when dumping would hurt selection
+		cp := *pol
+		cp.ToolRetrieval = contextpolicy.ToolRetrievalSemantic
+		if cp.ToolTopK <= 0 {
+			cp.ToolTopK = 8
+		}
+		pol = &cp
 	}
 	metas := make([]contextpolicy.ToolMeta, len(catalog))
 	for i, c := range catalog {

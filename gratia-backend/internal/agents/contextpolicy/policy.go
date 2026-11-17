@@ -367,14 +367,44 @@ func tokenize(s string) []string {
 		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_')
 	})
 	out := make([]string, 0, len(fields))
+	seen := map[string]struct{}{}
+	add := func(f string) {
+		if len(f) < 2 {
+			return
+		}
+		if _, isStop := stopWords[f]; isStop {
+			return
+		}
+		if _, ok := seen[f]; ok {
+			return
+		}
+		seen[f] = struct{}{}
+		out = append(out, f)
+	}
 	for _, f := range fields {
-		if len(f) >= 2 {
-			if _, isStop := stopWords[f]; !isStop {
-				out = append(out, f)
-			}
+		add(f)
+		for _, alias := range queryAliases[f] {
+			add(alias)
 		}
 	}
 	return out
+}
+
+// queryAliases expands common ES/operator terms to English tool vocabulary
+// when embeddings are unavailable (keyword Tool RAG fallback).
+var queryAliases = map[string][]string{
+	"fallidos":   {"failed", "fail", "error"},
+	"fallido":    {"failed", "fail", "error"},
+	"canales":    {"channel", "channels"},
+	"canal":      {"channel", "channels"},
+	"alertas":    {"alert", "alerts"},
+	"alerta":     {"alert", "alerts"},
+	"registros":  {"logs", "log"},
+	"trabajos":   {"jobs", "job"},
+	"almacen":    {"storage", "bucket", "buckets"},
+	"almacenamiento": {"storage", "bucket", "buckets"},
+	"cubos":      {"buckets", "bucket", "storage"},
+	"resumen":    {"summary", "kpi"},
 }
 
 // stopWords filters common ES/EN filler tokens from tool-retrieval queries so
