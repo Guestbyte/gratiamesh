@@ -4,10 +4,14 @@ package platform
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
+	"time"
 
 	"gratia/internal/agents"
 	"gratia/internal/auth"
@@ -15,6 +19,7 @@ import (
 	"gratia/internal/rbac"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const (
@@ -302,13 +307,89 @@ func PlatformTool(_ context.Context, queries *db.Queries, row db.GratiaTool) (ag
 				ToolType: toolType,
 			})
 			ctx = agents.WithToolInvocationTool(ctx, toolID, toolName)
+			start := time.Now()
 			out, err := fn(ctx, queries, args)
+			recordPlatformInvocation(ctx, queries, toolID, toolName, toolType, args, out, time.Since(start), err)
 			if err != nil {
 				return "", fmt.Errorf("%s: %w", action, err)
 			}
 			return out, nil
 		},
 	}, nil
+}
+
+// recordPlatformInvocation mirrors MCP audit into tool_invocations (Operate UI / gm_list_tool_invocations).
+func recordPlatformInvocation(
+	ctx context.Context,
+	queries *db.Queries,
+	toolID uuid.UUID,
+	toolName, toolType string,
+	args json.RawMessage,
+	result string,
+	latency time.Duration,
+	callErr error,
+) {
+	if queries == nil {
+		return
+	}
+	scope, _ := agents.ToolInvocationScopeFromContext(ctx)
+	ok := callErr == nil
+	errCode := pgtype.Text{}
+	errMsg := pgtype.Text{}
+	if callErr != nil {
+		msg := callErr.Error()
+		if len(msg) > 500 {
+			msg = msg[:500]
+		}
+		errCode = pgtype.Text{String: "platform_error", Valid: true}
+		errMsg = pgtype.Text{String: msg, Valid: true}
+	}
+	argsHash := ""
+	if len(args) > 0 {
+		sum := sha256.Sum256(args)
+		argsHash = hex.EncodeToString(sum[:])
+	}
+	argsJSON := []byte(nil)
+	if len(args) > 0 && len(args) <= 8192 {
+		argsJSON = args
+	}
+	resultStored := pgtype.Text{}
+	if r := strings.TrimSpace(result); r != "" {
+		if len(r) > 16384 {
+			r = r[:16384]
+		}
+		resultStored = pgtype.Text{String: r, Valid: true}
+	}
+	ms := int32(latency.Milliseconds())
+	if ms < 0 {
+		ms = 0
+	}
+	_, err := queries.InsertToolInvocation(ctx, db.InsertToolInvocationParams{
+		RequestID:    pgtype.Text{String: scope.RequestID, Valid: scope.RequestID != ""},
+		AgentID:      nullUUID(scope.AgentID),
+		RunID:        nullUUID(scope.RunID),
+		SessionID:    nullUUID(scope.SessionID),
+		ToolID:       nullUUID(toolID),
+		ToolName:     toolName,
+		ToolType:     toolType,
+		ArgsHash:     pgtype.Text{String: argsHash, Valid: argsHash != ""},
+		ArgsJSON:     argsJSON,
+		ResultText:   resultStored,
+		LatencyMs:    ms,
+		Ok:           ok,
+		ErrorCode:    errCode,
+		ErrorMessage: errMsg,
+	})
+	if err != nil {
+		log.Printf("[tools/platform] event=audit_fail tool=%q err=%v", toolName, err)
+	}
+}
+
+func nullUUID(id uuid.UUID) uuid.NullUUID {
+	if id == uuid.Nil {
+		return uuid.NullUUID{}
+	}
+	return uuid.NullUUID{UUID: id, Valid: true}
 }
 
 func parseConfig(raw []byte) (Config, error) {

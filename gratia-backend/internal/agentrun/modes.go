@@ -169,6 +169,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		SystemPrompt:         sysPrompt,
 		Tools:                toolList,
 		ToolCatalog:          fullCatalog,
+		MaxActiveTools:       maxActiveToolsFor(toolList, pol),
 		MaxExpandPerDiscover: expandTopK(pol),
 		SubAgents:            map[string]*agents.SubAgent{},
 		MessageStore:         store,
@@ -267,6 +268,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		),
 		Tools:                toolList,
 		ToolCatalog:          fullCatalog,
+		MaxActiveTools:       maxActiveToolsFor(toolList, pol),
 		MaxExpandPerDiscover: expandTopK(pol),
 		SubAgents:            subAgents,
 		MessageStore:         opts.Store,
@@ -325,4 +327,13 @@ func expandTopK(pol *contextpolicy.Policy) int {
 		return pol.ToolTopK
 	}
 	return 8
+}
+
+// maxActiveToolsFor keeps room for discover/recovery inject after a fat core+top_k set.
+func maxActiveToolsFor(toolList []agents.Tool, pol *contextpolicy.Policy) int {
+	n := len(toolList) + expandTopK(pol) + 4
+	if n < agents.DefaultMaxActiveTools {
+		return agents.DefaultMaxActiveTools
+	}
+	return n
 }

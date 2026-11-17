@@ -3,6 +3,7 @@ package agentrun
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
 
 	"gratia/internal/agents"
@@ -14,6 +15,10 @@ import (
 
 	"github.com/google/uuid"
 )
+
+// Max tools to embed per request so a cold catalog does not block the run
+// (remaining rows fill on later turns). Keyword FilterTools remains the fallback.
+const toolEmbedBatchLimit = 32
 
 type catalogItem struct {
 	id   uuid.UUID
@@ -43,15 +48,29 @@ func rankToolsByEmbedding(ctx context.Context, queries *db.Queries, items []cata
 		}
 	}
 	missing, err := repo.MissingToolIDs(ctx, model, ids)
-	if err == nil && len(missing) > 0 {
-		_ = ensureToolEmbeddings(ctx, repo, embedder, model, inputs, missing)
+	if err != nil {
+		log.Printf("[tool_rag] MissingToolIDs model=%q: %v", model, err)
+	} else if len(missing) > 0 {
+		batch := missing
+		if len(batch) > toolEmbedBatchLimit {
+			batch = batch[:toolEmbedBatchLimit]
+		}
+		if err := ensureToolEmbeddings(ctx, repo, embedder, model, inputs, batch); err != nil {
+			// Degrade to keyword ranking; next request retries the backlog.
+			log.Printf("[tool_rag] ensureToolEmbeddings model=%q missing=%d batch=%d: %v",
+				model, len(missing), len(batch), err)
+		}
 	}
 	qvec, err := embedder.Embed(ctx, query)
 	if err != nil {
+		log.Printf("[tool_rag] query embed model=%q: %v", model, err)
 		return nil, false
 	}
 	rankedIDs, err := repo.RankToolsByQuery(ctx, model, qvec, ids, len(ids))
 	if err != nil || len(rankedIDs) == 0 {
+		if err != nil {
+			log.Printf("[tool_rag] RankToolsByQuery model=%q: %v", model, err)
+		}
 		return nil, false
 	}
 	idToIdx := map[uuid.UUID]int{}
