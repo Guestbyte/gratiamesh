@@ -47,6 +47,9 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 	if run.Status == "completed" || run.Status == "cancelled" {
 		return nil
 	}
+	// Platform gm_* tools read auth.CurrentUserID; worker jobs have no JWT.
+	// Impersonate the user who started the run (CreatedBy) for the whole execute.
+	ctx = withEvalActor(ctx, run)
 
 	suite, err := q.GetEvalSuiteByID(ctx, run.SuiteID)
 	if err != nil {
