@@ -209,6 +209,18 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - feat(channels): wire KPIs, gm_*, CLI, Grafana, and usage attribution
 
+## [0.13.0] - 2026-11-17
+
+### Features
+
+- feat(chat): verifiable citations and message thumbs
+
+### Fixes
+
+- fix(eval): impersonate CreatedBy for platform tools in EvalRunJob
+- fix(tool-rag): mitigate large-catalog selection risks
+- fix(contextpolicy): stop Spanish de/el/si flooding tool RAG top-k
+
 ## [Unreleased]
 
 ## [0.8.5] - 2026-11-16
