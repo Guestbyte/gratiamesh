@@ -24,10 +24,22 @@ metadata:
 spec:
   max_llm_calls: 12
   max_tool_rounds: 8
+  # Prefill agents.run_budget (not a separate rule kind in V1):
+  doom_loop_threshold: 3   # consecutive identical tool+args → synthetic nudge (0 = off)
   on_exceed: block
   message: "El agente agotó el número máximo de pasos. Revisa tools/logs o reduce la complejidad de la tarea."
-# Optional in agents.run_budget JSONB (not a separate rule kind in V1):
-#   doom_loop_threshold: 3   # consecutive identical tool+args → synthetic nudge (0 = off)
+---
+id: ent-internal-help-doom-loop
+kind: doom_loop
+attach_to: agent
+attach_id: internal-help
+enabled: true
+metadata:
+  label: Detección de doom-loop (internal-help)
+spec:
+  doom_loop_threshold: 3
+  on_detect: nudge
+  message: "Misma tool+args repetidas; cambia de estrategia o responde con lo ya obtenido."
 ---
 id: ent-internal-help-require-citations
 kind: require_rag_citation

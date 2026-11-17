@@ -387,6 +387,11 @@ export const prerender = true;
                   <span class="g2-field__label" x-text="t('agents.maxToolRounds', 'Max tool rounds')"></span>
                   <input x-model.number="form.maxToolRounds" type="number" min="0" :placeholder="t('agents.egToolRounds', 'e.g. 8 (10 default)')" class="g2-input" @input="checkDirty()" />
                 </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.doomLoopThreshold', 'Doom-loop threshold')"></span>
+                  <input x-model.number="form.doomLoopThreshold" type="number" min="0" :placeholder="t('agents.egDoomLoop', 'e.g. 3 (0 = off)')" class="g2-input" data-testid="v2-agent-edit-doom-loop" @input="checkDirty()" />
+                  <span class="g2-field__hint" x-text="t('agents.doomLoopHint', 'Identical tool+args in a row → nudge the model to change strategy. 0 disables.')"></span>
+                </label>
               </div>
             </div>
             <div class="g2-field">

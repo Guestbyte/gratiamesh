@@ -31,6 +31,7 @@ type persistedRunTrace struct {
 	Tools         []persistedToolHit    `json:"tools,omitempty"`
 	KnowledgeHits []agents.KnowledgeHit `json:"knowledge_hits,omitempty"`
 	ErrorClass    string                `json:"error_class,omitempty"`
+	DoomLoop      bool                  `json:"doom_loop,omitempty"`
 }
 
 func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeHit, runErr error) ([]byte, error) {
@@ -41,6 +42,9 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 	}
 	trace.Tools = make([]persistedToolHit, 0, toolCount)
 	for _, hit := range tools[:toolCount] {
+		if agents.IsDoomLoopSynthetic(hit.Result) {
+			trace.DoomLoop = true
+		}
 		trace.Tools = append(trace.Tools, persistedToolHit{
 			Name:      truncateTraceText(redactTraceText(hit.Name), maxTraceName),
 			Args:      truncateTraceText(redactTraceText(hit.Args), maxTraceText),

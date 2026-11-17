@@ -27,6 +27,24 @@ func TestBuildRunTraceJSONClassifiesErrors(t *testing.T) {
 	}
 }
 
+func TestBuildRunTraceJSONMarksDoomLoop(t *testing.T) {
+	payload, err := buildRunTraceJSON([]agents.ToolExecutionHit{{
+		Name:   "add",
+		Args:   `{"a":1}`,
+		Result: "[gratia:doom_loop] Loop detected: tool \"add\" was called 3 times",
+	}}, nil, nil)
+	if err != nil {
+		t.Fatalf("build trace: %v", err)
+	}
+	var got persistedRunTrace
+	if err := json.Unmarshal(payload, &got); err != nil {
+		t.Fatalf("decode trace: %v", err)
+	}
+	if !got.DoomLoop {
+		t.Fatalf("doom_loop = false, want true")
+	}
+}
+
 func TestBuildRunTraceJSONBoundsAndRedactsSecrets(t *testing.T) {
 	args := `{"query":"lookup","api_key":"sk-private-value"}`
 	result := `{"authorization":"Bearer private-token","ok":true}`

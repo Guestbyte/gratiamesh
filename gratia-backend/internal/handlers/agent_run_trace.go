@@ -41,8 +41,11 @@ func GetAgentRunTrace(w http.ResponseWriter, r *http.Request) {
 
 	trace := json.RawMessage(`{"tools":[],"knowledge_hits":[]}`)
 	errorClass := ""
+	doomLoop := false
 	var storedTrace []byte
-	traceErr := db.Pool.QueryRow(r.Context(), `SELECT trace, COALESCE(error_class, '') FROM gratia.agent_run_traces WHERE run_id=$1`, runID).Scan(&storedTrace, &errorClass)
+	traceErr := db.Pool.QueryRow(r.Context(), `
+		SELECT trace, COALESCE(error_class, ''), COALESCE((trace->>'doom_loop')::boolean, false)
+		FROM gratia.agent_run_traces WHERE run_id=$1`, runID).Scan(&storedTrace, &errorClass, &doomLoop)
 	if traceErr != nil && !errors.Is(traceErr, pgx.ErrNoRows) {
 		httpx.WriteInternalError(w, "handlers/agent_run_trace", traceErr)
 		return
@@ -56,6 +59,7 @@ func GetAgentRunTrace(w http.ResponseWriter, r *http.Request) {
 		"run_id":      run.ID,
 		"status":      run.Status,
 		"error_class": errorClass,
+		"doom_loop":   doomLoop,
 		"trace":       trace,
 	})
 }
@@ -75,7 +79,8 @@ func ListAgentRuns(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := db.Pool.Query(r.Context(), `
 		SELECT r.id, r.agent_id, COALESCE(a.name, ''), r.status, r.tokens_in, r.tokens_out,
-		       r.started_at, r.completed_at, r.created_at, COALESCE(t.error_class, '')
+		       r.started_at, r.completed_at, r.created_at, COALESCE(t.error_class, ''),
+		       COALESCE((t.trace->>'doom_loop')::boolean, false)
 		FROM gratia.agent_runs r
 		LEFT JOIN gratia.agents a ON a.id = r.agent_id
 		LEFT JOIN gratia.agent_run_traces t ON t.run_id = r.id
@@ -98,11 +103,12 @@ func ListAgentRuns(w http.ResponseWriter, r *http.Request) {
 		CompletedAt any       `json:"completed_at"`
 		CreatedAt   any       `json:"created_at"`
 		ErrorClass  string    `json:"error_class"`
+		DoomLoop    bool      `json:"doom_loop"`
 	}
 	items := make([]runItem, 0, limit)
 	for rows.Next() {
 		var item runItem
-		if err := rows.Scan(&item.ID, &item.AgentID, &item.AgentName, &item.Status, &item.TokensIn, &item.TokensOut, &item.StartedAt, &item.CompletedAt, &item.CreatedAt, &item.ErrorClass); err != nil {
+		if err := rows.Scan(&item.ID, &item.AgentID, &item.AgentName, &item.Status, &item.TokensIn, &item.TokensOut, &item.StartedAt, &item.CompletedAt, &item.CreatedAt, &item.ErrorClass, &item.DoomLoop); err != nil {
 			httpx.WriteInternalError(w, "handlers/agent_run_trace", err)
 			return
 		}
