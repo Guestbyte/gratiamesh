@@ -82,7 +82,7 @@ Verificar en **Metrics** / **Dashboard activity**: fila `source=responses`, `ope
 
 ## 3. Agente nativo (W2)
 
-Requisito: agente habilitado; modelo `agent:INDICADOR` o `INDICADOR` (legacy sin prefijo también resuelve).
+Requisito: agente habilitado (p. ej. `gratia-assistant`; legacy seed `chat-assistant`); modelo `agent:INDICATOR` o `INDICATOR` (legacy sin prefijo también resuelve).
 
 | # | Acción | Esperado |
 |---|--------|----------|

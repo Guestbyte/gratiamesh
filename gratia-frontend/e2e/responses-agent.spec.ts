@@ -2,15 +2,24 @@ import { test, expect } from '@playwright/test';
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
+type AgentRow = { indicator: string; enabled: boolean };
+
+/** Prefer platform assistant; fall back to legacy seed name. */
+function pickResponsesAgent(agents: AgentRow[]): AgentRow | undefined {
+  const enabled = agents.filter((a) => a.enabled);
+  return (
+    enabled.find((a) => a.indicator === 'gratia-assistant') ||
+    enabled.find((a) => a.indicator === 'chat-assistant')
+  );
+}
+
 test.describe('Responses API — agent', () => {
   test('POST /v1/responses agent non-stream when seeded', async ({ request }) => {
     const agentsRes = await request.get('/api/v1/agents');
     expect(agentsRes.ok()).toBeTruthy();
     const agents = await agentsRes.json();
-    const agent = (agents as Array<{ indicator: string; enabled: boolean }>).find(
-      (a) => a.enabled && a.indicator === 'chat-assistant',
-    );
-    test.skip(!agent, 'chat-assistant agent not seeded');
+    const agent = pickResponsesAgent(agents as AgentRow[]);
+    test.skip(!agent, 'gratia-assistant / chat-assistant not seeded');
 
     const res = await request.post('/v1/responses', {
       data: {
@@ -35,10 +44,8 @@ test.describe('Responses API — agent', () => {
   test('GET stored resp_* after agent create', async ({ request }) => {
     const agentsRes = await request.get('/api/v1/agents');
     const agents = await agentsRes.json();
-    const agent = (agents as Array<{ indicator: string; enabled: boolean }>).find(
-      (a) => a.enabled && a.indicator === 'chat-assistant',
-    );
-    test.skip(!agent, 'chat-assistant agent not seeded');
+    const agent = pickResponsesAgent(agents as AgentRow[]);
+    test.skip(!agent, 'gratia-assistant / chat-assistant not seeded');
 
     const create = await request.post('/v1/responses', {
       data: {
