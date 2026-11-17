@@ -89,10 +89,12 @@ Flujo admin (como Studio):
 
 | Orden | Canal | Por qué | Complejidad |
 |-------|--------|---------|-------------|
-| **1** | **Web embed** (iframe → `/app` o mini-shell + API key/session) | Demanda típica “poner el chat en mi web”; no depende de Microsoft | M |
-| **2** | **API channel pack** (UI que emite base URL + `sl_*` scoped al agente + snippet curl/`/v1/responses`) | Ya existe el tubo; falta el producto “canal” | S |
-| **3** | **Webhook inbound como canal tipado** (plantilla `agent_prompt` ligada a un agente) | Ya existe el motor | S |
-| **4** | **Teams** | Alto valor enterprise; alto coste (Bot Framework Activity, Entra, manifiesto, admin consent). Patrón Foundry/Studio | L–XL |
+| **1** | **API channel pack** | Tubo `/v1/*` ya existe; falta UX en ficha agente | **S** |
+| **2** | **Web embed** | iframe + guest token + shell mínimo | **L** (detalle en plan) |
+| **—** | Webhook | **Ya producto** en Operate → Webhooks; no es plan nuevo | — |
+| **3** | **Teams** | Activity + Entra + admin consent | L–XL |
+
+Plan técnico 1+2: [`PLAN_AGENT_CHANNELS.md`](PLAN_AGENT_CHANNELS.md).
 
 No construir Direct Line compatible salvo que haga falta interoperar con Web Chat de Azure. Preferible: **protocolo propio OpenAI-compatible** + adaptadores finos.
 
@@ -100,6 +102,7 @@ No construir Direct Line compatible salvo que haga falta interoperar con Web Cha
 
 ## 7. Qué no hacer aún
 
+- Duplicar motor de webhooks bajo “canales” (ya está en Operate).  
 - Blueprints (ya postergados; clonado basta).  
 - Catálogo completo tipo Studio (Slack, WhatsApp, contact center) sin demanda.  
 - Landing zone Azure solo para canales: Teams puede vivir como adaptador saliente desde Gratia self-host; no exige Foundry.
@@ -110,4 +113,4 @@ No construir Direct Line compatible salvo que haga falta interoperar con Web Cha
 
 - Copilot Studio: channels guidance, publication overview, Teams + web embed docs (Microsoft Learn).  
 - Foundry: publish Copilot/Teams, configure agent protocols/auth, Bot Service Direct Line / Web Chat.  
-- Gratia: [`FLOWS.md`](FLOWS.md) (webhooks), [`PRODUCT_MAP.md`](PRODUCT_MAP.md), OpenAI `/v1/responses`.
+- Gratia: [`FLOWS.md`](FLOWS.md) (webhooks), [`PRODUCT_MAP.md`](PRODUCT_MAP.md), OpenAI `/v1/responses`, [`PLAN_AGENT_CHANNELS.md`](PLAN_AGENT_CHANNELS.md).
