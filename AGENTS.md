@@ -295,6 +295,11 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 ### Cursor — Ponytail (ahorro de tokens / YAGNI)
 - Regla siempre activa: `.cursor/rules/ponytail.mdc` (modo **ultra** por defecto).
 - Skills: `.cursor/skills/ponytail*` (`/ponytail`, `/ponytail-review`, `/ponytail-audit`, …).
+- **Cobertura de superficie (obligatoria al shippear features):** skill
+  [`.cursor/skills/gratiamesh-feature-surface/SKILL.md`](.cursor/skills/gratiamesh-feature-surface/SKILL.md)
+  + regla alwaysApply `.cursor/rules/feature-surface-coverage.mdc` —
+  actualizar `gm_*` / CLI / KPIs dashboard / Grafana+Prom / attribution usage
+  antes de “done” o VPS (done / N/A / deferral explícito; sin omisión silenciosa).
 - Reinstalar o actualizar en una máquina nueva: `bash scripts/install-ponytail-cursor.sh` (plugin en `~/.cursor/plugins/local/ponytail` + copia al repo).
 - Desactivar en una sesión: `stop ponytail` o `normal mode`. La regla añade contexto por turno pero suele reducir código y salida verbosa.
 
@@ -397,7 +402,7 @@ make test-cli
 |---------|-------------|
 | `gratiamesh auth login\|whoami\|logout\|regenerate-api-key` | Auth + perfil YAML |
 | `gratiamesh health` / `version` | Health + ready + versión |
-| `gratiamesh get agents\|llms\|knowledge\|tools\|mcp\|sandboxes\|users\|jobs` | List/get por name o ID |
+| `gratiamesh get agents\|agent-channels\|llms\|knowledge\|tools\|mcp\|sandboxes\|users\|jobs` | List/get por name o ID |
 | `gratiamesh sandbox list\|publish\|deploy\|stop\|restart\|logs\|commands\|test` | Ops MCP sandbox |
 | `gratiamesh knowledge upload\|reindex\|documents\|index-runs` | Ingest + reindex (`--wait`) |
 | `gratiamesh jobs failed\|retry\|cancel\|bulk-retry` | Background jobs fallidos |
@@ -421,6 +426,7 @@ El CLI expone **atajos específicos** para los flujos más usados y un *escape h
 | `gratiamesh auth logout` | `POST /api/v1/auth/logout` | Borra credenciales locales; no invalida el JWT. |
 | `gratiamesh auth regenerate-api-key` | regenerate API key del usuario | Genera `sl_...`. |
 | `gratiamesh get agents\|llms\|knowledge\|tools\|mcp\|sandboxes\|users` | `GET /api/v1/...` | List + get por name/ID. |
+| `gratiamesh get agent-channels <agent>` | `GET /api/v1/agents/{id}/channels` | Canales API/embed (sin secretos). |
 | `gratiamesh get jobs` | `GET /api/v1/admin/background-jobs` | Filtros `--status` / `--kind`. |
 | `gratiamesh sandbox *` | `/api/v1/sandboxes/{id}/…` | publish, deploy, stop, restart, logs, commands, test. |
 | `gratiamesh knowledge *` | upload / reindex / documents / index-runs | multipart + `--wait` en reindex. |
