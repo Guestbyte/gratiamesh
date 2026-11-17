@@ -203,6 +203,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - feat(channels): agent API keys and web embed
 
+## [0.12.0] - 2026-11-17
+
+### Features
+
+- feat(channels): wire KPIs, gm_*, CLI, Grafana, and usage attribution
+
 ## [Unreleased]
 
 ## [0.8.5] - 2026-11-16
