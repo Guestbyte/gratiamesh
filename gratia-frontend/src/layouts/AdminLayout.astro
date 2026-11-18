@@ -88,9 +88,8 @@ const permAttr = (perm: string | string[] | null | undefined) => {
   return JSON.stringify(perm);
 };
 
-// Bloque JS que monta el dict i18n en el cliente. Se construye en servidor
-// (frontmatter) y se vuelca con set:html porque dentro de <script is:inline>
-// Astro NO interpola expresiones {...}.
+// Client i18n dict (built in frontmatter; set:html because <script is:inline>
+// does not interpolate {...}). Console default locale is English.
 const i18nSetup = `
 window.__i18nData = {
   en: ${JSON.stringify(enDict)},
@@ -98,7 +97,7 @@ window.__i18nData = {
 };
 `;
 
-// label del shell → clave i18n (los labels en build-time son inglés 'en').
+// Shell label → i18n key (build-time labels are English).
 const i18nKeyOf = (label) => {
   const map = {
     Home: 'common.home', Product: 'common.product', Discover: 'common.discover', Build: 'common.build',

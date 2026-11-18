@@ -9,8 +9,7 @@ import FaviconLinks from '@components/FaviconLinks.astro';
 
 export const prerender = true;
 
-// Bloque JS que monta el dict i18n en el cliente (construido en servidor,
-// volcado con set:html porque Astro no interpola {...} dentro de <script>).
+// Client i18n dict (server-built; set:html — Astro does not interpolate inside <script>).
 const i18nSetup = `
 window.__i18nData = {
   en: ${JSON.stringify(enDict)},

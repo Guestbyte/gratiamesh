@@ -176,8 +176,8 @@
     if (q === "en" || q === "es") return q;
     var saved = localStorage.getItem("gm-landing-lang");
     if (saved === "en" || saved === "es") return saved;
-    var nav = (navigator.language || "en").toLowerCase();
-    return nav.indexOf("es") === 0 ? "es" : "en";
+    // Default English for OSS / public site (do not follow browser language).
+    return "en";
   }
 
   var lang = initialLang();
