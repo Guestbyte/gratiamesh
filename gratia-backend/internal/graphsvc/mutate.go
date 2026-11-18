@@ -70,19 +70,19 @@ func applyOneOp(
 		if label == "" {
 			label = "Entity"
 		}
-		_, err = q.InsertGraphNode(ctx, db.InsertGraphNodeParams{
+		name := strings.TrimSpace(op.Name)
+		// Upsert: parallel ExtractEntities chunks re-emit the same entity names.
+		// Plain INSERT would abort the tx on UNIQUE and drop sibling add_edge ops.
+		_, err = q.UpsertGraphNode(ctx, db.UpsertGraphNodeParams{
 			KnowledgeID:   knowledgeID,
 			Label:         label,
-			Name:          strings.TrimSpace(op.Name),
+			Name:          name,
 			Properties:    props,
 			SourceAgentID: nullUUID(agentID),
 			SourceRunID:   nullUUID(runID),
 		})
 		if err != nil {
-			if isUniqueViolation(err) {
-				return fmt.Errorf("%w: node name already exists", ErrPermanent)
-			}
-			return fmt.Errorf("insert node: %w", err)
+			return fmt.Errorf("upsert node: %w", err)
 		}
 	case graphrepo.OpAddEdge:
 		if !cfg.RelTypeAllowed(op.RelType) {

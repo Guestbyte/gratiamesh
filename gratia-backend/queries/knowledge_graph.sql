@@ -32,6 +32,17 @@ INSERT INTO gratia.knowledge_graph_nodes (
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
+-- name: UpsertGraphNode :one
+-- Idempotent add for GraphRAG extraction (parallel chunks share entity names).
+-- On conflict keep the existing row; touch updated_at so RETURNING always yields a row.
+INSERT INTO gratia.knowledge_graph_nodes (
+    knowledge_id, label, name, properties, source_agent_id, source_run_id
+)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (knowledge_id, name) DO UPDATE SET
+    updated_at = now()
+RETURNING *;
+
 -- name: GetGraphNodeByID :one
 SELECT * FROM gratia.knowledge_graph_nodes
 WHERE id = $1 AND knowledge_id = $2;
