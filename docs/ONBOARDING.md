@@ -1,6 +1,7 @@
 # GratiaMesh — Start here
 
-Single entry point for **evaluators** (try the product) and **contributors** (change the code). For feature depth see [`PRODUCT_MAP.md`](PRODUCT_MAP.md) and [`STATUS.md`](../STATUS.md).
+**Evaluators:** try the product with Docker Compose (no clone). **Contributors:** clone and change code.  
+Product story in plain language: root [`README.md`](../README.md). Feature depth: [`PRODUCT_MAP.md`](PRODUCT_MAP.md) · [`STATUS.md`](../STATUS.md).
 
 ---
 
