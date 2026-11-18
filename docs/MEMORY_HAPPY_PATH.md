@@ -50,14 +50,14 @@ Root Makefile shortcut:
 
 ```bash
 make memory-happy-path          # smoke + product script (local bare .env)
-make memory-happy-path-vps      # product script against GRATIA_PUBLIC_URL
+make memory-happy-path-vps      # against GRATIA_PUBLIC_URL (see make help-maintainer)
 ```
 
 ---
 
 ## Post-deploy ops (step 2)
 
-After `vps-deploy`, bare host restart, or enabling memory for the first time:
+After a remote deploy / bare host restart, or enabling memory for the first time:
 
 ```bash
 # From repo root (loads deploy/bare/.env when present)

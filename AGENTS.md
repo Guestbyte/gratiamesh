@@ -113,7 +113,7 @@ Sustituye la stack Python archivada (fuera del árbol OSS). Producto **OSS** Apa
 
 ## 5. Comandos (siempre vía `make`)
 
-> **Regla de usuario:** *siempre considerar el Makefile para ejecutar acciones*. `make help` lista todo desde la raíz.
+> **Regla de usuario:** *siempre considerar el Makefile para ejecutar acciones*. `make help` = superficie pública; `make help-advanced` = k3s/bare/release; `make help-maintainer` = staging remoto (`Makefile.maintainer`).
 
 **Desarrollo local (k3s-dev):**
 ```bash
@@ -145,7 +145,6 @@ make build                          # binario bin/gratia (con frontend-embed pre
 make docker-build                   # imagen gratiamesh:latest (multi-stage distroless)
 make docker-build                   # imágenes api+worker (usa make prod en k3s)
 # Prod local k8s: cd deploy/k3s-dev && make prod  → https://gratiamesh.prod.local
-# (docker-run-prod está deprecado)
 make docker-smoke                   # curls https://gratiamesh.local
 make verify-release                 # test-all + build + docker-build + docker-smoke
 make lint                           # go vet + staticcheck
@@ -495,17 +494,4 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 - `make lint` runs `go vet`. `staticcheck ./...` currently reports existing findings and the Makefile treats a non-zero staticcheck exit as “not installed”.
 - A cold Air compile inside `gratiamesh-api` / `gratiamesh-worker` can take several minutes before `/health` succeeds. Logs: `docker logs gratiamesh-api`. Dockerd log: `/var/log/dockerd.log`.
 - mkcert certs live in `~/certs`. Do not install k3s for this environment.
-- **E2E / CLI against a deployed URL** (maintainer staging — not a public shared login). Seed `root` / `root` applies only to **new installs**; use the instance password you configured:
-
-```bash
-make build-cli
-./bin/gratiamesh auth login --email "$GRATIA_E2E_USER" --password "$GRATIA_E2E_PASSWORD" \
-  --server "${GRATIA_PUBLIC_URL:-https://gratiamesh.com}" --profile com
-./bin/gratiamesh auth whoami --server "${GRATIA_PUBLIC_URL:-https://gratiamesh.com}" --profile com
-
-make frontend-embed
-make test-e2e-vps E2E_ARGS='e2e/end-user-chat.spec.ts'
-# override: GRATIA_PUBLIC_URL=https://your-host.example.com
-```
-
-Playwright setup uses cookie auth via `e2e/auth.setup.ts` against `PLAYWRIGHT_BASE_URL` (credentials from env / local profile, not published as public access).
+- **Maintainer remote staging** (`make help-maintainer` / `Makefile.maintainer`): E2E/CLI against a deployed URL. Seed `root`/`root` = new installs only; use the instance credentials you configured.
