@@ -1,4 +1,4 @@
-.PHONY: help check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-e2e-vps vps-sync vps-deploy vps-compose-deploy test-all verify-release build-binaries build-binaries-api build-binaries-worker clean-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-up-all compose-down
+.PHONY: help help-advanced help-maintainer check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-up-all compose-down
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -61,96 +61,48 @@ check-go:
 
 help: check-go
 	@echo ""
-	@echo "======================================================================="
-	@echo "              GratiaMesh — Development Commands"
-	@echo "======================================================================="
+	@echo "GratiaMesh — common commands  (make help-advanced · make help-maintainer)"
 	@echo ""
-	@echo "Directory : $(ROOT)"
-	@echo "Go binary : $(GO)"
+	@echo "Get running (Compose — recommended):"
+	@echo "  make compose-up          Stack on :8080 (see deploy/compose/README.md)"
+	@echo "  make compose-up-all      One container for api+worker"
+	@echo "  make compose-down        Stop Compose (volumes kept)"
+	@echo "  make memory-up           Opt-in ai-memory profile"
+	@echo "  make seed                Import demo fixtures (GRATIA_URL=…)"
 	@echo ""
-	@echo "Development (k3s-dev):"
-	@echo "  make dev               Deploy/upgrade k3s chart (air hot reload)"
-	@echo "  make dev-down          Uninstall chart + namespace"
-	@echo "  make seed              Import demo LLMs + knowledge + agents"
-	@echo "  make sync-platform-assistant-catalog  Refresh boot catalog from seed (gm_* + gratia-assistant)"
-	@echo "  make mcp-go-image      Local only: rebuild+import Go MCP runner into k3s"
-	@echo "  make logs              Follow merged logs (all pods in ns gratiamesh)"
-	@echo "  make dev-clean         WIPE k3s PVCs (DESTRUCTIVE)"
-	@echo "  make dev-reset         dev-clean + dev + seed (DESTRUCTIVE)"
+	@echo "Build / test:"
+	@echo "  make frontend-embed      Astro → go:embed"
+	@echo "  make build               bin/gratia"
+	@echo "  make test                Go tests (Postgres :5432)"
+	@echo "  make lint                go vet + staticcheck"
+	@echo "  make test-e2e-bare       Playwright → http://127.0.0.1:8080"
+	@echo "  make docker-build        api + worker + mcp-go images"
+	@echo "  make install-cli         ~/.local/bin/gratiamesh"
 	@echo ""
-	@echo "Development (bare / compose — recommended for local UI):"
-	@echo "  make bare-compose-up   DEV Compose: Air + bind-mount + deps + Caddy"
-	@echo "  make bare-compose-prod Smoke: static api/worker images + deps"
-	@echo "  make bare-compose-down Stop Compose (+ Caddy)"
-	@echo "  make bare-logs         Follow api/worker (compose or host logs)"
-	@echo "  make bare-dev          Fallback: deps Docker + api/worker on host"
-	@echo "  make bare-down         Stop bare host processes + caddy + deps"
-	@echo "  make bare-restore      Restore .bare-migrate SQL into bare postgres"
-	@echo "  make bare-migrate-export  Snapshot k3s PG + config-bundle → .bare-migrate/"
-	@echo "  make compose-up        Docker Compose stack (local HTTP :8080)"
-	@echo "  make compose-up-all    Same stack, one container for api+worker (volumes kept)"
-	@echo "  make memory-up         Opt-in: ai-memory sidecar (compose profile memory)"
-	@echo "  make compose-down      Stop Compose stack (volumes kept)"
-	@echo "  make test-e2e-bare     Playwright against http://127.0.0.1:8080 (no k3s pf)"
-	@echo "  make vps-sync          Rsync repo → OVH test VPS (.secrets/vps-ovh-test.env)"
-	@echo "  make vps-deploy        vps-sync + build + bare-host-restart on VPS"
-	@echo "  make vps-compose-deploy  vps-sync + Docker images + gratiamesh-compose up (public VPS)"
-	@echo "  make test-e2e-vps      Playwright against GRATIA_PUBLIC_URL (default OVH host)"
-	@echo "  make functional-vps    API functional smoke (agents + provider) on GRATIA_PUBLIC_URL"
-	@echo "  Docs: deploy/bare/README.md"
-	@echo "  cd deploy/k3s-dev && make help   More k3s targets (logs, port-forward, …)"
-	@echo "  cd deploy/k3s-dev && make prod   Local prod-like ns (not real CI/CD prod)"
+	@echo "Docs: README.md · docs/ONBOARDING.md · make help-advanced"
 	@echo ""
-	@echo "Frontend & E2E:"
-	@echo "  make frontend-embed    Build Astro + sync to go:embed (+ air rebuild k3s/compose)"
-	@echo "  make observability-up  Enable Prometheus+Grafana (k3s-dev)"
-	@echo "  make observability-down Disable observability stack"
-	@echo "  make observability-sync-dashboards  Regen Official Grafana JSON + sync to Helm files"
-	@echo "  make observability-grafana-reset-password  Sync Helm admin password into Grafana"
-	@echo "  make test-e2e          Playwright (k3s port-forward :8080)"
-	@echo "  make test-all          lint + Go tests + frontend-embed + E2E"
-	@echo "  make verify-release    test-all + build + docker-build + docker-smoke"
+
+help-advanced: check-go
 	@echo ""
-	@echo "Testing (PostgreSQL on localhost:5432 — use: cd deploy/k3s-dev && make port-forward-postgres):"
-	@echo "  make test              Run ALL Go tests"
-	@echo "  make test-v            Run ALL tests verbose"
-	@echo "  make test-db           Database tests (internal/db)"
-	@echo "  make test-llmgateway   LLM gateway tests (internal/llmgateway)"
-	@echo "  make test-storage-int  SeaweedFS S3 integration (requires S3_ENDPOINT)"
-	@echo "  make test-race         Tests with race detector"
-	@echo "  make fuzz              Deterministic properties + bounded Go fuzz campaigns"
+	@echo "Advanced / contributor targets"
 	@echo ""
-	@echo "Database:"
-	@echo "  make psql              Open psql shell"
-	@echo "  make sqlc-generate     Regenerate sqlc code"
-	@echo "  make postgres-clean    WIPE PostgreSQL data (DESTRUCTIVE)"
-	@echo "  (migrations run automatically on gratiamesh startup via goose)"
+	@echo "k3s-dev (optional local cluster):"
+	@echo "  make dev · dev-down · logs · seed · dev-clean · dev-reset"
+	@echo "  make mcp-go-image · observability-up · observability-down"
+	@echo "  make test-e2e            Playwright via k3s port-forward"
+	@echo "  cd deploy/k3s-dev && make help"
 	@echo ""
-	@echo "Build & Quality:"
-	@echo "  make build             Compile binary -> bin/gratia"
-	@echo "  make docker-build      Build images api + worker + mcp-go"
-	@echo "  make docker-smoke      HTTP smoke checks (set GRATIA_URL)"
-	@echo "  make lint              go vet + staticcheck"
-	@echo "  make vet               go vet only"
+	@echo "Bare host / Air compose (Cloud Agent style):"
+	@echo "  make bare-compose-up · bare-compose-prod · bare-compose-down · bare-logs"
+	@echo "  make bare-dev · bare-down · bare-restore"
 	@echo ""
-	@echo "Security (Trivy via Docker):"
-	@echo "  make trivy-fs          Scan gratia-backend tree (vuln, secret, misconfig)"
-	@echo "  make trivy-container   Scan image gratiamesh:latest (needs: make docker-build)"
-	@echo "  make trivy-security    Run trivy-fs + trivy-container"
-	@echo "  Optional: TRIVY_SEVERITY=HIGH,CRITICAL  (default: all severities)"
+	@echo "More tests / release:"
+	@echo "  make test-v · test-db · test-llmgateway · test-storage-int · test-race · fuzz"
+	@echo "  make test-all · verify-release · docker-smoke · trivy-security"
+	@echo "  make sqlc-generate · build-binaries · build-cli · test-cli · go-mod-tidy"
+	@echo "  make sync-platform-assistant-catalog · diagrams"
 	@echo ""
-	@echo "Go Toolchain:"
-	@echo "  make go-version        Show Go version"
-	@echo "  make go-update         Install Go 1.26.10 system-wide (sudo)"
-	@echo "  make go-mod-tidy       Run go mod tidy"
-	@echo ""
-	@echo "One-shot:"
-	@echo "  make run-binary        Build + run binary (no Docker)"
-	@echo "  make docs              Show README"
-	@echo ""
-	@echo "Examples:"
-	@echo "  make dev && make seed"
-	@echo "  make build && $(BIN)/gratia"
+	@echo "Maintainer remote staging: make help-maintainer"
 	@echo ""
 
 # =============================================================================
@@ -222,11 +174,6 @@ dev-reset:
 bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export bare-host-up bare-host-restart bare-host-down bare-try-up bare-try-down memory-secrets memory-up memory-down memory-status memory-backup memory-smoke memory-product-happy-path memory-happy-path memory-ops-check:
 	$(MAKE_CMD) -C $(BARE_DEV) $@
 
-memory-happy-path-vps:
-	@chmod +x $(ROOT)/deploy/bare/scripts/memory-product-happy-path.sh
-	@curl -fsSk --retry 10 --retry-delay 2 "$(GRATIA_PUBLIC_URL)/health" >/dev/null
-	@GRATIA_URL="$(GRATIA_PUBLIC_URL)" $(ROOT)/deploy/bare/scripts/memory-product-happy-path.sh
-
 compose-up:
 	@chmod +x $(ROOT)/scripts/install-compose.sh
 	@GRATIA_COMPOSE_DIR=$(ROOT)/deploy/compose $(ROOT)/scripts/install-compose.sh up
@@ -243,29 +190,6 @@ test-e2e-bare: frontend-embed
 	@echo "[test-e2e-bare] Playwright → http://127.0.0.1:8080 (bare api must be up)"
 	@curl -fsS --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:8080/health >/dev/null
 	@cd $(FRONT) && PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080 npx playwright test $(E2E_ARGS)
-
-GRATIA_PUBLIC_URL ?= https://gratiamesh.com
-vps-sync:
-	@chmod +x $(ROOT)/scripts/vps-sync.sh
-	@$(ROOT)/scripts/vps-sync.sh
-
-vps-deploy:
-	@chmod +x $(ROOT)/scripts/vps-sync.sh $(ROOT)/scripts/vps-deploy.sh
-	@$(ROOT)/scripts/vps-deploy.sh
-
-vps-compose-deploy:
-	@chmod +x $(ROOT)/scripts/vps-sync.sh $(ROOT)/scripts/vps-compose-deploy.sh
-	@$(ROOT)/scripts/vps-compose-deploy.sh
-
-test-e2e-vps: frontend-install
-	@echo "[test-e2e-vps] Playwright → $(GRATIA_PUBLIC_URL)"
-	@curl -fsSk --retry 15 --retry-delay 3 "$(GRATIA_PUBLIC_URL)/health" >/dev/null
-	@mkdir -p $(FRONT)/e2e/.auth
-	@cd $(FRONT) && PLAYWRIGHT_BASE_URL="$(GRATIA_PUBLIC_URL)" npx playwright test $(E2E_ARGS)
-
-functional-vps: ## API smoke (agents, models, datasources) on GRATIA_PUBLIC_URL (override GRATIA_URL)
-	@chmod +x $(ROOT)/scripts/vps-functional-round.sh
-	@GRATIA_URL="$${GRATIA_URL:-$(GRATIA_PUBLIC_URL)}" $(ROOT)/scripts/vps-functional-round.sh
 
 # =============================================================================
 # TESTING (requires PostgreSQL running on localhost:5432)
@@ -467,12 +391,6 @@ mcp-go-image: docker-build-mcp-go ## Local: build + import gratiamesh-mcp-go int
 	@bash $(K3S_DEV)/import-image.sh $(MCP_GO_IMAGE_LOCAL)
 	@echo "[mcp-go-image] Done. Redeploy Go sandboxes if already running."
 
-# DEPRECATED: local prod smoke is k8s — `cd deploy/k3s-dev && make prod`
-# (URL https://gratiamesh.prod.local). Kept only for emergency host debugging.
-docker-run-prod:
-	@echo "[docker-run-prod] DEPRECATED — use: cd deploy/k3s-dev && make prod (https://gratiamesh.prod.local)"
-	@echo "[docker-run-prod] Este target será eliminado. Usa make prod en deploy/k3s-dev."
-
 docker-smoke:
 	@echo "[docker-smoke] HTTP checks against $(GRATIA_URL)..."
 	@curl -fsSk "$(GRATIA_URL)/health" | grep -q . || (echo "FAIL: /health" && exit 1)
@@ -624,3 +542,6 @@ test-cli:
 clean-cli:
 	rm -f $(CLI_BIN) $(BIN)/gratiamesh
 	@echo "[clean-cli] CLI binary removed"
+
+# Maintainer remote-staging targets (vps-*, test-e2e-vps, …). Safe if file missing.
+-include $(ROOT)/Makefile.maintainer
