@@ -167,7 +167,7 @@ func (c *Microsoft365Client) ListChildrenPage(ctx context.Context, driveID, fold
 // DownloadItemContent downloads file bytes with a size cap.
 func (c *Microsoft365Client) DownloadItemContent(ctx context.Context, driveID, itemID string, maxBytes int64) ([]byte, string, error) {
 	if maxBytes <= 0 {
-		maxBytes = 8 * 1024 * 1024
+		maxBytes = 50 * 1024 * 1024 // match appsettings.KnowledgeDownloadMaxBytesDefault
 	}
 	path := fmt.Sprintf("%s/drives/%s/items/%s/content", graphBaseURL, url.PathEscape(driveID), url.PathEscape(itemID))
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, path, nil)

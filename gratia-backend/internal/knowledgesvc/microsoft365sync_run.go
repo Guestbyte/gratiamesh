@@ -387,7 +387,7 @@ func LoadDocumentBytesFromMicrosoft365(
 			return nil, "", err
 		}
 	}
-	raw, ct, err := client.DownloadItemContent(ctx, driveID, itemID, 8*1024*1024)
+	raw, ct, err := client.DownloadItemContent(ctx, driveID, itemID, knowledgeDownloadMaxBytes(ctx, q))
 	if err != nil {
 		return nil, "", err
 	}

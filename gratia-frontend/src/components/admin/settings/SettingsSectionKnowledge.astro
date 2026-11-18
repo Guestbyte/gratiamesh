@@ -47,6 +47,15 @@
                 <input x-model.number="form.knowledge_ingest_max_pending" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-kn-pending" />
               </div>
             </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.downloadMaxBytes">Remote download max (bytes)</span>
+                <small data-i18n="settings.downloadMaxBytesHint">Per file from SharePoint/Drive before extract. Default 50 MiB (52428800). Keep ≤ max extraction size.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.knowledge_download_max_bytes" type="number" min="1048576" max="524288000" class="g2-input g2-input--num" data-testid="v2-settings-kn-download" />
+              </div>
+            </div>
           </div>
         </section>
 

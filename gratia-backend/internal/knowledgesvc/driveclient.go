@@ -142,7 +142,7 @@ func DownloadDriveFile(
 	maxBytes int64,
 ) ([]byte, string, string, error) {
 	if maxBytes <= 0 {
-		maxBytes = 8 * 1024 * 1024
+		maxBytes = 50 * 1024 * 1024 // match appsettings.KnowledgeDownloadMaxBytesDefault
 	}
 	mime := strings.TrimSpace(meta.MimeType)
 	if pair, ok := driveGoogleExport[mime]; ok {

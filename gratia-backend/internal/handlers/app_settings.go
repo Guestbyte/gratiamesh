@@ -48,6 +48,7 @@ type AppSettingsResponse struct {
 	KnowledgeS3MaxEnqueue     int32  `json:"knowledge_s3_max_enqueue"`
 	KnowledgeS3EnqueueBatch   int32  `json:"knowledge_s3_enqueue_batch"`
 	KnowledgeIngestMaxPending int32  `json:"knowledge_ingest_max_pending"`
+	KnowledgeDownloadMaxBytes int64  `json:"knowledge_download_max_bytes"`
 	DefaultUserTokenQuota     any    `json:"default_user_token_quota,omitempty"`
 	DefaultAgentTokenQuota    any    `json:"default_agent_token_quota,omitempty"`
 	DefaultLLMTokenQuota      any    `json:"default_llm_token_quota,omitempty"`
@@ -112,6 +113,7 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		KnowledgeS3MaxEnqueue:     row.KnowledgeS3MaxEnqueue,
 		KnowledgeS3EnqueueBatch:   row.KnowledgeS3EnqueueBatch,
 		KnowledgeIngestMaxPending: row.KnowledgeIngestMaxPending,
+		KnowledgeDownloadMaxBytes: appsettings.ResolveKnowledgeDownloadMaxBytes(row),
 		DefaultUserTokenQuota:     tokenQuotaAPI(row.DefaultUserTokenQuota),
 		DefaultAgentTokenQuota:    tokenQuotaAPI(row.DefaultAgentTokenQuota),
 		DefaultLLMTokenQuota:      tokenQuotaAPI(row.DefaultLLMTokenQuota),
