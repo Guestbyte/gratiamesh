@@ -1024,3 +1024,49 @@ func (q *Queries) UpdateKnowledgeGraphConfig(ctx context.Context, arg UpdateKnow
 	)
 	return i, err
 }
+
+const upsertGraphNode = `-- name: UpsertGraphNode :one
+INSERT INTO gratia.knowledge_graph_nodes (
+    knowledge_id, label, name, properties, source_agent_id, source_run_id
+)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (knowledge_id, name) DO UPDATE SET
+    updated_at = now()
+RETURNING id, knowledge_id, label, name, properties, version, source_agent_id, source_run_id, created_at, updated_at
+`
+
+type UpsertGraphNodeParams struct {
+	KnowledgeID   uuid.UUID     `db:"knowledge_id" json:"knowledgeId"`
+	Label         string        `db:"label" json:"label"`
+	Name          string        `db:"name" json:"name"`
+	Properties    []byte        `db:"properties" json:"properties"`
+	SourceAgentID uuid.NullUUID `db:"source_agent_id" json:"sourceAgentId"`
+	SourceRunID   uuid.NullUUID `db:"source_run_id" json:"sourceRunId"`
+}
+
+// Idempotent add for GraphRAG extraction (parallel chunks share entity names).
+// On conflict keep the existing row; touch updated_at so RETURNING always yields a row.
+func (q *Queries) UpsertGraphNode(ctx context.Context, arg UpsertGraphNodeParams) (GratiaKnowledgeGraphNode, error) {
+	row := q.db.QueryRow(ctx, upsertGraphNode,
+		arg.KnowledgeID,
+		arg.Label,
+		arg.Name,
+		arg.Properties,
+		arg.SourceAgentID,
+		arg.SourceRunID,
+	)
+	var i GratiaKnowledgeGraphNode
+	err := row.Scan(
+		&i.ID,
+		&i.KnowledgeID,
+		&i.Label,
+		&i.Name,
+		&i.Properties,
+		&i.Version,
+		&i.SourceAgentID,
+		&i.SourceRunID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}

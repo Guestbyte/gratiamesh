@@ -703,6 +703,9 @@ type Querier interface {
 	UpsertDataAgentSchema(ctx context.Context, arg UpsertDataAgentSchemaParams) (GratiaDataAgentSchema, error)
 	UpsertDiscoveryFinding(ctx context.Context, arg UpsertDiscoveryFindingParams) (GratiaDiscoveryFinding, error)
 	UpsertGlossaryTerm(ctx context.Context, arg UpsertGlossaryTermParams) (GratiaGlossary, error)
+	// Idempotent add for GraphRAG extraction (parallel chunks share entity names).
+	// On conflict keep the existing row; touch updated_at so RETURNING always yields a row.
+	UpsertGraphNode(ctx context.Context, arg UpsertGraphNodeParams) (GratiaKnowledgeGraphNode, error)
 	UpsertMessageFeedback(ctx context.Context, arg UpsertMessageFeedbackParams) (GratiaFeedback, error)
 	UpsertToolHTTPEndpoint(ctx context.Context, arg UpsertToolHTTPEndpointParams) (GratiaToolHTTPEndpoint, error)
 	// Inserts a fresh cache row. On key conflict: reclaim if expired; otherwise
