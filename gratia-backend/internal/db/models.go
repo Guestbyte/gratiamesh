@@ -284,6 +284,8 @@ type GratiaAppSetting struct {
 	BrandingFaviconStorageKey pgtype.Text `db:"branding_favicon_storage_key" json:"brandingFaviconStorageKey"`
 	// Collections with at least this many embedded chunks get their own partial HNSW index.
 	HnswPartialMinChunks int32 `db:"hnsw_partial_min_chunks" json:"hnswPartialMinChunks"`
+	// Max bytes per remote knowledge file download (Microsoft 365, Drive, …). Default 50 MiB.
+	KnowledgeDownloadMaxBytes int64 `db:"knowledge_download_max_bytes" json:"knowledgeDownloadMaxBytes"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).

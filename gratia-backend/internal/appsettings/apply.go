@@ -38,6 +38,7 @@ type Patch struct {
 	KnowledgeS3MaxEnqueue     *int32           `json:"knowledge_s3_max_enqueue"`
 	KnowledgeS3EnqueueBatch   *int32           `json:"knowledge_s3_enqueue_batch"`
 	KnowledgeIngestMaxPending *int32           `json:"knowledge_ingest_max_pending"`
+	KnowledgeDownloadMaxBytes *int64           `json:"knowledge_download_max_bytes"`
 	DefaultUserTokenQuota     *json.RawMessage `json:"default_user_token_quota"`
 	DefaultAgentTokenQuota    *json.RawMessage `json:"default_agent_token_quota"`
 	DefaultLLMTokenQuota      *json.RawMessage `json:"default_llm_token_quota"`
@@ -140,6 +141,14 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		p.KnowledgeIngestMaxPending,
 		row,
 	)
+
+	downloadMax := row.KnowledgeDownloadMaxBytes
+	if downloadMax <= 0 {
+		downloadMax = KnowledgeDownloadMaxBytesDefault
+	}
+	if p.KnowledgeDownloadMaxBytes != nil {
+		downloadMax = ClampInt64(*p.KnowledgeDownloadMaxBytes, KnowledgeDownloadMaxBytesMin, KnowledgeDownloadMaxBytesMax)
+	}
 
 	userQuota := row.DefaultUserTokenQuota
 	agentQuota := row.DefaultAgentTokenQuota
@@ -304,6 +313,7 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		KnowledgeS3MaxEnqueue:     s3MaxEnq,
 		KnowledgeS3EnqueueBatch:   s3Batch,
 		KnowledgeIngestMaxPending: s3Pending,
+		KnowledgeDownloadMaxBytes: downloadMax,
 		DefaultUserTokenQuota:     userQuota,
 		DefaultAgentTokenQuota:    agentQuota,
 		DefaultLLMTokenQuota:      llmQuota,

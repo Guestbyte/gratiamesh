@@ -19,8 +19,10 @@ const (
 )
 
 const (
+	// Sync cap still protects one runaway SharePoint sync; day default is
+	// unlimited (0) — FinOps belongs on the vision LLM quota, not a hidden 500/day.
 	defaultOCRMaxImagesPerSync = 50
-	defaultOCRMaxImagesPerDay  = 500
+	defaultOCRMaxImagesPerDay  = 0
 )
 
 // PathMatchesSkipGlob reports whether path matches any shell-style pattern in globs.

@@ -118,6 +118,8 @@
               { labelKey: 'settings.extractionEngine', label: 'Extraction engine', textKey: 'settings.helpExtractionEngine', fallback: 'Tika = external sidecar; Internal = native parsers + OCR; Auto picks per format.' },
               { labelKey: 'settings.ocrOnImages', label: 'OCR on images', textKey: 'settings.helpExtractionOcr', fallback: 'Transcribe scanned pages/images. Only with Internal or Auto.' },
               { labelKey: 'settings.maxFileSize', label: 'Max file size', textKey: 'settings.helpExtractionMaxBytes', fallback: 'Max bytes per file; 0 = engine default.' },
+              { labelKey: 'settings.ocrMaxPerSync', label: 'OCR images per sync', textKey: 'settings.helpExtractionOcrSync', fallback: 'Vision OCR budget for one sync. 0 = unlimited. Default 50.' },
+              { labelKey: 'settings.ocrMaxPerDay', label: 'OCR images per day', textKey: 'settings.helpExtractionOcrDay', fallback: 'Per-worker daily OCR cap (UTC). 0 = unlimited (default). Prefer LLM token quotas for FinOps.' },
               { labelKey: 'settings.entityExtractionLlm', label: 'Graph entity extraction LLM', textKey: 'settings.helpExtractionEntityLlm', fallback: 'Chat model for knowledge-graph entity extraction. Empty = built-in fallback model.' },
             ],
           },
@@ -137,6 +139,7 @@
               { labelKey: 'settings.maxObjectsFiles', label: 'Max objects / files', textKey: 'settings.helpKnowledgeMaxObjects', fallback: 'First number: max objects listed per sync run. Second (title Max enqueue): max files allowed onto the queue from that run.' },
               { labelKey: 'settings.enqueueBatch', label: 'Enqueue batch', textKey: 'settings.helpKnowledgeBatch', fallback: 'Files enqueued per worker slice (controls job granularity).' },
               { labelKey: 'settings.maxPendingIngests', label: 'Max pending ingests', textKey: 'settings.helpKnowledgePending', fallback: 'When pending ingest jobs exceed this, new syncs pause until the queue drains.' },
+              { labelKey: 'settings.downloadMaxBytes', label: 'Remote download max', textKey: 'settings.helpKnowledgeDownload', fallback: 'Max bytes per SharePoint/Drive file download into the worker. Default 50 MiB; keep ≤ extraction max.' },
             ],
           },
           quota: {
@@ -442,6 +445,24 @@
           this.form.as_api_max = Number(api.max_replicas) > 0 ? Number(api.max_replicas) : 6;
           this.form._as_raw = c;
         },
+        hydrateOCR(data) {
+          const cfg = data.extraction_ocr_config || {};
+          // Missing keys → defaults shown in UI (sync 50, day unlimited).
+          this.form.ocr_max_images_per_sync =
+            cfg.max_images_per_sync == null ? 50 : Number(cfg.max_images_per_sync);
+          this.form.ocr_max_images_per_day =
+            cfg.max_images_per_day == null ? 0 : Number(cfg.max_images_per_day);
+        },
+        ocrConfigPayload() {
+          const prev = this.form.extraction_ocr_config && typeof this.form.extraction_ocr_config === 'object'
+            ? { ...this.form.extraction_ocr_config }
+            : {};
+          const sync = parseInt(this.form.ocr_max_images_per_sync, 10);
+          const day = parseInt(this.form.ocr_max_images_per_day, 10);
+          prev.max_images_per_sync = Number.isFinite(sync) && sync >= 0 ? sync : 50;
+          prev.max_images_per_day = Number.isFinite(day) && day >= 0 ? day : 0;
+          return prev;
+        },
         hydrateEvalOps(data) {
           const c = this.parseQuota(data.eval_operational_config) || {};
           this.form.eval_max_cost_usd_per_run = (c.max_cost_usd_per_run != null && c.max_cost_usd_per_run !== '')
@@ -566,6 +587,7 @@
             extraction_mode: this.form.extraction_mode || 'tika',
             extraction_ocr_enabled: !!this.form.extraction_ocr_enabled,
             extraction_max_bytes: n(this.form.extraction_max_bytes, 0),
+            extraction_ocr_config: this.ocrConfigPayload(),
             entity_extraction_llm_id: this.form.entity_extraction_llm_id || null,
             default_chunk_size: n(this.form.default_chunk_size, 1200),
             default_chunk_overlap: n(this.form.default_chunk_overlap, 200),
@@ -573,6 +595,7 @@
             knowledge_s3_max_enqueue: n(this.form.knowledge_s3_max_enqueue, 100),
             knowledge_s3_enqueue_batch: n(this.form.knowledge_s3_enqueue_batch, 50),
             knowledge_ingest_max_pending: n(this.form.knowledge_ingest_max_pending, 500),
+            knowledge_download_max_bytes: n(this.form.knowledge_download_max_bytes, 52428800),
             default_user_token_quota: this.quotaPayload('user'),
             default_agent_token_quota: this.quotaPayload('agent'),
             default_llm_token_quota: this.quotaPayload('llm'),
@@ -695,6 +718,7 @@
             this.hydrateBrand(data);
             this.hydrateAlerts(data);
             this.hydrateEvalOps(data);
+            this.hydrateOCR(data);
             await this.loadChatLlms();
             await this.loadFirings();
             await this.loadGrafanaObs();

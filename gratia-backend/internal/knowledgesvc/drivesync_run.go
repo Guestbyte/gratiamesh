@@ -323,7 +323,7 @@ func LoadDocumentBytesFromDrive(
 		return nil, "", err
 	}
 	meta := DriveFileMeta{ID: fileID, Name: doc.FileName, MimeType: pgText(doc.ContentType)}
-	raw, ct, fn, err := DownloadDriveFile(ctx, svc, meta, 8*1024*1024)
+	raw, ct, fn, err := DownloadDriveFile(ctx, svc, meta, knowledgeDownloadMaxBytes(ctx, q))
 	if err != nil {
 		return nil, "", err
 	}

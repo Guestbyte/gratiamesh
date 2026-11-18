@@ -60,6 +60,24 @@
             </div>
             <div class="g2-row">
               <div class="g2-row__label">
+                <span data-i18n="settings.ocrMaxPerSync">OCR images per sync</span>
+                <small data-i18n="settings.ocrMaxPerSyncHint">Vision OCR budget for one sync run. 0 = unlimited. Default 50.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.ocr_max_images_per_sync" type="number" min="0" class="g2-input g2-input--num" data-testid="v2-settings-extr-ocr-sync" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
+                <span data-i18n="settings.ocrMaxPerDay">OCR images per day</span>
+                <small data-i18n="settings.ocrMaxPerDayHint">Per worker process (UTC). 0 = unlimited (recommended). Cap vision spend via LLM quotas instead.</small>
+              </div>
+              <div class="g2-row__control">
+                <input x-model.number="form.ocr_max_images_per_day" type="number" min="0" class="g2-input g2-input--num" data-testid="v2-settings-extr-ocr-day" />
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
                 <span>Graph entity extraction LLM</span>
                 <small>Default chat model for knowledge-graph entity extraction. Empty = fallback deepseek-v4-flash.</small>
               </div>

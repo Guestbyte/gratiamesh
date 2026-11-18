@@ -46,6 +46,11 @@ const (
 	// appsettings is the single source of truth for the admin UI.
 	ExtractionMaxBytesMin int64 = 1 << 20   // 1 MiB
 	ExtractionMaxBytesMax int64 = 500 << 20 // 500 MiB
+
+	// Knowledge download (Graph/Drive → worker RAM before Put). Same bounds as extraction.
+	KnowledgeDownloadMaxBytesDefault int64 = 50 << 20 // 50 MiB
+	KnowledgeDownloadMaxBytesMin     int64 = 1 << 20
+	KnowledgeDownloadMaxBytesMax     int64 = 500 << 20
 )
 
 // NormalizeAppName trims whitespace, falls back to DefaultAppName when empty

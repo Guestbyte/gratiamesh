@@ -35,6 +35,7 @@ func applyAppSettings(ctx context.Context, q *db.Queries, def *AppSettingsDef) e
 		KnowledgeS3MaxEnqueue:     def.KnowledgeS3MaxEnqueue,
 		KnowledgeS3EnqueueBatch:   def.KnowledgeS3EnqueueBatch,
 		KnowledgeIngestMaxPending: def.KnowledgeIngestMaxPending,
+		KnowledgeDownloadMaxBytes: row.KnowledgeDownloadMaxBytes,
 		DefaultUserTokenQuota:     mapJSON(def.DefaultUserTokenQuota),
 		DefaultAgentTokenQuota:    mapJSON(def.DefaultAgentTokenQuota),
 		DefaultLLMTokenQuota:      mapJSON(def.DefaultLLMTokenQuota),

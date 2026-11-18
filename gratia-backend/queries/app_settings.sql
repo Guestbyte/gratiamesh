@@ -49,6 +49,7 @@ SET current_embedding_model = $1,
     alert_default_recipients = COALESCE(sqlc.narg('alert_default_recipients')::jsonb, alert_default_recipients),
     alert_rules = COALESCE(sqlc.narg('alert_rules')::jsonb, alert_rules),
     hnsw_partial_min_chunks = $43,
+    knowledge_download_max_bytes = $44,
     updated_at = now()
 RETURNING *;
 
