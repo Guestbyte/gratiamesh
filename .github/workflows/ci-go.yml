@@ -1,0 +1,46 @@
+name: CI Go
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - gratia-backend/**
+      - gratiamesh-cli/**
+      - .github/workflows/ci-go.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-go-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: gratia-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.8"
+          cache-dependency-path: |
+            gratia-backend/go.sum
+            gratiamesh-cli/go.sum
+      - name: Vet
+        run: go vet ./...
+      - name: Test (no Postgres — DB tests skip)
+        # Intentionally unset so advisory-lock / integration helpers skip instead of failing.
+        env:
+          DATABASE_URL: ""
+        run: go test -count=1 ./...
+      - name: Agents persistence boundary
+        run: go test -count=1 ./internal/agents/ -run TestBoundaryAgentsNoPersistence
+      - name: CLI tests
+        working-directory: gratiamesh-cli
+        run: go test -count=1 ./...

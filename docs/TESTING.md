@@ -34,7 +34,9 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 | `make test-e2e-targeted E2E_ARGS='e2e/console/…'` | single spec |
 | `make fuzz` | property/fuzz targets (stdlib) |
 
-**Minimal PR bar:** `make lint` + package-scoped `go test` for touched code. Full `make test-all` before release-quality changes.
+**Minimal bar:** `make lint` + package-scoped `go test` for touched code. Full `make test-all` before release-quality changes.
+
+**CI (GitHub Actions):** `.github/workflows/ci-go.yml` runs `go vet` + `go test ./...` **without** Postgres (DB-backed cases `t.Skip`) + agents boundary + CLI tests on pushes that touch `gratia-backend/**` or `gratiamesh-cli/**`.
 
 ---
 

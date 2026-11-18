@@ -59,8 +59,11 @@ func TestKnowledgeReindexAdvisoryLock_DoesNotOccupyPoolSlot(t *testing.T) {
 	if err != nil {
 		t.Skipf("postgres not available: %v", err)
 	}
-	require.NoError(t, pool.Ping(context.Background()))
 	t.Cleanup(pool.Close)
+	// NewWithConfig succeeds before auth; Ping is the real availability check.
+	if err := pool.Ping(context.Background()); err != nil {
+		t.Skipf("postgres not available: %v", err)
+	}
 
 	prev := db.Pool
 	db.Pool = pool
