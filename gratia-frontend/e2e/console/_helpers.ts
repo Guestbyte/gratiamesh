@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 
-/** Force gm-locale to en and reload if the page was left in Spanish. */
+/** Ensure Console locale is English (product default). Reload if Spanish was sticky. */
 export async function ensureLocaleEn(page: Page): Promise<void> {
   const loc = await page.evaluate(() => localStorage.getItem('gm-locale') || 'en');
-  if (loc === 'es') {
+  if (loc !== 'en') {
     await page.evaluate(() => localStorage.setItem('gm-locale', 'en'));
     await page.reload();
   }

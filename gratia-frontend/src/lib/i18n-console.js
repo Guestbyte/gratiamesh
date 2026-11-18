@@ -1,19 +1,25 @@
-// i18n runtime for UI v2 (prerender-static friendly).
-// El dict de traducciones se monta en `window.__i18nData` por el <script> del
-// layout, que importa i18n-en.json / i18n-es.json y los inyecta. Este script
-// consume ese dict, resuelve claves con t(), reescribe nodos estáticos
-// marcados con data-i18n y expone toggleLocale().
+// i18n runtime for Console / admin UI (prerender-static friendly).
+// Layout injects dictionaries into window.__i18nData (i18n-en.json / i18n-es.json).
+// Default locale is always English. Spanish only when the user toggles it
+// (localStorage gm-locale=es). Never follow navigator.language / Accept-Language.
 
 (function () {
+  var DEFAULT_LOCALE = 'en';
+
   function getData() {
     return (window && window.__i18nData) || { en: {}, es: {} };
   }
   function resolveLocale() {
     try {
       var v = localStorage.getItem('gm-locale');
-      return v === 'es' ? 'es' : 'en';
+      if (v === 'es') return 'es';
+      if (v !== 'en') {
+        // First visit or unknown value: persist English so the default is explicit.
+        localStorage.setItem('gm-locale', DEFAULT_LOCALE);
+      }
+      return DEFAULT_LOCALE;
     } catch (_e) {
-      return 'en';
+      return DEFAULT_LOCALE;
     }
   }
   var DICT = getData();
@@ -61,7 +67,7 @@
 
   applyDocumentLang();
 
-  // Mapeo label→clave usado por el shell (nav/rail/commands/footer).
+  // Shell label → i18n key (prerendered labels are English).
   window.i18nKeyMap = {
     Home: 'common.home', Discover: 'common.discover', Build: 'common.build',
     Operate: 'common.operate', Manage: 'common.manage', Overview: 'common.overview',
@@ -92,10 +98,8 @@
     window.setLocale(active === 'es' ? 'en' : 'es');
   };
 
-  // Reescribir nodos estáticos (nav/rail/footer/Palette prerender) cuando el
-  // locale activo es 'es'. Los nodos se marcan con data-i18n="clave",
-  // data-i18n-placeholder="clave"/title="clave".
-  // También fija <html lang> en load / apply (antes del reload de setLocale).
+  // Rewrite prerendered [data-i18n*] nodes when locale is not English.
+  // Also sets <html lang> on load / apply (before setLocale reload).
   window.applyI18n = function () {
     applyDocumentLang();
     applyDocumentTitle();
