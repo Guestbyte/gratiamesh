@@ -239,6 +239,119 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - fix(graph): idempotent node upsert on concurrent mutations
 
+## [0.15.0] - 2026-11-18
+
+### Features
+
+- feat(settings): configurable knowledge download cap and OCR budgets
+- feat(chat): verifiable citations and message thumbs
+- feat(channels): wire KPIs, gm_*, CLI, Grafana, and usage attribution
+- feat(channels): agent API keys and web embed
+- feat(tools): Operate invocations page and agent tool policy
+- feat(agents): expose doom-loop threshold and run signal
+- feat(observability): show proxy caps and load-test latency bands
+- feat(load): add k6 break scripts for high VU baseline and auth paths
+- feat(load): pg_stat preload, k6 100 VU and per-endpoint metrics
+- feat(agentmemory): start ai-memory sidecar from settings with health probe
+- feat(ui): hide Bifrost settings when direct-only upstream
+- feat(llm): optional Bifrost with per-provider direct OpenRouter upstream
+- feat(deploy): run the test VPS in single-container all mode
+- feat(compose): add single-container api+worker profile
+- feat(ui): stream agent SSE and execution steps in all chat surfaces
+- feat(agents): stream localized execution steps during tool runs
+- feat(rag): snapshot knowledge embeddings as Parquet
+- feat(rag): isolate large knowledge collections with partial HNSW
+- feat(agents): stream assistant tokens over SSE
+- feat(ui): move Console from /v2 to /admin and wire landing at root
+- feat(app): complete P2/P2.5 end-user chat shell and branding
+- feat(compose): publish mcp-go image and seed Go/Node sandbox deploy defaults
+- feat(sandbox): Docker operator for MCP runners in Compose
+- feat(release): tag semver images from conventional commits
+- feat(release): tag semver images from conventional commits
+- feat(compose): publish Grafana at /grafana/ on the public host
+- feat(compose): optional Prometheus and Grafana profile
+- feat: add Caddy and public settings to the try compose file
+- feat: add a single compose file for try installs
+- feat: close setup after the model probe and open the assistant
+- feat: refine the first-run password step and interview chat
+- feat: add the first-run admin wizard
+- feat: add functional-vps smoke for agents on remote hosts
+- feat(seed): import datasources and provider credentials
+- feat(ui): edit sponsors, access lists, identity-provider sign-in, and audit download
+- feat(governance): add sponsors, resource allow lists, and OpenID login
+- feat(db): add sponsor, resource access, and OpenID login tables
+- feat(observability): add a Grafana table of agents to review first
+- feat(ui): show audit queue, tool pause, and personal-data flags
+- feat(governance): pause opted-in tool calls and refuse flagged PII
+- feat(settings): add retrieval, retention, and seal status
+- feat(data): seal credentials, index vectors, and purge by retention
+- feat(crypto): seal secrets with a WSE2 envelope
+- feat(ui): add hybrid SSO login, skip-form, and Identity admin
+- feat(auth): add OIDC SSO with PKCE, JIT, and federated grants
+- feat(ui): preview group permissions and hide eval writes without eval.manage
+- feat(eval): UX reports and FinOps caps for eval runs
+- feat(eval): judge aggregates, llm_relevance judge, and CI gates
+- feat(memory): HTTP admin provisioner and k8s ai-memory chart
+- feat(memory): RBAC, write budget, ops check, and sync metrics
+
+### Fixes
+
+- fix(graph): idempotent node upsert on concurrent mutations
+- fix(rag): use collection embedding route for query-time retrieve
+- fix(eval): impersonate CreatedBy for platform tools in EvalRunJob
+- fix(tool-rag): mitigate large-catalog selection risks
+- fix(contextpolicy): stop Spanish de/el/si flooding tool RAG top-k
+- fix(db): keep reindex lock and LISTEN off pgxpool
+- fix(compose): remove api/postgres CPU/RAM caps; optional rate limit off
+- fix(agentmemory): steer read agents away from RAG loops
+- fix(memory): allow ai-memory MCP in compose SSRF policy
+- fix(jobs): skip ReconcileBifrostJob when no bifrost upstream providers
+- fix(deps): bump chi, go-jose, and otel/sdk for CVE fixes
+- fix(ui): hide Bifrost from footer when unused; drop v2 chips
+- fix(llm): health skip Bifrost when only disabled providers use it
+- fix(llm): tighten direct OpenRouter upstream after review
+- fix(server): serve SPA fallback without FileServer redirect
+- fix(app): SPA fallback for /app/c/ deep links and activity history
+- fix(llmgateway): decode streamed tool argument fragments
+- fix(agents): normalize platform tool args and expand assistant tool_core
+- fix(db): renumber agent stream/steps migrations to 112/113
+- fix(compose): set GOMEMLIMIT on worker too
+- fix(compose): set GOMEMLIMIT on public api/worker
+- fix(deploy): set GOMEMLIMIT and keep HPA off Go memory
+- fix(errors): replace stringly error checks with errors.Is
+- fix(scripts): use sshpass for scp in vps-compose-deploy
+- fix(frontend): merge Alpine mixins without breaking getters
+- fix(mcp): allow Docker sandbox runner hosts in SSRF private allowlist
+- fix(sandbox): use host bundle dir for Docker MCP runners via socket
+- fix(frontend): responsive end-user /app chat, login and settings
+- fix(ui): responsive admin tables, forms, and dialogs on narrow viewports
+- fix(ui): responsive v2 shell and /app chat on mobile viewports
+- fix(release): set git identity before the annotated version tag
+- fix(deps): patch compress, jsonparser, and x/image in the api image
+- fix(deps): patch grpc, excelize, and go-billy flagged by Docker Scout
+- fix(assistant): replace a missing chat session instead of 404ing
+- fix(compose): add healthchecks, resource limits, and split networks
+- fix(setup): leave wizard provider fields empty by default
+- fix(compose): escape Caddy env placeholders for Compose interpolation
+- fix: use light text on the dark setup screen
+- fix(sonar): clear Community findings in source
+- fix(deps): patch kin-openapi and x/net flagged in the api image
+- fix(try): download Compose files with curl
+- fix(ui): repair eval runs script and webhook help scope
+- fix(ui): style injected chat markdown outside Astro scope
+- fix(ui): give chat markdown tables a visible grid
+- fix(ui): show provider display name and render chat tables
+- fix(app): keep the user turn and wait for agents before sending
+- fix(ui): separate provider label from Bifrost id and show /app replies
+- fix(ui): provider edit mask, rename cascade, and /app chat errors
+- fix: provider Test probe skips E2E placeholder models
+- fix: seed models when the provider key is already stored
+- fix(seed): fail when fixture LLMs have no provider key
+- fix(jobs): cancel work when the heartbeat loses the row
+- fix(auth): refuse the default root password in production
+- fix(auth): harden OIDC redirects, issuers, and claims
+- fix(memory): provision project scope, settings RBAC, worker port cleanup
+
 ## [Unreleased]
 
 ## [0.8.5] - 2026-11-16
