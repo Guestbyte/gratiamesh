@@ -49,8 +49,12 @@ func SearchKnowledge(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
 		return
 	}
-	emb := embedding.NewEmbedderFromGateway(spec.BifrostModel)
-	if emb == nil || db.Pool == nil {
+	if db.Pool == nil {
+		httpx.WriteError(w, http.StatusServiceUnavailable, "embedder not configured")
+		return
+	}
+	emb, err := embedding.NewEmbedderForKnowledge(ctx, queries, knowledgeID, spec)
+	if err != nil || emb == nil {
 		httpx.WriteError(w, http.StatusServiceUnavailable, "embedder not configured")
 		return
 	}
