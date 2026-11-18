@@ -38,7 +38,8 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 
 **CI (GitHub Actions):**
 - `.github/workflows/ci-go.yml` — `go vet` + `go test ./...` **without** Postgres (DB cases `t.Skip`) + agents boundary + CLI tests (`main` + PRs).
-- `.github/workflows/ci-security.yml` — Trivy filesystem (`vuln,secret`, HIGH/CRITICAL, ignore-unfixed) on backend + CLI; `govulncheck` informational (`continue-on-error`). Container image scan stays local/`make trivy-container` (needs a built image).
+- `.github/workflows/ci-security.yml` — Trivy filesystem (`vuln,secret`, HIGH/CRITICAL, ignore-unfixed) on backend + CLI; `govulncheck` informational (`continue-on-error`).
+- `.github/workflows/docker-publish.yml` → job `trivy-images` — after Hub push, scans `:api` / `:worker` / `:sandbox-operator` / `:mcp-go` (same severity rules). Local: `make trivy-container`.
 
 ---
 

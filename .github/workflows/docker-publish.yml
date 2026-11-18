@@ -256,3 +256,28 @@ jobs:
           docker buildx imagetools create "${args[@]}" \
             guestbyte/gratiamesh:worker-amd64 \
             guestbyte/gratiamesh:worker-arm64
+
+  # Post-push image scan (amd64). Failures mean Hub already has the tag — fix & republish.
+  trivy-images:
+    needs: [api, worker-manifest, sandbox-operator, mcp-go]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - guestbyte/gratiamesh:api
+          - guestbyte/gratiamesh:worker
+          - guestbyte/gratiamesh:sandbox-operator
+          - guestbyte/gratiamesh:mcp-go
+    steps:
+      - name: Trivy image ${{ matrix.image }}
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: image
+          image-ref: ${{ matrix.image }}
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          cache: true
