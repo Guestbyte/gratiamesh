@@ -61,8 +61,9 @@ func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 	if err != nil {
 		return nil, err
 	}
-	emb := embedding.NewEmbedderFromGateway(spec.BifrostModel)
-	if emb == nil {
+	// Same route as reindex (direct OpenRouter when configured) — not Bifrost-only.
+	emb, err := embedding.NewEmbedderForKnowledge(ctx, queries, vectorIDs[0], spec)
+	if err != nil || emb == nil {
 		return nil, ErrEmbedderUnavailable
 	}
 
