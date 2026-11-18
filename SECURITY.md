@@ -8,7 +8,7 @@ Security fixes are published for the **current minor release** of GratiaMesh v2 
 |---------|-----------|
 | Latest `v2` release | Yes |
 | Development `main` / default branch | Best effort |
-| Python stack at repository root (`backend/`, legacy) | **Not supported** — deprecated |
+| Historical Python stack (removed from this tree) | **Not supported** |
 
 ## Reporting a vulnerability
 
@@ -33,11 +33,11 @@ We will coordinate disclosure after a fix or mitigation is available.
 
 - Vulnerabilities in **Bifrost**, **PostgreSQL**, **Apache Tika**, or cloud LLM providers when not introduced by GratiaMesh configuration defaults
 - Deployments that expose admin interfaces or PostgreSQL to the public internet without hardening
-- The deprecated Python v1 tree at the repository root
+- Third-party dependencies (Bifrost, PostgreSQL, Tika, LLM providers) when the issue is upstream
 
 ## Threat model (current product posture)
 
-GratiaMesh is treated as a **single-tenant** control plane: one deployment, shared agents/knowledge/LLMs, admin-operated. Multi-user Internet exposure requires finishing the P0 security backlog in TODO.md (privado) (see audit [docs/audits/security-audit-2026-07-16.md](docs/audits/security-audit-2026-07-16.md)).
+GratiaMesh is treated as a **single-tenant** control plane: one deployment, shared agents/knowledge/LLMs, admin-operated. Multi-user Internet exposure requires finishing the P0 security backlog (maintainer private notes; see audit [docs/audits/security-audit-2026-07-16.md](docs/audits/security-audit-2026-07-16.md)).
 
 **Hardened (2026-07-21):** Bifrost provider/key routes and user CRUD are admin-only; chat sessions are owner-scoped; LLM API keys are redacted (`has_api_key` only); weak/empty `JWT_SECRET` refuses boot; access JWT TTL is 15 minutes; rate limit no longer bypasses on invalid Bearer.
 
@@ -49,7 +49,7 @@ GratiaMesh is treated as a **single-tenant** control plane: one deployment, shar
 
 ## Secure deployment reminders
 
-- Change the default `root` / `root` admin immediately after first boot (or regenerate seed before first login).
+- Change the default `root` / `root` admin immediately after first boot on **new installs** (bootstrap seed only — not a public shared password).
 - Set `JWT_SECRET` to ≥32 random bytes. The API **will not start** with an empty, short, or known-dev secret.
 - Do not expose port `5432`, Bifrost admin, SeaweedFS, Tika, or `/metrics` publicly.
 - Prefer TLS end-to-end; cookies use `Secure` when TLS or `X-Forwarded-Proto=https` (override with `GRATIA_COOKIE_SECURE`). Login/register omit `access_token` in JSON unless `X-Gratia-Token-In-Body: 1` (CLI).
