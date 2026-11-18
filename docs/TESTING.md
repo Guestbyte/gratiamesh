@@ -36,7 +36,9 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 
 **Minimal bar:** `make lint` + package-scoped `go test` for touched code. Full `make test-all` before release-quality changes.
 
-**CI (GitHub Actions):** `.github/workflows/ci-go.yml` runs `go vet` + `go test ./...` **without** Postgres (DB-backed cases `t.Skip`) + agents boundary + CLI tests on `main` pushes and on **pull requests** that touch `gratia-backend/**` or `gratiamesh-cli/**`.
+**CI (GitHub Actions):**
+- `.github/workflows/ci-go.yml` — `go vet` + `go test ./...` **without** Postgres (DB cases `t.Skip`) + agents boundary + CLI tests (`main` + PRs).
+- `.github/workflows/ci-security.yml` — Trivy filesystem (`vuln,secret`, HIGH/CRITICAL, ignore-unfixed) on backend + CLI; `govulncheck` informational (`continue-on-error`). Container image scan stays local/`make trivy-container` (needs a built image).
 
 ---
 
