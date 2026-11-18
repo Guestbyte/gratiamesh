@@ -8,17 +8,26 @@ on:
       - gratia-backend/**
       - gratiamesh-cli/**
       - .github/workflows/ci-go.yml
+  pull_request:
+    paths:
+      - gratia-backend/**
+      - gratiamesh-cli/**
+      - .github/workflows/ci-go.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-go-${{ github.ref }}
+  group: ci-go-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   test:
-    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip ci]')
+    # PRs always run; push skips release commits marked [skip ci].
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && !contains(github.event.head_commit.message, '[skip ci]'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
