@@ -10,7 +10,7 @@ Sustituye en todo el guión:
 | Login consola | `BASE/admin/login` |
 | Chat producto | `BASE/app/` |
 
-Usuario de prueba típico tras seed: `root` / `root` (solo entornos de demo; rotar en producción).
+Usuario tras **instalación nueva** (DB vacía): seed `root` / `root` — rotar antes de uso real. No uses esa pareja como credencial pública compartida.
 
 Seed: `fixtures/seed/dev-baseline.json` vía `scripts/seed-import.sh` o `make seed` con `GRATIA_URL=BASE`.
 
@@ -58,6 +58,6 @@ make seed
 
 Local con k3s-dev / compose: `GRATIA_URL=https://gratiamesh.local`, sin `SEED_POSTGRES_HOST`.
 
-## Runbook con URLs reales (Guestbyte)
+## Runbook con URLs reales (mantenedores)
 
-Pasada UAT con hostname OVH y `gratiamesh.com` documentada en **`backup/private-strategy-plans-5786`** → `docs/private/ops/UI_MANUAL_TEST.md`.
+UAT con hostnames concretos: `docs/private/ops/UI_MANUAL_TEST.md` (local gitignored) o `~/gratiamesh-private/ops/` en el VPS de mantenedores — no publicado en GitHub.

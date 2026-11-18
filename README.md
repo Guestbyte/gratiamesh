@@ -40,7 +40,7 @@ chmod 600 .env
 docker compose --profile memory up -d
 ```
 
-Console: http://127.0.0.1:8080/admin/login (`root` / `root` — change it after the first login).
+Console: http://127.0.0.1:8080/admin/login — default seed is `root` / `root` on **new installs only**; change it after the first login.
 
 **Public VPS** (DNS A/AAAA → server IP, firewall allows 22, 80, 443):
 
@@ -91,34 +91,38 @@ make seed                     # optional: LLMs, knowledge and demo agents
 **URLs:**
 - API + embedded UI: https://gratiamesh.local
 - OpenAI-compatible: https://gratiamesh.local/v1 (Bearer `sl_*`) — **recommended:** `POST /v1/responses`; legacy: `POST /v1/chat/completions`
-- Seed login: `root` / `root`
+- Seed login (new empty DB only): `root` / `root` — rotate after first login
 
 Full guide: [`deploy/k3s-dev/README.md`](deploy/k3s-dev/README.md).
 
-## Default administrator user
+## Default administrator user (new installs)
 
-When starting with an empty database, migration `00001_init.sql` automatically creates an administrator user:
+When starting with an **empty** database, migration `00001_init.sql` creates one administrator:
 
 - **Email**: `root`
 - **Password**: `root`
 - **Role**: `admin`
 
-Login:
+That pair is a **bootstrap seed for new installations**, not a shared password for a hosted demo or a public VPS. Change it (or replace the user) before any real use.
+
+Login (local / your own deploy):
 ```bash
 curl -sk -X POST https://gratiamesh.local/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"root","password":"root"}'
 ```
 
-> **Security note**: In production, change the `root` password immediately or remove the user after creating a new admin. With `APP_ENV=production` (or `prod`), api and worker refuse to boot while that user's password is still `root`. Dev (`APP_ENV=development`) and an unset `APP_ENV` keep the seed login.
+> **Security note**: With `APP_ENV=production` (or `prod`), api and worker refuse to boot while that user's password is still `root`. Dev (`APP_ENV=development`) and an unset `APP_ENV` keep the seed login for local work.
 
 ## Documentation
 
-**Start here:** [`docs/ONBOARDING.md`](docs/ONBOARDING.md) (Docker Compose first) · full index [`docs/README.md`](docs/README.md).
+**Start here:** [`docs/ONBOARDING.md`](docs/ONBOARDING.md) (Docker Compose first) · full index [`docs/README.md`](docs/README.md) · site: [gratiamesh.com](https://gratiamesh.com).
+
+Internal maintainer plans are **not** in this GitHub tree (`docs/private/` is gitignored; see [`docs/INTERNAL_DOCUMENTATION.md`](docs/INTERNAL_DOCUMENTATION.md)).
 
 | Document | Description |
 |----------|-------------|
-| `docs/OPEN_SOURCE_STRATEGY.md` | Open Core model, person-centered AI ethics framework, Core vs Enterprise matrix |
+| `docs/OPEN_SOURCE_STRATEGY.md` | Open Max + services model, person-centered AI ethics |
 | `docs/ETHICAL_USE.md` | Responsible platform use (secular criteria) |
 | `docs/GUARDRAILS_RULES.md` | Rules schema (`token_quota`, allowlists, …) |
 | `docs/EDUCATION_QUICKSTART.md` | Quickstart for education, NGOs and SMEs |

@@ -67,4 +67,4 @@ Details: root [`README.md`](README.md) endpoints section.
 
 ## Internal planning
 
-Feature execution plans and research notes live in **`docs/private/`** (gitignored, not published). Public docs index: [`docs/README.md`](docs/README.md).
+Feature execution plans and research notes live in **`docs/private/`** (gitignored, not on GitHub) and optionally on the maintainer VPS under `~/gratiamesh-private/`. Public docs index: [`docs/README.md`](docs/README.md).

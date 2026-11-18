@@ -1,6 +1,6 @@
 # Documentation index (public)
 
-Published documentation for GratiaMesh OSS. **Internal plans and research** are not in git; maintainers use `docs/private/` (see [`private/README.md`](private/README.md), gitignored).
+Published documentation for GratiaMesh OSS. **Internal plans and research** are not on GitHub; maintainers keep `docs/private/` locally and/or `~/gratiamesh-private/` on the ops VPS (see [`private/README.md`](private/README.md), [`INTERNAL_DOCUMENTATION.md`](INTERNAL_DOCUMENTATION.md)).
 
 ---
 

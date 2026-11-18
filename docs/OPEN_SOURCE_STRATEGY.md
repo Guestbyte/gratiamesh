@@ -243,12 +243,11 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 
 **Público (trackeado):** README, ARCHITECTURE, STATUS, SECURITY, CONTRIBUTING, LICENSE, `OPEN_SOURCE_STRATEGY.md`, código Go + frontend + deploy.
 
-**Privado (no trackeado, no se publica):** `docs/private/` — `informe-go-to-market…`, `PRODUCT_STRATEGY.md`, `PLAN_USE_CASES.md`, `PLAN_DEMO_AGENT_TOOLS.md`, `TODO.md`, `TODO_DEFERRED.md`, `TODO_INVESTIGATIONS/*`. El roadmap público se resume en [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) sin fechas ni pricing.
+**Privado (no trackeado, no se publica en GitHub):** `docs/private/` en máquinas de mantenedores + copia `~/gratiamesh-private/` en el VPS de ops (mode `700`). Incluye GTM, `PRODUCT_STRATEGY`, planes de cliente, `ops/*`. Las ramas `backup/private-*` **ya no** están en el remoto. Roadmap público: [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) sin fechas ni pricing. Detalle: [`INTERNAL_DOCUMENTATION.md`](INTERNAL_DOCUMENTATION.md).
 
-**Pendiente antes de publicar:**
-- Purgar ZIPs de mockups de la historia de git (`stitch_gratiamesh_unified_ai_runtime*.zip`, añadidos en `205f35f6`, mayo) → `.git` hoy 448 MB.
-- Reubicar docs privados a carpeta no trackeada y ajustar referencias cruzadas (README, AGENTS.md, presets).
-- Decidir si Demo se menciona públicamente (anonimizado como "caso sector público" mientras no haya autorización del ayuntamiento).
+**Pendiente / higiene OSS (opcional):**
+- Purgar ZIPs de mockups de la historia de git si el tamaño de `.git` molesta en clones.
+- Decidir si Demo se menciona públicamente (anonimizado como "caso sector público" mientras no haya autorización).
 
 ---
 

@@ -10,7 +10,7 @@ Single entry point for **evaluators** (try the product) and **contributors** (ch
 
 1. Follow [`deploy/compose/README.md`](../deploy/compose/README.md) or the Compose block in the root [`README.md`](../README.md).
 2. Open **Gratia Console**: `http://127.0.0.1:8080/admin/login` (local) or `https://<your-host>/admin/login` (public profile).
-3. Default seed user: `root` / `root` — **change the password** before any real use; with `APP_ENV=production` the API refuses to start while `root` still has that password.
+3. Default seed user on **new installs**: `root` / `root` — **change the password** before any real use; with `APP_ENV=production` the API refuses to start while `root` still has that password.
 4. Optional: configure an LLM provider in Console → Build → Models (OpenRouter/OpenAI keys via Bifrost).
 5. First value: upload a document (Discover → Knowledge), attach it to an agent, run chat from Build → Playground or `/app`.
 

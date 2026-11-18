@@ -20,7 +20,7 @@ chmod 600 .env
 docker compose --profile memory up -d
 ```
 
-Console: http://127.0.0.1:8080/admin/login (`root` / `root` until you change it).
+Console: http://127.0.0.1:8080/admin/login — seed on **new installs** is `root` / `root`; change it after first login.
 
 ## Public VPS (HTTPS)
 
