@@ -227,6 +227,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - feat(settings): configurable knowledge download cap and OCR budgets
 
+## [0.14.1] - 2026-11-18
+
+### Fixes
+
+- fix(rag): use collection embedding route for query-time retrieve
+
 ## [Unreleased]
 
 ## [0.8.5] - 2026-11-16
