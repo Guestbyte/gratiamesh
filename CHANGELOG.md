@@ -233,6 +233,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 
 - fix(rag): use collection embedding route for query-time retrieve
 
+## [0.14.2] - 2026-11-18
+
+### Fixes
+
+- fix(graph): idempotent node upsert on concurrent mutations
+
 ## [Unreleased]
 
 ## [0.8.5] - 2026-11-16
