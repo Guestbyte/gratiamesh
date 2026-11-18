@@ -221,6 +221,12 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - fix(tool-rag): mitigate large-catalog selection risks
 - fix(contextpolicy): stop Spanish de/el/si flooding tool RAG top-k
 
+## [0.14.0] - 2026-11-18
+
+### Features
+
+- feat(settings): configurable knowledge download cap and OCR budgets
+
 ## [Unreleased]
 
 ## [0.8.5] - 2026-11-16
