@@ -1,38 +1,38 @@
-# GratiaMesh — Guía de Contribución
+# GratiaMesh — Contributing Guide
 
-> Cómo añadir endpoints, workers y páginas de Console.
+> How to add endpoints, workers, and Console pages.
 
-**¿Solo quieres probar la plataforma?** → [`ONBOARDING.md`](ONBOARDING.md) (Docker Compose, sin k3s obligatorio).
+**Just want to try the platform?** → [`ONBOARDING.md`](ONBOARDING.md) (Docker Compose, k3s not required).
 
-## Open Source y licencia
+## Open Source and license
 
-- **GratiaMesh Core** se distribuye bajo [Apache-2.0](../LICENSE).
-- Estrategia **Open Core** (Core vs Enterprise): [OPEN_SOURCE_STRATEGY.md](OPEN_SOURCE_STRATEGY.md).
-- Vulnerabilidades: [SECURITY.md](../SECURITY.md) (no abrir issues públicos para CVEs).
+- **GratiaMesh Core** is distributed under [Apache-2.0](../LICENSE).
+- **Open Core** strategy (Core vs services): [OPEN_SOURCE_STRATEGY.md](OPEN_SOURCE_STRATEGY.md).
+- Vulnerabilities: [SECURITY.md](../SECURITY.md) (do not open public issues for CVEs).
 
 ### Developer Certificate of Origin (DCO)
 
-Al contribuir, certificas que tienes derecho a enviar el cambio bajo Apache-2.0. En cada commit incluye un sign-off:
+By contributing, you certify you have the right to submit the change under Apache-2.0. Include sign-off on each commit:
 
 ```text
-Signed-off-by: Nombre Apellido <email@ejemplo.com>
+Signed-off-by: First Last <email@example.com>
 ```
 
-Puedes añadirlo con `git commit -s`.
+Add it with `git commit -s`.
 
-Etiquetas sugeridas en PRs/issues: `core` (OSS) o `enterprise` (licencia comercial).
+Suggested PR/issue labels: `software` (OSS) or `services` (consulting engagement).
 
-## Entorno de desarrollo local
+## Local development environment
 
-**Recomendado para la mayoría de contribuciones:** clone + **Compose / bare** en el host (`make bare-compose-up` o `make compose-up`). Ver [`ONBOARDING.md`](ONBOARDING.md).
+**Recommended for most contributions:** clone + **Compose / bare** on host (`make bare-compose-up` or `make compose-up`). See [`ONBOARDING.md`](ONBOARDING.md).
 
-**Avanzado (Kubernetes, sandboxes operator, chart Helm):** **k3s-dev** (`deploy/k3s-dev/`).
+**Advanced (Kubernetes, sandbox operator, Helm chart):** **k3s-dev** (`deploy/k3s-dev/`).
 
-**Hot reload backend:** editar `.go` en `gratia-backend/` — air en el pod recompila (~2–5 s).
+**Backend hot reload:** edit `.go` in `gratia-backend/` — air in the pod recompiles (~2–5 s).
 
-**Hot reload UI:** `make frontend-embed` en la raíz (sincroniza Astro → `go:embed` → air rebuild). Requiere **Node ≥ 22.12**.
+**UI hot reload:** `make frontend-embed` at repo root (syncs Astro → `go:embed` → air rebuild). Requires **Node ≥ 22.12**.
 
-**Tests Go desde host:**
+**Go tests from host:**
 
 ```bash
 # Terminal 1
@@ -44,25 +44,25 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 
 **E2E:** `make port-forward-api` (k3s-dev) + `make frontend-embed test-e2e`.
 
-Guía completa: [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md).
+Full guide: [`deploy/k3s-dev/README.md`](../deploy/k3s-dev/README.md).
 
-## Filosofía: plataforma unificada
+## Philosophy: unified platform
 
-GratiaMesh es un **monorepo Go** con despliegue por roles (`GRATIA_ROLE=api|worker`):
+GratiaMesh is a **Go monorepo** deployed by role (`GRATIA_ROLE=api|worker`):
 
-- **Pods api** — HTTP público, UI embebida (`embed.FS`), chat SSE
-- **Pods worker** — `background_jobs`, ingest knowledge, reconciles
-- **Sandboxes MCP** — pods aislados; invoke siempre vía la plataforma (auditoría, RBAC, cuotas)
+- **API pods** — public HTTP, embedded UI (`embed.FS`), chat SSE
+- **Worker pods** — `background_jobs`, knowledge ingest, reconciles
+- **MCP sandboxes** — isolated pods; invoke always via platform (audit, RBAC, quotas)
 
-Principios de simplicidad operativa (sin microservicios desacoplados para el core):
+Operational simplicity principles (no decoupled microservices for the core):
 
-- **Cero Redis** (cache in-process con ristretto; cola en PostgreSQL)
-- **Zero WebSocket** (SSE nativo para streaming)
-- **Frontend estático** embebido en la imagen api
+- **No Redis** (in-process cache with ristretto; queue in PostgreSQL)
+- **No WebSocket** (native SSE for streaming)
+- **Static frontend** embedded in the api image
 
-## Cómo añadir un Endpoint HTTP
+## How to add an HTTP endpoint
 
-### 1. Handler Go
+### 1. Go handler
 
 ```go
 // internal/handlers/my_feature.go
@@ -78,7 +78,7 @@ type MyFeatureRequest struct {
     Name string `json:"name"`
 }
 
-// MyFeatureHandler implementa la lógica de negocio.
+// MyFeatureHandler implements business logic.
 func MyFeatureHandler(queries *db.Queries) http.HandlerFunc {
     return func(w http.ResponseWriter, r *http.Request) {
         var req MyFeatureRequest
@@ -87,8 +87,8 @@ func MyFeatureHandler(queries *db.Queries) http.HandlerFunc {
             return
         }
         
-        // Lógica de negocio aquí
-        // NUNCA importar pgx, repository o db desde internal/agents
+        // Business logic here
+        // NEVER import pgx, repository or db from internal/agents
         
         w.Header().Set("Content-Type", "application/json")
         _ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
@@ -96,15 +96,15 @@ func MyFeatureHandler(queries *db.Queries) http.HandlerFunc {
 }
 ```
 
-### 2. Registrar en Router
+### 2. Register in router
 
 ```go
 // internal/server/server.go
 s.registerRoute(http.MethodPost, "/api/v1/my-feature", 
     withAuth(http.HandlerFunc(handlers.MyFeatureHandler(queries))), 
     &docs.Route{
-        Summary:     "Mi nueva feature",
-        Description: "Descripción breve.",
+        Summary:     "My new feature",
+        Description: "Short description.",
         OperationID: "myFeature",
         Tags:        []string{"Features"},
         RequestBody: &docs.RequestBody{
@@ -113,8 +113,8 @@ s.registerRoute(http.MethodPost, "/api/v1/my-feature",
             Value:       &handlers.MyFeatureRequest{},
         },
         Responses: map[int]docs.Response{
-            http.StatusOK:         {Description: "Éxito", Value: docs.GenericObject()},
-            http.StatusUnauthorized: {Description: "Sin auth", Value: docs.ErrorSchema()},
+            http.StatusOK:           {Description: "Success", Value: docs.GenericObject()},
+            http.StatusUnauthorized: {Description: "Not authenticated", Value: docs.ErrorSchema()},
         },
     })
 ```
@@ -147,40 +147,40 @@ func TestMyFeatureHandler(t *testing.T) {
 }
 ```
 
-### 4. Abrir PR con checklist
+### 4. Open a PR with checklist
 
-- [ ] Código compila (`go build ./...`)
-- [ ] Tests unitarios pasan (`go test ./internal/handlers/...`)
-- [ ] Lint limpio (`go vet`, `staticcheck`, `golangci-lint run`)
-- [ ] Documentación OpenAPI actualizada (se registra automáticamente con `docs.Route`)
-- [ ] Si cambió schema: migración Goose nueva
-- [ ] Si cambió queries: `sqlc generate` ejecutado
-- [ ] Boundary check: `go list -deps ./internal/agents/... | grep -vE 'memory' | grep -E 'pgx|sqlc|internal/db|internal/repository'` → vacío
+- [ ] Code compiles (`go build ./...`)
+- [ ] Unit tests pass (`go test ./internal/handlers/...`)
+- [ ] Lint clean (`go vet`, `staticcheck`, `golangci-lint run`)
+- [ ] OpenAPI docs updated (registered automatically via `docs.Route`)
+- [ ] If schema changed: new Goose migration
+- [ ] If queries changed: `sqlc generate` run
+- [ ] Boundary check: `go list -deps ./internal/agents/... | grep -vE 'memory' | grep -E 'pgx|sqlc|internal/db|internal/repository'` → empty
 
-### Convención PUT vs PATCH
+### PUT vs PATCH convention
 
-GratiaMesh **no** trata todo `PUT` como reemplazo total al estilo RFC 7231 puro. Al añadir o cambiar mutaciones HTTP, sigue esta tabla:
+GratiaMesh does **not** treat every `PUT` as full RFC 7231 replacement. When adding or changing HTTP mutations, follow this table:
 
-| Método | Uso canónico | Ejemplo |
-|--------|--------------|---------|
-| `PUT` de **colección** | Replace del set completo | `/agents/{id}/tools`, `/users/{id}/roles`, `/rbac/groups/{id}/members` |
-| `PUT` de **recurso** | Merge parcial vía pointers / `omitempty` en el request (`*string`, `json.RawMessage`, flags `Set`). Campo omitido = no-op | `/agents/{id}`, `/knowledge/{id}`, `/llm/{id}` |
-| `PATCH` | Sparse update explícito (pocos campos) | `/app-settings`, `/chat/sessions/{id}`, `/rbac/roles/{id}`, `/webhooks/triggers/{id}` |
+| Method | Canonical use | Example |
+|--------|---------------|---------|
+| **Collection** `PUT` | Replace full set | `/agents/{id}/tools`, `/users/{id}/roles`, `/rbac/groups/{id}/members` |
+| **Resource** `PUT` | Partial merge via pointers / `omitempty` in request (`*string`, `json.RawMessage`, `Set` flags). Omitted field = no-op | `/agents/{id}`, `/knowledge/{id}`, `/llm/{id}` |
+| `PATCH` | Explicit sparse update (few fields) | `/app-settings`, `/chat/sessions/{id}`, `/rbac/roles/{id}`, `/webhooks/triggers/{id}` |
 
-Reglas:
+Rules:
 
-- No uses `PUT` para “cambiar un solo campo” si el handler ya tiene (o debería tener) un `PATCH` dedicado.
-- En `PUT` de recurso, **no** pongas a `null` campos que el cliente omitió: carga el estado actual y aplica solo lo enviado (ver `buildUpdateAgentParams`, `UpdateKnowledgeRequest`).
-- La Consola suele enviar el form completo en `PUT`; los clientes parciales (CLI, tools `platform`, scripts) dependen del merge.
-- **No** hay `ETag` / `If-Match` en CRUD admin hoy (single-tenant). Concurrencia de definición (import/GitOps) se resuelve en el flujo de import, no con headers HTTP genéricos.
-- Idempotencia de **efecto** (retries que no deben duplicar trabajo) va en la cola: `jobqueue.EnqueueOpts.DedupeKey` (ver abajo), no en `Idempotency-Key` genérico de CRUD creates.
-- Excepción Function URL: `POST /api/v1/t/{id}` acepta `Idempotency-Key` opcional (cache 24h; ver código en handlers de tools).
+- Do not use `PUT` for “change one field” when the handler has (or should have) a dedicated `PATCH`.
+- On resource `PUT`, do **not** null fields the client omitted: load current state and apply only what was sent (see `buildUpdateAgentParams`, `UpdateKnowledgeRequest`).
+- Console usually sends the full form on `PUT`; partial clients (CLI, `platform` tools, scripts) rely on merge.
+- **No** generic `ETag` / `If-Match` on admin CRUD today (single-tenant). Definition concurrency (import/GitOps) is handled in the import flow, not generic HTTP headers.
+- **Effect idempotency** (retries that must not duplicate work) belongs in the queue: `jobqueue.EnqueueOpts.DedupeKey` (below), not generic CRUD `Idempotency-Key`.
+- Function URL exception: `POST /api/v1/t/{id}` accepts optional `Idempotency-Key` (24h cache; see tools handlers).
 
-## Cómo añadir un background job worker
+## How to add a background job worker
 
-La cola operativa es PostgreSQL (`gratia.background_jobs`), no River. Ver [`OPERATIONS.md`](OPERATIONS.md) (jobs fallidos, DLQ vía `status=failed`).
+The operational queue is PostgreSQL (`gratia.background_jobs`), not River. See [`OPERATIONS.md`](OPERATIONS.md) (failed jobs, DLQ via `status=failed`).
 
-### 1. Definir el worker
+### 1. Define the worker
 
 ```go
 // internal/jobs/worker_my_job.go
@@ -193,37 +193,37 @@ type MyJobWorker struct {
 }
 
 func (w *MyJobWorker) Work(ctx context.Context, job *Job) error {
-    // Errores permanentes: return fmt.Errorf("%w: ...", ErrPermanent, err)
+    // Permanent errors: return fmt.Errorf("%w: ...", ErrPermanent, err)
     return nil
 }
 ```
 
-### 2. Registrar el kind y el switch del runner
+### 2. Register kind and runner switch
 
-- Añadir constante en `internal/jobs/workers.go`.
-- Añadir case en `workerFor` en `internal/jobs/runner.go`.
+- Add constant in `internal/jobs/workers.go`.
+- Add case in `workerFor` in `internal/jobs/runner.go`.
 
-### 3. Encolar
+### 3. Enqueue
 
 ```go
 err := jobs.Enqueue(ctx, queries, jobs.KindMyJob, args, maxAttempts)
 ```
 
-Prioridad por defecto según kind en `internal/jobqueue/priority.go` (re-export vía `jobs`).
+Default priority per kind in `internal/jobqueue/priority.go` (re-exported via `jobs`).
 
-Si el mismo trabajo lógico puede encolarse dos veces (retry admin + schedule, webhook re-emit, extract del mismo chunk), usa dedupe:
+If the same logical work can be enqueued twice (admin retry + schedule, webhook re-emit, extract same chunk), use dedupe:
 
 ```go
 err := jobs.EnqueueWithOpts(ctx, queries, jobs.KindMyJob, args, maxAttempts, jobqueue.EnqueueOpts{
-    DedupeKey: "myjob:" + resourceID.String(), // collapsa mientras pending|running
+    DedupeKey: "myjob:" + resourceID.String(), // collapse while pending|running
 })
 ```
 
-`DedupeKey` vacío = comportamiento legacy (siempre inserta). Conflicto = no-op (`ID == 0`), no error. Call sites de referencia: webhooks (`webhook:{delivery_id}`), S3 sync (`s3:{knowledge_id}:{phase}`), extract (`extract:{graph}:{chunk}`).
+Empty `DedupeKey` = legacy behavior (always insert). Conflict = no-op (`ID == 0`), not error. Reference call sites: webhooks (`webhook:{delivery_id}`), S3 sync (`s3:{knowledge_id}:{phase}`), extract (`extract:{graph}:{chunk}`).
 
-## Cómo añadir una Página Astro
+## How to add an Astro page
 
-### 1. Crear archivo `.astro`
+### 1. Create `.astro` file
 
 ```astro
 ---
@@ -233,7 +233,7 @@ export const prerender = true;
 ---
 
 <BaseLayout title="My Page" activeNav="my-page">
-  <h2 class="text-2xl font-bold">Mi Página</h2>
+  <h2 class="text-2xl font-bold">My Page</h2>
   
   <div id="content"></div>
   
@@ -249,28 +249,28 @@ export const prerender = true;
 </BaseLayout>
 ```
 
-### 2. Añadir al sidebar (si aplica)
+### 2. Add to sidebar (if applicable)
 
 ```astro
 <!-- BaseLayout.astro -->
 <nav class="gm-sidebar">
   <a href="/" class="gm-sidebar__link">Dashboard</a>
-  <a href="/my-page" class="gm-sidebar__link">Mi Página</a>
+  <a href="/my-page" class="gm-sidebar__link">My Page</a>
   <!-- ... -->
 </nav>
 ```
 
-### 3. Build y verificar
+### 3. Build and verify
 
 ```bash
 cd gratia-frontend
 npm run build
 cd ../gratia-backend
 go build ./...
-# Verificar que web/dist/ contiene my-page/index.html
+# Verify web/dist/ contains my-page/index.html
 ```
 
-### 4. Test E2E con Playwright
+### 4. Playwright E2E test
 
 ```typescript
 // e2e/my-page.spec.ts
@@ -280,18 +280,18 @@ test.use({ storageState: 'e2e/.auth/user.json' });
 
 test('loads my page', async ({ page }) => {
   await page.goto('/my-page');
-  await expect(page.locator('h2')).toContainText('Mi Página');
+  await expect(page.locator('h2')).toContainText('My Page');
   await expect(page.locator('#content')).toBeVisible();
 });
 ```
 
-## Cómo añadir un Agente Eino
+## How to add an Eino agent
 
-### Regla de Oro
+### Golden rule
 
-Los grafos en `internal/agents/*` **NO importan** `pgx`, `sqlc`, `internal/db`, `internal/repository`. Usan interfaces canónicas.
+Graphs in `internal/agents/*` **must NOT import** `pgx`, `sqlc`, `internal/db`, `internal/repository`. Use canonical interfaces.
 
-### 1. Definir el Grafo
+### 1. Define the graph
 
 ```go
 // internal/agents/my_agent.go
@@ -305,86 +305,86 @@ import (
 )
 
 type MyAgentConfig struct {
-    Retriever retrieval.Retriever  // Interfaz, no implementación concreta
-    Model     model.ChatModel      // Interfaz
+    Retriever retrieval.Retriever  // Interface, not concrete implementation
+    Model     model.ChatModel      // Interface
 }
 
 func NewMyAgent(cfg MyAgentConfig) (*compose.Graph, error) {
-    // Construir DAG con eino compose
-    // Usar cfg.Retriever y cfg.Model (interfaces)
+    // Build DAG with eino compose
+    // Use cfg.Retriever and cfg.Model (interfaces)
 }
 ```
 
-### 2. Implementar Adapters
+### 2. Implement adapters
 
 ```go
 // internal/retrieval/eino_adapter.go
-// ÚNICO lugar que cruza el boundary agentes/persistencia
+// ONLY place that crosses agents/persistence boundary
 ```
 
-### 3. Tests con Mocks
+### 3. Tests with mocks
 
 ```go
 // internal/agents/my_agent_test.go
-// Mockear retriever.Retriever y model.ChatModel
-// NO usar PostgreSQL real en tests de agentes
+// Mock retrieval.Retriever and model.ChatModel
+// Do NOT use real PostgreSQL in agent tests
 ```
 
-## Convenciones de Código
+## Code conventions
 
 ### Go
-- Errores: `fmt.Errorf("contexto: %w", err)`
-- `context.Context` siempre como primer parámetro
-- Sin panics fuera de `init()` y boundaries asincrónicos
-- Interfaces en paquetes que las consumen, no en paquetes que las implementan
+- Errors: `fmt.Errorf("context: %w", err)`
+- `context.Context` always first parameter
+- No panics outside `init()` and controlled async boundaries
+- Interfaces in packages that consume them, not where they are implemented
 
 ### SQL
-- CRUD va en `queries/*.sql` (sqlc genera código)
-- **NUNCA** operadores vectoriales (`<=>`, `<->`, `<#>`) en `queries/*.sql`
-- Vectoriales van en `internal/repository/vectorrepo/` con pgx puro
-- Migraciones: `goose`, formato `00001_descripcion.sql`
+- CRUD in `queries/*.sql` (sqlc generates code)
+- **NEVER** vector operators (`<=>`, `<->`, `<#>`) in `queries/*.sql`
+- Vector ops in `internal/repository/vectorrepo/` with pure pgx
+- Migrations: `goose`, format `00001_description.sql`
 
 ### Astro
-- Vanilla JS inline con `<script is:inline>`
-- Sin React en cliente; layout con Astro + **Tailwind CSS v4** (`@tailwindcss/vite`)
-- `prerender = true` en todas las páginas
-- Estilos: `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`
-- Componentes reutilizables en `src/components/ui/` y `src/components/layout/`
-- Confirmaciones: `window.gmConfirm()` → `#app-confirm-ok` / `#app-confirm-cancel`
+- Vanilla JS inline with `<script is:inline>`
+- No React on client; Astro layout + **Tailwind CSS v4** (`@tailwindcss/vite`)
+- `prerender = true` on all pages
+- Styles: `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`
+- Reusable components in `src/components/ui/` and `src/components/layout/`
+- Confirmations: `window.gmConfirm()` → `#app-confirm-ok` / `#app-confirm-cancel`
 
-## Flujo de Trabajo Recomendado
+## Recommended workflow
 
 ```
-1. Planificar: ¿Requiere migración? ¿sqlc generate? ¿Cruza boundary?
-2. Implementar backend (handler → tests)
-3. Implementar frontend (página Astro)
-4. Ejecutar tests: go test + Playwright
-5. Verificar boundary: go list -deps
-6. Documentar: actualizar STATUS.md + README.md
-7. Commit: mensaje claro del "por qué", no del "qué"
+1. Plan: migration? sqlc generate? boundary crossing?
+2. Implement backend (handler → tests)
+3. Implement frontend (Astro page)
+4. Run tests: go test + Playwright
+5. Verify boundary: go list -deps
+6. Document: update STATUS.md + README.md
+7. Commit: clear “why”, not just “what”
 ```
 
-## Documentación Requerida para Cada Cambio
+## Documentation required per change
 
-| Tipo de Cambio | Documento a Actualizar |
-|----------------|----------------------|
-| Nuevo endpoint | `README.md` (tabla de endpoints), OpenAPI auto |
-| Nueva página UI | `UI_PLAN.md` (lista de páginas) |
-| Schema DB | `migrations/NNNNN_*.sql` + `ARCHITECTURE.md` |
-| Worker nuevo | `OPERATIONS.md` (sección Failed Jobs / DLQ) |
-| Configuración nueva | `DEPLOY.md` (variables de entorno) |
-| Arquitectura nueva | `ARCHITECTURE.md` (decisiones) |
-| Tool `platform` / assistant | [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) |
+| Change type | Document to update |
+|-------------|-------------------|
+| New endpoint | `README.md` (endpoint table), OpenAPI auto |
+| New UI page | `UI_PLAN.md` (page list) |
+| DB schema | `migrations/NNNNN_*.sql` + `ARCHITECTURE.md` |
+| New worker | `OPERATIONS.md` (Failed Jobs / DLQ section) |
+| New configuration | `DEPLOY.md` (environment variables) |
+| New architecture | `ARCHITECTURE.md` (decisions) |
+| `platform` tool / assistant | [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) |
 
-## Cómo añadir una tool de plataforma
+## How to add a platform tool
 
-Tools in-process (`tool_type=platform`) para el copiloto admin u otros agentes. Guía y catálogo: [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md).
+In-process tools (`tool_type=platform`) for the admin copilot or other agents. Guide and catalog: [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md).
 
-Resumen:
+Summary:
 
-1. Registrar `action` en `gratia-backend/internal/tools/platform/`.
-2. Sembrar la tool `gm_*` en `fixtures/seed/dev-baseline.json` y el binding en `agent_tools`.
-3. Sincronizar el catálogo embebido de boot: `bash scripts/sync-platform-assistant-catalog.sh`.
-4. Escrituras: admin + `confirm=true` + `audit.Record`.
+1. Register `action` in `gratia-backend/internal/tools/platform/`.
+2. Seed `gm_*` tool in `fixtures/seed/dev-baseline.json` and binding in `agent_tools`.
+3. Sync embedded boot catalog: `bash scripts/sync-platform-assistant-catalog.sh`.
+4. Writes: admin + `confirm=true` + `audit.Record`.
 
-El agente `gratia-assistant` se crea/actualiza en cada arranque (`internal/platformassist`), no solo con `make seed`.
+Agent `gratia-assistant` is created/updated on every boot (`internal/platformassist`), not only with `make seed`.

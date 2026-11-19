@@ -1,80 +1,80 @@
-# PgBouncer en GratiaMesh — Informe y propuestas (producción K8s / Helm)
+# PgBouncer in GratiaMesh — Report and proposals (production K8s / Helm)
 
-> **Estado:** propuesta (no implementado en el repo).  
-> **Ámbito:** GratiaMesh v2 (Go + `pgxpool`), Bifrost OSS, PostgreSQL 17 compartido.  
-> **Fuera de alcance:** stack Python archivada en `legacy/python-v1/`.
+> **Status:** proposal (not implemented in the repo).  
+> **Scope:** GratiaMesh v2 (Go + `pgxpool`), Bifrost OSS, shared PostgreSQL 17.  
+> **Out of scope:** archived Python stack in `legacy/python-v1/`.
 
 ---
 
-## 1. Resumen ejecutivo
+## 1. Executive summary
 
-| Pregunta | Respuesta |
-|----------|-----------|
-| ¿Usa GratiaMesh PgBouncer hoy? | **No.** Conexión directa a Postgres (`DATABASE_URL` → `gratia-db:5432`). |
-| ¿Qué pool usa? | **En aplicación:** `pgxpool` (Go) + pool de Bifrost (`max_open_conns: 20`). |
-| ¿Hace falta en dev / 1 réplica? | **No** en la práctica habitual. |
-| ¿Hace falta en prod K8s con HPA? | **Recomendable** cuando `réplicas × MaxConns` + Bifrost se acerque a `max_connections` de Postgres. |
-| Alternativa mínima sin PgBouncer | Fijar `MaxConns`/`MinConns` en `internal/db/connect.go` y en values Helm por réplica. |
+| Question | Answer |
+|----------|--------|
+| Does GratiaMesh use PgBouncer today? | **No.** Direct Postgres connection (`DATABASE_URL` → `gratia-db:5432`). |
+| What pool is used? | **In application:** `pgxpool` (Go) + Bifrost pool (`max_open_conns: 20`). |
+| Needed in dev / 1 replica? | **No** in typical practice. |
+| Needed in prod K8s with HPA? | **Recommended** when `replicas × MaxConns` + Bifrost approaches Postgres `max_connections`. |
+| Minimal alternative without PgBouncer | Set `MaxConns`/`MinConns` in `internal/db/connect.go` and in Helm values per replica. |
 
-**Recomendación:** adoptar PgBouncer como **servicio compartido del chart de datos** (no sidecar por pod de Gratia), modo **`session`**, y acotar `pgxpool` por réplica. Reservar `transaction` solo tras pruebas de carga con pgvector y jobs largos.
+**Recommendation:** adopt PgBouncer as a **shared data-chart service** (not a Gratia sidecar per pod), **`session`** mode, and cap `pgxpool` per replica. Reserve `transaction` only after load tests with pgvector and long jobs.
 
 **Session-scoped clients outside `pgxpool`:** job `LISTEN` and knowledge reindex advisory locks use dedicated `pgx.Conn` sessions (see `docs/OPERATIONS.md` §DB pool). They still need session affinity through any pooler.
 
 ---
 
-## 2. Situación actual
+## 2. Current state
 
-### 2.1 Clientes de PostgreSQL
+### 2.1 PostgreSQL clients
 
-| Cliente | Pool | Conexiones típicas |
-|---------|------|--------------------|
-| **gratiamesh api** (×N) | `pgxpool` por proceso; `GRATIA_DB_POOL_MAX_CONNS` (default `NumCPU×4`) | Ver `docs/OPERATIONS.md` §DB pool |
-| **gratiamesh worker** (×M) | Mismo `pgxpool` + **1** `pgx.Conn` dedicada `LISTEN` (fuera del pool) | +1 backend PG por worker siempre |
-| **reindex knowledge** | **1** `pgx.Conn` dedicada mientras dura advisory lock + embed | +1 backend PG por reindex concurrente (suele ser 0–1) |
-| **bifrost** | `max_open_conns: 20` en `bifrost_config.json` | Hasta 20 por instancia Bifrost |
-| **Goose** (migraciones al arranque) | Conexión puntual | 1 por arranque de cada pod que migre |
-| **background_jobs** | Comparte el `pgxpool` del proceso worker (claim `SKIP LOCKED`) | No es River |
+| Client | Pool | Typical connections |
+|--------|------|---------------------|
+| **gratiamesh api** (×N) | `pgxpool` per process; `GRATIA_DB_POOL_MAX_CONNS` (default `NumCPU×4`) | See `docs/OPERATIONS.md` §DB pool |
+| **gratiamesh worker** (×M) | Same `pgxpool` + **1** dedicated `pgx.Conn` for `LISTEN` (outside pool) | +1 PG backend per worker always |
+| **reindex knowledge** | **1** dedicated `pgx.Conn` for advisory lock + embed duration | +1 PG backend per concurrent reindex (usually 0–1) |
+| **bifrost** | `max_open_conns: 20` in `bifrost_config.json` | Up to 20 per Bifrost instance |
+| **Goose** (migrations on startup) | One-off connection | 1 per startup of each migrating pod |
+| **background_jobs** | Shares worker process `pgxpool` (claim `SKIP LOCKED`) | Not River |
 
-Pool knobs: `gratia-backend/internal/db/connect.go` (`GRATIA_DB_POOL_*`). LISTEN/advisory: fuera del pool desde **0.8.5**.
+Pool knobs: `gratia-backend/internal/db/connect.go` (`GRATIA_DB_POOL_*`). LISTEN/advisory: outside pool since **0.8.5**.
 
-### 2.2 Despliegue
+### 2.2 Deployment
 
-- **Dev:** `docker-compose.yml` — Postgres expuesto en `:5432`, sin pooler.
-- **Prod K8s:** no hay chart Helm en este repositorio; el patrón esperado es chart propio o subchart en `sofia-helm` (u otro chart de plataforma) con Deployment `gratiamesh`, Secret `DATABASE_URL`, y opcionalmente Bifrost como Deployment separado.
+- **Dev:** `docker-compose.yml` — Postgres on `:5432`, no pooler.
+- **Prod K8s:** no Helm chart in this repository; expected pattern is own chart or subchart in `sofia-helm` (or other platform chart) with `gratiamesh` Deployment, `DATABASE_URL` Secret, and optionally separate Bifrost Deployment.
 
-`docs/DEPLOY.md` ya menciona HA con múltiples instancias detrás de un load balancer; **no** documenta PgBouncer.
+`docs/DEPLOY.md` already mentions HA with multiple instances behind a load balancer; **does not** document PgBouncer.
 
 ---
 
-## 3. Problema que resuelve PgBouncer
+## 3. Problem PgBouncer solves
 
-En K8s, cada réplica api/worker abre su propio `pgxpool` (límites vía `GRATIA_DB_POOL_*`). Además hay backends **fuera del pool**:
+On K8s, each api/worker replica opens its own `pgxpool` (limits via `GRATIA_DB_POOL_*`). There are also backends **outside the pool**:
 
 ```
-conexiones ≈ (api_replicas + worker_replicas) × MaxConns_pgx
-           + worker_replicas × 1              # LISTEN dedicado
-           + concurrent_reindexes × 1         # advisory lock dedicado
+connections ≈ (api_replicas + worker_replicas) × MaxConns_pgx
+           + worker_replicas × 1              # dedicated LISTEN
+           + concurrent_reindexes × 1         # dedicated advisory lock
            + bifrost_replicas × max_open_conns
-           + admin / migrations / margen
+           + admin / migrations / margin
 ```
 
-Ejemplo conservador (pod `limits.cpu: 2` → default MaxConns = 8; 1 worker, 0 reindex):
+Conservative example (pod `limits.cpu: 2` → default MaxConns = 8; 1 worker, 0 reindex):
 
-| Réplicas api | MaxConns/pod | Worker (+LISTEN) | Bifrost (×1, 20) | Total orientativo |
-|--------------|--------------|------------------|------------------|-------------------|
+| API replicas | MaxConns/pod | Worker (+LISTEN) | Bifrost (×1, 20) | Indicative total |
+|--------------|--------------|------------------|------------------|------------------|
 | 1 | 8 | 8+1 | 20 | ~37 |
 | 3 | 8 | 8+1 | 20 | ~53 |
 | 5 | 8 | 8+1 | 20 | ~69 |
-| 10 | 8 | 8+1 | 20 | ~109 → riesgo con `max_connections=100` |
+| 10 | 8 | 8+1 | 20 | ~109 → risk with `max_connections=100` |
 | 10 | 16 (CPU 4) | 16+1 | 20 | **~197** |
 
-PgBouncer **multiplexa** muchas conexiones de cliente (pods) sobre **pocas** conexiones reales al servidor Postgres.
+PgBouncer **multiplexes** many client connections (pods) onto **few** real server connections to Postgres.
 
 ---
 
-## 4. Opciones de arquitectura (K8s)
+## 4. Architecture options (K8s)
 
-### Opción A — PgBouncer como Deployment + Service (recomendada)
+### Option A — PgBouncer as Deployment + Service (recommended)
 
 ```
 ┌─────────────┐     ┌─────────────┐
@@ -96,28 +96,28 @@ PgBouncer **multiplexa** muchas conexiones de cliente (pods) sobre **pocas** con
         └────────────────┘
 ```
 
-**Ventajas:** un solo lugar para tuning; no multiplica sidecars; fácil de observar y escalar.  
-**Inconvenientes:** punto único de fallo → al menos 2 réplicas de PgBouncer + Service, o PgBouncer gestionado (RDS Proxy, Cloud SQL Auth proxy, etc.).
+**Pros:** single tuning point; no multiplied sidecars; easy to observe and scale.  
+**Cons:** single point of failure → at least 2 PgBouncer replicas + Service, or managed PgBouncer (RDS Proxy, Cloud SQL Auth proxy, etc.).
 
-### Opción B — Sidecar PgBouncer en cada pod Gratia
+### Option B — PgBouncer sidecar in each Gratia pod
 
-**No recomendada** para GratiaMesh: no reduce conexiones al servidor (cada sidecar abre pool al PG), añade complejidad y RAM por pod.
+**Not recommended** for GratiaMesh: does not reduce server connections (each sidecar opens a pool to PG), adds complexity and RAM per pod.
 
-### Opción C — Sin PgBouncer; solo tuning `pgxpool` + Postgres
+### Option C — No PgBouncer; only `pgxpool` + Postgres tuning
 
-Válida si el presupuesto de §3 (pool + LISTEN + reindex + Bifrost) **siempre** &lt; 70–80% de `max_connections`.
+Valid if the §3 budget (pool + LISTEN + reindex + Bifrost) is **always** &lt; 70–80% of `max_connections`.
 
-Tuning ya implementado (`GRATIA_DB_POOL_*` en `internal/db/connect.go`; ver `docs/OPERATIONS.md` §DB pool). Fijar valores por Deployment en Helm/Compose; no hace falta otro knobs con nombres distintos.
+Tuning already implemented (`GRATIA_DB_POOL_*` in `internal/db/connect.go`; see `docs/OPERATIONS.md` §DB pool). Set values per Deployment in Helm/Compose; no need for differently named knobs.
 
-Helm: `GRATIA_DB_POOL_MAX_CONNS` distinto por entorno/rol; HPA max replicas acotado por fórmula de la §3.
+Helm: different `GRATIA_DB_POOL_MAX_CONNS` per environment/role; HPA max replicas capped by §3 formula.
 
 ---
 
-## 5. Propuestas Helm (valores y recursos)
+## 5. Helm proposals (values and resources)
 
-> Nombres ilustrativos; adaptar al chart real (`gratiamesh`, `gratia-data`, etc.).
+> Illustrative names; adapt to the real chart (`gratiamesh`, `gratia-data`, etc.).
 
-### 5.1 Subchart o dependencia `pgbouncer`
+### 5.1 Subchart or `pgbouncer` dependency
 
 ```yaml
 # values.yaml (fragmento propuesto)
@@ -129,15 +129,15 @@ pgbouncer:
     tag: "1.22.0"
   service:
     port: 6432
-  poolMode: session          # ver §6
-  defaultPoolSize: 25        # conexiones server-side por (db,user)
+  poolMode: session          # see §6
+  defaultPoolSize: 25        # server-side connections per (db,user)
   maxClientConn: 500
-  maxDbConnections: 80       # techo global hacia Postgres
+  maxDbConnections: 80       # global cap toward Postgres
   authType: scram-sha-256
   # Secret con userlist o auth_query contra PG
 ```
 
-### 5.2 GratiaMesh — `DATABASE_URL` vía PgBouncer
+### 5.2 GratiaMesh — `DATABASE_URL` via PgBouncer
 
 ```yaml
 gratiamesh:
@@ -157,9 +157,9 @@ gratiamesh:
   # postgres://gratia:***@gratia-pgbouncer:6432/gratia?sslmode=require&search_path=gratia,public
 ```
 
-### 5.3 Bifrost — mismo front door
+### 5.3 Bifrost — same front door
 
-En `bifrost_config.json` (ConfigMap o init que genera el fichero):
+In `bifrost_config.json` (ConfigMap or init that generates the file):
 
 ```json
 "config_store": {
@@ -172,49 +172,49 @@ En `bifrost_config.json` (ConfigMap o init que genera el fichero):
 }
 ```
 
-Bajar `max_open_conns` de 20 → 10 si todo pasa por el mismo PgBouncer.
+Lower `max_open_conns` from 20 → 10 if everything goes through the same PgBouncer.
 
 ### 5.4 NetworkPolicy (opcional)
 
 - Pods `gratiamesh` y `bifrost` → egress solo a `gratia-pgbouncer:6432`.
 - Pods `pgbouncer` → egress solo a Postgres `:5432`.
-- Postgres **no** expuesto a pods de aplicación salvo vía PgBouncer.
+- Postgres **not** exposed to application pods except via PgBouncer.
 
-### 5.5 HPA y límites de conexión
+### 5.5 HPA and connection limits
 
-Documentar en el chart:
+Document in the chart:
 
 ```text
 maxReplicas ≤ floor((max_db_connections - conns_bifrost - workers - reserva) / GRATIA_DB_POOL_MAX_CONNS)
-# workers ≈ worker_replicas × (MaxConns + 1 LISTEN); reserva incluye margen + reindex ocasional
+# workers ≈ worker_replicas × (MaxConns + 1 LISTEN); reserve includes margin + occasional reindex
 ```
 
-Ejemplo: Postgres `max_connections=100`, reserva 15, Bifrost 10, 1 worker (MaxConns 10 + LISTEN) → `GRATIA_DB_POOL_MAX_CONNS=10` → máx. ~6 réplicas api solo por PG (PgBouncer relaja el cuello **server-side** con `default_pool_size`).
+Example: Postgres `max_connections=100`, reserve 15, Bifrost 10, 1 worker (MaxConns 10 + LISTEN) → `GRATIA_DB_POOL_MAX_CONNS=10` → max ~6 API replicas from PG alone (PgBouncer eases the **server-side** bottleneck with `default_pool_size`).
 
 ---
 
-## 6. Modo de pool y compatibilidad con GratiaMesh
+## 6. Pool mode and GratiaMesh compatibility
 
-| Modo PgBouncer | Multiplexado | Riesgo con pgx + pgvector |
-|----------------|--------------|---------------------------|
-| **session** | Por sesión de cliente | **Bajo** — prepared statements y `AfterConnect` (registro OID `vector`) por conexión |
-| **transaction** | Por transacción | **Medio/alto** — puede romper prepared statements; probar con `default_query_exec_mode=simple_protocol` en pgx si se usa |
-| **statement** | Muy agresivo | **No recomendado** para esta app |
+| PgBouncer mode | Multiplexing | Risk with pgx + pgvector |
+|----------------|--------------|--------------------------|
+| **session** | Per client session | **Low** — prepared statements and `AfterConnect` (`vector` OID registration) per connection |
+| **transaction** | Per transaction | **Medium/high** — may break prepared statements; try `default_query_exec_mode=simple_protocol` in pgx if used |
+| **statement** | Very aggressive | **Not recommended** for this app |
 
-**Propuesta:** producción inicial con **`pool_mode = session`**. Reevaluar `transaction` solo si métricas muestran saturación de conexiones server-side y las pruebas de regresión (chat SSE, RAG, reindex, migraciones) pasan.
+**Proposal:** initial production with **`pool_mode = session`**. Revisit `transaction` only if metrics show server-side connection saturation and regression tests pass (chat SSE, RAG, reindex, migrations).
 
-Consideraciones específicas:
+Specific considerations:
 
-1. **`AfterConnect` + pgvector** — requiere que cada conexión de backend registre el codec; en `session` mode el mapping se mantiene en la vida de la sesión cliente↔server.
-2. **`search_path=gratia,public`** — mantener en `DATABASE_URL` (ya es obligatorio en `DEPLOY.md`).
-3. **Queries largas** (Tika ingest, embeddings bulk) — ocupan un slot server mientras corren; PgBouncer no acorta su duración.
-4. **LISTEN/NOTIFY + advisory locks** — **en uso** (job wake `LISTEN gratia_background_jobs`; reindex `pg_advisory_lock` en conn dedicada). Obligan **`session` mode**. `transaction` mode rompería ambos.
+1. **`AfterConnect` + pgvector** — each backend connection must register the codec; in `session` mode the mapping lasts for the client↔server session lifetime.
+2. **`search_path=gratia,public`** — keep in `DATABASE_URL` (already required in `DEPLOY.md`).
+3. **Long queries** (Tika ingest, bulk embeddings) — hold a server slot while running; PgBouncer does not shorten duration.
+4. **LISTEN/NOTIFY + advisory locks** — **in use** (job wake `LISTEN gratia_background_jobs`; reindex `pg_advisory_lock` on dedicated conn). Require **`session` mode**. `transaction` mode would break both.
 
 ---
 
-## 7. Configuración PgBouncer (referencia)
+## 7. PgBouncer configuration (reference)
 
-`pgbouncer.ini` (fragmento orientativo):
+`pgbouncer.ini` (orientation fragment):
 
 ```ini
 [databases]
@@ -233,30 +233,30 @@ server_reset_query = DISCARD ALL
 ignore_startup_parameters = extra_float_digits
 ```
 
-Usuario dedicado (propuesta):
+Dedicated users (proposal):
 
-- `gratia_app` — apps (Gratia + Bifrost), permisos en schema `gratia`.
-- `gratia_admin` — migraciones Goose (opcional: **bypass** PgBouncer, conexión directa a Postgres solo desde Job de migración).
+- `gratia_app` — apps (Gratia + Bifrost), permissions on schema `gratia`.
+- `gratia_admin` — Goose migrations (optional: **bypass** PgBouncer, direct Postgres connection only from migration Job).
 
-**Buena práctica:** migraciones Goose desde un **Kubernetes Job** con `DATABASE_URL` apuntando al **primario Postgres**, no a PgBouncer (`pool_mode` y DDL no mezclan bien en algunos setups).
-
----
-
-## 8. Plan de adopción por fases
-
-| Fase | Acción | Criterio de éxito |
-|------|--------|-------------------|
-| **0 — Baseline** | Métricas: `pg_stat_activity`, conexiones por `application_name`, alerta si &gt; 80% `max_connections` | Dashboard o query documentada en runbook |
-| **1 — Tuning sin pooler** | `GRATIA_DB_POOL_MAX_CONNS` por rol (api/worker) + values Helm; bajar Bifrost `max_open_conns` | Carga nominal estable; conexiones acotadas |
-| **2 — PgBouncer en staging** | Deploy PgBouncer; apps apuntan a `:6432`; `pool_mode=session` | E2E + `make test` + smoke chat/RAG/reindex |
-| **3 — Prod** | Cutover `DATABASE_URL`; Job migraciones directo a PG | Sin `too many connections`; latencia p95 estable |
-| **4 — Optimización** | Evaluar `transaction` + pruebas pgvector; HPA según §5.5 | Solo si fase 3 insuficiente y tests verdes |
+**Good practice:** Goose migrations from a **Kubernetes Job** with `DATABASE_URL` pointing at the **Postgres primary**, not PgBouncer (`pool_mode` and DDL do not mix well in some setups).
 
 ---
 
-## 9. Observabilidad y operación
+## 8. Phased adoption plan
 
-- **PgBouncer:** `SHOW POOLS;`, `SHOW STATS;`, `SHOW CLIENTS;` (admin console o exporter Prometheus si se añade).
+| Phase | Action | Success criterion |
+|-------|--------|-------------------|
+| **0 — Baseline** | Metrics: `pg_stat_activity`, connections by `application_name`, alert if &gt; 80% `max_connections` | Dashboard or documented runbook query |
+| **1 — Tuning without pooler** | `GRATIA_DB_POOL_MAX_CONNS` per role (api/worker) + Helm values; lower Bifrost `max_open_conns` | Stable nominal load; bounded connections |
+| **2 — PgBouncer in staging** | Deploy PgBouncer; apps point to `:6432`; `pool_mode=session` | E2E + `make test` + smoke chat/RAG/reindex |
+| **3 — Prod** | Cutover `DATABASE_URL`; migration Job direct to PG | No `too many connections`; stable p95 latency |
+| **4 — Optimization** | Evaluate `transaction` + pgvector tests; HPA per §5.5 | Only if phase 3 insufficient and tests green |
+
+---
+
+## 9. Observability and operations
+
+- **PgBouncer:** `SHOW POOLS;`, `SHOW STATS;`, `SHOW CLIENTS;` (admin console or Prometheus exporter if added).
 - **Postgres:** `numbackends`, `max_connections`, waits en `pg_locks`.
 - **Gratia:** `gratia_http_*` + `gratia_dbpool_*` (`internal/metrics/dbpool.go`: acquired/idle/empty_acquire/acquire_seconds).
 - **Alertas:** conexiones PG &gt; 85%; `gratia_dbpool_empty_acquire_total` / acquired≈max; PgBouncer `cl_waiting` &gt; 0 sostenido; errores `53300` (too_many_connections).
@@ -265,39 +265,39 @@ Runbook pool: `docs/OPERATIONS.md` §DB pool. Rollback PgBouncer: volver `DATABA
 
 ---
 
-## 10. Riesgos y mitigaciones
+## 10. Risks and mitigations
 
-| Riesgo | Mitigación |
-|--------|------------|
-| Saturación de waiting clients en PgBouncer | Subir `default_pool_size` o bajar réplicas / `MaxConns` |
-| DDL/migraciones vía pooler | Job Goose directo a Postgres |
-| Latencia extra (hop) | Medir p95; en misma AZ suele ser &lt; 1 ms |
-| Auth / SCRAM desalineado | `userlist` o `auth_query` probado en staging |
-| Single point of failure PgBouncer | ≥2 réplicas + PDB; o servicio gestionado |
-
----
-
-## 11. Decisión recomendada
-
-| Entorno | Acción |
-|---------|--------|
-| **Dev / compose** | No desplegar PgBouncer; opcional documentar perfil `docker-compose.pgbouncer.yml` solo para QA |
-| **Prod K8s, 1–2 réplicas, tráfico bajo** | Fase 1 (tuning `pgxpool`) puede bastar |
-| **Prod K8s, HPA ≥ 3, worker + jobs activos** | Fase 2–3 PgBouncer **`session`** + migraciones directas |
-| **Managed PG con proxy incluido** (RDS Proxy, etc.) | Evaluar proxy del proveedor antes de operar PgBouncer propio |
+| Risk | Mitigation |
+|------|------------|
+| PgBouncer waiting-client saturation | Raise `default_pool_size` or lower replicas / `MaxConns` |
+| DDL/migrations via pooler | Goose Job direct to Postgres |
+| Extra latency (hop) | Measure p95; same AZ is usually &lt; 1 ms |
+| Misaligned auth / SCRAM | `userlist` or `auth_query` tested in staging |
+| PgBouncer single point of failure | ≥2 replicas + PDB; or managed service |
 
 ---
 
-## 12. Tareas de implementación en el repo (backlog)
+## 11. Recommended decision
+
+| Environment | Action |
+|-------------|--------|
+| **Dev / compose** | Do not deploy PgBouncer; optional `docker-compose.pgbouncer.yml` profile for QA only |
+| **Prod K8s, 1–2 replicas, low traffic** | Phase 1 (`pgxpool` tuning) may suffice |
+| **Prod K8s, HPA ≥ 3, active worker + jobs** | Phase 2–3 PgBouncer **`session`** + direct migrations |
+| **Managed PG with included proxy** (RDS Proxy, etc.) | Evaluate provider proxy before operating own PgBouncer |
+
+---
+
+## 12. In-repo implementation tasks (backlog)
 
 - [x] Variables `GRATIA_DB_POOL_*` + lifetimes en `internal/db/connect.go`
-- [x] Métricas `gratia_dbpool_*` (`internal/metrics/dbpool.go`)
+- [x] Metrics `gratia_dbpool_*` (`internal/metrics/dbpool.go`)
 - [x] LISTEN + reindex advisory lock fuera de `pgxpool` (0.8.5); runbook en `OPERATIONS.md` §DB pool
-- [ ] Documentar fórmula HPA en chart Helm (repo chart o `docs/DEPLOY.md`)
-- [ ] Manifests / subchart PgBouncer (`k8s/` o `helm/gratia-data/`) — **no existe aún**
+- [ ] Document HPA formula in Helm chart (repo chart or `docs/DEPLOY.md`)
+- [ ] PgBouncer manifests / subchart (`k8s/` or `helm/gratia-data/`) — **does not exist yet**
 - [ ] Job `gratia-migrate` con URL directa al primario
 - [ ] Actualizar `bifrost_config.json` ejemplo y `.env.example` con host pooler
-- [ ] Prueba de integración opcional: compose profile con PgBouncer
+- [ ] Optional integration test: compose profile with PgBouncer
 - [ ] Alerta Prometheus `too many connections` / `empty_acquire` en chart observability
 
 ---
@@ -313,4 +313,4 @@ Runbook pool: `docs/OPERATIONS.md` §DB pool. Rollback PgBouncer: volver `DATABA
 
 ---
 
-*Propuesta de arquitectura PgBouncer. Pool tuning + sesiones dedicadas LISTEN/reindex ya en código (0.8.5); el resto del backlog §12 sigue pendiente de deploy.*
+*PgBouncer architecture proposal. Pool tuning + dedicated LISTEN/reindex sessions already in code (0.8.5); rest of backlog §12 still pending deploy.*

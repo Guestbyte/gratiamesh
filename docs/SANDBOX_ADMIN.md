@@ -2,14 +2,14 @@
 
 Admin UI for MCP runner pods: CRUD sandboxes, edit commands (Python / Node.js / Go), publish snapshots, deploy to Kubernetes, and create linked MCP tools.
 
-Compose puede desplegar runners con `GRATIA_SANDBOX_OPERATOR=docker` y el perfil Compose `sandbox` (servicio `sandbox-operator`). La consola oculta controles que Docker no aplica (réplicas, autoscale, URL remota, requests). Sin ese perfil, usa [Remote sandboxes](#remote-sandboxes-bare-metal-url--probe). Diseño: [`PLAN_SANDBOX_OPERATOR_DOCKER.md`](PLAN_SANDBOX_OPERATOR_DOCKER.md).
+Compose can deploy runners with `GRATIA_SANDBOX_OPERATOR=docker` and the Compose `sandbox` profile (`sandbox-operator` service). The console hides controls Docker does not support (replicas, autoscale, remote URL, requests). Without that profile, use [Remote sandboxes](#remote-sandboxes-bare-metal-url--probe). Design: [`PLAN_SANDBOX_OPERATOR_DOCKER.md`](PLAN_SANDBOX_OPERATOR_DOCKER.md).
 
-| UI | URL | Notas |
-|----|-----|--------|
-| **v2 (preferida)** | https://gratiamesh.local/admin/build/sandboxes | Alpine + tokens `--g2-*`; KPIs, bulk delete, logs, runtime % |
+| UI | URL | Notes |
+|----|-----|-------|
+| **v2 (preferred)** | https://gratiamesh.local/admin/build/sandboxes | Alpine + `--g2-*` tokens; KPIs, bulk delete, logs, runtime % |
 | **v1** | https://gratiamesh.local/admin/sandboxes | Monaco CDN; E2E `e2e/sandboxes.spec.ts` |
 
-Confirmaciones destructivas: siempre `window.gmConfirm` (no `window.confirm`).
+Destructive confirmations: always `window.gmConfirm` (not `window.confirm`).
 
 ## Concepts
 
@@ -31,46 +31,46 @@ Override image via `sandboxes.config.image`. Changing language requires **redepl
 
 ### Guardrails (`sandboxes.config`)
 
-| Campo | Valores | Default si falta | Efecto |
-|-------|---------|------------------|--------|
-| `script_policy` | `open` · `standard` · `strict` | `open` (compat) | Validador estático al **guardar comando** y al **publish**. UI new sandbox: `standard`. |
-| `egress` | `internal` · `web` | `web` (`egress_https` legacy) | NetworkPolicy: interno = DNS+API; web = + TCP/443. UI new sandbox: `internal`. Requiere **Deploy**. |
+| Field | Values | Default if missing | Effect |
+|-------|--------|-------------------|--------|
+| `script_policy` | `open` · `standard` · `strict` | `open` (compat) | Static validator on **save command** and **publish**. New sandbox UI: `standard`. |
+| `egress` | `internal` · `web` | `web` (`egress_https` legacy) | NetworkPolicy: internal = DNS+API; web = + TCP/443. New sandbox UI: `internal`. Requires **Deploy**. |
 
-**Niveles de script:** `open` = contrato `execute`/`Execute`. `standard` = niega shells/eval/sockets crudos (permite `urllib`/`fetch`/`net/http`). `strict` = también niega clientes HTTP. Validación **estructural** (imports/calls tras strip de strings/comentarios; Go vía `go/parser`). No es sandbox kernel. **gVisor/Kata:** fases futuras.
+**Script levels:** `open` = `execute`/`Execute` contract. `standard` = deny raw shells/eval/sockets (allows `urllib`/`fetch`/`net/http`). `strict` = also deny HTTP clients. **Structural** validation (imports/calls after strip strings/comments; Go via `go/parser`). Not kernel sandbox. **gVisor/Kata:** future phases.
 
-Al **editar un comando**, la UI puede llamar `POST …/commands/validate` (dry-run) y el **save/publish** revalidan en servidor con el mismo mensaje en `{"error":"…"}`.
+When **editing a command**, the UI may call `POST …/commands/validate` (dry-run) and **save/publish** revalidate server-side with the same message in `{"error":"…"}`.
 
 PoC seed (`fetch_post` / Demo RSS): `standard` + `web`.
 
-### Egress host allowlist fina (aplazado)
+### Fine-grained egress host allowlist (deferred)
 
-Hoy `egress=web` abre **TCP/443 a cualquier destino** (NetworkPolicy vanilla no entiende FQDN). Una allowlist por hostname requiere **proxy egress** (Squid/Envoy) o CNI con FQDN (Cilium) — no solo `netpol.go`.
+Today `egress=web` opens **TCP/443 to any destination** (vanilla NetworkPolicy does not understand FQDN). Hostname allowlist requires **egress proxy** (Squid/Envoy) or FQDN-capable CNI (Cilium) — not `netpol.go` alone.
 
-**Diseño aplazado (no implementar aún):**
+**Deferred design (do not implement yet):**
 
-| Campo | Valores | Notas |
-|-------|---------|--------|
-| `egress` | `+ allowlist` | Además de `internal` / `web` |
-| `egress_hosts` | FQDN / CIDR | Proxy enforce; NP solo al Service del proxy |
+| Field | Values | Notes |
+|-------|--------|-------|
+| `egress` | `+ allowlist` | In addition to `internal` / `web` |
+| `egress_hosts` | FQDN / CIDR | Proxy enforces; NP only to proxy Service |
 
-Hasta entonces: usar `internal` o `web`. Detalle en [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §13.4 / tabla de fases.
+Until then: use `internal` or `web`. Detail in [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §13.4 / phase table.
 
-**Go local image:** `make mcp-go-image` (o `make docker-build-mcp-go`) construye e importa en k3s-dev. Los targets `make` son **solo apoyo al entorno local**, no el pipeline de producción real. Tras cambiar `operator/assets/main.go`: rebuild imagen + redeploy sandbox.
+**Go local image:** `make mcp-go-image` (or `make docker-build-mcp-go`) builds and imports in k3s-dev. `make` targets are **local environment support only**, not the real production pipeline. After changing `operator/assets/main.go`: rebuild image + redeploy sandbox.
 
-**Go command binaries:** el runner cachea por hash de source en `/tmp/gratia-cmd-cache` (se pierde en restart de pod; el warm recompila).
+**Go command binaries:** runner caches by source hash in `/tmp/gratia-cmd-cache` (lost on pod restart; warm recompiles).
 
 Publishing a sandbox builds a snapshot consumed by the MCP pod (poll `GRATIA_SNAPSHOT_TTL_SEC`, default 30s). Creating a tool via the wizard does **not** auto-create commands — define commands first, then publish, then register the tool.
 
 ## MCP admin gate
 
-`mcp_servers.config.allowed_tools` (también expuesto como `allowed_tools` en GET/PUT `/api/v1/mcp/servers`):
+`mcp_servers.config.allowed_tools` (also exposed as `allowed_tools` on GET/PUT `/api/v1/mcp/servers`):
 
-| Valor | Efecto |
+| Value | Effect |
 |-------|--------|
-| omitido / `[]` | Sin puerta (compat) |
-| `["add","fetch_post"]` | Solo esos `mcp_tool_name` se pueden **crear**, **cargar en `BuildToolset`** o **invocar** |
+| omitted / `[]` | No gate (compat) |
+| `["add","fetch_post"]` | Only those `mcp_tool_name` can be **created**, **loaded in `BuildToolset`**, or **invoked** |
 
-UI v2 Tools: campo “Admin gate” al elegir servidor MCP; Save persiste la lista en el servidor. Tool denegada **no existe** para el agente (no es un “please don’t”).
+UI v2 Tools: “Admin gate” field when choosing MCP server; Save persists the list on the server. Denied tool **does not exist** for the agent (not a “please don’t”).
 
 ## Seed PoC commands
 
@@ -78,12 +78,12 @@ UI v2 Tools: campo “Admin gate” al elegir servidor MCP; Save persiste la lis
 
 | Command | Purpose |
 |---------|---------|
-| `add` / `sum` | Aritmética |
+| `add` / `sum` | Arithmetic |
 | `fetch_post` | HTTP demo JSONPlaceholder |
-| `fibonacci` | CPU ligera (`n` 0..78) |
-| `workload` | **Bench comparable:** mismo algoritmo `ops`+`mb` en los 3 runtimes → `elapsed_ms` + `sink` |
+| `fibonacci` | Light CPU (`n` 0..78) |
+| `workload` | **Comparable bench:** same `ops`+`mb` algorithm on all 3 runtimes → `elapsed_ms` + `sink` |
 
-Comparar rendimiento con `workload` (trabajo fijo), no con `seconds` wall-clock.
+Compare performance with `workload` (fixed work), not `seconds` wall-clock.
 
 ## `sandboxes.config` JSON
 
@@ -96,8 +96,8 @@ Stored in `sandboxes.config` (JSONB). Operator and UI use these keys:
 | `resources` | object | Pod limits/requests: nested `requests`/`limits` → `cpu`, `memory`. |
 | `image` | string | Optional custom MCP runner image override. Legacy Go `golang:1.26-alpine` migrates to prebuilt. |
 | `snapshot_ttl_sec` | int/string | Runner snapshot refresh TTL. |
-| `network_policy` | bool | Create per-sandbox NetworkPolicy (default `true`). Ingress solo desde API; egress DNS+API (+HTTPS si aplica). |
-| `egress_https` | bool | Permitir TCP/443 (default `true`, demos `fetch_post`). `false` = sin internet HTTPS. |
+| `network_policy` | bool | Create per-sandbox NetworkPolicy (default `true`). Ingress from API only; egress DNS+API (+HTTPS if applicable). |
+| `egress_https` | bool | Allow TCP/443 (default `true`, demos `fetch_post`). `false` = no HTTPS internet. |
 
 Example:
 
@@ -118,23 +118,23 @@ Example:
 
 ## Remote sandboxes (bare metal: URL + probe)
 
-Sin operator K8s, un sandbox MCP se registra **por URL**: el operador levanta su
-runner MCP (proceso propio, sidecar docker, otra VM…) y pega su URL MCP
-(`http://host:port/mcp`) en el sandbox. El backend habla MCP igual que con los
-pods K8s (`internal_base_url`), pero **no** adjunta `X-Gratia-MCP-Key` a hosts
-arbitrarios (ver [Clave de plataforma en llamadas MCP](#clave-de-plataforma-en-llamadas-mcp-x-gratia-mcp-key)).
-Si el runner remoto es el runner de GratiaMesh (valida la clave), añade su host a
+Without a K8s operator, an MCP sandbox is registered **by URL**: the operator runs
+their MCP runner (own process, Docker sidecar, another VM…) and pastes the MCP URL
+(`http://host:port/mcp`) on the sandbox. The backend speaks MCP like with K8s pods
+(`internal_base_url`), but does **not** attach `X-Gratia-MCP-Key` to arbitrary hosts
+(see [Platform key on MCP calls](#platform-key-on-mcp-calls-x-gratia-mcp-key)).
+If the remote runner is GratiaMesh’s runner (validates the key), add its host to
 `GRATIA_MCP_PLATFORM_KEY_HOSTS`.
 
-- **Formulario:** en `/admin/build/sandboxes`, campo **Remote MCP URL (bare metal)**
-  en New/Edit + botón **Probe** que hace un handshake MCP `initialize` (timeout 5 s)
-  y muestra *Reachable (N ms)* / *Unreachable*. No adjunta autenticación aparte ni
-  transmite `GRATIA_MCP_PUBLISH_KEY`; endpoints que la exijan no serán alcanzables
-  hasta que exista un esquema seguro de credenciales por URL.
-  El probe conserva la query de la URL al conectar: no incrustes tokens ni
-  contraseñas en la URL, que también queda visible para lectores autorizados de sandboxes.
-- **Probe persistido:** `POST /api/v1/sandboxes/{id}/probe` comprueba
-  `internal_base_url` y guarda el resultado en `config.probe`:
+- **Form:** on `/admin/build/sandboxes`, **Remote MCP URL (bare metal)** field on
+  New/Edit + **Probe** button runs MCP `initialize` handshake (5 s timeout) and
+  shows *Reachable (N ms)* / *Unreachable*. Does not attach separate auth or
+  transmit `GRATIA_MCP_PUBLISH_KEY`; endpoints that require it are unreachable until
+  a secure per-URL credential scheme exists.
+  The probe preserves the URL query when connecting: do not embed tokens or
+  passwords in the URL, which is also visible to authorized sandbox readers.
+- **Persisted probe:** `POST /api/v1/sandboxes/{id}/probe` checks
+  `internal_base_url` and stores the result in `config.probe`:
 
 ```json
 {
@@ -148,42 +148,41 @@ Si el runner remoto es el runner de GratiaMesh (valida la clave), añade su host
 }
 ```
 
-- **Lista:** badge *Reachable* / *Unreachable* por sandbox (estado del último probe) + acción **Probe URL** en el menú.
-- **Sin K8s:** el operator degrada a noop (`GRATIA_SANDBOX_OPERATOR` vacío) — Deploy/Stop/Logs responden `501` sin crashear ni spamear logs; el path por URL funciona igual.
-- El probe es **on-demand** (no heartbeat continuo). Probe periódico ligero = P1 ([`PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md) §9).
+- **List:** *Reachable* / *Unreachable* badge per sandbox (last probe state) + **Probe URL** menu action.
+- **Without K8s:** operator degrades to noop (empty `GRATIA_SANDBOX_OPERATOR`) — Deploy/Stop/Logs return `501` without crash or log spam; URL path works the same.
+- Probe is **on-demand** (no continuous heartbeat). Light periodic probe = P1 ([`PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md) §9).
 
-## Clave de plataforma en llamadas MCP (`X-Gratia-MCP-Key`)
+## Platform key on MCP calls (`X-Gratia-MCP-Key`)
 
-`X-Gratia-MCP-Key` lleva el secreto de plataforma (`GRATIA_MCP_PUBLISH_KEY`) que
-validan los runners de sandbox y el endpoint de snapshot. Desde **MEM-0
-(2026-10-07)** el cliente MCP del api **solo** la envía a runners que opera la
-propia plataforma; nunca a servidores MCP de terceros ni a URLs arbitrarias.
+`X-Gratia-MCP-Key` carries the platform secret (`GRATIA_MCP_PUBLISH_KEY`) validated
+by sandbox runners and the snapshot endpoint. Since **MEM-0 (2026-10-07)** the API
+MCP client **only** sends it to runners operated by the platform; never to third-party
+MCP servers or arbitrary URLs.
 
-| Orden | Regla | Resultado |
-|---|---|---|
-| 1 | `mcp_servers.config.auth_type = "gratia_key"` | se envía |
-| 1 | `auth_type` = `"none"`, `"bearer"` o cualquier otro valor | **no** se envía (fail-closed) |
-| 2 | runner del operator: `http://<name>.<GRATIA_K8S_NAMESPACE>.svc[.cluster.local]:8080/…` (forma exacta de `operator.InternalMCPURL`; `ns` por defecto `gratiamesh`). Otros servicios del namespace en otros puertos/esquemas (p. ej. ai-memory en `:49374`) **no** cuentan | se envía |
-| 2 | host listado en `GRATIA_MCP_PLATFORM_KEY_HOSTS` (lista separada por comas: `host`, `host:port`, `[ipv6]` o sufijo `.dominio`) | se envía |
-| 3 | cualquier otro host | **no** se envía |
+| Order | Rule | Result |
+|-------|------|--------|
+| 1 | `mcp_servers.config.auth_type = "gratia_key"` | sent |
+| 1 | `auth_type` = `"none"`, `"bearer"`, or any other value | **not** sent (fail-closed) |
+| 2 | operator runner: `http://<name>.<GRATIA_K8S_NAMESPACE>.svc[.cluster.local]:8080/…` (exact `operator.InternalMCPURL` form; default `ns` `gratiamesh`). Other namespace services on other ports/schemes (e.g. ai-memory on `:49374`) **do not** count | sent |
+| 2 | host in `GRATIA_MCP_PLATFORM_KEY_HOSTS` (comma-separated: `host`, `host:port`, `[ipv6]`, or `.domain` suffix) | sent |
+| 3 | any other host | **not** sent |
 
-- Aplica a tools MCP de agentes (por `mcp_servers.config`) y a las invocaciones
-  directas por URL (test de comandos de sandbox, asistente de plataforma), que
-  usan solo la regla de host.
-- Si un runner propio deja de responder con `401` tras el cambio, el log del api
-  muestra una vez `event=platform_key_withheld mcp_server=… target=scheme://host`:
-  añade `"auth_type": "gratia_key"` en la config del servidor MCP o su host a
+- Applies to agent MCP tools (via `mcp_servers.config`) and direct URL invocations
+  (sandbox command test, platform assistant), which use only the host rule.
+- If an own runner stops responding with `401` after the change, the API log shows
+  once `event=platform_key_withheld mcp_server=… target=scheme://host`: add
+  `"auth_type": "gratia_key"` in MCP server config or its host to
   `GRATIA_MCP_PLATFORM_KEY_HOSTS`.
-- Los servidores externos ya no necesitan que `GRATIA_MCP_PUBLISH_KEY` exista
-  (la clave ni se resuelve si no se envía).
-- **Sin redirecciones:** el cliente MCP no sigue `3xx` (Go reenvía cabeceras
-  propias como `X-Gratia-MCP-Key` al destino de una redirección, incluso a otro
-  host). Una respuesta `3xx` es un error `mcp http status 30x (redirects are not
-  followed; register the final MCP URL)`: registra la URL final del servidor.
-- Los logs solo muestran `scheme://host` (nunca usuario, path ni query de la URL).
-- **SSRF / destinos privados:** las llamadas MCP se resuelven y fijan a IP; por defecto se bloquean loopback, LAN, link-local y metadata, y no se usa proxy ambiental. Solo el runner del operator (`http://<name>.<ns>.svc[.cluster.local]:8080`) está permitido automáticamente. Si un servidor propio necesita otro destino privado, configura `GRATIA_MCP_ALLOWED_PRIVATE_HOSTS` como lista separada por comas de entradas exactas `host:port` (sin sufijos/wildcards); es una excepción de red distinta de `GRATIA_MCP_PLATFORM_KEY_HOSTS` (autorización del secreto). No habilites rangos enteros.
-- Respuestas MCP quedan limitadas a 4 MiB por llamada y 1 MiB por probe.
-- Auth propia por servidor (`Authorization: Bearer`, cifrada) llega con MEM-1
+- External servers no longer need `GRATIA_MCP_PUBLISH_KEY` to exist (key is not
+  resolved if not sent).
+- **No redirects:** MCP client does not follow `3xx` (Go forwards headers like
+  `X-Gratia-MCP-Key` to redirect targets, even other hosts). A `3xx` response is
+  error `mcp http status 30x (redirects are not followed; register the final MCP URL)`:
+  register the server’s final URL.
+- Logs only show `scheme://host` (never user, path, or query).
+- **SSRF / private destinations:** MCP calls resolve and pin to IP; by default loopback, LAN, link-local, and metadata are blocked, and no ambient proxy is used. Only the operator runner (`http://<name>.<ns>.svc[.cluster.local]:8080`) is allowed automatically. If an own server needs another private destination, set `GRATIA_MCP_ALLOWED_PRIVATE_HOSTS` as comma-separated exact `host:port` entries (no suffixes/wildcards); this is a network exception distinct from `GRATIA_MCP_PLATFORM_KEY_HOSTS` (secret authorization). Do not enable whole ranges.
+- MCP responses capped at 4 MiB per call and 1 MiB per probe.
+- Per-server auth (`Authorization: Bearer`, encrypted) arrives with MEM-1
   ([`PLAN_AI_MEMORY.md`](PLAN_AI_MEMORY.md) §7.1).
 
 ## Command ↔ tool sync
@@ -225,8 +224,8 @@ Response shape:
 |--------|------|-------|
 | GET/POST | `/api/v1/sandboxes` | List / create |
 | GET/PUT/DELETE | `/api/v1/sandboxes/{id}` | CRUD (DELETE undeploys K8s) |
-| POST | `/api/v1/sandboxes/probe-url` | Probe de URL MCP remota (sin persistir; form New sandbox) |
-| POST | `/api/v1/sandboxes/{id}/probe` | Probe del sandbox remoto + persiste `config.probe` |
+| POST | `/api/v1/sandboxes/probe-url` | Remote MCP URL probe (no persist; New sandbox form) |
+| POST | `/api/v1/sandboxes/{id}/probe` | Remote sandbox probe + persists `config.probe` |
 | POST | `/api/v1/sandboxes/{id}/deploy` | Start K8s deploy |
 | POST | `/api/v1/sandboxes/{id}/publish` | Publish command snapshot |
 | POST | `/api/v1/sandboxes/{id}/stop` \| `/restart` | Scale / rollout |
@@ -241,7 +240,7 @@ Response shape:
 
 ```bash
 ./bin/gratiamesh sandbox list|publish|deploy|restart|logs|commands|test NAME …
-# ejemplo bench
+# example bench
 ./bin/gratiamesh sandbox test poc-go workload --args '{"ops":2000000,"mb":32}' \
   --server https://gratiamesh.local --insecure
 ```
@@ -251,15 +250,15 @@ Response shape:
 ```bash
 cd deploy/k3s-dev && make dev
 make seed   # demo sandboxes/tools
-make mcp-go-image   # si usas sandboxes Go (imagen prebuilt)
-make logs           # logs unidos ns gratiamesh
+make mcp-go-image   # if using Go sandboxes (prebuilt image)
+make logs           # combined logs ns gratiamesh
 ```
 
 E2E v1: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
 
-## Hardening (estado)
+## Hardening (status)
 
-| Ítem | Estado |
+| Item | Status |
 |------|--------|
 | Publish key constant-time + fail-closed | ✅ |
 | Publish key via K8s Secret en runner | ✅ |
@@ -271,21 +270,21 @@ E2E v1: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
 | `script_policy` + `egress` configurables en create/edit | ✅ |
 | Validador estructural + `POST …/commands/validate` + UI feedback | ✅ |
 | MCP admin gate (`allowed_tools`) | ✅ |
-| Egress host allowlist (FQDN) | ⏸ aplazado § Guardrails arriba |
-| gVisor / Kata | ⬜ fases futuras [`RUNTIME_SANDBOXING_PLAN.md`](RUNTIME_SANDBOXING_PLAN.md) |
+| Egress host allowlist (FQDN) | ⏸ deferred § Guardrails above |
+| gVisor / Kata | ⬜ future phases [`RUNTIME_SANDBOXING_PLAN.md`](RUNTIME_SANDBOXING_PLAN.md) |
 
-**Arco hardening runner (P0–P2 + policy + gate): cerrado en local (2026-08-25).**
+**Runner hardening arc (P0–P2 + policy + gate): closed locally (2026-08-25).**
 
-**Decisión auth `/mcp`:** reutilizar el publish key (un solo Secret API↔runner). Defense-in-depth junto a NetworkPolicy. Health (`GET /health`) sin auth. Key de invoke separado solo si hace falta rotación/ACL distinta (multi-tenant).
+**`/mcp` auth decision:** reuse publish key (single API↔runner Secret). Defense-in-depth with NetworkPolicy. Health (`GET /health`) without auth. Separate invoke key only if different rotation/ACL is needed (multi-tenant).
 
-Tras cambiar runners/API: `make restart-api` (o air), `make mcp-go-image` si tocas Go prebuilt, y **redeploy** de cada sandbox para refrescar ConfigMap/imagen.
+After changing runners/API: `make restart-api` (or air), `make mcp-go-image` if touching Go prebuilt, and **redeploy** each sandbox to refresh ConfigMap/image.
 
 ## Prod-like smoke (k8s local, no Air)
 
 ```bash
 cd deploy/k3s-dev
 make mkcert-generate && make hosts-add
-make prod   # incluye import de gratiamesh-mcp-go (solo local)
+make prod   # includes gratiamesh-mcp-go import (local only)
 cd ../..
 make seed GRATIA_URL=https://gratiamesh.prod.local
 ./scripts/smoke-prod-local.sh
