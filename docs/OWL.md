@@ -216,7 +216,7 @@ Perform Indicators and Evidence spiral for Audit.
 # # 9) concrete recommendations to start at GratiaMes h
 
 1. Incorporate Operator ProT99 as model / endpoint in parallel calto 100.
-2. Extender ProT101 and ProT102 with classification (ProT103, Propressor 104, ProT105, ProT106 Cé).
+2. Extend ProT101 and ProT102 with classification (ProT103, ProT104, ProT105, ProT106, etc.).
 3. Implement required minimum rule: if there are PROT107, apply masking before exposure to LLM / Agent.
 4. To link PROT108 (PROT109) with prior policy validation and raw knowledge isn't agent's bind (NN 21).
 5. To record in an audit the reason for authorization or blocking.
