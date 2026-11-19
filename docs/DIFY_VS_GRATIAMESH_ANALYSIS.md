@@ -1,647 +1,647 @@
-# Dify vs GratiaMesh — Análisis comparativo
+# Dify vs GratiaMesh — Comparative analysis
 
-> Comparativa estratégica entre **Dify** (OSS + planes de pago) y **GratiaMesh** (incluyendo roadmap planeado). Sin recomendación de compra ni juicio de valor: solo hechos, tablas y trade-offs.
-> Fecha del análisis: 2026-06-29. Datos Dify recopilados de `dify.ai`, `github.com/langgenius/dify`, `docs.dify.ai` y GitHub Discussions.
-
----
-
-## 1. Resumen ejecutivo
-
-Dify y GratiaMesh **no son el mismo producto**, aunque se solapan en superficie. La diferencia clave es **público objetivo** y **modelo de entrega**:
-
-- **Dify** es una **plataforma visual no-code/low-code** para que perfiles no-desarrolladores (PMs, citizen developers, equipos de operaciones) construyan aplicaciones LLM mediante drag-and-drop. Su valor principal es **velocidad de prototipado** y **productización inmediata** (publica como WebApp + API + MCP).
-- **GratiaMesh** es un **monolito Go OSS + UI estática embebida** pensado para que **integradores y equipos de IA** construyan **backends de IA persistentes y gobernables** dentro de su propia infraestructura, con un modelo de datos y un pipeline opinados (Tika → chunk → embed → pgvector → agente con tools y grafo).
-
-Dicho de otra forma: **Dify es el "Wordpress de los LLM apps"** (configurar visualmente y desplegar). **GratiaMesh es el "Rails / Django de los LLM backends"** (programáticamente extensible, opinionated, controlable).
+> Strategic comparison between **Dify** (OSS + paid plans) and **GratiaMesh** (including planned roadmap). No purchase recommendation or value judgment: facts, tables, and trade-offs only.
+> Analysis date: 2026-06-29. Dify data collected from `dify.ai`, `github.com/langgenius/dify`, `docs.dify.ai`, and GitHub Discussions.
 
 ---
 
-## 2. Stack técnico lado a lado
+## 1. Executive summary
 
-| Capa | Dify | GratiaMesh |
+Dify and GratiaMesh **are not the same product**, although they overlap on the surface. The key difference is **target audience** and **delivery model**:
+
+- **Dify** is a **visual no-code/low-code platform** for non-developer profiles (PMs, citizen developers, operations teams) to build LLM applications via drag-and-drop. Its main value is **prototyping speed** and **immediate productization** (publish as WebApp + API + MCP).
+- **GratiaMesh** is an **OSS Go monolith + embedded static UI** aimed at **integrators and AI teams** building **persistent, governable AI backends** on their own infrastructure, with an opinionated data model and pipeline (Tika → chunk → embed → pgvector → agent with tools and graph).
+
+In other words: **Dify is the "WordPress of LLM apps"** (configure visually and deploy). **GratiaMesh is the "Rails / Django of LLM backends"** (programmatically extensible, opinionated, controllable).
+
+---
+
+## 2. Technical stack side by side
+
+| Layer | Dify | GratiaMesh |
 |---|---|---|
-| **Lenguaje backend** | Python 3.12 (Flask + Celery) | Go 1.25 (Chi + sqlc) |
-| **Frontend** | Next.js 14 (App Router) | Astro 5 + Tailwind v4 (vanilla JS, sin React en cliente) |
+| **Backend language** | Python 3.12 (Flask + Celery) | Go 1.25 (Chi + sqlc) |
+| **Frontend** | Next.js 14 (App Router) | Astro 5 + Tailwind v4 (vanilla JS, no React on client) |
 | **Vector store** | Weaviate (default), Qdrant, Milvus, PGVector, OceanBase, Cassandra | PostgreSQL 17 + pgvector + pg_trgm + RRF |
-| **DB primaria** | PostgreSQL 15 (Alpine) | PostgreSQL 17 (custom) |
-| **Cache / cola** | Redis 6 | PostgreSQL `background_jobs` (sin Redis) |
-| **Object storage** | Compatible S3 configurable | SeaweedFS (S3-compatible local) |
-| **Extracción texto** | Unstructured + Tika + extracción interna | Apache Tika 2.x |
-| **Orquestación agente** | LangChain-style, Function Calling / ReAct / Agentic RAG | Cloudwego Eino (DAG + ReAct + streaming) |
-| **LLM gateway** | Propio (LangGenius) | Bifrost OSS (`maximhq/bifrost`) |
-| **Sandbox código** | `dify-sandbox` propio (aislamiento Python/JS para ejecuciones inseguras) | Ninguno hoy (no soportamos user-uploaded code) |
-| **SSRF protection** | `ubuntu/squid` proxy dedicado | No necesario (no expongo URLs arbitrarias a fetch) |
-| **Single binary** | ❌ 13 contenedores Docker | ✅ 1 binario Go (16 MB) + UI estática embebida vía `go:embed` |
+| **Primary DB** | PostgreSQL 15 (Alpine) | PostgreSQL 17 (custom) |
+| **Cache / queue** | Redis 6 | PostgreSQL `background_jobs` (no Redis) |
+| **Object storage** | Configurable S3-compatible | SeaweedFS (S3-compatible local) |
+| **Text extraction** | Unstructured + Tika + internal extraction | Apache Tika 2.x |
+| **Agent orchestration** | LangChain-style, Function Calling / ReAct / Agentic RAG | Cloudwego Eino (DAG + ReAct + streaming) |
+| **LLM gateway** | Own (LangGenius) | Bifrost OSS (`maximhq/bifrost`) |
+| **Code sandbox** | Own `dify-sandbox` (Python/JS isolation for untrusted execution) | None today (no user-uploaded code) |
+| **SSRF protection** | Dedicated `ubuntu/squid` proxy | Not needed (no arbitrary URL fetch exposed) |
+| **Single binary** | ❌ 13 Docker containers | ✅ 1 Go binary (16 MB) + static UI embedded via `go:embed` |
 | **Hot reload / Dev** | Docker Compose | Docker Compose + Air (Go) |
-| **Distribución** | Docker images (api, worker, web, plugin_daemon, sandbox) + Helm charts | Binario estático + distroless image (multi-stage) |
-| **Imagen runtime** | Múltiples: langgenius/dify-api, langgenius/dify-web, plugin-daemon, sandbox, nginx, ssrf-proxy | `gcr.io/distroless/static-debian12:nonroot` (~25 MB target) |
-| **Requisitos mínimos** | 2 vCPU + 4 GiB RAM | 1 vCPU + 2 GiB RAM (target), prod 4-8 GiB |
-| **Count de contenedores** | 13 (5 core + 6 dependent + 2 complementarios) | 4 (gratia, postgres, tika, seaweedfs) + opcional bifrost |
+| **Distribution** | Docker images (api, worker, web, plugin_daemon, sandbox) + Helm charts | Static binary + distroless image (multi-stage) |
+| **Runtime image** | Multiple: langgenius/dify-api, langgenius/dify-web, plugin-daemon, sandbox, nginx, ssrf-proxy | `gcr.io/distroless/static-debian12:nonroot` (~25 MB target) |
+| **Minimum requirements** | 2 vCPU + 4 GiB RAM | 1 vCPU + 2 GiB RAM (target), prod 4-8 GiB |
+| **Container count** | 13 (5 core + 6 dependent + 2 complementary) | 4 (gratia, postgres, tika, seaweedfs) + optional bifrost |
 
-### Implicación arquitectónica fundamental
+### Fundamental architectural implication
 
-Dify sigue la **arquitectura de microservicios** típica Python/Celery: api + worker + worker_beat + plugin_daemon + sandbox + ssrf_proxy + nginx, con Redis como broker. Esto le da flexibilidad y aislamiento, pero **sube mucho la superficie operativa** (más contenedores, más SPOFs, más CVE que seguir).
+Dify follows the typical **Python/Celery microservices** layout: api + worker + worker_beat + plugin_daemon + sandbox + ssrf_proxy + nginx, with Redis as broker. That yields flexibility and isolation, but **greatly increases operational surface** (more containers, more SPOFs, more CVEs to track).
 
-GratiaMesh sigue el **dogma monolítico** con un único binario Go static-build + embebido UI. Esto reduce la superficie operativa a costa de **menos flexibilidad para escenarios multi-tenant extremos** (el multi-tenant es por PostgreSQL row-level security, no por procesos separados).
+GratiaMesh follows the **monolithic dogma**: one Go static-build binary + embedded UI. That shrinks operational surface at the cost of **less flexibility for extreme multi-tenant scenarios** (multi-tenancy is PostgreSQL row-level security, not separate processes).
 
 ---
 
-## 3. Funcionalidades lado a lado
+## 3. Features side by side
 
 ### 3.1 Build / Authoring
 
-| Feature | Dify | GratiaMesh (actual) | GratiaMesh (roadmap) |
+| Feature | Dify | GratiaMesh (current) | GratiaMesh (roadmap) |
 |---|---|---|---|
-| Editor visual de workflows (drag-and-drop) | ✅ Canvas completo (Chatflow / Workflow / Agent) | ❌ (no hay editor visual) | ❌ (decisión consciente: API-first, no vendor lock-in) |
-| Tipos de nodos | LLM, Knowledge Retrieval, HTTP Request, Code (Python/JS), Conditional, Iteration, Agent, Tool, Templating Transform, End | Agentes declarados en DB + tools via código Go | Igual |
-| Prompt IDE con compare | ✅ Incluido | ❌ (prompts en texto plano en DB) | ⬜ Posible (Fase futura) |
-| Versionado de apps | ✅ Incluido | ❌ (un agent = un registro) | ⬜ No planeado |
-| Publicar como WebApp | ✅ Built-in (URL pública generada) | ✅ Astro estático embebido | ✅ |
-| Publicar como API | ✅ Built-in (OpenAPI auto-generado) | ✅ OpenAPI runtime + Swagger UI | ✅ |
-| Publicar como MCP server | ✅ Built-in (desde v1.6) | ❌ (no expuesto aún) | ⬜ Fase 4 graph memory expone grafo via MCP; no core |
-| Marketplace de apps / templates | ✅ Dify marketplace | ❌ | ⬜ No planeado |
-| Multi-tenant / Workspaces | ✅ Cloud: 1+ workspace; Self-host: single workspace (OSS) / multi-workspace (Enterprise) | ✅ Por `knowledge_id` + `user_id` (multi-tenant en PG) | ✅ |
-| Role-based access control | ✅ Owner / Admin / Editor / Normal / Dataset Operator | ✅ Role `admin` (migración 00001) | ⬜ Granular por collection (Fase 4+) |
+| Visual workflow editor (drag-and-drop) | ✅ Full canvas (Chatflow / Workflow / Agent) | ❌ (no visual editor) | ❌ (conscious decision: API-first, no vendor lock-in) |
+| Node types | LLM, Knowledge Retrieval, HTTP Request, Code (Python/JS), Conditional, Iteration, Agent, Tool, Templating Transform, End | Agents declared in DB + tools via Go code | Same |
+| Prompt IDE with compare | ✅ Included | ❌ (prompts as plain text in DB) | ⬜ Possible (future phase) |
+| App versioning | ✅ Included | ❌ (one agent = one row) | ⬜ Not planned |
+| Publish as WebApp | ✅ Built-in (generated public URL) | ✅ Embedded static Astro | ✅ |
+| Publish as API | ✅ Built-in (auto-generated OpenAPI) | ✅ OpenAPI runtime + Swagger UI | ✅ |
+| Publish as MCP server | ✅ Built-in (since v1.6) | ❌ (not exposed yet) | ⬜ Phase 4 graph memory exposes graph via MCP; not core |
+| App / template marketplace | ✅ Dify marketplace | ❌ | ⬜ Not planned |
+| Multi-tenant / Workspaces | ✅ Cloud: 1+ workspace; Self-host: single workspace (OSS) / multi-workspace (Enterprise) | ✅ Via `knowledge_id` + `user_id` (multi-tenant in PG) | ✅ |
+| Role-based access control | ✅ Owner / Admin / Editor / Normal / Dataset Operator | ✅ Role `admin` (migration 00001) | ⬜ Granular per collection (Phase 4+) |
 
 ### 3.2 RAG / Knowledge
 
-| Feature | Dify | GratiaMesh (actual) | GratiaMesh (roadmap) |
+| Feature | Dify | GratiaMesh (current) | GratiaMesh (roadmap) |
 |---|---|---|---|
-| Upload documentos | ✅ PDF, PPT, Word, Excel, HTML, Markdown, Notion, Confluence, Web pages, EPub | ✅ Tika (mismos formatos) | ✅ |
-| Custom document extractors | ✅ Plugin SDK | ❌ (Tika fijo) | ⬜ Si surge necesidad |
-| Chunking strategies | ✅ General / Parent-child / Q&A | ✅ Fixed 800/100 | ⬜ T4.x añade Recursive, Paragraph, Vector chunking |
-| Embeddings providers | ✅ OpenAI, Cohere, Jina, Hugging Face, Replicate, Azure OpenAI, Voyage, Mistral, BGE-M3, etc. | ✅ Bifrost (OpenAI-compatible, todas las de arriba) | ✅ |
-| Multiple embeddings por KB | ❌ (un embedding por KB) | ✅ Sí (configurable por `knowledge`) | ✅ |
-| Vector store | ✅ 9 opciones (Weaviate default) | ✅ pgvector | ✅ |
-| Hybrid search (vector + keyword) | ✅ (Qdrant, Elasticsearch, Weaviate con BM25) | ✅ pgvector + pg_trgm + RRF | ✅ |
-| Reranker | ✅ Cohere, Jina, etc. (vía plugin) | 🟡 Cohere stub (commit `a60bcba0`), no wireado en BuildRetriever | ✅ (Fase 5) |
-| Metadata filtering | ✅ v1.1+ | ❌ | ⬜ Fase 5 |
-| Citation & attribution | ✅ Built-in | ❌ | ⬜ Posible |
-| Parent-child retrieval | ✅ (v0.15) | ❌ | ⬜ No planeado |
-| Knowledge pipeline visual | ✅ Desde v1.0 | ❌ | ❌ |
-| External knowledge API (connect no migrate) | ✅ (Knowledge API external) | ❌ | ⬜ No planeado |
-| Knowledge graph (entidades + relaciones) | ❌ (no automático) | 🟡 Manual via tools; **Fase 4 roadmap = auto-extracción + embeddings + viz** | ✅ (5-6 semanas roadmap) |
-| Retrieval testing tool | ✅ Built-in | ❌ | ⬜ Posible |
-| Storage quota | ✅ Por plan (50MB-20GB) | ⚠️ Solo el límite del filesystem SeaweedFS | ⬜ Configurable por workspace |
+| Document upload | ✅ PDF, PPT, Word, Excel, HTML, Markdown, Notion, Confluence, Web pages, EPub | ✅ Tika (same formats) | ✅ |
+| Custom document extractors | ✅ Plugin SDK | ❌ (Tika only) | ⬜ If need arises |
+| Chunking strategies | ✅ General / Parent-child / Q&A | ✅ Fixed 800/100 | ⬜ T4.x adds Recursive, Paragraph, Vector chunking |
+| Embeddings providers | ✅ OpenAI, Cohere, Jina, Hugging Face, Replicate, Azure OpenAI, Voyage, Mistral, BGE-M3, etc. | ✅ Bifrost (OpenAI-compatible, all of the above) | ✅ |
+| Multiple embeddings per KB | ❌ (one embedding per KB) | ✅ Yes (configurable per `knowledge`) | ✅ |
+| Vector store | ✅ 9 options (Weaviate default) | ✅ pgvector | ✅ |
+| Hybrid search (vector + keyword) | ✅ (Qdrant, Elasticsearch, Weaviate with BM25) | ✅ pgvector + pg_trgm + RRF | ✅ |
+| Reranker | ✅ Cohere, Jina, etc. (via plugin) | 🟡 Cohere stub (commit `a60bcba0`), not wired in BuildRetriever | ✅ (Phase 5) |
+| Metadata filtering | ✅ v1.1+ | ❌ | ⬜ Phase 5 |
+| Citation & attribution | ✅ Built-in | ❌ | ⬜ Possible |
+| Parent-child retrieval | ✅ (v0.15) | ❌ | ⬜ Not planned |
+| Visual knowledge pipeline | ✅ Since v1.0 | ❌ | ❌ |
+| External knowledge API (connect, not migrate) | ✅ (External Knowledge API) | ❌ | ⬜ Not planned |
+| Knowledge graph (entities + relations) | ❌ (not automatic) | 🟡 Manual via tools; **Phase 4 roadmap = auto-extraction + embeddings + viz** | ✅ (5-6 week roadmap) |
+| Retrieval testing tool | ✅ Built-in | ❌ | ⬜ Possible |
+| Storage quota | ✅ Per plan (50MB-20GB) | ⚠️ SeaweedFS filesystem limit only | ⬜ Configurable per workspace |
 
 ### 3.3 Agents
 
-| Feature | Dify | GratiaMesh | Notas |
+| Feature | Dify | GratiaMesh | Notes |
 |---|---|---|---|
-| Function Calling / ReAct | ✅ Ambos | ✅ Function Calling nativo + DAG eino | |
-| Built-in tools | ✅ 50+ (Google Search, DALL-E, Stable Diffusion, WolframAlpha, Tavily, Slack, etc.) | ⚠️ ~10 (graph, search, code-graph, MCP) | Brecha grande. Dify tiene ecosistema; tú tienes menos cantidad pero más opinados |
-| Custom tool SDK | ✅ Python / JS / plugin | ✅ Go (cualquier `agents.Tool` struct) | |
-| MCP integration | ✅ Two-way (cliente y server) | ❌ Cliente (parcial) | ⬜ Roadmap pendiente |
-| Multi-agent orchestration | ✅ Agent nodes que invocan agentes | 🟡 Multi-agent en código Go (eino DAG) | |
-| Agentic RAG | ✅ Built-in (Agent Node workflows) | 🟡 Manual via tools + ReAct loop | Dify gana aquí en ergonomía |
-| Iterative refinement loops | ✅ Strategy framework (Function Calling / ReAct) | ✅ Eino ReAct nativo | |
-| Streaming | ✅ SSE nativo | ✅ SSE nativo (commit `8a02c273`) | Empate |
-| Tool call fallback (anti-loop) | ✅ Built-in | ✅ `buildAttemptCompletionToolCall` en `chat_agent_proxy.go` | Empate |
+| Function Calling / ReAct | ✅ Both | ✅ Native Function Calling + Eino DAG | |
+| Built-in tools | ✅ 50+ (Google Search, DALL-E, Stable Diffusion, WolframAlpha, Tavily, Slack, etc.) | ⚠️ ~10 (graph, search, code-graph, MCP) | Large gap. Dify has ecosystem; you have fewer but more opinionated |
+| Custom tool SDK | ✅ Python / JS / plugin | ✅ Go (any `agents.Tool` struct) | |
+| MCP integration | ✅ Two-way (client and server) | ❌ Client (partial) | ⬜ Roadmap pending |
+| Multi-agent orchestration | ✅ Agent nodes invoking agents | 🟡 Multi-agent in Go code (Eino DAG) | |
+| Agentic RAG | ✅ Built-in (Agent Node workflows) | 🟡 Manual via tools + ReAct loop | Dify wins on ergonomics here |
+| Iterative refinement loops | ✅ Strategy framework (Function Calling / ReAct) | ✅ Native Eino ReAct | |
+| Streaming | ✅ Native SSE | ✅ Native SSE (commit `8a02c273`) | Tie |
+| Tool call fallback (anti-loop) | ✅ Built-in | ✅ `buildAttemptCompletionToolCall` in `chat_agent_proxy.go` | Tie |
 
 ### 3.4 Observability / LLMOps
 
 | Feature | Dify | GratiaMesh |
 |---|---|---|
-| Logs de aplicación | ✅ 30 días (Sandbox) / unlimited (Pro+) | ✅ Por request, persistido en PG |
-| Log retention configurable | ❌ | ✅ (admin lo define) |
-| Métricas Prometheus | ❌ nativo (vía plugins comunitarios) | ✅ nativo (`internal/metrics/`) |
-| Tracing (OpenTelemetry) | ❌ nativo | ✅ nativo (`internal/observability/`, opt-in con `--profile observability`) |
-| Integrations Langfuse / Opik / Arize | ✅ Integraciones oficiales | ❌ (no expuesto) |
+| Application logs | ✅ 30 days (Sandbox) / unlimited (Pro+) | ✅ Per request, persisted in PG |
+| Configurable log retention | ❌ | ✅ (admin defines) |
+| Prometheus metrics | ❌ native (via community plugins) | ✅ native (`internal/metrics/`) |
+| Tracing (OpenTelemetry) | ❌ native | ✅ native (`internal/observability/`, opt-in with `--profile observability`) |
+| Langfuse / Opik / Arize integrations | ✅ Official integrations | ❌ (not exposed) |
 | Cost tracking per LLM | ✅ Token usage + cost | ✅ `usage_log` + `GET /api/v1/llm/{id}/usage` |
 | Cost tracking per user | ✅ | ✅ `GET /api/v1/users/{id}/usage` |
 | Conversation data export | ✅ | ✅ (SSE + REST) |
 | Dataset / Annotation / feedback | ✅ Annotation + comments | ❌ |
-| Latency per step | ✅ En el run log | ✅ `usage_log` con `latency_ms` |
-| Debug mode | ✅ Step-by-step en el canvas | ⚠️ Logs estructurados + `agentrun` run_id |
+| Latency per step | ✅ In run log | ✅ `usage_log` with `latency_ms` |
+| Debug mode | ✅ Step-by-step on canvas | ⚠️ Structured logs + `agentrun` run_id |
 
 ### 3.5 Operations / DevOps
 
 | Feature | Dify | GratiaMesh |
 |---|---|---|
-| Docker Compose dev | ✅ Oficial | ✅ Oficial (`make dev`) |
-| Helm chart | ✅ Múltiples comunitarios | ⚠️ No oficial, pendiente (`docs/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`) |
-| Terraform (AWS, Azure, GCP) | ✅ Mantenidos por Dify | ❌ |
+| Docker Compose dev | ✅ Official | ✅ Official (`make dev`) |
+| Helm chart | ✅ Multiple community charts | ⚠️ Not official, pending (`docs/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`) |
+| Terraform (AWS, Azure, GCP) | ✅ Maintained by Dify | ❌ |
 | One-click deploy (Alibaba, AWS Marketplace) | ✅ | ❌ |
-| Upgrade in place | ✅ (documentado) | ✅ (migraciones Goose) |
+| Upgrade in place | ✅ (documented) | ✅ (Goose migrations) |
 | Backup strategy | ✅ Postgres + Weaviate snapshots | ✅ `pg_dump` + SeaweedFS rsync |
-| Multi-replica HA | ✅ Múltiples workers + LB | ✅ Múltiples pods + LB (HA viable desde `feat/rag-fase2-adk-streaming`) |
-| Disaster recovery | ✅ Documentado en su enterprise plan | 🟡 Manual (`docs/OPERATIONS.md`) |
-| Plugin SDK | ✅ 1ª clase | ❌ (extensión via Go) |
+| Multi-replica HA | ✅ Multiple workers + LB | ✅ Multiple pods + LB (HA viable since `feat/rag-fase2-adk-streaming`) |
+| Disaster recovery | ✅ Documented in enterprise plan | 🟡 Manual (`docs/OPERATIONS.md`) |
+| Plugin SDK | ✅ First-class | ❌ (extension via Go) |
 
 ### 3.6 Auth / Security
 
 | Feature | Dify | GratiaMesh |
 |---|---|---|
-| Auth local (email + password) | ✅ | ✅ Argon2id (PHC) + JWT en cookie `SameSite=Strict` |
-| OAuth providers | ✅ Google / GitHub / SSO | ❌ (no en OSS) |
-| SSO / SAML / OIDC | ✅ Solo Enterprise | ❌ (no en OSS) |
-| RBAC granular | ✅ 5 roles | ⚠️ `admin` / `user` solamente |
-| Audit log | ✅ (en plan Pro) | ✅ Login audit (commit `4a57ac98`) |
-| API keys programáticas | ✅ | ✅ (CLI `gratiamesh auth regenerate-api-key`) |
-| SOC2 / ISO27001 | ✅ SOC2 Type II | ❌ (OSS puro, sin certificación) |
-| GDPR | ✅ Conforme | ✅ Conforme (cero telemetría, datos locales) |
+| Local auth (email + password) | ✅ | ✅ Argon2id (PHC) + JWT in cookie `SameSite=Strict` |
+| OAuth providers | ✅ Google / GitHub / SSO | ❌ (not in OSS) |
+| SSO / SAML / OIDC | ✅ Enterprise only | ❌ (not in OSS) |
+| Granular RBAC | ✅ 5 roles | ⚠️ `admin` / `user` only |
+| Audit log | ✅ (on Pro plan) | ✅ Login audit (commit `4a57ac98`) |
+| Programmatic API keys | ✅ | ✅ (CLI `gratiamesh auth regenerate-api-key`) |
+| SOC2 / ISO27001 | ✅ SOC2 Type II | ❌ (pure OSS, no certification) |
+| GDPR | ✅ Compliant | ✅ Compliant (zero telemetry, local data) |
 
 ---
 
-## 4. Pricing lado a lado
+## 4. Pricing side by side
 
 ### 4.1 Dify
 
-| Tier | Modelo | Precio | Multi-tenant | Límites |
+| Tier | Model | Price | Multi-tenant | Limits |
 |---|---|---|---|---|
-| **Cloud Sandbox** | SaaS (Dify Cloud) | Free (200 message credits one-time) | ❌ Single workspace | 1 user, 5 apps, 50 docs, 50MB KB, 30d logs, 5k API req/mes |
-| **Cloud Professional** | SaaS | **$59/workspace/mes** | ❌ Single workspace | 3 users, 50 apps, 500 docs, 5GB KB, unlimited logs, sin rate limit |
-| **Cloud Team** | SaaS | **$159/workspace/mes** | ❌ Single workspace | 50 users, 200 apps, 1k docs, 20GB KB, top priority |
-| **Self-hosted Community** | Docker (your infra) | Free (Apache 2.0 + restricciones) | ❌ **Prohibido por licencia** sin Enterprise | Single workspace; el resto lo limita tu infra |
+| **Cloud Sandbox** | SaaS (Dify Cloud) | Free (200 message credits one-time) | ❌ Single workspace | 1 user, 5 apps, 50 docs, 50MB KB, 30d logs, 5k API req/month |
+| **Cloud Professional** | SaaS | **$59/workspace/month** | ❌ Single workspace | 3 users, 50 apps, 500 docs, 5GB KB, unlimited logs, no rate limit |
+| **Cloud Team** | SaaS | **$159/workspace/month** | ❌ Single workspace | 50 users, 200 apps, 1k docs, 20GB KB, top priority |
+| **Self-hosted Community** | Docker (your infra) | Free (Apache 2.0 + restrictions) | ❌ **Forbidden by license** without Enterprise | Single workspace; the rest is limited by your infra |
 | **Self-hosted Premium** | AWS AMI (your VPC) | Paid (contact sales) | ❌ Single workspace | + WebApp branding + custom logo |
-| **Self-hosted Enterprise** | Docker + License | Contact sales | ✅ **Multi-tenant habilitado** con license | SSO, advanced permissions, LB para model providers |
-| **Education** | Cloud | Free para estudiantes/educadores | — | — |
+| **Self-hosted Enterprise** | Docker + License | Contact sales | ✅ **Multi-tenant enabled** with license | SSO, advanced permissions, LB for model providers |
+| **Education** | Cloud | Free for students/educators | — | — |
 
-**Restricción clave de la licencia OSS:** "you may not use the Dify source code to operate a multi-tenant environment" sin autorización escrita de Dify. Para un SaaS multi-cliente, **obligatorio comprar Enterprise**.
+**Key OSS license restriction:** "you may not use the Dify source code to operate a multi-tenant environment" without written authorization from Dify. For multi-customer SaaS, **Enterprise purchase is mandatory**.
 
 ### 4.2 GratiaMesh
 
-| Tier | Modelo | Precio |
+| Tier | Model | Price |
 |---|---|---|
-| **OSS (todo el código actual)** | Apache-2.0, self-hosted (tu infra) | Free. Sin restricciones, sin tiers, sin telemetría |
+| **OSS (all current code)** | Apache-2.0, self-hosted (your infra) | Free. No restrictions, no tiers, no telemetry |
 | **CLI** | `gratiamesh-cli` Apache-2.0 | Free |
-| **Roadmap: Plan "Cloud Hosted"** | No definido (sin producto en `OPEN_SOURCE_STRATEGY.md`) | — |
+| **Roadmap: "Cloud Hosted" plan** | Undefined (no product in `OPEN_SOURCE_STRATEGY.md`) | — |
 
-**Diferencia fundamental:** GratiaMesh **no tiene un modelo de monetización multi-tenant SaaS** todavía. La estrategia OSS (per `OPEN_SOURCE_STRATEGY.md`) es: el producto OSS es el producto; cualquier增值 se da por servicios / partners / enterprise features detrás de otra marca. No hay "Professional tier" ni "Enterprise tier" del producto OSS.
+**Fundamental difference:** GratiaMesh **does not have a multi-tenant SaaS monetization model** yet. The OSS strategy (per `OPEN_SOURCE_STRATEGY.md`) is: the OSS product is the product; any value-add comes via services / partners / enterprise features under another brand. There is no "Professional tier" or "Enterprise tier" of the OSS product.
 
 ---
 
-## 5. Público objetivo y casos de uso
+## 5. Target audience and use cases
 
 ### 5.1 Dify
 
-| Segmento | Caso de uso típico | Por qué encaja |
+| Segment | Typical use case | Why it fits |
 |---|---|---|
-| **Citizen developers / PMs** | Construir chatbot FAQ en una tarde sin tocar código | Drag-and-drop, RAG preconfigurado, publicar como WebApp |
-| **Equipos de operaciones** | Automatizar ticket triage / soporte nivel 1 | Visual workflow + HTTP tool + Knowledge base |
-| **PYMEs (< 50 personas)** | Customer support AI + internal Q&A portal | Sandbox gratis o $59/mes, deployment rápido |
-| **Startups en validación** | MVP de producto AI en 1-2 semanas | Time-to-market, templates, comunidad |
-| **Equipos de data science** | Experimentar con prompts y comparar LLMs | Prompt IDE, comparison view, múltiples providers |
-| **Enterprise (con presupuesto)** | Despliegue en su VPC con SSO y compliance | Premium/Enterprise plan con SOC2 |
+| **Citizen developers / PMs** | Build an FAQ chatbot in an afternoon without touching code | Drag-and-drop, preconfigured RAG, publish as WebApp |
+| **Operations teams** | Automate ticket triage / tier-1 support | Visual workflow + HTTP tool + Knowledge base |
+| **SMBs (< 50 people)** | Customer support AI + internal Q&A portal | Free Sandbox or $59/month, fast deployment |
+| **Validation-stage startups** | AI product MVP in 1-2 weeks | Time-to-market, templates, community |
+| **Data science teams** | Experiment with prompts and compare LLMs | Prompt IDE, comparison view, multiple providers |
+| **Enterprise (with budget)** | Deploy in their VPC with SSO and compliance | Premium/Enterprise plan with SOC2 |
 
-Casos confirmados públicos: Volvo Cars (AI & Data APAC), Ricoh (democratización de AI agents), Assessment Company (NLP pipelines), 19,000+ empleados en un Q&A bot corporativo.
+Public confirmed cases: Volvo Cars (AI & Data APAC), Ricoh (democratization of AI agents), Assessment Company (NLP pipelines), 19,000+ employees on one corporate Q&A bot.
 
 ### 5.2 GratiaMesh
 
-| Segmento | Caso de uso típico | Por qué encaja |
+| Segment | Typical use case | Why it fits |
 |---|---|---|
-| **Integradores / consultoras** (Segmento E) | Construir un backend de IA persistente para un cliente enterprise y mantenerlo años | Apache-2.0 puro, Go estático, predictable ops |
-| **Equipos de platform / infra** | Plataforma AI-as-a-Service interna (multi-cliente, multi-equipo) | Multi-tenant en PG, `background_jobs`, SeaweedFS, Bifrost |
-| **ONG / educación / PYME técnica** (Segmentos F + G) | Chatbot sobre knowledge local (papers, manuales, FAQs) sin enviar datos a la nube | 100% on-prem, sin telemetría, sin vendor lock-in |
-| **Proyectos OSS-embebido** | Incluir GratiaMesh como dependencia / fork dentro de un producto mayor | Apache-2.0, monolito Go, deployment trivial |
-| **Equipos que ya usan Bifrost** | Reutilizar el LLM gateway + añadir orchestration | Bifrost OSS, mismo modelo de despliegue |
+| **Integrators / consultancies** (Segment E) | Build a persistent AI backend for an enterprise client and maintain it for years | Pure Apache-2.0, static Go, predictable ops |
+| **Platform / infra teams** | Internal AI-as-a-Service platform (multi-client, multi-team) | Multi-tenant in PG, `background_jobs`, SeaweedFS, Bifrost |
+| **NGO / education / technical SMB** (Segments F + G) | Chatbot on local knowledge (papers, manuals, FAQs) without sending data to the cloud | 100% on-prem, no telemetry, no vendor lock-in |
+| **OSS-embedded projects** | Include GratiaMesh as dependency / fork inside a larger product | Apache-2.0, Go monolith, trivial deployment |
+| **Teams already using Bifrost** | Reuse the LLM gateway + add orchestration | Bifrost OSS, same deployment model |
 
-**Lo que GratiaMesh NO intenta resolver** (honesto):
-- No es una herramienta "para no-programadores". Requiere Go, Postgres, conocimiento de pgvector.
-- No tiene un marketplace ni un editor visual. Es API-first, código-first.
-- No es un SaaS. Cada instalación es self-hosted.
-
----
-
-## 6. Análisis crítico — fortalezas y debilidades relativas
-
-### 6.1 Donde Dify gana
-
-1. **Time-to-prototype:** una hora desde cero hasta un chatbot RAG publicado como WebApp. GratiaMesh requiere un dev senior + 1-2 semanas para hacer un setup equivalente vía API.
-2. **Ecosistema de tools y templates:** 50+ built-in tools, marketplace con apps compartidas, plantillas de community. GratiaMesh tiene ~10 tools opinados, no marketplace.
-3. **Editor visual:** invaluable para workshops, demos ejecutivas, validación rápida. GratiaMesh no tiene nada equivalente.
-4. **Versionado de apps y templates:** un workflow evoluciona por versiones. GratiaMesh trabaja con IDs inmutables.
-5. **MCP two-way nativo:** Dify v1.6 expone apps como MCP servers. GratiaMesh no lo hace todavía (Fase 4 del roadmap de grafos lo haría solo para grafos).
-6. **Observability integrations:** Langfuse, Opik, Arize Phoenix out-of-the-box. GratiaMesh tiene OTel nativo pero integrations nativas no.
-7. **Multi-tenant legalizado:** Dify Enterprise permite operar como SaaS multi-workspace. GratiaMesh permite multi-tenant técnicamente, pero no tiene producto SaaS.
-8. **Agnóstico al lenguaje de extensión:** plugins en Python y JS. GratiaMesh solo Go.
-
-### 6.2 Donde GratiaMesh gana
-
-1. **Costos de operación:** 1 binario Go + 4 contenedores vs 13 contenedores Python. Dify necesita mínimo 4 GiB RAM; GratiaMesh arranca con 2 GiB. En un K3s de 3 workers con 64 GB cada uno, GratiaMesh admite 10+ instancias; Dify admite 3-4 instancias.
-2. **Costo de infraestructura en producción:** Dify sin caché: $24-180/mes (estimate de checkthat.ai). GratiaMesh: $5-10/mes (Binario + Postgres + Tika + SeaweedFS en una sola VM).
-3. **Sin vendor lock-in:** Apache-2.0 puro (Dify OSS es Apache 2.0 + restricciones de multi-tenant). Cualquiera puede forkar y vender sin pedir permiso, en cualquier modelo.
-4. **Single binary, sin estado distribuido complejo:** un deploy es un binario + un volume. Dify necesita coordinar 5 servicios.
-5. **Stack opinionado y mínimo:** sin Redis, sin Weaviate obligatorio, sin Celery, sin broker. Solo PG. Esto baja drásticamente la superficie de CVE y la complejidad de operaciones.
-6. **Gobernanza y control:** porque todo es código Go en el mismo repo, una sola persona puede auditar de punta a punta. Dify requiere leer Python + TypeScript + plugins.
-7. **Multi-tenant real (en OSS):** la licencia OSS de Dify prohíbe multi-tenant sin comprar Enterprise. La de GratiaMesh (Apache-2.0) lo permite sin condiciones.
-8. **Persistencia como ciudadano de primera clase:** `background_jobs` con DLQ + idempotency + audit en PG. Dify usa Celery + Redis para esto (otro servicio que mantener).
-9. **Cumplimiento GDPR/soberanía de datos por construcción:** cero telemetría, cero SaaS, todos los datos locales. Dify Cloud no cumple esto out-of-the-box.
-10. **Integración nativa con Bifrost:** un único LLM gateway ya en el stack; Dify tiene su propio gateway.
-11. **Stack múltiple, single binary:** el binario sirve UI Astro estática embebida, API REST, SSE, y OpenAPI runtime. Dify separa web (Next.js) y api (Flask).
-12. **Documentación operativa local:** `docs/OPERATIONS.md`, `docs/DEPLOY.md` redactados para on-prem. Dify tiene documentación más amplia pero más genérica.
-
-### 6.3 Donde están parejos
-
-- **Funcionalidad de agente (Function Calling + tools + streaming):** ambos tienen SSE, fallback anti-loop, multi-tool calls. Dify tiene +50 tools preconfigurados; GratiaMesh tiene -10 pero customizables en Go.
-- **RAG básico (chunk + embed + vector + retrieve):** ambos cubren el 90%. Diferencias están en hybrid search, rerank, parent-child retrieval (Dify), vs graph memory + auto-extraction (GratiaMesh roadmap).
-- **Multi-LLM providers:** ambos soportan OpenAI-compatible + Anthropic + Google + Azure. GratiaMesh vía Bifrost; Dify vía su propio gateway.
-- **Soporte de formatos de documento:** ambos cubren PDF/DOCX/PPTX/XLSX/HTML/Markdown/EPUB.
+**What GratiaMesh does NOT try to solve** (honest):
+- Not a tool "for non-programmers." Requires Go, Postgres, pgvector know-how.
+- No marketplace or visual editor. API-first, code-first.
+- Not a SaaS. Every installation is self-hosted.
 
 ---
 
-## 7. Riesgos estratégicos identificados
+## 6. Critical analysis — relative strengths and weaknesses
 
-### 7.1 Riesgos para GratiaMesh al comparar con Dify
+### 6.1 Where Dify wins
 
-1. **Time-to-value:** un cliente que necesita "un chatbot FAQ en 1 semana" no puede esperar 2 semanas para configurar GratiaMesh. Si tu segmento prioritario es citizen developers, Dify te gana siempre.
-2. **Discoverability:** Dify tiene 147k stars + marketplace + comunidad Discord activa. GratiaMesh tiene una fracción minúscula de esa visibilidad. El "OSS mindshare" lo gana Dify por goleada.
-3. **Ecosistema de tools:** Dify tiene 50+ tools; tú tienes ~10. Un usuario espera al menos Google Search, Tavily, Slack, Notion, GitHub out-of-the-box. Esto exige 4-6 semanas de trabajo adicional solo para ponerse al 80%.
-4. **Editor visual:** sin esto, los talleres, demos ejecutivas y la retención de PMs/non-tech son mucho más difíciles.
-5. **Velocidad de releases:** Dify v1.15 (jun 2026) con 11,378 commits, 1,364 contribuidores, 165 releases. GratiaMesh tiene una fracción del equipo y mucho menos throughput.
+1. **Time-to-prototype:** one hour from zero to an RAG chatbot published as WebApp. GratiaMesh needs a senior dev + 1-2 weeks for an equivalent setup via API.
+2. **Tools and templates ecosystem:** 50+ built-in tools, marketplace with shared apps, community templates. GratiaMesh has ~10 opinionated tools, no marketplace.
+3. **Visual editor:** invaluable for workshops, executive demos, fast validation. GratiaMesh has nothing equivalent.
+4. **App and template versioning:** a workflow evolves by versions. GratiaMesh works with immutable IDs.
+5. **Native MCP two-way:** Dify v1.6 exposes apps as MCP servers. GratiaMesh does not yet (Phase 4 graph roadmap would do it only for graphs).
+6. **Observability integrations:** Langfuse, Opik, Arize Phoenix out of the box. GratiaMesh has native OTel but not native integrations.
+7. **Licensed multi-tenant:** Dify Enterprise allows operating as multi-workspace SaaS. GratiaMesh is multi-tenant technically, but has no SaaS product.
+8. **Extension-language agnostic:** plugins in Python and JS. GratiaMesh is Go only.
 
-### 7.2 Riesgos para Dify que GratiaMesh mitiga
+### 6.2 Where GratiaMesh wins
 
-1. **Coste a escala:** Dify Pro a $59/mes × 50 clientes = $2,950/mes solo en licencias. En un SaaS con 500 clientes, $29,500/mes. GratiaMesh OSS elimina ese coste.
-2. **Multi-tenant SaaS bloqueado por licencia:** para operar como SaaS con la licencia Dify, obligatorio Enterprise. GratiaMesh OSS lo permite.
-3. **Vendor lock-in del data plane:** si LangGenius sube precios o cierra, los deploys de Dify en producción quedan con una decisión pendiente. GratiaMesh: si GratiaMesh desaparece mañana, el código sigue siendo tuyo bajo Apache-2.0.
-4. **Stack overhead:** 13 contenedores en una VM pequeña. 5 minutos de cold start. 4 GiB mínimo. No apto para edge / on-prem restringido.
-5. **Complejidad operativa:** Dify = Python + Celery + Redis + Weaviate + Postgres + plugin_daemon + sandbox. GratiaMesh = Go + Postgres.
+1. **Operating costs:** 1 Go binary + 4 containers vs 13 Python containers. Dify needs at least 4 GiB RAM; GratiaMesh starts with 2 GiB. On a 3-worker K3s cluster with 64 GB each, GratiaMesh fits 10+ instances; Dify fits 3-4.
+2. **Production infrastructure cost:** Dify without cache: $24-180/month (checkthat.ai estimate). GratiaMesh: $5-10/month (binary + Postgres + Tika + SeaweedFS on one VM).
+3. **No vendor lock-in:** pure Apache-2.0 (Dify OSS is Apache 2.0 + multi-tenant restrictions). Anyone can fork and sell without permission, any model.
+4. **Single binary, no complex distributed state:** one deploy is one binary + one volume. Dify must coordinate 5 services.
+5. **Opinionated minimal stack:** no Redis, no mandatory Weaviate, no Celery, no broker. PG only. That drastically lowers CVE surface and ops complexity.
+6. **Governance and control:** because everything is Go code in one repo, one person can audit end-to-end. Dify requires reading Python + TypeScript + plugins.
+7. **Real multi-tenant (in OSS):** Dify OSS license forbids multi-tenant without buying Enterprise. GratiaMesh (Apache-2.0) allows it unconditionally.
+8. **Persistence as first-class citizen:** `background_jobs` with DLQ + idempotency + audit in PG. Dify uses Celery + Redis for this (another service to run).
+9. **GDPR / data sovereignty by design:** zero telemetry, zero SaaS, all data local. Dify Cloud does not meet this out of the box.
+10. **Native Bifrost integration:** one LLM gateway already in the stack; Dify has its own gateway.
+11. **Multiple stack, single binary:** the binary serves embedded static Astro UI, REST API, SSE, and OpenAPI runtime. Dify separates web (Next.js) and api (Flask).
+12. **Local operations documentation:** `docs/OPERATIONS.md`, `docs/DEPLOY.md` written for on-prem. Dify has broader but more generic docs.
+
+### 6.3 Where they are even
+
+- **Agent functionality (Function Calling + tools + streaming):** both have SSE, anti-loop fallback, multi-tool calls. Dify has 50+ preconfigured tools; GratiaMesh has ~10 but customizable in Go.
+- **Basic RAG (chunk + embed + vector + retrieve):** both cover 90%. Differences are hybrid search, rerank, parent-child retrieval (Dify) vs graph memory + auto-extraction (GratiaMesh roadmap).
+- **Multi-LLM providers:** both support OpenAI-compatible + Anthropic + Google + Azure. GratiaMesh via Bifrost; Dify via its own gateway.
+- **Document format support:** both cover PDF/DOCX/PPTX/XLSX/HTML/Markdown/EPUB.
 
 ---
 
-## 8. Conclusiones y recomendaciones
+## 7. Identified strategic risks
 
-### 8.1 Posicionamiento de mercado
+### 7.1 Risks for GratiaMesh when compared with Dify
 
-- **Dify ocupa la categoría "AI App Builder"**: orientación a **construir y publicar aplicaciones** rápidamente. Su buyer es el **PM / citizen developer** o el equipo que quiere time-to-market.
-- **GratiaMesh ocupa la categoría "AI Backend Platform"**: orientación a **operar y gobernar backends de IA** persistentes y a largo plazo. Su buyer es el **integrador / platform team / CTO** que necesita control, soberanía y extensibilidad.
-- **Matiz crítico 2026**: **GratiaMesh SÍ atiende a enterprise** — pero en **gobierno, cumplimiento, operación optimizada y extensibilidad para desarrolladores**, no en low-code/no-code ni en time-to-market para perfiles no-técnicos. La diferencia con Dify no es "tamaño de cliente" sino **"qué necesita el cliente"**: Dify resuelve "quiero publicar una app AI en 1 semana"; GratiaMesh resuelve "necesito un backend AI persistente, gobernable, auditable, integrable con mi Keycloak, con compliance SOC2-ready, multi-tenant en mi propia infra, que pueda operar a 3 años vista sin vendor lock-in".
-- **Cliente enterprise típico para GratiaMesh**: banca, gov, salud, utilities (Grupo Aguas, banca mediana, ayuntamientos grandes como Demo) que ya tienen:
-  - Keycloak / OIDC provider corporativo.
-  - PostgreSQL corporativo (no SaaS).
-  - Compliance officer pidiendo SOC2/ISO27001.
-  - Equipo de platform que quiere extender y mantener.
-  - Vocación de "build, no buy" para IA.
-- **Cliente enterprise típico para Dify**: equipos de marketing, soporte, operaciones internas que necesitan prototipar y desplegar apps AI rápido, sin equipo de platform, sin compliance estricto.
-- **Solapamiento real**: ambos soportan RAG + agentes + chat. En esos casos, la decisión suele caer en quién es el **integrador** (dev vs no-dev) y cuál es el **horizonte** (MVP semanas vs plataforma años).
+1. **Time-to-value:** a client who needs "an FAQ chatbot in 1 week" cannot wait 2 weeks to configure GratiaMesh. If your priority segment is citizen developers, Dify always wins.
+2. **Discoverability:** Dify has 147k stars + marketplace + active Discord community. GratiaMesh has a tiny fraction of that visibility. Dify wins OSS mindshare by a landslide.
+3. **Tools ecosystem:** Dify has 50+ tools; you have ~10. Users expect at least Google Search, Tavily, Slack, Notion, GitHub out of the box. That takes 4-6 extra weeks just to reach 80%.
+4. **Visual editor:** without it, workshops, executive demos, and PM/non-tech retention are much harder.
+5. **Release velocity:** Dify v1.15 (Jun 2026) with 11,378 commits, 1,364 contributors, 165 releases. GratiaMesh has a fraction of the team and much less throughput.
 
-### 8.2 Recomendaciones para GratiaMesh (estratégicas)
+### 7.2 Risks for Dify that GratiaMesh mitigates
 
-1. **No competir en la superficie de Dify (editor visual, marketplace web).** Es una batalla perdida en recursos y ecosistema. Tu diferenciador es la **profundidad operativa**, no la amplitud de UI.
-2. **Acelerar el roadmap de Fase 4 (graph memory + extracción de entidades).** Es una **ventaja diferencial real** que Dify no tiene. Ningún Dify alternative (Flowise, Langflow, n8n) tiene grafo automático + búsqueda semántica por entidades + visualización por knowledge.
-3. **Documentar y publicar la "diferencia operativa"**: 1 binario, 4 contenedores, 16 MB, $5-10/mes en infra, sin vendor lock-in. Es un mensaje potente para CTOs / SREs. Hacerlo visible en README y en talks.
-4. **Construir las integraciones críticas que faltan (MCP server, integrations de observability).** Esto reduce el coste de adopción para integradores. 4-6 semanas de trabajo bien priorizado.
-5. **No buscar convertirse en SaaS multi-tenant.** Tu modelo Apache-2.0 te da la libertad de que otros lo sean (partners / integradores). Mantenerse OSS puro es la fortaleza.
-6. **Definir un "perfil de adopción claro"**: si GratiaMesh está dirigido a equipos de 3-10 personas que construyen backends de IA, el messaging debe ser claro sobre eso. Si está dirigido a PYMEs non-tech, falta el editor visual (y eso requiere otra estrategia).
-7. **Atender a enterprise en gobierno/cumplimiento/operación** — los items §11.7 (RBAC+OIDC), §11.8 (SOC2/ISO27001), §11.4 (versionado de agents), §11.13 (vector stores alternativos), §11.9 (ecosistema de tools) son la base de credibilidad para el segmento enterprise. Sin OIDC, sin audit trail, sin compliance-friendly, no llegas a banca ni gov.
-8. **Cerrar la brecha de ecosystem de tools en Q3-Q4 2026** — sin Google Search, sin email, sin Slack, un agente en GratiaMesh es un "query tu knowledge y nada más". Esto es lo que frena adopción enterprise real.
+1. **Cost at scale:** Dify Pro at $59/month × 50 clients = $2,950/month in licenses alone. At 500 clients on a SaaS, $29,500/month. GratiaMesh OSS removes that cost.
+2. **Multi-tenant SaaS blocked by license:** to operate as SaaS with Dify's license, Enterprise is mandatory. GratiaMesh OSS allows it.
+3. **Data-plane vendor lock-in:** if LangGenius raises prices or shuts down, production Dify deploys face a pending decision. GratiaMesh: if GratiaMesh disappeared tomorrow, the code remains yours under Apache-2.0.
+4. **Stack overhead:** 13 containers on a small VM. 5-minute cold start. 4 GiB minimum. Not suited to edge / constrained on-prem.
+5. **Operational complexity:** Dify = Python + Celery + Redis + Weaviate + Postgres + plugin_daemon + sandbox. GratiaMesh = Go + Postgres.
 
-### 8.3 Recomendaciones para el roadmap inmediato
+---
 
-| Roadmap | Alineado con Dify? | Recomendación |
+## 8. Conclusions and recommendations
+
+### 8.1 Market positioning
+
+- **Dify occupies the "AI App Builder" category**: focused on **building and publishing applications** quickly. Buyer is the **PM / citizen developer** or team chasing time-to-market.
+- **GratiaMesh occupies the "AI Backend Platform" category**: focused on **operating and governing persistent long-lived AI backends**. Buyer is the **integrator / platform team / CTO** who needs control, sovereignty, and extensibility.
+- **Critical nuance 2026**: **GratiaMesh DOES serve enterprise** — but on **governance, compliance, optimized operations, and developer extensibility**, not low-code/no-code or time-to-market for non-technical profiles. The difference with Dify is not "client size" but **"what the client needs"**: Dify answers "I want to publish an AI app in 1 week"; GratiaMesh answers "I need a persistent, governable, auditable AI backend integrated with my Keycloak, SOC2-ready compliance, multi-tenant on my own infra, operable for 3+ years without vendor lock-in".
+- **Typical enterprise client for GratiaMesh**: banking, gov, health, utilities (Grupo Aguas, mid-size banks, large municipalities like Demo) who already have:
+  - Corporate Keycloak / OIDC provider.
+  - Corporate PostgreSQL (not SaaS).
+  - Compliance officer asking for SOC2/ISO27001.
+  - Platform team that wants to extend and maintain.
+  - "Build, not buy" vocation for AI.
+- **Typical enterprise client for Dify**: marketing, support, internal operations teams who need to prototype and deploy AI apps fast, without platform team, without strict compliance.
+- **Real overlap**: both support RAG + agents + chat. In those cases the decision usually hinges on who is the **integrator** (dev vs non-dev) and the **horizon** (MVP weeks vs platform years).
+
+### 8.2 Strategic recommendations for GratiaMesh
+
+1. **Do not compete on Dify's surface (visual editor, web marketplace).** Lost battle on resources and ecosystem. Your differentiator is **operational depth**, not UI breadth.
+2. **Accelerate Phase 4 roadmap (graph memory + entity extraction).** It is a **real differentiator** Dify lacks. No Dify alternative (Flowise, Langflow, n8n) has automatic graph + semantic search by entities + per-knowledge visualization.
+3. **Document and publish the "operational difference"**: 1 binary, 4 containers, 16 MB, $5-10/month infra, no vendor lock-in. Strong message for CTOs / SREs. Make it visible in README and talks.
+4. **Build missing critical integrations (MCP server, observability integrations).** Lowers adoption cost for integrators. 4-6 weeks of well-prioritized work.
+5. **Do not try to become multi-tenant SaaS.** Your Apache-2.0 model lets others do it (partners / integrators). Staying pure OSS is the strength.
+6. **Define a clear "adoption profile"**: if GratiaMesh targets 3-10 person teams building AI backends, messaging must be clear. If it targets non-tech SMBs, the visual editor is missing (different strategy).
+7. **Serve enterprise on governance/compliance/operations** — items §11.7 (RBAC+OIDC), §11.8 (SOC2/ISO27001), §11.4 (agent versioning), §11.13 (alternate vector stores), §11.9 (tools ecosystem) are credibility base for enterprise segment. Without OIDC, audit trail, compliance-friendly posture, you do not reach banking or gov.
+8. **Close the tools ecosystem gap in Q3-Q4 2026** — without Google Search, email, Slack, a GratiaMesh agent is "query your knowledge and nothing else." That blocks real enterprise adoption.
+
+### 8.3 Immediate roadmap recommendations
+
+| Roadmap | Aligned with Dify? | Recommendation |
 |---|---|---|
-| **Fase 4 graph memory** (5-6 sem) | ❌ No lo tiene Dify | **Acelerar**. Es tu moat. |
-| **MCP two-way** (2-3 sem) | ✅ Dify lo tiene en v1.6 | **Implementar para Fase 4 (grafo via MCP) + agentes tools via MCP** |
-| **Editor visual de workflows** | ✅ Dify core | **NO hacer**. Es 6+ meses de trabajo y no es tu posicionamiento. |
-| **Marketplace de tools/templates** | ✅ Dify core | **NO hacer un marketplace web**. Mejor **GitHub-as-marketplace con CLI** (2-3 sem). |
-| **Búsqueda semántica por metadata** | ✅ Dify v1.1+ | **Implementar en Fase 4** (metadata sobre knowledge chunks). |
-| **Integrations Langfuse / Opik** | ✅ Dify oficial | **Posponer**. Ya tienes OTel nativo. Si el cliente lo pide, se integra en 1-2 días. |
-| **Build de un CLI más completo** | ⚠️ Ya tienes uno | **Seguir mejorándolo**. Es el "low-cost onboarding" para integradores. |
-| **OIDC + Keycloak** (2-3 sem) | 🟡 Dify Pro/Enterprise | **Sí** — abre enterprise (banca, gov, salud). |
-| **Compliance controls (SECURITY.md, threat model, SBOM, secret rotation)** (4-6 sem) | ❌ no es producto, es gogobierno | **Sí** — pre-requisito para SOC2 futuro. |
-| **Ecosistema de tools (Google Search, SendGrid, Slack, GitHub, S3)** (6-8 sem) | ✅ Dify 50+ | **Sí** — cubre el 80% de la demanda enterprise. |
-| **Chunking strategies (recursive + parent-child)** (4-5 sem) | ✅ Dify General/Parent-child | **Sí** — Q4 2026. |
-| **Versionado de agents** (2-3 sem) | ✅ Dify Version Control | **Sí** — Q1 2027, para audit + rollback. |
-| **Citation/attribution + Retrieval testing tool** (3-4 sem) | ✅ Dify | **Sí** — Q4 2026, alta utilidad. |
-| **Dify Sandbox-like (WFS)** (4-6 sem) | ✅ Dify sandbox | **Sí** — Q1 2027, para custom scripts runtime. |
-| **Vector store providers (Qdrant)** (2-3 sem) | ✅ Dify 9 opciones | **Diferido** — pgvector cubre 90%; solo si surge demanda. |
-| **Multi-tenant workspaces explícitos** (4-6 sem) | ✅ Dify Enterprise | **Diferido** — solo si SaaS gestionado futuro. |
-| **RBAC granular in-house** (3-4 sem) | 🟡 Dify 18m retrasado | **Diferido** — OIDC cubre el 80% de enterprise. |
+| **Phase 4 graph memory** (5-6 wk) | ❌ Dify does not have it | **Accelerate**. It is your moat. |
+| **MCP two-way** (2-3 wk) | ✅ Dify has it in v1.6 | **Implement for Phase 4 (graph via MCP) + agent tools via MCP** |
+| **Visual workflow editor** | ✅ Dify core | **Do NOT**. 6+ months of work and not your positioning. |
+| **Tools/templates marketplace** | ✅ Dify core | **Do NOT build a web marketplace**. Prefer **GitHub-as-marketplace with CLI** (2-3 wk). |
+| **Semantic search by metadata** | ✅ Dify v1.1+ | **Implement in Phase 4** (metadata on knowledge chunks). |
+| **Langfuse / Opik integrations** | ✅ Dify official | **Defer**. You already have native OTel. If client asks, integrate in 1-2 days. |
+| **More complete CLI** | ⚠️ You already have one | **Keep improving**. Low-cost onboarding for integrators. |
+| **OIDC + Keycloak** (2-3 wk) | 🟡 Dify Pro/Enterprise | **Yes** — opens enterprise (banking, gov, health). |
+| **Compliance controls (SECURITY.md, threat model, SBOM, secret rotation)** (4-6 wk) | ❌ not product, governance | **Yes** — prerequisite for future SOC2. |
+| **Tools ecosystem (Google Search, SendGrid, Slack, GitHub, S3)** (6-8 wk) | ✅ Dify 50+ | **Yes** — covers 80% of enterprise demand. |
+| **Chunking strategies (recursive + parent-child)** (4-5 wk) | ✅ Dify General/Parent-child | **Yes** — Q4 2026. |
+| **Agent versioning** (2-3 wk) | ✅ Dify Version Control | **Yes** — Q1 2027, for audit + rollback. |
+| **Citation/attribution + Retrieval testing tool** (3-4 wk) | ✅ Dify | **Yes** — Q4 2026, high utility. |
+| **Dify Sandbox-like (WFS)** (4-6 wk) | ✅ Dify sandbox | **Yes** — Q1 2027, for custom script runtime. |
+| **Vector store providers (Qdrant)** (2-3 wk) | ✅ Dify 9 options | **Deferred** — pgvector covers 90%; only if demand appears. |
+| **Explicit multi-tenant workspaces** (4-6 wk) | ✅ Dify Enterprise | **Deferred** — only if managed SaaS in future. |
+| **In-house granular RBAC** (3-4 wk) | 🟡 Dify 18m delayed | **Deferred** — OIDC covers 80% of enterprise. |
 
-### 8.4 Veredicto final
+### 8.4 Final verdict
 
-> **GratiaMesh y Dify sirven a compradores distintos.** Tu roadmap actual (Fase 4 graph memory + búsqueda semántica + visualización) **es el diferenciador correcto**: Dify no lo tiene, y construirlo internamente en Go (sin Python sidecar) te da un activo único en el ecosistema. **No hay razón estratégica de pivotar a competir con Dify**; hay razón estratégica de **profundizar en lo que Dify no hace** y hacer que el mensaje "GratiaMesh = backend de IA OSS sin vendor lock-in, 1 binario, 4 contenedores, graph memory automático" sea cristalino en README, docs y talks.
-
----
-
-## 9. Resumen de una línea
-
-> **Dify = WordPress de LLM apps (visual, no-code, multi-tenant SaaS de pago).** **GratiaMesh = Rails de LLM backends (programático, code-first, OSS puro, opinión fuerte sobre persistencia y multi-tenant en PG).** No compiten frontalmente; compiten en la fase de adopción (MVP rápido vs plataforma a 3+ años).
+> **GratiaMesh and Dify serve different buyers.** Your current roadmap (Phase 4 graph memory + semantic search + visualization) **is the right differentiator**: Dify does not have it, and building it in Go internally (no Python sidecar) gives you a unique asset in the ecosystem. **There is no strategic reason to pivot and compete with Dify**; there is strategic reason to **go deep on what Dify does not do** and make the message "GratiaMesh = OSS AI backend without vendor lock-in, 1 binary, 4 containers, automatic graph memory" crystal clear in README, docs, and talks.
 
 ---
 
-## 10. Roadmap comparativo (jun 2026 → próximos 12-24 meses)
+## 9. One-line summary
 
-> Roadmap Dify oficial: `https://roadmap.dify.ai/en/roadmap` (powered by Featurebase). Estado verificado: 2 items **Planned** + 8 **In Progress** + 35 **Completed**. Roadmap GratiaMesh: este análisis + `docs/GRAPH_MEMORY_PLAN.md` + `docs/RAG_ARCHITECTURES_ANALYSIS.md` + `docs/DUCKDB_OPPORTUNITIES.md` + `TODO.md`.
+> **Dify = WordPress of LLM apps (visual, no-code, paid multi-tenant SaaS).** **GratiaMesh = Rails of LLM backends (programmatic, code-first, pure OSS, strong opinion on persistence and multi-tenant in PG).** They do not compete head-on; they compete at adoption phase (fast MVP vs platform for 3+ years).
 
-### 10.1 Roadmap Dify — qué viene (estado a 2026-06-29)
+---
 
-**Planned (2) — futuro:**
+## 10. Comparative roadmap (Jun 2026 → next 12-24 months)
 
-| # | Item | Descripción | Votos | Implicación para GratiaMesh |
+> Official Dify roadmap: `https://roadmap.dify.ai/en/roadmap` (powered by Featurebase). Verified status: 2 items **Planned** + 8 **In Progress** + 35 **Completed**. GratiaMesh roadmap: this analysis + `docs/GRAPH_MEMORY_PLAN.md` + `docs/RAG_ARCHITECTURES_ANALYSIS.md` + `docs/DUCKDB_OPPORTUNITIES.md` + `TODO.md`.
+
+### 10.1 Dify roadmap — what is coming (status as of 2026-06-29)
+
+**Planned (2) — future:**
+
+| # | Item | Description | Votes | Implication for GratiaMesh |
 |---|------|-------------|-------|------------------------------|
-| P1 | **Skill Management** | "Extract business SOPs from agent prompts into centrally managed, versioned resources that any Agent can reuse. Edit once, apply everywhere." | 82 | Converge con tu idea de **prompts editables en admin** (T4.2-A del `GRAPH_MEMORY_PLAN.md`). Si Dify lo hace primero, **tu diferenciador es hacerlo open-source y programático** (no visual). |
-| P2 | **Skill in Dify** | Capacidades de las apps Workflow expuestas como **CLI** para ser invocadas por runtimes externos (Agent Runtime). | 64 | Converge con tu `gratiamesh-cli` (Apache-2.0, scaffold inicial). Tu CLI ya está en este terreno; Dify aún lo está planeando. **Difieres 1-2 años por delante en CLI-first.** |
+| P1 | **Skill Management** | "Extract business SOPs from agent prompts into centrally managed, versioned resources that any Agent can reuse. Edit once, apply everywhere." | 82 | Converges with your **admin-editable prompts** idea (T4.2-A in `GRAPH_MEMORY_PLAN.md`). If Dify ships first, **your differentiator is doing it open-source and programmatically** (not visual). |
+| P2 | **Skill in Dify** | Workflow app capabilities exposed as **CLI** for external runtimes (Agent Runtime). | 64 | Converges with `gratiamesh-cli` (Apache-2.0, initial scaffold). Your CLI is already here; Dify is still planning. **You are 1-2 years ahead on CLI-first.** |
 
-**In Progress (8) — ya en construcción:**
+**In Progress (8) — already under construction:**
 
-| # | Item | ETA original | Tag | Implicación para GratiaMesh |
+| # | Item | Original ETA | Tag | Implication for GratiaMesh |
 |---|------|--------------|-----|------------------------------|
-| IP1 | **Access control** (role + resource granular dentro del workspace) | Dec 30, 2024 ⚠️ (retrasado 18 meses) | Enterprise | Tu T4.6+ ya menciona RBAC granular por collection. **No compites aquí**: tu cliente objetivo no es enterprise. |
-| IP2 | **Role management** | Dec 30, 2024 ⚠️ (retrasado 18 meses) | Enterprise | Mismo análisis que IP1. |
-| IP3 | **New Agent Node** | n/a | Community | Converge con tu Eino ADK runtime (commit `847be13a`). Dify sigue mejorando su Agent Node. **Tu equivalente es un DAG declarativo en código Go**, no un canvas. |
-| IP4 | **Dify CLI** | n/a | Community | Ver P2 arriba. **Tu CLI ya existe (v0.0+)**. |
-| IP5 | **HITL IM Channel Integration** | n/a | Community | Human-in-the-loop sobre IM (Slack, Teams, etc.). Tu `TODO.md` no lo tiene. **Brecha real** si el cliente objetivo usa chat corporativo. |
-| IP6 | **Subgraph expansion ability** | n/a | Community | Sub-grafos reutilizables. Dify lo construye como concepto visual; tú ya lo tienes con `compose.Graph` + `AgentTool` (sub-agentes como tools en Eino). |
-| IP7 | **App Multi-Environment Deployment** | n/a | Enterprise | Dev/Staging/Prod. Converge con tu `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`. **No es prioridad para GratiaMesh OSS** (single-binary deploy es dogma). |
-| IP8 | **Workflow Snippet** | n/a | Community | Snippets reusables de workflow. Dify lo construye como plantillas; tú lo construyes como **biblioteca de ejemplos Go** (más code, menos visual). |
+| IP1 | **Access control** (granular role + resource in workspace) | Dec 30, 2024 ⚠️ (18 months late) | Enterprise | Your T4.6+ already mentions granular RBAC per collection. **Do not compete here**: your target client is not enterprise-only. |
+| IP2 | **Role management** | Dec 30, 2024 ⚠️ (18 months late) | Enterprise | Same analysis as IP1. |
+| IP3 | **New Agent Node** | n/a | Community | Converges with your Eino ADK runtime (commit `847be13a`). Dify keeps improving Agent Node. **Your equivalent is declarative DAG in Go code**, not a canvas. |
+| IP4 | **Dify CLI** | n/a | Community | See P2 above. **Your CLI already exists (v0.0+)**. |
+| IP5 | **HITL IM Channel Integration** | n/a | Community | Human-in-the-loop on IM (Slack, Teams, etc.). Your `TODO.md` lacks it. **Real gap** if target client lives in corporate chat. |
+| IP6 | **Subgraph expansion ability** | n/a | Community | Reusable sub-graphs. Dify builds it as a visual concept; you already have `compose.Graph` + `AgentTool` (sub-agents as tools in Eino). |
+| IP7 | **App Multi-Environment Deployment** | n/a | Enterprise | Dev/Staging/Prod. Converges with `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`. **Not a priority for GratiaMesh OSS** (single-binary deploy is dogma). |
+| IP8 | **Workflow Snippet** | n/a | Community | Reusable workflow snippets. Dify builds templates; you build a **Go example library** (more code, less visual). |
 
-**Completado (35) — relevante para no duplicar trabajo:**
+**Completed (35) — relevant to avoid duplicate work:**
 
-Items ya en producto: **RAG 2.0 (pipeline orchestration)**, **MCP in Dify**, **Human-in-the-loop**, **File upload/transfer entre nodes**, **Elif/Loop/doc-extractor node**, **Custom branding & UI**, **Workflow async execute**, **Version Control**, **Parallel Execution**, **Structured output support**...
+Items already in product: **RAG 2.0 (pipeline orchestration)**, **MCP in Dify**, **Human-in-the-loop**, **File upload/transfer between nodes**, **Elif/Loop/doc-extractor node**, **Custom branding & UI**, **Workflow async execute**, **Version Control**, **Parallel Execution**, **Structured output support**...
 
-> **Observación importante:** Dify tiene **2 items Planned + 8 In Progress + 35 Completed = 45 items en roadmap público**. **Ninguno de ellos es "knowledge graph automático" o "extracción de entidades desde chunks"**. Tu Fase 4 (graph memory + extracción de entidades + búsqueda semántica) **no es territorio de Dify**.
+> **Important note:** Dify has **2 Planned + 8 In Progress + 35 Completed = 45 public roadmap items**. **None of them is "automatic knowledge graph" or "entity extraction from chunks".** Your Phase 4 (graph memory + entity extraction + semantic search) **is not Dify's territory**.
 
-### 10.2 Roadmap GratiaMesh — qué viene (resumen de los planes aprobados)
+### 10.2 GratiaMesh roadmap — what is coming (summary of approved plans)
 
-**Q3 2026 (en curso) — Fase 4 graph memory (5-6 semanas):**
+**Q3 2026 (in progress) — Phase 4 graph memory (5-6 weeks):**
 
-| Tarea | Estado | Convergencia con Dify |
+| Task | Status | Convergence with Dify |
 |-------|--------|------------------------|
-| T4.1 — Migración `00029_graph_text_extraction.sql` | 🟡 sin commitear | ❌ Dify no lo tiene |
-| T4.2 — `internal/textgraphsvc/` (extractor + prompt template + JSON Schema) | 🟡 sin commitear | ❌ |
-| T4.3 — Worker `ExtractEntitiesJob` + wiring con ingest | ⬜ | ❌ |
-| T4.4 — Embeddings sobre nodos + búsqueda semántica con RRF | ⬜ | ❌ |
+| T4.1 — Migration `00029_graph_text_extraction.sql` | 🟡 uncommitted | ❌ Dify does not have it |
+| T4.2 — `internal/textgraphsvc/` (extractor + prompt template + JSON Schema) | 🟡 uncommitted | ❌ |
+| T4.3 — Worker `ExtractEntitiesJob` + ingest wiring | ⬜ | ❌ |
+| T4.4 — Embeddings on nodes + semantic search with RRF | ⬜ | ❌ |
 | T4.5 — Endpoints `extraction-config` + `graph/render` | ⬜ | ❌ |
 | T4.6 — UI `knowledge.astro` Graph view + Settings (Cytoscape.js) | ⬜ | ❌ |
-| T4.7 — Tests E2E + merge + docs | ⬜ | ❌ |
+| T4.7 — E2E tests + merge + docs | ⬜ | ❌ |
 
-**Q3-Q4 2026 (planeado) — DUCKDB Fase 1 (text-graph sobre Parquet/CSV en S3):**
+**Q3-Q4 2026 (planned) — DUCKDB Phase 1 (text-graph on Parquet/CSV in S3):**
 
-| Tarea | Convergencia con Dify |
+| Task | Convergence with Dify |
 |-------|------------------------|
-| Migración `00029_parquet_knowledge.sql` | ❌ Dify no indexa Parquet/CSV en S3 directamente (lo hace en su KB pero no con SQL) |
-| `internal/duckdbsvc/` con `Engine` + `AttachS3` | ❌ |
+| Migration `00029_parquet_knowledge.sql` | ❌ Dify does not index Parquet/CSV on S3 directly (KB ingest yes, not SQL) |
+| `internal/duckdbsvc/` with `Engine` + `AttachS3` | ❌ |
 | Tool `internal/tools/parquet_query.go` (sync, read-only) | ❌ |
-| `source_type=parquet` y `csv-tabular` como tipos válidos | ❌ |
+| `source_type=parquet` and `csv-tabular` as valid types | ❌ |
 
-**Q4 2026 — Documentado pero no iniciado:**
+**Q4 2026 — Documented but not started:**
 
-- Text-to-SQL genérico sobre warehouses (Fase 2 DUCKDB) — `docs/DUCKDB_OPPORTUNITIES.md`
-- Sandbox system (custom scripts runtime) — `docs/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`
+- Generic text-to-SQL on warehouses (DUCKDB Phase 2) — `docs/DUCKDB_OPPORTUNITIES.md`
+- Sandbox system (custom script runtime) — `docs/WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`
 - Guardrails system — `docs/GUARDRAILS_RULES.md`
-- HITL sobre IM — **brecha real con Dify IP5** (ver §10.3)
-- Workflows lineales (sin LLM) — mismo plan
+- HITL on IM — **real gap vs Dify IP5** (see §10.3)
+- Linear workflows (no LLM) — same plan
 - Computer use (Firecrawl, Tavily, Browserbase) — `TODO.md` L49
 
-**Sin roadmap formal pero mencionado:**
+**No formal roadmap but mentioned:**
 
-- **MCP two-way (server side)** — Dify lo tiene (Completed). Tú tienes cliente parcial. Brecha real para Segmento A (integradores).
-- **CLI CRUD completo** — scaffold inicial en `gratiamesh-cli/`. Por delante de Dify (que aún lo está planeando).
-- **RBAC granular** — Dify lleva 18 meses de retraso. Tú no tienes nada en roadmap; bajo prioridad para tu segmento.
-- **Vector store externo (Qdrant)** — TODO §Paridad v1. Opcional, no core.
+- **MCP two-way (server side)** — Dify has it (Completed). You have partial client. Real gap for Segment A (integrators).
+- **Full CLI CRUD** — initial scaffold in `gratiamesh-cli/`. Ahead of Dify (still planning).
+- **Granular RBAC** — Dify 18 months late. You have nothing on roadmap; low priority for your segment.
+- **External vector store (Qdrant)** — TODO §Parity v1. Optional, not core.
 
-### 10.3 Tabla comparativa de roadmaps
+### 10.3 Comparative roadmap table
 
-| Item futuro | Dify estado | GratiaMesh estado | Quién llega antes (estimación) | Quien lo hace OSS |
+| Future item | Dify status | GratiaMesh status | Who arrives first (estimate) | Who ships OSS |
 |-------------|-------------|-------------------|-------------------------------|---------------------|
-| **Extracción entidades desde chunks** | ❌ no en roadmap | 🟡 **T4.2-T4.3 en curso** | **GratiaMesh (6 meses ventaja)** | Solo GratiaMesh |
-| **Grafo de conocimiento visualizable** | ❌ no en roadmap | 🟡 T4.6 (mes 3) | **GratiaMesh** | Solo GratiaMesh |
-| **Búsqueda semántica por entidades** | ❌ no en roadmap | 🟡 T4.4 (mes 4) | **GratiaMesh** | Solo GratiaMesh |
-| **Prompts editables en admin** | 🟡 P1 (Skill Mgmt) Planned | 🟡 T4.6 Settings tab | Parejos; Dify va visual, tú programático | Dify NO OSS; GratiaMesh SÍ |
-| **CLI para invocar apps** | 🟡 P2 Planned (Skill in Dify) | ✅ **gratiamesh-cli ya existe** (scaffold) | **GratiaMesh (1-2 años ventaja)** | Solo GratiaMesh |
-| **Sub-grafos reusables** | 🟡 IP6 In Progress | ✅ **AgentTool en eino** (commit `847be13a`) | **GratiaMesh (12-18 meses ventaja)** | Solo GratiaMesh |
-| **MCP two-way** | ✅ Completed v1.6 | 🟡 cliente parcial; server no en roadmap | **Dify (6-12 meses ventaja)** | Dify OSS (limitado) |
-| **HITL sobre IM** | 🟡 IP5 In Progress | ❌ no en roadmap | **Dify (12+ meses ventaja)** | Dify OSS |
-| **Multi-Environment Deploy** | 🟡 IP7 In Progress | ❌ contra dogma (single-binary) | Dify (pero no aplica a tu target) | Dify Enterprise |
-| **RBAC granular / Role mgmt** | 🟡 IP1+IP2 In Progress (retrasado 18m) | ❌ no en roadmap | **Dify (cuando lo entregue)** | Dify Enterprise |
-| **Custom branding & UI** | ✅ Completed | ✅ astro brand configs | Parejos | Ambos |
-| **Workflow async execute** | ✅ Completed | ✅ (background_jobs) | Empate | Ambos |
-| **Structured output support** | ✅ Completed | ✅ (JSON Schema en Bifrost) | Empate | Ambos |
-| **Parallel Execution** | ✅ Completed | ✅ (errgroup) | Empate | Ambos |
-| **Version Control de apps** | ✅ Completed | ❌ no en roadmap | Dify | Dify (limitado OSS) |
-| **Sandbox seguro para user code** | ✅ (`dify-sandbox`) | ⬜ `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` | **Dify (ya en producto)** | Dify OSS |
-| **RAG 2.0 pipeline orchestration visual** | ✅ Completed | ❌ (no hay editor visual) | **Dify** (categoría distinta) | Dify OSS |
-| **OLAP / SQL sobre Parquet/CSV** | ❌ no en roadmap | 🟡 DUCKDB Fase 1 (Q3-Q4 2026) | **GratiaMesh** | Solo GratiaMesh |
-| **Text-to-SQL warehouses** | ❌ no en roadmap | 🟡 DUCKDB Fase 2 (Q4 2026) | **GratiaMesh** | Solo GratiaMesh |
+| **Entity extraction from chunks** | ❌ not on roadmap | 🟡 **T4.2-T4.3 in progress** | **GratiaMesh (6 month lead)** | GratiaMesh only |
+| **Visualizable knowledge graph** | ❌ not on roadmap | 🟡 T4.6 (month 3) | **GratiaMesh** | GratiaMesh only |
+| **Semantic search by entities** | ❌ not on roadmap | 🟡 T4.4 (month 4) | **GratiaMesh** | GratiaMesh only |
+| **Admin-editable prompts** | 🟡 P1 (Skill Mgmt) Planned | 🟡 T4.6 Settings tab | Even; Dify visual, you programmatic | Dify NOT OSS; GratiaMesh yes |
+| **CLI to invoke apps** | 🟡 P2 Planned (Skill in Dify) | ✅ **`gratiamesh-cli` exists** (scaffold) | **GratiaMesh (1-2 year lead)** | GratiaMesh only |
+| **Reusable sub-graphs** | 🟡 IP6 In Progress | ✅ **AgentTool in Eino** (commit `847be13a`) | **GratiaMesh (12-18 month lead)** | GratiaMesh only |
+| **MCP two-way** | ✅ Completed v1.6 | 🟡 partial client; server not on roadmap | **Dify (6-12 month lead)** | Dify OSS (limited) |
+| **HITL on IM** | 🟡 IP5 In Progress | ❌ not on roadmap | **Dify (12+ month lead)** | Dify OSS |
+| **Multi-Environment Deploy** | 🟡 IP7 In Progress | ❌ against dogma (single-binary) | Dify (but not your target) | Dify Enterprise |
+| **Granular RBAC / Role mgmt** | 🟡 IP1+IP2 In Progress (18m late) | ❌ not on roadmap | **Dify (when delivered)** | Dify Enterprise |
+| **Custom branding & UI** | ✅ Completed | ✅ astro brand configs | Tie | Both |
+| **Workflow async execute** | ✅ Completed | ✅ (`background_jobs`) | Tie | Both |
+| **Structured output support** | ✅ Completed | ✅ (JSON Schema in Bifrost) | Tie | Both |
+| **Parallel Execution** | ✅ Completed | ✅ (`errgroup`) | Tie | Both |
+| **App Version Control** | ✅ Completed | ❌ not on roadmap | Dify | Dify (limited OSS) |
+| **Secure sandbox for user code** | ✅ (`dify-sandbox`) | ⬜ `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` | **Dify (already in product)** | Dify OSS |
+| **Visual RAG 2.0 pipeline orchestration** | ✅ Completed | ❌ (no visual editor) | **Dify** (different category) | Dify OSS |
+| **OLAP / SQL on Parquet/CSV** | ❌ not on roadmap | 🟡 DUCKDB Phase 1 (Q3-Q4 2026) | **GratiaMesh** | GratiaMesh only |
+| **Text-to-SQL warehouses** | ❌ not on roadmap | 🟡 DUCKDB Phase 2 (Q4 2026) | **GratiaMesh** | GratiaMesh only |
 
-### 10.4 Convergencias (Dify hace → GratiaMesh debería reaccionar)
+### 10.4 Convergences (Dify ships → GratiaMesh should react)
 
-1. **MCP two-way** (Dify Completed). **Riesgo medio.** Si el ecosistema MCP se convierte en estándar (Claude Desktop, Cursor, Windsurf lo adoptan), tú quedas detrás sin server-side. **Recomendación:** priorizar MCP server para Fase 4 (grafo via MCP = 2-3 semanas extra; bajo coste). Valor estratégico alto para Segmento A.
+1. **MCP two-way** (Dify Completed). **Medium risk.** If MCP becomes standard (Claude Desktop, Cursor, Windsurf adopt it), you fall behind without server-side. **Recommendation:** prioritize MCP server for Phase 4 (graph via MCP = 2-3 extra weeks; low cost). High strategic value for Segment A.
 
-2. **Skill Management / Prompts editables** (Dify Planned). **Riesgo bajo.** Dify lo construye visual; tú ya lo planeas programático (T4.6 Settings). Ventaja: tú eres OSS y puedes ser más flexible en la integración. **Recomendación:** asegurar que el plan T4.6 cubre "prompts editables" explícitamente, no solo "extraction prompt"; añadir "system prompt por agent" en la misma UI.
+2. **Skill Management / editable prompts** (Dify Planned). **Low risk.** Dify builds visual; you already plan programmatic (T4.6 Settings). Advantage: you are OSS and can integrate more flexibly. **Recommendation:** ensure T4.6 explicitly covers "editable prompts", not only "extraction prompt"; add "system prompt per agent" in same UI.
 
-3. **HITL IM** (Dify In Progress). **Brecha real** si el cliente objetivo vive en Slack/Teams. **Recomendación:** puntuar bajo para tu target actual (integradores on-prem); no construir.
+3. **HITL IM** (Dify In Progress). **Real gap** if target client lives in Slack/Teams. **Recommendation:** score low for current target (on-prem integrators); do not build.
 
-4. **RBAC granular** (Dify In Progress, 18 meses de retraso). **No es prioridad para GratiaMesh** (tu target no es enterprise con SSO+RBAC; tu modelo Apache-2.0 deja que integradores lo extiendan). **Recomendación:** no invertir; dejar como espacio abierto.
+4. **Granular RBAC** (Dify In Progress, 18 months late). **Not a priority for GratiaMesh** (target is not enterprise with SSO+RBAC; Apache-2.0 lets integrators extend). **Recommendation:** do not invest; leave open space.
 
-### 10.5 Divergencias (Dify no hace → GratiaMesh debería profundizar)
+### 10.5 Divergences (Dify does not → GratiaMesh should deepen)
 
-1. **Extracción de entidades + graph memory visualizable + búsqueda semántica por entidades.** **El activo único más defendible de GratiaMesh.** Dify no lo tiene en roadmap. Acelerar T4.1-T4.7.
+1. **Entity extraction + visualizable graph memory + semantic search by entities.** **GratiaMesh's most defensible unique asset.** Dify has it on no roadmap. Accelerate T4.1-T4.7.
 
-2. **OLAP sobre Parquet/CSV en S3 + Text-to-SQL warehouses.** Dify no lo tiene. **Diferenciador para Segmento E (integradores con datos tabulares en S3)**. Acelerar DUCKDB Fase 1 (Q3-Q4 2026) y Fase 2 (Q4 2026).
+2. **OLAP on Parquet/CSV in S3 + Text-to-SQL warehouses.** Dify lacks it. **Differentiator for Segment E (integrators with tabular data on S3).** Accelerate DUCKDB Phase 1 (Q3-Q4 2026) and Phase 2 (Q4 2026).
 
-3. **Monolito Go + UI embebida + distroless.** **No lo tiene nadie en la categoría "low-code AI builder"** (Dify es Python+Next.js+13 contenedores; Flowise es Node+TS; Langflow es Python). **Mensaje potente para CTOs/SREs.** Documentar y comunicar activamente.
+3. **Go monolith + embedded UI + distroless.** **Nobody in "low-code AI builder" has this** (Dify is Python+Next.js+13 containers; Flowise is Node+TS; Langflow is Python). **Strong message for CTOs/SREs.** Document and communicate actively.
 
-4. **CLI-first operacional.** Dify apenas lo está planeando (Skill in Dify, IP4). Tú ya tienes `gratiamesh-cli`. **Mantenlo vivo, expándelo a CRUD completo, publica binarios en brew/deb/rpm.**
+4. **Operational CLI-first.** Dify barely plans it (Skill in Dify, IP4). You already have `gratiamesh-cli`. **Keep it alive, expand to full CRUD, publish brew/deb/rpm binaries.**
 
-5. **100% Apache-2.0 + multi-tenant OSS sin restricciones.** Dify OSS prohíbe multi-tenant (licencia). Tú lo permites. **Para integradores que quieren ofrecer SaaS a sus clientes, esto es definitivo.** Comunicarlo en README, en la home del repo, en talks.
+5. **100% Apache-2.0 + unrestricted OSS multi-tenant.** Dify OSS forbids multi-tenant (license). You allow it. **Definitive for integrators who want to offer SaaS to their clients.** Communicate in README, repo home, talks.
 
-### 10.6 Riesgos de oportunidad (Dify no lo hace, pero alguien lo hará)
+### 10.6 Opportunity risks (Dify does not, but someone will)
 
-1. **LightRAG + KGGen + Microsoft GraphRAG** (Python OSS, distintos autores) están en el espacio de extracción de grafos. **Si GratiaMesh no entrega Fase 4, otros lo harán.** Acelerar T4.1-T4.7 reduce esta ventana de exposición a 6-12 meses.
+1. **LightRAG + KGGen + Microsoft GraphRAG** (Python OSS, different authors) occupy graph extraction space. **If GratiaMesh does not ship Phase 4, others will.** Accelerating T4.1-T4.7 shrinks exposure window to 6-12 months.
 
-2. **Microsoft GraphRAG** (Microsoft oficial) está tomando tracción en el segmento enterprise. Si Microsoft lo empuja como "default" en Power Platform / Fabric / Azure AI Foundry, **queda más lejos de tu target (GratiaMesh OSS = no Azure)**. Tu posicionamiento: "mismo resultado, sin vendor lock-in de Microsoft".
+2. **Microsoft GraphRAG** (official Microsoft) gains enterprise traction. If Microsoft pushes it as "default" in Power Platform / Fabric / Azure AI Foundry, **further from your target (GratiaMesh OSS = not Azure).** Positioning: "same outcome, without Microsoft vendor lock-in."
 
-3. **El ecosistema MCP** se está moviendo rápido. Si Anthropic/Claude lanzan un "Knowledge Base MCP server" oficial, **el terreno de "extraer entidades y exponerlas como MCP" se llena desde arriba**. **Recomendación:** monitorizar; si pasa, exponer Fase 4 grafo como MCP server (T4.x extra, no rompe la timeline).
+3. **MCP ecosystem** moves fast. If Anthropic/Claude ships official "Knowledge Base MCP server", **the "extract entities and expose as MCP" space fills from above.** **Recommendation:** monitor; if it happens, expose Phase 4 graph as MCP server (T4.x extra, does not break timeline).
 
-4. **El movimiento "agentic RAG"** (Dify blog enero 2026) está empujando a toda la industria. GratiaMesh ya está ahí (Eino ReAct + DAG + ADK). **Recomendación:** documentar el caso "agent decide entre grafo + vector + tool" como ejemplo canónico en el README de la Fase 4.
+4. **"Agentic RAG" movement** (Dify blog Jan 2026) pushes whole industry. GratiaMesh is already there (Eino ReAct + DAG + ADK). **Recommendation:** document "agent chooses graph + vector + tool" as canonical example in Phase 4 README.
 
-### 10.7 Implicaciones para la estrategia
+### 10.7 Strategy implications
 
-| Decisión | Impacto |
+| Decision | Impact |
 |----------|---------|
-| **Mantener Fase 4 (graph memory) como prioridad Q3 2026** | ✅ Ventaja diferencial real vs Dify. |
-| **Acelerar MCP server-side (T4.8 opcional)** | ⚠️ Si MCP se vuelve estándar, no puedes quedarte atrás. 2-3 semanas de trabajo, alto valor. |
-| **Construir editor visual (workflows drag-and-drop)** | ❌ **NO.** Categoría equivocada; Dify gana ahí por 5+ años de ventaja. Tu cliente objetivo no es el PM citizen developer. |
-| **Construir marketplace de apps/templates** | ❌ **NO.** Dify lo tiene y es defensivo. Tu cliente objetivo es integrador que quiere ejemplos Go copy-paste. |
-| **Acelerar OLAP / Text-to-SQL (DUCKDB)** | ✅ Diferenciador para Segmento E. Cero competidor OSS en la categoría. |
-| **Acelerar CLI CRUD completo + brew/deb/rpm** | ✅ Diferenciador operacional. Dify aún en planning. |
-| **Construir HITL sobre IM** | ⬜ Bajo. Tu target no lo pide. Dify lo hará antes. |
-| **Invertir en RBAC/SSO** | ⬜ Bajo. Tu target OSS no lo necesita; Enterprise de Dify lo cubre. |
-| **Sandbox seguro para user code (Python/JS)** | 🟡 **A medio plazo.** `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` ya documentado. 4-6 semanas, valor real para Segmento A. |
+| **Keep Phase 4 (graph memory) as Q3 2026 priority** | ✅ Real differentiator vs Dify. |
+| **Accelerate MCP server-side (optional T4.8)** | ⚠️ If MCP becomes standard, cannot lag. 2-3 weeks work, high value. |
+| **Build visual editor (drag-and-drop workflows)** | ❌ **NO.** Wrong category; Dify wins by 5+ years. Target is not PM citizen developer. |
+| **Build app/template marketplace** | ❌ **NO.** Dify has it and it is defensive. Target is integrator wanting Go copy-paste examples. |
+| **Accelerate OLAP / Text-to-SQL (DUCKDB)** | ✅ Differentiator for Segment E. Zero OSS competitor in category. |
+| **Accelerate full CLI CRUD + brew/deb/rpm** | ✅ Operational differentiator. Dify still planning. |
+| **Build HITL on IM** | ⬜ Low. Target does not ask. Dify ships first. |
+| **Invest in RBAC/SSO** | ⬜ Low. OSS target does not need it; Dify Enterprise covers it. |
+| **Secure sandbox for user code (Python/JS)** | 🟡 **Medium term.** `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` documented. 4-6 weeks, real value for Segment A. |
 
-### 10.8 Resumen del roadmap comparativo
+### 10.8 Comparative roadmap summary
 
-> **Dify viene fuerte en lo suyo (MCP, RBAC, multi-env, HITL) — todas cosas de enterprise / low-code que NO son el target de GratiaMesh.** GratiaMesh **viene más fuerte en lo suyo (graph memory, OLAP sobre Parquet/CSV, CLI operacional, monolito Go) — todas cosas de plataforma backend que Dify ni tiene en roadmap.** La **ventana competitiva** está abierta **12-18 meses** (Dify no lo está persiguiendo). Pasada esa ventana, alguno de los riesgos de oportunidad (§10.6) puede cerrarla.
+> **Dify is strong in its lane (MCP, RBAC, multi-env, HITL) — all enterprise / low-code things that are NOT GratiaMesh's target.** GratiaMesh **is stronger in its lane (graph memory, OLAP on Parquet/CSV, operational CLI, Go monolith) — all backend platform things Dify does not even have on roadmap.** The **competitive window** is open **12-18 months** (Dify is not chasing it). After that, some opportunity risk (§10.6) may close it.
 >
-> **Recomendación operativa:** ejecuta Fase 4 + DUCKDB Fase 1 + CLI completo en Q3-Q4 2026. Comunica el mensaje "GratiaMesh = backend de IA OSS sin vendor lock-in, con graph memory automático y OLAP sobre S3" en README, docs, y al menos 1 talk / 1 post. Esa es la posición defendible.
+> **Operational recommendation:** execute Phase 4 + DUCKDB Phase 1 + full CLI in Q3-Q4 2026. Communicate "GratiaMesh = OSS AI backend without vendor lock-in, with automatic graph memory and OLAP on S3" in README, docs, and at least one talk / post. That is the defensible position.
 
 ---
 
-## 11. Análisis técnico profundo (conceptos que requieren explicación detallada)
+## 11. Deep technical analysis (concepts that need detailed explanation)
 
-Esta sección desglosa pieza por pieza los conceptos técnicos más relevantes del stack Dify, comparados con la implementación actual y roadmap de GratiaMesh. No es "qué tienen", es **cómo funciona internamente y qué implicaciones tiene para tu stack**.
+This section breaks down piece by piece the most relevant technical concepts in the Dify stack, compared with GratiaMesh's current implementation and roadmap. It is not "what they have", but **how it works internally and what it implies for your stack**.
 
-### 11.1 Dify Sandbox — ejecución segura de código no confiable
+### 11.1 Dify Sandbox — secure execution of untrusted code
 
-**Qué es.** DifySandbox (`github.com/langgenius/dify-sandbox`, Apache-2.0 desde julio 2024) es un **runtime seguro para ejecutar código arbitrario** que el usuario final escribe dentro de los Code Nodes, Template Transform nodes, LLM nodes y Code Interpreter de los Tools. Es la respuesta a la pregunta: **"¿qué pasa si un usuario me envía un `os.system('rm -rf /')`?"**
+**What it is.** DifySandbox (`github.com/langgenius/dify-sandbox`, Apache-2.0 since July 2024) is a **secure runtime to execute arbitrary code** that end users write inside Code Nodes, Template Transform nodes, LLM nodes, and Tool Code Interpreters. It answers: **"what happens if a user sends `os.system('rm -rf /')`?"**
 
-**Cómo funciona internamente** (fuente: `dify.ai/blog/difysandbox-goes-open-source-secure-execution-of-code`):
+**How it works internally** (source: `dify.ai/blog/difysandbox-goes-open-source-secure-execution-of-code`):
 
-| Capa | Técnica | Detalle |
+| Layer | Technique | Detail |
 |------|---------|---------|
-| **System call filtering** | Seccomp (Linux) | Whitelist de syscalls permitidos; cualquier otro → killed. No es blacklisting. |
-| **File system isolation** | chroot-like | El proceso se ejecuta en un FS confinado. No puede leer `/etc/passwd`, `/var/lib/...`, etc. |
-| **Network isolation** | Red dedicada + proxy Squid (mismo `ssrf_proxy`) | El proceso solo puede salir a la red via el proxy, que aplica la whitelist SSRF. |
-| **Permission isolation** | `setuid`/`setgid` al mínimo | Corre como usuario de privilegios cero. |
-| **Lenguajes soportados** | Python 3 y Node.js | Cualquier dependencia se pre-instala en la imagen; el usuario no instala en runtime. |
-| **Modelo de ejecución** | Single-container multi-task | Mismo contenedor maneja miles de ejecuciones; no es "un container por task" (eso es Docker-per-task, que Dify explícitamente descarta por overhead). |
+| **System call filtering** | Seccomp (Linux) | Whitelist of allowed syscalls; any other → killed. Not blacklisting. |
+| **File system isolation** | chroot-like | Process runs in a confined FS. Cannot read `/etc/passwd`, `/var/lib/...`, etc. |
+| **Network isolation** | Dedicated network + Squid proxy (same `ssrf_proxy`) | Process reaches the network only via the proxy, which applies the SSRF whitelist. |
+| **Permission isolation** | `setuid`/`setgid` at minimum | Runs as zero-privilege user. |
+| **Supported languages** | Python 3 and Node.js | Dependencies pre-installed in the image; user does not install at runtime. |
+| **Execution model** | Single-container multi-task | Same container handles thousands of runs; not "one container per task" (Docker-per-task overhead, which Dify explicitly rejects). |
 
-**Por qué no usan WebAssembly, Docker, ni kernel extensions** (citado del blog):
+**Why they do not use WebAssembly, Docker, or kernel extensions** (from the blog):
 
-- **WASM**: limitado, no soporta third-party deps fácilmente.
-- **Docker per task**: ~1-2s de overhead por task, riesgo de escape del container.
-- **Paquetes de sandbox por lenguaje** (Pyodide, etc.): solo un lenguaje.
-- **Kernel extensions** (gVisor, Firecracker): config compleja, requiere privilegios de sistema.
+- **WASM**: limited; third-party deps hard to support.
+- **Docker per task**: ~1-2s overhead per task; container escape risk.
+- **Per-language sandbox packages** (Pyodide, etc.): one language only.
+- **Kernel extensions** (gVisor, Firecracker): complex config; system privileges required.
 
-**Lo que NO hace Dify Sandbox**:
+**What Dify Sandbox does NOT do**:
 
-- No previene un bucle infinito (necesitas timeout externo).
-- No limita memoria (necesitas cgroup externo).
-- No previene cryptomining (necesitas monitoring de CPU + alerting).
-- No audita la ejecución (necesitas log structured con output capturado).
+- Does not prevent infinite loops (external timeout needed).
+- Does not limit memory (external cgroup needed).
+- Does not prevent cryptomining (CPU monitoring + alerting needed).
+- Does not audit execution (structured logging with captured output needed).
 
-**Propuesta para GratiaMesh**:
+**Proposal for GratiaMesh**:
 
-Tu `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` ya documenta el plan. Lo que aporta este análisis son **3 decisiones técnicas** que no estaban explícitas:
+Your `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` already documents the plan. This analysis adds **3 technical decisions** that were not explicit:
 
-1. **Mecanismo: NO Docker, NO Wasm, SÍ seccomp/chroot-like** — el mismo enfoque de Dify. Opciones concretas para Go:
-   - **Opción A (más simple)**: ejecutar como subproceso Go con `syscall.SysProcAttr{NoNewPrivileges: true, Pdeathsig: SIGKILL}` + `seccomp-tools` para generar un BPF program. La librería `kelseyhightower/seccomp-go` (Apache-2.0, 1.4k stars) genera perfiles Go. Tu código orquesta con `os/exec` + `seccomp`. Ventaja: 100% Go, no suma runtimes.
-   - **Opción B (más segura)**: gVisor (Google, Apache-2.0) en Kubernetes. Más seguro pero requiere K8s.
-   - **Opción C (rechazada)**: Docker per task. Mismo problema que Dify descarta.
+1. **Mechanism: NO Docker, NO Wasm, YES seccomp/chroot-like** — same as Dify. Concrete Go options:
+   - **Option A (simpler)**: Go subprocess with `syscall.SysProcAttr{NoNewPrivileges: true, Pdeathsig: SIGKILL}` + `seccomp-tools` for BPF. Library `kelseyhightower/seccomp-go` (Apache-2.0) generates Go profiles. Orchestrate with `os/exec` + `seccomp`. Advantage: 100% Go, no extra runtimes.
+   - **Option B (more secure)**: gVisor (Google, Apache-2.0) on Kubernetes. More secure but needs K8s.
+   - **Option C (rejected)**: Docker per task. Same problem Dify rejects.
 
-2. **Lenguaje: empezar por Python (subproceso) + Go (inline)**. Python porque es lo que tu target espera (data scientists). Go inline porque es nativo. **Node.js, NO** en V1 — no aporta nada que Python no cubra, y mantener dos runtimes es trabajo.
+2. **Language: start with Python (subprocess) + Go (inline)**. Python for data-scientist target; Go inline because native. **No Node.js in V1** — Python covers it; two runtimes is extra work.
 
-3. **Auditoría: capturar stdout/stderr a `background_jobs`** (ya tienes el mecanismo). Cada ejecución queda registrada con `user_id`, `tool_id`, código, output, latencia, exit_code. Esto te da audit trail enterprise.
+3. **Audit: capture stdout/stderr to `background_jobs`** (mechanism exists). Each run records `user_id`, `tool_id`, code, output, latency, exit_code. Enterprise audit trail.
 
-**Esfuerzo**: 4-6 semanas. Tienes el plan base; este análisis refina las decisiones.
+**Effort**: 4-6 weeks. Base plan exists; this refines decisions.
 
 ---
 
-### 11.2 SSRF Proxy (Squid) — `ubuntu/squid` como filtro de salida
+### 11.2 SSRF Proxy (Squid) — `ubuntu/squid` as outbound filter
 
-**Qué es.** Dify corre un `ssrf_proxy` (basado en Squid 5, `ubuntu/squid:latest`) entre todos los componentes Dify y el mundo externo. **Cualquier outbound HTTP** desde un Code node, Tool node, image download, knowledge URL fetch, etc. pasa por este proxy.
+**What it is.** Dify runs an `ssrf_proxy` (Squid 5, `ubuntu/squid:latest`) between all Dify components and the outside world. **Any outbound HTTP** from a Code node, Tool node, image download, knowledge URL fetch, etc. goes through this proxy.
 
-**Por qué existe** (fuente: `github.com/langgenius/dify/issues/25801`, `docs.dify.ai/en/self-host/deploy/configuration/environments`):
+**Why it exists** (source: `github.com/langgenius/dify/issues/25801`, `docs.dify.ai/en/self-host/deploy/configuration/environments`):
 
-- Un usuario final puede poner una URL arbitraria en un tool. Sin filtro, podría pedir `http://169.254.169.254/latest/meta-data/iam/security-credentials/` (cloud metadata) y robar credenciales IAM.
-- Un Code node puede hacer `requests.get("http://localhost:5432/")` para atacar la base de datos.
-- Un knowledge URL fetch puede ser usado para SSRF internal port scanning.
+- An end user can put an arbitrary URL in a tool. Without a filter, could request `http://169.254.169.254/latest/meta-data/iam/security-credentials/` (cloud metadata) and steal IAM credentials.
+- A Code node can call `requests.get("http://localhost:5432/")` to attack the database.
+- A knowledge URL fetch can be used for SSRF internal port scanning.
 
-**Qué reglas aplica Squid** (default):
+**What rules Squid applies** (default):
 
 - Deny `localhost`, `127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16` (link-local / metadata / RFC1918).
-- Deny otros rangos privados según config.
-- Allow lo que el admin permita explícitamente via whitelist.
-- Logging estructurado de cada request (queda en logs Docker).
+- Deny other private ranges per config.
+- Allow what the admin explicitly permits via whitelist.
+- Structured logging per request (ends up in Docker logs).
 
-**Lo que NO es**:
+**What it is NOT**:
 
-- No es un WAF (no filtra payloads, solo destinos).
-- No es un reverse proxy (no es accesible desde fuera).
-- No es un TLS terminator (es transparente, solo forward proxy).
+- Not a WAF (does not filter payloads, only destinations).
+- Not a reverse proxy (not reachable from outside).
+- Not a TLS terminator (transparent, forward proxy only).
 
-**¿Tiene sentido para GratiaMesh?**
+**Does it make sense for GratiaMesh?**
 
-**Respuesta corta: NO directamente, SÍ en algunos casos específicos.**
+**Short answer: NOT directly, YES in some specific cases.**
 
-| Caso de uso en GratiaMesh | ¿SSRF proxy? | Justificación |
+| GratiaMesh use case | SSRF proxy? | Rationale |
 |--------------------------|--------------|---------------|
-| **Code node de usuario (sandbox)** | ✅ SÍ | El user code puede hacer `requests.get("http://internal-stripe")`. Igual riesgo que Dify. Usar mismo Squid. |
-| **Knowledge URL fetch** (web sources) | ✅ SÍ | El admin configura una URL (`https://docs.empresa.com`) y un user puede poner otra URL vía mutation. Riesgo medio. |
-| **Tool HTTP genérico** (`tool_type=http`) | ✅ SÍ | Mismo riesgo. |
-| **Bifrost LLM calls** | ❌ NO | Bifrost es tu servicio interno, no user-controlled. No necesita filtro SSRF. |
-| **SeaweedFS S3 calls** | ❌ NO | Idem. Endpoint fijo en config. |
-| **Tika extraction** | ❌ NO | Tika recibe paths internos, no URLs arbitrarias. |
-| **Tool MCP server externo** | ⚠️ EVALUAR | Si el MCP server está en red privada, NO. Si es externo, SÍ (es un outbound). |
+| **User code node (sandbox)** | ✅ YES | User code can call `requests.get("http://internal-stripe")`. Same risk as Dify. Use same Squid. |
+| **Knowledge URL fetch** (web sources) | ✅ YES | Admin configures one URL (`https://docs.company.com`) and a user can supply another via mutation. Medium risk. |
+| **Generic HTTP tool** (`tool_type=http`) | ✅ YES | Same risk. |
+| **Bifrost LLM calls** | ❌ NO | Bifrost is internal, not user-controlled. No SSRF filter needed. |
+| **SeaweedFS S3 calls** | ❌ NO | Same. Fixed endpoint in config. |
+| **Tika extraction** | ❌ NO | Tika receives internal paths, not arbitrary URLs. |
+| **External MCP server tool** | ⚠️ EVALUATE | If MCP server is on private network, NO. If external, YES (outbound). |
 
-**Implementación**: NO agregar Squid como sidecar global (overhead innecesario). Activar **solo cuando** el user code o un tool HTTP se ejecuta. Mismo `ssrf_proxy` image de Dify, conectado solo a la red del sandbox.
+**Implementation**: Do NOT add Squid as a global sidecar (unnecessary overhead). Enable **only when** user code or an HTTP tool runs. Same Dify `ssrf_proxy` image, connected only to the sandbox network.
 
-**Esfuerzo**: 1 semana si reutilizas la imagen de Dify (es OSS Apache-2.0). Documentar en `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`.
+**Effort**: 1 week if you reuse Dify's image (OSS Apache-2.0). Document in `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`.
 
 ---
 
-### 11.3 Chunking strategies en Dify — análisis técnico
+### 11.3 Chunking strategies in Dify — technical analysis
 
-Dify ofrece dos modos principales de chunking (`docs.dify.ai/en/cloud/use-dify/knowledge/create-knowledge/chunking-and-cleaning-text`):
+Dify offers two main chunking modes (`docs.dify.ai/en/cloud/use-dify/knowledge/create-knowledge/chunking-and-cleaning-text`):
 
-#### Modo 1: General
+#### Mode 1: General
 
-- **Cómo**: el documento se divide en chunks de **tamaño uniforme** según delimitador y max chunk length.
-- **Parámetros**: delimiter (`\n\n`, `\n`, custom), max length (chars), **chunk overlap** (caracteres que se solapan entre chunks adyacentes para preservar contexto).
-- **Pre-processing opcional**: limpiar URLs/emails, normalizar whitespace.
-- **Cuándo**: contenido simple, FAQs, glosarios, documentos cortos autocontenidos.
+- **How**: document split into **uniform-size** chunks by delimiter and max chunk length.
+- **Parameters**: delimiter (`\n\n`, `\n`, custom), max length (chars), **chunk overlap** (overlapping chars between adjacent chunks to preserve context).
+- **Optional pre-processing**: strip URLs/emails, normalize whitespace.
+- **When**: simple content, FAQs, glossaries, short self-contained documents.
 
-#### Modo 2: Parent-child
+#### Mode 2: Parent-child
 
-- **Cómo**: dos niveles de chunks. **Child chunks** (pequeños, para retrieval) y **parent chunks** (grandes, para devolver al LLM).
-- **Parent mode**: dos sub-modos:
-  - **Paragraph**: el parent se divide por párrafos/secciones (bueno para manuales largos con secciones independientes).
-  - **Full Doc**: el parent es el documento entero (bueno para documentos cortos cohesivos, limitado a 10.000 tokens).
-- **Cuándo**: documentos densos (manuales técnicos, papers) donde el match debe ser preciso pero el LLM necesita contexto amplio.
+- **How**: two chunk levels. **Child chunks** (small, for retrieval) and **parent chunks** (large, to return to the LLM).
+- **Parent mode**: two sub-modes:
+  - **Paragraph**: parent split by paragraphs/sections (good for long manuals with independent sections).
+  - **Full Doc**: parent is the entire document (good for short cohesive documents, limited to 10,000 tokens).
+- **When**: dense documents (technical manuals, papers) where the match must be precise but the LLM needs broad context.
 
-#### Modo 3: Q&A (mencionado en la doc original, hoy descontinuado)
+#### Mode 3: Q&A (mentioned in original doc, discontinued today)
 
-- **Cómo**: el documento se trata como pares pregunta-respuesta usando un LLM que extrae Q&A del texto.
-- **Estado**: deprecated en v1.x, reemplazado por Parent-child.
+- **How**: document treated as question-answer pairs using an LLM that extracts Q&A from text.
+- **Status**: deprecated in v1.x, replaced by Parent-child.
 
-**Lo que GratiaMesh tiene hoy** (commit actual en main):
+**What GratiaMesh has today** (current commit on main):
 
-- **`internal/extraction/` chunker 800/100** — implementación simple: tamaño fijo 800 chars con 100 chars de overlap, divisor por sentences.
-- **No hay** Parent-child, Q&A, ni pre-processing configurable.
-- **No hay** pre-processing de limpieza (URLs, emails).
+- **`internal/extraction/` chunker 800/100** — simple implementation: fixed 800 chars with 100 chars overlap, split on sentences.
+- **No** Parent-child, Q&A, or configurable pre-processing.
+- **No** cleanup pre-processing (URLs, emails).
 
-**Propuesta concreta para GratiaMesh** (4-6 semanas, priorizado):
+**Concrete proposal for GratiaMesh** (4-6 weeks, prioritized):
 
-| Tarea | Esfuerzo | Valor | Plan |
+| Task | Effort | Value | Plan |
 |-------|---------|-------|------|
-| **Pre-processing de limpieza** (URLs, emails, whitespace) | 2-3 días | medio | T-extra-1 — Añadir `extraction/cleaner.go` con regex configurables |
-| **Configuración per-knowledge de chunker** (no global) | 3-5 días | medio | T-extra-2 — `knowledge.chunk_strategy` enum: `fixed`, `recursive`, `paragraph`, `parent_child` |
-| **Recursive chunker** (LangChain-style: `\n\n` → `\n` → `.` → espacio) | 1 semana | alto | T-extra-3 — Reemplazar `chunker 800/100` con algoritmo recursivo (LangChain RecursiveCharacterTextSplitter port a Go) |
-| **Parent-child chunking** | 1.5 semanas | alto | T-extra-4 — Nueva tabla `knowledge_chunks_parent`; embeddings solo en child; al recuperar se devuelve el parent |
-| **Q&A mode** (deprecated en Dify) | 0 | bajo | NO hacer — Dify lo descontinuó por baja calidad |
-| **Preview de chunks en admin** | 2-3 días | medio | T-extra-5 — UI `/knowledge/{id} → tab Content` con preview + edición manual |
-| **Chunk metadata** (heading path, page number, source offset) | 1 semana | alto | T-extra-6 — Añadir columnas `heading_path TEXT[]`, `page_no INT`, `char_offset INT` a tabla de chunks; mejora citation |
+| **Cleanup pre-processing** (URLs, emails, whitespace) | 2-3 days | medium | T-extra-1 — Add `extraction/cleaner.go` with configurable regex |
+| **Per-knowledge chunker config** (not global) | 3-5 days | medium | T-extra-2 — `knowledge.chunk_strategy` enum: `fixed`, `recursive`, `paragraph`, `parent_child` |
+| **Recursive chunker** (LangChain-style: `\n\n` → `\n` → `.` → space) | 1 week | high | T-extra-3 — Replace `chunker 800/100` with recursive algorithm (LangChain RecursiveCharacterTextSplitter port to Go) |
+| **Parent-child chunking** | 1.5 weeks | high | T-extra-4 — New `knowledge_chunks_parent` table; embeddings on child only; on retrieve return parent |
+| **Q&A mode** (deprecated in Dify) | 0 | low | Do NOT — Dify discontinued due to low quality |
+| **Chunk preview in admin** | 2-3 days | medium | T-extra-5 — UI `/knowledge/{id} → Content tab` with preview + manual edit |
+| **Chunk metadata** (heading path, page number, source offset) | 1 week | high | T-extra-6 — Add columns `heading_path TEXT[]`, `page_no INT`, `char_offset INT` on chunks table; improves citation |
 
-**Decisión recomendada**: empezar por T-extra-1 + T-extra-3 + T-extra-6 (4-5 semanas). Dejar T-extra-4 (Parent-child) para Fase 5 si Fase 4 funciona bien. Dify descontinuó Q&A mode; no seguir ese camino.
+**Recommended decision**: start with T-extra-1 + T-extra-3 + T-extra-6 (4-5 weeks). Defer T-extra-4 (Parent-child) to Phase 5 if Phase 4 works well. Dify discontinued Q&A mode; do not follow that path.
 
-**Razonamiento estratégico**: Parent-child es lo único que Dify tiene y tú no. Pero Parent-child añade complejidad (dos tablas, retrieval con dos niveles, embeddings duplicados). Si tu target son documentos densos (papers, manuales técnicos), vale la pena. Si son FAQs o documentos cortos, fixed/recursive cubre el 80% de los casos.
+**Strategic reasoning**: Parent-child is the only thing Dify has that you do not. But Parent-child adds complexity (two tables, two-level retrieval, duplicate embeddings). If your target is dense documents (papers, technical manuals), it is worth it. For FAQs or short documents, fixed/recursive covers 80% of cases.
 
 ---
 
-### 11.4 Version Control de Apps — concepto y cómo aplicarlo
+### 11.4 App Version Control — concept and how to apply it
 
-**Qué hace Dify** (fuente: `docs.dify.ai/en/cloud/use-dify/build/version-control`):
+**What Dify does** (source: `docs.dify.ai/en/cloud/use-dify/build/version-control`):
 
-- Cada Chatflow o Workflow app tiene un **Current Draft** (donde editas), un **Latest Version** (lo que ven los usuarios), y un historial de **Previous Versions** con nombre + release notes.
-- Workflow: draft → publish → live → iterar en nuevo draft → publish → live...
-- Acciones por versión: name, edit info, delete (excepto draft y live), **restore** (carga un histórico al draft).
-- Solo Chatflow/Workflow apps. NO agents (Dify aún no lo hace para agents).
+- Each Chatflow or Workflow app has **Current Draft** (where you edit), **Latest Version** (what users see), and **Previous Versions** history with name + release notes.
+- Workflow: draft → publish → live → iterate on new draft → publish → live...
+- Per-version actions: name, edit info, delete (except draft and live), **restore** (loads a historic version into draft).
+- Chatflow/Workflow apps only. NOT agents (Dify does not do this for agents yet).
 
-**Para GratiaMesh** — ¿qué sería el equivalente?
+**For GratiaMesh** — what is the equivalent?
 
-| Concepto Dify | Equivalente en GratiaMesh | Implementación propuesta |
+| Dify concept | GratiaMesh equivalent | Proposed implementation |
 |--------------|---------------------------|-----------------------------|
-| **App (workflow)** | Agent | `agents` table ya tiene un solo registro por agent; necesitas añadir historial |
-| **Current Draft** | "Working copy" del agent | Campo `agents.is_draft` o `agents.status` enum: `draft`, `live`, `archived` |
-| **Latest Version** | "Live copy" | Mismo `status` |
-| **Previous Versions** | Histórico | Nueva tabla `agent_versions(agent_id, version, name, release_notes, config_snapshot JSONB, created_at, created_by, is_archived)` |
-| **Publish** | Action admin | `POST /api/v1/agents/{id}/publish` → snapshot al live |
-| **Restore** | Action admin | `POST /api/v1/agents/{id}/restore/{version}` → carga config_snapshot al draft |
-| **Name + release notes** | Metadata | Columnas en `agent_versions` |
+| **App (workflow)** | Agent | `agents` table has one row per agent; you need history |
+| **Current Draft** | Agent "working copy" | Field `agents.is_draft` or `agents.status` enum: `draft`, `live`, `archived` |
+| **Latest Version** | "Live copy" | Same `status` |
+| **Previous Versions** | History | New table `agent_versions(agent_id, version, name, release_notes, config_snapshot JSONB, created_at, created_by, is_archived)` |
+| **Publish** | Admin action | `POST /api/v1/agents/{id}/publish` → snapshot to live |
+| **Restore** | Admin action | `POST /api/v1/agents/{id}/restore/{version}` → load config_snapshot into draft |
+| **Name + release notes** | Metadata | Columns on `agent_versions` |
 
-**¿Vale la pena?** **Sí, en V2 del agent management** (no en V1). Razones:
+**Is it worth it?** **Yes, in V2 of agent management** (not V1). Reasons:
 
-1. **Auditoría**: saber "qué configuración de agent se ejecutó el 2026-06-30 a las 14:23" requiere snapshot inmutable. Sin versionado, no puedes reproducir un resultado.
-2. **Rollback**: en producción, si publicas un agent con un prompt malo, necesitas volver a la versión anterior en 30 segundos, no en 30 minutos editando JSON.
-3. **Compliance**: SOC2/ISO27001 pide "change management" con historial de quién cambió qué. Versionado es la respuesta nativa.
-4. **Dify lo tiene, tú no** — una grieta más en "enterprise-grade" que tu target pide.
+1. **Audit**: knowing "which agent config ran on 2026-06-30 at 14:23" requires an immutable snapshot. Without versioning, you cannot reproduce a result.
+2. **Rollback**: in production, if you publish an agent with a bad prompt, you need to revert in 30 seconds, not 30 minutes editing JSON.
+3. **Compliance**: SOC2/ISO27001 requires change management with who-changed-what history. Versioning is the native answer.
+4. **Dify has it, you do not** — another gap in "enterprise-grade" your target expects.
 
-**Esfuerzo**: 2-3 semanas. Migración `00030_agent_versioning.sql` + endpoints + UI en `agents.astro` con tabs Draft/Live/History.
+**Effort**: 2-3 weeks. Migration `00030_agent_versioning.sql` + endpoints + UI on `agents.astro` with Draft/Live/History tabs.
 
-**Recomendación**: añadir como **investigación en TODO.md** con prioridad media; no arrancar implementación hasta terminar Fase 4 graph memory.
+**Recommendation**: add as **research in TODO.md** with medium priority; do not start implementation until Phase 4 graph memory is done.
 
 ---
 
@@ -649,448 +649,449 @@ Dify ofrece dos modos principales de chunking (`docs.dify.ai/en/cloud/use-dify/k
 
 **Citation/attribution** (Dify blog "Dify.AI's New Dataset Feature Enhancements: Citations and Attributions"):
 
-- Cada chunk devuelto al LLM incluye metadatos: `document_id`, `segment_id`, `position`, `score`, `content`.
-- En la respuesta generada, el LLM incluye referencias tipo `[1]`, `[2]` que el usuario puede hacer click para ver el chunk original.
-- Esto resuelve "el LLM me dijo X, ¿de dónde lo sacó?".
+- Each chunk returned to the LLM includes metadata: `document_id`, `segment_id`, `position`, `score`, `content`.
+- In the generated response, the LLM includes `[1]`, `[2]` references the user can click to see the original chunk.
+- This answers "the LLM told me X — where did it come from?"
 
-**Lo que GratiaMesh tiene**: ❌ **Nada**. Los chunks se devuelven al LLM sin metadata visible al usuario final. El agente cita de memoria.
+**What GratiaMesh has**: ❌ **Nothing**. Chunks go to the LLM without metadata visible to the end user. The agent cites from memory.
 
-**Propuesta**: añadir campo `citations JSONB` en `chat_messages_enhanced` (migración 00026 ya lo tiene previsto, ver si está implementado). Si no, 1-2 semanas de trabajo (migración + endpoint + UI en `chat.astro` con render de citas).
-
----
-
-**Parent-child retrieval** (explicado en §11.3 Modo 2): concepto ya descrito. Effort y decisión estratégica arriba.
+**Proposal**: add `citations JSONB` on `chat_messages_enhanced` (migration 00026 already anticipated this — verify if implemented). If not, 1-2 weeks (migration + endpoint + UI on `chat.astro` with citation rendering).
 
 ---
 
-**Retrieval testing tool** (fuente: `docs.dify.ai/en/use-dify/knowledge/test-retrieval`):
-
-- Una página `/knowledge/{id}/retrieval-test` donde el admin puede escribir una query y simular el retrieval **antes** de gastar un LLM call.
-- Muestra los top-K chunks devueltos, sus scores, y la query embedding generada.
-- Permite ajustar retrieval settings en vivo (vector weight, BM25 weight, top-K) y ver el efecto inmediatamente.
-- Log de todas las queries testeadas queda en `retrieval_test_records`.
-
-**Lo que GratiaMesh tiene**: ❌ **Nada comparable**. Tu `internal/metrics/rag.go` (commit `a60bcba0`) tiene `precision@k` y helpers de evaluación programática, pero no una UI de testing.
-
-**Propuesta**: añadir `/knowledge/{id}/retrieval-test` con similar UX. Es **el feature que más valor da a un admin** sin gastar tokens. 1-2 semanas.
-
-**Esfuerzo combinado para 11.5**: 4-6 semanas (citations + retrieval-test UI). Parent-child es extra (ya estimado en §11.3).
+**Parent-child retrieval** (explained in §11.3 Mode 2): concept already described. Effort and strategic decision above.
 
 ---
 
-### 11.6 Agentic RAG — por qué Dify gana y qué le falta a GratiaMesh
+**Retrieval testing tool** (source: `docs.dify.ai/en/use-dify/knowledge/test-retrieval`):
 
-**Qué hace Dify exactamente** (fuente: `dify.ai/blog/agentic-rag-smarter-retrieval-with-autonomous-reasoning`, enero 2026):
+- Page `/knowledge/{id}/retrieval-test` where admin writes a query and simulates retrieval **before** spending an LLM call.
+- Shows top-K chunks returned, their scores, and the query embedding generated.
+- Adjust retrieval settings live (vector weight, BM25 weight, top-K) and see the effect immediately.
+- Log of all tested queries in `retrieval_test_records`.
 
-Dify define "Agentic RAG" como retrieval **dentro de un loop de razonamiento del agente**, no como preprocessing one-shot. Componentes:
+**What GratiaMesh has**: ❌ **Nothing comparable**. Your `internal/metrics/rag.go` (commit `a60bcba0`) has `precision@k` and programmatic eval helpers, but no testing UI.
 
-1. **Intent Analysis**: el agente interpreta la query, extrae conceptos clave, infiere el objetivo de búsqueda.
-2. **Tool Selection & Query Construction**: el agente decide qué tool usar (vector search, hybrid, keyword, web) y construye la query optimizada para ese tool.
-3. **Source/Collection Selection**: si hay múltiples knowledge bases, el agente elige cuál según metadata, schema, o experiencia previa.
-4. **Query Execution**: ejecuta el retrieval con el tool elegido.
-5. **Evaluation Loop**: el agente evalúa la calidad de los chunks. Si son insuficientes, refina la query, cambia de tool, o usa fallback (e.g. web search). Loop hasta que resultados sean satisfactorios o hasta N iteraciones.
-6. **Grounded Answer Generation**: solo cuando la evidencia es fuerte, genera la respuesta.
+**Proposal**: add `/knowledge/{id}/retrieval-test` with similar UX. **Highest-value admin feature** without spending tokens. 1-2 weeks.
 
-**Comparado con RAG tradicional (one-shot)**: el agente puede iterar, lo que mejora grounding en queries multi-step o ambiguas.
+**Combined effort for 11.5**: 4-6 weeks (citations + retrieval-test UI). Parent-child is extra (already estimated in §11.3).
 
-**Lo que GratiaMesh tiene**:
+---
 
-- ✅ Eino ADK runtime (commit `847be13a`) con DAG, ReAct, Function Calling.
-- ✅ `RAG middleware` (`adk_rag.go`) con `rag_mode`.
-- ✅ Router agent que delega a RAG agents (commit `847be13a`).
-- ✅ Vector + lexical retrieval con RRF (HNSW + pg_trgm).
-- ✅ Tool de búsqueda semántica en entidades (T4.4 roadmap).
-- ❌ **Evaluation loop en retrieval**: el agente no evalúa si los chunks son buenos y refina.
-- ❌ **Multi-tool selection dinámico**: el agente puede usar vector O lexical, pero no decide entre los dos según la query.
-- ❌ **Cross-collection selection**: si hay 5 knowledge bases, el agente no elige cuál usar; lo haces en config.
-- ❌ **Refinement iterativo**: el agente hace 1 retrieval y para; no itera.
+### 11.6 Agentic RAG — why Dify wins and what GratiaMesh lacks
 
-**Qué le falta a GratiaMesh para paridad con Dify Agentic RAG**:
+**What Dify does exactly** (source: `dify.ai/blog/agentic-rag-smarter-retrieval-with-autonomous-reasoning`, January 2026):
 
-| Feature | Effort | Valor |
+Dify defines "Agentic RAG" as retrieval **inside an agent reasoning loop**, not one-shot preprocessing. Components:
+
+1. **Intent Analysis**: agent interprets the query, extracts key concepts, infers search goal.
+2. **Tool Selection & Query Construction**: agent picks tool (vector search, hybrid, keyword, web) and builds an optimized query for that tool.
+3. **Source/Collection Selection**: with multiple knowledge bases, agent picks which using metadata, schema, or prior experience.
+4. **Query Execution**: runs retrieval with the chosen tool.
+5. **Evaluation Loop**: agent judges chunk quality. If insufficient, refines query, switches tool, or falls back (e.g. web search). Loop until satisfactory or N iterations.
+6. **Grounded Answer Generation**: generates answer only when evidence is strong.
+
+**Compared with traditional (one-shot) RAG**: the agent can iterate, improving grounding on multi-step or ambiguous queries.
+
+**What GratiaMesh has**:
+
+- ✅ Eino ADK runtime (commit `847be13a`) with DAG, ReAct, Function Calling.
+- ✅ `RAG middleware` (`adk_rag.go`) with `rag_mode`.
+- ✅ Router agent delegating to RAG agents (commit `847be13a`).
+- ✅ Vector + lexical retrieval with RRF (HNSW + pg_trgm).
+- ✅ Semantic entity search tool (T4.4 roadmap).
+- ❌ **Retrieval evaluation loop**: agent does not judge chunk quality and refine.
+- ❌ **Dynamic multi-tool selection**: agent can use vector OR lexical, but does not choose between them per query.
+- ❌ **Cross-collection selection**: with 5 knowledge bases, agent does not pick which to use; you configure it.
+- ❌ **Iterative refinement**: agent does one retrieval and stops.
+
+**What GratiaMesh lacks for parity with Dify Agentic RAG**:
+
+| Feature | Effort | Value |
 |---------|--------|-------|
-| **Evaluation loop** ("¿estos chunks son suficientes?") | 2-3 semanas | alto |
-| **Refinement de query** (rewrite si resultados malos) | 1-2 semanas | alto |
-| **Multi-tool selection** (vector vs lexical vs graph) | 2-3 semanas | medio (requiere T4.4) |
-| **Cross-collection agent** (decide qué KB usar) | 2-3 semanas | medio |
-| **Iteration limits + early-stop** | 1 semana | bajo |
-| **Métricas de calidad** (p@k, nDCG, recall por retrieval) | 1-2 semanas | alto (ya tienes precision@k) |
+| **Evaluation loop** ("are these chunks sufficient?") | 2-3 weeks | high |
+| **Query refinement** (rewrite on bad results) | 1-2 weeks | high |
+| **Multi-tool selection** (vector vs lexical vs graph) | 2-3 weeks | medium (requires T4.4) |
+| **Cross-collection agent** (pick which KB) | 2-3 weeks | medium |
+| **Iteration limits + early-stop** | 1 week | low |
+| **Quality metrics** (p@k, nDCG, recall per retrieval) | 1-2 weeks | high (you already have precision@k) |
 
-**Esfuerzo total**: 8-14 semanas (Q1 2027 si arrancas en Q4 2026). **Posible hacerlo en paralelo con Fase 4 + DUCKDB.**
+**Total effort**: 8-14 weeks (Q1 2027 if you start Q4 2026). **Can run in parallel with Phase 4 + DUCKDB.**
 
-**Recomendación estratégica**: NO hacer "Agentic RAG v1" como feature aislado. Construirlo como **mejoras incrementales** sobre la pipeline existente:
+**Strategic recommendation**: do NOT ship "Agentic RAG v1" as an isolated feature. Build as **incremental improvements** on the existing pipeline:
 
-1. T4.4 (embeddings en grafo) habilita multi-tool (vector + graph).
-2. T-extra-7 (evaluation loop en retrieval) es Q1 2027.
-3. T-extra-8 (refinement de query) es Q1 2027.
+1. T4.4 (graph embeddings) enables multi-tool (vector + graph).
+2. T-extra-7 (retrieval evaluation loop) is Q1 2027.
+3. T-extra-8 (query refinement) is Q1 2027.
 
-**Veredicto**: Dify tiene mejor ergonomía visual para Agentic RAG (Agent Node UI). Tú tienes mejor base técnica (DAG declarativo en Go). El gap se cierra con 1-2 trimestres de trabajo; no es un "missing feature" crítico.
+**Verdict**: Dify has better visual ergonomics for Agentic RAG (Agent Node UI). You have a better technical base (declarative DAG in Go). The gap closes in 1-2 quarters of work; not a critical missing feature.
 
 ---
 
-### 11.7 RBAC Dify + comparación con Keycloak
+### 11.7 Dify RBAC + comparison with Keycloak
 
-**Dify tiene 5 roles** (Cloud Pro/Team): Owner, Admin, Editor, Normal, Dataset Operator. Roadmap (IP1+IP2 en `roadmap.dify.ai`) lleva **18 meses retrasado** el "Access control granular por recurso" (recurso = knowledge, app, tool específico). Estado actual: roles globales, no resource-scoped.
+**Dify has 5 roles** (Cloud Pro/Team): Owner, Admin, Editor, Normal, Dataset Operator. Roadmap (IP1+IP2 on `roadmap.dify.ai`) is **18 months late** on "granular per-resource access control" (resource = specific knowledge, app, tool). Current state: global roles, not resource-scoped.
 
-**Keycloak** (lo que ya usas en `pstd.ayto-demo.es` según tu proyecto DEMO):
+**Keycloak** (what you already use on `pstd.ayto-demo.es` per your DEMO project):
 
 - **RBAC** built-in: realm roles, client roles, groups, composite roles.
-- **ABAC** (Attribute-Based) desde 26.2 con Fine-Grained Admin Permissions V2.
-- **Authorization Services**: policy-based con reglas que combinan roles + attributes (resource owner, group membership, time of day, IP).
-- **UMA 2.0**: owner-driven access (cada user controla acceso a sus recursos).
+- **ABAC** (Attribute-Based) since 26.2 with Fine-Grained Admin Permissions V2.
+- **Authorization Services**: policy-based rules combining roles + attributes (resource owner, group membership, time of day, IP).
+- **UMA 2.0**: owner-driven access (each user controls access to their resources).
 
-**Comparación**:
+**Comparison**:
 
-| Capacidad | Dify 2026 | Keycloak 26.2 | GratiaMesh 2026 |
+| Capability | Dify 2026 | Keycloak 26.2 | GratiaMesh 2026 |
 |-----------|-----------|---------------|-----------------|
-| **Roles globales** | ✅ 5 roles | ✅ ilimitados | ✅ 2 (admin/user) |
-| **Resource-scoped RBAC** | 🟡 In Progress (retrasado 18m) | ✅ via Authorization Services | ❌ no planeado |
-| **ABAC** | ❌ | ✅ V2 (mayo 2025) | ❌ |
+| **Global roles** | ✅ 5 roles | ✅ unlimited | ✅ 2 (admin/user) |
+| **Resource-scoped RBAC** | 🟡 In Progress (18m late) | ✅ via Authorization Services | ❌ not planned |
+| **ABAC** | ❌ | ✅ V2 (May 2025) | ❌ |
 | **Policy-based** | ❌ | ✅ | ❌ |
-| **Multi-realm / multi-tenant** | ✅ (Enterprise, multi-workspace) | ✅ (realms) | ✅ (multi-tenant en PG row-level) |
-| **OAuth/OIDC** | ✅ | ✅ (es el core) | ❌ (no en OSS) |
+| **Multi-realm / multi-tenant** | ✅ (Enterprise, multi-workspace) | ✅ (realms) | ✅ (multi-tenant in PG row-level) |
+| **OAuth/OIDC** | ✅ | ✅ (core) | ❌ (not in OSS) |
 | **SAML** | 🟡 Enterprise | ✅ | ❌ |
 | **LDAP/AD federation** | 🟡 Enterprise | ✅ | ❌ |
 
-**¿Qué debería hacer GratiaMesh?**
+**What should GratiaMesh do?**
 
-Tres opciones por orden de esfuerzo/valor:
+Three options by effort/value:
 
-| Opción | Esfuerzo | Valor | Para quién |
+| Option | Effort | Value | For whom |
 |--------|---------|-------|------------|
-| **A. RBAC granular in-house** (tabla `gratia_role_permissions`, middleware de check) | 3-4 semanas | medio | Target que no quiere Keycloak |
-| **B. Integración con Keycloak/Auth0/Okta vía OIDC** | 2-3 semanas | alto | Target enterprise (que ya tiene Keycloak por otras razones) |
-| **C. Ambas** (RBAC in-house + OIDC opcional) | 5-7 semanas | muy alto | Target enterprise + flexibilidad |
+| **A. In-house granular RBAC** (`gratia_role_permissions` table, check middleware) | 3-4 weeks | medium | Target that does not want Keycloak |
+| **B. Keycloak/Auth0/Okta integration via OIDC** | 2-3 weeks | high | Enterprise target (already has Keycloak for other reasons) |
+| **C. Both** (in-house RBAC + optional OIDC) | 5-7 weeks | very high | Enterprise target + flexibility |
 
-**Recomendación**: empezar por **B (OIDC)**, no A. Razón: ya tienes un target (Demo, Grupo Aguas según tu memoria) que probablemente tiene Keycloak. Soportar OIDC te abre enterprise sin reescribir tu auth. RBAC in-house puede venir después.
+**Recommendation**: start with **B (OIDC)**, not A. Reason: you have a target (Demo, Grupo Aguas) that likely has Keycloak. OIDC opens enterprise without rewriting auth. In-house RBAC can come later.
 
-**Esfuerzo B**: 2-3 semanas. Migración `00031_oidc_providers.sql` + middleware OIDC + UI en `/admin/oidc` con config por workspace. Esfuerzo similar a lo que ya hiciste con login audit.
+**Effort B**: 2-3 weeks. Migration `00031_oidc_providers.sql` + OIDC middleware + UI at `/admin/oidc` with per-workspace config. Similar effort to login audit.
 
-**Limitación**: OIDC solo no te da ABAC. Si el cliente pide "este user solo puede ver apps de su grupo en horario laboral", necesitas Keycloak Authorization Services. Esto es una segunda capa.
+**Limitation**: OIDC alone does not give ABAC. If the client asks "this user may only see apps in their group during business hours", you need Keycloak Authorization Services. That is a second layer.
 
-**Cuándo**: añadir como investigación prioritaria en `TODO.md` (target enterprise).
+**When**: add as priority research in `TODO.md` (enterprise target).
 
 ---
 
-### 11.8 Compliance — SOC2 / ISO27001 — qué implica
+### 11.8 Compliance — SOC2 / ISO27001 — what it implies
 
-**Qué es SOC2** (Service Organization Control 2):
-- Auditoría de 5 Trust Services Criteria: Security, Availability, Processing Integrity, Confidentiality, Privacy.
-- Proceso: implementar controles → contratar auditor (Big 4 o similar) → esperar 3-12 meses → certificado.
-- Coste: $30k-$200k para empresa pequeña; más para enterprise.
-- Renovación anual.
+**What SOC2 is** (Service Organization Control 2):
+- Audit of 5 Trust Services Criteria: Security, Availability, Processing Integrity, Confidentiality, Privacy.
+- Process: implement controls → hire auditor (Big 4 or similar) → wait 3-12 months → certificate.
+- Cost: $30k-$200k for a small company; more for enterprise.
+- Annual renewal.
 
-**Qué es ISO27001**:
-- Estándar internacional para Information Security Management System (ISMS).
-- Proceso: gap analysis → implementar ISMS → auditoría stage 1 + 2 → certificado.
-- Coste: $50k-$300k+ dependiendo de tamaño.
-- Renovación cada 3 años con surveillance audits anuales.
+**What ISO27001 is**:
+- International standard for Information Security Management System (ISMS).
+- Process: gap analysis → implement ISMS → stage 1 + 2 audit → certificate.
+- Cost: $50k-$300k+ depending on size.
+- Renewal every 3 years with annual surveillance audits.
 
-**Lo que Dify tiene**: SOC2 Type II en planes Cloud (cubre el SaaS, no el código). El código OSS no está certificado porque cada self-hosted es una instancia separada.
+**What Dify has**: SOC2 Type II on Cloud plans (covers SaaS, not code). OSS code is not certified because each self-hosted instance is separate.
 
-**Lo que GratiaMesh tiene**: ❌ **Nada certificado**. Apache-2.0 sin certificación formal. El target enterprise (Grupo Aguas, banks, gov) típicamente pide alguna.
+**What GratiaMesh has**: ❌ **Nothing certified**. Apache-2.0 without formal certification. Enterprise target (Grupo Aguas, banks, gov) typically asks for some certification.
 
-**¿Debería GratiaMesh certificarse?**
+**Should GratiaMesh get certified?**
 
-**Respuesta: NO directamente (cuesta millones), pero SÍ facilitar la certificación del integrador** que despliega.
+**Answer: NOT directly (costs millions), but YES facilitate certification for the integrator** who deploys.
 
-**Acciones concretas que SÍ puedes hacer ahora** (sin certificación formal):
+**Concrete actions you CAN take now** (without formal certification):
 
-| Acción | Effort | Valor |
+| Action | Effort | Value |
 |--------|--------|-------|
-| **Documentar controles de seguridad** en `SECURITY.md` | 1 semana | medio |
-| **Threat model público** (STRIDE-style) | 1-2 semanas | alto |
-| **Audit log estructurado** de operaciones críticas | ✅ ya tienes (login audit) | — |
-| **Encryption at rest** (PostgreSQL TDE o filesystem) | 2-3 semanas | alto |
-| **TLS 1.3 enforced** + certificados configurables | 1 semana | alto |
-| **Secret rotation** (Bifrost API keys, JWT secret, DB passwords) | 1 semana | alto |
-| **Dependency scanning** automatizado (Trivy ya está en el Makefile) | ✅ ya tienes | — |
-| **SBOM** (Software Bill of Materials) generado en CI | 1 semana | alto |
-| **Penetration test** anual por tercero | external | alto |
-| **Compliance evidence collection** (Vanta, Drata, Comp AI) | 1 semana setup | alto |
-| **GDPR compliance** (DPA, data export, right to delete) | 2-3 semanas | alto (ya cumples por diseño) |
-| **SOC2** (implementar controles + auditor) | 6-12 meses | muy alto pero $ |
-| **ISO27001** (ISMS + auditor) | 6-12 meses | muy alto pero $ |
+| **Document security controls** in `SECURITY.md` | 1 week | medium |
+| **Public threat model** (STRIDE-style) | 1-2 weeks | high |
+| **Structured audit log** for critical operations | ✅ you already have (login audit) | — |
+| **Encryption at rest** (PostgreSQL TDE or filesystem) | 2-3 weeks | high |
+| **TLS 1.3 enforced** + configurable certificates | 1 week | high |
+| **Secret rotation** (Bifrost API keys, JWT secret, DB passwords) | 1 week | high |
+| **Automated dependency scanning** (Trivy in Makefile) | ✅ you already have | — |
+| **SBOM** (Software Bill of Materials) generated in CI | 1 week | high |
+| **Annual penetration test** by third party | external | high |
+| **Compliance evidence collection** (Vanta, Drata, Comp AI) | 1 week setup | high |
+| **GDPR compliance** (DPA, data export, right to delete) | 2-3 weeks | high (already compliant by design) |
+| **SOC2** (implement controls + auditor) | 6-12 months | very high but $ |
+| **ISO27001** (ISMS + auditor) | 6-12 months | very high but $ |
 
-**Comp AI** (`trycomp.ai`) es OSS-apache-2.0 para automatizar evidencia SOC2/ISO27001. Podrías integrar.
+**Comp AI** (`trycomp.ai`) is OSS Apache-2.0 to automate SOC2/ISO27001 evidence. You could integrate it.
 
-**Recomendación**:
-1. Corto plazo (1-2 meses): SECURITY.md, threat model, SBOM, secret rotation.
-2. Medio plazo (Q4 2026): encryption at rest, GDPR formal compliance, OIDC para enterprise.
-3. Largo plazo (2027+): si tienes integradores que pidan SOC2, certifica a través de partner (no como GratiaMesh OSS, sino como servicio).
+**Recommendation**:
+1. Short term (1-2 months): SECURITY.md, threat model, SBOM, secret rotation.
+2. Medium term (Q4 2026): encryption at rest, formal GDPR compliance, OIDC for enterprise.
+3. Long term (2027+): if integrators ask for SOC2, certify through a partner (not as GratiaMesh OSS, but as a service).
 
-**Cuándo**: añadir como **investigación prioritaria en TODO.md**.
+**When**: add as **priority research in TODO.md**.
 
 ---
 
-### 11.9 Ecosistemas de tools — qué tiene Dify y qué necesita GratiaMesh
+### 11.9 Tool ecosystems — what Dify has and what GratiaMesh needs
 
-**Dify tiene 50+ built-in tools** (fuente: `github.com/langgenius/dify` README). Categorías:
+**Dify has 50+ built-in tools** (source: `github.com/langgenius/dify` README). Categories:
 
-| Categoría | Dify tools | Tu estado (jun 2026) | Brecha |
+| Category | Dify tools | Your status (Jun 2026) | Gap |
 |-----------|-----------|----------------------|--------|
-| **Búsqueda web** | Google Search, Tavily, SerpAPI, Bing, DuckDuckGo, Serper, Brave Search | ❌ ninguno | **CRÍTICA** |
-| **HTTP/API genérico** | HTTP Request (OAuth2, Bearer, etc.) | ✅ `tool_type=http` | Cubierto |
-| **Productividad** | Slack, Notion, Confluence, Jira, Asana, Trello, Linear, Monday, ClickUp, Lark, DingTalk | ❌ ninguno | Media |
-| **Communication** | Twilio (SMS), SendGrid/Mailgun/Resend (email), Discord, Telegram, WhatsApp Business | ❌ ninguno | Media |
-| **Cloud** | AWS (Lambda, S3, SES, SNS, SQS), Azure (Blob, Functions, OpenAI), GCP (Storage, Functions) | 🟡 parcial (storage ya) | Media |
-| **Code/Dev** | GitHub, GitLab, Bitbucket | 🟡 partial via knowledge sources | Baja |
-| **Data** | PostgreSQL, MySQL, SQL Server, MongoDB, Notion DB, Airtable, Supabase | 🟡 `datasources` cubre Postgres | Media |
-| **Math/Science** | WolframAlpha, Calculator | ❌ | Baja |
-| **Media** | DALL-E, Stable Diffusion, Midjourney, Flux, Suno, Replicate (varios) | ❌ | Media |
-| **Search engines** | Brave Search, Tavily, Exa, Kagi | ❌ | Baja |
-| **Custom HTTP/Webhook** | Sí | ✅ | Cubierto |
-| **MCP** | Sí (Two-way) | 🟡 cliente | Cubierto parcial |
+| **Web search** | Google Search, Tavily, SerpAPI, Bing, DuckDuckGo, Serper, Brave Search | ❌ none | **CRITICAL** |
+| **Generic HTTP/API** | HTTP Request (OAuth2, Bearer, etc.) | ✅ `tool_type=http` | Covered |
+| **Productivity** | Slack, Notion, Confluence, Jira, Asana, Trello, Linear, Monday, ClickUp, Lark, DingTalk | ❌ none | Medium |
+| **Communication** | Twilio (SMS), SendGrid/Mailgun/Resend (email), Discord, Telegram, WhatsApp Business | ❌ none | Medium |
+| **Cloud** | AWS (Lambda, S3, SES, SNS, SQS), Azure (Blob, Functions, OpenAI), GCP (Storage, Functions) | 🟡 partial (storage already) | Medium |
+| **Code/Dev** | GitHub, GitLab, Bitbucket | 🟡 partial via knowledge sources | Low |
+| **Data** | PostgreSQL, MySQL, SQL Server, MongoDB, Notion DB, Airtable, Supabase | 🟡 `datasources` covers Postgres | Medium |
+| **Math/Science** | WolframAlpha, Calculator | ❌ | Low |
+| **Media** | DALL-E, Stable Diffusion, Midjourney, Flux, Suno, Replicate (various) | ❌ | Medium |
+| **Search engines** | Brave Search, Tavily, Exa, Kagi | ❌ | Low |
+| **Custom HTTP/Webhook** | Yes | ✅ | Covered |
+| **MCP** | Yes (Two-way) | 🟡 client | Partially covered |
 
-**Gap crítico a cerrar primero** (por demanda real, no por tener 50 tools):
+**Critical gap to close first** (by real demand, not to hit 50 tools):
 
-1. **Google Search o Tavily** (web search) — sin esto, un agente no puede responder "qué tiempo hace hoy". **1 semana** por integración.
-2. **SendGrid o Resend (email)** — para flujos de soporte que notifican al cliente. **1 semana**.
-3. **Slack o Teams** — para HITL (human-in-the-loop). **2 semanas** por integración + webhooks.
-4. **GitHub API** — para developers. **1 semana** (ya tienes knowledge source de Git, solo es API calls).
-5. **S3 genérico** (no solo SeaweedFS) — para integradores con AWS. **1 semana**.
+1. **Google Search or Tavily** (web search) — without this, an agent cannot answer "what is the weather today". **1 week** per integration.
+2. **SendGrid or Resend (email)** — for support flows that notify the customer. **1 week**.
+3. **Slack or Teams** — for HITL (human-in-the-loop). **2 weeks** per integration + webhooks.
+4. **GitHub API** — for developers. **1 week** (you already have Git as knowledge source; only API calls).
+5. **Generic S3** (not only SeaweedFS) — for integrators on AWS. **1 week**.
 
-**Total**: 6-8 semanas para cubrir el 80% de la demanda enterprise. Sin esto, un agente en GratiaMesh es un "query tu knowledge y nada más".
+**Total**: 6-8 weeks to cover 80% of enterprise demand. Without this, a GratiaMesh agent is "query your knowledge and nothing else".
 
-**Recomendación**: priorizar 1-2 (Google Search + SendGrid) en Q3 2026, 3-5 (Slack, GitHub, S3) en Q4 2026. El resto queda para 2027.
+**Recommendation**: prioritize 1-2 (Google Search + SendGrid) in Q3 2026, 3-5 (Slack, GitHub, S3) in Q4 2026. Rest waits for 2027.
 
-**Cuándo**: añadir como **investigación en TODO.md** con prioridad alta.
+**When**: add as **research in TODO.md** with high priority.
 
 ---
 
-### 11.10 Matriz final — qué hacer con cada uno de los puntos del usuario
+### 11.10 Final matrix — what to do with each user point
 
-| Punto del usuario | Sección | Acción en GratiaMesh | Investigación TODO.md |
+| User point | Section | Action in GratiaMesh | TODO.md research |
 |-------------------|---------|---------------------|------------------------|
-| Detallar Dify Sandbox | 11.1 | 4-6 sem Q1 2027 | No (ya documentado en WORKFLOWS_SANDBOX) |
-| Explicar ubuntu/squid SSRF | 11.2 | 1 sem en sandbox V1 | No |
-| Chunking strategies Dify | 11.3 | 4-5 sem Q4 2026 | **Sí — chunker recursive + parent-child** |
-| Versionado de agents | 11.4 | 2-3 sem Q1 2027 | **Sí — investigación versionado de agents** |
-| MCP server de GratiaMesh | §10.4 | 2-3 sem Q4 2026 | **Sí — investigación MCP server** |
-| Marketplace público de agents/tools/knowledges | 11.11 (nueva) | n/a | **Sí — investigación marketplace** |
-| Multi-tenant/workspaces enterprise | 11.12 (nueva) | depende | **Sí — investigación multi-tenant** |
-| RBAC + Keycloak (OIDC) | 11.7 | 2-3 sem OIDC, 3-4 sem RBAC | **Sí — investigación RBAC + Keycloak** |
-| SOC2 / ISO27001 | 11.8 | corto plazo 1-2 meses | **Sí — investigación compliance** |
-| Otros providers de vector store | 11.13 (nueva) | depende | **Sí — investigación vector store providers** |
-| Citation/attribution | 11.5 | 1-2 sem | No (cubierto por 11.13) |
-| Parent-child retrieval | 11.3, 11.5 | 1.5 sem | Sí (mismo) |
-| Retrieval testing tool | 11.5 | 1-2 sem | No (junto con citation) |
-| Agentic RAG — qué falta | 11.6 | 8-14 sem Q1-Q2 2027 | No (cubierto por Fase 4 + extras) |
-| Ecosistemas de tools | 11.9 | 6-8 sem Q3-Q4 2026 | **Sí — investigación ecosistema tools** |
+| Detail Dify Sandbox | 11.1 | 4-6 wk Q1 2027 | No (already documented in WORKFLOWS_SANDBOX) |
+| Explain ubuntu/squid SSRF | 11.2 | 1 wk in sandbox V1 | No |
+| Dify chunking strategies | 11.3 | 4-5 wk Q4 2026 | **Yes — recursive chunker + parent-child** |
+| Agent versioning | 11.4 | 2-3 wk Q1 2027 | **Yes — agent versioning research** |
+| GratiaMesh MCP server | §10.4 | 2-3 wk Q4 2026 | **Yes — MCP server research** |
+| Public marketplace for agents/tools/knowledges | 11.11 (new) | n/a | **Yes — marketplace research** |
+| Multi-tenant/workspaces enterprise | 11.12 (new) | depends | **Yes — multi-tenant research** |
+| RBAC + Keycloak (OIDC) | 11.7 | 2-3 wk OIDC, 3-4 wk RBAC | **Yes — RBAC + Keycloak research** |
+| SOC2 / ISO27001 | 11.8 | short term 1-2 months | **Yes — compliance research** |
+| Other vector store providers | 11.13 (new) | depends | **Yes — vector store providers research** |
+| Citation/attribution | 11.5 | 1-2 wk | No (covered by 11.13) |
+| Parent-child retrieval | 11.3, 11.5 | 1.5 wk | Yes (same) |
+| Retrieval testing tool | 11.5 | 1-2 wk | No (together with citation) |
+| Agentic RAG — what is missing | 11.6 | 8-14 wk Q1-Q2 2027 | No (covered by Phase 4 + extras) |
+| Tool ecosystems | 11.9 | 6-8 wk Q3-Q4 2026 | **Yes — tool ecosystem research** |
 
-**Cuándo**: los 9 items de "Sí — investigación" van a `TODO.md` con prioridad explícita.
+**When**: the 9 "Yes — research" items go to `TODO.md` with explicit priority.
 
 ---
 
-### 11.11 Marketplace público de agents/tools/knowledges — análisis
+### 11.11 Public marketplace for agents/tools/knowledges — analysis
 
-**Qué tiene Dify**: marketplace web con 100+ apps/workflows/templates, contribución abierta, monetización opcional. Es defensivo: a más usuarios, más contenido, más lock-in.
+**What Dify has**: web marketplace with 100+ apps/workflows/templates, open contribution, optional monetization. Defensive: more users, more content, more lock-in.
 
-**Lo que GratiaMesh necesita**: el equivalente para tu modelo OSS. Tres opciones:
+**What GratiaMesh needs**: the equivalent for your OSS model. Three options:
 
-| Opción | Esfuerzo | Valor | Compatible con Apache-2.0 |
+| Option | Effort | Value | Apache-2.0 compatible |
 |--------|---------|-------|---------------------------|
-| **A. Repo `gratiamesh-marketplace` separado** (como n8n-templates) | 1 semana (repo + README) + curaduría | medio | ✅ |
-| **B. Catálogo en docs.gratiamesh.com** (estilo Dify marketplace web) | 4-6 semanas (web + auth + upload) | alto | ✅ |
-| **C. Reutilizar GitHub como marketplace** (cada agent en su repo, `gratiamesh-cli install owner/repo`) | 2-3 semanas (CLI ya existe, añadir install) | alto | ✅ |
+| **A. Separate `gratiamesh-marketplace` repo** (like n8n-templates) | 1 week (repo + README) + curation | medium | ✅ |
+| **B. Catalog on docs.gratiamesh.com** (Dify marketplace web style) | 4-6 weeks (web + auth + upload) | high | ✅ |
+| **C. Reuse GitHub as marketplace** (each agent in its repo, `gratiamesh-cli install owner/repo`) | 2-3 weeks (CLI exists, add install) | high | ✅ |
 
-**Recomendación**: **C (GitHub-as-marketplace)**. Razón: 
-- Reutiliza el sistema de stars, forks, issues, code review que ya tiene GitHub.
-- No necesitas mantener infraestructura de hosting.
-- Es 100% compatible con Apache-2.0 (es solo una convención).
-- Permite a la comunidad contribuir sin pedirte permiso.
-- El CLI ya está ahí para conectarlo.
+**Recommendation**: **C (GitHub-as-marketplace)**. Reason:
+- Reuses stars, forks, issues, code review GitHub already provides.
+- You do not need to maintain hosting infrastructure.
+- 100% compatible with Apache-2.0 (convention only).
+- Community can contribute without asking permission.
+- CLI is already there to wire it.
 
-**Esfuerzo**: 2-3 semanas. `gratiamesh marketplace install <github-url>` + `gratiamesh marketplace publish` + repositorio de ejemplos con `gratiamesh.yaml` manifest.
+**Effort**: 2-3 weeks. `gratiamesh marketplace install <github-url>` + `gratiamesh marketplace publish` + example repo with `gratiamesh.yaml` manifest.
 
-**Cuándo**: añadir como **investigación en TODO.md**.
+**When**: add as **research in TODO.md**.
 
 ---
 
-### 11.12 Multi-tenant / Workspaces — análisis
+### 11.12 Multi-tenant / Workspaces — analysis
 
-**Lo que Dify Enterprise tiene**: múltiples workspaces aislados, cada uno con sus apps, users, knowledge. Single-workspace en OSS (prohibido por licencia).
+**What Dify Enterprise has**: multiple isolated workspaces, each with its apps, users, knowledge. Single workspace on OSS (forbidden by license).
 
-**Lo que GratiaMesh tiene**: multi-tenant a nivel de PostgreSQL row-level security (cada `knowledge` tiene `owner_id`, cada `user` pertenece a un tenant). Pero no hay concepto de "workspace" como entidad explícita.
+**What GratiaMesh has**: multi-tenant at PostgreSQL row-level security level (each `knowledge` has `owner_id`, each `user` belongs to a tenant). But no explicit "workspace" entity.
 
-**Diferencia conceptual**:
+**Conceptual difference**:
 
-- **Multi-tenant** (lo que tú tienes): un solo `user` puede pertenecer a N tenants; cada `knowledge/agent` está asociado a un tenant via `owner_id`. Los datos están aislados por `WHERE tenant_id = X` en cada query.
-- **Workspace** (lo que Dify tiene): un workspace es un "envoltorio" que contiene apps, knowledges, users, tools. Es un namespace explícito. Puedes tener 1 o N workspaces, cada uno con su billing, su SSO, su branding.
+- **Multi-tenant** (what you have): one `user` can belong to N tenants; each `knowledge/agent` is tied to a tenant via `owner_id`. Data isolated by `WHERE tenant_id = X` on each query.
+- **Workspace** (what Dify has): a workspace is a "wrapper" holding apps, knowledges, users, tools. Explicit namespace. You can have 1 or N workspaces, each with its billing, SSO, branding.
 
-**¿Necesitas Workspace explícito?** Depende de tu modelo de SaaS:
+**Do you need an explicit Workspace?** Depends on your SaaS model:
 
-| Si vendes... | Necesitas... |
+| If you sell... | You need... |
 |--------------|--------------|
-| A un integrador que opera una sola instancia por cliente | ❌ Multi-tenant en PG basta |
-| A un SaaS multi-cliente (varios clientes en una instancia) | ✅ Workspace explícito (con aislamiento de billing, branding) |
-| Híbrido (algunos self-hosted, otros SaaS) | ✅ Workspace explícito |
+| To an integrator running one instance per client | ❌ PG multi-tenant is enough |
+| To multi-customer SaaS (many clients on one instance) | ✅ Explicit workspace (billing, branding isolation) |
+| Hybrid (some self-hosted, some SaaS) | ✅ Explicit workspace |
 
-**Recomendación**: NO construir ahora. Razón: tu modelo actual Apache-2.0 + multi-tenant en PG row-level es suficiente para tu target (integradores con 1 instancia por cliente). Si en el futuro ofreces SaaS gestionado, ahí sí.
+**Recommendation**: do NOT build now. Reason: current Apache-2.0 + PG row-level multi-tenant is enough for your target (integrators with one instance per client). If you later offer managed SaaS, then yes.
 
-**Esfuerzo si lo hicieras**: 4-6 semanas. Migración + endpoint + UI.
+**Effort if you did**: 4-6 weeks. Migration + endpoint + UI.
 
-**Cuándo**: añadir como **investigación en TODO.md** con prioridad baja.
+**When**: add as **research in TODO.md** with low priority.
 
 ---
 
-### 11.13 Otros providers de vector store — análisis
+### 11.13 Other vector store providers — analysis
 
-**Lo que Dify soporta**: 9 vector stores (Weaviate, Qdrant, Milvus, PGVector, OceanBase, Cassandra, Elasticsearch, OpenSearch, Chroma, otros).
+**What Dify supports**: 9 vector stores (Weaviate, Qdrant, Milvus, PGVector, OceanBase, Cassandra, Elasticsearch, OpenSearch, Chroma, others).
 
-**Lo que GratiaMesh soporta**: solo pgvector.
+**What GratiaMesh supports**: pgvector only.
 
-**¿Cuándo importa?**
+**When does it matter?**
 
-| Caso | pgvector solo | Múltiples providers |
+| Case | pgvector only | Multiple providers |
 |------|---------------|---------------------|
-| < 1M vectores, < 10GB | ✅ basta | over-engineering |
-| 1M-10M vectores | 🟡 pgvector funciona, tuning HNSW | útil |
-| > 10M vectores o latencia ultra-baja | ❌ pgvector sufre | Qdrant/Milvus ganan |
-| Multi-tenant con aislamiento de coste | 🟡 | útil |
-| Vector store gestionado (Pinecone, Weaviate Cloud) | 🟡 | útil |
+| < 1M vectors, < 10GB | ✅ enough | over-engineering |
+| 1M-10M vectors | 🟡 pgvector works, HNSW tuning | useful |
+| > 10M vectors or ultra-low latency | ❌ pgvector struggles | Qdrant/Milvus win |
+| Multi-tenant with cost isolation | 🟡 | useful |
+| Managed vector store (Pinecone, Weaviate Cloud) | 🟡 | useful |
 
-**Proveedores a evaluar** (jun 2026):
+**Providers to evaluate** (Jun 2026):
 
-| Provider | Tipo | License | Por qué considerarlo |
+| Provider | Type | License | Why consider it |
 |----------|------|---------|----------------------|
-| **Qdrant** | OSS self-hosted | Apache-2.0 | Mejor que pgvector a escala. Rust, rápido. Tiene Cloud gestionado. |
-| **Milvus** | OSS self-hosted | Apache-2.0 | Escala a billones de vectores. Más complejo de operar. |
-| **Weaviate** | OSS self-hosted | BSD-3 | Dify lo usa por defecto. Go client oficial. |
-| **Chroma** | OSS self-hosted | Apache-2.0 | Simple, embebible. Buen DX. No escala tanto. |
-| **Pinecone** | SaaS only | proprietary | No encaja con tu principio OSS. |
-| **Vespa** | OSS | Apache-2.0 | Engine de búsqueda completo. Curva de aprendizaje alta. |
-| **LanceDB** | OSS embedded | Apache-2.0 | Reciente, interesante para embedded. |
-| **OpenSearch k-NN** | OSS | Apache-2.0 | Si ya usas OpenSearch para otra cosa. |
+| **Qdrant** | OSS self-hosted | Apache-2.0 | Better than pgvector at scale. Rust, fast. Managed Cloud available. |
+| **Milvus** | OSS self-hosted | Apache-2.0 | Scales to billions of vectors. More complex to operate. |
+| **Weaviate** | OSS self-hosted | BSD-3 | Dify default. Official Go client. |
+| **Chroma** | OSS self-hosted | Apache-2.0 | Simple, embeddable. Good DX. Does not scale as far. |
+| **Pinecone** | SaaS only | proprietary | Does not fit OSS principle. |
+| **Vespa** | OSS | Apache-2.0 | Full search engine. Steep learning curve. |
+| **LanceDB** | OSS embedded | Apache-2.0 | Recent; interesting for embedded. |
+| **OpenSearch k-NN** | OSS | Apache-2.0 | If you already use OpenSearch for something else. |
 
-**Lo que Dify no soporta pero tú tienes como ventaja**:
+**What Dify does not support but you have as advantage**:
 
-- **DuckDB en proceso** (`docs/DUCKDB_OPPORTUNITIES.md`) — no es un vector store pero es una capa OLAP adyacente que Dify NO tiene.
-- **Tu grafo en PG** (Fase 4) — vector + grafo en el mismo datastore, sin red hop.
+- **In-process DuckDB** (`docs/DUCKDB_OPPORTUNITIES.md`) — not a vector store but an adjacent OLAP layer Dify does NOT have.
+- **Your graph in PG** (Phase 4) — vector + graph in one datastore, no network hop.
 
-**Recomendación**:
-1. **Corto plazo**: NO añadir providers. pgvector cubre el 90%.
-2. **Medio plazo** (si surge demanda): Qdrant primero (mejor balance OSS + escala + DX + Go client). Weaviate segundo (si el cliente lo pide).
-3. **Largo plazo**: mantener pgvector como default, permitir override por knowledge via `knowledge.vector_store` enum.
+**Recommendation**:
+1. **Short term**: do NOT add providers. pgvector covers 90%.
+2. **Medium term** (if demand appears): Qdrant first (best balance OSS + scale + DX + Go client). Weaviate second (if client asks).
+3. **Long term**: keep pgvector default; allow per-knowledge override via `knowledge.vector_store` enum.
 
-**Esfuerzo de añadir Qdrant**: 2-3 semanas (driver Go, repo paralelo, `BuildRetriever` con switch).
+**Effort to add Qdrant**: 2-3 weeks (Go driver, parallel repo, `BuildRetriever` with switch).
 
-**Cuándo**: añadir como **investigación en TODO.md** con prioridad media.
+**When**: add as **research in TODO.md** with medium priority.
 
 ---
 
-### 11.14 Reranker — por qué GratiaMesh no lo tiene "verde" todavía
+### 11.14 Reranker — why GratiaMesh is not "green" yet
 
-**Qué es un reranker** (recordatorio). En una pipeline RAG:
+**What a reranker is** (reminder). In a RAG pipeline:
 
 ```
-[Consulta]
+[Query]
    ↓
-[Búsqueda vectorial top-50]   ← recall alto, precisión baja
-[Búsqueda léxica BM25 top-50] ← recall alto, precisión baja
+[Vector search top-50]   ← high recall, low precision
+[Lexical BM25 search top-50] ← high recall, low precision
    ↓
-[Fusión RRF] → top-50 candidatos
+[RRF fusion] → top-50 candidates
    ↓
-[Reranker cross-encoder] → top-5 finales con precisión milimétrica
+[Cross-encoder reranker] → final top-5 with needle precision
    ↓
 [LLM]
 ```
 
-El reranker (cross-encoder tipo Cohere `/v1/rerank`, ColBERT, Jina, BGE-reranker) **re-scora cada documento candidato contra la query** usando un modelo que ve ambos a la vez (no embeddings precomputados). Es **el paso que más sube la precisión** del RAG (a cambio de +200-400ms latencia y coste API).
+The reranker (cross-encoder such as Cohere `/v1/rerank`, ColBERT, Jina, BGE-reranker) **re-scores each candidate document against the query** using a model that sees both at once (not precomputed embeddings). It is **the step that most increases RAG precision** (at the cost of +200-400 ms latency and API cost).
 
-**Estado real de GratiaMesh** (jun 2026):
+**Actual GratiaMesh status** (Jun 2026):
 
-| Capa | Estado | Detalle |
+| Layer | Status | Detail |
 |------|--------|---------|
-| **Interfaz `Reranker`** | ✅ implementado | `gratia-backend/internal/retrieval/reranker.go` define `type Reranker interface { Rerank(ctx, query, docs, topN) ([]Scored, error) }` |
-| **`NoopReranker`** | ✅ implementado | devuelve docs tal cual (trunca a topN). Tests cubren 3 casos (trunca, devuelve all, topN ≤ 0) |
-| **`CohereReranker`** | ✅ implementado | `gratia-backend/internal/llmgateway/reranker_cohere.go` con `NewCohereRerankerFromEnv()` y `NewCohereRerankerForTest()`. Cuando falta `COHERE_API_KEY`, devuelve `NoopReranker{}` |
-| **Tests Cohere** | ✅ 5 tests | no-key fallback, request/response roundtrip con httptest, 401, empty docs, malformed JSON |
-| **Métricas** | ✅ | `rag_reranker_requests_total`, `rag_reranker_errors_total`, `rag_reranker_degraded_total` en `/metrics` |
-| **Wiring en `BuildRetriever`** | 🟡 **NO HECHO** | El `EinoHybridRetriever` en `internal/retrieval/eino_adapter.go` tiene un campo `reranker Reranker` pero está `nil` por default |
-| **Pool de candidatos ampliado** | 🟡 **NO HECHO** | Hoy top-20 → rerank → top-5. Debería ser top-50 → rerank → top-5 según `RAG_ARCHITECTURES_ANALYSIS.md` |
-| **Demás providers** (Jina, BGE-reranker, ColBERT local) | ❌ no implementados | |
+| **`Reranker` interface** | ✅ implemented | `gratia-backend/internal/retrieval/reranker.go` defines `type Reranker interface { Rerank(ctx, query, docs, topN) ([]Scored, error) }` |
+| **`NoopReranker`** | ✅ implemented | returns docs as-is (truncates to topN). Tests cover 3 cases (truncate, return all, topN ≤ 0) |
+| **`CohereReranker`** | ✅ implemented | `gratia-backend/internal/llmgateway/reranker_cohere.go` with `NewCohereRerankerFromEnv()` and `NewCohereRerankerForTest()`. When `COHERE_API_KEY` is missing, returns `NoopReranker{}` |
+| **Cohere tests** | ✅ 5 tests | no-key fallback, request/response roundtrip with httptest, 401, empty docs, malformed JSON |
+| **Metrics** | ✅ | `rag_reranker_requests_total`, `rag_reranker_errors_total`, `rag_reranker_degraded_total` on `/metrics` |
+| **Wiring in `BuildRetriever`** | 🟡 **NOT DONE** | `EinoHybridRetriever` in `internal/retrieval/eino_adapter.go` has `reranker Reranker` but default `nil` |
+| **Widened candidate pool** | 🟡 **NOT DONE** | Today top-20 → rerank → top-5. Should be top-50 → rerank → top-5 per `RAG_ARCHITECTURES_ANALYSIS.md` |
+| **Other providers** (Jina, BGE-reranker, local ColBERT) | ❌ not implemented | |
 
-**Por qué no está verde** (en orden de prioridad):
+**Why it is not green** (priority order):
 
-1. **Decisión de scope**: la Fase 2 (commit `a60bcba0`) decidió "stub + métricas + precision@k helpers" como entregable, dejando el wiring para Fase 3. Esto fue explícito y consciente — el PR documenta el TODO.
-2. **Dependencia de `BuildRetriever`**: el wiring requiere refactorizar `internal/retrieval/eino_adapter.go` para que `New(...)` acepte un `Reranker` opcional y lo use solo si se setea. Cambio de 30-50 líneas + tests, pero hay que decidir dónde se setea (config global, per-agent, per-knowledge). Esto requiere decisión de diseño.
-3. **Riesgo de regresión**: el wiring cambia el comportamiento del retrieval. Si está mal, puede degradar la calidad del RAG en lugar de mejorarla. Por eso el equipo lo dejó para después de tener métricas y precision@k que permitan medir el impacto.
-4. **Costo**: el reranker Cohere cuesta dinero. Sin haber wireado, no se sabe si vale la pena. Con métricas `rag_reranker_degraded_total` se puede medir el fallback.
+1. **Scope decision**: Phase 2 (commit `a60bcba0`) delivered "stub + metrics + precision@k helpers", leaving wiring for Phase 3. Explicit and conscious — PR documents the TODO.
+2. **`BuildRetriever` dependency**: wiring requires refactoring `internal/retrieval/eino_adapter.go` so `New(...)` accepts optional `Reranker` and uses it only when set. 30-50 lines + tests, but must decide where it is set (global, per-agent, per-knowledge). Design decision required.
+3. **Regression risk**: wiring changes retrieval behavior. If wrong, can degrade RAG quality instead of improving it. Team deferred until precision@k metrics can measure impact.
+4. **Cost**: Cohere reranker costs money. Without wiring, unclear if worth it. Metric `rag_reranker_degraded_total` can measure fallback.
 
-**Cómo se cierra el gap** (3-5 días, una vez aprobado):
+**How to close the gap** (3-5 days, once approved):
 
-1. **Decisión de diseño**: ¿`Reranker` por-agent, por-knowledge, o global?
-2. **Refactor `eino_adapter.go`**: añadir `WithReranker(r Reranker) Option`; si está set, ampliar pool a `min(topK*5, 100)`, llamar `Rerank(ctx, q, candidates, topK)`, devolver resultado.
-3. **Test E2E con precision@k**: `Retieval` con reranker Cohere vs sin reranker. Umbral: reranker debe mejorar precision@5 ≥ 10% en test set.
-4. **Wirear en `BuildRetriever` (server startup)**: leer `COHERE_API_KEY` del env, si existe → `NewCohereRerankerFromEnv()` → inyectar al retriever. Si no, `nil` → comportamiento actual.
-5. **Documentar en README** que el reranker es opt-in via env var.
+1. **Design decision**: `Reranker` per-agent, per-knowledge, or global?
+2. **Refactor `eino_adapter.go`**: add `WithReranker(r Reranker) Option`; when set, widen pool to `min(topK*5, 100)`, call `Rerank(ctx, q, candidates, topK)`, return result.
+3. **E2E test with precision@k**: retrieval with Cohere reranker vs without. Threshold: reranker must improve precision@5 ≥ 10% on test set.
+4. **Wire in `BuildRetriever` (server startup)**: read `COHERE_API_KEY` from env; if present → `NewCohereRerankerFromEnv()` → inject into retriever. If not, `nil` → current behavior.
+5. **Document in README** that reranker is opt-in via env var.
 
-**Cuándo**: tras mergear `feat/rag-fase2-adk-streaming` a `main`, abrir un PR `feat/reranker-wiring` con los 5 puntos. Esfuerzo: 3-5 días.
+**When**: after merging `feat/rag-fase2-adk-streaming` to `main`, open PR `feat/reranker-wiring` with the 5 points. Effort: 3-5 days.
 
-**Veredicto**: la respuesta corta a tu pregunta es: **"GratiaMesh tiene el reranker al 70% — el stub funciona, los tests pasan, las métricas están, pero el wiring en el flujo principal del retrieval no se ha hecho todavía"**. Es un gap explícito y conocido. No es bug; es feature planeado.
+**Verdict**: the short answer: **"GratiaMesh has the reranker at 70% — the stub works, tests pass, metrics are there, but wiring in the main retrieval flow is not done yet"**. Explicit, known gap. Not a bug; planned feature.
 
 ---
 
-## 12. Matriz estratégica revisada — qué cubre cada punto para GratiaMesh
+## 12. Revised strategic matrix — what each item means for GratiaMesh
 
-| Punto | Status | Próximo paso |
+| Item | Status | Next step |
 |-------|--------|--------------|
-| **Dify Sandbox** | documentado | Implementar V1 (4-6 sem Q1 2027) |
-| **SSRF Proxy** | documentado | Incluir en sandbox V1 (1 sem extra) |
-| **Chunking strategies** | T-extra-1 a T-extra-6 | Q4 2026 (4-5 sem) |
-| **Versionado de agents** | investigación | 2-3 sem Q1 2027 |
-| **MCP server** | investigación | 2-3 sem Q4 2026 |
-| **Marketplace público** | investigación (opción C) | 2-3 sem Q1 2027 |
-| **Multi-tenant / workspaces** | implícito en multi-tenant PG | construir si SaaS futuro |
-| **RBAC + Keycloak (OIDC)** | investigación | OIDC 2-3 sem Q4 2026 |
-| **SOC2 / ISO27001** | investigación | corto plazo 1-2 meses + medio plazo 6-12 meses |
-| **Vector store providers** | investigación | Qdrant 2-3 sem si surge demanda |
-| **Citation/attribution** | parcial | 1-2 sem Q4 2026 |
-| **Parent-child retrieval** | no iniciado | 1.5 sem Q4 2026 (junto con chunker) |
-| **Retrieval testing tool** | no iniciado | 1-2 sem Q4 2026 |
-| **Agentic RAG** | parcial (Eino ADK) | 8-14 sem Q1-Q2 2027 |
-| **Ecosistemas de tools** | investigación | 6-8 sem Q3-Q4 2026 |
+| **Dify Sandbox** | documented | Implement V1 (4-6 wk Q1 2027) |
+| **SSRF Proxy** | documented | Include in sandbox V1 (1 wk extra) |
+| **Chunking strategies** | T-extra-1 to T-extra-6 | Q4 2026 (4-5 wk) |
+| **Agent versioning** | research | 2-3 wk Q1 2027 |
+| **MCP server** | research | 2-3 wk Q4 2026 |
+| **Public marketplace** | research (option C) | 2-3 wk Q1 2027 |
+| **Multi-tenant / workspaces** | implicit in PG multi-tenant | build if future SaaS |
+| **RBAC + Keycloak (OIDC)** | research | OIDC 2-3 wk Q4 2026 |
+| **SOC2 / ISO27001** | research | short term 1-2 months + medium term 6-12 months |
+| **Vector store providers** | research | Qdrant 2-3 wk if demand appears |
+| **Citation/attribution** | partial | 1-2 wk Q4 2026 |
+| **Parent-child retrieval** | not started | 1.5 wk Q4 2026 (with chunker) |
+| **Retrieval testing tool** | not started | 1-2 wk Q4 2026 |
+| **Agentic RAG** | partial (Eino ADK) | 8-14 wk Q1-Q2 2027 |
+| **Tools ecosystems** | research | 6-8 wk Q3-Q4 2026 |
 
-**Cuándo** se aplican todos estos items a `TODO.md` con prioridad explícita se detalla en la próxima sección.
+**When** all these items land in `TODO.md` with explicit priority is detailed in the next section.
 
 ---
 
-## 13. Fuentes y referencias
+## 13. Sources and references
 
-- `https://github.com/langgenius/dify` (147k stars, 1,364 contribuidores, 11,378 commits, 165 releases, v1.15.0)
-- `https://dify.ai/` (overview, casos Volvo/Ricoh/Assessment Co.)
-- `https://dify.ai/pricing` (planes Cloud y self-hosted)
+- `https://github.com/langgenius/dify` (147k stars, 1,364 contributors, 11,378 commits, 165 releases, v1.15.0)
+- `https://dify.ai/` (overview, Volvo/Ricoh/Assessment Co. cases)
+- `https://dify.ai/pricing` (Cloud and self-hosted plans)
 - `https://docs.dify.ai/en/self-host/deploy/quick-start/docker-compose` (stack: api, worker, web, plugin_daemon, sandbox, ssrf_proxy, redis, postgres, weaviate, nginx)
 - `https://docs.dify.ai/en/use-dify/knowledge/readme` (Knowledge/RAG)
-- `https://dify.ai/blog/agentic-rag-smarter-retrieval-with-autonomous-reasoning` (Agentic RAG, enero 2026)
-- `https://github.com/langgenius/dify/blob/main/LICENSE` (Apache 2.0 con restricciones multi-tenant)
+- `https://dify.ai/blog/agentic-rag-smarter-retrieval-with-autonomous-reasoning` (Agentic RAG, January 2026)
+- `https://github.com/langgenius/dify/blob/main/LICENSE` (Apache 2.0 with multi-tenant restrictions)
 - `https://github.com/langgenius/dify/discussions/32254` (Community vs Premium vs Enterprise)
-- `https://checkthat.ai/brands/dify/pricing` (estimación $24-180/mes infra mínima self-hosted)
+- `https://checkthat.ai/brands/dify/pricing` (estimate $24-180/month minimum self-hosted infra)
 - `https://www.getdynamiq.ai/post/best-dify-alternatives-for-ai-workflow-automation` (alternatives overview)
-- `https://www.reddit.com/r/n8n/comments/1q1dgg3/can_anyone_compare_n8n_vs_langflow_vs_dify_vs/` (comparativa Dify vs Flowise vs n8n vs Langflow)
+- `https://www.reddit.com/r/n8n/comments/1q1dgg3/can_anyone_compare_n8n_vs_langflow_vs_dify_vs/` (Dify vs Flowise vs n8n vs Langflow comparison)
 - `https://medium.com/iris-by-argon-co/a-review-of-low-code-ai-agents-development-platforms-f68e837af190` (Dify vs Flowise vs Langflow)
-- `https://roadmap.dify.ai/en/roadmap` (roadmap oficial Dify: 2 Planned + 8 In Progress + 35 Completed)
+- `https://roadmap.dify.ai/en/roadmap` (official Dify roadmap: 2 Planned + 8 In Progress + 35 Completed)
 - `https://dify.ai/blog/difysandbox-goes-open-source-secure-execution-of-code` (DifySandbox internals: seccomp, chroot, single-container multi-task)
 - `https://github.com/langgenius/dify-sandbox` (DifySandbox repo, Apache-2.0)
 - `https://docs.dify.ai/en/cloud/use-dify/knowledge/create-knowledge/chunking-and-cleaning-text` (General + Parent-child chunking strategies)
 - `https://dify.ai/blog/introducing-parent-child-retrieval-for-enhanced-knowledge` (Parent-child retrieval v0.15.0)
-- `https://docs.dify.ai/en/cloud/use-dify/build/version-control` (Version control de apps: draft, latest, history, restore)
+- `https://docs.dify.ai/en/cloud/use-dify/build/version-control` (App version control: draft, latest, history, restore)
 - `https://docs.dify.ai/en/use-dify/knowledge/test-retrieval` (Retrieval testing tool UI)
 - `https://github.com/langgenius/dify/issues/25801` (SSRF proxy Squid default config)
 - `https://docs.dify.ai/en/self-host/deploy/configuration/environments` (SSRF protection environment vars)
-- `https://dify.ai/blog/dify-agent-node-introduction-when-workflows-learn-autonomous-reasoning` (Agent Node y Agentic RAG)
-- `https://www.trycomp.ai/` y `https://www.helpnetsecurity.com/2026/04/07/comp-ai-open-source-compliance-platform/` (Comp AI — OSS para automatizar evidencia SOC2/ISO27001)
+- `https://dify.ai/blog/dify-agent-node-introduction-when-workflows-learn-autonomous-reasoning` (Agent Node and Agentic RAG)
+- `https://www.trycomp.ai/` and `https://www.helpnetsecurity.com/2026/04/07/comp-ai-open-source-compliance-platform/` (Comp AI — OSS to automate SOC2/ISO27001 evidence)
 - `https://www.keycloak.org/2025/05/fgap-kc-26-2` (Keycloak 26.2 Fine-Grained Admin Permissions V2)
 - `https://embesozzi.medium.com/keycloak-integration-with-openfga-based-on-zanzibar-for-fine-grained-authorization-at-scale-d3376de00f9a` (Keycloak + OpenFGA / Zanzibar)
 - `https://sprinto.com/blog/soc-2-requirements/` (SOC2 Trust Services Criteria overview)
 
-### Documentos internos de referencia
+### Internal reference documents
 
-- `AGENTS.md` — arquitectura, stack, comandos
-- `ARCHITECTURE.md` — decisiones técnicas
-- `STATUS.md` — estado actual de features
-- `docs/OPEN_SOURCE_STRATEGY.md` — estrategia OSS de GratiaMesh
-- `docs/GRAPH_MEMORY_PLAN.md` — Fase 4 (graph memory + extracción + búsqueda semántica)
-- `docs/DUCKDB_OPPORTUNITIES.md` — análisis de DuckDB como capa adyacente OLAP
-- `docs/RAG_ARCHITECTURES_ANALYSIS.md` — comparativa arquitectónica RAG
+- `AGENTS.md` — architecture, stack, commands
+- `ARCHITECTURE.md` — technical decisions
+- `STATUS.md` — current feature status
+- `docs/OPEN_SOURCE_STRATEGY.md` — GratiaMesh OSS strategy
+- `docs/GRAPH_MEMORY_PLAN.md` — Phase 4 (graph memory + extraction + semantic search)
+- `docs/DUCKDB_OPPORTUNITIES.md` — DuckDB as adjacent OLAP layer analysis
+- `docs/RAG_ARCHITECTURES_ANALYSIS.md` — RAG architecture comparison
+
