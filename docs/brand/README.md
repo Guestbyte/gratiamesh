@@ -3,6 +3,7 @@
 | Path | Contents |
 |------|----------|
 | [`BRAND_GRATI.md`](./BRAND_GRATI.md) | Mascot definition (Grati, silk moth) |
+| [`../WHY_GRATIAMESH.md`](../WHY_GRATIAMESH.md) | Name (*gratia* = gratitude) + learn-it-all ethos |
 | [`images/`](./images/) | Pose illustrations and favicon source art |
 | [`favicon/`](./favicon/) | Favicon pack + `grati-default-avatar-256.png` |
 

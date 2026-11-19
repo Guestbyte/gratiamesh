@@ -51,6 +51,9 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`C4.md`](C4.md) | C4 diagrams |
 | [`FLOWS.md`](FLOWS.md) | Sequence diagrams |
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | OSS scope |
+| [`WHY_GRATIAMESH.md`](WHY_GRATIAMESH.md) | Name (*gratia*), gratitude, learn-it-all |
+| [`GTM_POSITIONING.md`](GTM_POSITIONING.md) | GTM pillars + founder-tone note |
+| [`brand/README.md`](brand/README.md) | Brand / Grati mascot |
 | [`REPOSITORY_LAYOUT.md`](REPOSITORY_LAYOUT.md) | Repo tree |
 | [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md) | Bifrost optional: per-provider direct route (OpenRouter first) |
 
