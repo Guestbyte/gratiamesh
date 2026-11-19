@@ -1,256 +1,256 @@
-# Grati — mascota de GratiaMesh
+# Grati — GratiaMesh Mascot
 
-> Ubicación canónica: `docs/brand/BRAND_GRATI.md` (assets en `docs/brand/images/` y `docs/brand/favicon/`).
+> Canonical location: `docs/brand/BRAND_GRATI.md` (assets in `docs/brand/images/` and `docs/brand/favicon/`).
 
-Documento de definición de la mascota oficial. Fuente de verdad para ilustración, UI, favicon, documentación y materiales editoriales.
+Official mascot definition document. Source of truth for illustration, UI, favicon, documentation, and editorial materials.
 
 ---
 
-## 1. Identidad
+## 1. Identity
 
-| Campo | Valor |
+| Field | Value |
 |-------|--------|
-| **Nombre** | Grati |
-| **Producto** | GratiaMesh |
-| **Forma canónica** | Polilla de la seda (*Bombyx mori*, adulto) |
-| **Género** | Masculino |
-| **Rol** | Identidad visual, animador de producto, sello editorial |
+| **Name** | Grati |
+| **Product** | GratiaMesh |
+| **Canonical form** | Silk moth (*Bombyx mori*, adult) |
+| **Gender** | Male |
+| **Role** | Visual identity, product animator, editorial seal |
 
-**Nombre:** *Grati* remite a *gratia* (latín: gracia, gratitud, don). No lleva prefijos ni títulos.
+**Name:** *Grati* evokes *gratia* (Latin: grace, gratitude, gift). No prefixes or titles.
 
-**Forma única:** solo existe como **polilla adulta**. No hay variante larva ni capullo como personaje.
-
----
-
-## 2. Visión
-
-Grati es el **tejedor humilde del conocimiento conectado**.
-
-Representa:
-
-- **Gratitud** — el conocimiento como don que se ofrece, no como captura.
-- **Conexión** — hilos y malla (*mesh*) entre documentos, capas y respuestas.
-- **Transformación** — de datos crudos a contexto útil, con paciencia y claridad.
-- **Humildad** — criatura pequeña, digna, no heroica ni agresiva.
-- **Atención** — antenas y mirada como símbolo de escucha y retrieval.
-
-Inspiración de tono: cercanía franciscana a lo pequeño y útil; asombro ante el trabajo silencioso que produce belleza. Grati no amenaza; **teje y entrega**.
+**Single form:** exists only as an **adult moth**. No larva or cocoon variant as a character.
 
 ---
 
-## 3. Descripción visual
+## 2. Vision
 
-### 3.1 Anatomía canónica
+Grati is the **humble weaver of connected knowledge**.
 
-- Especie base: polilla doméstica de la seda (*Bombyx mori*), macho adulto.
-- **Seis patas** (insecto); nunca dibujar ocho.
-- **Dos pares de alas** (anteriores y posteriores), redondeadas.
-- **Antenas bipectinadas (plumosas)** — rasgo masculino claro y reconocible.
-- Cuerpo alargado, suave, aterciopelado; abdomen moderado, no grotesco.
-- Ojos grandes, frontales, expresivos y amables.
-- Silueta limpia, legible a tamaño pequeño y en escala de grises.
+Represents:
 
-### 3.2 Personalidad visual
+- **Gratitude** — knowledge as a gift offered, not captured.
+- **Connection** — threads and mesh between documents, layers, and answers.
+- **Transformation** — from raw data to useful context, with patience and clarity.
+- **Humility** — a small, dignified creature, not heroic or aggressive.
+- **Attention** — antennae and gaze as symbols of listening and retrieval.
 
-- Curioso, manso, paciente.
-- Inteligente sin arrogancia.
-- Alegre sobrio (cálido, no hiperactivo).
-- Masculino pero suave; sin rasgos agresivos ni “macho caricaturesco”.
+Tone inspiration: Franciscan closeness to the small and useful; wonder at silent work that produces beauty. Grati does not threaten; **weaves and delivers**.
 
-### 3.3 Paleta
+---
 
-| Token | Uso | Notas |
+## 3. Visual Description
+
+### 3.1 Canonical anatomy
+
+- Base species: domestic silk moth (*Bombyx mori*), adult male.
+- **Six legs** (insect); never draw eight.
+- **Two wing pairs** (fore and hind), rounded.
+- **Feathered bipectinate antennae** — clear, recognizable male trait.
+- Elongated, soft, velvety body; moderate abdomen, not grotesque.
+- Large, frontal, expressive, kind eyes.
+- Clean silhouette, legible at small size and in grayscale.
+
+### 3.2 Visual personality
+
+- Curious, gentle, patient.
+- Intelligent without arrogance.
+- Quietly cheerful (warm, not hyperactive).
+- Masculine but soft; no aggressive or caricatured "macho" traits.
+
+### 3.3 Palette
+
+| Token | Use | Notes |
 |-------|-----|--------|
-| Crema / marfil | Cuerpo y ala base | Color principal de seda |
-| Ocre / miel | Detalles, venas, acentos | Calidez |
-| Verde musgo | Acentos secundarios | Naturaleza, calma |
-| Marrón tierra | Contornos, patas, antenas | Definición |
-| Iridiscencia Bifrost | Solo borde de ala o puntos de nodo | Muy sutil; nunca neón dominante |
+| Cream / ivory | Body and wing base | Primary silk color |
+| Ochre / honey | Details, veins, accents | Warmth |
+| Moss green | Secondary accents | Nature, calm |
+| Earth brown | Outlines, legs, antennae | Definition |
+| Bifrost iridescence | Wing edge or node highlights only | Very subtle; never dominant neon |
 
-Fondos tipicos: blanco, marfil, pergamino claro, o fondos de UI existentes sin pelear con la paleta.
+Typical backgrounds: white, ivory, light parchment, or existing UI backgrounds that do not clash with the palette.
 
-### 3.4 Lenguaje simbólico
+### 3.4 Symbolic language
 
-| Elemento | Significado |
-|----------|-------------|
-| Hilo de seda | Continuidad, memoria, conexión segura |
-| Patrón de malla en alas | *Mesh* / grafo de conocimiento |
-| Antenas | Sensibilidad, escucha, retrieval |
-| Vuelo suave | Conocimiento listo para usarse |
-| Nodos en el hilo (opcional) | Chunks, documentos, capas del stack |
+| Element | Meaning |
+|---------|---------|
+| Silk thread | Continuity, memory, secure connection |
+| Mesh pattern on wings | *Mesh* / knowledge graph |
+| Antennae | Sensitivity, listening, retrieval |
+| Gentle flight | Knowledge ready to use |
+| Nodes on the thread (optional) | Chunks, documents, stack layers |
 
-El hilo **nunca** debe leerse como trampa. Es vínculo y continuidad.
+The thread must **never** read as a trap. It is bond and continuity.
 
-### 3.5 Estilo de ilustración
+### 3.5 Illustration style
 
-- Vectorial limpio o ilustración editorial suave.
-- Cute pero no infantilizado en exceso.
-- Elegante y brandable (producto técnico + docs + portadas).
-- Textura ligera opcional; sin realismo entomológico frío.
+- Clean vector or soft editorial illustration.
+- Cute but not overly childish.
+- Elegant and brandable (technical product + docs + covers).
+- Light texture optional; no cold entomological realism.
 
-### 3.6 Prohibiciones
+### 3.6 Prohibitions
 
-- Estética de horror, plaga o insecto amenazante.
-- Colmillos, púas, ojos rojos, pose de ataque.
-- Dominancia neón / cyberpunk.
-- Confusión con mariposa tropical de colores chillones.
-- Capullo o larva como personaje o variante oficial.
-- Sobrenombres (“Hermano”, títulos religiosos) en copy de marca; el nombre es **Grati**.
+- Horror, pest, or threatening insect aesthetic.
+- Fangs, spikes, red eyes, attack pose.
+- Dominant neon / cyberpunk.
+- Confusion with brightly colored tropical butterfly.
+- Cocoon or larva as official character or variant.
+- Nicknames ("Brother", religious titles) in brand copy; the name is **Grati**.
 
 ---
 
-## 4. Niveles de representación
+## 4. Representation levels
 
-| Nivel | Nombre | Uso |
+| Level | Name | Use |
 |-------|--------|-----|
-| **Hero** | Ilustración completa | Landing, portadas, keynotes, OG image |
-| **UI** | Versión simplificada | Empty states, onboarding, loaders narrativos |
-| **Icon / favicon** | Silueta mínima | Favicon, badge, app icon, avatar pequeño |
-| **Mono / B&N** | Una tinta | Impresión, docs PDF, grabados de capítulo |
+| **Hero** | Full illustration | Landing, covers, keynotes, OG image |
+| **UI** | Simplified version | Empty states, onboarding, narrative loaders |
+| **Icon / favicon** | Minimal silhouette | Favicon, badge, app icon, small avatar |
+| **Mono / B&W** | Single ink | Print, PDF docs, chapter engravings |
 
-Los tres primeros deben compartir la misma silueta base (alas abiertas o semi-abiertas + antenas + cuerpo).
+The first three must share the same base silhouette (wings open or semi-open + antennae + body).
 
 ---
 
-## 5. Poses y usos
+## 5. Poses and uses
 
-Cada pose tiene un **nombre canónico**, un **gesto**, y **dónde se usa**.
+Each pose has a **canonical name**, a **gesture**, and **where it is used**.
 
-### 5.1 `observe` — Observando
+### 5.1 `observe` — Observing
 
-- **Gesto:** alas semi-cerradas o en reposo ligero; cuerpo ligeramente inclinado; antenas hacia delante; mirada atenta al espectador o a un nodo.
-- **Uso:** exploración, lectura de contexto, pantallas de “listo para preguntar”, idle activo.
-- **Emoción:** atención calmada.
+- **Gesture:** wings semi-closed or lightly at rest; body slightly inclined; antennae forward; attentive gaze toward viewer or a node.
+- **Use:** exploration, reading context, "ready to ask" screens, active idle.
+- **Emotion:** calm attention.
 
-### 5.2 `weave` — Tejiendo
+### 5.2 `weave` — Weaving
 
-- **Gesto:** patas delanteras cerca de un hilo o de nodos flotantes; alas estables; expresión de concentración suave.
-- **Uso:** indexación, construcción de grafo, procesamiento de knowledge, “working…”.
-- **Emoción:** paciencia productiva.
+- **Gesture:** front legs near a thread or floating nodes; stable wings; soft concentration expression.
+- **Use:** indexing, graph construction, knowledge processing, "working…".
+- **Emotion:** productive patience.
 
-### 5.3 `fly` — En vuelo
+### 5.3 `fly` — In flight
 
-- **Gesto:** alas abiertas, cuerpo ligeramente elevado; movimiento sugerido (líneas suaves opcionales); hilo o nodos detrás como estela.
-- **Uso:** éxito, respuesta lista, transición entre capas, hero de marca en movimiento.
-- **Emoción:** soltura y claridad.
+- **Gesture:** wings open, body slightly elevated; suggested motion (optional soft lines); thread or nodes behind as wake.
+- **Use:** success, answer ready, layer transition, brand hero in motion.
+- **Emotion:** ease and clarity.
 
-### 5.4 `greet` — Saludo
+### 5.4 `greet` — Greeting
 
-- **Gesto:** frente al usuario; una antena o pata delantera ligeramente elevada; sonrisa sutil.
-- **Uso:** login/welcome, empty state amable, onboarding, “primera visita”.
-- **Emoción:** hospitalidad.
+- **Gesture:** facing the user; one antenna or front leg slightly raised; subtle smile.
+- **Use:** login/welcome, friendly empty state, onboarding, "first visit".
+- **Emotion:** hospitality.
 
-### 5.5 `rest` — Reposo
+### 5.5 `rest` — Resting
 
-- **Gesto:** alas plegadas o casi plegadas; ojos medio cerrados o serenos; posado sobre un hilo horizontal o un borde suave.
-- **Uso:** idle largo, modo espera, fin de sesión, “todo en calma”.
-- **Emoción:** descanso digno.
+- **Gesture:** wings folded or nearly folded; half-closed or serene eyes; perched on a horizontal thread or soft edge.
+- **Use:** long idle, wait mode, end of session, "all calm".
+- **Emotion:** dignified rest.
 
-### 5.6 `guide` — Guía de capas
+### 5.6 `guide` — Layer guide
 
-- **Gesto:** posado o volando junto a un diagrama de capas / stack; el hilo de seda atraviesa o une capas.
-- **Uso:** arquitectura, presentaciones, portadas técnicas, docs de sistema.
-- **Emoción:** claridad pedagógica.
+- **Gesture:** perched or flying beside a layer/stack diagram; silk thread crosses or connects layers.
+- **Use:** architecture, presentations, technical covers, system docs.
+- **Emotion:** pedagogical clarity.
 
-### Mapa pose → producto
+### Pose → product map
 
-| Contexto | Pose recomendada |
+| Context | Recommended pose |
 |----------|------------------|
-| Landing / hero | `fly` o `greet` |
+| Landing / hero | `fly` or `greet` |
 | Login / welcome | `greet` |
-| Empty state (lista vacía) | `greet` o `observe` |
-| Chat idle | `observe` o `rest` |
-| Indexando / jobs en curso | `weave` |
-| Respuesta / éxito | `fly` |
-| Docs / libro / slide de arquitectura | `guide` |
-| Error recuperable (tono amable) | `observe` |
-| Favicon / tab | versión icon (ver §6) |
+| Empty state (empty list) | `greet` or `observe` |
+| Chat idle | `observe` or `rest` |
+| Indexing / jobs in progress | `weave` |
+| Response / success | `fly` |
+| Docs / book / architecture slide | `guide` |
+| Recoverable error (friendly tone) | `observe` |
+| Favicon / tab | icon version (see §6) |
 
-No usar Grati en estados de error crítico o destrucción: ahí priorizar iconografía de sistema, no la mascota.
-
----
-
-## 6. Versión favicon
-
-### 6.1 Objetivo
-
-Una marca reconocible a **16×16** y **32×32** px, en color y monocromo, sin depender de detalle facial fino.
-
-### 6.2 Composición mínima (obligatoria)
-
-Elementos que deben sobrevivir a 16px:
-
-1. **Silueta de alas** (dos lóbulos laterales simétricos).
-2. **Cuerpo central** (óvalo vertical corto).
-3. **Antenas plumosas** (dos trazos cortos hacia arriba/afuera) — firma de Grati.
-4. Opcional a ≥32px: **punto de ojo** o pequeño brillo en el borde del ala.
-
-A 16px **no** incluir: hilo, nodos, patas detalladas, patrón de malla fino, texto.
-
-### 6.3 Variantes de favicon
-
-| Archivo sugerido | Formato | Notas |
-|------------------|---------|--------|
-| `favicon.svg` | SVG | Fuente; recolorable |
-| `favicon-32.png` | PNG 32×32 | Navegadores |
-| `favicon-16.png` | PNG 16×16 | Tabs densas |
-| `apple-touch-icon.png` | PNG 180×180 | iOS; puede usar más detalle (pose `observe` o `fly` simplificada) |
-| `safari-pinned-tab.svg` | SVG mono | Una tinta, silueta sólida |
-
-### 6.4 Reglas de contraste
-
-- Fondo claro: cuerpo/alas en marrón tierra o ocre oscuro suficiente.
-- Fondo oscuro (si el producto lo usa): versión crema/marfil con contorno suave.
-- Monocromo: silueta llena (negro o color de marca), sin líneas interiores finas.
-
-### 6.5 Geometría de referencia (SVG conceptual)
-
-Proporciones aproximadas del bounding box:
-
-- Alas: ~70–80% del ancho total.
-- Cuerpo: centrado, ~25–30% del ancho.
-- Antenas: salen del tercio superior del cuerpo; no cortar en el crop.
-- Margen de seguridad: ≥10% del lienzo libre alrededor de la silueta.
-
-El favicon debe leerse como **“polilla con antenas”**, no como mariposa genérica ni como logo abstracto irreconocible.
-
-### 6.6 Animación (opcional, fuera del favicon de tab)
-
-Para UI (no para el favicon estático del navegador):
-
-- Loader: aleteo mínimo + hilo que crece (`weave`).
-- Éxito: un aleteo corto hacia `fly`.
-Preferir SVG/Lottie ligero; respetar `prefers-reduced-motion`.
+Do not use Grati for critical or destructive error states: prefer system iconography there, not the mascot.
 
 ---
 
-## 7. Aplicaciones por superficie
+## 6. Favicon version
 
-| Superficie | Nivel | Pose / nota |
+### 6.1 Goal
+
+A recognizable mark at **16×16** and **32×32** px, color and monochrome, without fine facial detail.
+
+### 6.2 Minimum composition (required)
+
+Elements that must survive at 16px:
+
+1. **Wing silhouette** (two symmetric lateral lobes).
+2. **Central body** (short vertical oval).
+3. **Feathered antennae** (two short strokes up/out) — Grati's signature.
+4. Optional at ≥32px: **eye dot** or small highlight on wing edge.
+
+At 16px **do not** include: thread, nodes, detailed legs, fine mesh pattern, text.
+
+### 6.3 Favicon variants
+
+| Suggested file | Format | Notes |
+|----------------|---------|--------|
+| `favicon.svg` | SVG | Source; recolorable |
+| `favicon-32.png` | PNG 32×32 | Browsers |
+| `favicon-16.png` | PNG 16×16 | Dense tabs |
+| `apple-touch-icon.png` | PNG 180×180 | iOS; may use more detail (simplified `observe` or `fly`) |
+| `safari-pinned-tab.svg` | Mono SVG | Single ink, solid silhouette |
+
+### 6.4 Contrast rules
+
+- Light background: body/wings in earth brown or dark enough ochre.
+- Dark background (if product uses it): cream/ivory version with soft outline.
+- Monochrome: filled silhouette (black or brand color), no fine interior lines.
+
+### 6.5 Reference geometry (conceptual SVG)
+
+Approximate bounding box proportions:
+
+- Wings: ~70–80% of total width.
+- Body: centered, ~25–30% of width.
+- Antennae: emerge from upper third of body; do not clip in crop.
+- Safe margin: ≥10% of canvas clear around silhouette.
+
+The favicon must read as **"moth with antennae"**, not a generic butterfly or unrecognizable abstract logo.
+
+### 6.6 Animation (optional, outside browser tab favicon)
+
+For UI (not static browser tab favicon):
+
+- Loader: minimal wing flap + growing thread (`weave`).
+- Success: short wing flap toward `fly`.
+Prefer lightweight SVG/Lottie; respect `prefers-reduced-motion`.
+
+---
+
+## 7. Applications by surface
+
+| Surface | Level | Pose / note |
 |------------|-------|-------------|
 | Web app (empty / welcome) | UI | `greet`, `observe` |
-| Chat / agente | UI | `observe`, `weave`, `fly` |
-| Presentaciones | Hero o UI | `guide`, `fly` |
-| Documentación / portadas | Hero | `guide` + hilo entre capas |
-| Redes / OG image | Hero | `fly` o `greet` sobre fondo limpio |
+| Chat / agent | UI | `observe`, `weave`, `fly` |
+| Presentations | Hero or UI | `guide`, `fly` |
+| Documentation / covers | Hero | `guide` + thread between layers |
+| Social / OG image | Hero | `fly` or `greet` on clean background |
 | Favicon / PWA | Icon | §6 |
-| Stickers / merch | Hero | Cualquier pose canónica |
+| Stickers / merch | Hero | Any canonical pose |
 
 ---
 
-## 8. Copy y tono al hablar de Grati
+## 8. Copy and tone when speaking about Grati
 
-- Nombre: **Grati** (siempre).
-- En inglés de producto: “Grati, the GratiaMesh mascot”.
-- En español: “Grati, la mascota de GratiaMesh”.
-- Evitar antropomorfizar en exceso en docs técnicas; sí en marketing y empty states.
-- No atribuirle voz de “santidad” ni narrativa religiosa explícita en UI; el tono franciscano es **inspiración de carácter**, no copy litúrgico.
+- Name: **Grati** (always).
+- Product English: "Grati, the GratiaMesh mascot".
+- Localized markets: use the same English product phrase or an approved translation; do not embed locale-specific mascot copy in technical docs.
+- Avoid over-anthropomorphizing in technical docs; OK in marketing and empty states.
+- Do not attribute explicit religious or "saint" voice in UI; Franciscan tone is **character inspiration**, not liturgical copy.
 
 ---
 
-## 9. Prompt de generación (referencia)
+## 9. Generation prompt (reference)
 
-Para ilustradores o modelos de imagen. Mantener alineado con este documento.
+For illustrators or image models. Keep aligned with this document.
 
 ```text
 Brand mascot for GratiaMesh named "Grati".
@@ -265,7 +265,7 @@ Pose: [observe | weave | fly | greet | rest | guide].
 White or minimal neutral background. Strong clear silhouette.
 ```
 
-Para favicon:
+For favicon:
 
 ```text
 Minimal favicon of Grati: symmetrical silk-moth silhouette, two wing lobes,
@@ -276,90 +276,90 @@ centered with padding. SVG-friendly flat shape.
 
 ---
 
-## 10. Checklist de aceptación
+## 10. Acceptance checklist
 
-Una pieza es “Grati oficial” si cumple:
+A piece is "official Grati" if it meets:
 
-- [ ] Es polilla adulta *Bombyx mori* (macho), no otra especie ni otra fase.
-- [ ] Antenas plumosas visibles (excepto favicon 16px muy extremo, donde al menos se sugieren).
-- [ ] Seis patas si las patas son visibles.
-- [ ] Paleta crema / ocre / musgo / tierra; Bifrost solo como acento.
-- [ ] Pose canónica nombrada (§5) o favicon (§6).
-- [ ] No amenaza, no horror, no larva/capullo como personaje.
-- [ ] Silueta reconocible a tamaño pequeño.
+- [ ] Adult *Bombyx mori* moth (male), not another species or life stage.
+- [ ] Feathered antennae visible (except extreme 16px favicon where at least suggested).
+- [ ] Six legs when legs are visible.
+- [ ] Cream / ochre / moss / earth palette; Bifrost accent only.
+- [ ] Canonical pose named (§5) or favicon (§6).
+- [ ] Not threatening, not horror, no larva/cocoon as character.
+- [ ] Silhouette recognizable at small size.
 
 ---
 
-## 11. Inventario de assets
+## 11. Asset inventory
 
-Fuente de verdad de arte y definición: `docs/brand/`.
+Source of truth for art and definition: `docs/brand/`.
 
-### 11.1 Documento
+### 11.1 Document
 
-| Archivo | Rol |
+| File | Role |
 |---------|-----|
-| `docs/brand/BRAND_GRATI.md` | Este documento (definición) |
+| `docs/brand/BRAND_GRATI.md` | This document (definition) |
 
-### 11.2 Ilustraciones (`docs/brand/images/`)
+### 11.2 Illustrations (`docs/brand/images/`)
 
-| Archivo | Pose / uso |
+| File | Pose / use |
 |---------|------------|
-| `grati-observe.png` | `observe` — hero / idle atento |
-| `grati-greet.png` | `greet` — bienvenida |
-| `grati-weave.png` | `weave` — indexación / trabajo |
-| `grati-guide.png` | `guide` — capas / arquitectura |
-| `grati-rest.png` | `rest` — reposo |
-| `grati-thinking.png` | Extra — pensando / procesando (UI) |
-| `grati-sad.png` | Extra — error amable / vacío (usar con cuidado; no errores críticos) |
-| `grati-plush.png` | Extra merch / plush (no pose canónica de UI) |
-| `grati-favicon-source.png` | Fuente cuadrada para generar favicons |
-| `grati-favicon-sheet.png` | Hoja de referencia de tamaños |
+| `grati-observe.png` | `observe` — hero / attentive idle |
+| `grati-greet.png` | `greet` — welcome |
+| `grati-weave.png` | `weave` — indexing / work |
+| `grati-guide.png` | `guide` — layers / architecture |
+| `grati-rest.png` | `rest` — rest |
+| `grati-thinking.png` | Extra — thinking / processing (UI) |
+| `grati-sad.png` | Extra — gentle error / empty (use carefully; not critical errors) |
+| `grati-plush.png` | Extra merch / plush (not canonical UI pose) |
+| `grati-favicon-source.png` | Square source for favicon generation |
+| `grati-favicon-sheet.png` | Size reference sheet |
 
-Pose `fly` (definida en §5): pendiente de arte.
+Pose `fly` (defined in §5): artwork pending.
 
 ### 11.3 Favicon pack (`docs/brand/favicon/`)
 
-| Archivo | Notas |
+| File | Notes |
 |---------|--------|
 | `favicon.ico` | Multi-size ICO |
 | `favicon-16x16.png` / `favicon-32x32.png` | Tabs |
 | `apple-touch-icon.png` | iOS 180×180 |
 | `android-chrome-192x192.png` / `android-chrome-512x512.png` | PWA / Android |
-| `site.webmanifest` | Manifest GratiaMesh |
-| `favicon_io.zip` | Archivo fuente del pack generado |
+| `site.webmanifest` | GratiaMesh manifest |
+| `favicon_io.zip` | Generated pack source archive |
 
-### 11.4 Runtime (embebido en el binario)
+### 11.4 Runtime (embedded in binary)
 
-Copia de despliegue en `gratia-frontend/public/` (Astro → `dist/` → `go:embed`):
+Deployment copy in `gratia-frontend/public/` (Astro → `dist/` → `go:embed`):
 
 - `/favicon.ico`, `/favicon-16x16.png`, `/favicon-32x32.png`
 - `/apple-touch-icon.png`
 - `/android-chrome-192x192.png`, `/android-chrome-512x512.png`
 - `/site.webmanifest`
 
-Enlazados vía `gratia-frontend/src/components/FaviconLinks.astro` en `BaseLayout`, `AuthLayout`, `AdminLayout` y `/admin/login`.
+Linked via `gratia-frontend/src/components/FaviconLinks.astro` in `BaseLayout`, `AuthLayout`, `AdminLayout`, and `/admin/login`.
 
-Tras cambiar favicons: `make frontend-embed` (rebuild Astro + sync embed + air en k3s-dev).
+After favicon changes: `make frontend-embed` (rebuild Astro + sync embed + air in k3s-dev).
 
 ---
 
 ### 11.5 Default system logo (runtime)
 
-| Pieza | Rol |
+| Piece | Role |
 |-------|-----|
-| `docs/brand/images/grati-favicon-source.png` | Arte fuente del logo de sistema |
-| `gratia-backend/internal/handlers/assets/grati-default-avatar.png` | PNG 256×256 embebido (`go:embed`) — default cuando no hay avatar custom en DB/S3 |
-| `GET /api/v1/branding` | Siempre incluye `avatar_url: /api/v1/branding/avatar` |
-| `GET /api/v1/branding/avatar` | Avatar custom si existe; si no, Grati embebido |
+| `docs/brand/images/grati-favicon-source.png` | System logo source art |
+| `gratia-backend/internal/handlers/assets/grati-default-avatar.png` | Embedded 256×256 PNG (`go:embed`) — default when no custom avatar in DB/S3 |
+| `GET /api/v1/branding` | Always includes `avatar_url: /api/v1/branding/avatar` |
+| `GET /api/v1/branding/avatar` | Custom avatar if present; otherwise embedded Grati |
 
-Un admin puede sustituir el logo en Settings; al eliminarlo vuelve Grati. Nuevos despliegues llevan este default en el binario (sin seed de DB).
+An admin may replace the logo in Settings; removing it restores Grati. New deployments ship this default in the binary (no DB seed).
 
 ---
 
-## 12. Estado del documento
+## 12. Document status
 
-| Campo | Valor |
+| Field | Value |
 |-------|--------|
-| Estado | Definición + assets iniciales |
-| Alcance | Marca / mascota + favicon en producto |
-| Actualizado | 2026-08-24 |
+| Status | Definition + initial assets |
+| Scope | Brand / mascot + product favicon |
+| Updated | 2026-08-24 |
