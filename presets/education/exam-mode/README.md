@@ -1,8 +1,8 @@
-# Preset exam-mode
+# Exam-mode preset
 
-Evaluación: solo knowledge del curso, sin tools externas.
+Assessment: course knowledge only, no external tools.
 
-## Guardrails sugeridos
+## Suggested guardrails
 
 ```yaml
 # agents.tool_policy (UI: Build → Agents → allow/deny tool names)
@@ -11,6 +11,6 @@ allow:
 deny: []
 ```
 
-Ver también [`guardrails.tool-allowlist.yaml`](guardrails.tool-allowlist.yaml). Combinar con `require_rag_citation` y system prompt que prohíba dar la solución final.
+See also [`guardrails.tool-allowlist.yaml`](guardrails.tool-allowlist.yaml). Combine with `require_rag_citation` and a system prompt that forbids giving the final solution.
 
-Ver [`../tutor-with-citations/`](../tutor-with-citations/) como base.
+See [`../tutor-with-citations/`](../tutor-with-citations/) as a base.

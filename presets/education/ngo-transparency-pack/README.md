@@ -1,10 +1,10 @@
-# Preset ngo-transparency-pack
+# NGO transparency pack preset
 
-Para ONG y fundaciones:
+For NGOs and foundations:
 
-1. Knowledge **git** o **web** (informes, campañas).
-2. Agente con citas obligatorias (derivar de `tutor-with-citations`).
-3. Tool futuro `export_session_sources` para fichas de fuentes en informes.
-4. Sin rol `student`; cuotas por usuario operador si aplica FinOps.
+1. **git** or **web** knowledge (reports, campaigns).
+2. Agent with mandatory citations (derive from `tutor-with-citations`).
+3. Future tool `export_session_sources` for source sheets in reports.
+4. No `student` role; per-operator user quotas if FinOps applies.
 
-Datos en país: self-host con `make dev` / despliegue propio — ver [`docs/EDUCATION_QUICKSTART.md`](../../docs/EDUCATION_QUICKSTART.md) §9 ONG.
+In-country data: self-host with `make dev` / your own deployment — see [`docs/EDUCATION_QUICKSTART.md`](../../docs/EDUCATION_QUICKSTART.md) §9 NGO.

@@ -1,115 +1,115 @@
-# Canales de exposición de agentes (investigación)
+# Agent exposure channels (research)
 
-> Estado: **investigación** · 2026-11-17 · no es plan de implementación.  
-> Referencias: Copilot Studio channels · Microsoft Foundry publish to Teams/Copilot · Gratia `/v1/*`, webhooks, `/app`.
+> Status: **research** · 2026-11-17 · not an implementation plan.  
+> References: Copilot Studio channels · Microsoft Foundry publish to Teams/Copilot · Gratia `/v1/*`, webhooks, `/app`.
 
-## 1. Qué es un “canal” (funcional)
+## 1. What is a “channel” (functional)
 
-Un **canal** es *dónde* el usuario final habla con el agente, fuera (o al lado) de la Console Gratia. El agente es el mismo; cambia el **adaptador** (auth, UI, protocolo).
+A **channel** is *where* the end user talks to the agent, outside (or alongside) the Gratia Console. The agent is the same; what changes is the **adapter** (auth, UI, protocol).
 
-Patrón de industria (Studio / Foundry / Bot Framework):
+Industry pattern (Studio / Foundry / Bot Framework):
 
 ```
-Usuario ↔ Cliente (Teams / iframe / app) ↔ Protocolo de canal ↔ Runtime del agente
+User ↔ Client (Teams / iframe / app) ↔ Channel protocol ↔ Agent runtime
 ```
 
-El admin no reescribe el agente por canal: **publica** el agente y **activa** canales.
+The admin does not rewrite the agent per channel: they **publish** the agent and **enable** channels.
 
 ---
 
-## 2. Cómo lo hace Copilot Studio
+## 2. How Copilot Studio does it
 
-Fuente: [Publish to channels](https://learn.microsoft.com/en-us/microsoft-copilot-studio/guidance/channels), [Channels overview](https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/publication-channels-overview), [Web / SDK](https://learn.microsoft.com/en-us/microsoft-copilot-studio/publication-integrate-web-or-native-app-m365-agents-sdk).
+Source: [Publish to channels](https://learn.microsoft.com/en-us/microsoft-copilot-studio/guidance/channels), [Channels overview](https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/publication-channels-overview), [Web / SDK](https://learn.microsoft.com/en-us/microsoft-copilot-studio/publication-integrate-web-or-native-app-m365-agents-sdk).
 
-| Idea | Comportamiento |
+| Idea | Behavior |
 |------|----------------|
-| **Publish first** | Hay que publicar el agente antes de conectar canales |
-| **Channels page** | Lista de destinos: Teams, Microsoft 365 Copilot, Web app (iframe), demo site, messaging, contact center, MCP/A2A (preview) |
-| **Cliente nativo vs custom** | Teams ya trae UI; Web/custom necesita **iframe** o **Direct Line** / Agents SDK |
-| **Auth por canal** | “Authenticate with Microsoft” para Teams/M365; “No authentication” habilita embed iframe público (riesgo: cualquiera con el link) |
-| **Direct Line** | API REST/WebSocket para apps propias; mapea conversaciones externas al agente |
+| **Publish first** | You must publish the agent before connecting channels |
+| **Channels page** | Destination list: Teams, Microsoft 365 Copilot, Web app (iframe), demo site, messaging, contact center, MCP/A2A (preview) |
+| **Native vs custom client** | Teams ships UI; Web/custom needs **iframe** or **Direct Line** / Agents SDK |
+| **Auth per channel** | “Authenticate with Microsoft” for Teams/M365; “No authentication” enables public iframe embed (risk: anyone with the link) |
+| **Direct Line** | REST/WebSocket API for custom apps; maps external conversations to the agent |
 
-UX admin: *Channels → Add → configurar branding/auth → share link / embed code / app store*.
+Admin UX: *Channels → Add → configure branding/auth → share link / embed code / app store*.
 
 ---
 
-## 3. Cómo lo hace Microsoft Foundry
+## 3. How Microsoft Foundry does it
 
-Fuente: [Publish to Copilot and Teams](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/publish-copilot), [Configure agent](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/configure-agent).
+Source: [Publish to Copilot and Teams](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/publish-copilot), [Configure agent](https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/configure-agent).
 
-| Idea | Comportamiento |
+| Idea | Behavior |
 |------|----------------|
-| **Stable endpoint** | El agente tiene endpoint estable; las versiones ruedan detrás (latest o pinned) |
-| **Protocols** | p. ej. **Activity** (Bot Framework) para Teams/M365 |
-| **Publish dialog** | Metadata (nombre, desc, versión) + alcance (solo yo / org con aprobación admin) |
-| **Teams sin Bot resource manual** | Foundry registra el bot y el manifiesto al publicar |
-| **Web chat** | No es el primer botón: suele ser endpoint + cliente propio, o Bot Service **Direct Line** / Web Chat clásico |
+| **Stable endpoint** | The agent has a stable endpoint; versions roll behind it (latest or pinned) |
+| **Protocols** | e.g. **Activity** (Bot Framework) for Teams/M365 |
+| **Publish dialog** | Metadata (name, desc, version) + scope (just me / org with admin approval) |
+| **Teams without manual Bot resource** | Foundry registers the bot and manifest on publish |
+| **Web chat** | Not the first button: usually endpoint + own client, or Bot Service **Direct Line** / classic Web Chat |
 
-Diferencia vs Studio: Foundry enfatiza **endpoint + protocolo + publish a M365**; Studio enfatiza **catálogo de canales** con embed listo.
+Difference vs Studio: Foundry emphasizes **endpoint + protocol + publish to M365**; Studio emphasizes a **channel catalog** with ready-made embed.
 
 ---
 
-## 4. Qué tiene Gratia hoy (mapeo)
+## 4. What Gratia has today (mapping)
 
-| Capacidad Gratia | Rol como “canal” |
+| Gratia capability | Role as a “channel” |
 |------------------|------------------|
-| Chat `/app` | Canal **first-party** end-user (ya existe) |
-| `POST /v1/responses` · `/v1/chat/completions` | Canal **API** (integradores, apps, scripts) con JWT / `sl_*` |
-| Inbound webhooks `agent_prompt` | Canal **event-driven** (sistema externo → run) |
-| Outbound webhooks | No es entrada de chat; notifica a otros sistemas |
-| Playground / Console | Admin / prueba, no producto externo |
+| Chat `/app` | **First-party** end-user channel (already exists) |
+| `POST /v1/responses` · `/v1/chat/completions` | **API** channel (integrators, apps, scripts) with JWT / `sl_*` |
+| Inbound webhooks `agent_prompt` | **Event-driven** channel (external system → run) |
+| Outbound webhooks | Not chat ingress; notifies other systems |
+| Playground / Console | Admin / test, not external product |
 
-**Hueco:** no hay objeto de producto “Canal” ni adaptadores Teams / iframe embed / Direct Line-like con UI de un clic.
+**Gap:** no product object “Channel” nor Teams / iframe embed / Direct Line-like adapters with one-click UI.
 
 ---
 
-## 5. Modelo de producto recomendado para Gratia
+## 5. Recommended product model for Gratia
 
-**Entidad `channel` (por agente o por “publicación”):**
+**`channel` entity (per agent or per “publication”):**
 
-| Campo conceptual | Ejemplo |
+| Conceptual field | Example |
 |------------------|---------|
-| Tipo | `api` · `web_embed` · `teams` · `webhook_inbound` · (luego Slack…) |
-| Agente | UUID del agente publicado |
-| Auth | API key scoped · JWT SSO · anonymous (solo demo) · HMAC |
-| Branding | título, color, avatar (reusa brand pack) |
-| Estado | draft / live / disabled |
-| Credenciales | secret show-once, rotación |
+| Type | `api` · `web_embed` · `teams` · `webhook_inbound` · (later Slack…) |
+| Agent | Published agent UUID |
+| Auth | Scoped API key · JWT SSO · anonymous (demo only) · HMAC |
+| Branding | title, color, avatar (reuses brand pack) |
+| State | draft / live / disabled |
+| Credentials | secret show-once, rotation |
 
-Flujo admin (como Studio):
+Admin flow (like Studio):
 
-1. Elegir agente (ya “bueno”).  
-2. **Añadir canal**.  
-3. Copiar: URL embed / API base + key / instrucciones Teams.  
-4. Ver uso (invocations / runs ya existentes).
+1. Pick agent (already “good”).  
+2. **Add channel**.  
+3. Copy: embed URL / API base + key / Teams instructions.  
+4. View usage (invocations / runs already exist).
 
 ---
 
-## 6. Prioridad MVP (ponytail)
+## 6. MVP priority (ponytail)
 
-| Orden | Canal | Por qué | Complejidad |
+| Order | Channel | Why | Complexity |
 |-------|--------|---------|-------------|
-| **1** | **API channel pack** | Tubo `/v1/*` ya existe; falta UX en ficha agente | **S** |
-| **2** | **Web embed** | iframe + guest token + shell mínimo | **L** (detalle en plan) |
-| **—** | Webhook | **Ya producto** en Operate → Webhooks; no es plan nuevo | — |
+| **1** | **API channel pack** | `/v1/*` pipe already exists; missing UX on agent page | **S** |
+| **2** | **Web embed** | iframe + guest token + minimal shell | **L** (detail in plan) |
+| **—** | Webhook | **Already product** under Operate → Webhooks; not a new plan | — |
 | **3** | **Teams** | Activity + Entra + admin consent | L–XL |
 
-Plan técnico 1+2: [`PLAN_AGENT_CHANNELS.md`](PLAN_AGENT_CHANNELS.md).
+Technical plan 1+2: [`PLAN_AGENT_CHANNELS.md`](PLAN_AGENT_CHANNELS.md).
 
-No construir Direct Line compatible salvo que haga falta interoperar con Web Chat de Azure. Preferible: **protocolo propio OpenAI-compatible** + adaptadores finos.
-
----
-
-## 7. Qué no hacer aún
-
-- Duplicar motor de webhooks bajo “canales” (ya está en Operate).  
-- Blueprints (ya postergados; clonado basta).  
-- Catálogo completo tipo Studio (Slack, WhatsApp, contact center) sin demanda.  
-- Landing zone Azure solo para canales: Teams puede vivir como adaptador saliente desde Gratia self-host; no exige Foundry.
+Do not build Direct Line compatibility unless interoperating with Azure Web Chat is required. Prefer: **own OpenAI-compatible protocol** + thin adapters.
 
 ---
 
-## 8. Referencias
+## 7. What not to do yet
+
+- Duplicate the webhook engine under “channels” (already in Operate).  
+- Blueprints (already deferred; cloning is enough).  
+- Full Studio-style catalog (Slack, WhatsApp, contact center) without demand.  
+- Azure landing zone only for channels: Teams can live as an outbound adapter from self-hosted Gratia; Foundry is not required.
+
+---
+
+## 8. References
 
 - Copilot Studio: channels guidance, publication overview, Teams + web embed docs (Microsoft Learn).  
 - Foundry: publish Copilot/Teams, configure agent protocols/auth, Bot Service Direct Line / Web Chat.  

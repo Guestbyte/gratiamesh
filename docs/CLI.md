@@ -1,20 +1,20 @@
 # GratiaMesh CLI
 
-Cliente HTTP estilo kubectl para operar GratiaMesh vía API REST. Código en `gratiamesh-cli/` (módulo Go aparte; **no** importa `gratia-backend`).
+kubectl-style HTTP client to operate GratiaMesh via REST API. Code lives in `gratiamesh-cli/` (separate Go module; **does not** import `gratia-backend`).
 
-Guía de agentes / Cursor: skill [`.cursor/skills/gratiamesh-cli/SKILL.md`](../.cursor/skills/gratiamesh-cli/SKILL.md).
+Agent / Cursor guide: skill [`.cursor/skills/gratiamesh-cli/SKILL.md`](../.cursor/skills/gratiamesh-cli/SKILL.md).
 
 ## Install
 
 ```bash
 make build-cli      # → bin/gratiamesh-cli (+ symlink bin/gratiamesh)
-make install-cli    # → ~/.local/bin/gratiamesh (sin sudo)
-# opcional sistema:
+make install-cli    # → ~/.local/bin/gratiamesh (no sudo)
+# optional system-wide:
 make install-cli CLI_INSTALL_DIR=/usr/local/bin
 make test-cli
 ```
 
-Asegura `~/.local/bin` en `PATH`. Para mkcert local usa `--insecure`.
+Ensure `~/.local/bin` is on `PATH`. For local mkcert use `--insecure`.
 
 ## Auth
 
@@ -23,15 +23,15 @@ gratiamesh auth login --email root --password root \
   --server https://gratiamesh.local --insecure
 
 gratiamesh auth whoami
-gratiamesh auth refresh              # rota access + refresh JWT
-gratiamesh auth regenerate-api-key   # guarda sl_* en el perfil
+gratiamesh auth refresh              # rotate access + refresh JWT
+gratiamesh auth regenerate-api-key   # stores sl_* in profile
 gratiamesh auth logout
 ```
 
-Perfil YAML: `~/.config/gratiamesh/config.yaml` (`token`, `refresh_token`, `api_key`).  
+YAML profile: `~/.config/gratiamesh/config.yaml` (`token`, `refresh_token`, `api_key`).  
 Flags: `--server`, `--profile`, `--api-key`, `--insecure`, `-o table|json`.
 
-Access JWT TTL ≈ 15m; `auth refresh` usa `POST /api/v1/auth/refresh`.
+Access JWT TTL ≈ 15m; `auth refresh` uses `POST /api/v1/auth/refresh`.
 
 ## List / watch
 
@@ -48,7 +48,7 @@ gratiamesh get jobs --status failed --watch --interval 5s
 gratiamesh health --deep --watch
 ```
 
-`get agent-channels <agent>` lista canales API/`web_embed` del agente (sin secretos). CRUD/rotate: `gratiamesh api`.
+`get agent-channels <agent>` lists API/`web_embed` channels for the agent (no secrets). CRUD/rotate: `gratiamesh api`.
 
 ## CRUD + apply
 
@@ -61,7 +61,7 @@ gratiamesh delete tools old-tool --yes
 gratiamesh apply -f manifest.json
 ```
 
-Manifest `gratia/v1` (objeto o array):
+Manifest `gratia/v1` (object or array):
 
 ```json
 {
@@ -73,7 +73,7 @@ Manifest `gratia/v1` (objeto o array):
 ```
 
 Kinds: `Agent`, `LLM`, `Knowledge`, `Tool`, `MCPServer`, `Sandbox`, `User`.  
-Si el name existe → PUT; si no → POST.
+If name exists → PUT; otherwise → POST.
 
 ## Sandboxes / knowledge / jobs / eval
 
@@ -138,11 +138,11 @@ gratiamesh api GET /api/v1/agents
 gratiamesh api POST /api/v1/knowledge/ID/search -d '{"query":"foo","limit":5}'
 ```
 
-## Para agentes Cursor
+## For Cursor agents
 
-1. Binario: `bin/gratiamesh` o `gratiamesh` tras `make install-cli`.
-2. Dev TLS: `--insecure` contra `https://gratiamesh.local` / `.prod.local`.
-3. Admin para sandbox/knowledge/jobs/CRUD.
-4. Job IDs numéricos; UUID/name para el resto.
-5. Preferir `-o json` al encadenar.
-6. Fuera de atajos: `gratiamesh api` (providers/keys, backup, etc.).
+1. Binary: `bin/gratiamesh` or `gratiamesh` after `make install-cli`.
+2. Dev TLS: `--insecure` against `https://gratiamesh.local` / `.prod.local`.
+3. Admin for sandbox/knowledge/jobs/CRUD.
+4. Job IDs are numeric; UUID/name for everything else.
+5. Prefer `-o json` when chaining.
+6. Beyond shortcuts: `gratiamesh api` (providers/keys, backup, etc.).

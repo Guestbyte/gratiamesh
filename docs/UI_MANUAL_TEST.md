@@ -1,63 +1,63 @@
-# Guión de prueba manual — UI GratiaMesh
+# Manual test script — GratiaMesh UI
 
-> **Viajes de valor (GTM):** [`UAT_GTM_USE_CASES.md`](UAT_GTM_USE_CASES.md). Este archivo describe **pantallas y controles** con URLs **sustituibles**.
+> **Value journeys (GTM):** [`UAT_GTM_USE_CASES.md`](UAT_GTM_USE_CASES.md). This file describes **screens and controls** with **replaceable** URLs.
 
-Sustituye en todo el guión:
+Replace everywhere in this script:
 
-| Placeholder | Ejemplo |
+| Placeholder | Example |
 |-------------|---------|
-| `BASE` | `https://your-host.example.com` (tu instancia) |
-| Login consola | `BASE/admin/login` |
-| Chat producto | `BASE/app/` |
+| `BASE` | `https://your-host.example.com` (your instance) |
+| Console login | `BASE/admin/login` |
+| Product chat | `BASE/app/` |
 
-Usuario tras **instalación nueva** (DB vacía): seed `root` / `root` — rotar antes de uso real. No uses esa pareja como credencial pública compartida.
+User after **new install** (empty DB): seed `root` / `root` — rotate before real use. Do not use that pair as a shared public credential.
 
-Seed: `fixtures/seed/dev-baseline.json` vía `scripts/seed-import.sh` o `make seed` con `GRATIA_URL=BASE`.
+Seed: `fixtures/seed/dev-baseline.json` via `scripts/seed-import.sh` or `make seed` with `GRATIA_URL=BASE`.
 
-## Cómo devolver el feedback
+## How to return feedback
 
-Una línea por paso. Marcas: `OK`, `FALLO`, `BLOQUEADO` (sin clave LLM), `AUSENTE` (control no en esta build).
+One line per step. Marks: `OK`, `FAIL`, `BLOCKED` (no LLM key), `MISSING` (control not in this build).
 
-No borres filas del seed ni guardes **Settings** sin intención.
+Do not delete seed rows or save **Settings** unintentionally.
 
-## Inventario esperado tras seed
+## Expected inventory after seed
 
-Sin credencial `openrouter`, modelos/knowledge/agentes de producto pueden quedar `BLOQUEADO`. MCP/sandboxes del fixture (`poc-*`, demos turismo) y tools `gm_*` suelen crearse igual.
+Without `openrouter` credential, product models/knowledge/agents may stay `BLOCKED`. Fixture MCP/sandboxes (`poc-*`, tourism demos) and `gm_*` tools are usually created anyway.
 
-| Qué | Dónde |
-|-----|--------|
+| What | Where |
+|------|--------|
 | `GratiaMesh Assistant` | Build → Agents |
-| Agentes de producto (si hay modelos) | Build → Agents |
+| Product agents (if models exist) | Build → Agents |
 | Sandboxes `poc-python`, etc. | Build → Sandboxes |
-| Datasource `seed-gratia-postgres` | Discover → Datasources (`SEED_POSTGRES_HOST` = host del VPS o `postgres` en compose local) |
+| Datasource `seed-gratia-postgres` | Discover → Datasources (`SEED_POSTGRES_HOST` = VPS host or `postgres` in local compose) |
 
-## Pasos (resumen)
+## Steps (summary)
 
-Sustituye `BASE` en cada URL.
+Substitute `BASE` in each URL.
 
-| # | Acción | Esperado |
+| # | Action | Expected |
 |---|--------|----------|
-| 0.1 | Abre `BASE/admin/login` | Formulario login; página no en blanco |
-| 1.2 | `root` / contraseña correcta | Entras a `/admin/` |
-| 2.2 | Acceso **Agents** | `/admin/build/agents` |
-| 6.1 | Build → **Sandboxes** | Lista sandboxes de seed |
-| 10.6 | Cerrar sesión; abrir `BASE/admin/build/agents` | Redirect a login |
+| 0.1 | Open `BASE/admin/login` | Login form; page not blank |
+| 1.2 | `root` / correct password | Land on `/admin/` |
+| 2.2 | Open **Agents** | `/admin/build/agents` |
+| 6.1 | Build → **Sandboxes** | Seed sandbox list |
+| 10.6 | Sign out; open `BASE/admin/build/agents` | Redirect to login |
 | 12.1 | `BASE/api/v1/version` | JSON `version` + `build_date` |
 
-Lista completa de pasos 0–13 (responsive, jobs, chat): misma estructura que antes; usa siempre `BASE` en lugar de un host fijo.
+Full list of steps 0–13 (responsive, jobs, chat): same structure as before; always use `BASE` instead of a fixed host.
 
-## Volver a sembrar
+## Re-seed
 
 ```bash
 # export OPENROUTER_API_KEY=...
 export GRATIA_URL=https://your-host.example.com
-# En VPS remoto, si aplica:
+# On remote VPS, if applicable:
 # export SEED_POSTGRES_HOST=your-host.example.com
 make seed
 ```
 
-Local con k3s-dev / compose: `GRATIA_URL=https://gratiamesh.local`, sin `SEED_POSTGRES_HOST`.
+Local with k3s-dev / compose: `GRATIA_URL=https://gratiamesh.local`, no `SEED_POSTGRES_HOST`.
 
-## Runbook con URLs reales (mantenedores)
+## Runbook with real URLs (maintainers)
 
-UAT con hostnames concretos: `docs/private/ops/UI_MANUAL_TEST.md` (local gitignored) o `~/gratiamesh-private/ops/` en el VPS de mantenedores — no publicado en GitHub.
+UAT with concrete hostnames: `docs/private/ops/UI_MANUAL_TEST.md` (local gitignored) or `~/gratiamesh-private/ops/` on maintainer VPS — not published on GitHub.

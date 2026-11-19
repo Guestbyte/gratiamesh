@@ -1,104 +1,102 @@
-# GTM — Posicionamiento: contexto gobernado + evaluación de agentes
+# GTM — Positioning: governed context + agent evaluation
 
-> Audiencia: landing, pitch, OSS, ventas de servicios. Alineado con [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5 (*experience first*).
+> Audience: landing, pitch, OSS, professional-services sales. Aligned with [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5 (*experience first*).
 
-## 1. Tesis en una frase
+## 1. Thesis in one sentence
 
-**GratiaMesh es la plataforma donde ejecutas agentes con contexto gobernado — y donde demuestras, con tus propios datos, que esos agentes están listos para producción.**
+**GratiaMesh is the platform where you run agents with governed context — and where you prove, with your own data, that those agents are ready for production.**
 
-No son dos productos: es **runtime + laboratorio** en el mismo PostgreSQL, la misma UI Operate y los mismos agentes.
-
----
-
-## 2. Los dos pilares (cómo nombrarlos sin confundir)
-
-| Pilar | Qué prometes (experiencia) | Qué NO eres |
-|-------|---------------------------|-------------|
-| **Contexto gobernado** | Respuestas ancladas a *tu* conocimiento, con límites de gasto, trazas y políticas — en infraestructura tuya | No eres “otro chat” ni un wrapper de OpenAI |
-| **Evaluación con tus datos** | Subes o importas casos (dataset), defines jueces y suites, ejecutas runs y comparas contra un baseline antes de publicar o tras cada cambio | No eres solo un framework de benchmarks genérico desacoplado del runtime |
-
-**Puente verbal (español):** *“Gobernar en producción. Probar con tus datos antes de confiar.”*  
-**Puente verbal (inglés):** *“Govern in production. Prove with your data before you ship.”*
+These are not two products: it is **runtime + lab** on the same PostgreSQL, the same Operate UI, and the same agents.
 
 ---
 
-## 3. Discurso por momento del comprador
+## 2. The two pillars (how to name them without confusion)
 
-### 3.1 Hero (10 segundos)
+| Pillar | What you promise (experience) | What you are not |
+|--------|------------------------------|------------------|
+| **Governed context** | Answers anchored in *your* knowledge, with spend limits, traces, and policies — on your infrastructure | Not “another chat” or an OpenAI wrapper |
+| **Evaluation on your data** | Upload or import cases (dataset), define judges and suites, run and compare against a baseline before publish or after each change | Not only a generic benchmark framework detached from runtime |
 
-Mantener H1 experience-first ([`PLAN_LANDING_PAGE.md`](PLAN_LANDING_PAGE.md)): *“Connect your knowledge. Govern your AI.”*
-
-**Subtítulo sugerido (añade eval sin robar el H1):**
-
-- **ES:** *Plataforma open source de contexto gobernado, con evaluación de agentes integrada sobre tus datasets.*
-- **EN:** *Open-source governed context platform, with built-in agent evaluation on your datasets.*
-
-### 3.2 Plataforma / CISO / responsable de datos
-
-- **Dolor:** “No sabemos qué hace el agente en producción ni cuánto cuesta.”
-- **Promesa:** trazas por run, cuotas, kill-switch, auditoría, datos en tu PG.
-- **Eval como prueba:** “Antes de abrir a usuarios, la suite corre sobre casos que *vosotros* definís; el soft/hard gate enlaza con la versión del agente.”
-
-### 3.3 Equipo de producto / ML / agentes
-
-- **Dolor:** “Cambiamos el prompt o el modelo y rompemos sin darnos cuenta.”
-- **Promesa:** datasets versionados, judges (exact, contains, similarity, LLM adherence), compare vs último run bueno, schedule.
-- **Contexto gobernado como diferenciador:** no evaluáis un script suelto; evaluáis el **mismo agente** que luego sirve RAG + tools en la plataforma.
-
-### 3.4 Educación / ONG / PYME (OSS)
-
-- **Dolor:** “Queremos IA útil sin ceder los datos a una nube opaca.”
-- **Promesa:** self-host, presets, tutor con citas.
-- **Eval:** “Probar el tutor con preguntas del currículo antes de dárselo al alumnado.”
+**Bridge line:** *“Govern in production. Prove with your data before you ship.”*
 
 ---
 
-## 4. Mapa “una historia, dos capas”
+## 3. Narrative by buyer moment
+
+### 3.1 Hero (10 seconds)
+
+Keep H1 experience-first ([`PLAN_LANDING_PAGE.md`](PLAN_LANDING_PAGE.md)): *“Connect your knowledge. Govern your AI.”*
+
+**Suggested subtitle (adds eval without stealing the H1):**
+
+- *Open-source governed context platform, with built-in agent evaluation on your datasets.*
+
+### 3.2 Platform / CISO / data owner
+
+- **Pain:** “We don’t know what the agent does in production or what it costs.”
+- **Promise:** traces per run, quotas, kill-switch, audit, data in your PG.
+- **Eval as proof:** “Before opening to users, the suite runs on cases *you* define; soft/hard gate ties to the agent version.”
+
+### 3.3 Product / ML / agent teams
+
+- **Pain:** “We change the prompt or model and break things without noticing.”
+- **Promise:** versioned datasets, judges (exact, contains, similarity, LLM adherence), compare vs last good run, schedule.
+- **Governed context as differentiator:** you are not evaluating a loose script; you evaluate the **same agent** that later serves RAG + tools on the platform.
+
+### 3.4 Education / NGO / SME (OSS)
+
+- **Pain:** “We want useful AI without handing data to an opaque cloud.”
+- **Promise:** self-host, presets, tutor with citations.
+- **Eval:** “Test the tutor on curriculum questions before giving it to students.”
+
+---
+
+## 4. Map — one story, two layers
 
 ```text
          ┌─────────────────────────────────────┐
-         │   ADOPCIÓN (lo que vendes primero)   │
-         │   Un comando → wizard → primer valor │
+         │   ADOPTION (what you sell first)     │
+         │   One command → wizard → first value │
          └─────────────────┬───────────────────┘
                            │
          ┌─────────────────▼───────────────────┐
-         │  CAPA A — Contexto gobernado (runtime) │
-         │  Knowledge · RAG · agents · guardrails │
+         │  LAYER A — Governed context (runtime)│
+         │  Knowledge · RAG · agents · guardrails│
          └─────────────────┬───────────────────┘
-                           │ mismos agentes, misma DB
+                           │ same agents, same DB
          ┌─────────────────▼───────────────────┐
-         │  CAPA B — Eval (laboratorio)         │
+         │  LAYER B — Eval (lab)                │
          │  datasets · suites · runs · gates    │
          └─────────────────────────────────────┘
 ```
 
-**Regla GTM:** en la primera conversación nunca listes Bifrost/pgvector primero. Orden: (1) qué puedo hacer en 30 min, (2) gobernanza en una frase, (3) eval con mis datos, (4) arquitectura como garantía.
+**GTM rule:** in the first conversation never lead with Bifrost/pgvector. Order: (1) what I can do in 30 minutes, (2) governance in one sentence, (3) eval on my data, (4) architecture as proof.
 
 ---
 
-## 5. Objeciones frecuentes
+## 5. Common objections
 
-| Objeción | Respuesta corta |
-|----------|-----------------|
-| “¿Es un Langfuse / observability?” | Observabilidad ayuda; GratiaMesh **ejecuta** el agente con contexto y **evalúa** releases con tus casos. |
-| “¿Es un framework de eval tipo promptfoo?” | Podés usar judges similares, pero el eval corre contra **agentes y RAG reales** de la plataforma, no un mock. |
-| “¿Es un vector DB?” | El vector vive en **tu** PostgreSQL; el producto es gobierno + agentes + eval, no vendemos storage. |
-
----
-
-## 6. Relación con roadmap público
-
-| Prioridad acordada | GTM |
-|--------------------|-----|
-| **P0/P1** — Un comando + wizard + bare-first | Mensaje: *“Try GratiaMesh in one command.”* README y landing apuntan aquí, no a k3s. |
-| **P2** — Readiness (coste previsto, tool-call contracts, eval continuo) | Mensaje secundario para equipos ya en piloto: *“Production-grade guardrails.”* No adelantar en hero hasta P0/P1 cerrados. |
-
-Plan de adopción técnico: [`PLAN_ADOPTION_ONE_COMMAND.md`](PLAN_ADOPTION_ONE_COMMAND.md).
+| Objection | Short answer |
+|-----------|--------------|
+| “Is this Langfuse / observability?” | Observability helps; GratiaMesh **runs** the agent with context and **evaluates** releases on your cases. |
+| “Is this a promptfoo-style eval framework?” | Similar judges are fine, but eval runs against **real platform agents and RAG**, not a mock. |
+| “Is this a vector DB?” | Vectors live in **your** PostgreSQL; the product is governance + agents + eval, not storage sales. |
 
 ---
 
-## 7. Métricas de mensaje (qualitative)
+## 6. Relation to the public roadmap
 
-- Un visitante puede repetir en una frase: **qué es** y **cómo prueba un agente con sus datos**.
-- El quickstart lleva en &lt;30 min a **login + (chat con cita O primer eval run)**.
-- Servicios profesionales se venden como *“te ayudamos a operar y evaluar en tu contexto”*, no como desbloqueo de features.
+| Agreed priority | GTM |
+|-----------------|-----|
+| **P0/P1** — One command + wizard + bare-first | Message: *“Try GratiaMesh in one command.”* README and landing point here, not at k3s. |
+| **P2** — Readiness (forecast cost, tool-call contracts, continuous eval) | Secondary message for teams already in pilot: *“Production-grade guardrails.”* Do not lead the hero with this until P0/P1 are done. |
+
+Technical adoption plan: [`PLAN_ADOPTION_ONE_COMMAND.md`](PLAN_ADOPTION_ONE_COMMAND.md).
+
+---
+
+## 7. Message metrics (qualitative)
+
+- A visitor can repeat in one sentence: **what it is** and **how to prove an agent with their data**.
+- Quickstart gets to **login + (cited chat OR first eval run)** in under 30 minutes.
+- Professional services are sold as *“we help you operate and evaluate in your context”*, not as feature unlocks.
