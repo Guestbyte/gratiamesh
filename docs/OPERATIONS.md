@@ -5,7 +5,7 @@
 ## 1. Health checks
 
 ```bash
-# Health del sistema
+# System health
 curl http://localhost:8080/health
 # → {"status":"ok","db":"ok"}
 
@@ -104,19 +104,19 @@ Plan: [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md). Default **off*
 # From repo root or deploy/k3s-dev:
 make observability-up
 # → https://grafana.gratiamesh.local (admin / password printed)
-# Host: make hosts-add (incluye grafana.gratiamesh.local)
+# Host: make hosts-add (includes grafana.gratiamesh.local)
 make observability-down
 ```
 
 | Piece | Detail |
 |-------|---------|
-| Scrape | Bearer `GRATIA_METRICS_SCRAPE_TOKEN` → `GET /metrics` en **api:8080** y **worker:9091** |
+| Scrape | Bearer `GRATIA_METRICS_SCRAPE_TOKEN` → `GET /metrics` on **api:8080** y **worker:9091** |
 | Human auth | Session / `sl_*` with `metrics.view` permission |
-| Dashboard | Carpeta **Official**: Overview, **Security & Audit** (uid `gratiamesh-ciso`), FinOps, Education, Data Engineer, Agent (+ PublicOps MCP/sandboxes) |
+| Dashboard | **Official** folder: Overview, **Security & Audit** (uid `gratiamesh-ciso`), FinOps, Education, Data Engineer, Agent (+ PublicOps MCP/sandboxes) |
 | Datasource PG | `GratiaMesh PG` → vistas `gratia_metrics.*` (rol RO; migraciones `00082`/`00083`) |
-| Alertas | Reglas seed Grafana Unified Alerting (ops UI; sin Slack/webhook en MVP). Ver `deploy/observability/rules/gratiamesh-platform-health.yml` |
+| Alerts | Reglas seed Grafana Unified Alerting (ops UI; no Slack/webhook in MVP). See `deploy/observability/rules/gratiamesh-platform-health.yml` |
 | Operate | Grafana button when `GRATIA_GRAFANA_PUBLIC_URL` is set |
-| API env (opt-in) | `GRATIA_PROMETHEUS_URL` (cluster DNS) + `GRATIA_GRAFANA_PUBLIC_URL` cuando `observability.enabled` |
+| API env (opt-in) | `GRATIA_PROMETHEUS_URL` (cluster DNS) + `GRATIA_GRAFANA_PUBLIC_URL` when `observability.enabled` |
 
 **Fresh install / upgrade (Official siempre desde chart):**
 
@@ -125,48 +125,48 @@ make observability-sync-dashboards   # regenerates JSON + copies to helm/files (
 make observability-up                # Helm + verify ConfigMap keys (6 Official)
 ```
 
-- Fuente de verdad: `deploy/observability/dashboards/*.json` → Helm `files/observability/dashboards/`.
-- Grafana provider Official: `allowUiUpdates: false` (el JSON del chart pisa UI).
-- `make observability-up` verifica ConfigMap **y** SQLite live (uid/title) contra esos JSON; reinicia Grafana para re-provisionar.
+- Source of truth: `deploy/observability/dashboards/*.json` → Helm `files/observability/dashboards/`.
+- Grafana provider Official: `allowUiUpdates: false` (chart JSON overwrites UI).
+- `make observability-up` verifies ConfigMap **and** live SQLite (uid/title) against those JSON files; restarts Grafana to re-provision.
 - InitContainer `provision-heal`: cleans orphan provisioning, deletes stale folders, and reimports Official (avoids duplicate folders hiding Agent off page 1).
 - Provider: `folder: Official` + `folderUid: gratiamesh-official`.
 - **Grafana admin password:** Helm `observability.grafana.adminPassword` (required when enabled). Synced on every Grafana pod start (`admin-pass-sync`). Reveal in **Settings → Observability** (`GET /api/v1/admin/observability/grafana`). Reset: change values + `make observability-up`, or `make observability-grafana-reset-password`.
-- Vistas PG / rol `gratiamesh_grafana`: migraciones Goose (`00082`–`00084`) + bootstrap initContainer de Grafana.
+- PG views / role `gratiamesh_grafana`: migraciones Goose (`00082`–`00084`) + Grafana bootstrap initContainer.
 - Assistant: `gm_runtime_snapshot` (pool/process/hints) · `gm_prometheus_query` (presets PromQL) · `gm_metrics_overview` (`grafana_url`) — boot via `platformassist.Ensure`
 
-Bring-your-own: `observability.mode=external` + snippet de scrape + JSON en `deploy/observability/dashboards/`.
+Bring-your-own: `observability.mode=external` + scrape snippet + JSON in `deploy/observability/dashboards/`.
 
 ### Available endpoints
 
 | Metric | Type | Description |
 |---------|------|-------------|
-| `gratia_uptime_seconds` | gauge | Segundos desde el inicio del servicio |
-| `gratia_memory_alloc_bytes` | gauge | Bytes allocados en memoria Go |
-| `gratia_goroutines` | gauge | Goroutines activas |
+| `gratia_uptime_seconds` | gauge | Seconds since service start |
+| `gratia_memory_alloc_bytes` | gauge | Bytes allocated in Go memory |
+| `gratia_goroutines` | gauge | Active goroutines |
 | `gratia_http_requests_total` | counter | Total HTTP requests by method, path, status |
 | `gratia_http_duration_seconds` | histogram | HTTP request duration |
-| `gratia_agent_runs_total` | counter | Total de ejecuciones de agentes |
-| `gratia_llm_tokens_total` | counter | Tokens consumidos por modelo |
-| `gratia_failed_jobs_total` | counter | Jobs fallados por tipo y error_kind |
-| `gratia_chat_messages_total` | counter | Mensajes de chat por role |
-| `gratia_agent_channel_events_total` | counter | Eventos de canales agente (`event`=create\|rotate\|delete\|embed_boot, `kind`=api\|web_embed) |
+| `gratia_agent_runs_total` | counter | Total agent runs |
+| `gratia_llm_tokens_total` | counter | Tokens consumed per model |
+| `gratia_failed_jobs_total` | counter | Failed jobs by kind and error_kind |
+| `gratia_chat_messages_total` | counter | Chat messages by role |
+| `gratia_agent_channel_events_total` | counter | Agent channel events (`event`=create\|rotate\|delete\|embed_boot, `kind`=api\|web_embed) |
 | `gratia_tika_extraction_duration` | histogram | Tika extraction duration |
 | `gratia_tika_extraction_errors_total` | counter | Tika extraction errors |
-| `gratiamesh_autoscaling_events_total{result=…}` | counter | Decisiones del autoscaler en **este proceso** (`applied` / `dry_run` / `blocked`) |
-| `gratiamesh_autoscaling_reconcile_events_total` | counter | Todos los eventos registrados en el proceso |
+| `gratiamesh_autoscaling_events_total{result=…}` | counter | Autoscaler decisions in **this process** (`applied` / `dry_run` / `blocked`) |
+| `gratiamesh_autoscaling_reconcile_events_total` | counter | All events recorded in the process |
 | `gratiamesh_autoscaling_events_24h{target_type=…}` | gauge | 24h events per target (from DB; useful on API scrape) |
-| `gratiamesh_autoscaling_events_outcome_24h{result=…}` | gauge | Eventos 24h por outcome (desde DB) |
+| `gratiamesh_autoscaling_events_outcome_24h{result=…}` | gauge | 24h events by outcome (from DB) |
 
 > **Internal** extraction (pdfcpu / Office / vision OCR): worker logs (`[IngestKnowledgeDocument]`, `[extraction/ocr]`, `[ReindexKnowledge]`, `[IndexRun]`). Contadores Prometheus `gratia_extraction_ocr_images_total{status=ok|error|skipped}`.
 >
-> **Scanned PDF (internal):** if digital text is sparse and OCR is on, worker rasterizes pages con **poppler `pdftoppm`** (`poppler-utils` package in worker image). No binary → warning and Tika recommended. No usa MuPDF/go-fitz.
+> **Scanned PDF (internal):** if digital text is sparse and OCR is on, worker rasterizes pages with **poppler `pdftoppm`** (`poppler-utils` package in worker image). No binary → warning and Tika recommended. Does not use MuPDF/go-fitz.
 
 ### Recommended alerts (Prometheus Rules)
 
-Provisionadas en Grafana Unified Alerting al activar observability (`observability-grafana` ConfigMap `rules.yaml`).
+Provisioned in Grafana Unified Alerting when enabling observability (`observability-grafana` ConfigMap `rules.yaml`).
 Referencia PromQL: [`deploy/observability/rules/gratiamesh-platform-health.yml`](../deploy/observability/rules/gratiamesh-platform-health.yml).
 
-| Alert | Signal | `for` | Severidad |
+| Alert | Signal | `for` | Severity |
 |--------|-------|-------|-----------|
 | GratiaMeshHighErrorRate | `sum(rate(gratia_http_requests_total{status=~"5.."}[5m])) > 0.1` | 2m | warning |
 | GratiaMeshDLQGrowing | `sum(gratia_failed_jobs_total) > 50` | 10m | warning |
@@ -174,14 +174,14 @@ Referencia PromQL: [`deploy/observability/rules/gratiamesh-platform-health.yml`]
 | GratiaMeshJobsPendingHigh | `sum(background_jobs_pending) > 50` | 10m | warning |
 | GratiaMeshAutoscalerDryRunActive | dry_run events 24h > 0 | 1h | info |
 | GratiaMeshAutoscalerApplied | applied events 24h > 5 | 15m | warning |
-| GratiaMeshEmbeddingCoverageLow | coverage < 0.85 (con chunks) | 15m | warning |
+| GratiaMeshEmbeddingCoverageLow | coverage < 0.85 (with chunks) | 15m | warning |
 | GratiaMeshIngestFailSpike | rate failed Ingest/Sync/Reindex | 10m | warning |
 | GratiaMeshPostgresSizeHigh | DB > 30Gi | 30m | warning |
 
-**No en seed:** SpendAnomaly (F8). **Contact points externos** (Slack/webhook): post-MVP; firings solo en Grafana UI. Producto SMTP = [`PLAN_ALERTS`](PLAN_ALERTS.md) (plano distinto).
+**Not in seed:** SpendAnomaly (F8). **External contact points** (Slack/webhook): post-MVP; firings only in Grafana UI. Product SMTP = [`PLAN_ALERTS`](PLAN_ALERTS.md) (separate plane).
 
 ```yaml
-# High error rate (ejemplo; fuente de verdad = Helm / rules/*.yml)
+# High error rate (example; source of truth = Helm / rules/*.yml)
 - alert: GratiaMeshHighErrorRate
   expr: sum(rate(gratia_http_requests_total{status=~"5.."}[5m])) > 0.1
   for: 2m
@@ -220,58 +220,58 @@ Referencia PromQL: [`deploy/observability/rules/gratiamesh-platform-health.yml`]
 
 Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Scales **worker** / **sandbox** / **api** Deployments via `AutoscaleReconcileJob` (default **off + dry_run**).
 
-### Checklist ops (activar con seguridad)
+### Ops checklist (enable safely)
 
-1. Confirm **HPA/KEDA Helm are off** para el mismo target (mutual exclusion — see [`DEPLOY.md`](DEPLOY.md) §Scaling.
-2. Settings → Autoscaling: `enabled=true`, `dry_run=true`, targets deseados on.
-3. Worker pods tienen `GRATIA_WORKER_DEPLOYMENT_NAME` / `GRATIA_API_DEPLOYMENT_NAME` y RBAC `deployments` get/update/patch.
+1. Confirm **HPA/KEDA Helm are off** for the same target (mutual exclusion — see [`DEPLOY.md`](DEPLOY.md) §Scaling.
+2. Settings → Autoscaling: `enabled=true`, `dry_run=true`, desired targets on.
+3. Worker pods have `GRATIA_WORKER_DEPLOYMENT_NAME` / `GRATIA_API_DEPLOYMENT_NAME` y RBAC `deployments` get/update/patch.
 4. Observar UI Operate → **Autoscaling** (`/admin/operate/autoscaling`) o API:
    ```bash
    curl -fsSk -b cookies.txt \
      'https://gratiamesh.local/api/v1/admin/autoscaling/events?limit=20'
    ```
-5. Prometheus (admin): `gratiamesh_autoscaling_events_total{result="dry_run"}` debe subir; `applied` = 0 mientras `dry_run`.
-6. Solo entonces `dry_run=false` en un entorno controlado. Kill-switch: `enabled=false`.
-7. Pausar el kind: Jobs → pause `AutoscaleReconcileJob` (jobcontrol).
+5. Prometheus (admin): `gratiamesh_autoscaling_events_total{result="dry_run"}` should increase; `applied` = 0 while `dry_run`.
+6. Only then `dry_run=false` in a controlled environment. Kill-switch: `enabled=false`.
+7. Pause the kind: Jobs → pause `AutoscaleReconcileJob` (jobcontrol).
 8. Retention: `autoscaling_events` purge with el mismo `job_retention_days` que la cola.
 
 ### Signals per target
 
-| Target | Primaria | Nunca scale-to-zero |
+| Target | Primary | Nunca scale-to-zero |
 |--------|----------|---------------------|
-| Worker | cola `background_jobs` + pending age | yes (min≥1) |
+| Worker | queue `background_jobs` + pending age | yes (min≥1) |
 | Sandbox | invokes/min + p95 (`tool_invocations`); opt-in `config.autoscaling` | no (min=0 opt-in) |
 | API | p95/RPS/5xx (`HTTPLoadSampler` → `autoscaling_live_signals`) | yes |
 
 ## 3. Failed Jobs (DLQ)
 
-> Los jobs fallidos viven en la misma cola `background_jobs` (estado `failed`).
-> UI: **Operate → Jobs** con filtro `Failed` (`/admin/operate/jobs?status=failed`).
+> Failed jobs live in the same queue `background_jobs` (status `failed`).
+> UI: **Operate → Jobs** with `Failed` filter (`/admin/operate/jobs?status=failed`).
 
-### Ver Jobs Fallados
+### View failed jobs
 
 ```bash
-# Listar todos
+# List all
 curl "http://localhost:8080/api/v1/admin/background-jobs?status=failed" \
   -H "Authorization: Bearer $JWT"
 
-# Filtrar por tipo
+# Filter by kind
 curl "http://localhost:8080/api/v1/admin/background-jobs?status=failed&kind=IngestKnowledgeJob" \
   -H "Authorization: Bearer $JWT"
 
-# Detalle de un job
+# Job detail
 curl http://localhost:8080/api/v1/admin/background-jobs/$ID \
   -H "Authorization: Bearer $JWT"
 ```
 
-### Reintentar un Job
+### Retry a job
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/admin/background-jobs/$ID/retry \
   -H "Authorization: Bearer $JWT"
 ```
 
-### Descartar un Job
+### Discard a job
 
 ```bash
 curl -X DELETE http://localhost:8080/api/v1/admin/background-jobs/$ID \
@@ -280,17 +280,17 @@ curl -X DELETE http://localhost:8080/api/v1/admin/background-jobs/$ID \
 
 ### Error classification (error_kind / DLQ)
 
-La tabla interna `gratia.failed_jobs` (alimentada por el DLQ middleware del runner)
-records exhausted jobs para alertas/webhooks; operations use
-`background_jobs` con los endpoints anteriores.
+The internal table `gratia.failed_jobs` (fed by runner DLQ middleware)
+records exhausted jobs for alerts/webhooks; operations use
+`background_jobs` with the endpoints above.
 
 | `error_kind` | Meaning | Recommended action |
 |--------------|-------------|-------------------|
-| `transient` | Error temporal (timeout, 5xx) | Reintentar inmediatamente |
-| `permanent_429` | Rate limit del proveedor LLM | Esperar + reintentar |
+| `transient` | Transient error (timeout, 5xx) | Retry immediately |
+| `permanent_429` | LLM provider rate limit | Wait + retry |
 | `permanent_400` | Invalid request | Discard, review payload |
-| `permanent_unsupported` | Formato de archivo no soportado | Descartar |
-| `permanent_corrupted` | Archivo corrupto | Descartar |
+| `permanent_unsupported` | Unsupported file format | Discard |
+| `permanent_corrupted` | Corrupt file | Discard |
 
 ## 4. Agent troubleshooting
 
@@ -300,7 +300,7 @@ records exhausted jobs para alertas/webhooks; operations use
 # Check if agent is disabled
 curl http://localhost:8080/api/v1/agents/$ID \
   -H "Authorization: Bearer $JWT"
-# Si "enabled": false → PATCH a true
+# If "enabled": false → PATCH to true
 
 curl -X PATCH "http://localhost:8080/api/v1/agents/$ID/enabled" \
   -H "Content-Type: application/json" \
@@ -310,25 +310,25 @@ curl -X PATCH "http://localhost:8080/api/v1/agents/$ID/enabled" \
 
 ### Agent does not respond (timeout)
 
-1. Verificar concurrencia upstream: `SELECT max_concurrent_upstream FROM gratia.app_settings;`
+1. Verify upstream concurrency: `SELECT max_concurrent_upstream FROM gratia.app_settings;`
 2. Check connection a Bifrost: `curl http://localhost:8080/health`
 3. Review metrics: `gratia_llm_tokens_total` + `gratia_agent_runs_total`
-4. If there are 429s del proveedor LLM: raise `max_concurrent_upstream` o wait for rate limit
+4. If there are LLM provider 429s: raise `max_concurrent_upstream` or wait for rate limit
 
 ### Context too long / agent “forgets” recent context
 
 Ver [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md).
 
-1. **Ventana:** `chat_memory_limit` on agent detail (default 20). El runtime loads the **last N** messages, not the oldest.
-2. **Policy:** columna `context_policy` (JSON) — tool result truncation, prune between rounds, summary extractive if `summarize_when_messages_gt`, cap RAG (`max_rag_chars`), Tool RAG (`tool_retrieval`).
-3. **Manual compact:** tool `gm_compact_session` (`sessions.compact`, admin + `confirm=true`) o chat con `gratia-assistant`.
-4. **Assistant seed:** `gratia-assistant` has `tool_retrieval=semantic` + core fijo; review with `GET /api/v1/agents` → `contextPolicy`.
-5. **Tool RAG (large catalogs):** not all tools injected en el prompt.
-   - Ranking: embeddings (`gratia.tool_embeddings`) if there is LLM `type=embeddings` reachable; si no → keyword (+ aliases ES→EN).
-   - Cold start: se embebe hasta 32 tools/request (backlog en turns siguientes); failures logged `[tool_rag]`.
-   - `tool_retrieval=off` con **>40** tools effective → soft-upgrade a `semantic` (avoids dumping on model).
-   - Cap activo post-expand ≥ core+top_k (default 48 / dynamic headroom) para que `gm_discover_tools` / recovery keep injecting.
-   - Invocaciones `platform` (`gm_*`) also go to `tool_invocations` (como MCP).
+1. **Window:** `chat_memory_limit` on agent detail (default 20). The runtime loads the **last N** messages, not the oldest.
+2. **Policy:** columna `context_policy` (JSON) — tool result truncation, prune between rounds, extractive summary if `summarize_when_messages_gt`, cap RAG (`max_rag_chars`), Tool RAG (`tool_retrieval`).
+3. **Manual compact:** tool `gm_compact_session` (`sessions.compact`, admin + `confirm=true`) or chat with `gratia-assistant`.
+4. **Assistant seed:** `gratia-assistant` has `tool_retrieval=semantic` + fixed core; review with `GET /api/v1/agents` → `contextPolicy`.
+5. **Tool RAG (large catalogs):** not all tools injected into the prompt.
+   - Ranking: embeddings (`gratia.tool_embeddings`) if there is LLM `type=embeddings` reachable; else → keyword (+ aliases ES→EN).
+   - Cold start: se embebe hasta 32 tools/request (backlog on following turns); failures logged `[tool_rag]`.
+   - `tool_retrieval=off` with **>40** effective tools → soft-upgrade a `semantic` (avoids dumping on the model).
+   - Cap activo post-expand ≥ core+top_k (default 48 / dynamic headroom) so `gm_discover_tools` / recovery keep injecting.
+   - Invocaciones `platform` (`gm_*`) also go to `tool_invocations` (like MCP).
 
 ```bash
 # View assistant policy
@@ -336,7 +336,7 @@ curl -fsSk https://gratiamesh.local/api/v1/agents \
   -H "Authorization: Bearer $JWT" \
   | jq '.[] | select(.indicator=="gratia-assistant") | {chatMemoryLimit, contextPolicy}'
 
-# Embeddings de tools (0 = solo keyword ranking)
+# Tool embeddings (0 = keyword ranking only)
 # SELECT count(*), embedding_model FROM gratia.tool_embeddings GROUP BY 2;
 ```
 
@@ -352,7 +352,7 @@ curl http://localhost:8080/api/v1/knowledge \
 # If status = "error", see detail
 curl http://localhost:8080/api/v1/knowledge/$ID \
   -H "Authorization: Bearer $JWT"
-# Review "error_count" y "last_error"
+# Review "error_count" and "last_error"
 ```
 
 ### Reindex a knowledge collection
@@ -363,7 +363,7 @@ curl -X POST "http://localhost:8080/api/v1/knowledge/$ID/reindex" \
   -H "Authorization: Bearer $JWT"
 ```
 
-Borrar un documento (`DELETE …/documents/{docId}`) also enqueues that reindex en el worker.
+Deleting a document (`DELETE …/documents/{docId}`) also enqueues that reindex on the worker.
 
 ### RSS sync
 
@@ -373,7 +373,7 @@ curl -X POST "http://localhost:8080/api/v1/knowledge/$ID/sync-rss" \
   -H "Authorization: Bearer $JWT"
 ```
 
-Colecciones RSS con `sync_schedule` non-empty enter el tick de schedule (60s), same as S3/Drive/Git/Web/M365.
+RSS collections with `sync_schedule` non-empty enter the schedule tick (60s), same as S3/Drive/Git/Web/M365.
 
 ### Tika does not respond
 
@@ -386,7 +386,7 @@ kubectl -n gratiamesh port-forward svc/gratiamesh-dev-tika 9998:9998
 curl -fsS http://127.0.0.1:9998/version
 ```
 
-Si el chart tiene `tika.enabled=false`, el pod no existe: is **expected**. Entonces Settings must use mode `internal` (see next runbook).
+If the chart has `tika.enabled=false`, the pod does not exist: **expected**. Then Settings must use mode `internal` (see next runbook).
 
 ### Extraction checklist “Tika optional” / internal-only
 
@@ -395,18 +395,18 @@ Before `helm … --set tika.enabled=false` (detail in [`DEPLOY.md`](DEPLOY.md) �
 1. **Capabilities (admin):**  
    `GET /api/v1/app-settings/extraction-capabilities` → anotar `global_mode`, `ocr_ready`, `tika_state`, `auto_internal_content_types`.
 2. **Default DB (global):** `app_settings.extraction_mode = 'internal'` (Settings UI → Save extraction).  
-   Knowledges nuevos file-like defaultean a `auto` (router MIME); forzar `internal` global solo si quieres apagar Tika en overrides `inherit`.
-3. **Overrides:** no critical knowledge en `extraction_mode='tika'` (o accept they will fail tras turn off sidecar).  
+   Knowledges nuevos file-like defaultean a `auto` (router MIME); force global `internal` only if you want to disable Tika on `inherit` overrides.
+3. **Overrides:** no critical knowledge on `extraction_mode='tika'` (or accept they will fail after turning off the sidecar).  
    With `auto`: internal MIME (digital PDF, Office OOXML, text/CSV/MD/HTML) still without Tika; `.doc`/OCR image/legacy remain `skipped` (no DLQ) if Tika is off.
-4. **Smoke ingest (worker):** upload digital PDF + DOCX + (optional) PNG con OCR; jobs `IngestKnowledgeDocumentJob` → `completed`; docs `ready` (o `skipped` para legacy si Tika off).
-5. **DLQ / errores:** no recent errors `tika unavailable` / `TIKA_BASE_URL unset` en `background_jobs` / DLQ. Docs `skipped` are expected con `auto` + Tika off.
-6. **Agente:** RAG question over corpus; badge 📚 if applicable (score vectorial).
+4. **Smoke ingest (worker):** upload digital PDF + DOCX + (optional) PNG with OCR; jobs `IngestKnowledgeDocumentJob` → `completed`; docs `ready` (or `skipped` for legacy if Tika off).
+5. **DLQ / errores:** no recent errors `tika unavailable` / `TIKA_BASE_URL unset` in `background_jobs` / DLQ. Docs `skipped` are expected with `auto` + Tika off.
+6. **Agent:** RAG question over corpus; badge 📚 if applicable (score vectorial).
 
 Rollback: `--set tika.enabled=true` + wait `/version` OK. Re-ingest docs `skipped` via Retry in UI.
 
 ## 6. Maintenance
 
-### DB pool (`pgxpool`) y sesiones dedicadas
+### DB pool (`pgxpool`) and dedicated sessions
 
 Vars (defaults in `gratia-backend/internal/db/connect.go`):
 
