@@ -1,50 +1,50 @@
-# GratiaMesh — Paleta de colores
+# GratiaMesh — Color palette
 
-**Nombre de la paleta:** *Deep Mesh & Core Glow*
+**Palette name:** *Deep Mesh & Core Glow*
 
-Documento de referencia para identidad visual, UI del dashboard y estados semánticos. Los códigos hex deben usarse de forma consistente en web (CSS/design tokens) y en material de marketing.
+Reference for visual identity, dashboard UI, and semantic states. Hex codes must be used consistently on the web (CSS/design tokens) and in marketing material.
 
 ---
 
-## 1. Colores primarios (identidad)
+## 1. Primary colors (identity)
 
-Definen la marca y se alinean con el logotipo.
+Define the brand and align with the logo.
 
-| Token           | Nombre       | Hex       | Uso recomendado |
+| Token           | Name       | Hex       | Recommended use |
 |-----------------|-------------|-----------|------------------|
-| **Base**        | Deep Ocean  | `#0A2E44` | Fondos de barras laterales (sidebar), encabezados principales, texto de alta jerarquía sobre superficies claras o con contraste controlado. |
-| **Acción**      | Mesh Teal   | `#1F90A5` | Botones primarios, iconos de sección, elementos activos (pestañas, navegación seleccionada). |
-| **Highlight**   | Core Amber  | `#F9A825` | Notificaciones importantes, estados *warning*, puntos de énfasis en gráficas, CTAs que deben destacar sin sustituir al teal primario. |
+| **Base**        | Deep Ocean  | `#0A2E44` | Sidebar backgrounds, primary headers, high-hierarchy text on light surfaces or with controlled contrast. |
+| **Action**      | Mesh Teal   | `#1F90A5` | Primary buttons, section icons, active elements (tabs, selected navigation). |
+| **Highlight**   | Core Amber  | `#F9A825` | Important notifications, *warning* states, chart emphasis points, CTAs that should stand out without replacing primary teal. |
 
 ---
 
-## 2. Colores de interfaz (dashboard y UI)
+## 2. Interface colors (dashboard and UI)
 
-Neutros para legibilidad y densidad de datos.
+Neutrals for readability and data density.
 
-| Token        | Nombre       | Hex       | Uso recomendado |
+| Token        | Name       | Hex       | Recommended use |
 |--------------|-------------|-----------|------------------|
-| **Fondo**    | Ghost White | `#F4F7F9` | Fondo general del dashboard (área de trabajo). |
-| **Borde**    | Border Gray | `#E0E6ED` | Divisores de tablas, bordes de tarjetas (*cards*), campos de formulario. |
-| **Texto sec.** | Steel Text | `#475569` | Texto secundario, etiquetas de datos, metadatos. |
+| **Background**    | Ghost White | `#F4F7F9` | General dashboard background (work area). |
+| **Border**    | Border Gray | `#E0E6ED` | Table dividers, card borders, form fields. |
+| **Secondary text** | Steel Text | `#475569` | Secondary text, data labels, metadata. |
 
 ---
 
-## 3. Escala semántica (estados del sistema)
+## 3. Semantic scale (system states)
 
-Uso imprescindible en una plataforma de IA y gestión de datos: feedback claro sin depender solo del color (acompañar con icono y texto cuando sea posible — accesibilidad).
+Essential on an AI and data platform: clear feedback without relying on color alone (pair with icon and text when possible — accessibility).
 
-| Estado   | Nombre    | Hex       | Descripción |
+| State   | Name    | Hex       | Description |
 |----------|-----------|-----------|-------------|
-| Éxito    | Emerald   | `#10B981` | Modelos desplegados, API activa, operación correcta. |
-| Error    | Crimson   | `#EF4444` | Fallo de conexión, error de Docker, fallos críticos de servicio. |
-| Proceso  | Sky Blue  | `#3B82F6` | Inferencia en curso, carga de datos, operaciones en progreso. |
+| Success    | Emerald   | `#10B981` | Models deployed, API active, successful operation. |
+| Error    | Crimson   | `#EF4444` | Connection failure, Docker error, critical service failures. |
+| In progress  | Sky Blue  | `#3B82F6` | Inference in progress, data loading, operations in progress. |
 
 ---
 
-## Notas de implementación
+## Implementation notes
 
-- **Contraste:** validar combinaciones texto/fondo respecto a WCAG (especialmente Deep Ocean y Mesh Teal con texto claro u oscuro).
-- **Tokens en código:** variables CSS y utilidades Tailwind (`bg-gm-teal`, `text-gm-ocean`, etc.) viven en `frontend/src/lib/gratia-theme.css` (importado desde los layouts). `frontend/src/styles/global.css` mantiene solo `@import "tailwindcss"`; el tema GratiaMesh se carga vía ese fichero.
-- **Modo oscuro / claro:** por defecto la UI usa **tema oscuro** (`data-theme="dark"` en `<html>`). El usuario puede cambiar a claro con el botón junto a Logout; la preferencia se guarda en `localStorage` bajo la clave `gratia-mesh-theme` (`dark` | `light`).
-- **Procedencia:** esta paleta fue definida como guía de marca (*Deep Mesh & Core Glow*); cualquier excepción de producto debe documentarse aquí o en el sistema de diseño del frontend.
+- **Contrast:** validate text/background pairs against WCAG (especially Deep Ocean and Mesh Teal with light or dark text).
+- **Code tokens:** CSS variables and Tailwind utilities (`bg-gm-teal`, `text-gm-ocean`, etc.) live in `frontend/src/lib/gratia-theme.css` (imported from layouts). `frontend/src/styles/global.css` only has `@import "tailwindcss"`; the GratiaMesh theme loads via that file.
+- **Dark / light mode:** by default the UI uses **dark theme** (`data-theme="dark"` on `<html>`). The user can switch to light with the button next to Logout; preference is stored in `localStorage` under key `gratia-mesh-theme` (`dark` | `light`).
+- **Origin:** this palette was defined as the brand guide (*Deep Mesh & Core Glow*); any product exception should be documented here or in the frontend design system.

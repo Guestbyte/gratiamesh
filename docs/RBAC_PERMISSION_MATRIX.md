@@ -1,80 +1,80 @@
 # RBAC — Permission matrix (resources × roles × forms)
 
-> **Living document** (grill 2026-08-30: opción **B**). Fuente de verdad del catálogo ampliado y del mapeo **formulario/acción → permiso**.  
-> Plan padre: [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md).  
-> **Alcance:** permisos **por tipo de recurso** (global en la instancia), no ACL por `resource_id` (#6).
+> **Living document** (grill 2026-08-30: option **B**). Source of truth for the expanded catalog and **form/action → permission** mapping.  
+> Parent plan: [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md).  
+> **Scope:** permissions **per resource type** (global on the instance), not ACL per `resource_id` (#6).
 
-**Estado:** borrador completo para P0 seed + splits alto riesgo; refinar campo a campo durante P0b.
+**Status:** complete draft for P0 seed + high-risk splits; refine field-by-field during P0b.
 
 ---
 
-## 0. Cómo leer esta matriz
+## 0. How to read this matrix
 
-| Símbolo | Significado |
+| Symbol | Meaning |
 |---------|-------------|
-| ✓ | Incluido en seed del rol system |
-| · | No incluido (custom role puede añadirlo) |
-| R | Solo lectura vía `*.read` / `metrics.view` |
-| UI | Afecta disable/hide en formulario (no solo API) |
+| ✓ | Included in system role seed |
+| · | Not included (custom role may add it) |
+| R | Read-only via `*.read` / `metrics.view` |
+| UI | Affects disable/hide in forms (not API only) |
 
-**Roles system (columnas):** `SA` = superadmin · `Ad` = admin · `Dv` = developer · `An` = analyst · `Ro` = readonly · `Op` = operator  
+**System roles (columns):** `SA` = superadmin · `Ad` = admin · `Dv` = developer · `An` = analyst · `Ro` = readonly · `Op` = operator  
 
-**Grupos de usuarios (P1):** no añaden permisos nuevos; asignan estos roles a memberships (`platform-team`, `builders`, `auditors`, …). Ver plan §1.3.
+**User groups (P1):** do not add new permissions; they assign these roles to memberships (`platform-team`, `builders`, `auditors`, …). See plan §1.3.
 
 ---
 
-## 1. Catálogo por dominio (recurso → permisos)
+## 1. Catalog by domain (resource → permissions)
 
-### 1.1 Shell & identidad
+### 1.1 Shell & identity
 
-| Código | Qué autoriza |
+| Code | What it authorizes |
 |--------|----------------|
-| `ui.admin_access` | Entrar a `/admin` |
-| `users.read` | Listar/ver users |
+| `ui.admin_access` | Enter `/admin` |
+| `users.read` | List/view users |
 | `users.manage` | CRUD users, enable/disable |
-| `rbac.assign` | Asignar roles **system** a users (Users UI) |
-| `rbac.manage` | Crear custom + editar matriz (Manage/RBAC) |
-| `platform_assistant.use` | Abrir widget assistant (tools = otros perms) |
-| `audit.read` | Listar `audit_events` / `audit.search` (incl. `rbac.denied`) |
-| `chat.execute` | Chat `/app` y playground con modelo |
-| `chat.view_own_history` | Historial propio |
-| `chat.view_all_history` | Historial de otros |
+| `rbac.assign` | Assign **system** roles to users (Users UI) |
+| `rbac.manage` | Create custom + edit matrix (Manage/RBAC) |
+| `platform_assistant.use` | Open assistant widget (tools = other perms) |
+| `audit.read` | List `audit_events` / `audit.search` (incl. `rbac.denied`) |
+| `chat.execute` | Chat `/app` and playground with model |
+| `chat.view_own_history` | Own history |
+| `chat.view_all_history` | Other users' history |
 
-### 1.2 Discover — datos / conocimiento
+### 1.2 Discover — data / knowledge
 
-| Código | Qué autoriza |
+| Code | What it authorizes |
 |--------|----------------|
-| `knowledge.create` | Nueva colección |
-| `knowledge.read` | Ver knowledge + docs + findings (read) |
-| `knowledge.update` | Metadata colección (nombre, embedding, extraction, schedule, discovery_profile, graph JSON) |
-| `knowledge.delete` | Borrar colección |
-| `knowledge.upload` | Subir / borrar docs en colección |
-| `knowledge.sync` | Sync fuente remota |
+| `knowledge.create` | New collection |
+| `knowledge.read` | View knowledge + docs + findings (read) |
+| `knowledge.update` | Collection metadata (name, embedding, extraction, schedule, discovery_profile, graph JSON) |
+| `knowledge.delete` | Delete collection |
+| `knowledge.upload` | Upload / delete docs in collection |
+| `knowledge.sync` | Sync remote source |
 | `knowledge.reindex` | Reindex |
-| `knowledge.probe` | Probe conexión fuente |
+| `knowledge.probe` | Probe source connection |
 | `knowledge.test_retrieval` | Test RAG / search |
-| `knowledge.discovery_scan` | Lanzar Data Intelligence scan |
+| `knowledge.discovery_scan` | Launch Data Intelligence scan |
 | `knowledge.findings_manage` | Validate / reject / promote findings (glossary, DP candidates, PII) |
-| `knowledge.graph_write` | Mutar grafo (nodos/edges / agent writes) |
-| `datasources.create` / `read` / `update` / `delete` / `probe` | Conexiones + secrets en create/update |
-| `data_retrievers.create` / `read` / `update` / `delete` / `sync` | Bindings datasource↔knowledge + sync-now |
+| `knowledge.graph_write` | Mutate graph (nodes/edges / agent writes) |
+| `datasources.create` / `read` / `update` / `delete` / `probe` | Connections + secrets on create/update |
+| `data_retrievers.create` / `read` / `update` / `delete` / `sync` | Datasource↔knowledge bindings + sync-now |
 | `data_agents.create` / `read` / `update` / `delete` / `invoke` | Data agents + Ask/run |
 
 ### 1.3 Build — agents / tools / sandboxes / models
 
-| Código | Qué autoriza |
+| Code | What it authorizes |
 |--------|----------------|
-| `agents.create` / `read` / `update` / `delete` | CRUD agente (campos “básicos”: prompt, LLM, knowledge bind, tools bind, flags RAG) |
-| `agents.quota` | Editar presupuestos token / max rounds / FinOps del agente (**split UI**) |
-| `agents.publish` | Reservado (UI v2 aún no); seed SA/Ad |
+| `agents.create` / `read` / `update` / `delete` | Agent CRUD (“basic” fields: prompt, LLM, knowledge bind, tools bind, RAG flags) |
+| `agents.quota` | Edit agent token budgets / max rounds / FinOps (**UI split**) |
+| `agents.publish` | Reserved (UI v2 not yet); seed SA/Ad |
 | `llms.create` / `read` / `update` / `delete` | Models / LLM configs |
 | `tools.create` / `read` / `update` / `delete` | CRUD tool + config JSON / MCP gate |
 | `tools.invoke` | Try invoke |
 | `tools.http_expose` | Function URL / HTTP expose settings |
 | `sandboxes.create` / `read` / `update` / `delete` | CRUD + metadata (name, runtime) |
-| `sandboxes.commands` | Comandos: schema, **source code**, timeout, enabled |
+| `sandboxes.commands` | Commands: schema, **source code**, timeout, enabled |
 | `sandboxes.security` | `script_policy` (esp. open) + `egress=web` |
-| `sandboxes.publish` | Publish snapshot MCP |
+| `sandboxes.publish` | Publish MCP snapshot |
 | `sandboxes.deploy` | Deploy: replicas, CPU/mem, autoscale |
 | `sandboxes.runtime` | Stop / restart pods |
 | `sandboxes.invoke` | Test command / MCP invoke |
@@ -82,9 +82,9 @@
 
 ### 1.4 Operate & Manage
 
-| Código | Qué autoriza |
+| Code | What it authorizes |
 |--------|----------------|
-| `jobs.read` / `jobs.manage` | Ver jobs / retry-cancel-delete (Jobs page con filtro `?status=failed`) |
+| `jobs.read` / `jobs.manage` | View jobs / retry-cancel-delete (Jobs page with `?status=failed`) |
 | `webhooks.read` / `webhooks.manage` | Webhooks |
 | `autoscaling.read` / `autoscaling.manage` | Autoscaling |
 | `metrics.view` | Metrics dashboards |
@@ -94,13 +94,13 @@
 
 ---
 
-## 2. Matriz seed: permiso × rol system
+## 2. Seed matrix: permission × system role
 
-Leyenda: ✓ seed · vacío = no.
+Legend: ✓ seed · empty = no.
 
 ### 2.1 Shell, users, RBAC, chat, assistant
 
-| Permiso | SA | Ad | Dv | An | Ro | Op |
+| Permission | SA | Ad | Dv | An | Ro | Op |
 |---------|:--:|:--:|:--:|:--:|:--:|:--:|
 | `ui.admin_access` | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `users.read` | ✓ | ✓ | | ✓ | ✓ | |
@@ -115,7 +115,7 @@ Leyenda: ✓ seed · vacío = no.
 
 ### 2.2 Knowledge & data plane
 
-| Permiso | SA | Ad | Dv | An | Ro | Op |
+| Permission | SA | Ad | Dv | An | Ro | Op |
 |---------|:--:|:--:|:--:|:--:|:--:|:--:|
 | `knowledge.read` | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `knowledge.create` | ✓ | ✓ | ✓ | | | |
@@ -139,7 +139,7 @@ Leyenda: ✓ seed · vacío = no.
 
 ### 2.3 Build — agents, LLMs, tools, sandboxes
 
-| Permiso | SA | Ad | Dv | An | Ro | Op |
+| Permission | SA | Ad | Dv | An | Ro | Op |
 |---------|:--:|:--:|:--:|:--:|:--:|:--:|
 | `agents.read` | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `agents.create/update/delete` | ✓ | ✓ | ✓ | | | |
@@ -161,11 +161,11 @@ Leyenda: ✓ seed · vacío = no.
 | `sandboxes.invoke` | ✓ | ✓ | ✓ | | | |
 | `sandboxes.logs` | ✓ | ✓ | ✓ | ✓ | | |
 
-*Nota:* `developer` **no** tiene `sandboxes.security` ni `agents.quota` ni `tools.http_expose` por defecto (alto riesgo / coste). Custom role o admin puede otorgarlos.
+*Note:* `developer` **does not** have `sandboxes.security`, `agents.quota`, or `tools.http_expose` by default (high risk / cost). Custom role or admin may grant them.
 
 ### 2.4 Operate & Manage
 
-| Permiso | SA | Ad | Dv | An | Ro | Op |
+| Permission | SA | Ad | Dv | An | Ro | Op |
 |---------|:--:|:--:|:--:|:--:|:--:|:--:|
 | `jobs.read` | ✓ | ✓ | ✓ | ✓ | ✓ | |
 | `jobs.manage` | ✓ | ✓ | | | | |
@@ -182,34 +182,34 @@ Leyenda: ✓ seed · vacío = no.
 
 ---
 
-## 3. Plantillas de rol custom (UI Manage/RBAC)
+## 3. Custom role templates (Manage/RBAC UI)
 
-Pre-ticks + preview + disclaimer: *“Aplican a **todos** los recursos de ese tipo en la instancia.”*
+Pre-ticks + preview + disclaimer: *“Apply to **all** resources of that type on the instance.”*
 
-| Plantilla | Permisos núcleo | Avatar / uso |
+| Template | Core permissions | Avatar / use |
 |-----------|-----------------|--------------|
-| **Agents builder** | `ui.admin_access` + `agents.*` (sin quota) + `knowledge.read` + `llms.read` + `tools.read` + `chat.execute` | “Admin de agentes” (tipo) |
-| **Sandbox operator** | `ui.admin_access` + `sandboxes.read/create/update/commands/publish/deploy/runtime/invoke/logs` (**sin** `security`) + `tools.read` | Ops Demo tools |
-| **Tools / commands only** | `ui.admin_access` + `tools.*` + `sandboxes.read/commands/invoke` | Developer solo tools |
-| **Knowledge / data steward** | `ui.admin_access` + todo `knowledge.*` + `datasources.*` + `data_retrievers.*` + `data_agents.*` | Steward datos UC-01 |
-| **Read-only auditor** | `ui.admin_access` + todos los `*.read` + `metrics.view` + `jobs.read` + `audit.read` + `chat.view_all_history` | CISO / An |
+| **Agents builder** | `ui.admin_access` + `agents.*` (no quota) + `knowledge.read` + `llms.read` + `tools.read` + `chat.execute` | “Agent admin” (type) |
+| **Sandbox operator** | `ui.admin_access` + `sandboxes.read/create/update/commands/publish/deploy/runtime/invoke/logs` (**no** `security`) + `tools.read` | Demo tools ops |
+| **Tools / commands only** | `ui.admin_access` + `tools.*` + `sandboxes.read/commands/invoke` | Developer tools only |
+| **Knowledge / data steward** | `ui.admin_access` + all `knowledge.*` + `datasources.*` + `data_retrievers.*` + `data_agents.*` | Data steward UC-01 |
+| **Read-only auditor** | `ui.admin_access` + all `*.read` + `metrics.view` + `jobs.read` + `audit.read` + `chat.view_all_history` | CISO / An |
 
-No hay plantilla “este sandbox id=…” (grill A).
+No template “this sandbox id=…” (grill A).
 
 ---
 
-## 4. Mapa formulario / acción → permiso (alto riesgo P0)
+## 4. Form / action → permission map (P0 high risk)
 
-Convención UI (**grill C**):
-- **Nav / hubs:** sin permiso mínimo → **ocultar** ítem.
-- **Dentro de un recurso ya abierto:** sin permiso de la acción/campo → control **disabled** + tooltip `Requires \`code\`` (i18n). No ocultar el campo: el user ve el techo de privilegio.
-- **Save:** un botón; serializa solo campos enabled; server re-valida. Acciones dedicadas (Reindex, Publish, Deploy, Sync) = botón propio disabled si falta el permiso de esa acción.
+UI convention (**grill C**):
+- **Nav / hubs:** without minimum permission → **hide** item.
+- **Inside an already-open resource:** without permission for action/field → control **disabled** + tooltip `Requires \`code\`` (i18n). Do not hide the field: user sees the privilege ceiling.
+- **Save:** one button; serializes only enabled fields; server re-validates. Dedicated actions (Reindex, Publish, Deploy, Sync) = own button disabled if that action's permission is missing.
 
 ### 4.1 Knowledge (`knowledge.js` / discover/knowledge)
 
-| Sección / acción UI | Permiso |
+| UI section / action | Permission |
 |---------------------|---------|
-| Ver lista / detalle | `knowledge.read` |
+| View list / detail | `knowledge.read` |
 | Create collection | `knowledge.create` |
 | Edit name, slug, description, embedding, extraction, schedule, discovery_profile | `knowledge.update` |
 | Delete collection | `knowledge.delete` |
@@ -221,14 +221,14 @@ Convención UI (**grill C**):
 | Run DI scan | `knowledge.discovery_scan` |
 | Findings validate / reject / promote | `knowledge.findings_manage` |
 | Graph mutate | `knowledge.graph_write` |
-| Test retrieval (cuando exista en v2) | `knowledge.test_retrieval` |
-| Inline secrets on create (S3/Git/M365/Drive) | `knowledge.create` (rotate secret = `knowledge.update` + mismo form) |
+| Test retrieval (when in v2) | `knowledge.test_retrieval` |
+| Inline secrets on create (S3/Git/M365/Drive) | `knowledge.create` (rotate secret = `knowledge.update` + same form) |
 
 ### 4.2 Sandboxes (`sandboxes.js`)
 
-| Sección / acción UI | Permiso |
+| UI section / action | Permission |
 |---------------------|---------|
-| Ver lista / detalle / invocations (read) | `sandboxes.read` |
+| View list / detail / invocations (read) | `sandboxes.read` |
 | Create / rename / runtime select | `sandboxes.create` / `update` |
 | Delete | `sandboxes.delete` |
 | **Commands** (code, schema, timeout) | `sandboxes.commands` |
@@ -239,11 +239,11 @@ Convención UI (**grill C**):
 | Test invoke | `sandboxes.invoke` |
 | Logs | `sandboxes.logs` |
 
-Ejemplo: user con `deploy` pero sin `commands` → replicas editables; editor de código **disabled**.
+Example: user with `deploy` but not `commands` → replicas editable; code editor **disabled**.
 
 ### 4.3 Tools
 
-| Sección / acción | Permiso |
+| Section / action | Permission |
 |------------------|---------|
 | CRUD + config JSON / MCP gate | `tools.create/update/delete` |
 | Try invoke | `tools.invoke` |
@@ -251,15 +251,15 @@ Ejemplo: user con `deploy` pero sin `commands` → replicas editables; editor de
 
 ### 4.4 Agents
 
-| Sección / acción | Permiso |
+| Section / action | Permission |
 |------------------|---------|
-| CRUD básico (prompt, LLM, knowledge, tools bind, flags) | `agents.create/update/delete` |
-| Token budget / max rounds / spend caps del agente | `agents.quota` |
+| Basic CRUD (prompt, LLM, knowledge, tools bind, flags) | `agents.create/update/delete` |
+| Agent token budget / max rounds / spend caps | `agents.quota` |
 | Playground run | `chat.execute` (+ `agents.read`) |
 
 ### 4.5 Datasources / data retrievers / data agents
 
-| Recurso | Acciones → permiso |
+| Resource | Actions → permission |
 |---------|-------------------|
 | Datasources | CRUD → `datasources.*`; Probe → `datasources.probe` |
 | Data retrievers | CRUD → `data_retrievers.*`; Sync now → `data_retrievers.sync` |
@@ -267,20 +267,20 @@ Ejemplo: user con `deploy` pero sin `commands` → replicas editables; editor de
 
 ### 4.6 Users / RBAC UI
 
-| Acción | Permiso |
+| Action | Permission |
 |--------|---------|
-| Ver Users | `users.read` |
-| Crear/editar user | `users.manage` |
-| Multi-select roles en ficha user | `rbac.assign` |
-| Ver página Manage/RBAC (read) | `rbac.assign` **o** `rbac.manage` |
-| Crear custom / editar matriz / plantillas | `rbac.manage` |
-| Assistant pide cambiar roles | **Sin tool** → link a `/admin/manage/rbac` o Users |
+| View Users | `users.read` |
+| Create/edit user | `users.manage` |
+| Multi-select roles on user page | `rbac.assign` |
+| View Manage/RBAC page (read) | `rbac.assign` **or** `rbac.manage` |
+| Create custom / edit matrix / templates | `rbac.manage` |
+| Assistant asks to change roles | **No tool** → link to `/admin/manage/rbac` or Users |
 
 ---
 
-## 5. Nav `/admin` ↔ permiso mínimo
+## 5. Nav `/admin` ↔ minimum permission
 
-| Nav item | Mostrar si |
+| Nav item | Show if |
 |----------|------------|
 | Discover/Knowledge | `knowledge.read` |
 | Discover/Datasources | `datasources.read` |
@@ -291,7 +291,7 @@ Ejemplo: user con `deploy` pero sin `commands` → replicas editables; editor de
 | Build/Tools | `tools.read` |
 | Build/Sandboxes | `sandboxes.read` |
 | Build/Playground | `chat.execute` ∧ `ui.admin_access` |
-| Operate/Jobs | `jobs.read` (gestión: `jobs.manage`) |
+| Operate/Jobs | `jobs.read` (manage: `jobs.manage`) |
 | Operate/Webhooks | `webhooks.read` |
 | Operate/Autoscaling | `autoscaling.read` |
 | Operate/Metrics | `metrics.view` |
@@ -300,17 +300,17 @@ Ejemplo: user con `deploy` pero sin `commands` → replicas editables; editor de
 | Manage/Groups | P1: `rbac.manage` ∨ `users.manage` |
 | Manage/Settings | `settings.read` |
 | Manage/Import-Export | `import_export.manage` |
-| Product / My Documents | **No** exige `ui.admin_access` — entrada desde `/app` |
+| Product / My Documents | **Does not** require `ui.admin_access` — entry from `/app` |
 
-Sin `ui.admin_access` → hard redirect fuera de `/admin` (salvo rutas end-user acordadas).
+Without `ui.admin_access` → hard redirect out of `/admin` (except agreed end-user routes).
 
 ---
 
-## 6. Vista “recurso × tipo de usuario” (resumen ejecutivo)
+## 6. “Resource × user type” view (executive summary)
 
-| Recurso (tipo) | Op (empleado/alumno) | An / Ro (CISO/FinOps) | Dv (builder) | Ad | SA |
+| Resource (type) | Op (employee/student) | An / Ro (CISO/FinOps) | Dv (builder) | Ad | SA |
 |----------------|:--------------------:|:---------------------:|:------------:|:--:|:--:|
-| Chat `/app` + My Documents | usar | usar* | usar | usar | usar |
+| Chat `/app` + My Documents | use | use* | use | use | use |
 | Knowledge metadata | — | R | R/W + DI | R/W | R/W |
 | Knowledge secrets / upload | — | — | R/W | R/W | R/W |
 | Datasources / retrievers | — | R | R/W | R/W | R/W |
@@ -325,23 +325,23 @@ Sin `ui.admin_access` → hard redirect fuera de `/admin` (salvo rutas end-user 
 | RBAC matrix custom | — | — | — | read | edit |
 | Providers / import / settings write | — | settings R | — | R/W | R/W |
 
-\*Analyst/readonly: chat según seed (`chat.execute` no; historial all sí en An/Ro).
+\*Analyst/readonly: chat per seed (`chat.execute` no; all history yes on An/Ro).
 
 ---
 
-## 7. Trabajo restante (P0b checklist)
+## 7. Remaining work (P0b checklist)
 
-- [ ] Auditar cada modal v2 restante (webhooks, autoscaling, settings, models) línea a línea y añadir filas a §4.
-- [ ] Tests: `developer` sin `sandboxes.security` no puede PATCH policy=open.
-- [ ] Tests: `developer` sin `agents.quota` → campos budget disabled + API 403.
-- [ ] CI: toda ruta mutante y toda `gm_*` mapeada a un código de esta matriz.
-- [ ] Seed SQL alineado 1:1 con §2.
+- [ ] Audit each remaining v2 modal (webhooks, autoscaling, settings, models) line by line and add rows to §4.
+- [ ] Tests: `developer` without `sandboxes.security` cannot PATCH policy=open.
+- [ ] Tests: `developer` without `agents.quota` → budget fields disabled + API 403.
+- [ ] CI: every mutating route and every `gm_*` mapped to a code in this matrix.
+- [ ] Seed SQL aligned 1:1 with §2.
 - [ ] i18n tooltips `Requires …`.
 
 ---
 
-## 8. Referencias
+## 8. References
 
-- [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) — decisiones grill + fases  
+- [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) — grill decisions + phases  
 - UI: `gratia-frontend/public/lib/admin/{shell,knowledge,sandboxes}.js` · pages `admin/discover/*` · `admin/build/*`  
-- Avatares: plan §1 · GTM §2.1  
+- Avatars: plan §1 · GTM §2.1  

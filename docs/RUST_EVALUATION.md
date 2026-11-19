@@ -4,45 +4,45 @@
 > **Status:** current decision — **do not migrate** the Go platform to Rust  
 > **Scope:** strategic evaluation (migration, greenfield, hybrid, agent sidecar)
 
-This document formally closes the question “is it worth rewriting GratiaMesh in Rust?”. It does not estimate duration; it uses the repo matrix (Complexity / ~LOC / risk / surface / verification). See [`AGENTS.md`](../AGENTS.md) §14.
+This document formally closes the question "is it worth rewriting GratiaMesh in Rust?". It does not estimate duration; it uses the repo matrix (Complexity / ~LOC / risk / surface / verification). See [`AGENTS.md`](../AGENTS.md) §14.
 
 ---
 
-## 1. TL;DR / veredicto
+## 1. TL;DR / verdict
 
-**No migrar la plataforma Go a Rust.**
+**Do not migrate the Go platform to Rust.**
 
-GratiaMesh está alineado con su diferenciador de producto: monorepo Go con pods api/worker, UI Astro embebida en api, Bifrost + PostgreSQL + orquestación Eino. Una reescritura sería **Complejidad XL / ~40–60k+ LOC / riesgo alto**, sin evidencia de que el cuello de botella sea el runtime Go. El coste dominante es LLM, I/O a PostgreSQL/S3/Tika y red.
+GratiaMesh aligns with its product differentiator: Go monorepo with api/worker pods, Astro UI embedded in api, Bifrost + PostgreSQL + Eino orchestration. A rewrite would be **Complexity XL / ~40–60k+ LOC / high risk**, with no evidence that the bottleneck is the Go runtime. Dominant cost is LLM, I/O to PostgreSQL/S3/Tika, and network.
 
-**Rust como complemento (híbrido):** solo si profiling demuestra hot paths CPU-bound (p. ej. chunking masivo, parsers, helpers DuckDB en el worker). No como reemplazo del API ni del agent runtime.
+**Rust as a complement (hybrid):** only if profiling shows CPU-bound hot paths (e.g. bulk chunking, parsers, DuckDB helpers in the worker). Not as a replacement for the API or agent runtime.
 
-| Escenario | Decisión |
+| Scenario | Decision |
 |-----------|----------|
-| A — Reescritura total Go → Rust | **Rechazar** |
-| B — Greenfield Rust paralelo | **Rechazar** |
-| C — Híbrido Go + crate Rust en hot path medido | **Aceptable tácticamente** (condicionado) |
-| D — Sidecar Rust solo para agents | **Rechazar** (salvo experimento no-prod) |
+| A — Full rewrite Go → Rust | **Reject** |
+| B — Parallel Rust greenfield | **Reject** |
+| C — Hybrid Go + Rust crate on measured hot path | **Tactically acceptable** (conditional) |
+| D — Rust sidecar for agents only | **Reject** (except non-prod experiment) |
 
 ---
 
-## 2. Baseline Go
+## 2. Go baseline
 
-| Dimensión | Estado |
+| Dimension | State |
 |-----------|--------|
-| Backend | Plataforma Go 1.26.8+ (monorepo, roles api/worker), Chi, sqlc + pgx, Goose |
-| Orquestación IA | `cloudwego/eino` (ADK, graphs leaf/chain/supervisor, streaming) |
-| LLM | Bifrost OSS (proceso separado; cliente HTTP en `internal/llmgateway`) |
+| Backend | Go 1.26.8+ platform (monorepo, api/worker roles), Chi, sqlc + pgx, Goose |
+| AI orchestration | `cloudwego/eino` (ADK, leaf/chain/supervisor graphs, streaming) |
+| LLM | Bifrost OSS (separate process; HTTP client in `internal/llmgateway`) |
 | Datastore | PostgreSQL 17 + pgvector + `background_jobs` |
-| UI | Astro embebida (`go:embed` → distroless) |
+| UI | Embedded Astro (`go:embed` → distroless) |
 | Roles | `api` (~62 MB, `CGO=0`) vs `worker` (~150–180 MB, CGO + DuckDB) |
-| LOC estimada (2026-07) | ~39k prod + ~12k tests + ~10k sqlc generado |
-| Posicionamiento OSS | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md): Open Core sobre **binario Go**; Python archivado en `legacy/python-v1/` |
+| Estimated LOC (2026-07) | ~39k prod + ~12k tests + ~10k sqlc generated |
+| OSS positioning | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md): Open Core on **Go binary**; Python archived in `legacy/python-v1/` |
 
-Paquetes más caros de portar: `handlers` (~15k), `knowledgesvc` (~9k), `llmgateway`, `agentrun` / `agents`, `jobs`, `dataagent`.
+Most expensive packages to port: `handlers` (~15k), `knowledgesvc` (~9k), `llmgateway`, `agentrun` / `agents`, `jobs`, `dataagent`.
 
 ```mermaid
 flowchart LR
-  subgraph keep [Mantener sin reescribir]
+  subgraph keep [Keep without rewrite]
     UI[Astro embed]
     API[Go API Chi]
     Worker[Go Worker jobs]
@@ -50,7 +50,7 @@ flowchart LR
     Bifrost[Bifrost sidecar]
     PG[(PostgreSQL)]
   end
-  subgraph rustMaybe [Rust solo si profiling lo justifica]
+  subgraph rustMaybe [Rust only if profiling justifies]
     Hot[Hot path crate]
   end
   UI --> API
@@ -58,148 +58,148 @@ flowchart LR
   API --> Bifrost
   Worker --> PG
   API --> PG
-  Worker -.->|FFI o subprocess opcional| Hot
+  Worker -.->|optional FFI or subprocess| Hot
 ```
 
-### Dependencias críticas (bloqueo de port)
+### Critical dependencies (port blockers)
 
-| Dependencia | Rol | Impacto en Rust |
+| Dependency | Role | Impact on Rust |
 |-------------|-----|-----------------|
-| **`cloudwego/eino`** | DAGs de agentes, ADK, ReAct, streaming, tools | **Blocker** — sin equivalente drop-in; reescritura semántica completa |
-| **Bifrost** (HTTP) | Proxy multi-provider, embeddings, ConfigStore en PG | Mantener sidecar; reimplementar cliente es viable |
-| **pgx + sqlc + Goose** | CRUD tipado, migraciones embebidas, vector codec | Ecosistema Rust maduro; no justifica migración |
-| **DuckDB (worker CGO)** | Data agents SQL | Ya rompe static-pure; `duckdb-rs` no elimina FFI |
+| **`cloudwego/eino`** | Agent DAGs, ADK, ReAct, streaming, tools | **Blocker** — no drop-in equivalent; full semantic rewrite |
+| **Bifrost** (HTTP) | Multi-provider proxy, embeddings, ConfigStore in PG | Keep sidecar; reimplementing client is viable |
+| **pgx + sqlc + Goose** | Typed CRUD, embedded migrations, vector codec | Mature Rust ecosystem; does not justify migration |
+| **DuckDB (worker CGO)** | Data agents SQL | Already breaks static-pure; `duckdb-rs` does not remove FFI |
 
 ---
 
-## 3. Beneficios potenciales vs realidad del workload
+## 3. Potential benefits vs workload reality
 
-| Beneficio | Relevancia en GratiaMesh | Nota |
+| Benefit | Relevance in GratiaMesh | Note |
 |-----------|--------------------------|------|
-| Memoria / sin pausas de GC | Baja–media | Workload I/O + LLM-bound; el GC de Go no es el pain actual |
-| Safety en compile-time | Media | Go ya es memory-safe; Rust aporta ownership, no “más seguridad de producto” automática |
-| Binario estático pequeño | Baja | Ya se cumple con `CGO_ENABLED=0` + distroless (~25–62 MB api) |
-| Concurrencia sin data races | Media | Go + `make test-race` cubre el modelo; Rust lo fuerza en compile |
-| Ecosistema vector nativo (Qdrant, LanceDB) | Baja | GratiaMesh apuesta a **pgvector in-PG**; ver [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) |
-| “Cool factor” OSS | Baja–media | Puede atraer un nicho; fragmenta stack y curva de contribución |
+| Memory / no GC pauses | Low–medium | I/O + LLM-bound workload; Go GC is not the current pain |
+| Compile-time safety | Medium | Go is already memory-safe; Rust adds ownership, not automatic "more product security" |
+| Small static binary | Low | Already met with `CGO_ENABLED=0` + distroless (~25–62 MB api) |
+| Concurrency without data races | Medium | Go + `make test-race` covers the model; Rust enforces at compile time |
+| Native vector ecosystem (Qdrant, LanceDB) | Low | GratiaMesh bets on **pgvector in-PG**; see [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) |
+| OSS "cool factor" | Low–medium | May attract a niche; fragments stack and contribution curve |
 
-**Lo que Rust no arregla:** latencia de chat, calidad RAG, coste de tokens, madurez de Bifrost, ni el roadmap de gobierno (RBAC / OIDC / OWL). Esas son las palancas de producto en [`TODO.md`](../PUBLIC_ROADMAP.md) y `PRODUCT_STRATEGY.md` (privado).
-
----
-
-## 4. Riesgos y blockers
-
-1. **Bloqueo Eino.** No hay equivalente drop-in de `cloudwego/eino` con la API/semántica usada en `agentrun` / `agents`. Alternativas Rust (`adk-rs`, `echo-agent`, `juncture`, etc.) son tempranas o de distinto modelo: implica reescribir orquestación + regresiones en SSE / tool-calling / multimodal.
-2. **Segunda reescritura de lenguaje.** El producto ya migró de Python (`legacy/python-v1/`) a Go. Otra migración de runtime consume roadmap sin valor de usuario medible.
-3. **Pérdida de velocity.** ~40k LOC + migraciones Goose + E2E Playwright acoplados al binario Go. Toolchain (Air, sqlc, Makefile, reglas `go-*.mdc`) está optimizada para Go.
-4. **Producto / OSS.** GTM y docs venden monolito Go; dos lenguajes en el core complican contribuciones y releases.
-5. **Worker CGO / DuckDB.** El worker ya rompe el ideal “static pure”; Rust no elimina esa complejidad (bindings siguen siendo FFI).
-6. **Paridad de protocolo.** `/v1/chat/completions` tiene edge cases documentados (Roo Code, `attempt_completion`, usage en SSE, multimodal). Reescribirlos es alto riesgo de regresión.
+**What Rust does not fix:** chat latency, RAG quality, token cost, Bifrost maturity, or governance roadmap (RBAC / OIDC / OWL). Those are product levers in [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) and private `PRODUCT_STRATEGY.md`.
 
 ---
 
-## 5. Matriz componente a componente
+## 4. Risks and blockers
 
-| Componente GratiaMesh | Equivalente Rust plausible | Dificultad | Recomendación |
+1. **Eino blocker.** No drop-in equivalent to `cloudwego/eino` with the API/semantics used in `agentrun` / `agents`. Rust alternatives (`adk-rs`, `echo-agent`, `juncture`, etc.) are early or different models: implies rewriting orchestration + regressions in SSE / tool-calling / multimodal.
+2. **Second language rewrite.** The product already migrated from Python (`legacy/python-v1/`) to Go. Another runtime migration consumes roadmap without measurable user value.
+3. **Loss of velocity.** ~40k LOC + Goose migrations + E2E Playwright tied to the Go binary. Toolchain (Air, sqlc, Makefile, `go-*.mdc` rules) is optimized for Go.
+4. **Product / OSS.** GTM and docs sell a Go monolith; two languages in the core complicate contributions and releases.
+5. **Worker CGO / DuckDB.** The worker already breaks the "static pure" ideal; Rust does not remove that complexity (bindings remain FFI).
+6. **Protocol parity.** `/v1/chat/completions` has documented edge cases (Roo Code, `attempt_completion`, usage in SSE, multimodal). Rewriting them is high regression risk.
+
+---
+
+## 5. Component-by-component matrix
+
+| GratiaMesh component | Plausible Rust equivalent | Difficulty | Recommendation |
 |----------------------|----------------------------|------------|---------------|
-| Chi HTTP + middleware | axum / tower | S | No portar |
-| sqlc + pgx | sqlx / SeaORM + tokio-postgres | M | No portar |
-| Goose migrations | refinery / sqlx migrate | S | Schema SQL reutilizable; runtime irrelevante |
-| Auth Argon2id + JWT | `argon2` + `jsonwebtoken` | S | Paridad fácil si hiciera falta |
-| S3 / SeaweedFS | aws-sdk-rust | S | No portar |
-| Bifrost HTTP client | reqwest + SSE | M | Mantener cliente en Go |
-| **Eino agent graphs** | adk-rs / echo-agent / custom | **XL** | **Mantener Go** |
-| SSE chat proxy | axum SSE | L | Mantener Go (edge cases) |
-| `background_jobs` SKIP LOCKED | sqlx + tokio | M | Mantener Go |
-| `vectorrepo` RRF CTE | SQL idéntico | S | SQL portable; runtime irrelevante |
-| `knowledgesvc` (Tika, Drive, Git, …) | reqwest + git2 + Google APIs | L | Mantener Go |
-| DuckDB data agents | duckdb-rs | M | Candidato híbrido futuro (tras profiling) |
-| `go:embed` UI | `include_dir!` / rust-embed | S | Irrelevante |
-| OpenAPI runtime desde router | utoipa | M | Mantener Go |
-| OTel / Sentry / Prometheus | crates maduros | S | No portar |
-| CLI (`gratiamesh-cli`) | clap | M | Mantener Go (mismo lenguaje que la API) |
+| Chi HTTP + middleware | axum / tower | S | Do not port |
+| sqlc + pgx | sqlx / SeaORM + tokio-postgres | M | Do not port |
+| Goose migrations | refinery / sqlx migrate | S | SQL schema reusable; runtime irrelevant |
+| Auth Argon2id + JWT | `argon2` + `jsonwebtoken` | S | Easy parity if ever needed |
+| S3 / SeaweedFS | aws-sdk-rust | S | Do not port |
+| Bifrost HTTP client | reqwest + SSE | M | Keep Go client |
+| **Eino agent graphs** | adk-rs / echo-agent / custom | **XL** | **Keep Go** |
+| SSE chat proxy | axum SSE | L | Keep Go (edge cases) |
+| `background_jobs` SKIP LOCKED | sqlx + tokio | M | Keep Go |
+| `vectorrepo` RRF CTE | identical SQL | S | SQL portable; runtime irrelevant |
+| `knowledgesvc` (Tika, Drive, Git, …) | reqwest + git2 + Google APIs | L | Keep Go |
+| DuckDB data agents | duckdb-rs | M | Future hybrid candidate (after profiling) |
+| `go:embed` UI | `include_dir!` / rust-embed | S | Irrelevant |
+| OpenAPI runtime from router | utoipa | M | Keep Go |
+| OTel / Sentry / Prometheus | mature crates | S | Do not port |
+| CLI (`gratiamesh-cli`) | clap | M | Keep Go (same language as API) |
 
 ---
 
-## 6. Escenarios evaluados
+## 6. Scenarios evaluated
 
-### A — Reescritura total Go → Rust
+### A — Full Go → Rust rewrite
 
-| Dimensión | Valor |
+| Dimension | Value |
 |-----------|-------|
-| Complejidad | XL |
-| ~LOC | 40–80k (incl. tests y paridad) |
-| Riesgo | alto |
-| Superficie | todo `gratia-backend/` + Docker/Makefile/CI |
-| Verificación | suite Go actual + E2E Playwright + harness de paridad chat/RAG |
+| Complexity | XL |
+| ~LOC | 40–80k (incl. tests and parity) |
+| Risk | high |
+| Surface | all `gratia-backend/` + Docker/Makefile/CI |
+| Verification | current Go suite + E2E Playwright + chat/RAG parity harness |
 
-**Decisión: rechazar.** Coste de oportunidad frente a features P0 (gobierno, calidad RAG, compliance).
+**Decision: reject.** Opportunity cost vs P0 features (governance, RAG quality, compliance).
 
-### B — Greenfield Rust (producto paralelo)
+### B — Rust greenfield (parallel product)
 
-Misma conclusión que A, peor: dos codebases, dos release trains, drift de schema y de protocolo OpenAI-compatible.
+Same conclusion as A, worse: two codebases, two release trains, schema drift and OpenAI-compatible protocol drift.
 
-**Decisión: rechazar.**
+**Decision: reject.**
 
-### C — Híbrido: Go core + crates Rust en hot paths
+### C — Hybrid: Go core + Rust crates on hot paths
 
-Patrón: subprocess o C-ABI (`cdylib`) invocado desde worker/api.
+Pattern: subprocess or C-ABI (`cdylib`) invoked from worker/api.
 
-Candidatos **solo tras benchmark** (`pprof` / flamegraph que muestre CPU en código propio):
+Candidates **only after benchmark** (`pprof` / flamegraph showing CPU in own code):
 
-- parsing / chunking CPU-bound a escala
-- helpers DuckDB / transformación Parquet
-- futuros conectores vector externos (si el plan de providers lo exige)
+- CPU-bound parsing / chunking at scale
+- DuckDB / Parquet transformation helpers
+- future external vector connectors (if the providers plan requires them)
 
-| Dimensión | Valor |
+| Dimension | Value |
 |-----------|-------|
-| Complejidad | M–L por crate |
-| ~LOC | ~200–2k por crate acotado |
-| Riesgo | medio (FFI, builds duales, debug) |
-| Superficie | worker o librería aislada; **no** `agents/` / `agentrun` en la primera iteración |
-| Verificación | tests de paridad + `make test` / smoke worker |
+| Complexity | M–L per crate |
+| ~LOC | ~200–2k per scoped crate |
+| Risk | medium (FFI, dual builds, debug) |
+| Surface | worker or isolated library; **not** `agents/` / `agentrun` in the first iteration |
+| Verification | parity tests + `make test` / worker smoke |
 
-**Decisión: aceptable como opción táctica, no estratégica.**
+**Decision: acceptable as a tactical option, not strategic.**
 
-### D — Sidecar Rust solo para agents
+### D — Rust sidecar for agents only
 
-Sustituir Eino por un framework Rust vía gRPC/HTTP. Duplica runtime, rompe el modelo “un binario”, añade latencia y superficie operativa.
+Replace Eino with a Rust framework via gRPC/HTTP. Duplicates runtime, breaks the "one binary" model, adds latency and operational surface.
 
-**Decisión: rechazar**, salvo experimento aislado no-prod sin compromiso de producto.
-
----
-
-## 7. Criterios de reapertura
-
-Reconsiderar Rust (solo escenario **C**, o en extremo A) **si y solo si** se cumplen todos:
-
-1. **Evidencia de profiling:** flamegraph / `pprof` muestra ≥ umbral significativo de CPU en código propio (no en espera de LLM/red/PG).
-2. **Alcance acotado:** crate con API estable, sin tocar `internal/agents` ni `internal/agentrun` en la primera entrega.
-3. **Paridad:** tests de golden / property que demuestren equivalencia funcional con la ruta Go.
-4. **Operativa:** target Makefile + imagen worker documentados; sin degradar el story distroless del rol `api`.
-5. **Producto:** justificación escrita en issue/PR enlazando a este documento y a métricas de usuario (p95, coste, precision@k), no a preferencia de lenguaje.
-
-Sin esos criterios, issues/PRs de “port to Rust” del core se consideran **fuera de alcance**.
+**Decision: reject**, except isolated non-prod experiment with no product commitment.
 
 ---
 
-## 8. Recomendaciones accionables
+## 7. Reopening criteria
 
-1. **Lenguaje del core OSS = Go.** No abrir trabajo de rewrite sin caso de negocio medido (este documento es la referencia).
-2. **Invertir en producto, no en lenguaje.** P0 de [`TODO.md`](../PUBLIC_ROADMAP.md) rinden más que cualquier ganancia teórica de Rust.
-3. **Medir lo que importa:** latencia p95 chat (LLM + RAG), precision@k, coste de tokens, tamaño de imagen `api` — no microbenchmarks de frameworks HTTP.
-4. **Si se propone un crate Rust:** aplicar la checklist de §7 antes de diseñar FFI.
+Reconsider Rust (scenario **C** only, or in extremis A) **if and only if** all of the following hold:
+
+1. **Profiling evidence:** flamegraph / `pprof` shows a significant CPU threshold in own code (not waiting on LLM/network/PG).
+2. **Scoped footprint:** crate with stable API, without touching `internal/agents` or `internal/agentrun` in the first delivery.
+3. **Parity:** golden / property tests proving functional equivalence with the Go path.
+4. **Operations:** documented Makefile target + worker image; no degradation of distroless story for `api` role.
+5. **Product:** written justification in issue/PR linking this document and user metrics (p95, cost, precision@k), not language preference.
+
+Without those criteria, "port to Rust" issues/PRs for the core are **out of scope**.
 
 ---
 
-## 9. Referencias
+## 8. Actionable recommendations
 
-| Recurso | Uso |
+1. **OSS core language = Go.** Do not open rewrite work without a measured business case (this document is the reference).
+2. **Invest in product, not language.** P0 items in [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) yield more than any theoretical Rust gain.
+3. **Measure what matters:** chat p95 latency (LLM + RAG), precision@k, token cost, `api` image size — not HTTP framework microbenchmarks.
+4. **If proposing a Rust crate:** apply the §7 checklist before designing FFI.
+
+---
+
+## 9. References
+
+| Resource | Use |
 |---------|-----|
-| [`AGENTS.md`](../AGENTS.md) | Stack, convenciones, matriz de estimación |
-| [`STATUS.md`](../STATUS.md) | Estado de features (chat, RAG, ADK, graph) |
-| [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | Open Core sobre binario Go |
-| PRODUCT_STRATEGY.md (privado) | Priorización de producto |
-| [`gratia-backend/go.mod`](../gratia-backend/go.mod) | Dependencias (Eino, pgx, Chi, …) |
-| [`.cursor/rules/go-build.mdc`](../.cursor/rules/go-build.mdc) | Binario estático, distroless, flags de release |
-| [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) | Menciones a stores Rust (Qdrant/LanceDB) como proveedores externos, no como rewrite del monolito |
+| [`AGENTS.md`](../AGENTS.md) | Stack, conventions, estimation matrix |
+| [`STATUS.md`](../STATUS.md) | Feature status (chat, RAG, ADK, graph) |
+| [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | Open Core on Go binary |
+| PRODUCT_STRATEGY.md (private) | Product prioritization |
+| [`gratia-backend/go.mod`](../gratia-backend/go.mod) | Dependencies (Eino, pgx, Chi, …) |
+| [`.cursor/rules/go-build.mdc`](../.cursor/rules/go-build.mdc) | Static binary, distroless, release flags |
+| [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) | Rust stores (Qdrant/LanceDB) as external providers, not monolith rewrite |

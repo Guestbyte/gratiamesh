@@ -1,7 +1,7 @@
 # Threat Model — GratiaMesh
 
 > STRIDE overview for the default OSS deployment (single-tenant, Docker Compose).  
-> **Última actualización:** 2026-06-29
+> **Last updated:** 2026-06-29
 
 ## Assets
 
