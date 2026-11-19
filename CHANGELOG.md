@@ -1,9 +1,9 @@
 # Changelog
 
-Todos los cambios notables de este proyecto se documentan aquí.
+All notable changes to this project are documented here.
 
-El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
-y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [0.3.0] - 2026-10-22
 
@@ -395,109 +395,101 @@ y este proyecto adhiere a [Versionado Semántico](https://semver.org/lang/es/).
 - feat(agents): live localized execution steps during tool, delegate, and HITL runs
 
 ### Security
-- **Rehash Argon2id al iniciar sesión:** un login correcto actualiza hashes con parámetros inferiores a la política vigente (`t=2`) mediante compare-and-swap, sin sobrescribir un cambio concurrente de contraseña; los intentos fallidos no rehashean.
-- **Validación de tool calls y respuestas LLM:** los argumentos se validan contra el JSON Schema registrado sin perder precisión/keywords; exponentes extremos se rechazan antes del validador. Se acotan argumentos, schemas y respuestas upstream (streaming y no streaming), y se propagan fallos de lectura SSE. Tests focalizados y revisión independiente aprobados; sin despliegue productivo.
-- **Auditoría de fiabilidad inspirada en NASA/JPL:** primera revisión parcial de SSRF, extracción y leases de jobs; documenta un riesgo de límite de imágenes OCR sin techo y riesgo de efectos duplicados tras reclaim de un job. Sin cambios de runtime; alcance, evidencia y pruebas ejecutadas/pendientes en `docs/PLAN_NASA_POWER_OF_TEN_GRATIAMESH.md`.
-- **Seguridad olas 1–2 / W4 tranche 2 (2026-10-07; sin despliegue productivo):** autorización de tools/chat, JWT y XSS; DSN PostgreSQL con read-only/statement timeout y dial SSRF-safe; credenciales ligadas al destino; límites Tika/configbundle/multipart y S3-key imports; allowlist y DNS pinning para MCP/S3; DuckDB fail-closed con path jail y validación en el backend. Tranche 2 implementada y revisada; residuos y límites de verificación en `docs/PLAN_SECURITY_REMEDIATION.md` §§10–12.
-- **W4 tranche 2 — follow-up de límites (2026-10-07):** `storage.Store` exige `GetLimited`; imports por S3 devuelven 413 con lectura acotada; DuckDB separa el bootstrap CSV/Parquet con external access del runtime de consultas, que vuelve a abrir con external access apagado. Revisión independiente aprobada; suite Go pasa excluyendo dos pruebas sensibles a estado/contención de la BD compartida (paquete `jobs` revalidado completo) y el E2E import/export dirigido pasa (2 pruebas). Sin rollout productivo; queda riesgo limitado durante la lectura bootstrap de fuentes allowlisted.
-- **MEM-0 (2026-10-07): el cliente MCP ya no filtra `X-Gratia-MCP-Key` a servidores
-  externos.** Antes el api adjuntaba el secreto de plataforma (`GRATIA_MCP_PUBLISH_KEY`)
-  a cualquier servidor MCP registrado y a los sandboxes remotos por URL; un servidor
-  de terceros podía reutilizarlo contra los runners de sandbox y el endpoint de
-  snapshot. Ahora solo se envía a runners del operator (forma exacta
-  `http://<name>.<GRATIA_K8S_NAMESPACE>.svc[.cluster.local]:8080`), a hosts en
-  `GRATIA_MCP_PLATFORM_KEY_HOSTS` o con `mcp_servers.config.auth_type = "gratia_key"`;
-  `none`/`bearer`/desconocido lo bloquean (fail-closed). El cliente MCP **ya no sigue
-  redirecciones** (Go reenviaba la cabecera al destino de un 3xx, incluso a otro host):
-  un 3xx es error y hay que registrar la URL final. Logs saneados (`scheme://host`).
-  El handshake `initialize` se cachea por modo de auth, y los servidores externos
-  funcionan sin `GRATIA_MCP_PUBLISH_KEY`. **Acción si usas runners de GratiaMesh fuera del clúster**
-  (bare metal F2): añade su host a `GRATIA_MCP_PLATFORM_KEY_HOSTS` (el log
-  `event=platform_key_withheld` lo señala). Doc: `docs/SANDBOX_ADMIN.md`.
+- **Argon2id rehash on login:** a successful login upgrades hashes below current policy (`t=2`) via compare-and-swap, without overwriting a concurrent password change; failed attempts do not rehash.
+- **Tool call and LLM response validation:** arguments validated against registered JSON Schema without losing precision/keywords; extreme exponents rejected before the validator. Argument, schema, and upstream response limits (streaming and non-streaming); SSE read failures propagated. Focused tests and independent review passed; no production rollout.
+- **NASA/JPL-inspired reliability audit:** first partial review of SSRF, extraction, and job leases; documents uncapped OCR image limit risk and possible duplicate effects after job reclaim. No runtime changes; scope, evidence, and tests in `docs/PLAN_NASA_POWER_OF_TEN_GRATIAMESH.md`.
+- **Security waves 1–2 / W4 tranche 2 (2026-10-07; no production rollout):** tools/chat authz, JWT, XSS; PostgreSQL DSN with read-only/statement timeout and SSRF-safe dial; credentials bound to destination; Tika/configbundle/multipart and S3-key import limits; allowlist and DNS pinning for MCP/S3; DuckDB fail-closed with path jail and backend validation. Tranche 2 implemented and reviewed; residuals in `docs/PLAN_SECURITY_REMEDIATION.md` §§10–12.
+- **W4 tranche 2 — limits follow-up (2026-10-07):** `storage.Store` requires `GetLimited`; S3 imports return 413 with bounded reads; DuckDB separates CSV/Parquet bootstrap with external access from query runtime, which reopens with external access off. Independent review passed; Go suite passes except two tests sensitive to shared DB state/contention (`jobs` package revalidated); targeted import/export E2E passes (2 tests). No production rollout; limited risk during allowlisted bootstrap reads.
+- **MEM-0 (2026-10-07): MCP client no longer sends `X-Gratia-MCP-Key` to external
+  servers.** Previously the API attached the platform secret (`GRATIA_MCP_PUBLISH_KEY`)
+  to any registered MCP server and remote URL sandboxes; a third-party server could
+  reuse it against sandbox runners and the snapshot endpoint. Now sent only to operator
+  runners (exact form
+  `http://<name>.<GRATIA_K8S_NAMESPACE>.svc[.cluster.local]:8080`), hosts in
+  `GRATIA_MCP_PLATFORM_KEY_HOSTS`, or `mcp_servers.config.auth_type = "gratia_key"`;
+  `none`/`bearer`/unknown block (fail-closed). MCP client **no longer follows redirects**
+  (Go forwarded the header to 3xx targets, including other hosts): 3xx is an error and
+  the final URL must be registered. Sanitized logs (`scheme://host`). `initialize`
+  handshake cached per auth mode; external servers work without `GRATIA_MCP_PUBLISH_KEY`.
+  **If you use GratiaMesh runners outside the cluster** (bare metal F2): add the host
+  to `GRATIA_MCP_PLATFORM_KEY_HOSTS` (log `event=platform_key_withheld` signals this).
+  Doc: `docs/SANDBOX_ADMIN.md`.
 
 ### Docs
-- **Piloto NASA/JPL:** se documentan el hallazgo acotado de autenticación, la corrección y sus pruebas; queda explícito que datasource/SSRF, extracción y jobs/reintentos siguen sin auditar y que GratiaMesh no está certificado por NASA.
-- **NASA/JPL Power of Ten — investigación y plan para GratiaMesh:** distingue las 10 reglas JPL, la adaptación de 12 reglas de `LordMoMa/Ai_skills` y las obligaciones NASA reales; propone aplicación Go basada en riesgo, sin declarar compliance ni abrir implementación.
-- **PLAN_AI_MEMORY (2026-10-07):** marcado MEM-0 como completado en `c049315e`, corregidos los riesgos ya mitigados y aclarado que F1 sigue pendiente de aprobación; no se inicia la integración.
-- **PLAN_SECURITY_REMEDIATION (2026-10-07):** reconciliado el estado de W4 con el follow-up publicado en `74c4d4f6` y sus residuales operativos.
-- **PLAN_SECURITY_REMEDIATION (2026-10-07):** documento técnico de implementación y seguimiento de las olas de seguridad: RBAC, secretos, SSRF/datasources, XSS, webhooks, Kubernetes, dependencias, pruebas, rollout y rollback.
-- **PLAN_AI_MEMORY v2 (2026-10-07):** plan de memoria persistente de agentes con
-  `akitaonrails/ai-memory` reescrito y validado con un spike real contra 2.6.0
-  (protocolo MCP, ACL por proyecto, aislamiento A/B, grants de equipo, mensajería
-  claim-once, sanitizador, latencia). Corrige la v1 (versión 2.6.0 en vez de 1.30,
-  ACL por proyecto ya existente, 23 tools, solape con graph memory). Detalla la
-  infraestructura (compose con perfil `memory`, Helm `aiMemory.enabled` con
-  `Recreate`/securityContext/NetworkPolicy/backup), el código (`internal/agentmemory`,
-  migs 00097–00098), el modelo de amenazas y las fases MEM-0…MEM-7 (solo propuestas).
-  Hallazgo de seguridad documentado: el cliente MCP envía `X-Gratia-MCP-Key` a cualquier
-  servidor MCP registrado y no soporta Streamable HTTP autenticado (401/406).
+- **NASA/JPL pilot:** documents scoped auth finding, fix, and tests; states datasource/SSRF, extraction, and jobs/retries remain unaudited and GratiaMesh is not NASA-certified.
+- **NASA/JPL Power of Ten — research and plan for GratiaMesh:** separates JPL’s 10 rules, `LordMoMa/Ai_skills` 12-rule adaptation, and real NASA obligations; proposes risk-based Go application without compliance claims or implementation start.
+- **PLAN_AI_MEMORY (2026-10-07):** MEM-0 marked done in `c049315e`, mitigated risks corrected, F1 still pending approval; integration not started.
+- **PLAN_SECURITY_REMEDIATION (2026-10-07):** reconciled W4 state with follow-up published in `74c4d4f6` and operational residuals.
+- **PLAN_SECURITY_REMEDIATION (2026-10-07):** technical implementation and tracking doc for security waves: RBAC, secrets, SSRF/datasources, XSS, webhooks, Kubernetes, dependencies, tests, rollout, rollback.
+- **PLAN_AI_MEMORY v2 (2026-10-07):** persistent agent memory plan with
+  `akitaonrails/ai-memory` rewritten and validated against real 2.6.0 spike
+  (MCP protocol, per-project ACL, A/B isolation, team grants, claim-once messaging,
+  sanitizer, latency). Fixes v1 (2.6.0 not 1.30, existing per-project ACL, 23 tools,
+  overlap with graph memory). Details infra (compose `memory` profile, Helm
+  `aiMemory.enabled` with `Recreate`/securityContext/NetworkPolicy/backup), code
+  (`internal/agentmemory`, migs 00097–00098), threat model, phases MEM-0…MEM-7 (proposals only).
+  Documented finding: MCP client sent `X-Gratia-MCP-Key` to any registered MCP server and
+  did not support authenticated Streamable HTTP (401/406).
 
 ### Verified
-- **Smoke reasoning effort (2026-10-05):** verificación manual end-to-end contra OpenRouter
-  (`openai/gpt-oss-20b` vía Bifrost): `reasoning_effort` low vs high produce 289 vs 718
-  completion tokens en prompt idéntico (el effort llega upstream); el override del agente
-  (`none` sobre LLM `high`) provoca el 400 upstream esperado ("Reasoning is mandatory"),
-  confirmando la precedencia agente > LLM. Hallazgo conocido documentado: el bloque
-  `reasoning` del body del cliente no se reenvía en el path `agent:` (§3.3 del plan) —
-  item `S` en backlog.
+- **Smoke reasoning effort (2026-10-05):** manual end-to-end check against OpenRouter
+  (`openai/gpt-oss-20b` via Bifrost): `reasoning_effort` low vs high yield 289 vs 718
+  completion tokens on identical prompt (effort reaches upstream); agent override
+  (`none` over LLM `high`) triggers expected upstream 400 ("Reasoning is mandatory"),
+  confirming agent > LLM precedence. Known issue: client body `reasoning` block not
+  forwarded on `agent:` path (plan §3.3) — backlog item `S`.
 
 ### Added
-- **Estimador orientativo de costo por ejecución:** editor de agentes consulta precios exactos mantenidos por administradores (USD por millón de tokens) y muestra una proyección solo cuando hay un tope `max_tokens_per_run`; no inventa precios ni sincroniza tarifas en vivo. Mig. 00099.
-- **Agent run-detail nativo (R4/R9, 2026-10-11):** listado `/admin/operate/runs` y traza por run (steps/tools, knowledge hits, latencia y error class) con acceso del propietario, redacción de secretos y límites de almacenamiento · migration 00098 · run traces persistidos por defecto; export OTel de spans con payloads sigue opt-in para no volcar prompts/tool data a logs.
-- **Búsqueda híbrida full-text:** tercera rama PostgreSQL `tsvector` + `ts_rank_cd` en RRF (pgvector + pg_trgm + FTS), con columna `search_vector` generada e índice GIN (mig. 00097). Tests de ID exacto y ramas léxicas vacías.
-- **Fuzzing F1–F2 (2026-10-04):** propiedades deterministas (`testing/quick`) + campañas Go fuzz acotadas para sanitización del protocolo de chat, ruteo MIME, extracción UTF-8/Tika y prioridades de jobs. `make fuzz` es independiente de Postgres; `test-all` lo incluye. Sin dependencias nuevas ni cambios de runtime.
-- **R3 follow-ups (2026-10-04):** códigos de error diferenciados en el gate de
-  ejecución (503 `agent execution is disabled` vs `runtime configuration
-  unavailable` en chat completions sync/stream, agent proxy y /v1/responses) ·
-  fix de panic preexistente: `*BifrostChatModel` nil devuelve `ErrNoChatModel`
-  en vez de paniquear cuando no hay LLM registrado (`chatmodel_nil_test.go`) ·
-  eventos de auditoría para `runtime_config.update` y PATCH del breaker ·
-  cancelación de contexto ya no cuenta como fallo del breaker · binarios
-  regenerados (`make build-binaries`).
-- **R3 — Gobernanza de ejecución (2026-10-04):** kill-switch global de agentes
-  (toggle plataforma, fail-closed) + circuit breaker en el gateway Bifrost
-  (open/half-open/closed con probe, métricas y config en caliente desde
-  Settings). Migración 00096.
-- **Bare-metal F2 ✅ (2026-10-04):** sandboxes MCP remotos por URL + probe
-  (`POST /api/v1/sandboxes/probe-url`, probe persistido por sandbox, UI
-  `/admin/build/sandboxes` con badge Reachable/Unreachable); operator k8s degrada
-  501 limpio en bare; sin migración (reusa `internal_base_url`).
-- **Bare-metal F0/F1 (P0):** despliegue self-host sin k8s.
-  - F0 (composición de deps + dev compose) ya disponible: `deploy/bare/` —
-    `make bare-compose-up` (Air + bind-mount), `bare-compose-prod` (imágenes estáticas),
-    `bare-dev` (host) y `bare-restore` (migración desde `.bare-migrate/`).
-  - F1 ✅ (2026-10-04): release de binarios Linux amd64/arm64 estáticos
-    (`CGO=0`, `Go 1.26.8`) — `make build-binaries` genera
-    `bin/gratia-{api,worker}-linux-{amd64,arm64}` con versión/commit/fecha
-    inyectados; docs de instalación en `docs/RELEASE_BINARIES.md`
-    (deps compose + systemd). Smoke `/health` 200 verificado.
-  - F2 ✅ (2026-10-04): sandboxes MCP remotos por URL + probe — campo
-    `internal_base_url` editable en admin, `POST /api/v1/sandboxes/probe-url`
-    (handshake MCP initialize, sin persistir) y `POST /api/v1/sandboxes/{id}/probe`
-    (persiste reachable/unreachable + latencia + fecha en `config.probe`);
-    UI `/admin/build/sandboxes` con campo URL, botón Probe y badge por sandbox;
-    probe anónimo sin transmitir el secreto MCP compartido (URLs que exijan auth
-    no son probeables); operator K8s degrada a noop sin k8s. Docs:
-    [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) §Remote sandboxes.
+- **Orientation cost estimator per run:** agent editor reads admin-maintained exact prices (USD per million tokens) and shows a projection only when `max_tokens_per_run` is set; does not invent prices or sync live rates. Mig. 00099.
+- **Native agent run detail (R4/R9, 2026-10-11):** `/admin/operate/runs` list and per-run trace (steps/tools, knowledge hits, latency, error class) with owner access, secret redaction, storage limits · migration 00098 · run traces persisted by default; OTel span export with payloads remains opt-in.
+- **Hybrid full-text search:** third PostgreSQL `tsvector` + `ts_rank_cd` branch in RRF (pgvector + pg_trgm + FTS), generated `search_vector` column and GIN index (mig. 00097). Exact ID and empty lexical branch tests.
+- **Fuzzing F1–F2 (2026-10-04):** deterministic properties (`testing/quick`) + bounded Go fuzz for chat protocol sanitization, MIME routing, UTF-8/Tika extraction, job priorities. `make fuzz` needs no Postgres; `test-all` includes it. No new deps or runtime changes.
+- **R3 follow-ups (2026-10-04):** differentiated error codes on execution gate (503
+  `agent execution is disabled` vs `runtime configuration unavailable` on chat
+  completions sync/stream, agent proxy, and /v1/responses) · pre-existing panic fix:
+  nil `*BifrostChatModel` returns `ErrNoChatModel` instead of panicking when no LLM
+  (`chatmodel_nil_test.go`) · audit events for `runtime_config.update` and breaker PATCH ·
+  context cancellation no longer counts as breaker failure · binaries regenerated
+  (`make build-binaries`).
+- **R3 — execution governance (2026-10-04):** global agent kill-switch (platform toggle,
+  fail-closed) + Bifrost gateway circuit breaker (open/half-open/closed with probe,
+  metrics, live config from Settings). Migration 00096.
+- **Bare-metal F2 ✅ (2026-10-04):** remote MCP sandboxes by URL + probe
+  (`POST /api/v1/sandboxes/probe-url`, per-sandbox persisted probe, UI
+  `/admin/build/sandboxes` with Reachable/Unreachable badge); k8s operator clean 501 on
+  bare; no migration (reuses `internal_base_url`).
+- **Bare-metal F0/F1 (P0):** self-host without k8s.
+  - F0 (deps composition + dev compose) available: `deploy/bare/` —
+    `make bare-compose-up` (Air + bind-mount), `bare-compose-prod` (static images),
+    `bare-dev` (host), `bare-restore` (migrate from `.bare-migrate/`).
+  - F1 ✅ (2026-10-04): static Linux amd64/arm64 binaries (`CGO=0`, `Go 1.26.8`) —
+    `make build-binaries` → `bin/gratia-{api,worker}-linux-{amd64,arm64}` with
+    version/commit/date; install docs in `docs/RELEASE_BINARIES.md` (compose deps +
+    systemd). Smoke `/health` 200 verified.
+  - F2 ✅ (2026-10-04): remote MCP sandboxes by URL + probe — editable
+    `internal_base_url` in admin, `POST /api/v1/sandboxes/probe-url` (MCP initialize,
+    no persist) and `POST /api/v1/sandboxes/{id}/probe` (persists reachable/unreachable +
+    latency + time in `config.probe`); UI URL field, Probe button, per-sandbox badge;
+    anonymous probe without shared MCP secret (auth-required URLs not probeable); k8s
+    operator noop without k8s. Docs: [`SANDBOX_ADMIN.md`](docs/SANDBOX_ADMIN.md) §Remote sandboxes.
 
 ### Fixed
-- **Reasoning body passthrough en agentes:** el `reasoning` explícito del cliente prevalece sobre los valores configurados de agente/LLM; si falta, se mantiene la precedencia agente > LLM. Aplicado a ejecución streaming y no-streaming; pruebas focalizadas Go verificadas.
-- `deploy/k3s-dev/install.sh`: export correcto de `INSTALL_K3S_EXEC`/`INSTALL_K3S_VERSION`
-  (rompía con `set -u`) y sustitución del flag `--no-deploy` (eliminado en k3s ≥ 1.33)
-  por `--disable`.
-- `deploy/bare/postgres/init/`: permisos de directorios corregidos (755/644) para que
-  el contenedor de PostgreSQL pueda leer los scripts de inicialización en bind-mount.
+- **Reasoning body passthrough on agents:** explicit client `reasoning` overrides agent/LLM config; if omitted, agent > LLM precedence. Streaming and non-streaming; focused Go tests verified.
+- `deploy/k3s-dev/install.sh`: correct `INSTALL_K3S_EXEC`/`INSTALL_K3S_VERSION` export
+  (broke with `set -u`) and replace removed `--no-deploy` (k3s ≥ 1.33) with `--disable`.
+- `deploy/bare/postgres/init/`: directory permissions (755/644) so PostgreSQL container
+  can read init scripts on bind-mount.
 
 ### Changed
-- `.gitignore`: ignora `.bare-migrate/` (bundle de config export local).
+- `.gitignore`: ignores `.bare-migrate/` (local config export bundle).
 
 ## [0.2.0] - 2026-09
 
-Estado detallado: ver [STATUS.md](STATUS.md) y [docs/TODO_DONE.md](docs/TODO_DONE.md).
-Versiones históricas anteriores no se documentan en este archivo (histórico en git).
+Detailed state: see [STATUS.md](STATUS.md) and [docs/TODO_DONE.md](docs/TODO_DONE.md).
+Earlier historical versions are not documented in this file (see git history).
 
 ### Changed (F1 QA fixes — 2026-10-04)
-- `make build-binaries`: inyecta también `Commit` y `BuildDate` en ldflags
-  (el endpoint `/api/v1/version` ya no los reporta como "unknown").
-- `docs/RELEASE_BINARIES.md`: documenta `JWT_SECRET` (requerido) y `PORT`
-  (entero sin dos puntos) en las env mínimas y el ejemplo systemd.
+- `make build-binaries`: also injects `Commit` and `BuildDate` in ldflags
+  (`/api/v1/version` no longer reports them as "unknown").
+- `docs/RELEASE_BINARIES.md`: documents required `JWT_SECRET` and `PORT` (integer,
+  no colon) in minimal env and systemd example.

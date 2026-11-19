@@ -1,127 +1,127 @@
 # Tools, Skills, and Knowledge Bases — vocabulary and mapping in GratiaMesh
 
-Internal product and architecture reference (not marketing). Summarizes the three-piece framework often used when designing agents and how it does — or does not — map to what GratiaMesh implements today.
+Internal product and architecture reference (not marketing). Summarizes the three-part framework often used when designing agents and how it maps — or does not — to what GratiaMesh implements today.
 
-Extended skills/tools documentation may live in a local gitignored copy (`docs/private/`, maintainers only).
+Extended skills/tools documentation may be kept in a local gitignored copy (`docs/private/`, maintainers only).
 
 ---
 
-## 1. Definiciones de referencia
+## 1. Reference definitions
 
-| Elemento | Uso recomendado |
+| Element | Recommended use |
 |----------|-----------------|
-| **Tools** | Consultar sistemas, ejecutar acciones, obtener datos en tiempo real. |
-| **Skills** | Reglas, procedimientos, experiencia de dominio. |
-| **Knowledge Bases** | Documentación, políticas, especificaciones y material de referencia. |
+| **Tools** | Query systems, run actions, obtain real-time data. |
+| **Skills** | Rules, procedures, domain expertise. |
+| **Knowledge Bases** | Documentation, policies, specifications, and reference material. |
 
-Intención del modelo mental:
+Intent of the mental model:
 
-- **Tools** = efectos y lecturas **en vivo** (APIs, MCP, SQL en el momento, acciones con side effects).
-- **Skills** = **cómo** debe comportarse el agente (políticas, pasos, tono, criterios), no un PDF estático.
-- **Knowledge Bases** = corpus **indexado** que se recupera por similitud o búsqueda, sin asumir que el modelo ya lo “sabe”.
+- **Tools** = **live** effects and reads (APIs, MCP, SQL at runtime, actions with side effects).
+- **Skills** = **how** the agent should behave (policies, steps, tone, criteria), not a static PDF.
+- **Knowledge Bases** = **indexed** corpus retrieved by similarity or search, without assuming the model already “knows” it.
 
 ---
 
-## 2. Mapeo en GratiaMesh (implementación actual)
+## 2. Mapping in GratiaMesh (current implementation)
 
-### 2.1 Tools — alineado, con matices
+### 2.1 Tools — aligned, with nuances
 
-| Concepto de referencia | En GratiaMesh | Notas |
+| Reference concept | In GratiaMesh | Notes |
 |------------------------|---------------|--------|
-| Acciones y consultas en tiempo real | `tools` con `tool_type` **`mcp`** y **`platform`** | En el run del agente solo se montan estos dos tipos (`internal/agentrun/tools.go`). `mcp` llama sandboxes/servidores externos; `platform` ejecuta acciones `gm_*` in-process sobre la misma API/DB. |
-| Búsqueda documental en el turno | Tool implícita **`search_knowledge`** | No es una fila del catálogo: se añade si el agente tiene colecciones RAG y hay retriever. Ver [`FLOWS.md`](FLOWS.md) §Tools. |
-| Grafo sobre knowledge `graph` | Tools de grafo (`GraphTools`) | Lectura/escritura acotada según política del grafo. |
-| Catálogo de datos gobernado | Tools de **`data_products`** / **`glossary`** | Si el agente tiene `data_product_ids` o `glossary_ids`, se inyectan tools de catálogo (definiciones, productos lógicos). Mezcla KB ligera + metadatos de dominio. |
-| Memoria compartida entre sesiones | Tools runtime **`memory_*`** (sidecar ai-memory) | Páginas y mensajes de equipo; **no** es RAG de documentos. Ver [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md). |
-| Delegación a otro agente | Tool **`call_agent_*`** (supervisor) | El hijo corre con su propio prompt, RAG y tools. |
+| Real-time actions and queries | `tools` with `tool_type` **`mcp`** and **`platform`** | Only these two types are mounted in the agent run (`internal/agentrun/tools.go`). `mcp` calls sandboxes/external servers; `platform` runs in-process `gm_*` actions against the same API/DB. |
+| Document search in-turn | Implicit tool **`search_knowledge`** | Not a catalog row: added if the agent has RAG collections and a retriever. See [`FLOWS.md`](FLOWS.md) §Tools. |
+| Graph over `graph` knowledge | Graph tools (`GraphTools`) | Scoped read/write per graph policy. |
+| Governed data catalog | **`data_products`** / **`glossary`** tools | If the agent has `data_product_ids` or `glossary_ids`, catalog tools are injected (definitions, logical products). Mix of light KB + domain metadata. |
+| Shared memory across sessions | Runtime **`memory_*`** tools (ai-memory sidecar) | Team pages and messages; **not** document RAG. See [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md). |
+| Delegation to another agent | **`call_agent_*`** tool (supervisor) | Child runs with its own prompt, RAG, and tools. |
 
-**Tipos en catálogo que no son tools de agente hoy**
+**Catalog types that are not agent tools today**
 
-En `gratia.tools` existen también `api`, `sql` y `rag` (migración `00050_tool_type_platform.sql`). Se pueden registrar, exportar e invocar por **HTTP** (`POST` tool invoke / webhooks `tool_invoke`), pero **no** entran en el grafo eino del chat (`default` en `BuildToolset` → `continue`).
+In `gratia.tools` there are also `api`, `sql`, and `rag` (migration `00050_tool_type_platform.sql`). They can be registered, exported, and invoked via **HTTP** (`POST` tool invoke / `tool_invoke` webhooks), but they **do not** enter the eino chat graph (`default` in `BuildToolset` → `continue`).
 
-| Tipo | Estado en run de agente |
+| Type | State in agent run |
 |------|-------------------------|
-| `api`, `sql`, `rag` | Catálogo + invoke HTTP; **no** tool-calling en el grafo leaf. |
-| Data agent | Flujo aparte: `POST /api/v1/data-agents/{id}/ask` (SQL generado y validado), no sustituye a `tool_type=sql` en el agente. |
+| `api`, `sql`, `rag` | Catalog + HTTP invoke; **no** tool-calling in the leaf graph. |
+| Data agent | Separate flow: `POST /api/v1/data-agents/{id}/ask` (generated and validated SQL), does not replace `tool_type=sql` on the agent. |
 
-**Conclusión Tools:** GratiaMesh coincide con la definición para **MCP**, **platform** y **RAG bajo demanda** (`search_knowledge`). Amplía el concepto con **memoria de equipo**, **grafo**, **catálogo** y **sub-agentes**. Los tipos `api`/`sql`/`rag` del catálogo son **legado / integración HTTP**, no el camino principal del agente conversacional.
+**Tools conclusion:** GratiaMesh matches the definition for **MCP**, **platform**, and **on-demand RAG** (`search_knowledge`). It extends the concept with **team memory**, **graph**, **catalog**, and **sub-agents**. Catalog types `api`/`sql`/`rag` are **legacy / HTTP integration**, not the primary path for the conversational agent.
 
 ---
 
-### 2.2 Skills — no hay entidad “Skill”; se reparte en varias capas
+### 2.2 Skills — no “Skill” entity; spread across layers
 
-No existe tabla ni recurso de consola llamado **Skill**. Lo más cercano a “reglas y procedimientos” está repartido así:
+There is no table or console resource named **Skill**. What is closest to “rules and procedures” is split as follows:
 
-| Rol tipo “Skill” | Dónde vive en GratiaMesh |
+| Skill-like role | Where it lives in GratiaMesh |
 |------------------|---------------------------|
-| Instrucciones de comportamiento | `agents.system_prompt` (+ borrador / versiones en `agent_versions`) |
-| Orquestación (supervisor, cadena, pasos) | `agents.agent_type`, `orchestration_config` |
-| Política de contexto y tools en el prompt | `context_policy` (poda, tool retrieval, ventana) |
-| Guardrails y HITL | `guardrails`, `tool_hitl`, cuotas, PII |
-| Reglas de citación RAG | `require_rag_citation`, `rag_mode` |
-| “Procedimiento” de plataforma admin | Prompt del **`gratia-assistant`** + descubrimiento de tools `gm_*` ([`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md)); **sin** knowledge adjunto a propósito |
-| Reglas de calidad / eval | Suites de eval, judges, `eval_prompt_accept_history` |
-| Términos y definiciones de negocio | **`glossary`** (y tools de catálogo asociadas) — más KB de dominio que skill procedural |
-| Skills del IDE (Cursor, `.cursor/skills`, etc.) | Solo desarrollo del repo; **no** son runtime de GratiaMesh |
+| Behavior instructions | `agents.system_prompt` (+ draft / versions in `agent_versions`) |
+| Orchestration (supervisor, chain, steps) | `agents.agent_type`, `orchestration_config` |
+| Context and tools policy in the prompt | `context_policy` (pruning, tool retrieval, window) |
+| Guardrails and HITL | `guardrails`, `tool_hitl`, quotas, PII |
+| RAG citation rules | `require_rag_citation`, `rag_mode` |
+| Platform admin “procedure” | **`gratia-assistant`** prompt + `gm_*` tool discovery ([`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md)); **no** attached knowledge on purpose |
+| Quality / eval rules | Eval suites, judges, `eval_prompt_accept_history` |
+| Business terms and definitions | **`glossary`** (and associated catalog tools) — more domain KB than procedural skill |
+| IDE skills (Cursor, `.cursor/skills`, etc.) | Repo development only; **not** GratiaMesh runtime |
 
-**Conclusión Skills:** El producto **implementa** comportamiento gobernado, pero **no** modela “Skills” como paquetes reutilizables independientes del agente (no hay CRUD Skill ni binding agent↔skill). Hoy eso es **prompt + políticas + guardrails + eval**, opcionalmente **glosario** para vocabulario.
+**Skills conclusion:** The product **implements** governed behavior, but does **not** model “Skills” as reusable packages independent of the agent (no Skill CRUD or agent↔skill binding). Today that is **prompt + policies + guardrails + eval**, optionally **glossary** for vocabulary.
 
-**Hueco de producto (si se quisiera paridad con el marco de tres piezas):** recurso first-class *Skill* (texto/procedimiento versionado, asignable a N agentes, sin side effects), distinto de `system_prompt` monolítico y distinto de knowledge indexado.
+**Product gap (if parity with the three-part framework were desired):** a first-class *Skill* resource (versioned text/procedure, assignable to N agents, no side effects), distinct from a monolithic `system_prompt` and from indexed knowledge.
 
 ---
 
-### 2.3 Knowledge Bases — alineado; conviene no mezclar con “memoria”
+### 2.3 Knowledge Bases — aligned; do not mix with “memory”
 
-| Concepto de referencia | En GratiaMesh |
+| Reference concept | In GratiaMesh |
 |------------------------|---------------|
-| Documentación y políticas indexadas | Colecciones **`knowledge`** + `knowledge_documents` + chunks + vectores (y opcional grafo). Ingest: Tika, sync S3/Drive/Git/web/RSS/M365, reindex. Ver [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`FLOWS.md`](FLOWS.md) §Knowledge. |
-| Material de referencia por usuario | Documentos personales / ACL en retriever (junto al knowledge del agente en el run). |
-| Datasource vs colección | **Datasource** = credenciales y probe; **Knowledge** = colección RAG con `source_type`. |
+| Indexed documentation and policies | **`knowledge`** collections + `knowledge_documents` + chunks + vectors (and optional graph). Ingest: Tika, sync S3/Drive/Git/web/RSS/M365, reindex. See [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`FLOWS.md`](FLOWS.md) §Knowledge. |
+| Per-user reference material | Personal documents / ACL in retriever (alongside agent knowledge in the run). |
+| Datasource vs collection | **Datasource** = credentials and probe; **Knowledge** = RAG collection with `source_type`. |
 
-**No es Knowledge Base en el sentido del cuadro**
+**Not a Knowledge Base in the table sense**
 
-| Recurso | Qué es en realidad |
+| Resource | What it actually is |
 |---------|-------------------|
-| **ai-memory** (memorias compartidas) | Estado operativo y páginas de equipo entre sesiones → va con **Tools** (`memory_*`), no con RAG. |
-| **Historial de chat** (`chat_messages`, memoria de sesión) | Contexto episódico del hilo; no sustituye KB ni Skill. |
-| **`extracted_text` en Postgres** | Réplica de trabajo para búsqueda; el original suele estar en SeaweedFS (`knowledge/`). |
+| **ai-memory** (shared memories) | Operational state and team pages across sessions → goes with **Tools** (`memory_*`), not RAG. |
+| **Chat history** (`chat_messages`, session memory) | Episodic thread context; does not replace KB or Skill. |
+| **`extracted_text` in Postgres** | Working replica for search; original usually in SeaweedFS (`knowledge/`). |
 
-**Conclusión Knowledge:** La implementación RAG encaja con **Knowledge Bases**. El error habitual es tratar **memoria de agente** o el **system prompt** como si fueran KB.
-
----
-
-## 3. Vista rápida: un turno de agente leaf
-
-Orden conceptual (simplificado; ver código en `internal/agentrun` y [`FLOWS.md`](FLOWS.md) §Agentes):
-
-1. Guardrails, cuota, PII.
-2. **Skill-like:** `system_prompt` + políticas de contexto.
-3. **Knowledge-like:** pre-inyección RAG opcional + tool `search_knowledge` si hay colecciones.
-4. **Tools:** `mcp`, `platform`, grafo, catálogo, memoria ai-memory, sub-agentes (supervisor).
-5. Persistencia del hilo en **memoria de sesión** (Postgres).
+**Knowledge conclusion:** The RAG implementation fits **Knowledge Bases**. The common mistake is treating **agent memory** or the **system prompt** as if they were KB.
 
 ---
 
-## 4. Guía práctica para diseñar en consola
+## 3. Quick view: one leaf agent turn
 
-| Necesidad del negocio | Dónde configurarlo en GratiaMesh |
+Conceptual order (simplified; see code in `internal/agentrun` and [`FLOWS.md`](FLOWS.md) §Agents):
+
+1. Guardrails, quota, PII.
+2. **Skill-like:** `system_prompt` + context policies.
+3. **Knowledge-like:** optional RAG pre-injection + `search_knowledge` tool if collections exist.
+4. **Tools:** `mcp`, `platform`, graph, catalog, ai-memory, sub-agents (supervisor).
+5. Thread persistence in **session memory** (Postgres).
+
+---
+
+## 4. Practical guide for console design
+
+| Business need | Where to configure in GratiaMesh |
 |-----------------------|----------------------------------|
-| “Que consulte Salesforce / Jira / un MCP propio” | Tool **`mcp`** + sandbox si aplica; asignar al agente. |
-| “Que administre la instancia” | Agente con tools **`platform`** (`gm_*`), modelo `agent:gratia-assistant`. |
-| “Que cite manuales, PDFs, políticas” | Colecciones **Knowledge** + `knowledge_ids` en el agente; revisar `rag_mode` y citas. |
-| “Que siga el procedimiento de soporte / compliance” | **`system_prompt`** (+ versionado); eval suites para regresión; glosario si hace falta vocabulario fijo. |
-| “Que recuerde decisiones del proyecto entre chats” | **Memorias** ai-memory + binding read/write en agentes (no subir eso como PDF a Knowledge). |
-| “Que pregunte en lenguaje natural a un warehouse” | **Data agent** sobre datasource SQL (flujo dedicado), no confundir con tool `sql` del catálogo. |
+| “Query Salesforce / Jira / a custom MCP” | **`mcp`** tool + sandbox if needed; assign to agent. |
+| “Administer the instance” | Agent with **`platform`** tools (`gm_*`), model `agent:gratia-assistant`. |
+| “Cite manuals, PDFs, policies” | **Knowledge** collections + `knowledge_ids` on the agent; review `rag_mode` and citations. |
+| “Follow support / compliance procedure” | **`system_prompt`** (+ versioning); eval suites for regression; glossary if fixed vocabulary is needed. |
+| “Remember project decisions across chats” | **Memories** ai-memory + read/write binding on agents (do not upload that as a PDF to Knowledge). |
+| “Natural language questions to a warehouse” | **Data agent** on SQL datasource (dedicated flow), not confused with catalog `sql` tool. |
 
 ---
 
-## 5. Referencias en el repo
+## 5. References in the repo
 
-| Tema | Documento / código |
+| Topic | Document / code |
 |------|---------------------|
-| Flujos | [`FLOWS.md`](FLOWS.md) |
-| Assistant y `gm_*` | [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) |
-| Fuentes RAG | [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) |
-| Memoria compartida | [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md), [`MEMORY_ADMIN.md`](MEMORY_ADMIN.md) |
-| Montaje de tools en runtime | `gratia-backend/internal/agentrun/tools.go` |
-| Tipos `tool_type` | `gratia-backend/migrations/00050_tool_type_platform.sql` |
+| Flows | [`FLOWS.md`](FLOWS.md) |
+| Assistant and `gm_*` | [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) |
+| RAG sources | [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) |
+| Shared memory | [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md), [`MEMORY_ADMIN.md`](MEMORY_ADMIN.md) |
+| Runtime tool assembly | `gratia-backend/internal/agentrun/tools.go` |
+| `tool_type` types | `gratia-backend/migrations/00050_tool_type_platform.sql` |
