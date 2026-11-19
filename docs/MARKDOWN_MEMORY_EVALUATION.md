@@ -1,436 +1,436 @@
-# Evaluación: memoria de agente en Markdown (sin RAG)
+# Evaluation: agent memory in Markdown (without RAG)
 
-> **Estado:** producto acotado (Wiki + M2 + RO + UI KPIs); impacto M2 documentado.  
-> **Fecha:** 2026-07-20.  
-> **Fuente:** [The Road to Unlimited Agent Memory — No RAG, No Papers, Just Markdown](https://medium.com/@andrew_zhu/the-road-to-unlimited-agent-memory-no-rag-no-papers-just-markdown) (Andrew Zhu, 2026-07-12).  
-> **Relacionado:** [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`TODO.md`](../PUBLIC_ROADMAP.md) § Investigación.
-
----
-
-## TL;DR — Recomendación
-
-| Pregunta | Respuesta |
-|----------|-----------|
-| ¿Nombre del tipo? | **`source_type=wiki`** (UI: “Wiki”). El formato de las páginas es Markdown; “wiki” describe el producto. |
-| ¿Cómo se construye? | **M2:** un job LLM **compila** fuentes → `index.md` + `topics/*.md` (+ enlaces), análogo a “compilar” vectores, pero el artefacto es una wiki navegable. |
-| ¿El agente escribe? | **No.** Solo lectura (`list_index`, `read_page`, follow links). |
-| ¿Graph? | **No.** Sin nodos; colección independiente de `graph`. |
-| ¿Sustituye RAG? | **No** como default; otro modo de retrieval (navegar wiki vs RRF). |
-| ¿Admin ve la wiki? | **Sí (MVP):** KPIs + abrir `.md` read-only (§1.4). |
-| ¿Prompt / Tika? | **Sí:** prompt de compile dedicado (default + override); **Tika** para extraer texto (bypass `.md`/`.txt`) — §1.5. |
-| ¿Implementar ya? | **No aún** — plan cuando se priorice; impacto M2 es `XL` (ver §1.2). |
-
-**Decisiones (Fernando, 2026-07-20):** puro MD en storage · tipo **Wiki** · **M2** · agente read-only · sin graph · **UI admin KPIs + browser RO**.
-
-**Estimación MVP Wiki M2:** Complejidad `XL` / ~1.5–2.5k LOC / riesgo `alto` / jobs LLM + storage + tools + partition + **UI KPIs/browser** + reindex/idempotencia.
+> **Status:** scoped product (Wiki + M2 + RO + UI KPIs); M2 impact documented.  
+> **Date:** 2026-07-20.  
+> **Source:** [The Road to Unlimited Agent Memory — No RAG, No Papers, Just Markdown](https://medium.com/@andrew_zhu/the-road-to-unlimited-agent-memory-no-rag-no-papers-just-markdown) (Andrew Zhu, 2026-07-12).  
+> **Related:** [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md), [`TODO.md`](../PUBLIC_ROADMAP.md) § Research.
 
 ---
 
-### Los “Ms” (solo ingest)
+## TL;DR — Recommendation
 
-| Modo | En una frase | Estado |
-|------|--------------|--------|
-| **M1 — espejo** | 1 doc → 1 `.md` | Alternativa más barata; no elegida |
-| **M2 — sintetizar** | LLM organiza topics + links | **Elegido** |
-| **M3 — híbrido** | M1/M2 + edición humana post-hoc | Complemento útil (admin edita wiki) |
+| Question | Answer |
+|----------|--------|
+| Type name? | **`source_type=wiki`** (UI: “Wiki”). Page format is Markdown; “wiki” describes the product. |
+| How is it built? | **M2:** an LLM job **compiles** sources → `index.md` + `topics/*.md` (+ links), analogous to “compiling” vectors, but the artifact is a navigable wiki. |
+| Does the agent write? | **No.** Read-only only (`list_index`, `read_page`, follow links). |
+| Graph? | **No.** No nodes; collection independent of `graph`. |
+| Replaces RAG? | **No** as default; another retrieval mode (browse wiki vs RRF). |
+| Does admin see the wiki? | **Yes (MVP):** KPIs + open `.md` read-only (§1.4). |
+| Prompt / Tika? | **Yes:** dedicated compile prompt (default + override); **Tika** to extract text (bypass `.md`/`.txt`) — §1.5. |
+| Implement now? | **Not yet** — plan when prioritized; M2 impact is `XL` (see §1.2). |
+
+**Decisions (Fernando, 2026-07-20):** pure MD in storage · type **Wiki** · **M2** · agent read-only · no graph · **admin UI KPIs + RO browser**.
+
+**MVP Wiki M2 estimate:** Complexity `XL` / ~1.5–2.5k LOC / risk `high` / jobs LLM + storage + tools + partition + **UI KPIs/browser** + reindex/idempotency.
+
+---
+
+### The “Ms” (ingest only)
+
+| Mode | In one sentence | Status |
+|------|-----------------|--------|
+| **M1 — mirror** | 1 doc → 1 `.md` | Cheaper alternative; not chosen |
+| **M2 — synthesize** | LLM organizes topics + links | **Chosen** |
+| **M3 — hybrid** | M1/M2 + human post-hoc editing | Useful complement (admin edits wiki) |
 
 ```text
-  FUENTES                    COMPILACIÓN              RUNTIME
+  SOURCES                    COMPILATION              RUNTIME
   ───────                    ───────────              ───────
-  PDF/MD/… ──► Tika ──► Job LLM (M2) ──► wiki .md     agente ──► tools RO
-                              │              + índice
-                              └─ (parecido en rol a
-                                 embed→vectores, pero
-                                 el índice es la wiki)
+  PDF/MD/… ──► Tika ──► LLM Job (M2) ──► wiki .md     agent ──► RO tools
+                              │              + index
+                              └─ (similar in role to
+                                 embed→vectors, but
+                                 the index is the wiki)
 ```
 
 ---
 
-## 1.2 Impacto de M2 (y analogía con vectores)
+## 1.2 M2 impact (and vector analogy)
 
-### La analogía “como un vector” — sí, a nivel de producto
+### The “like a vector” analogy — yes, at product level
 
-| | Pipeline vectorial (RAG) | Pipeline Wiki M2 |
+| | Vector pipeline (RAG) | Wiki M2 pipeline |
 |--|-------------------------|------------------|
-| Entrada | Documentos fuente | Igual |
-| Compilación | Embed → `chunk_embeddings` | LLM → páginas `.md` + `index.md` |
-| Artefacto | Vectores (opacos, similitud) | Wiki (legible, navegación por links) |
-| Runtime | RRF / cosine | Tools: listar índice, leer página, seguir link |
-| **Recompilar al cambiar “modelo”** | Re-embed todo **obligatorio** | Recompile **opcional**; wiki vieja sigue legible (§1.3) |
-| Fuente de verdad | Sigue siendo el doc original | Igual — la wiki es **derivada** |
+| Input | Source documents | Same |
+| Compilation | Embed → `chunk_embeddings` | LLM → `.md` pages + `index.md` |
+| Artifact | Vectors (opaque, similarity) | Wiki (readable, link navigation) |
+| Runtime | RRF / cosine | Tools: list index, read page, follow link |
+| **Recompile on “model” change** | Re-embed everything **mandatory** | Recompile **optional**; old wiki stays readable (§1.3) |
+| Source of truth | Still the original doc | Same — wiki is **derived** |
 
-O sea: M2 **no evita** el coste de “indexar con un modelo”; lo **cambia de forma**. Pasas de tokens de embedding a tokens de **generación** (suele ser más caro por documento) y el resultado es inspeccionable.
+So M2 **does not** avoid the cost of “indexing with a model”; it **changes form**. You move from embedding tokens to **generation** tokens (usually more expensive per document) and the result is inspectable.
 
-### Impactos concretos
+### Concrete impacts
 
-| Dimensión | Impacto M2 | Notas |
-|-----------|------------|--------|
-| **Coste $ / tokens** | **Alto** en indexación | Generar/reescribir N topics por ingest o reindex. Peor que embed si el LLM es frontier. Mitigar: modelo barato dedicado (`wiki_llm_id`), batch, límites de páginas. |
-| **Latencia index** | Minutos, async | Como extract graph / reindex; UI “indexing…” + job status. |
-| **Incremental** | **Difícil** | ¿Doc nuevo mergea en topics existentes o regenera todo? Regenerar todo = estable pero caro. Merge incremental = barato pero drift/duplicados. Decisión de diseño clave. |
-| **Idempotencia / drift** | **Alto riesgo** | Dos runs M2 del mismo corpus pueden producir slugs/topics distintos → rompe bookmarks y citas. Mitigar: slugs estables por tema canónico, o versionado de wiki (`wiki_generation`). |
-| **Calidad / alucinación** | **Medio–alto** | LLM puede fusionar mal, inventar facts o omitir detalle. Mitigar: citar `source_uri` en cada página; conservar extracto Tika enlazado; reindex + diff en UI. |
-| **Pérdida de detalle** | Real | Resumen ≠ documento completo. Para compliance/citas literales, RAG o adjunto al source sigue siendo mejor. |
-| **Solape con graph extract** | **Alto conceptualmente** | `textgraphsvc` ya hace “LLM organiza conocimiento” → nodos/aristas. Wiki M2 hace lo mismo → ficheros MD. **No compartir tablas**; sí se puede compartir patrones (job, prompt schema, Bifrost, métricas). Evitar dos extractores divergentes sin reutilizar prompts/helpers. |
-| **Operación** | Reindex al cambiar prompt/LLM | Igual que cambiar `embedding_llm_id`; hace falta `RecompileWikiJob` + política “quién gana” si admin editó a mano (M3). |
-| **Escala corpus** | Mejor en **decenas–cientos** de fuentes | Miles de docs → índice enorme o topics demasiado genéricos. Para UC-01 masivo, Hybrid RAG sigue siendo el default. |
-| **Runtime agente** | Más tool rounds | list → read → maybe follow = más latencia/tokens en **query time** vs un solo retrieve RRF. A cambio: contexto de página completa, sin chunk roto. |
-| **Seguridad** | Menor que write | Read-only reduce M10-style injection write; sigue el riesgo de prompt injection en **contenido fuente** que el LLM copia a la wiki. |
-| **Complejidad eng.** | `XL` | Migration, materialize, LLM compile, storage layout, catalog, partition, tools, UI, reindex, tests calidad. |
+| Dimension | M2 impact | Notes |
+|-----------|------------|-------|
+| **Cost $ / tokens** | **High** at index time | Generate/rewrite N topics per ingest or reindex. Worse than embed if the LLM is frontier. Mitigate: dedicated cheap model (`wiki_llm_id`), batch, page limits. |
+| **Index latency** | Minutes, async | Like graph extract / reindex; UI “indexing…” + job status. |
+| **Incremental** | **Hard** | New doc: merge into existing topics or regenerate all? Full regenerate = stable but expensive. Incremental merge = cheap but drift/duplicates. Key design decision. |
+| **Idempotency / drift** | **High risk** | Two M2 runs on the same corpus can produce different slugs/topics → breaks bookmarks and citations. Mitigate: stable slugs per canonical topic, or wiki versioning (`wiki_generation`). |
+| **Quality / hallucination** | **Medium–high** | LLM may merge poorly, invent facts, or omit detail. Mitigate: cite `source_uri` on each page; keep Tika extract linked; reindex + diff in UI. |
+| **Detail loss** | Real | Summary ≠ full document. For compliance/literal quotes, RAG or source attachment remains better. |
+| **Overlap with graph extract** | **High conceptually** | `textgraphsvc` already does “LLM organizes knowledge” → nodes/edges. Wiki M2 does the same → MD files. **Do not share tables**; can share patterns (job, prompt schema, Bifrost, metrics). Avoid two divergent extractors without reusing prompts/helpers. |
+| **Operations** | Reindex on prompt/LLM change | Same as changing `embedding_llm_id`; need `RecompileWikiJob` + policy “who wins” if admin hand-edited (M3). |
+| **Corpus scale** | Best at **tens–hundreds** of sources | Thousands of docs → huge index or overly generic topics. For massive UC-01, Hybrid RAG stays default. |
+| **Agent runtime** | More tool rounds | list → read → maybe follow = more latency/tokens at **query time** vs one RRF retrieve. Trade-off: full page context, no broken chunk. |
+| **Security** | Lower than write | Read-only reduces M10-style injection write; prompt injection risk remains in **source content** the LLM copies into the wiki. |
+| **Engineering complexity** | `XL` | Migration, materialize, LLM compile, storage layout, catalog, partition, tools, UI, reindex, quality tests. |
 
-### Qué no “arregla” M2 respecto al artículo
+### What M2 does not “fix” vs the article
 
-El artículo vende “sin RAG / sin embeddings”. M2 **sí evita vectores en retrieval**, pero **introduce** un LLM en indexación. La ventaja real es **inspeccionabilidad**, **páginas enteras** y —sobre todo— **desacoplo en query time** (ver §1.3), no “gratis e inmutable”.
+The article sells “no RAG / no embeddings”. M2 **avoids vectors in retrieval**, but **introduces** an LLM at index time. The real advantage is **inspectability**, **whole pages**, and — above all — **decoupling at query time** (see §1.3), not “free and immutable”.
 
-### 1.3 Acoplamiento al modelo: Wiki vs embeddings
+### 1.3 Model coupling: Wiki vs embeddings
 
 | | Embeddings (RAG) | Wiki M2 |
 |--|------------------|---------|
-| ¿Hace falta el mismo modelo al **buscar**? | **Sí.** Query y chunks deben vivir en el mismo espacio. Mezclar modelos = ruido. | **No.** El agente solo **lee Markdown**. Cualquier LLM de chat sirve. |
-| ¿Cambiar el modelo de indexación “rompe” lo ya indexado? | **Sí, de inmediato** si no re-embebes todo (o si mezclas vectores viejos/nuevos). | **No.** La wiki ya escrita sigue siendo texto válido. No hay espacio semántico que invalidar. |
-| ¿Conviene recompilar al cambiar `wiki_llm_id`? | N/A (obligatorio re-embed) | **Opcional.** Recompile = wiki *distinta* (topics/slugs pueden moverse), no un índice “corrupto”. |
-| ¿Rompe el proceso operativo? | Re-embed masivo = downtime/coste duro | Cambio de compiler LLM **sin** recompile = cero impacto en retrieval. Con recompile = coste + posible drift de estructura (bookmarks a paths). |
+| Need same model to **search**? | **Yes.** Query and chunks must live in the same space. Mixing models = noise. | **No.** The agent only **reads Markdown**. Any chat LLM works. |
+| Changing index model “breaks” what is indexed? | **Yes, immediately** if you do not re-embed everything (or if you mix old/new vectors). | **No.** Written wiki remains valid text. No semantic space to invalidate. |
+| Recompile when changing `wiki_llm_id`? | N/A (re-embed mandatory) | **Optional.** Recompile = *different* wiki (topics/slugs may move), not a “corrupt” index. |
+| Breaks operational process? | Mass re-embed = hard downtime/cost | Compiler LLM change **without** recompile = zero retrieval impact. With recompile = cost + possible structure drift (bookmarks to paths). |
 
 ```text
-  VECTORES                         WIKI
+  VECTORS                         WIKI
   ────────                         ────
   embed_model_A → vectors_A        wiki_llm_A → topics/*.md
-  embed_model_B → (incompatible)   wiki_llm_B → (opcional recompile)
-  query debe usar el mismo modelo  query: cualquier LLM lee el .md
+  embed_model_B → (incompatible)   wiki_llm_B → (optional recompile)
+  query must use same model        query: any LLM reads the .md
 ```
 
-**Conclusión:** no estáis acoplados a un único LLM en el sentido del embedding. El acoplamiento es solo en la **fase compile** (calidad/estilo de la wiki). El artefacto publicado es **portable** entre modelos de runtime.
+**Conclusion:** you are not tied to a single LLM in the embedding sense. Coupling is only in the **compile** phase (wiki quality/style). The published artifact is **portable** across runtime models.
 
-Implicaciones de producto:
+Product implications:
 
-1. **`wiki_llm_id`** por colección (compiler), independiente del LLM del agente; cambiarlo no invalida la wiki existente (§1.3).
-2. UI: aviso suave al cambiar compiler — “Recompile recommended…” — no error duro.
-3. **Fuentes anexas** en cada topic (`source_uri`).
-4. **Rebuild v1:** full recompile a petición; incremental = fase 2.
-5. **`wiki_revision`** para la revisión current.
-6. **M3 opcional:** edición admin con `user_edited`.
-7. **No** mezclar tablas `knowledge_graph_*`; reutilizar patrones de jobs/`textgraphsvc`.
-8. **UI admin KPIs + browser RO** (§1.4).
-9. **Prompt compile + Tika** (§1.5).
+1. **`wiki_llm_id`** per collection (compiler), independent of agent LLM; changing it does not invalidate existing wiki (§1.3).
+2. UI: soft warning on compiler change — “Recompile recommended…” — not a hard error.
+3. **Attached sources** on each topic (`source_uri`).
+4. **Rebuild v1:** full recompile on demand; incremental = phase 2.
+5. **`wiki_revision`** for current revision.
+6. **Optional M3:** admin edit with `user_edited`.
+7. **Do not** mix `knowledge_graph_*` tables; reuse job/`textgraphsvc` patterns.
+8. **Admin UI KPIs + RO browser** (§1.4).
+9. **Compile prompt + Tika** (§1.5).
 
-### 1.4 UI admin — KPIs y ficheros (requisito de producto)
+### 1.4 Admin UI — KPIs and files (product requirement)
 
-El valor de Wiki frente a vectores es que el admin **ve y entiende** el índice. La UI de detalle de la colección (`/knowledge`, panel tipo Wiki) debe exponer métricas y lectura de páginas **en el MVP**, no como nice-to-have.
+Wiki’s value vs vectors is that admin **sees and understands** the index. Collection detail UI (`/knowledge`, Wiki-style panel) must expose metrics and page reading **in MVP**, not as nice-to-have.
 
-#### KPIs (última compilación + acumulados)
+#### KPIs (last compile + cumulative)
 
-| KPI | Descripción | Persistencia sugerida |
+| KPI | Description | Suggested persistence |
 |-----|-------------|------------------------|
-| **Estado compile** | `idle` / `compiling` / `ready` / `failed` (+ error) | columnas o job status |
-| **Wiki revision** | id/generación actual | `wiki_revision` |
-| **Páginas generadas** | nº de `topics/*.md` (+ si `index.md` cuenta aparte) | `COUNT` catálogo / `wiki_page_count` |
-| **Tamaño total** | bytes en SeaweedFS (suma páginas + index) | `wiki_total_bytes` al cerrar job |
-| **Fuentes ingeridas** | nº docs/fuentes que alimentaron el compile | count de inputs del job |
-| **Tokens ingest/compile** | prompt + completion (y total) del `CompileWikiJob` | `wiki_prompt_tokens`, `wiki_completion_tokens` (última run); opcional histórico |
-| **Coste estimado** | opcional si hay precio/1k en LLM config | derivado o `wiki_cost_usd` |
-| **Duración generación** | wall time del compile | `wiki_last_compile_duration_ms` + `wiki_last_compiled_at` |
-| **Compiler LLM** | nombre/`wiki_llm_id` usado en la última run | snapshot en métricas |
-| **Lecturas agente** | opcional: sum `retrieved_count` del catálogo | agregado |
+| **Compile status** | `idle` / `compiling` / `ready` / `failed` (+ error) | columns or job status |
+| **Wiki revision** | current id/generation | `wiki_revision` |
+| **Pages generated** | count of `topics/*.md` (+ whether `index.md` counted separately) | catalog `COUNT` / `wiki_page_count` |
+| **Total size** | bytes in SeaweedFS (pages + index sum) | `wiki_total_bytes` on job close |
+| **Ingested sources** | doc/source count that fed compile | job input count |
+| **Ingest/compile tokens** | prompt + completion (and total) of `CompileWikiJob` | `wiki_prompt_tokens`, `wiki_completion_tokens` (last run); optional history |
+| **Estimated cost** | optional if 1k price in LLM config | derived or `wiki_cost_usd` |
+| **Generation duration** | compile wall time | `wiki_last_compile_duration_ms` + `wiki_last_compiled_at` |
+| **Compiler LLM** | name/`wiki_llm_id` used in last run | metrics snapshot |
+| **Agent reads** | optional: sum catalog `retrieved_count` | aggregate |
 
-Mostrar en cabecera del detalle (badges/fila de stats), alineado al patrón actual de `detail-doc-count` / status en `knowledge.astro`.
+Show in detail header (badges/stats row), aligned with current `detail-doc-count` / status pattern in `knowledge.astro`.
 
-#### Browser de ficheros (read-only)
+#### File browser (read-only)
 
-| Capacidad | Notas |
-|-----------|--------|
-| Listar árbol / tabla | `index.md` + `topics/*` (path, título, tamaño, updated_at) |
-| Abrir página | Visor Markdown **solo lectura** (preview renderizado + toggle fuente cruda) |
-| Descargar | Opcional MVP: download `.md` individual |
-| Buscar en lista | Filtro por título/path |
-| Enlace a sources | Desde frontmatter/`## Sources` → docs origen si existen |
-| Sin edición en MVP | Write/M3 = fase posterior; UI no ofrece save |
+| Capability | Notes |
+|------------|--------|
+| Tree / table list | `index.md` + `topics/*` (path, title, size, updated_at) |
+| Open page | Markdown viewer **read-only** (rendered preview + raw source toggle) |
+| Download | Optional MVP: download single `.md` |
+| List search | Filter by title/path |
+| Link to sources | From frontmatter/`## Sources` → origin docs if they exist |
+| No edit in MVP | Write/M3 = later phase; UI offers no save |
 
-API mínima (admin auth):
+Minimal API (admin auth):
 
 - `GET /api/v1/knowledge/{id}/wiki/stats` — KPIs
-- `GET /api/v1/knowledge/{id}/wiki/pages` — listado catálogo
-- `GET /api/v1/knowledge/{id}/wiki/pages/{path}` — contenido RO (o por page id)
+- `GET /api/v1/knowledge/{id}/wiki/pages` — catalog list
+- `GET /api/v1/knowledge/{id}/wiki/pages/{path}` — RO content (or by page id)
 
-El job `CompileWikiJob` **debe** escribir estos contadores al finalizar (éxito o fallo parcial), no calcularlos solo en el frontend listando S3.
+`CompileWikiJob` **must** write these counters on finish (success or partial failure), not compute them only in the frontend by listing S3.
 
-### 1.5 Prompt de compilación y Tika
+### 1.5 Compile prompt and Tika
 
-#### ¿Hay un prompt específico?
+#### Is there a specific prompt?
 
-**Sí.** M2 no es “sube el PDF al chat”: hay un **prompt de compilación** (`CompileWiki`) que instruye al LLM a producir la estructura wiki (p.ej. JSON/schema → `index` + lista de `{path, title, body_markdown, sources[], related[]}`), no prosa libre sin contrato.
+**Yes.** M2 is not “upload PDF to chat”: there is a **compilation prompt** (`CompileWiki`) that instructs the LLM to produce wiki structure (e.g. JSON/schema → `index` + list of `{path, title, body_markdown, sources[], related[]}`), not unconstrained prose.
 
-| Pieza | Comportamiento |
-|-------|----------------|
-| **Default** | Prompt de sistema/plantilla embebido en código (`wikisvc` / similar), versionado con el producto |
-| **Override** | `wiki_prompt_template` (o en `wiki_config` JSONB), editable por admin — mismo patrón que `extraction_prompt_template` del graph |
-| **Validación** | Reutilizar ideas de `ValidateUserPrompt` (tamaño, anti-injection); el override va como parte del user/content, no como system root si se puede evitar |
-| **Test/preview** | `POST .../wiki/compile-config/test` con texto de muestra → preview de páginas (como graph extraction-config/test) |
-| **Salida** | Schema estricto (JSON) validado en Go antes de escribir SeaweedFS; si falla → job `failed` / retry |
-| **Contexto** | Nombre de colección, lista de fuentes (`source_uri`, título) + **texto extraído** (posiblemente troceado por límites de contexto) |
+| Piece | Behavior |
+|-------|----------|
+| **Default** | System/template prompt embedded in code (`wikisvc` / similar), versioned with product |
+| **Override** | `wiki_prompt_template` (or in `wiki_config` JSONB), admin-editable — same pattern as graph `extraction_prompt_template` |
+| **Validation** | Reuse `ValidateUserPrompt` ideas (size, anti-injection); override goes as user/content part when possible, not as system root |
+| **Test/preview** | `POST .../wiki/compile-config/test` with sample text → page preview (like graph extraction-config/test) |
+| **Output** | Strict schema (JSON) validated in Go before writing SeaweedFS; on failure → job `failed` / retry |
+| **Context** | Collection name, source list (`source_uri`, title) + **extracted text** (possibly chunked for context limits) |
 
-El prompt del **agente en runtime** (chat) es otro: solo tools `list_wiki_index` / `read_wiki_page`. No reutiliza el prompt de compile.
+The **agent runtime** prompt (chat) is separate: only `list_wiki_index` / `read_wiki_page` tools. It does not reuse the compile prompt.
 
-#### ¿Hay que pasar por Tika?
+#### Must it go through Tika?
 
-**Sí, en el caso general** — mismo criterio que el ingest documental actual (`knowledgesvc` + `extraction.TikaClient`).
+**Yes, in the general case** — same criterion as current document ingest (`knowledgesvc` + `extraction.TikaClient`).
 
 ```text
-  upload/sync ──► SeaweedFS (blob original)
+  upload/sync ──► SeaweedFS (original blob)
                       │
                       ▼
-                   Tika extract ──► texto plano (extracted_text)
+                   Tika extract ──► plain text (extracted_text)
                       │
                       ▼
                CompileWikiJob + prompt ──► topics/*.md + index.md
 ```
 
-| Entrada | ¿Tika? | Notas |
-|---------|--------|--------|
-| PDF, DOCX, HTML, imágenes OCR, etc. | **Sí** | Sin texto no hay M2 útil |
-| `.md` / `.txt` / `text/plain` / `text/markdown` | **Bypass opcional** | Leer bytes como UTF-8; Tika sigue siendo fallback si falla el decode |
-| Fuentes ya texto (p.ej. paste API) | No | Directo al compile |
+| Input | Tika? | Notes |
+|-------|--------|--------|
+| PDF, DOCX, HTML, OCR images, etc. | **Yes** | No text = no useful M2 |
+| `.md` / `.txt` / `text/plain` / `text/markdown` | **Optional bypass** | Read bytes as UTF-8; Tika remains fallback if decode fails |
+| Text sources already (e.g. paste API) | No | Straight to compile |
 
-**Importante:** Tika **no** sustituye al LLM. Solo produce texto. El LLM **organiza** ese texto en wiki. Tampoco hace falta el pipeline chunk→embed de RAG en el path hot de Wiki (salvo que en el futuro se ofrezca híbrido).
+**Important:** Tika **does not** replace the LLM. It only produces text. The LLM **organizes** that text into a wiki. RAG chunk→embed pipeline is not required on Wiki hot path (unless hybrid is offered later).
 
-**Límite de contexto:** si el corpus extraído supera la ventana del `wiki_llm`, el job debe **particionar** (map-reduce: compile por lotes de fuentes → merge de topics, o outline primero y luego rellenar). Eso es parte del coste `XL` de M2; documentar en el plan de implementación.
+**Context limit:** if extracted corpus exceeds `wiki_llm` window, job must **partition** (map-reduce: compile per source batch → merge topics, or outline first then fill). Part of M2 `XL` cost; document in implementation plan.
 
 ---
 
-## 1. Qué propone el artículo
+## 1. What the article proposes
 
-Idea central: la memoria a largo plazo del agente **no necesita vectores**. Bastan archivos Markdown enlazados:
+Core idea: long-term agent memory **does not need vectors**. Linked Markdown files are enough:
 
 ```
 memory/
-├── index.md              ← índice unificado (topics, fechas, retrieved, rank)
+├── index.md              ← unified index (topics, dates, retrieved, rank)
 └── topics/
     ├── your_agent.md
     ├── user_preferences.md
     └── gpu_benchmarks.md
 ```
 
-Flujo:
+Flow:
 
-1. El agente **crea/actualiza** un `.md` con el contenido a recordar.
-2. Añade referencias en el **índice** y en el archivo origen.
-3. Al recordar: lee `index.md`, ordena por rank (retrievals + recencia), carga top-N y **sigue enlaces** entre topics.
+1. The agent **creates/updates** an `.md` with content to remember.
+2. Adds references in the **index** and in the source file.
+3. When remembering: read `index.md`, sort by rank (retrievals + recency), load top-N and **follow links** between topics.
 
-Críticas a RAG que el autor destaca:
+RAG criticisms the author highlights:
 
-| Problema RAG | Afirmación del artículo |
-|--------------|-------------------------|
-| Chunking | Corta información a mitad; “acceptable” ~60% de retrievals útiles |
-| Cambio de embedding model | Re-embed de **todo** el corpus; espacio semántico incompatible |
-| Opacidad | Vector DB no inspeccionable; Markdown sí |
+| RAG problem | Article claim |
+|-------------|---------------|
+| Chunking | Cuts information mid-way; “acceptable” ~60% useful retrievals |
+| Embedding model change | Re-embed **entire** corpus; incompatible semantic space |
+| Opacity | Vector DB not inspectable; Markdown is |
 
-Ranking propuesto: más retrievals → mayor rank; boost de recencia; sin cosine similarity.
+Proposed ranking: more retrievals → higher rank; recency boost; no cosine similarity.
 
-### 1.1 Variante de producto en GratiaMesh (acordada)
+### 1.1 GratiaMesh product variant (agreed)
 
-**Cerrado (2026-07-20):**
+**Closed (2026-07-20):**
 
-| Decisión | Valor |
+| Decision | Value |
 |----------|-------|
-| Tipo | Nuevo **`source_type=wiki`** (label UI “Wiki”; páginas en Markdown) |
-| Compilación | **M2** — job LLM organiza topics + índice + enlaces |
-| Almacenamiento | SeaweedFS: `index.md` + `topics/*.md` |
+| Type | New **`source_type=wiki`** (UI label “Wiki”; pages in Markdown) |
+| Compilation | **M2** — LLM job organizes topics + index + links |
+| Storage | SeaweedFS: `index.md` + `topics/*.md` |
 | Graph | **No** |
-| Agente | **Solo lectura** |
-| Retrieval | Tools sobre índice + páginas; **sin** chunks/embeddings en path hot |
+| Agent | **Read-only only** |
+| Retrieval | Tools on index + pages; **no** chunks/embeddings on hot path |
 
 ```mermaid
 flowchart LR
   Src["Upload / sync"] --> Store["SeaweedFS original"]
-  Store --> Tika["Tika extract (o bypass .md/.txt)"]
-  Tika --> Job["CompileWikiJob + prompt M2"]
+  Store --> Tika["Tika extract (or bypass .md/.txt)"]
+  Tika --> Job["CompileWikiJob + M2 prompt"]
   Job --> S3["SeaweedFS: index.md + topics/*.md"]
-  Job --> Cat["PG: catálogo páginas + revision + KPIs"]
-  Agent["Agente knowledge_ids"] --> Tools["list_wiki_index / read_wiki_page"]
+  Job --> Cat["PG: page catalog + revision + KPIs"]
+  Agent["Agent knowledge_ids"] --> Tools["list_wiki_index / read_wiki_page"]
   Tools --> Cat
   Tools --> S3
 ```
 
-| Pieza | Comportamiento |
-|-------|----------------|
-| **Colección** | `source_type=wiki`; `wiki_llm_id` opcional; entra en `agents.knowledge_ids` |
-| **Ingest** | Fuentes → Tika → **CompileWiki** (M2) → escribe `.md` + catálogo |
-| **Catálogo** | PG: path, title, rank counters, storage_key, wiki_revision |
-| **Retrieval** | Partition fuera de `BuildRetriever`; tools RO en `BuildToolset` |
-| **Write agente** | Deshabilitado |
+| Piece | Behavior |
+|-------|----------|
+| **Collection** | `source_type=wiki`; optional `wiki_llm_id`; in `agents.knowledge_ids` |
+| **Ingest** | Sources → Tika → **CompileWiki** (M2) → writes `.md` + catalog |
+| **Catalog** | PG: path, title, rank counters, storage_key, wiki_revision |
+| **Retrieval** | Partition outside `BuildRetriever`; RO tools in `BuildToolset` |
+| **Agent write** | Disabled |
 
-¿Por qué **Wiki** y no “Markdown”? Markdown es el **formato** de página; Wiki es el **modo de conocimiento** (índice + topics enlazados compilados). En CHECK/API: `wiki`. En UI: “Wiki”.
+Why **Wiki** and not “Markdown”? Markdown is the page **format**; Wiki is the **knowledge mode** (compiled index + linked topics). In CHECK/API: `wiki`. In UI: “Wiki”.
 
 ---
 
-## 2. Estado GratiaMesh (mapas de memoria / knowledge)
+## 2. GratiaMesh state (memory / knowledge maps)
 
-GratiaMesh ya tiene **tres capas distintas** que el artículo mezcla bajo “agent memory”:
+GratiaMesh already has **three distinct layers** the article mixes under “agent memory”:
 
-| Capa | Qué es hoy | ¿Es la memoria del artículo? |
-|------|------------|------------------------------|
-| **Session memory** | `internal/agents/memory` → `PostgresMessageStore` (historial de chat) | No — corto plazo, turnos |
-| **Document RAG** | `source_type` ∈ `files\|s3\|drive\|git\|web\|rss\|microsoft365` → Tika → chunk → embed → RRF | No — knowledge **externo** indexado; lectura dominante |
-| **Graph memory** | `source_type=graph` → nodos/aristas en PG; tools `search_graph_nodes`, `traverse_graph`, `mutate_graph` | **Pariente cercano** — linked knowledge, escritura agente, sin Tika/chunk en MVP |
+| Layer | What exists today | Is it the article’s memory? |
+|------|---------------------|----------------------------|
+| **Session memory** | `internal/agents/memory` → `PostgresMessageStore` (chat history) | No — short term, turns |
+| **Document RAG** | `source_type` ∈ `files\|s3\|drive\|git\|web\|rss\|microsoft365` → Tika → chunk → embed → RRF | No — **external** indexed knowledge; read-dominated |
+| **Graph memory** | `source_type=graph` → nodes/edges in PG; tools `search_graph_nodes`, `traverse_graph`, `mutate_graph` | **Close relative** — linked knowledge, agent writes, no Tika/chunk in MVP |
 
-Además:
+Also:
 
-- **Git knowledge** ya puede ingerir un repo de Markdown (wiki Obsidian/GitBook) **vía RAG** (sí chunk/embed).
-- **Skills** en presets son `.md` estáticos de instrucción, no memoria mutable.
-- **Fase 4 graph** añadió embeddings opcionales en nodos → reaparece el “re-embed tax” que el artículo critica, pero **solo en el grafo semántico**, no en la lectura tool-driven básica.
+- **Git knowledge** can already ingest a Markdown repo (Obsidian/GitBook wiki) **via RAG** (yes chunk/embed).
+- **Skills** in presets are static instruction `.md`, not mutable memory.
+- **Phase 4 graph** added optional node embeddings → “re-embed tax” the article criticizes returns, but **only on semantic graph**, not basic tool-driven reads.
 
 ```mermaid
 flowchart TB
-  subgraph short["Corto plazo"]
+  subgraph short["Short term"]
     SM[PostgresMessageStore]
   end
-  subgraph long["Largo plazo / knowledge"]
-    RAG[Document RAG híbrido]
+  subgraph long["Long term / knowledge"]
+    RAG[Hybrid document RAG]
     GR[Graph memory PG]
-    MD["Markdown wiki (propuesto artículo)"]
+    MD["Markdown wiki (article proposal)"]
   end
   Agent --> SM
   Agent -->|pre-inject + search_knowledge| RAG
   Agent -->|tools sync/async| GR
   Agent -.->|tools read/write index| MD
-  MD -.->|solape fuerte| GR
+  MD -.->|strong overlap| GR
 ```
 
 ---
 
-## 3. Comparación con tipos existentes y planeados
+## 3. Comparison with existing and planned types
 
-### 3.1 Matriz
+### 3.1 Matrix
 
-| Dimensión | Document RAG | Graph (`graph`) | Git → RAG | Markdown wiki (artículo) |
+| Dimension | Document RAG | Graph (`graph`) | Git → RAG | Markdown wiki (article) |
 |-----------|--------------|-----------------|-----------|---------------------------|
-| Unidad | Chunk + embedding | Nodo / arista | Archivo → chunks | Página `.md` completa |
-| Enlaces | Implícitos (similitud) | Explícitos (`edges`) | Path / commit | Enlaces Markdown |
-| Escritura agente | No (ingest externo) | Sí (`mutate_graph`) | No (sync pull) | Sí (crear/editar páginas) |
-| Inspección humana | Parcial (UI docs) | UI Cytoscape + JSON props | Repo git | Cualquier editor |
-| Escala corpus | Miles–decenas de miles docs | Cientos–miles nodos | Igual RAG | Decenas–cientos topics (luego degrada) |
-| Re-embed al cambiar modelo | Sí (todo) | Opcional Fase 4 | Sí | No |
-| Chunking | Sí | No (MVP) | Sí | No |
-| Multi-hop | Débil | Fuerte (BFS/CTE) | Débil | Medio (seguir links) |
-| Encaje UC-01 enterprise | **Núcleo** | Complemento relacional | Fuente file-like | Preferencias / scratchpad agente |
-| Implementado | ✅ | ✅ Fases 1–4 | ✅ | ❌ |
+| Unit | Chunk + embedding | Node / edge | File → chunks | Full `.md` page |
+| Links | Implicit (similarity) | Explicit (`edges`) | Path / commit | Markdown links |
+| Agent write | No (external ingest) | Yes (`mutate_graph`) | No (sync pull) | Yes (create/edit pages) |
+| Human inspection | Partial (docs UI) | Cytoscape UI + JSON props | Git repo | Any editor |
+| Corpus scale | Thousands–tens of thousands docs | Hundreds–thousands nodes | Same as RAG | Tens–hundreds topics (then degrades) |
+| Re-embed on model change | Yes (all) | Optional Phase 4 | Yes | No |
+| Chunking | Yes | No (MVP) | Yes | No |
+| Multi-hop | Weak | Strong (BFS/CTE) | Weak | Medium (follow links) |
+| UC-01 enterprise fit | **Core** | Relational complement | File-like source | Preferences / agent scratchpad |
+| Implemented | ✅ | ✅ Phases 1–4 | ✅ | ❌ |
 
-### 3.2 Críticas del artículo vs realidad GratiaMesh
+### 3.2 Article criticisms vs GratiaMesh reality
 
-| Crítica | En GratiaMesh | Mitigación ya prevista |
-|---------|---------------|------------------------|
-| Chunking rompe contexto | Real (800/100 hardcoded) | `PLAN_RETRIEVAL_TESTING_TOOL`, parent-child chunking en backlog |
-| Re-embed al cambiar modelo | Real (`embedding_llm_id` por colección; reindex) | Reindex job; graph tiene `ReembedGraphEntitiesJob` |
-| RAG “siempre” | No — graph es tool-only; `rag_mode` (`always`/`tool_only`/`auto`) | Ya existe partición vector vs graph |
-| Opacidad | Chunks en PG + UI; no es “caja negra” total | Citas / retrieval testing P1 |
+| Criticism | In GratiaMesh | Mitigation already planned |
+|---------|---------------|---------------------------|
+| Chunking breaks context | Real (800/100 hardcoded) | `PLAN_RETRIEVAL_TESTING_TOOL`, parent-child chunking in backlog |
+| Re-embed on model change | Real (`embedding_llm_id` per collection; reindex) | Reindex job; graph has `ReembedGraphEntitiesJob` |
+| RAG “always” | No — graph is tool-only; `rag_mode` (`always`/`tool_only`/`auto`) | Vector vs graph partition exists |
+| Opacity | Chunks in PG + UI; not total “black box” | Citations / retrieval testing P1 |
 
-Conclusión: las críticas son **válidas para corpora documentales**, pero GratiaMesh ya ofrece un escape hatch (**graph**) sin abandonar RAG donde sí aporta (UC-01).
+Conclusion: criticisms are **valid for document corpora**, but GratiaMesh already offers an escape hatch (**graph**) without abandoning RAG where it helps (UC-01).
 
-### 3.3 Solape con Graph Memory
+### 3.3 Overlap with Graph Memory
 
-El artículo es, en la práctica, un **grafo de documentos** con:
+The article is, in practice, a **document graph** with:
 
-| Artículo | Equivalente graph |
+| Article | Graph equivalent |
 |----------|-------------------|
-| Topic file | Nodo + `properties.body` (Markdown) |
+| Topic file | Node + `properties.body` (Markdown) |
 | Related Memories links | Edges `rel_type=related` |
-| `index.md` tabla | Vista materializada / query `ORDER BY retrieved_count, updated_at` |
-| Rank | Columna o fórmula en `graph_config` |
-| Agente escribe | `mutate_graph` (ya async + auditoría) |
+| `index.md` table | Materialized view / query `ORDER BY retrieved_count, updated_at` |
+| Rank | Column or formula in `graph_config` |
+| Agent writes | `mutate_graph` (already async + audit) |
 
-**Gap real hoy:** nodos graph son `name` + `properties` JSONB; no hay UX de “página Markdown”, ni índice rank-first, ni tools `read_page` / `upsert_page` orientados a prosa. La mutación es de grafo estructurado, no de wiki.
+**Real gap today:** graph nodes are `name` + `properties` JSONB; no “Markdown page” UX, no rank-first index, no prose-oriented `read_page` / `upsert_page` tools. Mutation is structured graph, not wiki.
 
-### 3.4 Fuentes planeadas (no confundir)
+### 3.4 Planned sources (do not confuse)
 
-Del [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md): Confluence, Notion, SMB, SQL retrievers, etc. son **ingest externo → RAG**, no memoria writable del agente. Un `md_wiki` **no** sustituye esos conectores.
-
----
-
-## 4. Opciones de implementación en GratiaMesh
-
-### Opción elegida — `source_type=wiki` (M2, read-only)
-
-1. Migración: CHECK `wiki` + tabla `knowledge_wiki_pages` + `wiki_llm_id`, `wiki_revision`.
-2. `CompileWikiJob`: texto fuente → LLM → escribe `topics/*.md` + `index.md` en SeaweedFS + catálogo.
-3. Partition + tools RO: `list_wiki_index`, `read_wiki_page`.
-4. UI admin: wizard “Wiki”, panel KPIs (§1.4), browser de ficheros **read-only**, estado compile; sin “agent write”.
-5. Recompile full en v1; M3 (edición admin) opcional en fase 2.
-
-Complejidad: `XL` / riesgo `alto` — ver §1.2.
-
-### Opción B (graph topic pages) — descartada
-
-### Opción C (git→RAG) / D (skill) — no aplican
+From [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md): Confluence, Notion, SMB, SQL retrievers, etc. are **external ingest → RAG**, not agent-writable memory. `md_wiki` **does not** replace those connectors.
 
 ---
 
-## 5. Decisión de producto
+## 4. Implementation options in GratiaMesh
 
-### Acordado
+### Chosen option — `source_type=wiki` (M2, read-only)
 
-1. **`source_type=wiki`**, páginas Markdown en object storage.
-2. Compilación **M2** (LLM), rol análogo a indexar vectores pero artefacto = wiki.
-3. Agente **solo lectura**; sin graph nodes.
-4. No sustituye Document RAG.
-5. **Admin UI:** KPIs de compile + abrir ficheros RO (§1.4).
-6. **Prompt compile** dedicado + **Tika** en ingest de fuentes no-texto (§1.5).
+1. Migration: CHECK `wiki` + `knowledge_wiki_pages` table + `wiki_llm_id`, `wiki_revision`.
+2. `CompileWikiJob`: source text → LLM → writes `topics/*.md` + `index.md` in SeaweedFS + catalog.
+3. Partition + RO tools: `list_wiki_index`, `read_wiki_page`.
+4. Admin UI: “Wiki” wizard, KPI panel (§1.4), **read-only** file browser, compile status; no “agent write”.
+5. Full recompile in v1; optional M3 (admin edit) in phase 2.
 
-### Pendiente de implementación (no de producto)
+Complexity: `XL` / risk `high` — see §1.2.
 
-- Plan técnico detallado (`PLAN_WIKI_KNOWLEDGE.md` o sección en este doc) cuando se priorice.
-- Política incremental vs full rebuild; modelo default `wiki_llm_id`.
+### Option B (graph topic pages) — discarded
+
+### Options C (git→RAG) / D (skill) — not applicable
+
+---
+
+## 5. Product decision
+
+### Agreed
+
+1. **`source_type=wiki`**, Markdown pages in object storage.
+2. **M2** compilation (LLM), role analogous to indexing vectors but artifact = wiki.
+3. Agent **read-only only**; no graph nodes.
+4. Does not replace Document RAG.
+5. **Admin UI:** compile KPIs + open files RO (§1.4).
+6. Dedicated **compile prompt** + **Tika** on non-text source ingest (§1.5).
+
+### Pending implementation (not product)
+
+- Detailed technical plan (`PLAN_WIKI_KNOWLEDGE.md` or section in this doc) when prioritized.
+- Incremental vs full rebuild policy; default `wiki_llm_id` model.
 
 ### No-Go
 
-- Write tools para el agente.
-- Mezclar tablas graph.
-- Usar Wiki como default en corpora masivos UC-01 (mantener Hybrid RAG).
+- Write tools for the agent.
+- Mix graph tables.
+- Use Wiki as default on massive UC-01 corpora (keep Hybrid RAG).
 
 ---
 
-## 6. Detonantes para promover a P1 / implementación
+## 6. Triggers to promote to P1 / implementation
 
-| Destino | Detonante |
+| Target | Trigger |
 |---------|-----------|
-| **Plan + MVP Wiki M2** | Prioridad de producto / piloto con corpus pequeño–mediano donde la wiki legible aporte más que RRF |
-| **M3 UI edit** | Admins piden editar topics sin recompile completo |
-| **Incremental compile** | Coste full-rebuild inaceptable |
+| **Plan + MVP Wiki M2** | Product priority / pilot with small–medium corpus where readable wiki beats RRF |
+| **M3 UI edit** | Admins need to edit topics without full recompile |
+| **Incremental compile** | Full-rebuild cost unacceptable |
 
-Estado actual: investigación + decisiones cerradas; **listo para plan** cuando salga de “prioridad baja”.
+Current state: research + closed decisions; **ready to plan** when it leaves “low priority”.
 
 ---
 
-## 7. Riesgos y anti-patrones
+## 7. Risks and anti-patterns
 
-| Riesgo | Mitigación |
+| Risk | Mitigation |
 |--------|------------|
-| Índice enorme en un solo tool result | Paginar `list_markdown_index` (top por rank + query opcional) |
-| Escala > ~200 páginas sin búsqueda | ILIKE/`pg_trgm` en catálogo **sin** embeddings |
-| Listar S3 en cada tool call | Catálogo PG obligatorio; S3 = blob store |
-| Confundir con graph / session memory | `source_type` distinto; docs UI |
-| Esperar “mapa” del artículo con solo M1 | Documentar que Related links ricos = M2 o edición M3 |
+| Huge index in one tool result | Paginate `list_markdown_index` (top by rank + optional query) |
+| Scale > ~200 pages without search | ILIKE/`pg_trgm` on catalog **without** embeddings |
+| List S3 on every tool call | PG catalog mandatory; S3 = blob store |
+| Confuse with graph / session memory | Distinct `source_type`; UI docs |
+| Expect article “map” with M1 only | Document that rich Related links = M2 or M3 editing |
 
 ---
 
-## 8. Checklist MVP (`wiki`, M2, read-only)
+## 8. MVP checklist (`wiki`, M2, read-only)
 
-- [ ] Plan de implementación (prompts, full recompile, `wiki_llm_id`, layout S3, métricas job, map-reduce si contexto corto)
-- [ ] Migración `source_type=wiki` + tabla páginas + revision + columnas KPI (§1.4)
-- [ ] Prompt default + `wiki_prompt_template` + validación + preview test (§1.5)
-- [ ] Extracción: Tika (reuse `knowledgesvc`) + bypass texto/Markdown
-- [ ] `CompileWikiJob` + persistir tokens/duración/bytes/page_count al cerrar
+- [ ] Implementation plan (prompts, full recompile, `wiki_llm_id`, S3 layout, job metrics, map-reduce if short context)
+- [ ] Migration `source_type=wiki` + pages table + revision + KPI columns (§1.4)
+- [ ] Default prompt + `wiki_prompt_template` + validation + preview test (§1.5)
+- [ ] Extraction: Tika (reuse `knowledgesvc`) + text/Markdown bypass
+- [ ] `CompileWikiJob` + persist tokens/duration/bytes/page_count on close
 - [ ] API `wiki/stats`, `wiki/pages`, `wiki/pages/{path}` (RO)
-- [ ] Partition + tools RO agente; sin embeddings en path hot
-- [ ] UI wizard Wiki + panel KPIs + browser/visor MD RO + editor prompt compile
-- [ ] Tests (fixture LLM + stats) + 1 E2E; citar `source_uri` en páginas
-- [ ] Actualizar `KNOWLEDGE_SOURCES_PLAN.md` catálogo
+- [ ] Partition + agent RO tools; no embeddings on hot path
+- [ ] Wiki wizard UI + KPI panel + RO MD browser/viewer + compile prompt editor
+- [ ] Tests (LLM fixture + stats) + 1 E2E; cite `source_uri` on pages
+- [ ] Update `KNOWLEDGE_SOURCES_PLAN.md` catalog
 
 ---
 
-## 9. Referencias internas
+## 9. Internal references
 
-| Doc | Uso |
+| Doc | Use |
 |-----|-----|
-| [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) / `textgraphsvc` | Patrón job LLM de organización (reutilizar ideas, **no** tablas) |
-| [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) | Catálogo `source_type` |
-| [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) | Hybrid RRF default documental |
+| [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) / `textgraphsvc` | LLM organization job pattern (reuse ideas, **not** tables) |
+| [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) | `source_type` catalog |
+| [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) | Hybrid RRF default for documents |
 | [`PLAN_AGENTIC_RAG.md`](PLAN_AGENTIC_RAG.md) | Retrieve-as-tool |
