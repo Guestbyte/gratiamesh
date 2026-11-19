@@ -18,6 +18,8 @@ Official mascot definition document. Source of truth for illustration, UI, favic
 
 **Name:** *Grati* evokes *gratia* (Latin: grace, gratitude, gift). No prefixes or titles.
 
+**Project root:** GratiaMesh itself is named for that gratitude — experience given back as free, usable software. The maintainer practice is **learn-it-all** (land lessons as something that runs). See [`../WHY_GRATIAMESH.md`](../WHY_GRATIAMESH.md).
+
 **Single form:** exists only as an **adult moth**. No larva or cocoon variant as a character.
 
 ---

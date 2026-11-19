@@ -3,7 +3,8 @@
 **Plain-language, operational** guidance for administrators and educators. Complements the Apache-2.0 license and [`SECURITY.md`](../SECURITY.md).  
 Based on principles of **stewardship of people affected by AI**, transparency, and data sovereignty — not legal advice.
 
-Product strategy: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.
+Product strategy: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.  
+Name and founding intent (gratitude / learn-it-all): [`WHY_GRATIAMESH.md`](WHY_GRATIAMESH.md).
 
 ---
 

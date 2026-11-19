@@ -2,6 +2,19 @@
 
 > Audience: landing, pitch, OSS, professional-services sales. Aligned with [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5 (*experience first*).
 
+## 0. Founder ethos (tone, not the buyer thesis)
+
+**Do not lead sales with this.** Buyers buy governed context + eval. Keep the founder story in About / README / brand:
+
+- ***Gratia*** = Latin *gratitude* — the software is a dump of lived experience into one free, usable platform (Apache-2.0, no feature gates).
+- ***Learn-it-all*** — opposite of know-it-all: keep learning, and land each useful lesson as something that **runs** in GratiaMesh (code, preset, guardrail, eval), not a private note pile.
+
+Canonical write-up: [`WHY_GRATIAMESH.md`](WHY_GRATIAMESH.md). Brand gift metaphor: [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md).
+
+**Voice tip:** gratitude and reciprocity may appear in “why we open-source”; the hero stays *“Connect your knowledge. Govern your AI.”*
+
+---
+
 ## 1. Thesis in one sentence
 
 **GratiaMesh is the platform where you run agents with governed context — and where you prove, with your own data, that those agents are ready for production.**

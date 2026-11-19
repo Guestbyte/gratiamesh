@@ -14,6 +14,8 @@ This document defines GratiaMesh’s commercial and license model (Go + Bifrost 
 
 **Thin engine, generous presets:** few mechanisms in code; packs in [`presets/education/`](../presets/education/) and enterprise.
 
+**Founding intent:** the name *gratia* (Latin: gratitude) and the **learn-it-all** habit — apply what you learn as working software others can use for free — are documented in [`WHY_GRATIAMESH.md`](WHY_GRATIAMESH.md). Open Max + Services is the economic shape of that intent: software free; paid human help optional.
+
 ---
 
 ## 0.5 Positioning principle: *experience first*

@@ -86,6 +86,7 @@ docker compose --profile memory --profile public down   # stop; volumes kept
 | Contribute code | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) · [docs/TESTING.md](docs/TESTING.md) |
 | Security / ethics | [SECURITY.md](SECURITY.md) · [docs/ETHICAL_USE.md](docs/ETHICAL_USE.md) |
 | Strategy (OSS + services) | [docs/OPEN_SOURCE_STRATEGY.md](docs/OPEN_SOURCE_STRATEGY.md) |
+| Why the name / learn-it-all | [docs/WHY_GRATIAMESH.md](docs/WHY_GRATIAMESH.md) |
 | Full index | [docs/README.md](docs/README.md) |
 
 Architecture diagrams: [docs/C4.md](docs/C4.md). API docs appear on a running instance at `/docs` (OpenAPI).
@@ -133,6 +134,12 @@ Deeper: [ARCHITECTURE.md](ARCHITECTURE.md).
 - Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
 - Rotate the bootstrap `root` password on every new install.
 - Set a strong `JWT_SECRET` (≥ 32 random bytes) in `.env`.
+
+---
+
+## Name and intent
+
+**Gratia** (Latin: *gratitude*) — the project is a way to give back: experience dumped into one self-hostable platform anyone can use for free. The working habit is **learn-it-all**: what we learn, we try to leave as something that *runs* here. Full note: [docs/WHY_GRATIAMESH.md](docs/WHY_GRATIAMESH.md).
 
 ---
 

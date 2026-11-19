@@ -17,6 +17,7 @@ Replaces the archived Python stack (outside the OSS tree). **OSS** product Apach
 - Static Astro frontend embedded via `go:embed` in `internal/static/web/dist`.
 - Product = **governed context platform** (L1→L2 maturity); **not** an SDLC ADP/IDP — see `docs/OPEN_SOURCE_STRATEGY.md`.
 - License = **Open Max + Services** (Apache-2.0; no feature gates) — see `docs/OPEN_SOURCE_STRATEGY.md`.
+- **Name / ethos:** *gratia* (Latin: gratitude) + **learn-it-all** (land lessons as runnable software) — see `docs/WHY_GRATIAMESH.md`.
 
 ---
 
