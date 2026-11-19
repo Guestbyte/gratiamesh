@@ -1,72 +1,72 @@
-# Flujos funcionales
+# Functional flows
 
-Diagramas de secuencia en D2. La fuente está en `docs/flows/` y el PNG en `docs/assets/`. Se regeneran con `make diagrams` (`d2` en el PATH; el PNG usa `rsvg-convert`).
+Sequence diagrams in D2. Sources live in `docs/flows/` and PNGs in `docs/assets/`. Regenerate with `make diagrams` (`d2` on PATH; PNG uses `rsvg-convert`).
 
-La estructura estática está en el modelo C4: [`C4.md`](C4.md).
+Static structure is in the C4 model: [`C4.md`](C4.md).
 
-## Chat (`/app`) y `/v1/responses`
+## Chat (`/app`) and `/v1/responses`
 
-Una sesión lleva **un** `llm_id` o **un** `agent_id`.
+A session carries **one** `llm_id` or **one** `agent_id`.
 
-- Con modelo, `/app` llama a `POST /api/v1/chat/sessions/{id}/run`. La API comprueba la cuota, guarda el mensaje, manda el historial a Bifrost y persiste la respuesta y el usage.
-- Con agente, `/app` llama a `POST /api/v1/agents/{id}/run?stream=1`. El detalle del run está en el diagrama de agentes. La respuesta al navegador es un frame SSE.
-- `POST /v1/responses` hace passthrough a Bifrost si el modelo público es un LLM, o entra en `agentrun` si es un agente. Las dos flechas del tercer diagrama son alternativas.
+- With a model, `/app` calls `POST /api/v1/chat/sessions/{id}/run`. The API checks quota, stores the message, sends history to Bifrost, and persists the response and usage.
+- With an agent, `/app` calls `POST /api/v1/agents/{id}/run?stream=1`. Run detail is in the agents diagram. The browser receives an SSE frame stream.
+- `POST /v1/responses` passes through to Bifrost if the public model is an LLM, or enters `agentrun` if it is an agent. The two arrows on the third diagram are alternatives.
 
-![Chat de la app, run de agente y API responses](assets/flow-chat.png)
+![App chat, agent run, and responses API](assets/flow-chat.png)
 
-## Agentes
+## Agents
 
-`agentrun` elige el modo del agente:
+`agentrun` picks the agent mode:
 
-- **leaf**: un grafo eino, con su modelo, su RAG y sus tools.
-- **supervisor**: el modelo llama a **un** especialista en el turno y resume.
-- **chain**: ejecuta los pasos en orden; cada paso es otro leaf. Mis Documentos solo entran en el agente raíz.
-- **external**: no se ejecuta.
+- **leaf**: one eino graph, with its model, RAG, and tools.
+- **supervisor**: the model calls **one** specialist in the turn and summarizes.
+- **chain**: runs steps in order; each step is another leaf. My Documents only attach to the root agent.
+- **external**: not executed.
 
-Antes del grafo se aplican guardrails, cuota y el chequeo de PII. El retriever junta el knowledge del agente con los documentos personales del usuario, filtrados por ACL. El toolset efectivo respeta `agents.tool_policy` (allow/deny por nombre). Las tools de riesgo pueden parar en HITL (aprobación hoy en Manage → Audit; bandeja Operate postergada). Un run `async` encola `AgentRunJob` y el worker repite el mismo camino.
+Before the graph, guardrails, quota, and PII checks apply. The retriever merges agent knowledge with the user’s personal documents, filtered by ACL. The effective toolset respects `agents.tool_policy` (allow/deny by name). High-risk tools may stop at HITL (approval today in Manage → Audit; Operate inbox deferred). An `async` run enqueues `AgentRunJob` and the worker follows the same path.
 
-![Run de un agente](assets/flow-agents.png)
+![Agent run](assets/flow-agents.png)
 
 ## Knowledge
 
-El upload y los sync (S3, Drive, Git, web, RSS, Microsoft 365) dejan el objeto en SeaweedFS y un documento `pending`. El worker extrae el texto (Tika o el extractor interno; el OCR tiene tope por proceso), pide embeddings al modelo de la colección vía Bifrost y guarda chunks y vectores. La búsqueda híbrida fusiona pgvector y FTS con RRF. Un reindex manual encola `ReindexKnowledgeJob`.
+Upload and sync (S3, Drive, Git, web, RSS, Microsoft 365) store the object in SeaweedFS and a `pending` document. The worker extracts text (Tika or the internal extractor; OCR has a per-process cap), requests embeddings from the collection model via Bifrost, and stores chunks and vectors. Hybrid search fuses pgvector and FTS with RRF. Manual reindex enqueues `ReindexKnowledgeJob`.
 
-![Ingesta y búsqueda de knowledge](assets/flow-knowledge.png)
+![Knowledge ingest and search](assets/flow-knowledge.png)
 
-## Providers y modelos
+## Providers and models
 
-La clave vive en `llm_providers`, sellada. El modelo (`llms`) no guarda clave: apunta al provider. `ReconcileBifrostJob` espeja providers y modelos en Bifrost. En cada llamada, chat, agente o eval resuelven la clave con `ResolveLLMAPIKey`.
+The key lives in `llm_providers`, sealed. The model (`llms`) does not store a key: it points at the provider. `ReconcileBifrostJob` mirrors providers and models in Bifrost. On each call, chat, agent, or eval resolves the key via `ResolveLLMAPIKey`.
 
-![Providers, modelos y reconciliación con Bifrost](assets/flow-models.png)
+![Providers, models, and Bifrost reconciliation](assets/flow-models.png)
 
-## Tools y datasources
+## Tools and datasources
 
-Vocabulario **Tools / Skills / Knowledge Bases** y mapeo al producto: [`AGENT_CONTEXT_PRIMITIVES.md`](AGENT_CONTEXT_PRIMITIVES.md).
+Vocabulary **Tools / Skills / Knowledge Bases** and product mapping: [`AGENT_CONTEXT_PRIMITIVES.md`](AGENT_CONTEXT_PRIMITIVES.md).
 
-El catálogo admite `mcp`, `platform`, `api`, `sql` y `rag`. En el run solo se ejecutan **mcp** (HTTP `/mcp` al sandbox) y **platform** (acciones `gm_*` en proceso). `api`, `sql` y `rag` se guardan y no entran en el grafo. Si el agente tiene knowledge, el run añade `search_knowledge` aparte de ese catálogo.
+The catalog supports `mcp`, `platform`, `api`, `sql`, and `rag`. At run time only **mcp** (HTTP `/mcp` to the sandbox) and **platform** (`gm_*` in-process actions) execute. `api`, `sql`, and `rag` are stored but do not enter the graph. If the agent has knowledge, the run adds `search_knowledge` separately from that catalog.
 
-Un datasource es una conexión: Postgres, Git, S3 o Drive. El probe usa un dialer que bloquea hosts inseguros. MySQL está reconocido y el probe responde que no hay driver. Un data agent (`POST /api/v1/data-agents/{id}/ask`) genera SQL, lo valida, lo ejecuta y deja la invocación en `data_agent_invocations`. No es un agente eino.
+A datasource is a connection: Postgres, Git, S3, or Drive. The probe uses a dialer that blocks unsafe hosts. MySQL is recognized and the probe responds that no driver is available. A data agent (`POST /api/v1/data-agents/{id}/ask`) generates SQL, validates it, runs it, and records the invocation in `data_agent_invocations`. It is not an eino agent.
 
-![Tools asignadas a un agente, y datasources con data agents](assets/flow-tools-datasources.png)
+![Tools bound to an agent, and datasources with data agents](assets/flow-tools-datasources.png)
 
 ## Evals
 
-Una suite apunta a un agente o a un LLM, con judges, budgets y una versión publicada del dataset. `EvalRunJob` recorre las filas con un tope de concurrencia. Los jueces `exact_match`, `contains` y `similarity` son locales. `llm_adherence` llama al judge LLM por Bifrost. El run guarda score, pass, coste y latencia.
+A suite points at an agent or an LLM, with judges, budgets, and a published dataset version. `EvalRunJob` walks rows with a concurrency cap. Judges `exact_match`, `contains`, and `similarity` are local. `llm_adherence` calls the judge LLM via Bifrost. The run stores score, pass, cost, and latency.
 
-![Run de una suite de evaluación](assets/flow-evals.png)
+![Evaluation suite run](assets/flow-evals.png)
 
 ## Jobs
 
-API y schedulers insertan en `background_jobs`. El worker hace `ClaimNext` con `SKIP LOCKED`, late el heartbeat cada 15s y ejecuta el kind: ingest, reindex, agent run, eval, reconcile de Bifrost, webhook saliente, memoria, HNSW, objetos, y el resto declarado en `internal/jobs/workers.go`.
+API and schedulers insert into `background_jobs`. The worker runs `ClaimNext` with `SKIP LOCKED`, heartbeats every 15s, and executes the kind: ingest, reindex, agent run, eval, Bifrost reconcile, outbound webhook, memory, HNSW, objects, and the rest declared in `internal/jobs/workers.go`.
 
-Si el heartbeat no actualiza ninguna fila, el worker cancela ese job. El reaper devuelve a `pending` un running huérfano o stale. Un error permanente, o los intentos agotados, van a la DLQ. Esos tres desenlaces no ocurren a la vez.
+If the heartbeat updates no row, the worker cancels that job. The reaper returns orphan or stale `running` rows to `pending`. A permanent error, or exhausted retries, go to the DLQ. Those three outcomes do not happen at once.
 
-![Cola de jobs y los tres desenlaces de fallo](assets/flow-jobs.png)
+![Job queue and three failure outcomes](assets/flow-jobs.png)
 
 ## Webhooks
 
-**Entrada.** `POST /api/v1/hooks/{id}` no lleva JWT. La API comprueba allowlist, rate, firma HMAC e idempotencia y escribe `webhook_deliveries`. `agent_prompt` encola `AgentRunJob` y responde 202. `tool_invoke` llama a `tools.Invoke` y responde 200. Un trigger usa un solo `action_type`.
+**Inbound.** `POST /api/v1/hooks/{id}` does not use JWT. The API checks allowlist, rate, HMAC signature, and idempotency and writes `webhook_deliveries`. `agent_prompt` enqueues `AgentRunJob` and responds 202. `tool_invoke` calls `tools.Invoke` and responds 200. A trigger uses a single `action_type`.
 
-**Salida.** Un evento de plataforma (`agent_run.completed`, reindex, job fallido, audit, cuota, y los demás de `webhooks.AllOutboundEvents`) busca suscripciones. Cada coincidencia encola `WebhookDeliveryJob`. El worker hace un POST firmado y marca `succeeded`, reintento o `dead`.
+**Outbound.** A platform event (`agent_run.completed`, reindex, failed job, audit, quota, and the rest in `webhooks.AllOutboundEvents`) finds subscriptions. Each match enqueues `WebhookDeliveryJob`. The worker POSTs with signature and marks `succeeded`, retry, or `dead`.
 
-![Webhooks de entrada y de salida](assets/flow-webhooks.png)
+![Inbound and outbound webhooks](assets/flow-webhooks.png)

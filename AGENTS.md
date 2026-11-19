@@ -1,481 +1,481 @@
 # GratiaMesh — Agent Knowledge Base
 
-> Referencia compacta para sesiones de IDE/AI sobre **GratiaMesh** (raíz del repositorio).
-> Cuando dudes, **manda lo ejecutable** (`deploy/k3s-dev/Makefile`, `Makefile`, `gratia-backend/go.mod`) sobre este documento.
+> Compact reference for IDE/AI sessions on **GratiaMesh** (repository root).
+> When in doubt, **prefer what runs** (`deploy/k3s-dev/Makefile`, `Makefile`, `gratia-backend/go.mod`) over this document.
 
 ---
 
-## 1. Qué es GratiaMesh
+## 1. What is GratiaMesh
 
-**Plataforma Go** (monorepo, Chi + eino + Bifrost + PostgreSQL 18): pods **api** (REST + UI Astro embebida vía `go:embed`) y **worker** (jobs async, ingest), más sandboxes **MCP** opcionales. Mismo codebase, roles vía `GRATIA_ROLE` — no microservicios desacoplados para el core.
-Sustituye la stack Python archivada (fuera del árbol OSS). Producto **OSS** Apache-2.0 (ver `docs/OPEN_SOURCE_STRATEGY.md`).
+**Go platform** (monorepo, Chi + eino + Bifrost + PostgreSQL 18): **api** pods (REST + Astro UI embedded via `go:embed`) and **worker** (async jobs, ingest), plus optional **MCP** sandboxes. Same codebase, roles via `GRATIA_ROLE` — no decoupled microservices for the core.
+Replaces the archived Python stack (outside the OSS tree). **OSS** product Apache-2.0 (see `docs/OPEN_SOURCE_STRATEGY.md`).
 
-**Principios:**
-- Monorepo Go: imágenes **api** (~distroless) y **worker** (debian-slim), mismo código.
-- Sin Redis, sin WebSocket (SSE nativo), sin microservicios para el core de negocio.
-- PostgreSQL **único** datastore (datos + vectores + cola background_jobs + DLQ + ConfigStore de Bifrost).
-- Frontend Astro estático embebido vía `go:embed` en `internal/static/web/dist`.
-- Producto = **plataforma de contexto gobernado** (madurez L1→L2); **no** ADP/IDP de SDLC — ver `docs/OPEN_SOURCE_STRATEGY.md`.
-- Licencia = **Open Max + Servicios** (Apache-2.0; sin feature-gates) — ver `docs/OPEN_SOURCE_STRATEGY.md`.
+**Principles:**
+- Go monorepo: **api** (~distroless) and **worker** (debian-slim) images, same code.
+- No Redis, no WebSocket (native SSE), no microservices for core business logic.
+- PostgreSQL as the **single** datastore (data + vectors + `background_jobs` queue + DLQ + Bifrost ConfigStore).
+- Static Astro frontend embedded via `go:embed` in `internal/static/web/dist`.
+- Product = **governed context platform** (L1→L2 maturity); **not** an SDLC ADP/IDP — see `docs/OPEN_SOURCE_STRATEGY.md`.
+- License = **Open Max + Services** (Apache-2.0; no feature gates) — see `docs/OPEN_SOURCE_STRATEGY.md`.
 
 ---
 
 ## 2. Stack
 
-| Capa | Tecnología | Notas |
+| Layer | Technology | Notes |
 |------|-----------|-------|
-| HTTP router | `go-chi/chi/v5` | middleware estándar, SSE transparente |
-| Orquestación IA | `cloudwego/eino` | DAG, ReAct, streaming, memoria PG |
-| LLM Gateway | **Bifrost OSS** (`maximhq/bifrost:v2.1.1`) | proxy OpenAI-compatible, multi-provider, PG compartido |
-| DB driver | `pgx/v5` | + `sqlc` para CRUD y `pgx` puro para vectoriales |
-| Vector search | `pgvector` + `pg_trgm` + RRF | fusión en una sola CTE PostgreSQL |
-| Migraciones | `pressly/goose` v3 | embebidas en binario; corren al arrancar |
-| Auth | Argon2id (PHC) + JWT en cookie `SameSite=Strict` | seed de usuario en migración 00001 (ver `.env.example` `GRATIA_SEED_*`) |
+| HTTP router | `go-chi/chi/v5` | standard middleware, transparent SSE |
+| AI orchestration | `cloudwego/eino` | DAG, ReAct, streaming, PG memory |
+| LLM Gateway | **Bifrost OSS** (`maximhq/bifrost:v2.1.1`) | OpenAI-compatible proxy, multi-provider, shared PG |
+| DB driver | `pgx/v5` | + `sqlc` for CRUD and pure `pgx` for vector ops |
+| Vector search | `pgvector` + `pg_trgm` + RRF | fusion in a single PostgreSQL CTE |
+| Migrations | `pressly/goose` v3 | embedded in binary; run at startup |
+| Auth | Argon2id (PHC) + JWT in `SameSite=Strict` cookie | user seed in migration 00001 (see `.env.example` `GRATIA_SEED_*`) |
 | Queue + cron | PostgreSQL `background_jobs` + `internal/jobs` | SKIP LOCKED, DLQ, reaper |
-| Extracción | Apache Tika (`apache/tika:latest-full`) | REST, OCR incluido |
-| Object storage | SeaweedFS (`chrislusf/seaweedfs:3.80`) | S3-compatible, knowledge + branding + adjuntos |
-| Frontend | Astro 5 + Tailwind v4 | vanilla JS (`<script is:inline>`), sin React en cliente |
-| Observabilidad | OpenTelemetry + Prometheus (`make observability-up`) | Grafana `grafana.<domain>` · Jaeger/Langfuse OTLP opt-in |
-| Toolchain Go | **Go 1.26.8+** (goose/google API deps; pin 1.26.8) | binario en PATH o `~/sdk/go1.26.8` |
+| Extraction | Apache Tika (`apache/tika:latest-full`) | REST, OCR included |
+| Object storage | SeaweedFS (`chrislusf/seaweedfs:3.80`) | S3-compatible, knowledge + branding + attachments |
+| Frontend | Astro 5 + Tailwind v4 | vanilla JS (`<script is:inline>`), no React on client |
+| Observability | OpenTelemetry + Prometheus (`make observability-up`) | Grafana `grafana.<domain>` · Jaeger/Langfuse OTLP opt-in |
+| Go toolchain | **Go 1.26.8+** (goose/google API deps; pin 1.26.8) | binary on PATH or `~/sdk/go1.26.8` |
 
 ---
 
-## 3. Estructura
+## 3. Structure
 
 ```
 ./
 ├── README · ARCHITECTURE · STATUS · SECURITY · PARITY_REPORT · LICENSE · PUBLIC_ROADMAP.md
 ├── Makefile · Dockerfile · .env.example
-├── deploy/compose/                    # adopción OSS (Docker Compose)
-├── deploy/k3s-dev/                    # entorno dev avanzado (k3s + Helm + air)
-├── .secrets/ · bin/ · docker/         # secretos, binarios, Postgres+SeaweedFS configs
-├── docs/                              # público: docs/README.md · planes en docs/private/ (gitignored)
-├── gratia-backend/                    # módulo Go `gratia` (Go 1.26.8, Air, sqlc, Goose)
+├── deploy/compose/                    # OSS adoption (Docker Compose)
+├── deploy/k3s-dev/                    # advanced dev env (k3s + Helm + air)
+├── .secrets/ · bin/ · docker/         # secrets, binaries, Postgres+SeaweedFS configs
+├── docs/                              # public: docs/README.md · plans in docs/private/ (gitignored)
+├── gratia-backend/                    # Go module `gratia` (Go 1.26.8, Air, sqlc, Goose)
 │   ├── main.go · go.mod · sqlc.yaml · .air.toml · Dockerfile{,.dev}
 │   ├── migrations/                    # NNNNN_*.sql Goose (embed.go)
-│   ├── queries/                       # *.sql sqlc — sin operadores vectoriales
+│   ├── queries/                       # *.sql sqlc — no vector operators
 │   └── internal/
-│       ├── agents/ (+memory/)         # eino graphs · memory = único cruce a DB
-│       ├── agentrun/ · jobs/          # runtime de agentes · background_jobs runner + DLQ
-│       ├── auth/ · middleware/        # Argon2id+JWT · logger, rate limit, compresión
+│       ├── agents/ (+memory/)         # eino graphs · memory = only DB boundary crossing
+│       ├── agentrun/ · jobs/          # agent runtime · background_jobs runner + DLQ
+│       ├── auth/ · middleware/        # Argon2id+JWT · logger, rate limit, compression
 │       ├── handlers/ · server/        # Chi handlers · router + SPA fallback + banner
-│       ├── db/                        # GENERADO por sqlc — no editar
-│       ├── repository/vectorrepo/     # pgx puro (HNSW, RRF, bulk upsert)
-│       ├── retrieval/ · embedding/    # hybrid RRF retriever · cliente embeddings Bifrost
-│       ├── llmgateway/ · bifrost/ · llmutil/   # Gateway+reconciler · cliente HTTP · helpers
-│       ├── knowledgesvc/ · extraction/ · chatmedia/   # knowledge · Tika+chunker recursive · adjuntos
+│       ├── db/                        # GENERATED by sqlc — do not edit
+│       ├── repository/vectorrepo/     # pure pgx (HNSW, RRF, bulk upsert)
+│       ├── retrieval/ · embedding/    # hybrid RRF retriever · Bifrost embedding client
+│       ├── llmgateway/ · bifrost/ · llmutil/   # Gateway+reconciler · HTTP client · helpers
+│       ├── knowledgesvc/ · extraction/ · chatmedia/   # knowledge · Tika+recursive chunker · attachments
 │       ├── datasources/ · tools/      # SQL probe · MCP + custom tools
-│       ├── appsettings/ · docs/       # config dinámico · OpenAPI runtime + Swagger
-│       ├── observability/ · metrics/  # OTel tracer · contadores Prometheus
-│       ├── httpx/ · storage/          # helpers HTTP · cliente S3 (SeaweedFS)
-│       └── static/                    # embed.go + web/dist/ (Astro build embebida)
+│       ├── appsettings/ · docs/       # dynamic config · runtime OpenAPI + Swagger
+│       ├── observability/ · metrics/  # OTel tracer · Prometheus counters
+│       ├── httpx/ · storage/          # HTTP helpers · S3 client (SeaweedFS)
+│       └── static/                    # embed.go + web/dist/ (embedded Astro build)
 └── gratia-frontend/                   # Astro 5 + Tailwind v4 + Playwright
     ├── astro.config.mjs · package.json · playwright.config.ts
-    ├── src/pages/admin/                  # Gratia Console (admin UI) bajo `/admin/…`
+    ├── src/pages/admin/               # Gratia Console (admin UI) under `/admin/…`
     ├── src/pages/app/                 # End-user chat `/app/*`
-    ├── src/pages/*.astro              # Redirects legacy → Console
+    ├── src/pages/*.astro              # Legacy redirects → Console
     ├── src/{components,layouts,lib,styles}/   # AdminLayout, AppLayout, theme, i18n
-    ├── e2e/console/                   # Playwright Console (+ end-user / responses en e2e/)
+    ├── e2e/console/                   # Playwright Console (+ end-user / responses in e2e/)
 ```
 
 ---
 
-## 4. Dónde mirar (búsqueda rápida)
+## 4. Where to look (quick search)
 
-| Tarea | Dónde |
+| Task | Where |
 |-------|-------|
-| **Empezar (Compose)** | [`docs/ONBOARDING.md`](docs/ONBOARDING.md) · [`deploy/compose/README.md`](deploy/compose/README.md) |
-| Stack k8s (avanzado) | `deploy/k3s-dev/README.md` · `make dev` |
+| **Start (Compose)** | [`docs/ONBOARDING.md`](docs/ONBOARDING.md) · [`deploy/compose/README.md`](deploy/compose/README.md) |
+| k8s stack (advanced) | `deploy/k3s-dev/README.md` · `make dev` |
 | Quickstart + endpoints | `README.md` |
-| Contribuir (handlers, UI, tests) | `docs/CONTRIBUTING.md` · `docs/EXTENDING_AGENTS.md` · `docs/TESTING.md` |
-| Roadmap / arquitectura | `PUBLIC_ROADMAP.md` · `ARCHITECTURE.md` · `docs/PRODUCT_MAP.md` |
-| Estado features | `STATUS.md` |
+| Contribute (handlers, UI, tests) | `docs/CONTRIBUTING.md` · `docs/EXTENDING_AGENTS.md` · `docs/TESTING.md` |
+| Roadmap / architecture | `PUBLIC_ROADMAP.md` · `ARCHITECTURE.md` · `docs/PRODUCT_MAP.md` |
+| Feature status | `STATUS.md` |
 | Deploy / ops | `docs/DEPLOY.md` · `docs/DEPLOY_PROFILES.md` · `docs/OPERATIONS.md` |
 | Sandboxes / assistant | `docs/SANDBOX_ADMIN.md` · `docs/PLATFORM_ASSISTANT.md` |
 | Eval (MVP) | `/admin/operate/eval-*` · `/api/v1/eval/…` |
 | Console UI | `/admin/…` · E2E `e2e/console/` |
-| Docs índice | `docs/README.md` |
-| Planes internos (no publicados) | `docs/private/` local + VPS `~/gratiamesh-private/` (ver `docs/private/README.md`) — **no** ramas `backup/*` en GitHub |
+| Docs index | `docs/README.md` |
+| Internal plans (unpublished) | local `docs/private/` + VPS `~/gratiamesh-private/` (see `docs/private/README.md`) — **no** `backup/*` branches on GitHub |
 | Model catalog | `docs/MODEL_CATALOG.md` |
-| Migraciones SQL | `gratia-backend/migrations/*.sql` |
-| Queries sqlc | `gratia-backend/queries/*.sql` |
-| Modelos sqlc generados | `gratia-backend/internal/db/` (regenerar con `make sqlc-generate`; no editar a mano salvo emergencia) |
-| Usage log / tokens chat | `handlers/usage_log.go`, `llmgateway/usage_parse.go`, `queries/usage_log.sql` |
-| Usage por LLM / usuario | `GET /api/v1/llm/{id}/usage`, `GET /api/v1/users/{id}/usage` |
-| Chat multimodal/vision | `handlers/chat_agent_proxy.go` (`openAIContentToMultiParts`); `BifrostChatModel` propaga `UserInputMultiContent`; `llmgateway/chatmodel_codec.go:80` |
+| SQL migrations | `gratia-backend/migrations/*.sql` |
+| sqlc queries | `gratia-backend/queries/*.sql` |
+| Generated sqlc models | `gratia-backend/internal/db/` (regenerate with `make sqlc-generate`; do not hand-edit except emergency) |
+| Usage log / chat tokens | `handlers/usage_log.go`, `llmgateway/usage_parse.go`, `queries/usage_log.sql` |
+| Usage per LLM / user | `GET /api/v1/llm/{id}/usage`, `GET /api/v1/users/{id}/usage` |
+| Multimodal/vision chat | `handlers/chat_agent_proxy.go` (`openAIContentToMultiParts`); `BifrostChatModel` propagates `UserInputMultiContent`; `llmgateway/chatmodel_codec.go:80` |
 | Tool-calling / finish_reason / streaming usage | `handlers/chat_agent_proxy.go` (`extractAgentCompletionToolCalls`, `buildAttemptCompletionToolCall`, `parseAgentCompletionUsage`, `writeAgentChatStream`) |
-| Reglas Go por área | `.cursor/rules/go-*.mdc` (root del repo) |
-| Reglas UI confirmación | `.cursor/rules/ui-confirm-modals.mdc` |
-| OpenAPI runtime | https://gratiamesh.local/openapi.json |
+| Go rules by area | `.cursor/rules/go-*.mdc` (repo root) |
+| UI confirmation rules | `.cursor/rules/ui-confirm-modals.mdc` |
+| Runtime OpenAPI | https://gratiamesh.local/openapi.json |
 | Swagger UI | https://gratiamesh.local/docs |
 
 ---
 
-## 5. Comandos (siempre vía `make`)
+## 5. Commands (always via `make`)
 
-> **Regla de usuario:** *siempre considerar el Makefile para ejecutar acciones*. `make help` = superficie pública; `make help-advanced` = k3s/bare/release; `make help-maintainer` = staging remoto (`Makefile.maintainer`).
+> **User rule:** *always use the Makefile for actions*. `make help` = public surface; `make help-advanced` = k3s/bare/release; `make help-maintainer` = remote staging (`Makefile.maintainer`).
 
-**Desarrollo local (k3s-dev):**
+**Local development (k3s-dev):**
 ```bash
 cp .env.example .env
 cd deploy/k3s-dev
-make install                        # primera vez: k3s
+make install                        # first time: k3s
 make mkcert-generate && make hosts-add
 make dev                            # Helm chart + air hot reload
-make seed                           # opcional: fixture demo
+make seed                           # optional: demo fixture
 make logs-api
 ```
 
-**Raíz del repo (build, tests, CLI):**
+**Repo root (build, tests, CLI):**
 ```bash
-make test                           # go test ./... (requiere Postgres :5432)
+make test                           # go test ./... (requires Postgres :5432)
 make test-v                         # verbose
-make test-db                        # solo internal/db
-make test-llmgateway                # solo llmgateway
-make test-race                      # con detector de carrera
+make test-db                        # internal/db only
+make test-llmgateway                # llmgateway only
+make test-race                      # with race detector
 make test-storage-int               # SeaweedFS integration (S3_ENDPOINT)
-make test-e2e                       # Playwright (auto-embed + espera gratiamesh)
+make test-e2e                       # Playwright (auto-embed + wait for gratiamesh)
 make test-e2e-targeted E2E_ARGS='e2e/llms.spec.ts'
 make test-all                       # lint + go test + embed + e2e
 ```
 
-**Build & calidad:**
+**Build & quality:**
 ```bash
-make build                          # binario bin/gratia (con frontend-embed previo)
-make docker-build                   # imagen gratiamesh:latest (multi-stage distroless)
-make docker-build                   # imágenes api+worker (usa make prod en k3s)
-# Prod local k8s: cd deploy/k3s-dev && make prod  → https://gratiamesh.prod.local
+make build                          # bin/gratia binary (with frontend-embed first)
+make docker-build                   # gratiamesh:latest image (multi-stage distroless)
+make docker-build                   # api+worker images (use make prod on k3s)
+# Local prod k8s: cd deploy/k3s-dev && make prod  → https://gratiamesh.prod.local
 make docker-smoke                   # curls https://gratiamesh.local
 make verify-release                 # test-all + build + docker-build + docker-smoke
 make lint                           # go vet + staticcheck
-make vet                            # solo go vet
+make vet                            # go vet only
 ```
 
-**Base de datos:**
+**Database:**
 ```bash
 make psql                           # gratiamesh@localhost:5432 (port-forward-postgres)
-make sqlc-generate                  # regenera internal/db/*
+make sqlc-generate                  # regenerates internal/db/*
 make postgres-clean                 # → make dev-clean (k3s PVCs)
 ```
 
-**Seguridad (Trivy vía Docker):**
+**Security (Trivy via Docker):**
 ```bash
-make trivy-fs                       # filesystem gratia-backend/
-make trivy-container                # imagen gratiamesh:latest
-make trivy-security                 # ambos
-# Opcional: TRIVY_SEVERITY=HIGH,CRITICAL
+make trivy-fs                       # gratia-backend/ filesystem
+make trivy-container                # gratiamesh:latest image
+make trivy-security                 # both
+# Optional: TRIVY_SEVERITY=HIGH,CRITICAL
 ```
 
 **Go toolchain:**
 ```bash
-make go-version                     # versión actual
-make go-update                      # instala Go 1.26.8 (sudo /usr/local/go)
+make go-version                     # current version
+make go-update                      # install Go 1.26.8 (sudo /usr/local/go)
 make go-mod-tidy                    # go mod tidy
 ```
 
 **CLI (gratiamesh-cli):**
 ```bash
-make build-cli                      # Compila bin/gratiamesh-cli (+ symlink bin/gratiamesh)
-make install-cli                    # Instala en ~/.local/bin/gratiamesh (sin sudo)
-make test-cli                       # Tests del CLI
-make clean-cli                      # Limpia binario CLI
+make build-cli                      # Builds bin/gratiamesh-cli (+ symlink bin/gratiamesh)
+make install-cli                    # Installs to ~/.local/bin/gratiamesh (no sudo)
+make test-cli                       # CLI tests
+make clean-cli                      # Cleans CLI binary
 ```
 
 ---
 
-### 5.1 Onboarding 5 min (primer arranque)
+### 5.1 Five-minute onboarding (first boot)
 
-Secuencia mínima con **k3s-dev** (Linux + k3s):
+Minimal sequence with **k3s-dev** (Linux + k3s):
 
 ```bash
-# 0. Prerrequisito: Go ≥ 1.26.8 (ver .cursor/rules/go-build.mdc). Si dudas:
+# 0. Prerequisite: Go ≥ 1.26.8 (see .cursor/rules/go-build.mdc). If unsure:
 make go-version
 
-# 1. Configuración base (.env con OPENROUTER_API_KEY si vas a hacer seed).
+# 1. Base config (.env with OPENROUTER_API_KEY if you will seed).
 cp .env.example .env
 
 # 2. Cluster + TLS + hosts.
 cd deploy/k3s-dev
-make install                        # k3s (solo primera vez)
+make install                        # k3s (first time only)
 make mkcert-install && make mkcert-generate
 make hosts-add
 
-# 3. Desplegar chart (Postgres, Bifrost, SeaweedFS, Tika, API/worker con air).
+# 3. Deploy chart (Postgres, Bifrost, SeaweedFS, Tika, API/worker with air).
 make dev
 
 # 4. Healthchecks.
 curl -fsSk https://gratiamesh.local/health          # bifrost + db ok
 curl -fsSk https://gratiamesh.local/api/v1/ready
 
-# 5. Seed demo (opcional; requiere OPENROUTER_API_KEY en .env).
+# 5. Demo seed (optional; requires OPENROUTER_API_KEY in .env).
 make seed
 
 # 6. UI.
-xdg-open https://gratiamesh.local/login   # root / root (rotar tras primer login)
+xdg-open https://gratiamesh.local/login   # root / root (rotate after first login)
 ```
 
-Si algo falla en el paso 4:
-- `make logs-api` — primer arranque: air install + `go build` puede tardar ~2 min.
-- Bifrost no verde: `kubectl logs -n gratiamesh -l app.kubernetes.io/component=bifrost`.
-- Reinicio: `make dev` (helm upgrade idempotente).
+If step 4 fails:
+- `make logs-api` — first boot: air install + `go build` can take ~2 min.
+- Bifrost not green: `kubectl logs -n gratiamesh -l app.kubernetes.io/component=bifrost`.
+- Restart: `make dev` (idempotent helm upgrade).
 
-**Tests Go desde el host** (otra terminal):
+**Go tests from host** (other terminal):
 ```bash
 cd deploy/k3s-dev && make port-forward-postgres
 DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode=disable&search_path=gratia,public' make test
 ```
 
-**E2E Playwright:** `make port-forward-api` (k3s-dev) + `make frontend-embed test-e2e` (raíz).
+**E2E Playwright:** `make port-forward-api` (k3s-dev) + `make frontend-embed test-e2e` (root).
 
 ---
 
-## 6. URLs y puertos (k3s-dev)
+## 6. URLs and ports (k3s-dev)
 
-| Servicio | URL | Notas |
+| Service | URL | Notes |
 |----------|-----|-------|
-| GratiaMesh API + UI embed | https://gratiamesh.local | Traefik + mkcert TLS |
-| OpenAI-compatible API | https://gratiamesh.local/v1 | Bearer JWT o `sl_*` API key |
-| Bifrost (interno) | `http://gratiamesh-dev-bifrost:8080` | Solo dentro del cluster |
-| PostgreSQL (interno) | `gratiamesh-dev-postgres:5432` | user/pass `gratiamesh` / `gratiamesh` |
-| Apache Tika (interno) | pod `tika` :9998 | Extracción de documentos |
-| SeaweedFS S3 (interno) | pod `seaweedfs` :8333 | Object storage |
+| GratiaMesh API + embedded UI | https://gratiamesh.local | Traefik + mkcert TLS |
+| OpenAI-compatible API | https://gratiamesh.local/v1 | Bearer JWT or `sl_*` API key |
+| Bifrost (internal) | `http://gratiamesh-dev-bifrost:8080` | Cluster internal only |
+| PostgreSQL (internal) | `gratiamesh-dev-postgres:5432` | user/pass `gratiamesh` / `gratiamesh` |
+| Apache Tika (internal) | pod `tika` :9998 | Document extraction |
+| SeaweedFS S3 (internal) | pod `seaweedfs` :8333 | Object storage |
 | Swagger UI | https://gratiamesh.local/docs | |
 
-**Port-forward (debug desde host):** `deploy/k3s-dev/Makefile` → `port-forward-api`, `port-forward-postgres`.
+**Port-forward (debug from host):** `deploy/k3s-dev/Makefile` → `port-forward-api`, `port-forward-postgres`.
 
-**Credenciales seed (migración 00001, instalaciones nuevas):** usuario `root` / `root`. **ROTAR INMEDIATAMENTE** tras el primer login; no es un password público de demo.
+**Seed credentials (migration 00001, new installs):** user `root` / `root`. **ROTATE IMMEDIATELY** after first login; not a public demo password.
 
 ---
 
-## 7. Convenciones
+## 7. Conventions
 
 ### Go
-- Errores: `fmt.Errorf("contexto: %w", err)`, nunca strings sueltos.
-- `context.Context` **siempre** como primer parámetro; propaga por todas las llamadas a LLM/DB/HTTP.
-- Sin panics fuera de `init()` y boundaries asincrónicos controlados.
-- Interfaces **donde se consumen**, no donde se implementan.
-- Toda llamada a LLM/vector usa `context.WithTimeout` (30–60s por defecto).
-- Fan-out paralelo: `errgroup.WithContext`, nunca goroutines fire-and-forget.
-- `make test-race` antes de cualquier merge que toque concurrencia.
+- Errors: `fmt.Errorf("context: %w", err)`, never bare strings.
+- `context.Context` **always** first parameter; propagate on all LLM/DB/HTTP calls.
+- No panics outside `init()` and controlled async boundaries.
+- Interfaces **where consumed**, not where implemented.
+- Every LLM/vector call uses `context.WithTimeout` (30–60s default).
+- Parallel fan-out: `errgroup.WithContext`, never fire-and-forget goroutines.
+- `make test-race` before any merge touching concurrency.
 
-### Boundaries (CRÍTICO)
-- **`internal/agents/*` NO puede importar** `pgx`, `sqlc`, `internal/db`, `internal/repository`. Solo `internal/agents/memory` está autorizado a cruzar el boundary (PostgresMessageStore).
-- Verificación obligatoria (imports directos; `memory` puede usar `internal/db`; `retrieval` es el adaptador de `vectorrepo`):
+### Boundaries (CRITICAL)
+- **`internal/agents/*` must NOT import** `pgx`, `sqlc`, `internal/db`, `internal/repository`. Only `internal/agents/memory` may cross the boundary (`PostgresMessageStore`).
+- Mandatory check (direct imports; `memory` may use `internal/db`; `retrieval` is the `vectorrepo` adapter):
   ```bash
   cd gratia-backend && go test ./internal/agents/ -run TestBoundaryAgentsNoPersistence
   ```
-- Los agentes reciben **interfaces canónicas** (`retrieval.Retriever`, `model.ChatModel`). Adapters concretos viven en `internal/retrieval` / `internal/llmgateway`.
+- Agents receive **canonical interfaces** (`retrieval.Retriever`, `model.ChatModel`). Concrete adapters live in `internal/retrieval` / `internal/llmgateway`.
 
 ### SQL
-- CRUD plano → `queries/*.sql` → `sqlc generate` → `internal/db/*` (no editar a mano).
-- Operadores vectoriales (`<=>`, `<->`, `<#>`) **prohibidos en `queries/`**. Van en `internal/repository/vectorrepo/` con `pgx` puro.
-- Migraciones Goose: `migrations/NNNNN_descripcion.sql` (formato up/down), embebidas vía `migrations/embed.go`, corren al arrancar gratiamesh.
+- Flat CRUD → `queries/*.sql` → `sqlc generate` → `internal/db/*` (do not hand-edit).
+- Vector operators (`<=>`, `<->`, `<#>`) **forbidden in `queries/`**. Use `internal/repository/vectorrepo/` with pure `pgx`.
+- Goose migrations: `migrations/NNNNN_description.sql` (up/down), embedded via `migrations/embed.go`, run at gratiamesh startup.
 
 ### Astro / UI
-- `prerender = true` en todas las páginas.
-- JS vanilla con `<script is:inline>`. **Sin React en cliente.**
-- Tailwind v4 vía `@tailwindcss/vite`. Estilos en `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`.
-- Componentes reutilizables: `src/components/ui/` y `src/components/layout/`.
-- **Confirmaciones modales:** SIEMPRE `window.gmConfirm({...})` (montado en `AppLayout`/`AdminLayout` vía `ConfirmDialog.astro`). **Prohibido** `window.confirm/alert/prompt` en flujos de app. En E2E asentar con `#app-confirm-ok` / `#app-confirm-cancel`.
-- Tras tocar `gratia-frontend/src/` o `public/lib/`: `make frontend-embed` re-sincroniza el `dist` embebido y triggea rebuild de Air en el contenedor (**Node ≥ 22.12**).
+- `prerender = true` on all pages.
+- Vanilla JS with `<script is:inline>`. **No React on client.**
+- Tailwind v4 via `@tailwindcss/vite`. Styles in `src/styles/global.css` + `src/lib/gratia-theme.css` + `src/lib/gratia-layout.css`.
+- Reusable components: `src/components/ui/` and `src/components/layout/`.
+- **Modal confirmations:** ALWAYS `window.gmConfirm({...})` (mounted on `AppLayout`/`AdminLayout` via `ConfirmDialog.astro`). **Forbidden** `window.confirm/alert/prompt` in app flows. In E2E confirm with `#app-confirm-ok` / `#app-confirm-cancel`.
+- After editing `gratia-frontend/src/` or `public/lib/`: `make frontend-embed` re-syncs embedded `dist` and triggers Air rebuild in the container (**Node ≥ 22.12**).
 
 ### Build (release)
-- `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 -trimpath -ldflags="-s -w -X ..."` (versión/commit/fecha inyectados, no env vars).
-- Imagen final: `gcr.io/distroless/static-debian12:nonroot` (~25 MB, uid 65532).
-- Multi-stage estricto: frontend (`node:20-alpine`) → go (`golang:1.26-alpine`) → runtime distroless.
-- Detalle completo en `.cursor/rules/go-build.mdc`.
+- `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 -trimpath -ldflags="-s -w -X ..."` (version/commit/date injected, not env vars).
+- Final image: `gcr.io/distroless/static-debian12:nonroot` (~25 MB, uid 65532).
+- Strict multi-stage: frontend (`node:20-alpine`) → go (`golang:1.26-alpine`) → distroless runtime.
+- Full detail in `.cursor/rules/go-build.mdc`.
 
 ### Commits
-- **Conventional Commits en inglés**; sin líneas `Co-Authored-By: AI`.
-- DCO obligatorio: `git commit -s` añade `Signed-off-by:`.
-- **Sin pull requests.** El agente commitea y hace push **directo a `main`**. Ver `.cursor/rules/git-main-direct.mdc`. Una PR solo si el usuario lo pide en ese mensaje.
-- Comunicación (issues y comentarios) puede ir en **español**; código, identificadores y mensajes de commit en **inglés**.
+- **Conventional Commits in English**; no `Co-Authored-By: AI` lines.
+- DCO required: `git commit -s` adds `Signed-off-by:`.
+- **No pull requests.** The agent commits and pushes **directly to `main`**. See `.cursor/rules/git-main-direct.mdc`. A PR only if the user explicitly asks in that message.
+- Communication (issues and comments) may be in Spanish; code, identifiers, and commit messages in **English**.
 
-### Cursor — Ponytail (ahorro de tokens / YAGNI)
-- Regla siempre activa: `.cursor/rules/ponytail.mdc` (modo **ultra** por defecto).
+### Cursor — Ponytail (token savings / YAGNI)
+- Always-on rule: `.cursor/rules/ponytail.mdc` (**ultra** mode by default).
 - Skills: `.cursor/skills/ponytail*` (`/ponytail`, `/ponytail-review`, `/ponytail-audit`, …).
-- **Cobertura de superficie (obligatoria al shippear features):** skill
+- **Feature surface coverage (required when shipping features):** skill
   [`.cursor/skills/gratiamesh-feature-surface/SKILL.md`](.cursor/skills/gratiamesh-feature-surface/SKILL.md)
-  + regla alwaysApply `.cursor/rules/feature-surface-coverage.mdc` —
-  actualizar `gm_*` / CLI / KPIs dashboard / Grafana+Prom / attribution usage
-  antes de “done” o VPS (done / N/A / deferral explícito; sin omisión silenciosa).
-- Reinstalar o actualizar en una máquina nueva: `bash scripts/install-ponytail-cursor.sh` (plugin en `~/.cursor/plugins/local/ponytail` + copia al repo).
-- Desactivar en una sesión: `stop ponytail` o `normal mode`. La regla añade contexto por turno pero suele reducir código y salida verbosa.
+  + alwaysApply rule `.cursor/rules/feature-surface-coverage.mdc` —
+  update `gm_*` / CLI / dashboard KPIs / Grafana+Prom / usage attribution
+  before “done” or VPS deploy (done / N/A / explicit deferral; no silent omission).
+- Reinstall or update on a new machine: `bash scripts/install-ponytail-cursor.sh` (plugin in `~/.cursor/plugins/local/ponytail` + copy into repo).
+- Disable in a session: `stop ponytail` or `normal mode`. The rule adds context per turn but usually reduces code and verbose output.
 
 ---
 
-## 8. Variables de entorno (resumen)
+## 8. Environment variables (summary)
 
-Ver `.env.example` para lista completa. Las críticas:
+See `.env.example` for the full list. Critical ones:
 
-| Variable | Default dev | Notas |
+| Variable | Default dev | Notes |
 |----------|-------------|-------|
-| `DATABASE_URL` | ver `.env.example` | En compose apunta a `gratia-db:5432` |
-| `BIFROST_BASE_URL` | ver `.env.example` | Endpoint Bifrost |
-| `BIFROST_API_KEY` | (vacío) | Opcional |
-| `BIFROST_ENCRYPTION_KEY` | ver `.env.example` | **ROTAR en prod** |
-| `BIFROST_DB_PASSWORD` | `.secrets/bifrost_db_password.txt` | Generado por `make secrets-init`. No commitear. |
-| `TIKA_BASE_URL` | ver `.env.example` | |
-| `S3_ENDPOINT` | ver `.env.example` | SeaweedFS |
-| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | `.secrets/*.txt` (gitignored) | Generados por `make secrets-init` |
-| `S3_BUCKET` | ver `.env.example` | |
-| `JWT_SECRET` | `.secrets/*.txt` (gitignored) | **ROTAR en prod** |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` | — | Consumidas por Bifrost si configuras providers |
+| `DATABASE_URL` | see `.env.example` | In compose points to `gratia-db:5432` |
+| `BIFROST_BASE_URL` | see `.env.example` | Bifrost endpoint |
+| `BIFROST_API_KEY` | (empty) | Optional |
+| `BIFROST_ENCRYPTION_KEY` | see `.env.example` | **ROTATE in prod** |
+| `BIFROST_DB_PASSWORD` | `.secrets/bifrost_db_password.txt` | Generated by `make secrets-init`. Do not commit. |
+| `TIKA_BASE_URL` | see `.env.example` | |
+| `S3_ENDPOINT` | see `.env.example` | SeaweedFS |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | `.secrets/*.txt` (gitignored) | Generated by `make secrets-init` |
+| `S3_BUCKET` | see `.env.example` | |
+| `JWT_SECRET` | `.secrets/*.txt` (gitignored) | **ROTATE in prod** |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` | — | Consumed by Bifrost if you configure providers |
 
-`.secrets/db_password.txt` y `.secrets/bifrost_db_password.txt` son **archivos de secreto** (gitignored). Inicializa con `make secrets-init`.
-
----
-
-## 9. Anti-patrones / gotchas
-
-- ❌ Editar `internal/db/*.go` a mano — son **generados por sqlc**. Cambia `queries/*.sql` y corre `make sqlc-generate`.
-- ❌ Importar `pgx`/`sqlc`/`internal/db`/`internal/repository` desde `internal/agents/*` (excepto `memory/`). Rompe el boundary; el check `go list -deps` falla.
-- ❌ Operadores vectoriales en `queries/*.sql`: sqlc no entiende `<=>`. Van en `vectorrepo`.
-- ❌ `window.confirm/alert/prompt` en UI. Usa `window.gmConfirm()`.
-- ❌ Invocar el CLI `gratiamesh` desde el runtime del agente (agent → CLI → HTTP). Ops del assistant van en `tool_type=platform` (`docs/PLATFORM_ASSISTANT.md`).
-- ❌ React en cliente en páginas Astro. Solo vanilla JS `is:inline`.
-- ❌ Hardcodear versión vía env var. Inyectar con `-ldflags -X` (ver `.cursor/rules/go-build.mdc`).
-- ❌ Build local sin `-trimpath`/`CGO_ENABLED=0`: el binario filtra rutas absolutas y no es portable a distroless.
-- ❌ Olvidar `make frontend-embed` tras cambios en `gratia-frontend/src/` o `public/lib/`: el binario embebe `dist/` antiguo (p. ej. playground LLM sigue en `/v1/chat/completions`).
-- ❌ Cambiar schema sin migración Goose nueva. Cada cambio de DB = `migrations/NNNNN_*.sql` correlativa.
-- ❌ Levantar gratiamesh en host sin PostgreSQL en `:5432` o sin SeaweedFS en `:8333` — los healthchecks fallan en cascada.
-- ⚠️ **Reset DB completo**: `make postgres-clean` borra `.docker-volumes/pgdata` (destructivo, requiere confirmar `yes`).
-- ⚠️ **Bifrost providers “base”**: solo `GET`/`PUT`. `POST` devuelve 409. Solo providers custom se crean con `POST`.
+`.secrets/db_password.txt` and `.secrets/bifrost_db_password.txt` are **secret files** (gitignored). Initialize with `make secrets-init`.
 
 ---
 
-## 10. Endpoints principales
+## 9. Anti-patterns / gotchas
 
-Tablas completas en `README.md` §Endpoints. Resumen:
+- ❌ Hand-edit `internal/db/*.go` — they are **sqlc-generated**. Change `queries/*.sql` and run `make sqlc-generate`.
+- ❌ Import `pgx`/`sqlc`/`internal/db`/`internal/repository` from `internal/agents/*` (except `memory/`). Breaks boundary; `go list -deps` check fails.
+- ❌ Vector operators in `queries/*.sql`: sqlc does not understand `<=>`. They go in `vectorrepo`.
+- ❌ `window.confirm/alert/prompt` in UI. Use `window.gmConfirm()`.
+- ❌ Invoke the `gratiamesh` CLI from agent runtime (agent → CLI → HTTP). Assistant ops use `tool_type=platform` (`docs/PLATFORM_ASSISTANT.md`).
+- ❌ React on client in Astro pages. Vanilla JS `is:inline` only.
+- ❌ Hardcode version via env var. Inject with `-ldflags -X` (see `.cursor/rules/go-build.mdc`).
+- ❌ Local build without `-trimpath`/`CGO_ENABLED=0`: binary leaks absolute paths and is not portable to distroless.
+- ❌ Forget `make frontend-embed` after changes in `gratia-frontend/src/` or `public/lib/`: binary embeds stale `dist/` (e.g. LLM playground still at `/v1/chat/completions`).
+- ❌ Change schema without a new Goose migration. Every DB change = correlating `migrations/NNNNN_*.sql`.
+- ❌ Run gratiamesh on host without PostgreSQL on `:5432` or SeaweedFS on `:8333` — healthchecks fail in cascade.
+- ⚠️ **Full DB reset**: `make postgres-clean` deletes `.docker-volumes/pgdata` (destructive, requires confirming `yes`).
+- ⚠️ **Bifrost “base” providers**: `GET`/`PUT` only. `POST` returns 409. Only custom providers are created with `POST`.
 
-- **Sistema:** `GET /health`, `GET /api/v1/version`, `GET /api/v1/ready`, `GET /metrics`
+---
+
+## 10. Main endpoints
+
+Full tables in `README.md` Endpoints section. Summary:
+
+- **System:** `GET /health`, `GET /api/v1/version`, `GET /api/v1/ready`, `GET /metrics`
 - **Auth:** `POST /api/v1/auth/{register,login,logout}`, `GET /api/v1/auth/me`
-- **Users / Agents / Knowledge / Datasources / Chat sessions / Dashboard:** CRUD bajo `/api/v1/...`
-- **Knowledge avanzado:** `POST /api/v1/knowledge/upload`, `POST /api/v1/knowledge/{id}/reindex`, `POST /api/v1/knowledge/{id}/search` (RAG híbrido)
+- **Users / Agents / Knowledge / Datasources / Chat sessions / Dashboard:** CRUD under `/api/v1/...`
+- **Advanced knowledge:** `POST /api/v1/knowledge/upload`, `POST /api/v1/knowledge/{id}/reindex`, `POST /api/v1/knowledge/{id}/search` (hybrid RAG)
 - **Datasource probe:** `POST /api/v1/datasources/{id}/probe`
-- **Admin jobs (incluye failed/DLQ):** `/api/v1/admin/background-jobs*` (+ `?status=failed`, bulk, kinds) · UI Operate → Jobs (`/admin/operate/jobs?status=failed`; la página DLQ v2 fue retirada)
-- **Tool invocations / policy:** `GET /api/v1/tool-invocations` · UI Operate → Tool invocations · `agents.tool_policy` + `run_budget.doom_loop_threshold` en editor de agente · Operate → Runs (badge doom-loop)
+- **Admin jobs (incl. failed/DLQ):** `/api/v1/admin/background-jobs*` (+ `?status=failed`, bulk, kinds) · UI Operate → Jobs (`/admin/operate/jobs?status=failed`; DLQ v2 page removed)
+- **Tool invocations / policy:** `GET /api/v1/tool-invocations` · UI Operate → Tool invocations · `agents.tool_policy` + `run_budget.doom_loop_threshold` in agent editor · Operate → Runs (doom-loop badge)
 - **Evaluation:** `/api/v1/eval/datasets|suites|runs` (+ publish version, suite run/schedule, run compare/results)
-- **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, **`POST /v1/responses`** (recommended: LLM + native agents, conversations, FinOps quotas), `POST /v1/chat/completions` (legacy OpenAI-compatible: multimodal `content` array con `image_url` base64/http/https, tool-calling con `attempt_completion` anti-loop fallback, streaming SSE con chunk final `usage`)
+- **Bifrost passthrough:** `GET /v1/models`, `GET /v1/providers`, **`POST /v1/responses`** (recommended: LLM + native agents, conversations, FinOps quotas), `POST /v1/chat/completions` (legacy OpenAI-compatible: multimodal `content` array with `image_url` base64/http/https, tool-calling with `attempt_completion` anti-loop fallback, streaming SSE with final `usage` chunk)
 
 ---
 
-## 11. Testing — convenciones rápidas
+## 11. Testing — quick conventions
 
-- **Tests Go:** requieren PostgreSQL en `localhost:5432` (`make port-forward-postgres` en k3s-dev + `DATABASE_URL` con user `gratiamesh`). Tests viven junto al código (`*_test.go`). Frame: `stretchr/testify`.
-- **Tests de agentes:** mockean `retrieval.Retriever` y `model.ChatModel`. **No** usan PostgreSQL real.
-- **E2E Playwright:** `gratia-frontend/e2e/*.spec.ts`. Requiere API en `:8080` (`make port-forward-api` en k3s-dev) + `make frontend-embed`. `make test-e2e` automatiza embed y espera healthcheck.
-- **Datos iniciales en tests E2E:** usuario seed `root`/`root`.
-- **Boundary check** (obligatorio en CI): ver §7.
+- **Go tests:** require PostgreSQL on `localhost:5432` (`make port-forward-postgres` on k3s-dev + `DATABASE_URL` with user `gratiamesh`). Tests live next to code (`*_test.go`). Framework: `stretchr/testify`.
+- **Agent tests:** mock `retrieval.Retriever` and `model.ChatModel`. **Do not** use real PostgreSQL.
+- **E2E Playwright:** `gratia-frontend/e2e/*.spec.ts`. Requires API on `:8080` (`make port-forward-api` on k3s-dev) + `make frontend-embed`. `make test-e2e` automates embed and waits for healthcheck.
+- **E2E initial data:** seed user `root`/`root`.
+- **Boundary check** (mandatory in CI): see §7.
 
 ---
 
-## 12. Roadmap / estado (resumen)
+## 12. Roadmap / status (summary)
 
-Ver `STATUS.md` y `ARCHITECTURE.md` para el desglose detallado. Implementado a fecha del último update:
+See `STATUS.md` and `ARCHITECTURE.md` for detail. Implemented as of last update:
 
-| Wave | Tarea | Estado |
+| Wave | Task | Status |
 |------|-------|--------|
-| Foundation | Scaffolding, Postgres custom, Bifrost+PG, Auth, DB layer | ✅ |
+| Foundation | Scaffolding, custom Postgres, Bifrost+PG, Auth, DB layer | ✅ |
 | Core | LLM mgmt, Bifrost integration, Agents CRUD, Knowledge (Tika+chunking), Datasources, Dashboard | ✅ |
-| RAG | Embeddings + HNSW + Hybrid retriever RRF | ⏳ parcial |
-| Async/Stream | SSE chat, background_jobs runner + DLQ, Rate limit, Compresión, OTel | ✅ excepto OTel completo y River stub |
-| Gobierno (fase 6) | Import/export, auditoría avanzada, API keys programáticas | ❌ pendiente |
+| RAG | Embeddings + HNSW + Hybrid retriever RRF | ⏳ partial |
+| Async/Stream | SSE chat, background_jobs runner + DLQ, Rate limit, Compression, OTel | ✅ except full OTel and River stub |
+| Governance (phase 6) | Import/export, advanced audit, programmatic API keys | ❌ pending |
 
 ---
 
 ## 13. CLI (gratiamesh-cli)
 
-CLI autónomo escrito en Go (Cobra + Viper) para gestionar GratiaMesh vía API REST. Módulo separado en `gratiamesh-cli/`. Guía de usuario: [`docs/CLI.md`](docs/CLI.md). Skill Cursor: [`.cursor/skills/gratiamesh-cli/SKILL.md`](.cursor/skills/gratiamesh-cli/SKILL.md).
+Standalone CLI written in Go (Cobra + Viper) to manage GratiaMesh via REST API. Separate module in `gratiamesh-cli/`. User guide: [`docs/CLI.md`](docs/CLI.md). Cursor skill: [`.cursor/skills/gratiamesh-cli/SKILL.md`](.cursor/skills/gratiamesh-cli/SKILL.md).
 
-**Instalación:**
+**Install:**
 ```bash
 make build-cli      # bin/gratiamesh-cli (+ symlink bin/gratiamesh)
-make install-cli    # ~/.local/bin/gratiamesh (sin sudo; override CLI_INSTALL_DIR=…)
+make install-cli    # ~/.local/bin/gratiamesh (no sudo; override CLI_INSTALL_DIR=…)
 make test-cli
 ```
 
-**Comandos disponibles:**
+**Available commands:**
 
-| Comando | Descripción |
+| Command | Description |
 |---------|-------------|
-| `gratiamesh auth login\|whoami\|logout\|regenerate-api-key` | Auth + perfil YAML |
-| `gratiamesh health` / `version` | Health + ready + versión |
-| `gratiamesh get agents\|agent-channels\|llms\|knowledge\|tools\|mcp\|sandboxes\|users\|jobs` | List/get por name o ID |
-| `gratiamesh sandbox list\|publish\|deploy\|stop\|restart\|logs\|commands\|test` | Ops MCP sandbox |
+| `gratiamesh auth login\|whoami\|logout\|regenerate-api-key` | Auth + YAML profile |
+| `gratiamesh health` / `version` | Health + ready + version |
+| `gratiamesh get agents\|agent-channels\|llms\|knowledge\|tools\|mcp\|sandboxes\|users\|jobs` | List/get by name or ID |
+| `gratiamesh sandbox list\|publish\|deploy\|stop\|restart\|logs\|commands\|test` | MCP sandbox ops |
 | `gratiamesh knowledge upload\|reindex\|documents\|index-runs` | Ingest + reindex (`--wait`) |
-| `gratiamesh jobs failed\|retry\|cancel\|bulk-retry` | Background jobs fallidos |
-| `gratiamesh logs --type jobs` | Alias de `get jobs` |
-| `gratiamesh api METHOD PATH -d '{...}'` | Escape hatch raw API |
+| `gratiamesh jobs failed\|retry\|cancel\|bulk-retry` | Failed background jobs |
+| `gratiamesh logs --type jobs` | Alias for `get jobs` |
+| `gratiamesh api METHOD PATH -d '{...}'` | Raw API escape hatch |
 
-**Flags globales:** `--server`, `--profile`, `--api-key`, `--insecure`, `--output`
+**Global flags:** `--server`, `--profile`, `--api-key`, `--insecure`, `--output`
 
-**Perfiles:** Config YAML en `~/.config/gratiamesh/config.yaml` con múltiples perfiles (server, token, api_key).
+**Profiles:** YAML config at `~/.config/gratiamesh/config.yaml` with multiple profiles (server, token, api_key).
 
-### 13.1 Cobertura CLI ↔ REST
+### 13.1 CLI ↔ REST coverage
 
-El CLI expone **atajos específicos** para los flujos más usados y un *escape hatch* genérico (`api`) para todo lo demás. Cobertura actual (verificada contra `internal/server/routes_*.go` y `gratiamesh-cli/internal/cmd/`):
+The CLI exposes **specific shortcuts** for the most common flows and a generic *escape hatch* (`api`) for everything else. Current coverage (verified against `internal/server/routes_*.go` and `gratiamesh-cli/internal/cmd/`):
 
-| Comando CLI | Endpoint REST principal | Notas |
+| CLI command | Main REST endpoint | Notes |
 |-------------|------------------------|-------|
-| `gratiamesh health` | `GET /health` + `GET /api/v1/ready` | Ping rápido del servidor. |
-| `gratiamesh version` | `GET /api/v1/version` | Versión/commit/fecha. |
-| `gratiamesh auth login` | `POST /api/v1/auth/login` | Persiste token en perfil YAML. |
-| `gratiamesh auth whoami` | `GET /api/v1/auth/me` | Usuario actual. |
-| `gratiamesh auth logout` | `POST /api/v1/auth/logout` | Borra credenciales locales; no invalida el JWT. |
-| `gratiamesh auth regenerate-api-key` | regenerate API key del usuario | Genera `sl_...`. |
-| `gratiamesh get agents\|llms\|knowledge\|tools\|mcp\|sandboxes\|users` | `GET /api/v1/...` | List + get por name/ID. |
-| `gratiamesh get agent-channels <agent>` | `GET /api/v1/agents/{id}/channels` | Canales API/embed (sin secretos). |
-| `gratiamesh get jobs` | `GET /api/v1/admin/background-jobs` | Filtros `--status` / `--kind`. |
+| `gratiamesh health` | `GET /health` + `GET /api/v1/ready` | Quick server ping. |
+| `gratiamesh version` | `GET /api/v1/version` | Version/commit/date. |
+| `gratiamesh auth login` | `POST /api/v1/auth/login` | Persists token in YAML profile. |
+| `gratiamesh auth whoami` | `GET /api/v1/auth/me` | Current user. |
+| `gratiamesh auth logout` | `POST /api/v1/auth/logout` | Clears local credentials; does not invalidate JWT. |
+| `gratiamesh auth regenerate-api-key` | regenerate user API key | Generates `sl_...`. |
+| `gratiamesh get agents\|llms\|knowledge\|tools\|mcp\|sandboxes\|users` | `GET /api/v1/...` | List + get by name/ID. |
+| `gratiamesh get agent-channels <agent>` | `GET /api/v1/agents/{id}/channels` | API/embed channels (no secrets). |
+| `gratiamesh get jobs` | `GET /api/v1/admin/background-jobs` | Filters `--status` / `--kind`. |
 | `gratiamesh sandbox *` | `/api/v1/sandboxes/{id}/…` | publish, deploy, stop, restart, logs, commands, test. |
-| `gratiamesh knowledge *` | upload / reindex / documents / index-runs | multipart + `--wait` en reindex. |
-| `gratiamesh jobs failed\|retry\|cancel\|bulk-retry` | admin background-jobs | Sin DLQ separada. |
+| `gratiamesh knowledge *` | upload / reindex / documents / index-runs | multipart + `--wait` on reindex. |
+| `gratiamesh jobs failed\|retry\|cancel\|bulk-retry` | admin background-jobs | No separate DLQ. |
 | `gratiamesh eval datasets\|suites\|runs …` | `/api/v1/eval/…` | list/get, `suites run --wait`, `runs cancel/progress/wait`, template |
-| `gratiamesh api METHOD PATH -d '{...}'` | cualquiera | Escape hatch raw (sin wrapper). |
+| `gratiamesh api METHOD PATH -d '{...}'` | any | Raw escape hatch (no wrapper). |
 
-**Fuera de cobertura CLI (usar `gratiamesh api`):** create/update/delete de agents/LLM/tools/datasources, probe datasource, search knowledge, agent runs, `/v1/responses`, `/v1/chat/completions`, providers/keys.
+**Outside CLI coverage (use `gratiamesh api`):** create/update/delete agents/LLM/tools/datasources, probe datasource, search knowledge, agent runs, `/v1/responses`, `/v1/chat/completions`, providers/keys.
 
-> **Regla:** si necesitas algo que no es atajo, usa `gratiamesh api`. Si el atajo se vuelve recurrente, promuévelo a subcomando dedicado en `gratiamesh-cli/internal/cmd/`.
+> **Rule:** if you need something that is not a shortcut, use `gratiamesh api`. If a shortcut becomes recurring, promote it to a dedicated subcommand in `gratiamesh-cli/internal/cmd/`.
 
 ---
 
-## 14. Estimación de trabajo (agentes / planes / TODO)
+## 14. Work estimation (agents / plans / TODO)
 
-Al priorizar, planificar o recomendar siguiente paso: **no estimar duración** (días, semanas, sprints, trimestres). El tiempo **no es factor** de planificación en este repo.
+When prioritizing, planning, or recommending next steps: **do not estimate duration** (days, weeks, sprints, quarters). Time is **not** a planning factor in this repo.
 
-Usar siempre estas dimensiones:
+Always use these dimensions:
 
-| Dimensión | Escala | Qué describir |
+| Dimension | Scale | What to describe |
 |-----------|--------|----------------|
-| **Complejidad** | `S` · `M` · `L` · `XL` | `S` = fix localizado · `M` = módulo acotado · `L` = varias capas (handler+svc+SQL+tests) · `XL` = schema+migración+UI+jobs+integración externa |
-| **Cambio (LOC)** | orden de magnitud | diff neto aproximado: `~50` · `~200` · `~500` · `~1k+`. Indicar si pesa backend, frontend, SQL o docs |
-| **Riesgo** | `bajo` · `medio` · `alto` | regresión en RAG / chat SSE / auth · breaking API · migración destructiva · dependencia upstream (Eino, Bifrost) |
-| **Superficie** | áreas | packages o rutas tocadas (ej. `handlers/`, `migrations/`, `e2e/`) |
-| **Dependencias** | bloqueantes | migración Goose, flag `AGENT_RUNTIME_ADK`, corpus externo, Keycloak, LLM en CI |
-| **Verificación** | cierre | `make test`, spec E2E concreto, probe manual, checklist compliance |
+| **Complexity** | `S` · `M` · `L` · `XL` | `S` = localized fix · `M` = bounded module · `L` = several layers (handler+svc+SQL+tests) · `XL` = schema+migration+UI+jobs+external integration |
+| **Change (LOC)** | order of magnitude | approximate net diff: `~50` · `~200` · `~500` · `~1k+`. Note if backend, frontend, SQL, or docs heavy |
+| **Risk** | `low` · `medium` · `high` | regression in RAG / chat SSE / auth · breaking API · destructive migration · upstream dependency (Eino, Bifrost) |
+| **Surface** | areas | packages or routes touched (e.g. `handlers/`, `migrations/`, `e2e/`) |
+| **Dependencies** | blockers | Goose migration, `AGENT_RUNTIME_ADK` flag, external corpus, Keycloak, LLM in CI |
+| **Verification** | closure | `make test`, concrete E2E spec, manual probe, compliance checklist |
 
-**Formato recomendado (una línea por ítem):**
+**Recommended format (one line per item):**
 
-`Ítem — Complejidad / ~LOC / riesgo / superficie / verificación`
+`Item — Complexity / ~LOC / risk / surface / verification`
 
-**Ejemplos:**
+**Examples:**
 
-- `DATA_PROCESSING.md` — `S` / ~150 LOC docs / bajo / raíz `docs/` / revisión legal
-- `Dataset golden precision@k` — `M` / ~200 LOC + YAML / medio / `retrieval/` + CI / `make test` + umbral en harness
-- `RBAC + OIDC Keycloak` — `XL` / ~2–4k LOC / alto / auth+middleware+migración+UI / tests auth + E2E login
-- `Chunking parent-child` — `L` / ~400 LOC / medio / `extraction/` + migración + reindex / tests unit + reindex smoke
+- `DATA_PROCESSING.md` — `S` / ~150 LOC docs / low / `docs/` root / legal review
+- `Dataset golden precision@k` — `M` / ~200 LOC + YAML / medium / `retrieval/` + CI / `make test` + harness threshold
+- `RBAC + OIDC Keycloak` — `XL` / ~2–4k LOC / high / auth+middleware+migration+UI / auth tests + E2E login
+- `Chunking parent-child` — `L` / ~400 LOC / medium / `extraction/` + migration + reindex / unit tests + reindex smoke
 
-**Fuente de verdad del backlog público:** [`PUBLIC_ROADMAP.md`](PUBLIC_ROADMAP.md) + [`docs/TODO_DONE.md`](docs/TODO_DONE.md) + [`STATUS.md`](STATUS.md). Estrategia: [`docs/OPEN_SOURCE_STRATEGY.md`](docs/OPEN_SOURCE_STRATEGY.md). Los `docs/PLAN_*.md` pueden conservar esfuerzo histórico en semanas; al actualizarlos, **sustituir por la matriz anterior**, no añadir nuevas estimaciones temporales.
+**Public backlog source of truth:** [`PUBLIC_ROADMAP.md`](PUBLIC_ROADMAP.md) + [`docs/TODO_DONE.md`](docs/TODO_DONE.md) + [`STATUS.md`](STATUS.md). Strategy: [`docs/OPEN_SOURCE_STRATEGY.md`](docs/OPEN_SOURCE_STRATEGY.md). `docs/PLAN_*.md` may retain historical effort in weeks; when updating them, **replace with the matrix above**, do not add new time estimates.
 
 ---
 
-## 15. Notas finales
+## 15. Final notes
 
-- **`Makefile` es la interfaz primaria.** No inventes comandos sueltos; añade un target si falta.
-- **Documentación OpenAPI es dinámica:** se genera en runtime desde el router Chi (`internal/docs`). No hay `swag init` ni archivos estáticos que mantener.
-- **`internal/static/web/dist`** se considera **artefacto de build**, no fuente. La fuente es `gratia-frontend/src/`.
-- **Reglas Cursor (`.cursor/rules/go-*.mdc`)** del repo padre aplican aquí: build, módulos, errors, concurrencia, formato, idiomatic, performance, security, structure.
-- Si vas a tocar varias áreas en paralelo, declara las suposiciones explícitas antes de implementar (ver `general-cursor-rules`: "Think Before Coding" + "Simplicity First" + "Surgical Changes" + "Goal-Driven Execution").
+- **`Makefile` is the primary interface.** Do not invent loose commands; add a target if one is missing.
+- **OpenAPI docs are dynamic:** generated at runtime from the Chi router (`internal/docs`). No `swag init` or static files to maintain.
+- **`internal/static/web/dist`** is a **build artifact**, not source. Source is `gratia-frontend/src/`.
+- **Cursor rules (`.cursor/rules/go-*.mdc`)** from the parent repo apply here: build, modules, errors, concurrency, format, idiomatic, performance, security, structure.
+- If you touch several areas in parallel, state assumptions explicitly before implementing (see `general-cursor-rules`: "Think Before Coding" + "Simplicity First" + "Surgical Changes" + "Goal-Driven Execution").
 
 ---
 
