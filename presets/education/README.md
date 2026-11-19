@@ -1,29 +1,29 @@
-# Presets educación — GratiaMesh
+# Education presets — GratiaMesh
 
-Packs precreados para **educación, ONG y PYME**. Principio: *motor fino, presets generosos* ([`docs/OPEN_SOURCE_STRATEGY.md`](../../docs/OPEN_SOURCE_STRATEGY.md)).
+Pre-built packs for **education, NGOs, and SMEs**. Principle: *thin engine, generous presets* ([`docs/OPEN_SOURCE_STRATEGY.md`](../../docs/OPEN_SOURCE_STRATEGY.md)).
 
-| Preset | Descripción |
+| Preset | Description |
 |--------|-------------|
-| [`edu-minimal-compose/`](edu-minimal-compose/) | Variables `.env` sugeridas para aula |
-| [`tutor-with-citations/`](tutor-with-citations/) | Agente tutor + citas + cuota student |
-| [`exam-mode/`](exam-mode/) | Evaluación: sin tools externas, RAG del curso |
-| [`research-mode/`](research-mode/) | Investigación: citas estrictas |
-| [`literacy-pack-es/`](literacy-pack-es/) | Skills de alfabetización digital (ES) |
-| [`ngo-transparency-pack/`](ngo-transparency-pack/) | ONG: transparencia de fuentes |
+| [`edu-minimal-compose/`](edu-minimal-compose/) | Suggested `.env` variables for classroom use |
+| [`tutor-with-citations/`](tutor-with-citations/) | Tutor agent + citations + student quota |
+| [`exam-mode/`](exam-mode/) | Assessment: no external tools, course RAG |
+| [`research-mode/`](research-mode/) | Research: strict citations |
+| [`literacy-pack-es/`](literacy-pack-es/) | Digital literacy skills (ES) |
+| [`ngo-transparency-pack/`](ngo-transparency-pack/) | NGO: source transparency |
 
-## Importación (G0)
+## Import (G0)
 
-1. Levantar stack: `make dev` ([`docs/EDUCATION_QUICKSTART.md`](../../docs/EDUCATION_QUICKSTART.md)).
-2. Crear knowledge según `knowledge.*.yaml` del preset (upload, git o web).
-3. Crear agente desde `agent.*.yaml` (API `POST /api/v1/agents` o UI `/agents`).
-4. Aplicar guardrails manualmente según YAML (hasta motor G1) o documentar en runbook del centro.
-5. Adjuntar Skills al system prompt o futura UI de skills.
+1. Bring up the stack: `make dev` ([`docs/EDUCATION_QUICKSTART.md`](../../docs/EDUCATION_QUICKSTART.md)).
+2. Create knowledge per preset `knowledge.*.yaml` (upload, git, or web).
+3. Create agent from `agent.*.yaml` (API `POST /api/v1/agents` or UI `/agents`).
+4. Apply guardrails manually per YAML (until engine G1) or document in the institution runbook.
+5. Attach Skills to the system prompt or future skills UI.
 
-Futuro **G2:** `POST /api/v1/import` con `manifest.yaml`.
+Future **G2:** `POST /api/v1/import` with `manifest.yaml`.
 
 ## Manifest
 
-Cada preset con `manifest.yaml` lista:
+Each preset with `manifest.yaml` lists:
 
 ```yaml
 version: "1"
@@ -36,4 +36,4 @@ components:
   knowledge: [knowledge.placeholder.yaml]
 ```
 
-Reglas: [`docs/GUARDRAILS_RULES.md`](../../docs/GUARDRAILS_RULES.md).
+Rules: [`docs/GUARDRAILS_RULES.md`](../../docs/GUARDRAILS_RULES.md).

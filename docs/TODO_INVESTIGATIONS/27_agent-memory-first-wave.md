@@ -1,48 +1,48 @@
 # NN 27 — Agent Memory: The First Wave (Modern Data 101, 2026-09-08)
 
-> **Fuente:** [Agent Memory: The First Wave](https://moderndata101.substack.com/p/agent-memory-the-first-wave) (Animesh Kumar, 2026-09-08) · análisis contra el codebase 2026-09-09.
-> **Estado:** 🔬 investigación cerrada → absorbida en [`GRAPH_MEMORY_PLAN.md`](../GRAPH_MEMORY_PLAN.md) **Fase 5b** (T5b.1–T5b.3) + **T5.2b** + abstention en **T5.5**.
-> **Relacionados:** `TODO_INVESTIGATIONS/08_agentic-capability-stack-c4-rdf-bridge.md` (C4/KG) · `07_wiki-collection-no-rag.md` (#11 Wiki) · `10_agentic-capability-stack-c7-provenance.md` (C7 provenance) · `PLAN_CONTEXT_POLICY.md` (capa context window).
+> **Source:** [Agent Memory: The First Wave](https://moderndata101.substack.com/p/agent-memory-the-first-wave) (Animesh Kumar, 2026-09-08) · analysis against the codebase 2026-09-09.
+> **Status:** closed research → absorbed into [`GRAPH_MEMORY_PLAN.md`](../GRAPH_MEMORY_PLAN.md) **Phase 5b** (T5b.1–T5b.3) + **T5.2b** + abstention in **T5.5**.
+> **Related:** `TODO_INVESTIGATIONS/08_agentic-capability-stack-c4-rdf-bridge.md` (C4/KG) · `07_wiki-collection-no-rag.md` (#11 Wiki) · `10_agentic-capability-stack-c7-provenance.md` (C7 provenance) · `PLAN_CONTEXT_POLICY.md` (context window layer).
 
-## Tesis central
+## Core thesis
 
-Lo que se descarta en el **write path** es irrecuperable en el read path: capture/resolve/persist ocurren antes de que exista la pregunta; retrieval después. El artículo distingue tres capas que el mercado confunde:
+What you discard on the **write path** is unrecoverable on the read path: capture/resolve/persist happen before the question exists; retrieval comes after. The article distinguishes three layers the market conflates:
 
-| Capa | Qué es | En GratiaMesh hoy |
+| Layer | What it is | In GratiaMesh today |
 |------|--------|-------------------|
-| Context window | Lo que el modelo ve por turn | ✅ F0–F3 context policy (mig `00054`, `contextpolicy`) |
-| Retrieval | Hechos del mundo (docs) | ✅ Hybrid RRF + `require_rag_citation` |
-| Memory | Experiencia cross-sesión sobre una relación | ⬜ hueco — graph memory compartido es lo más cercano (#11 Wiki WIP) |
+| Context window | What the model sees per turn | F0–F3 context policy (migration `00054`, `contextpolicy`) |
+| Retrieval | World facts (docs) | Hybrid RRF + `require_rag_citation` |
+| Memory | Cross-session experience on a relationship | gap — shared graph memory is the closest fit (#11 Wiki WIP) |
 
-## Las 6 grietas de la primera ola vs GM
+## The six first-wave cracks vs GM
 
-| # | Grieta | Situación GM |
+| # | Crack | GM situation |
 |---|--------|--------------|
-| 1 | Extracción pierde contra verbatim (+15.9/+22 pts en ablations); verbatim+estructura iguala al mejor | ✅ alineado: `knowledge_graph_chunk_links` ancla entidad a chunk; T5.2 lo refuerza |
-| 2 | Benchmarks no miden updates/ordering/abstention (22.5% de LoCoMo son refusals; harness los descarta) | 🟡 golden corpus mide precision@k; sin abstention → **T5.5b** |
-| 3 | Una corrección borra su propia historia (DELETE/window/sin reason); *nadie lo ha shipeado bien* | ❌ `mutate_graph` destructivo hoy → **Fase 5b T5b.1/T5b.2/T5b.3** |
-| 4 | Memoria hace que el agente esté de acuerdo contigo (asserted ≡ observed) | ❌ sin tipado de adquisición → **T5.2b** |
-| 5 | Evidencia y suposiciones puntúan igual (sin confidence/provenance en write path) | 🟡 T5.2 cubre extracción LLM; write path agente sin cubrir → **T5.2b** |
-| 6 | El chat no es donde está la memoria (Slack/Jira/Notion/CRM); memory = plataforma: sync incremental, permission inheritance en write, dedup, identity resolution, propagating deletion | 🟡 GM ya es plataforma (PG único + conectores); faltan Slack/Jira/Notion/Confluence (`KNOWLEDGE_SOURCES_PLAN` §2.2) y propagating deletion (precedente: tombstones web crawler) |
+| 1 | Extraction loses to verbatim (+15.9/+22 pts in ablations); verbatim+structure matches the best | aligned: `knowledge_graph_chunk_links` anchors entity to chunk; T5.2 reinforces |
+| 2 | Benchmarks do not measure updates/ordering/abstention (22.5% of LoCoMo are refusals; harnesses drop them) | golden corpus measures precision@k; no abstention → **T5.5b** |
+| 3 | One correction erases its own history (DELETE/window/no reason); *nobody has shipped this well* | `mutate_graph` is destructive today → **Phase 5b T5b.1/T5b.2/T5b.3** |
+| 4 | Memory makes the agent agree with you (asserted ≡ observed) | no acquisition typing → **T5.2b** |
+| 5 | Evidence and assumptions score the same (no confidence/provenance on write path) | T5.2 covers LLM extraction; agent write path uncovered → **T5.2b** |
+| 6 | Chat is not where memory lives (Slack/Jira/Notion/CRM); memory = platform: incremental sync, permission inheritance on write, dedup, identity resolution, propagating deletion | GM is already a platform (single PG + connectors); missing Slack/Jira/Notion/Confluence (`KNOWLEDGE_SOURCES_PLAN` §2.2) and propagating deletion (precedent: web crawler tombstones) |
 
-## Requisitos del artículo → destinos en GM
+## Article requirements → GM destinations
 
-| Req | Requisito | Destino | Estado |
+| Req | Requirement | Destination | Status |
 |-----|-----------|---------|--------|
-| R1 | Fuente junto al hecho derivado | GRAPH_MEMORY T5.2 + `chunk_links` | ⬜ planificado |
-| R2 | Tipar memoria por adquisición (`observed/asserted/inferred`) | GRAPH_MEMORY **T5.2b** | ⬜ planificado (nuevo) |
-| R3 | Cambio aditivo, nunca destructivo (corrección = nuevo record con autor+timestamp+reason+replaced) | GRAPH_MEMORY **Fase 5b** | ⬜ planificado (nuevo) — *el más diferenciador: nadie lo tiene* |
-| R4 | Ingestar donde ocurre el trabajo real | `KNOWLEDGE_SOURCES_PLAN` §2.2 + #6 PAR (write-time ACL) + tombstones→propagating deletion | 🟡 parcial |
-| R5 | Medir updates/ordering/abstention | GRAPH_MEMORY T5.5 + **T5.5b** | 🟡 parcial |
+| R1 | Source next to derived fact | GRAPH_MEMORY T5.2 + `chunk_links` | planned |
+| R2 | Type memory by acquisition (`observed/asserted/inferred`) | GRAPH_MEMORY **T5.2b** | planned (new) |
+| R3 | Additive change, never destructive (correction = new record with author+timestamp+reason+replaced) | GRAPH_MEMORY **Phase 5b** | planned (new) — *most differentiating: nobody has it* |
+| R4 | Ingest where real work happens | `KNOWLEDGE_SOURCES_PLAN` §2.2 + #6 PAR (write-time ACL) + tombstones→propagating deletion | partial |
+| R5 | Measure updates/ordering/abstention | GRAPH_MEMORY T5.5 + **T5.5b** | partial |
 
-## Insight estratégico clave
+## Key strategic insight
 
-**El moat = correcciones humanas acumuladas.** Embeddings, grafos y extracciones se regeneran gratis con el modelo del año siguiente; las correcciones humanas no — existen solo porque alguien vio al agente fallar y lo corrigió. Un competidor con más compute empieza ese corpus en cero. GM debe tratar el CRUD admin del grafo como correction log de primera clase (T5b.3).
+**The moat = accumulated human corrections.** Embeddings, graphs, and extractions regenerate for free with next year's model; human corrections do not — they exist only because someone saw the agent fail and fixed it. A competitor with more compute starts that corpus at zero. GM must treat admin graph CRUD as a first-class correction log (T5b.3).
 
-**Context layer ≠ memory layer:** la capa de contexto (semántica compartida, authored, correcta para todos) y la de memoria (observada, útil para una relación) son pares, no una sola. Mezclarlas produce el anti-patrón "slow, badly governed context layer". El grafo GM es hoy ambivalente (compartido + escribible por agentes); Fase 5b le da semántica de memoria sin romper su rol de conocimiento compartido. El handoff ascendente (corrección humana → revisar la definición oficial) queda como observación, sin ítem.
+**Context layer ≠ memory layer:** the context layer (shared semantics, authored, correct for everyone) and the memory layer (observed, useful for one relationship) are peers, not one thing. Mixing them produces the anti-pattern "slow, badly governed context layer". GM's graph today is ambiguous (shared + agent-writable); Phase 5b gives it memory semantics without breaking its shared-knowledge role. Upward handoff (human correction → review official definition) remains an observation, no backlog item.
 
-## Qué NO hacer (anti-patrones del artículo aplicados a GM)
+## What NOT to do (article anti-patterns applied to GM)
 
-- No adoptar Graphiti/Neo4j ni sidecar de memoria (footprint Zep: 600k tokens/conversación; self-host deprecated) — ya descartado en GRAPH_MEMORY_PLAN.
-- No almacenar solo estructura extraída sin verbatim (crack 1): `chunk_links` es obligatorio, no opcional.
-- No esperar un benchmark que certifique R4/crack 6: no existe — es el que menos cobertura académica tiene y el que el enterprise buyer golpea primero.
+- Do not adopt Graphiti/Neo4j or a memory sidecar (Zep footprint: 600k tokens/conversation; self-host deprecated) — already ruled out in GRAPH_MEMORY_PLAN.
+- Do not store only extracted structure without verbatim (crack 1): `chunk_links` is mandatory, not optional.
+- Do not wait for a benchmark that certifies R4/crack 6: none exists — least academic coverage and what enterprise buyers hit first.
