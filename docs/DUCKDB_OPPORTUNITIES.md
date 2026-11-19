@@ -1,292 +1,292 @@
-# DuckDB en GratiaMesh — análisis de oportunidades
+# DuckDB in GratiaMesh — opportunity analysis
 
-> **Estado:** análisis (sin plan de acción)
-> **Fecha:** 2026-06-29
-> **Vector / RAG:** no usar la extensión VSS como índice de knowledge. Decisión y comparación con Lance y pgvector en [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md) (2026-10-28).
-> **Audiencia:** decisiones de arquitectura OSS / agente IA
-> **Relacionado:** [`ARCHITECTURE.md`](../ARCHITECTURE.md) §1 (principios), [`AGENTS.md`](../AGENTS.md) §1–§7, [`docs/RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) §RAG Estructurado, [`docs/KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`docs/EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) §E5, [`TODO.md`](../PUBLIC_ROADMAP.md).
-
----
-
-## Resumen ejecutivo
-
-DuckDB es un motor SQL analítico in-process, columnar, OLAP-optimized, OSS Apache-2.0. No es un reemplazo de PostgreSQL ni de SeaweedFS, pero cubre tres huecos concretos que GratiaMesh **no cierra** con el stack actual:
-
-1. **SQL sobre knowledge files tabulares (Parquet/CSV/JSONL en S3)** — explotar la estructura de los datos que hoy se pierde al pasar por Tika → chunks → embeddings.
-2. **Text-to-SQL sobre data warehouses externos** — Snowflake/BigQuery/Databricks sin construir un conector por proveedor.
-3. **OLAP in-process sobre datos propios** — agregaciones pesadas sobre `usage_log` / `chat_messages` que PostgreSQL resuelve caro y lento.
-
-Las tres oportunidades comparten la misma **garantía arquitectónica**: DuckDB queda como **capa analítica adyacente** (in-process), PostgreSQL sigue siendo el único datastore transaccional. No rompe el principio "PostgreSQL único" del `AGENTS.md` §1 porque los datos primarios siguen en PG; DuckDB solo lee proyecciones o ficheros externos.
-
-**Sinergia con `background_jobs`:** la cola persistente del monolito (`background_jobs` + SKIP LOCKED + DLQ) cubre todo el trabajo async de DuckDB (refresh nightly, introspección al subir, cache de queries pesadas) **resolviendo gratis el problema de HA multi-réplica** que tenía la Opción A in-process. Ver la sección "Coordinación con `background_jobs`" para el desglose por caso de uso.
+> **Status:** analysis (no action plan)
+> **Date:** 2026-06-29
+> **Vector / RAG:** do not use the VSS extension as a knowledge index. Decision and comparison with Lance and pgvector in [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md) (2026-10-28).
+> **Audience:** OSS architecture / AI agent decisions
+> **Related:** [`ARCHITECTURE.md`](../ARCHITECTURE.md) §1 (principles), [`AGENTS.md`](../AGENTS.md) §1–§7, [`docs/RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) §Structured RAG, [`docs/KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`docs/EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) §E5, [`TODO.md`](../PUBLIC_ROADMAP.md).
 
 ---
 
-## Estado actual del stack (lo que ya cubre cada capa)
+## Executive summary
 
-| Capa | Tecnología | Cubre | Hueco que deja |
+DuckDB is an in-process, columnar, OLAP-optimized SQL engine, Apache-2.0 OSS. It is not a replacement for PostgreSQL or SeaweedFS, but it covers three concrete gaps GratiaMesh **does not close** with the current stack:
+
+1. **SQL over tabular knowledge files (Parquet/CSV/JSONL on S3)** — exploit structure in data that is lost today when going through Tika → chunks → embeddings.
+2. **Text-to-SQL over external data warehouses** — Snowflake/BigQuery/Databricks without building a connector per vendor.
+3. **In-process OLAP over owned data** — heavy aggregations on `usage_log` / `chat_messages` that PostgreSQL solves expensively and slowly.
+
+All three opportunities share the same **architectural guarantee**: DuckDB stays an **adjacent analytical layer** (in-process); PostgreSQL remains the only transactional datastore. It does not break the “single PostgreSQL” principle in `AGENTS.md` §1 because primary data stays in PG; DuckDB only reads projections or external files.
+
+**Synergy with `background_jobs`:** the monolith’s durable queue (`background_jobs` + SKIP LOCKED + DLQ) covers all async DuckDB work (nightly refresh, introspection on upload, cache of heavy queries) **for free solving the HA multi-replica problem** that Option A in-process had. See the “Coordination with `background_jobs`” section for per-use-case detail.
+
+---
+
+## Current stack state (what each layer already covers)
+
+| Layer | Technology | Covers | Gap it leaves |
 |------|-----------|-------|----------------|
-| Datos + vectores + cola | PostgreSQL 17 + pgvector + pg_trgm | CRUD, búsqueda híbrida RRF, `usage_log`, `chat_messages`, embedding store | OLAP columnar sobre millones de filas; agregaciones pesadas; SQL sobre ficheros externos sin cargar a memoria |
-| Knowledge extraction | Tika → chunk 800/100 → embed | PDF/DOCX/HTML/imagenes/CSV/XLSX | Pierde estructura tabular: columnas, tipos, joins, particiones. Solo lo embebe y lo indexa por similitud. |
-| Object storage | SeaweedFS (S3-compatible) | Knowledge sources, branding, adjuntos | Sin querying in-place sobre Parquet/CSV/JSONL ya en el bucket |
-| Datasources | `internal/datasources/` (probe.go + git/s3/drive) | Conexión a SQL sources externos con probe | Sin Text-to-SQL real (TODO L70, `docs/RAG_ARCHITECTURES_ANALYSIS.md` §RAG Estructurado). Snowflake/BigQuery/Databricks pendientes. |
-| Tools (agentes) | `internal/tools/{graph,search}.go` + MCP | GraphRAG (mutate/traverse) + tools externos | Ningún tool OLAP. Nada para "pregunta sobre tu CSV de 2 GB sin cargarlo entero". |
-| Background jobs | `background_jobs` + DLQ + reaper | Cola durable con SKIP LOCKED | Sin un runner analítico periódico (cohorts, p95, drift detection). |
-| Usage / métricas | `usage_log` + `metrics/*.go` + Prometheus `/metrics` | KPIs en tiempo real + counters | Agregaciones sobre grandes volúmenes (`recent_activity` 90d, cohort retention, top-N por ventana larga) son lentas en PG. |
+| Data + vectors + queue | PostgreSQL 17 + pgvector + pg_trgm | CRUD, hybrid RRF search, `usage_log`, `chat_messages`, embedding store | Columnar OLAP over millions of rows; heavy aggregations; SQL over external files without loading into memory |
+| Knowledge extraction | Tika → chunk 800/100 → embed | PDF/DOCX/HTML/images/CSV/XLSX | Loses tabular structure: columns, types, joins, partitions. Only embeds and indexes by similarity. |
+| Object storage | SeaweedFS (S3-compatible) | Knowledge sources, branding, attachments | No in-place querying over Parquet/CSV/JSONL already in the bucket |
+| Datasources | `internal/datasources/` (probe.go + git/s3/drive) | Connection to external SQL sources with probe | No real Text-to-SQL (TODO L70, `docs/RAG_ARCHITECTURES_ANALYSIS.md` §Structured RAG). Snowflake/BigQuery/Databricks pending. |
+| Tools (agents) | `internal/tools/{graph,search}.go` + MCP | GraphRAG (mutate/traverse) + external tools | No OLAP tool. Nothing for “ask about your 2 GB CSV without loading it whole”. |
+| Background jobs | `background_jobs` + DLQ + reaper | Durable queue with SKIP LOCKED | No periodic analytical runner (cohorts, p95, drift detection). |
+| Usage / metrics | `usage_log` + `metrics/*.go` + Prometheus `/metrics` | Real-time KPIs + counters | Aggregations over large volumes (`recent_activity` 90d, cohort retention, top-N over long windows) are slow in PG. |
 
 ---
 
-## Por qué DuckDB encaja (y por qué no rompe los principios)
+## Why DuckDB fits (and why it does not break principles)
 
-DuckDB en 2026 es un motor maduro (v1.2+) con:
+DuckDB in 2026 is a mature engine (v1.2+) with:
 
-- **OSS Apache-2.0**, mismo license que el resto de la stack.
-- **Binding Go oficial** (`github.com/marcboeker/go-duckdb`, ~3 años de estabilidad).
-- **Lectura nativa de Parquet/CSV/JSONL** sin ETL intermedio.
-- **Extensiones `httpfs` + `aws`** que permiten `SELECT * FROM read_parquet('s3://bucket/key')` con predicate pushdown sobre S3 (filtros se aplican antes de transferir).
-- **Cliente SQL excelente contra warehouses analíticos** (drivers oficiales Snowflake, BigQuery, Databricks, MotherDuck).
-- **In-process o fichero local** → no añade un servicio distribuido que mantenga estado autoritativo.
-- **OLAP columnar + vectorizado** → 10–100× más rápido que PG para agregaciones sobre >1M filas.
+- **Apache-2.0 OSS**, same license as the rest of the stack.
+- **Official Go binding** (`github.com/marcboeker/go-duckdb`, ~3 years of stability).
+- **Native read of Parquet/CSV/JSONL** without intermediate ETL.
+- **`httpfs` + `aws` extensions** enabling `SELECT * FROM read_parquet('s3://bucket/key')` with predicate pushdown on S3 (filters applied before transfer).
+- **Strong SQL client against analytic warehouses** (official drivers Snowflake, BigQuery, Databricks, MotherDuck).
+- **In-process or local file** → no distributed service with authoritative state to operate.
+- **Columnar OLAP + vectorized** → 10–100× faster than PG for aggregations over >1M rows.
 
-Por qué **no** reemplaza lo que ya tienes:
+Why it **does not** replace what you already have:
 
-- No es transaccional (no reemplaza `usage_log` ni `chat_sessions` ni `background_jobs`).
-- No es concurrente multi-writer (no sirve como datastore compartido).
-- La extensión VSS añade HNSW, pero la persistencia es experimental y el índice tiene que caber en RAM. No es un sustituto de pgvector; ver [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md).
-- No es server-side (si quieres servir queries analíticas a varios procesos, necesitas sidecar o replicar el fichero).
-- Es OLAP, no OLTP: consultas que tocan una fila son **más lentas** que en PG.
+- Not transactional (does not replace `usage_log`, `chat_sessions`, or `background_jobs`).
+- Not multi-writer concurrent (not a shared datastore).
+- The VSS extension adds HNSW, but persistence is experimental and the index must fit in RAM. Not a pgvector substitute; see [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md).
+- Not server-side (serving analytic queries to several processes needs a sidecar or file replication).
+- OLAP, not OLTP: single-row queries are **slower** than in PG.
 
-**Conclusión:** encaja como **capa de proyección analítica**, no como datastore. Cumple el principio "PG único" del `AGENTS.md` §1 porque DuckDB nunca es la fuente de verdad — o lee ficheros externos (casos 1 y 2) o lee proyecciones explícitas de tablas PG (caso 3), sin reemplazar nada.
+**Conclusion:** fits as an **analytical projection layer**, not a datastore. Honors “single PG” in `AGENTS.md` §1 because DuckDB is never source of truth — it either reads external files (cases 1 and 2) or explicit projections from PG tables (case 3), without replacing anything.
 
 ---
 
-## Oportunidad 1 — SQL sobre knowledge files tabulares (Parquet/CSV/JSONL en S3)
+## Opportunity 1 — SQL over tabular knowledge files (Parquet/CSV/JSONL on S3)
 
-### Qué problema resuelve
+### Problem it solves
 
-Hoy GratiaMesh trata todos los knowledge sources igual: Tika extrae texto plano → chunker 800/100 → embeddings → pgvector. Esto funciona para PDFs y HTML, pero **destruye información estructural** en datasets tabulares:
+Today GratiaMesh treats all knowledge sources the same: Tika extracts plain text → chunker 800/100 → embeddings → pgvector. That works for PDFs and HTML, but **destroys structural information** in tabular datasets:
 
-- Un CSV con 50 columnas y 5M filas → se convierte en N chunks de texto (`"col1: value, col2: value..."`) que el agente no puede consultar como tabla.
-- Un XLSX con varias hojas → se aplana en texto; pierde la noción de hoja, fórmulas, relaciones entre tablas.
-- Un Parquet particionado por fecha → se carga como texto y se pierde el partitioning.
+- A CSV with 50 columns and 5M rows → becomes N text chunks (`"col1: value, col2: value..."`) the agent cannot query as a table.
+- An XLSX with several sheets → flattened to text; loses sheet notion, formulas, table relationships.
+- A date-partitioned Parquet → loaded as text and partitioning is lost.
 
-El agente termina haciendo "búsqueda por similitud" sobre lo que era una query SQL obvia. Coste: latencia, gasto de tokens del LLM (rellenar contexto), y respuestas imprecisas cuando la pregunta es analítica.
+The agent ends up doing “similarity search” on what was an obvious SQL query. Cost: latency, LLM token spend (filling context), and imprecise answers when the question is analytic.
 
-### Cómo DuckDB cambia esto
+### How DuckDB changes this
 
-DuckDB lee Parquet/CSV/JSONL directamente desde S3 (vía extensión `httpfs` + `aws`) con predicate pushdown: los filtros WHERE se aplican antes de transferir datos, así que solo llegan las filas que coinciden.
+DuckDB reads Parquet/CSV/JSONL directly from S3 (via `httpfs` + `aws`) with predicate pushdown: WHERE filters apply before data transfer, so only matching rows arrive.
 
-**Caso de uso representativo:**
+**Representative use case:**
 
-> Un usuario sube `ventas_2025.parquet` (500 MB, particionado por mes) a un knowledge de tipo `parquet`. Pregunta al agente: *"¿Cuál fue el total de ventas de la región EMEA en Q4, excluyendo devoluciones?"*
+> A user uploads `ventas_2025.parquet` (500 MB, partitioned by month) to a `parquet` knowledge. They ask the agent: *"What was total sales in EMEA region in Q4, excluding returns?"*
 >
-> **Hoy (GratiaMesh actual):** Tika extrae texto plano → 8.000 chunks → embeddings → RRF → top-K al LLM → respuesta aproximada con riesgo de alucinar números.
+> **Today (current GratiaMesh):** Tika extracts plain text → 8,000 chunks → embeddings → RRF → top-K to LLM → approximate answer with risk of hallucinated numbers.
 >
-> **Con DuckDB:** el agente reconoce la pregunta como analítica (heurística: contiene agregaciones, rangos, filtros numéricos) → genera SQL `SELECT SUM(amount) FROM read_parquet('s3://gratia/ventas_2025.parquet') WHERE region='EMEA' AND quarter=4 AND type='sale'` → DuckDB ejecuta con pushdown sobre S3 → devuelve el número exacto + las filas top-K como evidencia → el LLM redacta la respuesta citando el resultado.
+> **With DuckDB:** the agent recognizes an analytic question (heuristic: aggregations, ranges, numeric filters) → generates SQL `SELECT SUM(amount) FROM read_parquet('s3://gratia/ventas_2025.parquet') WHERE region='EMEA' AND quarter=4 AND type='sale'` → DuckDB runs with pushdown on S3 → returns exact number + top-K rows as evidence → LLM drafts answer citing the result.
 
-### Encaje con lo que ya existe
+### Fit with what already exists
 
-- **Knowledge source model**: encaja como nuevo `source_type = 'parquet'` (o `csv-tabular`). Migración Goose añade la columna/atributo; sin romper `files`, `s3`, `drive`, `git`, `web`, `rss`, `graph`, `microsoft365` actuales.
-- **Pipeline de extracción**: Tika se mantiene para PDF/HTML/DOCX. Los nuevos tipos `parquet`/`csv-tabular` saltan Tika y registran `s3_key + schema_inferido + row_count + last_refreshed_at` directamente.
-- **Tools de agente**: nuevo tool `internal/tools/parquet_query.go` que expone `query_parquet(knowledge_id, sql, limit)` con validación de SQL (read-only, LIMIT obligatorio ≤10k, sin ATTACH/DETACH) — mismo patrón de seguridad que `internal/datasources/probe.go` ya hace.
-- **Storage**: cero impacto en SeaweedFS. Los Parquet/CSV siguen donde están; DuckDB los lee in-place.
+- **Knowledge source model**: fits as new `source_type = 'parquet'` (or `csv-tabular`). Goose migration adds column/attribute; does not break current `files`, `s3`, `drive`, `git`, `web`, `rss`, `graph`, `microsoft365`.
+- **Extraction pipeline:** Tika stays for PDF/HTML/DOCX. New `parquet`/`csv-tabular` types skip Tika and record `s3_key + inferred_schema + row_count + last_refreshed_at` directly.
+- **Agent tools:** new tool `internal/tools/parquet_query.go` exposing `query_parquet(knowledge_id, sql, limit)` with SQL validation (read-only, mandatory LIMIT ≤10k, no ATTACH/DETACH) — same security pattern as `internal/datasources/probe.go`.
+- **Storage:** zero impact on SeaweedFS. Parquet/CSV stay where they are; DuckDB reads in-place.
 
-### Cuándo aporta valor
+### When it adds value
 
-- Datasets tabulares ≥50 MB donde la pregunta típica es "filtrar / agrupar / unir" (no búsqueda libre).
-- Onboarding de datos analíticos sin pasar por Tika.
-- Auditoría: el agente puede devolver el SQL exacto ejecutado (vs el chunk textual), más defendible en entornos regulados.
+- Tabular datasets ≥50 MB where typical questions are “filter / group / join” (not free-text search).
+- Onboarding analytic data without Tika.
+- Audit: the agent can return exact SQL executed (vs textual chunk), more defensible in regulated environments.
 
-### Limitaciones honestas
+### Honest limitations
 
-- Solo sirve para **preguntas analíticas estructuradas** — para búsqueda libre sigue ganando RAG vectorial.
-- Necesita una heurística de routing: ¿cuándo el agente decide usar SQL vs RAG? Hoy no existe; habría que añadirla en el middleware Eino (probablemente una `agents/routing_mode.go` paralela a `agents/rag_mode.go`).
-- Validar SQL generado por LLM es **no trivial**. Los modelos actuales (incluso `minimax-m3`) producen SQL casi siempre correcto pero con bugs sutiles (joins cruzados, alias perdidos). El validador necesita AST parsing, no regex.
-- Latencia de cold-start: la primera query Parquet contra S3 paga el listado del bucket y la descarga del footer (~1–3s). Queries subsiguientes con cache de metadatos caen a <500ms.
+- Only for **structured analytic questions** — free-text search still wins with vector RAG.
+- Needs routing heuristic: when does the agent choose SQL vs RAG? Does not exist today; would add in Eino middleware (likely `agents/routing_mode.go` parallel to `agents/rag_mode.go`).
+- Validating LLM-generated SQL is **non-trivial**. Current models (even `minimax-m3`) produce SQL almost always correct but with subtle bugs (cross joins, lost aliases). Validator needs AST parsing, not regex.
+- Cold-start latency: first Parquet query against S3 pays bucket listing and footer download (~1–3s). Subsequent queries with metadata cache drop to <500ms.
 
 ---
 
-## Oportunidad 2 — Text-to-SQL sobre data warehouses externos
+## Opportunity 2 — Text-to-SQL over external data warehouses
 
-### Qué problema resuelve
+### Problem it solves
 
-`docs/RAG_ARCHITECTURES_ANALYSIS.md` línea 337 y 502 marca Text-to-SQL como **pendiente**. `TODO.md` L70 (Knowledge RAG Agéntico) y L88 (RAG Estructurado/Relacional Text-to-SQL) describen el caso: el agente recibe una pregunta de negocio → decide que necesita datos relacionales → genera SQL → ejecuta → redacta respuesta con evidencia.
+`docs/RAG_ARCHITECTURES_ANALYSIS.md` lines 337 and 502 mark Text-to-SQL as **pending**. `TODO.md` L70 (Agentic Knowledge RAG) and L88 (Structured/Relational RAG Text-to-SQL) describe the case: agent gets a business question → decides relational data is needed → generates SQL → executes → drafts answer with evidence.
 
-Hoy GratiaMesh tiene `internal/datasources/` con `probe.go` que conecta a **Postgres y SQL Server** únicamente. Para Snowflake/BigQuery/Databricks no hay nada.
+Today GratiaMesh has `internal/datasources/` with `probe.go` connecting to **Postgres and SQL Server** only. Nothing for Snowflake/BigQuery/Databricks.
 
-### Por qué DuckDB es el conector ideal
+### Why DuckDB is the ideal connector
 
-Construir un conector por warehouse es trabajo serio:
-- Snowflake: protocolo propietario sobre HTTP, autenticación OAuth/JWT con key-pair rotation.
-- BigQuery: Storage API + OAuth service account + cost-based query planning.
-- Databricks: Databricks SQL endpoint + PAT/token rotation.
+Building a connector per warehouse is serious work:
+- Snowflake: proprietary HTTP protocol, OAuth/JWT key-pair auth with rotation.
+- BigQuery: Storage API + OAuth service account + cost-based planning.
+- Databricks: SQL endpoint + PAT/token rotation.
 - MotherDuck: HTTP API.
 
-Cada uno tiene su driver Go, su gestión de credenciales, su modelo de errores, su formato de telemetría. **Cinco conectores = cinco mantenimientos**.
+Each has its Go driver, credential management, error model, telemetry format. **Five connectors = five maintenance burdens**.
 
-DuckDB ya habla SQL con Snowflake, BigQuery, Databricks y MotherDuck a través de extensiones oficiales (mismo dialecto PostgreSQL-flavored que GratiaMesh ya soporta para el probe). La traducción queda delegada a DuckDB, que se encarga del protocolo nativo:
+DuckDB already speaks SQL with Snowflake, BigQuery, Databricks, and MotherDuck via official extensions (same PostgreSQL-flavored dialect GratiaMesh already supports for probe). Translation is delegated to DuckDB, which handles the native protocol:
 
 - `ATTACH 'snowflake://account.snowflakecomputing.com' AS sf (TYPE snowflake);` → `SELECT * FROM sf.database.schema.table;`
 - `INSTALL bigquery; LOAD bigquery; ATTACH 'project=my-project' AS bq (TYPE bigquery);`
 - `INSTALL databricks; LOAD databricks; ATTACH 'databricks://token@host:443' AS dbx (TYPE databricks);`
 
-**Resultado:** un único `Engine.Query(ctx, sql)` en `internal/duckdbsvc/` sirve para los cuatro proveedores. La capa de agente no cambia.
+**Result:** a single `Engine.Query(ctx, sql)` in `internal/duckdbsvc/` serves all four providers. The agent layer does not change.
 
-### Encaje con lo que ya existe
+### Fit with what already exists
 
-- **Datasources table**: encaja como nuevo `datasource_type = 'snowflake' | 'bigquery' | 'databricks' | 'motherduck'` reutilizando la tabla `datasources` existente (que ya guarda `connection_url`, `credentials_ref`, `last_probe_at`). El `probe.go` se especializa con un `driver_duckdb.go` que delega al motor.
-- **Tools**: un único tool `internal/tools/sql_query.go` que toma `datasource_id + sql` (con las mismas validaciones anti-injection que el probe) — el tool no sabe ni necesita saber qué proveedor hay detrás.
-- **Routing agente**: el middleware Eino detecta pregunta analítica → elige datasource según metadatos del agente (mismo patrón que `rag_mode`) → genera SQL → ejecuta → redacta.
-- **Secretos**: `internal/storage/` (S3) ya tiene el patrón de secretos. Las credenciales Snowflake/BigQuery/Databricks se guardan en una nueva tabla `datasource_credentials` o en variables de entorno según el segmento (OSS = env vars; Enterprise = vault).
+- **Datasources table:** new `datasource_type = 'snowflake' | 'bigquery' | 'databricks' | 'motherduck'` reusing existing `datasources` table (already stores `connection_url`, `credentials_ref`, `last_probe_at`). `probe.go` specializes with `driver_duckdb.go` delegating to the engine.
+- **Tools:** single tool `internal/tools/sql_query.go` taking `datasource_id + sql` (same anti-injection validations as probe) — tool need not know which provider is behind.
+- **Agent routing:** Eino middleware detects analytic question → picks datasource from agent metadata (same pattern as `rag_mode`) → generates SQL → executes → drafts.
+- **Secrets:** `internal/storage/` (S3) already has secret patterns. Snowflake/BigQuery/Databricks credentials in new `datasource_credentials` table or env vars by segment (OSS = env; Enterprise = vault).
 
-### Cuándo aporta valor
+### When it adds value
 
-- Equipos con data warehouse existente (Snowflake/BigQuery/Databricks son los 3 dominantes del mercado analítico 2026).
-- Agentes que respondan preguntas tipo *"ventas Q3"* con datos reales de producción sin construir un pipeline ETL.
-- Sustituye lo que el `TODO.md` L88 llama "RAG Estructurado o Relacional (Text-to-SQL / Text-to-Cypher)" sin tener que implementar Cypher por separado (Cypher se cubre más adelante con el GraphRAG MVP ya en PG).
+- Teams with existing data warehouse (Snowflake/BigQuery/Databricks dominate analytic market 2026).
+- Agents answering *"Q3 sales"* with real production data without an ETL pipeline.
+- Replaces what `TODO.md` L88 calls “Structured or Relational RAG (Text-to-SQL / Text-to-Cypher)” without separate Cypher (Cypher covered later with GraphRAG MVP already in PG).
 
-### Limitaciones honestas
+### Honest limitations
 
-- Las extensiones DuckDB para Snowflake/BigQuery/Databricks son **más nuevas y menos battle-tested** que el core. Snowflake y BigQuery están estables; MotherDuck y Databricks han tenido regresiones en 2025–2026.
-- Coste: cada `ATTACH` puede cobrar conexión permanente contra el warehouse. Para evitar conexiones zumbis, pool + close tras query, con timeout duro.
-- DuckDB no abstrae el dialecto — un `SELECT TOP 10` de SQL Server no funciona igual en Snowflake. El prompt del LLM tiene que saber qué dialecto generar; mejor fijar `dialect = 'duckdb'` (que es PostgreSQL-flavored) y mapear después.
-- **No sustituye al probe existente.** El probe sigue siendo útil para validar conectividad, schema discovery, latency baseline. DuckDB entra cuando ya hay un datasource saneado.
-
----
-
-## Oportunidad 3 — OLAP in-process sobre datos propios
-
-### Qué problema resuelve
-
-`gratia.usage_log` es la fuente de verdad para tokens, latencias, costes, modelos y usuarios. Crece rápido: cada `/v1/chat/completions`, cada `agent_run`, cada request registrado suma una fila. Después de meses en producción, son decenas de millones de filas.
-
-Las queries típicas del dashboard (`/api/v1/dashboard/stats`, `/api/v1/users/{id}/usage`, `/api/v1/llm/{id}/usage`) hacen agregaciones sobre ventanas (`GROUP BY user_id, model_id WHERE created_at > now() - interval '30 days'`). PostgreSQL las resuelve, pero con costo:
-
-- Índices sobre `(user_id, created_at)` y `(model_id, created_at)` son útiles pero no cubren todas las combinaciones de GROUP BY.
-- `recent_activity` con filtros `user + model + status` puede escanear millones de filas si la ventana es larga.
-- Cohorts (retention por semana de signup), p95 latency por agente, top-N de consumo por organización — son queries que en PG tardan segundos; en DuckDB tardan milisegundos porque el engine es vectorizado y columnar.
-
-### Cómo DuckDB cambia esto
-
-Patrón: **replicación periódica** desde `usage_log` (PG) a un fichero `usage_log_olap.duckdb` o a DuckDB in-memory (`?memory=true`), refrescado por un job nocturno o cada N minutos. Las queries pesadas (`/usage/olap/*`) atacan DuckDB; las queries transaccionales siguen atacando PG.
-
-**Alternativa más simple:** DuckDB in-process con attach a Postgres vía `postgres_scanner` (extensión oficial). Cero replicación; el agente de DuckDB lee directamente de PG con predicate pushdown. Trade-off: no es tan rápido como un fichero local, pero **es instantáneo** (sin ETL) y suficiente para la mayoría de queries.
-
-### Encaje con lo que ya existe
-
-- **`internal/metrics/`**: añadir `WriteUsageOLAP(w, query)` que escribe counters + response time específico del endpoint analítico. Cero cambio en Prometheus existente.
-- **`background_jobs`**: añadir un job `usage_log_olap_refresh` (cron nightly vía `internal/jobs/scheduler.go`) que vuelca `usage_log` → `usage_log.duckdb` en SeaweedFS o en un volume. Reemplazo indoloro: si el job falla, el endpoint sigue funcionando con la última versión cacheada.
-- **`internal/handlers/dashboard.go`**: nuevos endpoints `GET /api/v1/usage/olap/{cohort,top-users,p95-latency,token-drift}` que delegan a DuckDB. Mantienen la misma auth + rate limiting + observabilidad que el resto.
-- **Frontend `/metrics`**: cards adicionales "OLAP" en el dashboard Segmento D (FinOps). Consumo por organización, p95 latency p99 por agente, drift detection (semana actual vs media móvil 4 semanas).
-
-### Cuándo aporta valor
-
-- **No aporta** si el dashboard actual responde en <100ms. Medir primero.
-- **Aporta mucho** cuando hay >10M filas en `usage_log` y los usuarios del Segmento D piden cohorts/p95 que PG resuelve en >2s.
-- **Aporta estructuralmente** cuando GratiaMesh se ofrece Enterprise multi-tenant: las queries OLAP por organización no pueden permitirse escanear tablas globales; necesitan proyecciones particionadas que DuckDB materializa naturalmente.
-
-### Limitaciones honestas
-
-- **Replicación añade un lag** entre PG y DuckDB. Para "ahora mismo, ¿cuánto llevo gastado hoy?" hay que seguir preguntando a PG. Solución: hybrid — `/usage/olap/*` para histórico/pesado, `/usage/*` existente para tiempo real.
-- **In-process significa por-réplica.** Si GratiaMesh corre con N réplicas detrás de un balanceador, cada una tiene su propio DuckDB in-memory (datos potencialmente desincronizados). Para Enterprise multi-réplica, usar sidecar con fichero compartido en SeaweedFS o MotherDuck.
-- **`postgres_scanner` no es gratis**: cada query paga un round-trip a PG + planificación DuckDB. Si la query no es realmente pesada, sale peor que PG directo. Hay que perfilar antes de mover nada.
-- **El "lag de replicación" choca con la transparencia de FinOps**: si un usuario ve "tu consumo hoy: 0€" durante 6 horas después de su última query, va a abrir ticket. Hay que diseñar el UX explícitamente.
+- DuckDB extensions for Snowflake/BigQuery/Databricks are **newer and less battle-tested** than core. Snowflake and BigQuery are stable; MotherDuck and Databricks had regressions in 2025–2026.
+- Cost: each `ATTACH` may bill permanent connection to warehouse. Avoid zombie connections: pool + close after query, hard timeout.
+- DuckDB does not abstract dialect — SQL Server `SELECT TOP 10` behaves differently in Snowflake. LLM prompt must know which dialect to emit; better fix `dialect = 'duckdb'` (PostgreSQL-flavored) and map after.
+- **Does not replace existing probe.** Probe remains useful for connectivity validation, schema discovery, latency baseline. DuckDB enters when datasource is already sane.
 
 ---
 
-## Modo de ejecución — por qué in-process (Opción A) y cuándo migrar
+## Opportunity 3 — In-process OLAP over owned data
 
-Esta sección describe **cómo** correr DuckDB dentro de GratiaMesh (la pregunta del "dónde"), no el "qué" ni el "por qué" ya cubiertos arriba. Es un anexo operativo que se puede leer de forma independiente.
+### Problem it solves
 
-### El dato que condiciona la elección
+`gratia.usage_log` is source of truth for tokens, latencies, costs, models, and users. It grows fast: every `/v1/chat/completions`, every `agent_run`, every logged request adds a row. After months in production, tens of millions of rows.
 
-`gratia-backend/Dockerfile` compila con `CGO_ENABLED=0` y produce un binario static que corre en `gcr.io/distroless/static-debian12:nonroot` (sin shell, sin gestor de paquetes, sin libs dinámicas). Esto descarta `github.com/marcboeker/go-duckdb` (el binding Go oficial) tal cual, porque requiere CGO. La consecuencia arquitectónica es que **la elección Opción A implica romper el static-build**.
+Typical dashboard queries (`/api/v1/dashboard/stats`, `/api/v1/users/{id}/usage`, `/api/v1/llm/{id}/usage`) aggregate over windows (`GROUP BY user_id, model_id WHERE created_at > now() - interval '30 days'`). PostgreSQL solves them, but at cost:
 
-No es rotura destructiva: el binario y la imagen cambian de forma conocida y reproducible. Pero hay que ser consciente antes de implementarla.
+- Indexes on `(user_id, created_at)` and `(model_id, created_at)` help but do not cover all GROUP BY combinations.
+- `recent_activity` with `user + model + status` filters can scan millions of rows on long windows.
+- Cohorts (retention by signup week), p95 latency per agent, top-N consumption per organization — queries that take seconds in PG; milliseconds in DuckDB because the engine is vectorized and columnar.
 
-### Las tres opciones concretas de despliegue
+### How DuckDB changes this
 
-#### Opción A — In-process dentro del binario `gratiamesh`
+Pattern: **periodic replication** from `usage_log` (PG) to file `usage_log_olap.duckdb` or in-memory DuckDB (`?memory=true`), refreshed by nightly job or every N minutes. Heavy queries (`/usage/olap/*`) hit DuckDB; transactional queries still hit PG.
+
+**Simpler alternative:** in-process DuckDB attaching to Postgres via `postgres_scanner` (official extension). Zero replication; DuckDB agent reads PG directly with predicate pushdown. Trade-off: not as fast as local file, but **instant** (no ETL) and enough for most queries.
+
+### Fit with what already exists
+
+- **`internal/metrics/`:** add `WriteUsageOLAP(w, query)` writing counters + response time for the analytic endpoint. Zero change to existing Prometheus.
+- **`background_jobs`:** add job `usage_log_olap_refresh` (cron nightly via `internal/jobs/scheduler.go`) dumping `usage_log` → `usage_log.duckdb` on SeaweedFS or volume. Painless fallback: if job fails, endpoint still works with last cached version.
+- **`internal/handlers/dashboard.go`:** new endpoints `GET /api/v1/usage/olap/{cohort,top-users,p95-latency,token-drift}` delegating to DuckDB. Same auth + rate limiting + observability as the rest.
+- **Frontend `/metrics`:** extra “OLAP” cards on Segment D (FinOps) dashboard. Consumption per organization, p95/p99 latency per agent, drift detection (current week vs 4-week moving average).
+
+### When it adds value
+
+- **Does not add** if current dashboard responds in <100ms. Measure first.
+- **Adds a lot** when >10M rows in `usage_log` and Segment D users ask for cohorts/p95 PG solves in >2s.
+- **Adds structurally** when GratiaMesh is offered Enterprise multi-tenant: OLAP queries per organization cannot afford global table scans; need partitioned projections DuckDB materializes naturally.
+
+### Honest limitations
+
+- **Replication adds lag** between PG and DuckDB. For “right now, how much did I spend today?” keep asking PG. Solution: hybrid — `/usage/olap/*` for historical/heavy, existing `/usage/*` for real time.
+- **In-process means per-replica.** If GratiaMesh runs N replicas behind a load balancer, each has its own in-memory DuckDB (potentially out of sync). For Enterprise multi-replica, use sidecar with shared file on SeaweedFS or MotherDuck.
+- **`postgres_scanner` is not free:** each query pays PG round-trip + DuckDB planning. If query is not truly heavy, worse than PG direct. Profile before moving anything.
+- **“Replication lag” clashes with FinOps transparency:** if user sees “your spend today: €0” for 6 hours after last query, they open a ticket. Design UX explicitly.
+
+---
+
+## Execution mode — why in-process (Option A) and when to migrate
+
+This section describes **how** to run DuckDB inside GratiaMesh (the “where” question), not the “what” or “why” covered above. Operational annex readable independently.
+
+### The fact that drives the choice
+
+`gratia-backend/Dockerfile` builds with `CGO_ENABLED=0` and produces a static binary on `gcr.io/distroless/static-debian12:nonroot` (no shell, no package manager, no dynamic libs). That rules out `github.com/marcboeker/go-duckdb` (official Go binding) as-is, because it requires CGO. The architectural consequence is **Option A implies breaking static-build**.
+
+Not destructive breakage: binary and image change in a known, reproducible way. But be conscious before implementing.
+
+### Three concrete deployment options
+
+#### Option A — In-process inside `gratiamesh` binary
 
 ```
 ┌──────────────────────────────────────────────┐
 │ Pod gratiamesh                               │
 │  ┌────────────────────────────────────────┐  │
-│  │ binario static-linked + DuckDB linked  │  │
-│  │ CGO=1, base-debian12 (no static)       │  │
-│  │  - PostgreSQL/pgx (datastore principal)│  │
+│  │ static-linked binary + DuckDB linked  │  │
+│  │ CGO=1, base-debian12 (not static)     │  │
+│  │  - PostgreSQL/pgx (primary datastore)│  │
 │  │  - DuckDB in-process (?memory=true     │  │
-│  │    o ./olap.duckdb en PVC)             │  │
+│  │    or ./olap.duckdb on PVC)           │  │
 │  └────────────────────────────────────────┘  │
 └──────────────────────────────────────────────┘
 ```
 
-- **Cómo se monta**: `go.mod` añade `github.com/marcboeker/go-duckdb`. El `Dockerfile` stage 1 pasa a `golang:1.25-bookworm` con `gcc libc6-dev` y se compila con `CGO_ENABLED=1`. El stage 3 pasa a `gcr.io/distroless/base-debian12:nonroot` (en lugar de `static-debian12`) para tener `libstdc++` y glibc disponibles en runtime.
-- **API interna**: `internal/duckdbsvc/engine.go` con `Engine.Query(ctx, sql, args)` y `Engine.Exec(ctx, sql, args)`. Singleton por proceso, `db.SetMaxOpenConns(1)`.
-- **Persistencia**: volumen `./.docker-volumes/duckdb/olap.duckdb` (dev) o PVC + ConfigMap (K8s). Lazy load: el binario no carga DuckDB hasta que algo llama `New()`.
-- **Tamaño final**: binario ~40–55 MB (vs ~16 MB static). Imagen ~70–90 MB (vs ~40 MB). Sigue siendo un único artefacto desplegable.
-- **Cambio al `AGENTS.md`**: añadir nota explícita de que el "target ~25 MB" se revisó a "~50 MB" por la introducción de DuckDB.
+- **How to mount:** `go.mod` adds `github.com/marcboeker/go-duckdb`. Dockerfile stage 1 uses `golang:1.25-bookworm` with `gcc libc6-dev`, build with `CGO_ENABLED=1`. Stage 3 uses `gcr.io/distroless/base-debian12:nonroot` (not `static-debian12`) for `libstdc++` and glibc at runtime.
+- **Internal API:** `internal/duckdbsvc/engine.go` with `Engine.Query(ctx, sql, args)` and `Engine.Exec(ctx, sql, args)`. Singleton per process, `db.SetMaxOpenConns(1)`.
+- **Persistence:** volume `./.docker-volumes/duckdb/olap.duckdb` (dev) or PVC + ConfigMap (K8s). Lazy load: binary does not load DuckDB until something calls `New()`.
+- **Final size:** binary ~40–55 MB (vs ~16 MB static). Image ~70–90 MB (vs ~40 MB). Still a single deployable artifact.
+- **`AGENTS.md` change:** explicit note that “target ~25 MB” revised to “~50 MB” due to DuckDB.
 
-**Cuándo encaja:**
-- Single-replica (`make dev`, K3s con un pod activo, deploy monolítico).
-- Multi-réplica **solo si** las queries OLAP son one-shot sobre S3 (no comparten estado entre pods) o si la materialización se hace en un único pod vía lease / `background_jobs`.
-- Cualquier entorno donde la latencia inline es preferible a un hop de red.
+**When it fits:**
+- Single-replica (`make dev`, K3s one active pod, monolithic deploy).
+- Multi-replica **only if** OLAP queries are one-shot on S3 (no shared state between pods) or materialization runs on one pod via lease / `background_jobs`.
+- Any environment where inline latency beats network hop.
 
-#### Opción B — Sidecar `pg_duckdb` en compose / K8s
+#### Option B — Sidecar `pg_duckdb` in compose / K8s
 
 ```
 ┌────────────────────────────┐    ┌─────────────────────────────┐
 │ Pod gratiamesh             │    │ Pod duckdb-olap             │
-│  (static, sin CGO)         │───▶│  pgduckdb/pgduckdb:latest   │
+│  (static, no CGO)          │───▶│  pgduckdb/pgduckdb:latest   │
 │  pgx: postgresql://gratia  │    │  PostgreSQL protocol:5432   │
-│  pgx: postgresql://duckdb  │    │  volumen DuckDB compartido  │
+│  pgx: postgresql://duckdb  │    │  shared DuckDB volume       │
 │     @duckdb-olap:5433      │    │  via PVC                    │
 └────────────────────────────┘    └─────────────────────────────┘
 ```
 
-- **Cómo se monta**: imagen `pgduckdb/pgduckdb` (extensión `pg_duckdb` compilada dentro de Postgres). Expone protocolo Postgres estándar. `gratiamesh` abre otra conexión `pgx` paralela a la de `gratia-db`. Mismo `internal/duckdbsvc/engine.go`, distinto DSN.
-- **Cambio al Docker**: ninguno (gratia sigue static). Solo se añade `duckdb-olap` a `docker-compose.yml` y un deployment al chart Helm.
-- **Tamaño gratia**: sin cambio (sigue ~16 MB).
-- **Coste operativo**: +1 contenedor / +1 Deployment.
+- **How to mount:** image `pgduckdb/pgduckdb` (`pg_duckdb` extension built into Postgres). Exposes standard Postgres protocol. `gratiamesh` opens another `pgx` connection parallel to `gratia-db`. Same `internal/duckdbsvc/engine.go`, different DSN.
+- **Docker change:** none (gratia stays static). Only add `duckdb-olap` to `docker-compose.yml` and chart Helm deployment.
+- **gratia size:** unchanged (~16 MB).
+- **Operational cost:** +1 container / +1 Deployment.
 
-**Cuándo encaja:**
-- HA multi-réplica con estado OLAP compartido (las 3 condiciones que se mencionan abajo se cumplen).
-- Cuando el target "~25 MB" del binario es dogma innegociable.
-- Cuando se quiere que un equipo de datos opere el cluster DuckDB independientemente del monolito.
+**When it fits:**
+- HA multi-replica with shared OLAP state (all three conditions mentioned below hold).
+- When “~25 MB” binary target is non-negotiable dogma.
+- When a data team operates DuckDB cluster independently of the monolith.
 
-#### Opción C — Servicio K8s propio (Deployment + Service + PVC)
+#### Option C — Dedicated K8s service (Deployment + Service + PVC)
 
-Idéntica a la B pero formalizada en chart Helm. Hoy no justificada: el chart `sofia-helm` aún no tiene `gratia-db` formalizado, así que saltar a chart Helm para DuckDB cuando el monolito es **el** servicio de IA es prematuro. Volver a evaluar si A y B no dan abasto en producción real.
+Same as B but formalized in Helm chart. Not justified today: `sofia-helm` chart does not yet formalize `gratia-db`, so jumping to Helm for DuckDB when the monolith **is** the AI service is premature. Revisit if A and B fail in real production.
 
-### Cuándo escala sin problemas (A) y cuándo se rompe (migrar a B)
+### When it scales fine (A) and when it breaks (migrate to B)
 
-La Opción A **se rompe** solo si se cumplen **simultáneamente** estas 3 condiciones:
+Option A **breaks** only if **all three** hold simultaneously:
 
-1. **HA real con N ≥ 2 pods activos** detrás de un balanceador (no réplicas stand-by).
-2. **OLAP con estado compartido**: un fichero materializado (ej. vista pre-calculada de `usage_log`) que varios pods tienen que leer consistentemente.
-3. **Escritura concurrente entre pods** sobre ese estado.
+1. **Real HA with N ≥ 2 active pods** behind load balancer (not stand-by replicas).
+2. **OLAP with shared state:** materialized file (e.g. precomputed `usage_log` view) several pods must read consistently.
+3. **Concurrent writes between pods** on that state.
 
-Las tres juntas son un anti-patrón que se evita por diseño: el job de materialización (cron nightly) corre **una sola vez** vía lease distribuido, el fichero `.duckdb` resultante se monta read-only en los demás pods. Esto sí funciona con A.
+All three together are an anti-pattern avoided by design: materialization job (nightly cron) runs **once** via distributed lease, resulting `.duckdb` file mounted read-only on other pods. That works with A.
 
-Si no se puede evitar el escenario (1)+(2)+(3), se migra a B. La migración es **no-destructiva para el código de aplicación**: el `Engine.Query/Exec/Attach` no cambia, solo cambia el DSN. Mismas tools (`parquet_query.go`, `sql_query.go`, etc.), misma auth, mismas métricas.
+If the scenario cannot be avoided (1)+(2)+(3), migrate to B. Migration is **non-destructive for application code:** `Engine.Query/Exec/Attach` unchanged, only DSN changes. Same tools (`parquet_query.go`, `sql_query.go`, etc.), same auth, same metrics.
 
-### Fricciones concretas de A en multi-réplica y cómo mitigarlas
+### Concrete multi-replica frictions for A and mitigations
 
-| # | Fricción | Mitigación desde el día 1 |
-|---|----------|---------------------------|
-| 1 | Cada pod tiene su propio DuckDB. Réplica A responde "última materialización hace 5 min", réplica B responde "hace 7 min". | Los endpoints OLAP declaran freshness: `?freshness=realtime` → PG; `?freshness=cached` → DuckDB. Default = `realtime`. El cliente decide. |
-| 2 | Query pesada se ejecuta hasta N veces (cada pod intenta materializar). | Rate-limit ya existente en `internal/middleware/dynamic_ratelimit.go` extendido con dimensión `duckdb_*_queries_per_minute`. |
-| 3 | Job de replicación PG → DuckDB se ejecuta una vez por pod → 3× cómputo. | Lease distribuido en `internal/jobs/scheduler.go`. Alternativa más simple: ejecutar el job en el pod que arranca primero y montar el `.duckdb` resultante vía PVC read-only en los demás. Esta segunda opción ya exige Opción B, así que si la replica es HA real, plantea directamente migrar. |
-| 4 | Cold-start multiplicado por N pods rotando (Air rollout, HPA, kubectl rollout). | Pre-warm en `internal/duckdbsvc/init.go` con `extension_loader.go` que llama `INSTALL httpfs; LOAD httpfs;` etc. al primer uso y cachea. Coste amortizado. |
-| 5 | CGO rompe el static-build original. | Documentar la excepción en `AGENTS.md` §1: target revisado de ~25 MB a ~50 MB. Aceptable en 2026; no en 2023. |
+| # | Friction | Mitigation from day 1 |
+|---|----------|------------------------|
+| 1 | Each pod has its own DuckDB. Replica A says “last materialization 5 min ago”, B says “7 min ago”. | OLAP endpoints declare freshness: `?freshness=realtime` → PG; `?freshness=cached` → DuckDB. Default = `realtime`. Client decides. |
+| 2 | Heavy query runs up to N times (each pod tries materialization). | Existing rate-limit in `internal/middleware/dynamic_ratelimit.go` extended with `duckdb_*_queries_per_minute`. |
+| 3 | PG → DuckDB replication job runs once per pod → 3× compute. | Distributed lease in `internal/jobs/scheduler.go`. Simpler alternative: run job on first-starting pod and mount resulting `.duckdb` read-only on others via PVC — second option already implies B, so real HA replica should plan B migration. |
+| 4 | Cold-start multiplied by N rotating pods (Air rollout, HPA, kubectl rollout). | Pre-warm in `internal/duckdbsvc/init.go` with `extension_loader.go` calling `INSTALL httpfs; LOAD httpfs;` etc. on first use and cache. Amortized cost. |
+| 5 | CGO breaks original static-build. | Document exception in `AGENTS.md` §1: target revised ~25 MB → ~50 MB. Acceptable in 2026; not in 2023. |
 
-### Patrón de migración A → B (sin reescribir código)
+### A → B migration pattern (no code rewrite)
 
 ```go
 // internal/duckdbsvc/engine.go
 type Config struct {
     Mode       string  // "inproc" | "sidecar"
-    DSN        string  // "?memory=true" o "./olap.duckdb" o "postgres://duckdb:..."
+    DSN        string  // "?memory=true" or "./olap.duckdb" or "postgres://duckdb:..."
     Extensions []string
 }
 
@@ -300,64 +300,64 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 }
 ```
 
-Migrar de A a B = cambiar `DUCKSVC_MODE=inproc` a `DUCKSVC_MODE=sidecar` + `DUCKSVC_DSN=postgres://…` + arrancar el sidecar. Cero recompilación de las tools.
+Migrate A → B = change `DUCKSVC_MODE=inproc` to `DUCKSVC_MODE=sidecar` + `DUCKSVC_DSN=postgres://…` + start sidecar. Zero recompilation of tools.
 
-### Veredicto
+### Verdict
 
-| Fase | Modo de ejecución | Razón |
-|------|-------------------|-------|
-| **1 — Text-to-SQL sobre Parquet/CSV/JSONL en S3** | **A in-process** (queries interactivas) + **cola** para introspección/materialización al subir | Queries interactivas son sync; la introspección al subir va async vía `background_jobs`. |
-| **2 — Text-to-SQL sobre warehouses externos** | **A in-process** (queries cortas) + **cola** para cache de queries largas | Snowflake/BigQuery/Databricks por-proceso sin estado compartido. Queries >5s se encolan y cachean. |
-| **3 — OLAP usage_log** | **A in-process** + **cola** con lease distribuido | SKIP LOCKED ya garantiza un único escritor. HA multi-réplica ya cubierta sin sidecar. |
+| Phase | Execution mode | Reason |
+|------|----------------|--------|
+| **1 — Text-to-SQL on Parquet/CSV/JSONL on S3** | **A in-process** (interactive queries) + **queue** for introspection/materialization on upload | Interactive queries are sync; upload introspection async via `background_jobs`. |
+| **2 — Text-to-SQL on external warehouses** | **A in-process** (short queries) + **queue** for long query cache | Snowflake/BigQuery/Databricks per-process without shared state. Queries >5s queued and cached. |
+| **3 — OLAP usage_log** | **A in-process** + **queue** with distributed lease | SKIP LOCKED already guarantees single writer. HA multi-replica covered without sidecar. |
 
-K8s propio (Opción C) queda descartado por ahora: no hay chart Helm formalizado para los servicios actuales de gratiamesh, así que añadir uno para DuckDB sería prematuro.
+Dedicated K8s (Option C) ruled out for now: no formal Helm chart for current gratiamesh services; adding one only for DuckDB would be premature.
 
 ---
 
-## Coordinación con `background_jobs` — cuándo sí y cuándo no, por caso de uso
+## Coordination with `background_jobs` — when yes and when no, by use case
 
-Esta subsección concreta la sinergia entre DuckDB in-process (Opción A) y la cola persistente `background_jobs` del monolito. Es un refinamiento del veredicto anterior —no lo contradice— y concreta **qué tipo de trabajo va por cada camino**.
+This subsection details synergy between in-process DuckDB (Option A) and the monolith’s durable `background_jobs` queue. Refinement of the prior verdict — does not contradict — and specifies **which work goes which path**.
 
-### El patrón general
+### General pattern
 
 ```
                      ┌──────────────────────────────────────┐
                      │ background_jobs + SKIP LOCKED        │
                      │  - OlapRefreshUsageLogJob (lease)    │
-                     │  - ParquetIngestInspectJob (al subir)│
+                     │  - ParquetIngestInspectJob (upload)  │
                      │  - WarehouseQueryCacheJob            │
                      └────────────────┬─────────────────────┘
-                                      │ escribe
+                                      │ writes
                                       ▼
                      ┌──────────────────────────────────────┐
                      │ DuckDB in-process                    │
                      │  - olap.usage_log                    │
                      │  - olap.parquet_inspect              │
                      │  - olap.warehouse_cache              │
-                     │  - read_parquet('s3://...') directo  │
+                     │  - read_parquet('s3://...') direct   │
                      └────────────────┬─────────────────────┘
                                       ▲
-                                      │ lectura sync
+                                      │ sync read
                                       │
                      ┌──────────────────────────────────────┐
-                     │ handlers + tools de agente           │
+                     │ handlers + agent tools               │
                      │  - GET /api/v1/usage/olap/*          │
                      │  - tool parquet_query                │
                      │  - tool warehouse_query              │
                      └──────────────────────────────────────┘
 ```
 
-El **modelo mental** es el mismo que ya sigue el monolito en otras áreas:
+**Mental model** same as monolith elsewhere:
 
-- **Cola (`background_jobs`)** para trabajo **async** que no bloquea al usuario: refresh, ingest, materialización, cache.
-- **In-process directo** para trabajo **sync** que decide dinámicamente el middleware Eino dentro del flujo de chat.
+- **Queue (`background_jobs`)** for **async** work that must not block the user: refresh, ingest, materialization, cache.
+- **In-process direct** for **sync** work Eino middleware decides dynamically inside chat flow.
 
-### Caso A — Replicación periódica PG → DuckDB (Fase 3) → **por la cola, sí**
+### Case A — Periodic PG → DuckDB replication (Phase 3) → **via queue, yes**
 
-`OlapRefreshUsageLogJob` es el caso estrella. Encaja con el patrón existente (`SyncKnowledgeS3Job`, `SyncKnowledgeDriveJob`, `ReindexEmbeddingsJob`):
+`OlapRefreshUsageLogJob` is the flagship case. Fits existing pattern (`SyncKnowledgeS3Job`, `SyncKnowledgeDriveJob`, `ReindexEmbeddingsJob`):
 
-- `kind = 'OlapRefreshUsageLogJob'` se registra en `migrations/00021_background_job_kind_policy.sql`.
-- Trigger: cron vía `internal/jobs/scheduler.go` (mismo mecanismo de `SyncKnowledgeS3Job`).
+- `kind = 'OlapRefreshUsageLogJob'` registered in `migrations/00021_background_job_kind_policy.sql`.
+- Trigger: cron via `internal/jobs/scheduler.go` (same as `SyncKnowledgeS3Job`).
 - Worker `worker_olap_refresh.go`:
   ```go
   func (j *OlapRefreshJob) Run(ctx context.Context) error {
@@ -370,127 +370,127 @@ El **modelo mental** es el mismo que ya sigue el monolito en otras áreas:
       return engine.Exec(ctx, sql)
   }
   ```
-- Beneficio crítico: **SKIP LOCKED ya garantiza un único escritor entre las N réplicas del monolito**. Esto convierte la Opción A en viable en HA multi-réplica **sin sidecar**. La fricción #3 de la sección anterior (job nocturno ejecutado 3×) desaparece con la cola.
+- Critical benefit: **SKIP LOCKED already guarantees single writer among N monolith replicas**. Makes Option A viable in HA multi-replica **without sidecar**. Friction #3 (nightly job run 3×) disappears with the queue.
 
-### Caso B — Introspección de archivos Parquet al subir (Fase 1) → **por la cola, sí**
+### Case B — Parquet file introspection on upload (Phase 1) → **via queue, yes**
 
-Cuando el usuario sube `ventas_2025.parquet` (2 GB) a knowledge, no quieres ejecutar el `DESCRIBE + SUMMARIZE` durante el request HTTP. Materializa el schema, row_count y column stats una vez:
+When user uploads `ventas_2025.parquet` (2 GB) to knowledge, you do not want `DESCRIBE + SUMMARIZE` during HTTP request. Materialize schema, row_count, column stats once:
 
 - `kind = 'ParquetIngestInspectJob'`.
-- Worker `worker_parquet_inspect.go` ejecuta el DESCRIBE y guarda el resultado en `parquet_knowledge_files.columns_json + row_count + last_refreshed_at`.
-- Es **idempotente y retry-safe**: re-ejecutable tras crash sin corromper estado. La cola lo da gratis.
-- Mismo patrón que `IngestKnowledgeDocumentJob` (Tika extract + chunk) pero para el path "Parquet".
+- Worker `worker_parquet_inspect.go` runs DESCRIBE and saves result in `parquet_knowledge_files.columns_json + row_count + last_refreshed_at`.
+- **Idempotent and retry-safe:** re-runnable after crash without corrupting state. Queue provides that free.
+- Same pattern as `IngestKnowledgeDocumentJob` (Tika extract + chunk) but for Parquet path.
 
-### Caso C — Cache de queries pesadas a warehouses (Fase 2) → **por la cola, sí para cache, NO para la query directa**
+### Case C — Cache of heavy warehouse queries (Phase 2) → **via queue for cache, NO for direct query**
 
-Si una consulta a Snowflake tarda 30s y el usuario la pide a menudo, encolar y cachear elimina latencias absurdas:
+If Snowflake query takes 30s and user asks often, queue + cache removes absurd latency:
 
 - `kind = 'WarehouseQueryCacheJob'`.
-- Worker `worker_warehouse_cache.go` ejecuta el SQL pesado contra Snowflake/BigQuery/Databricks y vuelca el resultado a `olap.warehouse_cache`.
-- Endpoint OLAP sirve desde DuckDB en lugar de pegarle al warehouse en cada request.
-- Las queries cortas a warehouses siguen yendo inline (siguiente caso).
+- Worker `worker_warehouse_cache.go` runs heavy SQL against Snowflake/BigQuery/Databricks and dumps result to `olap.warehouse_cache`.
+- OLAP endpoint serves from DuckDB instead of hitting warehouse every request.
+- Short warehouse queries still go inline (next case).
 
-### Caso D — Queries interactivas durante chat (Fase 1 + Fase 2) → **NO por la cola**
+### Case D — Interactive queries during chat (Phase 1 + 2) → **NOT via queue**
 
-Esto es lo que **no** debe ir por la cola. Tres razones:
+What **must not** go through the queue. Three reasons:
 
-1. **El usuario espera respuesta inmediata.** El chat no puede esperar a un job + polling. UX exige sync dentro del flujo de generación.
-2. **El middleware Eino decide qué ejecutar.** `adk_rag.go` decide en cada prompt si necesita RAG vector, RAG estructurado, otra tool. Esa decisión es dinámica, no planificable.
-3. **La latencia es la métrica.** Un SQL de 200ms a Snowflake no gana nada encolándolo — solo añade overhead (escribir a PG, esperar pick-up, ejecutar, devolver al handler).
+1. **User expects immediate answer.** Chat cannot wait for job + polling. UX requires sync inside generation flow.
+2. **Eino middleware decides what to run.** `adk_rag.go` decides per prompt if vector RAG, structured RAG, or another tool. Dynamic, not schedulable.
+3. **Latency is the metric.** 200ms SQL to Snowflake gains nothing from queueing — only overhead (write PG, wait pickup, execute, return to handler).
 
-Estas queries van **inline** desde `internal/tools/parquet_query.go` y `internal/tools/warehouse_query.go`, ejecutan contra el `Engine` singleton (in-process), y devuelven directo al flujo del agente.
+These queries go **inline** from `internal/tools/parquet_query.go` and `internal/tools/warehouse_query.go`, run against singleton `Engine` (in-process), return directly to agent flow.
 
-### Limitaciones honestas del enfoque "cola"
+### Honest limitations of the queue approach
 
-1. **SKIP LOCKED da "al menos uno", no "exactamente uno durante toda la vida del job".** Si el job dura 5 min y otro runner arranca a los 4:55, puede intentar agarrarlo y bloquearse esperando. Para evitar duplicación real, hay que añadir el patrón `UPDATE ... SET locked_until = now() + interval 'X min'` con guardas. Es el mismo patrón que ya se usa en `internal/jobs/runner.go` para jobs largos.
-2. **El DLQ guarda resultados grandes.** Si un query OLAP devuelve 100k filas y falla, el DLQ las guarda en JSON. Para jobs pesados conviene escribir el resultado a `olap_*` y dejar al DLQ solo el puntero.
-3. **El job runner consume memoria del proceso.** Queries OLAP pesadas (cargar 1M filas en heap) comparten memoria con el binario. Si el job peta con OOM, el monolito cae. Opciones: workers con `runtime.GOMAXPROCS` cap, o ejecutar el worker como proceso aparte (`cmd/olap-worker/main.go`). Esto último ya sería Opción C.
-4. **El reaper tiene que limpiar resultados antiguos.** Si no, `background_jobs` crece sin parar con caches/materializaciones obsoletas.
+1. **SKIP LOCKED gives “at least one”, not “exactly one for job lifetime”.** If job lasts 5 min and another runner starts at 4:55, it may try to grab and block. For real deduplication, add `UPDATE ... SET locked_until = now() + interval 'X min'` guards. Same pattern as `internal/jobs/runner.go` for long jobs.
+2. **DLQ stores large results.** If OLAP query returns 100k rows and fails, DLQ stores JSON. For heavy jobs write result to `olap_*` and leave DLQ only a pointer.
+3. **Job runner shares process memory.** Heavy OLAP queries (load 1M rows in heap) share memory with binary. OOM kills monolith. Options: cap `runtime.GOMAXPROCS`, or run worker as separate process (`cmd/olap-worker/main.go`) — latter is already Option C.
+4. **Reaper must clean old results.** Otherwise `background_jobs` grows forever with stale caches/materializations.
 
-### Cambios concretos en el repo cuando se implemente
+### Concrete repo changes when implemented
 
-| Archivo | Cambio |
+| File | Change |
 |---|---|
-| `migrations/00021_background_job_kind_policy.sql` | Añadir `OlapRefreshUsageLogJob`, `ParquetIngestInspectJob`, `WarehouseQueryCacheJob` |
-| `internal/jobs/worker_olap_refresh.go` | Worker con `COPY FROM postgres_scan(...)` |
-| `internal/jobs/worker_parquet_inspect.go` | Worker de introspección |
-| `internal/jobs/worker_warehouse_cache.go` | Worker de cache de warehouses |
-| `internal/jobs/scheduler.go` | Cron para `OlapRefreshUsageLogJob` (nightly) + `ParquetIngestInspectJob` (on upload) |
-| `internal/duckdbsvc/engine.go` | Singleton con `sync.Once` para que cualquier worker lo use |
-| `internal/tools/{parquet_query,warehouse_query}.go` | Sync in-process, sin cola |
-| `internal/handlers/` | Endpoints OLAP con `?freshness=realtime|cached` |
+| `migrations/00021_background_job_kind_policy.sql` | Add `OlapRefreshUsageLogJob`, `ParquetIngestInspectJob`, `WarehouseQueryCacheJob` |
+| `internal/jobs/worker_olap_refresh.go` | Worker with `COPY FROM postgres_scan(...)` |
+| `internal/jobs/worker_parquet_inspect.go` | Introspection worker |
+| `internal/jobs/worker_warehouse_cache.go` | Warehouse cache worker |
+| `internal/jobs/scheduler.go` | Cron for `OlapRefreshUsageLogJob` (nightly) + `ParquetIngestInspectJob` (on upload) |
+| `internal/duckdbsvc/engine.go` | Singleton with `sync.Once` for any worker |
+| `internal/tools/{parquet_query,warehouse_query}.go` | Sync in-process, no queue |
+| `internal/handlers/` | OLAP endpoints with `?freshness=realtime|cached` |
 
-### Veredicto consolidado
+### Consolidated verdict
 
-| Caso | Por la cola | Por qué |
-|------|-------------|---------|
-| Refresh nightly PG → DuckDB | ✅ | SKIP LOCKED resuelve HA. DLQ gratis. |
-| Introspección de Parquet al subir | ✅ | Materialización async del schema. Retry-safe. |
-| Cache de query pesada a Snowflake/BigQuery | ✅ | Para queries >5s; las cortas van inline. |
-| Query interactiva del agente a Parquet en S3 | ❌ | Sync, decisión dinámica del Eino, latencia importa. |
-| Query interactiva del agente a Snowflake/BigQuery | ❌ | Sync, decisión dinámica, latencia importa. |
+| Case | Via queue | Why |
+|------|-----------|-----|
+| Nightly PG → DuckDB refresh | ✅ | SKIP LOCKED solves HA. Free DLQ. |
+| Parquet introspection on upload | ✅ | Async schema materialization. Retry-safe. |
+| Heavy Snowflake/BigQuery query cache | ✅ | For queries >5s; short ones inline. |
+| Agent interactive query to Parquet on S3 | ❌ | Sync, dynamic Eino decision, latency matters. |
+| Agent interactive query to Snowflake/BigQuery | ❌ | Sync, dynamic decision, latency matters. |
 
-La combinación "Opción A in-process + cola para materialización" **convierte HA multi-réplica en problema resuelto sin sidecar**. Refuerza la Opción A y la hace más atractiva que lo que la sección de "Modo de ejecución" pintó inicialmente.
+“In-process Option A + queue for materialization” **turns HA multi-replica into solved problem without sidecar**. Strengthens Option A vs initial “Execution mode” section.
 
 ---
 
-## Lo que las tres oportunidades NO son
+## What the three opportunities are NOT
 
-| Tentación común | Por qué rechazarla |
+| Common temptation | Why reject |
 |----------------|--------------------|
-| "Reemplazar PostgreSQL por DuckDB" | PG es transaccional + vector store + cola de jobs. DuckDB es mono-writer y OLAP-only. Rompe `AGENTS.md` §1. |
-| "Migrar embeddings a DuckDB" | pgvector con HNSW + RRF + `pg_trgm` está maduro. Cambiar rompe `EinoHybridRetriever` y el PR `feat/rag-fase2-adk-streaming`. |
-| "Migrar Bifrost ConfigStore a DuckDB" | Bifrost OSS guarda su config en PG compartido. Sacarlo rompe DLQ + reconciler. |
-| "Usar DuckDB como event store" | `background_jobs` con SKIP LOCKED es el patrón pedido. DuckDB no es server-side. |
-| "DuckDB para serving crítico en runtime" | Sumar ~30 MB al binario distroless (si CGO) o perder Parquet streaming (si pure-Go). Coste > beneficio si no es analítico. |
-| "Una mega-función que cubra las 3 a la vez" | Cada oportunidad tiene un perfil de riesgo distinto (seguridad SQL, cold-start S3, replicación). Mejor tratar cada una como capacidad separada con su propia adopción. |
+| “Replace PostgreSQL with DuckDB” | PG is transactional + vector store + job queue. DuckDB is mono-writer OLAP-only. Breaks `AGENTS.md` §1. |
+| “Migrate embeddings to DuckDB” | pgvector with HNSW + RRF + `pg_trgm` is mature. Change breaks `EinoHybridRetriever` and PR `feat/rag-fase2-adk-streaming`. |
+| “Migrate Bifrost ConfigStore to DuckDB” | Bifrost OSS stores config in shared PG. Moving breaks DLQ + reconciler. |
+| “Use DuckDB as event store” | `background_jobs` with SKIP LOCKED is the chosen pattern. DuckDB is not server-side. |
+| “DuckDB for critical runtime serving” | Add ~30 MB to distroless binary (if CGO) or lose Parquet streaming (if pure-Go). Cost > benefit if not analytic. |
+| “One mega-function covering all three” | Each opportunity has different risk profile (SQL security, S3 cold-start, replication). Better separate capabilities with own adoption. |
 
 ---
 
-## Riesgos comunes a las tres oportunidades
+## Risks common to all three opportunities
 
-1. **Tamaño del binario**: el binding Go oficial (`github.com/marcboeker/go-duckdb`) requiere CGO. Alternativa pure-Go (`pure-go-duckdb`) existe pero sin Parquet streaming. Decisión binario: 25 MB más (CGO) vs perder feature 1.
-2. **Cold-start**: la primera query carga extensiones (`httpfs`, `aws`, `postgres_scanner`), compila planes y materializa catálogos. En sidecar in-process es despreciable; en sidecar remoto hay que pre-warm.
-3. **Seguridad SQL**: los LLMs actuales generan SQL casi siempre correcto pero con bugs sutiles (joins cruzados, alias perdidos, comentarios SQLi). Validación **con AST parser**, no regex. Misma lección que el `probe.go` actual.
-4. **Coste operacional**: si el agente aprende a lanzar queries pesadas "porque puede", un Snowflake con coste-por-segundo se desangra. Necesario: rate limit por datasource + budget por organización + circuit breaker.
-5. **Operación multi-réplica**: in-process significa estado por réplica. Para producción Enterprise, el camino es sidecar (imagen oficial `duckdb/duckdb`) o MotherDuck gestionado.
-6. **Observabilidad**: las queries DuckDB no entran en `pg_stat_statements` ni en `pg_stat_activity`. Hay que añadir tracing OTel específico (las extensiones DuckDB exponen `EXPLAIN ANALYZE` parseable).
-
----
-
-## Cómo encaja con el principio ético
-
-`docs/OPEN_SOURCE_STRATEGY.md` §0 fija IA centrada en la persona + anti-monopolio + transparencia. Las tres oportunidades refuerzan esa dirección:
-
-- **Oportunidad 1 (Parquet/CSV)** democratiza el acceso a datos tabulares que antes requerían un data engineer (ETL + warehouse + BI). El agente hace de capa de accesibilidad.
-- **Oportunidad 2 (Text-to-SQL)** reduce dependencia de proveedores únicos de BI. Snowflake, BigQuery o Databricks son intercambiables desde el punto de vista del agente; el usuario no queda atado.
-- **Oportunidad 3 (OLAP propio)** devuelve al operador visibilidad real de coste/latencia/uso sin enviar telemetría a un SaaS externo. Compatible con el segmento "Self-hosted / Soberanía".
-
-Las tres también respetan el principio de subsidiariedad: cada capability se activa solo si el operador lo configura (las extensiones de DuckDB se cargan bajo demanda; un GratiaMesh sin configurar DuckDB no las carga).
+1. **Binary size:** official Go binding (`github.com/marcboeker/go-duckdb`) requires CGO. Pure-Go alternative (`pure-go-duckdb`) exists but without Parquet streaming. Binary decision: +25 MB (CGO) vs lose feature 1.
+2. **Cold-start:** first query loads extensions (`httpfs`, `aws`, `postgres_scanner`), compiles plans, materializes catalogs. In in-process sidecar negligible; remote sidecar needs pre-warm.
+3. **SQL security:** current LLMs generate SQL almost always correct but with subtle bugs (cross joins, lost aliases, SQLi comments). Validation **with AST parser**, not regex. Same lesson as current `probe.go`.
+4. **Operational cost:** if agent learns to launch heavy queries “because it can”, cost-per-second Snowflake bleeds. Need: rate limit per datasource + budget per organization + circuit breaker.
+5. **Multi-replica operation:** in-process means state per replica. Enterprise production path is sidecar (official `duckdb/duckdb` image) or managed MotherDuck.
+6. **Observability:** DuckDB queries do not appear in `pg_stat_statements` or `pg_stat_activity`. Add specific OTel tracing (DuckDB extensions expose parseable `EXPLAIN ANALYZE`).
 
 ---
 
-## Resumen de una línea por oportunidad
+## Fit with ethical principle
 
-| # | Oportunidad | Una línea |
+`docs/OPEN_SOURCE_STRATEGY.md` §0 sets person-centered AI + anti-monopoly + transparency. All three opportunities reinforce that direction:
+
+- **Opportunity 1 (Parquet/CSV)** democratizes access to tabular data that used to need a data engineer (ETL + warehouse + BI). Agent as accessibility layer.
+- **Opportunity 2 (Text-to-SQL)** reduces dependence on single BI vendors. Snowflake, BigQuery, or Databricks interchangeable from agent view; user not locked in.
+- **Opportunity 3 (owned OLAP)** gives operator real visibility of cost/latency/usage without sending telemetry to external SaaS. Compatible with “Self-hosted / Sovereignty” segment.
+
+All three respect subsidiarity: each capability activates only if operator configures it (DuckDB extensions load on demand; GratiaMesh without DuckDB config does not load them).
+
+---
+
+## One-line summary per opportunity
+
+| # | Opportunity | One line |
 |---|-------------|-----------|
-| 1 | SQL sobre Parquet/CSV/JSONL en S3 | El agente responde preguntas analíticas sobre datasets tabulares sin perder la estructura y sin ETL. |
-| 2 | Text-to-SQL sobre warehouses externos | Un único motor cubre Snowflake + BigQuery + Databricks + MotherDuck sin construir cinco conectores. |
-| 3 | OLAP in-process sobre datos propios | Agregaciones pesadas sobre `usage_log` y `chat_messages` que PG resuelve caro, DuckDB resuelve en milisegundos. |
+| 1 | SQL over Parquet/CSV/JSONL on S3 | Agent answers analytic questions on tabular datasets without losing structure and without ETL. |
+| 2 | Text-to-SQL over external warehouses | One engine covers Snowflake + BigQuery + Databricks + MotherDuck without five connectors. |
+| 3 | In-process OLAP over owned data | Heavy aggregations on `usage_log` and `chat_messages` PG solves expensively; DuckDB in milliseconds. |
 
 ---
 
-## Referencias cruzadas en el repo
+## Cross-references in the repo
 
-- `AGENTS.md` §1 — principio "PostgreSQL único datastore" (compatible con DuckDB como capa adyacente).
-- `docs/RAG_ARCHITECTURES_ANALYSIS.md` §RAG Estructurado (L337, L468, L502) — demanda explícita de Text-to-SQL.
-- `docs/KNOWLEDGE_SOURCES_PLAN.md` L33 — roadmap de conectores; Snowflake/BigQuery/Databricks listados como objetivo.
-- `docs/EINO_RESEARCH_AND_PLAN.md` §E5 — `rag_mode` per-agent; inspiración para `query_mode` (sql | vector | graph | hybrid).
-- `TODO.md` L70, L88 — Text-to-SQL pendiente.
-- `STATUS.md` §Operativa dev — sitio natural para añadir la nota sobre DuckDB.
-- `gratia-backend/internal/tools/{graph,search}.go` — patrón de tool de agente con validación + métricas + trazas.
-- `gratia-backend/internal/datasources/probe.go` — patrón de validación SQL + lectura segura.
+- `AGENTS.md` §1 — “single PostgreSQL datastore” principle (compatible with DuckDB as adjacent layer).
+- `docs/RAG_ARCHITECTURES_ANALYSIS.md` §Structured RAG (L337, L468, L502) — explicit Text-to-SQL demand.
+- `docs/KNOWLEDGE_SOURCES_PLAN.md` L33 — connector roadmap; Snowflake/BigQuery/Databricks listed as target.
+- `docs/EINO_RESEARCH_AND_PLAN.md` §E5 — per-agent `rag_mode`; inspiration for `query_mode` (sql | vector | graph | hybrid).
+- `TODO.md` L70, L88 — Text-to-SQL pending.
+- `STATUS.md` §Dev operations — natural place for DuckDB note.
+- `gratia-backend/internal/tools/{graph,search}.go` — agent tool pattern with validation + metrics + traces.
+- `gratia-backend/internal/datasources/probe.go` — SQL validation + safe read pattern.
 
 ---
 
-*Sin plan de acción. Este documento describe el "qué" y el "por qué"; el "cómo" y el "cuándo" van en otro sitio.*
+*No action plan. This document describes the “what” and “why”; the “how” and “when” live elsewhere.*
