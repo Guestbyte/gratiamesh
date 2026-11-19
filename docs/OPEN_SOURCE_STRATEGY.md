@@ -223,7 +223,7 @@ Basado en [`OWL.md`](OWL.md). OWL no sustituye la DB ni el LLM; es capa de signi
 | [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Rules exportables |
 | [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md) | Centros educativos / ONG |
 | [`presets/education/`](../presets/education/) | Packs tutor / alfabetización |
-| [ARS](AGENT_RELIABILITY_SCORE_METODOLOGIA_GRATIAMESH.md) | Confiabilidad pre-producción |
+| [ARS](AGENT_RELIABILITY_SCORE_METHODOLOGY.md) | Confiabilidad pre-producción |
 | Telemetría | Opt-in; sin exfiltración obligatoria |
 
 ---

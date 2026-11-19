@@ -1,27 +1,27 @@
-# Ownership y respuesta ante incidentes (agentes)
+# Ownership and incident response (agents)
 
-Plantilla prevista para cumplimiento del **ARS test 28** (preparación organizacional). Complétela con personas reales del entorno donde se opere GratiaMesh.
+Template for **ARS test 28** (organizational readiness). Fill in with real people for the environment where GratiaMesh runs.
 
-**Modelo de producto (identidad):** el Sponsor accountable vive en BD (`agents.sponsor_id`), no solo en esta tabla. Ver [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md). Esta página sigue siendo el runbook de escalación / on-call; rellenarla desde los sponsors reales.
+**Product model (identity):** the accountable sponsor lives in the DB (`agents.sponsor_id`), not only in this table. See [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md). This page remains the escalation / on-call runbook; populate it from real sponsors.
 
-## Por agente o flujo automatizado
+## Per agent or automated flow
 
-| Identificador / nombre UI | Área propietaria | Contacto escalation | Responsable técnico (on-call primera línea) | Runbook / enlace |
-|----------------------------|-------------------|---------------------|--------------------------------------------|-------------------|
-| *p. ej. `support-indicator`* | *Producto / Soporte* | *…* | *…* | *`/docs/` o wiki* |
+| UI id / name | Owning area | Escalation contact | Technical on-call (first line) | Runbook / link |
+|--------------|-------------|--------------------|--------------------------------|----------------|
+| *e.g. `support-indicator`* | *Product / Support* | *…* | *…* | *`/docs/` or wiki* |
 
-## Plataforma (mesh)
+## Platform (mesh)
 
-|Ámbito|Owner|Escalación|Notas|
-|------|-----|---------|-----|
-|Peticiones Knowledge / feedback (`POST …/knowledge/feedback`)|*|*|Definir consumo desde producto/dashboard|
-| Kill-switch de agentes (ARS test **21**) | *…* | *…* | `PATCH …/agents/{id}/enabled` con `enabled: false`; inferencia **`/raw`** y **`POST …/knowledge/chat/completions`** ⇒ **403**; `/metrics`: `gratiamesh_agent_kill_switch_blocks_total`. |
-|Inferencia `/raw`/LLM timeouts y guardrails|*|*|Vars `SOFIA_APP_CHAT_*`|
-|Índices vectoriales / ingest|*|*|Reindex ante cambio de modelo de embeddings|
+| Scope | Owner | Escalation | Notes |
+|-------|-------|------------|-------|
+| Knowledge / feedback requests (`POST …/knowledge/feedback`) | * | * | Define consumption from product/dashboard |
+| Agent kill-switch (ARS test **21**) | *…* | *…* | `PATCH …/agents/{id}/enabled` with `enabled: false`; inference **`/raw`** and **`POST …/knowledge/chat/completions`** ⇒ **403**; `/metrics`: `gratiamesh_agent_kill_switch_blocks_total`. |
+| Inference `/raw`/LLM timeouts and guardrails | * | * | Vars `SOFIA_APP_CHAT_*` |
+| Vector indexes / ingest | * | * | Reindex on embedding model change |
 
-## Revisiones recomendadas
+## Recommended reviews
 
-- **Trimestral:** revisar esta tabla antes de grandes releases agentic.
-- Tras cualquier grave incidencia: actualizar escalation y huecos detectados.
+- **Quarterly:** review this table before major agentic releases.
+- After any serious incident: update escalation and gaps found.
 
-*Completado el documento,* enlazarlo desde el proceso interno del equipo si aplica; el archivo en repo sirve como evidencia mínima de que el proceso existe.
+*When this document is complete,* link it from the team’s internal process if applicable; the file in the repo is minimal evidence that the process exists.

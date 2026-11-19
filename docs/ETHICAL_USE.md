@@ -1,97 +1,97 @@
-# Uso responsable de GratiaMesh
+# Responsible use of GratiaMesh
 
-Documento **laico y operativo** para administradores y docentes. Complementa la licencia Apache-2.0 y [`SECURITY.md`](../SECURITY.md).  
-Basado en principios de **custodia de la persona**, transparencia y soberanía de datos frente a la IA — sin constituir asesoramiento legal.
+**Plain-language, operational** guidance for administrators and educators. Complements the Apache-2.0 license and [`SECURITY.md`](../SECURITY.md).  
+Based on principles of **stewardship of people affected by AI**, transparency, and data sovereignty — not legal advice.
 
-Estrategia de producto: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.
-
----
-
-## 1. Compromiso del proyecto
-
-GratiaMesh se ofrece para que las organizaciones **custodien** a las personas afectadas por la IA:
-
-- El **humano** mantiene la responsabilidad moral y operativa de las decisiones importantes.
-- La plataforma favorece **transparencia**, **auto-alojamiento** y **multi-proveedor** (menos concentración de poder).
-- La **ética aplicada** la define cada despliegue mediante políticas exportables ([`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md)), no solo el vendor.
-
-**Pregunta guía:** ¿Este uso hace la vida de las personas afectadas más digna y comprensible, o solo más eficiente?
+Product strategy: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.
 
 ---
 
-## 2. Lo que GratiaMesh es y no es
+## 1. Project commitment
 
-| Es | No es |
-|----|-------|
-| Gateway y mesh para LLM, RAG y agentes bajo tu infraestructura | Sustituto de juicio humano en decisiones críticas |
-| Herramienta con trazas, cuotas y políticas configurables | Conciencia, empatía ni relación personal auténtica |
-| Software open source auditable | Garantía de veracidad de las respuestas del modelo |
+GratiaMesh is offered so organizations can **steward** people affected by AI:
 
-Los modelos pueden **simular** empatía o certeza; no **conocen** las consecuencias morales de sus salidas.
+- **Humans** retain moral and operational responsibility for important decisions.
+- The platform favors **transparency**, **self-hosting**, and **multi-provider** setups (less concentration of power).
+- **Applied ethics** are defined by each deployment through exportable policies ([`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md)), not only by the vendor.
 
----
-
-## 3. Usos prohibidos o inaceptables
-
-Queda prohibido desplegar GratiaMesh para:
-
-1. **Decisiones letales o de daño grave** delegadas a sistemas automáticos sin supervisión humana calificada.
-2. **Vigilancia masiva** o perfilado de personas sin base legal, transparencia y vías de recurso.
-3. **Manipulación** deliberada (desinformación, deepfakes para engaño, explotación de menores).
-4. **Discriminación** sistemática mediante reglas o datos de entrenamiento no auditados.
-5. Cualquier uso que viole la ley aplicable en tu jurisdicción.
-
-Reporta usos indebidos del **software** vía [`SECURITY.md`](../SECURITY.md). Reporta **contenido** generado según las políticas de tu organización.
+**Guiding question:** Does this use make affected people’s lives more dignified and understandable, or only more efficient?
 
 ---
 
-## 4. Buenas prácticas de despliegue
+## 2. What GratiaMesh is and is not
 
-### 4.1 Responsabilidad y transparencia
+| Is | Is not |
+|----|--------|
+| Gateway and mesh for LLM, RAG, and agents on your infrastructure | A substitute for human judgment in critical decisions |
+| A tool with traces, quotas, and configurable policies | Consciousness, empathy, or an authentic personal relationship |
+| Auditable open-source software | A guarantee of truth in model outputs |
 
-- Designa un **responsable** del despliegue (admin/docente/coordinador).
-- Activa **auditoría** y revisión periódica de `usage_log` / trazas (Langfuse opt-in).
-- Informa a los usuarios finales de que interactúan con IA, no con una persona.
-
-### 4.2 Prudencia y límites
-
-- Configura **cuotas de tokens** para estudiantes y entornos de prueba ([`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md)).
-- Usa **kill-switch** de agentes (`enabled=false`) ante incidentes.
-- Evalúa madurez con [Agent Reliability Score](../../docs/AGENT_RELIABILITY_SCORE_METODOLOGIA_GRATIAMESH.md) antes de producción.
-
-### 4.3 Educación y menores
-
-- La IA **no sustituye** al docente; apoya con citas y materiales del curso.
-- Despliega presets educativos: [`presets/education/`](../presets/education/) y [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md).
-- Limita tools externas (email, navegación autónoma) en entornos de examen.
-- Consulta la guía **IA y menores** en el quickstart educativo.
-
-### 4.4 Datos y soberanía
-
-- Mantén PostgreSQL y objetos en **tu** red; no envíes datos sensibles a proveedores LLM sin revisión contractual.
-- Marca knowledge con metadatos `containsPII` cuando corresponda (roadmap OWL Core).
-- No actives telemetría salvo opt-in consciente.
-
-### 4.5 Trabajo y organización
-
-- Comunica que la automatización debe **liberar tiempo con supervisión**, no eliminar roles sin recualificación.
-- Documenta impacto en procesos (plantilla sugerida en quickstart educativo).
+Models may **simulate** empathy or certainty; they do **not know** the moral consequences of their outputs.
 
 ---
 
-## 5. Participación ética (open source)
+## 3. Prohibited or unacceptable uses
 
-- Las políticas de guardrail deben poder **exportarse, revisarse y discutirse** en tu institución o fork.
-- Contribuciones al proyecto: [`CONTRIBUTING.md`](CONTRIBUTING.md) + DCO.
-- “No sirve una IA más moral si esa moral la deciden unos pocos” — las reglas son tuyas; el motor es común.
+Do not deploy GratiaMesh for:
+
+1. **Lethal or serious-harm decisions** delegated to automatic systems without qualified human oversight.
+2. **Mass surveillance** or profiling of people without a legal basis, transparency, and recourse.
+3. Deliberate **manipulation** (disinformation, deceptive deepfakes, exploitation of minors).
+4. Systematic **discrimination** via unaudited rules or training data.
+5. Any use that violates applicable law in your jurisdiction.
+
+Report misuse of the **software** via [`SECURITY.md`](../SECURITY.md). Report generated **content** under your organization’s policies.
 
 ---
 
-## 6. Enlaces
+## 4. Deployment good practices
 
-| Documento | Contenido |
-|-----------|-----------|
-| [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Esquema técnico de rules |
-| [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md) | Despliegue en centros educativos |
-| [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | Core vs Enterprise, marco ético §0 |
-| [`TODO.md`](../PUBLIC_ROADMAP.md) | Backlog priorizado por segmento |
+### 4.1 Accountability and transparency
+
+- Appoint a **deployment owner** (admin / educator / coordinator).
+- Enable **audit** and periodically review `usage_log` / traces (Langfuse is opt-in).
+- Tell end users they are interacting with AI, not a person.
+
+### 4.2 Caution and limits
+
+- Configure **token quotas** for students and test environments ([`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md)).
+- Use the agent **kill-switch** (`enabled=false`) during incidents.
+- Assess readiness with the [Agent Reliability Score](AGENT_RELIABILITY_SCORE_METHODOLOGY.md) before production.
+
+### 4.3 Education and minors
+
+- AI does **not replace** the teacher; it supports with citations and course materials.
+- Use education presets: [`presets/education/`](../presets/education/) and [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md).
+- Limit external tools (email, autonomous browsing) in exam environments.
+- See the **AI and minors** guidance in the education quickstart.
+
+### 4.4 Data and sovereignty
+
+- Keep PostgreSQL and object storage on **your** network; do not send sensitive data to LLM providers without contractual review.
+- Mark knowledge with `containsPII` metadata where appropriate (OWL Core roadmap).
+- Do not enable telemetry except as a conscious opt-in.
+
+### 4.5 Work and organization
+
+- Communicate that automation should **free supervised time**, not remove roles without reskilling.
+- Document process impact (suggested template in the education quickstart).
+
+---
+
+## 5. Ethical participation (open source)
+
+- Guardrail policies must be **exportable, reviewable, and discussable** in your institution or fork.
+- Contributions: [`CONTRIBUTING.md`](CONTRIBUTING.md) + DCO.
+- “A more moral AI is useless if a few people decide that morality” — the rules are yours; the engine is shared.
+
+---
+
+## 6. Links
+
+| Document | Content |
+|----------|---------|
+| [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Technical rules schema |
+| [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md) | Deploying in education settings |
+| [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | OSS + services model, ethics §0 |
+| [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) | Prioritized public backlog |

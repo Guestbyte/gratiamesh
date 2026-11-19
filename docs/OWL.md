@@ -1,356 +1,352 @@
-# Propuesta OWL para GratiaMesh
+# steadily propose to GratiaMesh procedure
 
-## Objetivo
+Target
 
-Definir una capa semantica basada en **OWL (Web Ontology Language)** para que GratiaMesh pueda:
+Define a weekly Whatsfrom * * OWL (Web Ontology Language) * * so TagaMesh can:
 
-- modelar el significado de entidades (`LLM`, `Agent`, `Knowledge`, `Datasource`, `Index`, `Tool`);
-- razonar sobre reglas de seguridad y gobernanza;
-- habilitar interoperabilidad entre multiples conocimientos y agentes;
-- preparar el camino para **data products** como activo transversal.
+ost to model annually the meaning of an entity (ProT1, 3, ProT4, ProT5 and ProT6)
+Reason about rules of security and governance
+Fat
+- prepare the road for * * data products * * as a cross-sectional asset.
 
-Esta propuesta toma como base la vision de GratiaMesh como AI Mesh Platform y su backlog de paridad funcional (`gratiamesh/TODO.md`), especialmente los puntos de `knowledge`, `datasources`, `indexes`, gobierno ENS y data products.
+That proposal takes as its nivel dor and its backlog of functional parity (PROT8, PROTdijo 9, PROT10 and ENS and data products) as his vision and his backlog of merger.
 
----
+have been
 
-## 1) Concepto: que aporta OWL en GratiaMesh
+1) control and fight h
 
-OWL no reemplaza a la base de datos ni a los modelos LLM; actua como una **capa de significado y reglas** encima de ellos.
+OWL does not replace the database and LLM icker models and functioning as a * * layer of meaning and rules * * above them.
 
-En terminos practicos para GratiaMesh:
+In terms of practice for GratiaMesh:
 
-1. **Grounding ontologico**  
-   Evita ambiguedades: "knowledge", "data product", "fuente sensible", "agente externo", etc. quedan tipados formalmente.
+resorting to an resorting ontological
+Avoid ambigusimply: "knowledge information," "data paper," "sensitive importance behind, Judicdelay and so forth.
 
-2. **Razonamiento (reasoning)**  
-   Permite inferencias automáticas: por ejemplo, si un conocimiento contiene PII, entonces cualquier agente que lo consuma requiere controles reforzados.
+2. ♪ Reasoning ♪
+That's what I have to transcend.
 
-3. **Gobierno y trazabilidad**  
-   Las politicas de acceso/proteccion se expresan como reglas semanticas auditables, alineables con ENS.
+3 thecompits * thecontribution and traceability * *
+Access and yarn policies are expressed as Tokelatblasphematic weekly rules and are aligned with ENS.
 
-4. **Interoperabilidad entre modulos**  
-   Conecta de forma coherente API REST, flujo `/raw`, agentes, tools, datasources e indexes, sin hardcodear mapeos ad hoc.
-
----
-
-## 2) Aplicabilidad al estado actual y roadmap de GratiaMesh
-
-Relacion directa con funcionalidades actuales y del TODO:
-
-- **LLMs y Agents** (`/api/v1/llm`, `/api/v1/agents`, `/raw/v1/models`): OWL define capacidades, restricciones y compatibilidades.
-- **Knowledge + Indexes + Datasources** (secciones 6, 7 y 8 del TODO): OWL modela el linaje desde origen hasta uso por agentes/tools.
-- **Guardrails, costes y limites** (ideas del TODO): OWL clasifica riesgos y politicas para activar controles por contexto.
-- **Auditoria y cumplimiento**: OWL referencia eventos/auditorias como evidencia de decisiones.
-
-Resultado: GratiaMesh pasa de "catalogo de configuraciones" a **grafo semantico operativo** para IA en produccion.
+4. * * Interoperability between modules * *
+Concurrently Connecting REST API, PROT11 flow, agents, tools, datapouples and indexes, without hardcore and ad hoc mapping.
 
 ---
 
-## 3) Propuesta de ontologia base (v1)
+Applicability to today's status and Roadmap of GratiaMes h
 
-### 3.1 Clases principales
+Direct relation with today's and all-isolates: ⓣ@@
 
-- `gm:LLM`
-- `gm:Agent`
-- `gm:Knowledge`
-- `gm:DataProduct`
-- `gm:Datasource`
-- `gm:Index`
-- `gm:Tool`
-- `gm:User`
-- `gm:Role`
-- `gm:Policy`
-- `gm:SecurityLevel`
-- `gm:DataClassification`
-- `gm:AuditEvent`
+uria * * LLMs and Agens * vote (ProT12 Citizsharacog): OWL defines capabilities, restrictions and compatibility.
+- * * Knowledge + Indexes + Datatsources * * (sections 6, 7 and 8 of TODO): OWL models itus from source to agent / tool use.
+- * * Guards, costs and limits * * (TODO ideas): OWL categorizes risks and policies to activate monitoring by context.
+- * * Audit and compliance * *: OWL refers to events / audits as decision evidence.
 
-### 3.2 Relaciones recomendadas (object properties)
-
-- `gm:usesLLM (Agent -> LLM)`
-- `gm:usesKnowledge (Agent -> Knowledge)`
-- `gm:publishesDataProduct (Knowledge -> DataProduct)`
-- `gm:derivedFromDatasource (Knowledge|DataProduct -> Datasource)`
-- `gm:indexedIn (Knowledge|DataProduct -> Index)`
-- `gm:invokesTool (Agent -> Tool)`
-- `gm:governedBy (Agent|Knowledge|DataProduct|Datasource -> Policy)`
-- `gm:hasSecurityLevel (Knowledge|DataProduct|Datasource -> SecurityLevel)`
-- `gm:hasClassification (Knowledge|DataProduct|Datasource -> DataClassification)`
-- `gm:accessibleByRole (Knowledge|DataProduct|Tool -> Role)`
-- `gm:ownedBy (Knowledge|DataProduct|Datasource -> User|Role)`
-- `gm:producedAuditEvent (Agent|Tool|Policy -> AuditEvent)`
-
-### 3.3 Atributos clave (data properties)
-
-- `gm:containsPII` (boolean)
-- `gm:containsSpecialCategoryData` (boolean)
-- `gm:retentionDays` (integer)
-- `gm:encryptionRequired` (boolean)
-- `gm:maskingRequired` (boolean)
-- `gm:allowedRegions` (string list)
-- `gm:maxTokenBudget` (integer)
-- `gm:costCenter` (string)
+Result: GratiaMesh moves from "configuration catalogo" to * * weekly operating graph * * for IA production.
 
 ---
 
-## 4) Vinculos entre entidades (LLMs, agentes, knowledge, etc.)
+# 3) propose basic ontology (v1)
 
-### Flujo semantico recomendado
+Main challenges
 
-1. `Datasource` ingiere datos.
-2. `Knowledge` representa conocimiento curado desde una o varias `Datasource`.
-3. `Index` materializa capacidades de recuperacion semantica.
-4. `DataProduct` empaqueta conocimiento reutilizable con contrato de uso.
-5. `Agent` consume `Knowledge`/`DataProduct` y llama `Tool`.
-6. `LLM` ejecuta inferencia con restricciones definidas por `Policy`.
+- PROT15
+- PROT16
+- PROT17
+- PROT18
+- PROT19
+- standard
+- PROT21
+- PROT22
+- PROT23
+- PROT24
+- PROT25
+- PROT26
+- PROT27
 
-### Multiples knowledges y multiples agentes
+# # 3.2 Recommended relationships (objects properties)
 
-Si, se puede y se recomienda:
+- PROT28
+- PROT29
+- PROT30
+- PROT31
+- PROT32
+- PROT33
+- PROT34
+- PROT35
+- PROT36
+- PROT37
+- PROT38
+- PROT39
 
-- un `Agent` puede usar muchos `Knowledge` (`usesKnowledge` multivalor);
-- un `Knowledge` puede ser usado por muchos `Agent` (grafo many-to-many);
-- un `DataProduct` puede publicarse desde varios `Knowledge` (con versionado y linaje);
-- distintos agentes pueden compartir un mismo `DataProduct` con politicas distintas por rol/entorno.
+datdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatcielo datdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatCuadro datdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdat⊖ datdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatcrawler datdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatdatteendatdatdatdatCyprdatdatdatdatdatdatdatdatdatdatdatdatdat@@
 
-Esta estructura habilita reutilizacion sin duplicar datos y mejora control de cambios.
-
----
-
-## 5) Reglas de ofuscacion y proteccion: si, y de forma declarativa
-
-### 5.1 Que reglas se pueden modelar
-
-- **Ofuscacion/masking** por clasificacion (`PII`, datos sensibles, secretos).
-- **Minimizacion**: exponer solo atributos necesarios al agente/tool.
-- **Control de acceso** por rol, tenant, entorno.
-- **Retencion y borrado** por tipo de dato.
-- **Restricciones por proveedor LLM** (ej. no enviar datos clasificados a modelos no autorizados).
-
-### 5.2 Ejemplos de reglas (semantica de negocio)
-
-- Si `Knowledge.hasClassification = PII`, entonces `maskingRequired = true`.
-- Si `DataProduct.containsSpecialCategoryData = true`, entonces solo `Role=admin` o `Role=dpo` puede acceder.
-- Si `Datasource` no cumple politica de cifrado, no se permite publicar `DataProduct`.
-- Si `Agent` usa un `LLM` externo y la politica exige soberania, bloquear ejecucion o redirigir.
-
-### 5.3 Donde ejecutar estas reglas
-
-Arquitectura sugerida:
-
-- OWL como modelo de dominio y relaciones;
-- SHACL/SWRL (o motor de politicas equivalente) para validacion y reglas operativas;
-- enforcement en los servicios de GratiaMesh (API, router de agentes, tools, pipeline de indexacion).
+- PROT40 (boolean)
+- PROT41 (boolean)
+- PROT42 (integer)
+- PROT43 (boolean)
+- PROT44 (boolean)
+- PROT45 (string list)
+- PROT46 (integrer)
+- PROT47 (string)
 
 ---
 
-## 6) Gobierno de datos y alineacion ENS (Esquema Nacional de Seguridad)
+Section 3
 
-Propuesta de controles por capas:
+Recommended weekly flow
 
-1. **Clasificacion y etiquetado**  
-   Tipar activos (`Knowledge`, `DataProduct`, `Datasource`) con `SecurityLevel` y `DataClassification`.
+1. PROT48 ingest data.
+2. PROT49 represents knowledge cured from one or more PROT50.
+3. PROT51 materializes weekly recovery capabilities.
+4. PROT52 Reusable knowledge package with employment contract.
+5. That's how good we get. That's how bad we get.
+6. ProT57 runs inference with restrictions defined by ProHammarsk58.
 
-2. **Control de acceso robusto**  
-   RBAC/ABAC semantico: permisos por rol + contexto (tipo de dato, sensibilidad, origen, entorno).
+Multiple knowledge and multiple agents
 
-3. **Proteccion criptografica y de secretos**  
-   Cifrado en reposo/en transito; secretos fuera de payloads visibles; API keys enmascaradas y rotables.
+Yes, it can and recommends:
 
-4. **Trazabilidad y auditoria**  
-   Cada decision de acceso/denegacion genera `AuditEvent` con causa semantica ("que regla aplico").
+- A ProT59 can use many ProT60 (ProT61 multivalor),
+- A PROT62 can be used by many ProT63 (graph many-to-many),
+A ProT64 can be published from several ProT65 (Greater and lineage) harmonisation and production.
+- different agents can share a single PRO-Well 66 with different policies by role / environment.
 
-5. **Integridad y versionado**  
-   Version de ontologia, version de politicas y version de data product para reproducibilidad.
-
-6. **Gestion de riesgo operativo**  
-   Limites de coste/tokens y guardrails vinculados a clasificacion de datos y criticidad del proceso.
-
-Este enfoque encaja con la filosofia ENS: gestion proporcional del riesgo, trazabilidad, control de acceso, proteccion de informacion y mejora continua.
+That structure enables re-use without double data and improves change monitoring.
 
 ---
 
-## 7) Relacion con Data Products en GratiaMesh
+# # 5) The rules of opfuscation and protection: yes and declaratively
 
-Si, esta directamente vinculado y es una de las aplicaciones mas fuertes.
+# # 5.1 What rules can be modeled
 
-En `TODO.md` ya aparece la idea de extraer data products desde knowledges, gestionarlos como activo transversal y publicarlos/vincularlos a agentes y llms. OWL permite materializarlo de forma gobernable:
+缭Fuscation / plano
+- * * Minimeastern briefs * *: lacing only necessary circumference to agent / tool.
+- * * Access control * * by role, tenant, strengthen.
+- them.
+- * * restrictions by LLM provider (pues solitario no send classified data to unauthorized models).
 
-- `DataProduct` como entidad de primer nivel (no solo metadata suelta).
-- Linaje explicito: `DataProduct <- Knowledge <- Datasource`.
-- Politicas heredables: un `DataProduct` puede heredar y extender reglas del `Knowledge` origen.
-- Publicacion controlada: un `DataProduct` puede exponerse como `Knowledge` consumible por herramientas/agentes.
+# # 5.2 Examples of rules (Business Weekly)
 
-En resumen: OWL de **plataforma** aporta el contrato de gobierno; Gold aporta las **definiciones de dominio** como objetos operables. Juntos convierten data products en algo auditable dentro de la malla. Canonical de la distinción: §10.
+That's good.
+- If ProT70 Why only ProT71 or ProT72 can access them?
+- If PROT73 does not fulfill encryption policy, ProT74 cannot be published.
+- If PROT75 uses an external PROT76 and politics requires pride, block performance or redirect.
 
----
+# # 5.3 Where to run these rules
 
-## 8) Plan de implementacion propuesto (iterativo)
+Suggested architecture:
 
-### Fase 1 - Fundacional (rapida)
-
-- Crear namespace `gm:` y ontologia **de plataforma** con clases/relaciones de esta propuesta (no el modelo de negocio del cliente).
-- Persistir metadatos minimos en PostgreSQL (APIs actuales). SQLite no es el datastore.
-- Añadir campos de clasificacion y nivel de seguridad en `knowledge/datasource/data product`.
-- En Gold (`data_products`): `kind ∈ {entity, event, metric, relationship, rule}` + owner de negocio — ver §10.
-
-### Fase 2 - Gobierno operativo
-
-- Motor de validacion de reglas (SHACL/SWRL o equivalente).
-- Enforcement en APIs de alta criticidad (acceso knowledge, ejecucion agent/tool, export/publicacion).
-- Auditoria enriquecida con motivo de politica aplicada.
-
-### Fase 3 - Data Products AI-ready
-
-- CRUD y versionado de `DataProduct`.
-- Publicacion desde `Knowledge` hacia catalogo transversal.
-- Vinculacion nativa de `DataProduct` con `Agent` y `LLM` bajo politicas.
-
-### Fase 4 - Optimizacion y ENS hardening
-
-- Controles avanzados de ofuscacion dinamica.
-- Reglas de soberania/regiones/proveedores.
-- Indicadores de cumplimiento y reportes de evidencia para auditoria.
+OWL as a darkness and relationship model
+- SHACL / SWRL (or equivalent policy engine) for validation and operational rules
+- enforcement at GratiaMesh's (API, agent router, tools, information pipeline) services.
 
 ---
 
-## 9) Recomendaciones concretas para empezar en GratiaMesh
+# # 6) Data governance and alignment
 
-1. Incorporar `DataProduct` como modelo/endpoint en paralelo a `Knowledge`.
-2. Extender `Knowledge` y `Datasource` con clasificacion (`PII`, `sensibilidad`, `retencion`, `owner`).
-3. Implementar regla minima obligatoria: si hay `PII`, aplicar masking antes de exponer a LLM/Agent.
-4. Enlazar `Agent -> DataProduct` (`production`) con validacion previa de politica; el knowledge crudo no es el bind del agente (NN 21).
-5. Registrar en auditoria la razon de autorizacion o bloqueo.
-6. Tool `lookup_definition(term)` contra el glosario certificado — si no hay fila `production`, el agente no inventa la definicion (§10.4).
+Proposal for phase checks:
 
-Con estas piezas, GratiaMesh obtiene una base semantica util de corto plazo y prepara gobierno enterprise sin montar un triple store.
+1. * * Classification and labelling * *
+Active tipar (ProT77, ProT78, ProT79) with ProT80 and ProT81.
+
+2. * * Robust access * *
+PlurinRBEC / ABAC weekly: paper and context permits (data type, sensitivities, origin, environment).
+
+3. * * Cryptographic and secret protection * *
+Filling at rest / in transit; secrets outside visible payloads lightning; Masked and rotary API keys.
+
+4. * * Retirement and audit * *
+Each decision of access / denial generates PROT82 with a weekly cause ("that rule aplica").
+
+5. * * Integrand versionado * *
+Version of ontology, version of policies and version of data product for reproduction.
+
+6. Estructura ador. * * Estructura about operational risk * *
+Cost limits / tokens and guarrails related to data classification and process criticize.
+
+seaport glimpsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tipsis tivalves.
 
 ---
 
-## 10) Ontologia de plataforma vs ontologia de dominio (2026-08-18)
+# # 7) Data Products with GratiaMes h
 
-> **Origen:** Kanerika, *[Data Ontology for AI Agents: A Business Guide](https://medium.com/@kanerika/data-ontology-for-ai-agents-a-business-guide-14b4a71f5752)* (2026-08-06). Absorcion en planes: [`DATA_AGENT_PLAN.md`](DATA_AGENT_PLAN.md) §4.2.4 · NN 21 · C4b.
+That's directly linked and one of the most powerful applications.
+
+ProT83 already includes an ever homogenous idea to extract data eridad tions from knowledge, manage them as a cross-sectional asset and publish them / link them to agents and llms. OWL allows its performance to be governably achieved:
+
+- Sán84 as a first level entity (soil and water).
+- Expand lineage: PROT85.
+law law law law law and law law law law law and law law law law law law law and law law law presumption law law law and preferable law law law law law fabrica law law uniformity law law law law law law law law law law law law law law law law and law law law law law law and law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law chap law law law law law law law law law called law law law law law law law and law edema law law law law law law law law law law law law law law law law law 説Egylaw law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law stats law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law law
+- Controlled population.88 A ProT88 can be shown as ProT89 consumclarity with tools / agents.
+
+To sum up: OWL from * * platform * * provides endufficing 析 .Gold tell how * * domain definitions * * as operative objects. Together they turn data products into something auditable inside the mesh. Canonical of distinction: § 10.
+
+sched@@
+
+propose implementation plan (iterative)
+
+# # Phase 1 - Founding (Rapid)
+
+- To create namespace PROT90 and ontology * * of platform * * with classes / relationships of this proposal (not the client's business model).
+dom but but but SQLite isn't datastore.
+- Add classification fields and safety level at PROT91.
+- In Gold (ProT92): ProT93 + owner of business - see § 10.
+
+# # Phase 2 - Operating Government
+
+- Regulation validation engine (SHACL / SWRL or equivalent).
+- enforcement at high critical APIs (access knowledge, performance agent / tool, export / publication).
+- Audit enriched with applied policy tivo.
+
+phase 3 - Data Products AI.ready
+
+- CRUD and prot94 versioner.
+- Publication from PROT95 to cross-secSeñorita.
+- ProT96 native link with ProT97 and ProT98 under policies optimi.
+
+# # Phase 4 - Optimization recording and ENS
+
+- advanced dynamic opfuscation controls.
+PeríRegulations of authenticity / regions / providers.
+- Performance Indicators and Evidence spiral for Audit.
+
+---
+
+# # 9) concrete recommendations to start at GratiaMes h
+
+1. Incorporate Operator ProT99 as model / endpoint in parallel torri100.
+2. Extender ProT101 and ProT102 with classification (ProT103, Propresionar 104, ProT105, ProT106 Cé).
+3. Implement required minimum rule: if there are PROT107, apply masking before exposure to LLM / Agent.
+4. To link PROT108 (PROT109) with prior policy validation and raw knowledge isn't agent's bind (NN 21).
+5. To record in an audit the reason for authorization or blocking.
+6. Tool ProT110 against the certified glossary - Debería no poser cier ProT111, el agent no invonan la definicion (§ 10.4 lev.).
+
+With these pieces, GratiaMesh gets a short term useful weekly base and prepares enterprise governance without setting up a triple store.
+
+itions
+
+# # 10) Platform ontology vs. Domain ontology (2026-08-18)
+
+> * * Origin: * * Kanerika, * [Data Ontology for AI Agents: A Business Guide] (ProT214) * (2026-08-06). Ab25,000 in plans: [ProT112] (DATA _ AGENT _ PLAN.md) § 4.2.4 · NN 21 · C4b.
 >
-> **Filtro:** no se copia el stack Purview/Fabric/Databricks ni metricas de su agente “Karl”. Se absorbe la gramatica de objetos, los principios y el criterio de producto.
+torriReg: * * * No copies of his "Karl" agent's "Purview / Fabric / Databricks and his metal. The objects grammar, principles and product criterion are absorbed.
 
-Hasta esta fecha, `OWL.md` modelaba **la plataforma** (`gm:Agent`, `gm:Knowledge`, `gm:Policy`). El articulo describe **la ontologia de negocio del cliente** (que es un *customer*, como se calcula *revenue*, que regla define *churn*). Son dos capas. Mezclarlas produce o un runtime OWL prematuro, o un grafo de extraccion que se vende como “definicion canonica”.
+To date, ProT113 modeled * * the platform * * (ProT114, ProKnowfix.ProT116) 242. farce) The Kyrgytig describes * * the client's business ontology * * juztima *, as computed * revue *, that rule defines * churn *). That's two layers. Mix them or a premature OWL run, or an extraction graph that is sold as "canonical definition."
 
-| Capa | Que define | Donde vive en GM | Estado |
-|------|------------|------------------|--------|
-| **Plataforma** (`gm:`) | Que es un Agent, Knowledge, DataProduct, Policy, clasificacion PII | Este documento + APIs + (futuro) `internal/ontology` | Diseno; sin runtime OWL/SPARQL |
-| **Dominio del cliente** | Que es *customer* / *revenue* / *churn* en *su* negocio | Gold: `data_products` + `glossary` con `kind` (§10.2) | Diseno NN 21 / #9; no implementar hasta detonante |
-| **Grafo operativo (LPG)** | Entidades extraidas de chunks, traversal para RAG | `graph_nodes` / `graph_edges` (Fases 1–4) | Implementado. **No** es diccionario canonico (gap C4) |
+) 124, Capa) 124, That defines quick.124, securitisuspicion guaran.124, where you live at GM) 124, and state) 12Networks 124,
+) 124)) 124)) 124) 124) 124) 124) 124)) 124) 124)) 124))))) 124)))))) 12)))))))) 12))))))))))))))))) 12)))))))))))))))))))))))))))))))))))))))))))) 賓))))))))))))))))))))))))))))))) mean))))))))))))))))))))))))))))))))))))))))))))) extensive))))))))))))))))))))))))))))))))))) ຫ))))))))))))))))))))))
+That's an agent, knowledge, dataProduct, policy, pII classification p.124.
+)))))))))))))))))) Chairman))))))))))))))))))))))))))))))))) + PROT120 with PROTLor.121 concentraciones materiales 124; NN 21 / # 9 design; Do not implement up to detonant creatin124
+))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) (())))))))) ())))))))))))))))) ())))))) ((()))))) (volunte( (())))))) be() () ())))))))))))))))))))))))))))) (()) (((()) ()))) ())) (())))))) ())))) ())))))) ()))))))))))) ())) ()))))))))) ((()))))))))))))))))))))))))) (Maniliveli( (* * No * * is a canonical dictionary (Cap C4) p.124
 
-**Criterio de producto (pregunta que un piloto debe poder responder):**
+* * Product criterion (question a pilot should be able to answer): * *
 
-> Si un agente responde manana sobre *churn* / *revenue* / *cliente activo*, **de que definicion tira?**
+execution.If an agent responded manana about * churn * / * revue * / * active client *, * * what definition pull? * *
 
-Hoy: del chunk que mejor rankee. Correcto: de un Data Product `production` con owner, formula (si es metrica) y fila de glosario consultable. Un humano duda si el numero huele mal; el agente no — por eso la definicion tiene que ser **dato**, no codigo embebido en un prompt o un dashboard.
+Today: from the best-ranked chunk. That's right transition.From a Data Product ProT124 with declner, formula (if it's metric) and matching glossary. A human questions if the number smells bad. The agent doesn't - that's why the definition has to be * information * *, I don't code embedded in a prompt or dashboard.
 
-### 10.1 Semantic layer vs ontologia (vocabulario)
+# # 10.1 Semantic layer vs. ontology (vocabulary)
 
-Kanerika distingue:
+Kanerika distinguishes:
 
-- **Semantic layer:** como se *calcula* una metrica (`net_revenue = sales − returns − discounts`). Equivale a `data_products.semantics` / `formula` + grain.
-- **Ontologia:** que *es* el concepto, como se relaciona, que reglas aplican. Equivale a `kind` + relaciones Silver/grafo + `rules` versionadas + `gm:Policy`.
+- * * Semantic layer: * * as * computed * a metric (PROT125). It equals PROT126 / PROT127 + gain.
+- * * Ontologia: * * that * is * the concept, as related, that rules apply. equals ProT128 Dispute and Silver / graph and ProT129 versus aculBroadcasting and ProT130 Standards.
 
-En GM “capa semantica” (NN 21) cubria ambas. A partir de aqui:
+At GM "weekly cape" (NN 21) covered both. From here:
 
-- NN 21 / Gold = **catalogo de objetos de dominio** (ontologia ligera + formulas).
-- `OWL.md` plataforma = **contrato de gobierno** (PII, roles, linaje, ENS).
-- Un metric layer solo (dbt/LookML) no basta para agentes: acierta el numero si ya saben interpretar la pregunta; no les dice por que se movio ni con que entidad conecta.
+- NN 21 / Gold = * * domain objects catalogue * * (light ontology + formulation).
+- PROT131 platform = * * government contract * * (pII, roles, lineage, enS).
+- A metal layer alone (dbt / LookML) isn't good enough for agents: get the number right if they already know how to interpret the prop.lt doesn't tell them why they moved or with what entity they connect.
 
-GM **no** es el lakehouse del cliente. Es el sitio donde el agente **no puede** responder un termino de negocio sin un objeto certificado.
+DIY It's the place where the agent * * cannot * answer a term of business without a certified object.
 
-### 10.2 Gramatica de cinco tipos (Gold)
+# # 10.2 Gramatica of five (Gold)
 
-Todo objeto en el golden layer declara `kind`. Lo que no encaje **no entra** en Gold (evita que Gold se pudra en otro warehouse de metadata).
+Any item on the golden layer declares PROTstockpiled. What doesn't fit * * doesn't Efece 靜 * * into Gold (prevents Gold from rot into another metadata awerehouse).
 
-| `kind` | Representa | Ejemplo de dominio | En GM |
-|--------|------------|--------------------|--------|
-| `entity` | Cosa que existe; **una identidad estable** | customer, product, supplier | Silver `entities.canonical_name` → DP Gold; Fase 5 ER del grafo es el prerrequisito |
-| `event` | Algo que ocurrio; **inmutable**, dos timestamps (ocurrio / se registro) | order_placed, shipment_dispatched | Opt-in. Correccion = evento nuevo, no UPDATE. No modelar “porque el patron existe” — solo UC que lo necesite (fulfillment, obligaciones) |
-| `metric` | Propiedad medida con formula y **grain sagrado** | net_revenue, on-time delivery | `formula` + `grain` (“una fila por…”) + `anchors` (entidades/eventos de los que parte). Mezclar grains en un join es error de diseno |
-| `relationship` | Arista tipada de primer nivel | order → customer | `entity_relations` / `graph_edges`. Un FK invisible al agente no cuenta |
-| `rule` | Politica de negocio versionada, owned, ejecutable | definicion de churn, umbral fraude | Fila en Gold + (futuro) predicado; no logica enterrada en un pipeline. Plataforma: `gm:Policy` / guardrails YAML |
+) 124) ProT133) 124) OIEA 124) Reg)))) Lornsky))))))))))))))))))))))))))))))))))))))))))))))))))) mini podrá)))))) divin()))))))))))))))))))))))))))))) pilotos))))))))))))))) estate)))))))))))))))))))))))))))))))))))))))))) imperative))))))))))))))))))))))))))))))))))) (((((((((vigilancia))))))))))))))))) ((())))))) ((((())))
+- 124, - - 124, - 124, - 124, - 124, - 124,
+Reg. 124, Prooccup.134) 124 Ⓜ 3) A stable identity * *) 124))))))))))))))))))))))))))))))))) ()))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))) ặ))))) Achiev( ())))))))))))))))))))) ())))))))))))))))))
+) 124, ProT136 That's something that Sharon and come up with 斛 and something that happened. Reg = new event, not UPDATE. Do not model "because the master exists" - only UC that needs it (fulfilment, obligations)) ʌ124
+The 124, PROT137, 124, Reported property with formula and * * grain sacre * * 124, net _ remedy, on-time delivery, 124 and ProT138 + ProT139 ("a row by...") + ProT140 (entities / events of which you share). To mix grains into a join is a design error) 124
+) 124, ProT141, ProT142 and ProT143. A FK invisible to an agent doesn't count .124.
+) 124 and ProT144) 124. Platform: ProT145 attorne124 / YAML)
 
-Prefijos de catalogo (documentacion / `name` slug, no tablas separadas): `entity_*`, `evt_*`, `metric_*`, `rel_*`, `rules_*`.
+Catalogue Retirement (documentation / ProT146 flag, nonsectional): ProT147, ProT148, ProT149, ProT150, ProT151.
 
-### 10.3 Principios absorbidos (operativos)
+# # 10.3 Absorbed (operative) Principles
 
-1. **Meaning is data, not code.** Definicion que solo vive en prompt, LookML o script no es consultable ni auditable. Vive en `glossary` + `data_products`.
-2. **Una identidad estable.** Alias/natural keys al lado del canonical key; no reemplazarlo. Puente: Fase 5 entity resolution + `entities.synonyms`.
-3. **Grain declarado.** Metricas sin grain no se certifican.
-4. **Metricas ancladas.** Sin `anchors` → no `production`.
-5. **Relaciones first-class.** El agente recorre `rel_*` / grafo, no adivina joins.
-6. **Rules are data.** Churn/fraude = fila versionada con owner, no un `if` en un job.
-7. **Una definicion, un owner.** `UNIQUE (tenant_id, term)` en glosario ya lo fuerza. El owner es una **funcion de negocio** (Finance, Sales), no “IT” ni `created_by` solo. Acuerdo Sales vs Finance = **servicio** ([`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §4.2), no feature-gate.
-8. **Catalogo introspectable.** Governance tool, NLQ y agente consultan el mismo catalogo (`draft` / `in_review` / `production` / `deprecated`). `certified` es **propiedad** (fila en `data_product_certifications` + historial de reconciliacion), no un claim en un slide.
-9. **Clasificacion hereda por objeto.** PII/restricted en la entidad se propaga a metricas y agentes downstream (PAR / PII tags del DP).
-10. **Estrecho y usado > amplio y abandonado.** No modelar el dominio entero del cliente en el OSS. GM aporta el contrato; el cliente (o el SOW) llena las diez definiciones que de verdad opera.
+1. * * Meaning is data, not code. * * Definicfragmentation that lives only in prompt, LookML or script isn't consultative or audible. He lives at PROT152 + PROT153.
+2. encroachment * * Alias / natural keys next to the canonical key. encroachment: phase 5 entity resolution + PROT154.
+3. * * Grain declared. * * Metrics without gain are not certified.
+4. * * Metrics anchored. * * Without ProT155 → No ProT156.
+5. * * First-class relations. * * The agent goes through PROT157 / graph, doesn't figure joins.
+6. * * Rules are data. * * Church / fraud = 钢ingwith owner, not a PROT158 at a job.
+7. * * A definition, an owner. * * PROT159 in glossary and force it. The owner is paralleling a * * business function * * (Finance, Sales), no "IT" and ProT160 alone. Agreement Sales vs Finance = * * service * * ([ProT161 cy] (OPEN _ SOURCE _ STRATEGY.md) § 4.2), nondature-gate.
+8. * * Intradesphonour catalogue. * * Governance tool, NLQ and agent consult the same catalogue (ProT162 / ProT163 / ProT164 / ProT165). Probathes * * property * * (row at ProT167 + reconciliation history), not a claim at a slide.
+9. * * Hereda classification by object. * * pII / restricted at timetstream and low stream agents (pAR / pII pg).
+10. * * Straits and used > broad and abandoned. * * Do not model the client's entire domain at OSS. ti@@
 
-### 10.4 Tool de glosario (enforcement minimo)
+Glossary tool (minimum enforcement)
 
-Sin motor SHACL. El primer corte de “ontologia para agentes”:
+No SHACL engine. The first cut of "agent ontology":
 
-- Tool `lookup_definition(term)` / `list_certified_objects(kind?, domain?)` contra `glossary` + DPs `production`.
-- Si no hay fila certificada: el agente **declara el hueco** (no elige el primer chunk).
-- Retrieval del agente acotado a DPs `production` (`agent.data_product_ids`), no a `knowledge_ids` crudos.
-- Opcional posterior: `data_product_reconciliations` (pass/fail vs fuente de verdad externa) — convierte “certified” en dato queryable. Complejidad `M`; detonante: el cliente pide cuadrar metrica vs dashboard X.
+- Tool PROT168 / PROT169 versus PROT170 + DPs PROT171.
+- If there's no registered row: agent * * declares the hole * * (does not select the first chunk).
+- Retrieval of agent attached to ProT172 DPs (ProT173), and not raw ProT174.
+- posterior optional: PROT175 (pass / fail vs. external true source) - converts "attested" into useful data. ProT176 complexity and detonation: client asks for metric square vs. dashboard X.
 
-Esto es tambien token rationing: no re-derivar semantica en cada query.
+That's also rationing: sure as hell don't re-derive weekly at every suit.
 
-### 10.5 Que no se absorbe
+# # 10.5 That's darkness
 
-- Runtime RDF/SPARQL/OWL (opcion D C4: rompe PostgreSQL unico). Default C4b: **A — LPG + IRIs `gm:` opcionales**.
-- Ontologia de dominio generica (`Customer`, `Order`) dentro del binario OSS.
-- Confundir GraphRAG / extraccion de triples con definicion canonica con owner.
-- Medallion bronze/silver/gold como lakehouse interno de GM: bronze = knowledge actual; silver/gold = metadatos sobre ese knowledge, no un segundo datastore.
+- Runtime RDF / SPARQL / OWL (option D C4: Unic PostgreSQL). Default C4Extremb: * * A - LPG + Optional IRIs ProT177 * *.
+- Generic domain ontologia (ProT178, ProT179) within the OSS binary.
+- To merge GraphRAG / triple extraction with canonical definition with owner.
+- Medallion Bronze / silver / gold as an internal GM lakehouse: Bronze = current knowledge; silver / 審= guld = metadata about that knowledge, channels sprinkler ordination and aculatore.
 
-### 10.6 Complejidad del absorbido (cuando #9 se active)
+# airy resolution
 
-`Gramatica `kind` + owner + grain/formula/anchors + tool lookup` — `M` / ~250 LOC backend + ~150 UI / medio (regresion bind agente) / `dataproducts` + `glossary` + tools / tests: termino sin fila `production` → no se afirma; metrica sin grain → no certifica.
+ProTVuelsuprignorance - ProT182 / ~ 250 LOC backend acquaintance + ~ velt stantly (regresion bind est agent) / 移183 + to say Prudautomódat administration and liberal production Transportation and production Ghanatejo
 
-El trabajo grande sigue siendo el workflow L2 de certificacion ya disenado (NN 21). La gramatica evita que Gold sea un JSON libre.
+The big work Ojalá es el workflow L2 de atesverdicción ya desenado (NN 21)). The grammar keeps Gold from being a free JSON.
 
 ---
 
-## 10.7 Capa CDM (datos de intercambio) distinta de ontologia y grafo (2026-08-24)
+# # 10.7 CMD (exchange data) other than ontology and graph (2026-08-24)
 
-> **Origen:** Thilo Hermann, *Stop Mixing CDM, Ontology, and Knowledge Graphs* (2026-07). Refuerza la distincion ya absorbida en §10: SON tres capas, NO una.
-> **Filtro:** no se absorbe runtime OWL/SPARQL ni taxonomia generica; solo se nombra y gobierna una capa que hoy esta **implicita** en GM.
+purity It strengthens the distinction already absorbed in § 10: That's three layers, NOT one.
+> * * Filter: * * No court run OWL / SPARQL and general taxonomy are absorbed and only a cape with today's * * implegite * * in GM is name and rule.
 
-Posicion tres capas (y donde vive cada una en GM):
+Position three layers (and where each lives in GM):
 
-| Capa | Pregunta | En GM | Origen |
-|------|----------|-------|--------|
-| **CDM** | Como **formato** el dato para intercambiar/exponer | Parquet manifest por DP + contrato REST `/api/v1` + entrega SOW | Hoy implicito -> §10.7 |
-| **Ontologia** | Que **significa**, reglas y relaciones | Plataforma `gm:` + dominio `glossary`/`data_products` (`kind` + grain + owner) | §10.1–10.4 |
-| **Knowledge graph (LPG)** | Cual es el **estado real** | `knowledge_graph_nodes`/`edges`, extraido | `GRAPH_MEMORY_PLAN.md` Fase 4–5 |
+) 124, Cap) 124, Question) 124, Cameron's GM 124, Origin) 124,
+3.
+) 124, * * CDM * *) 124, as * * VER format * * information to exchange / display) 124, Parquet manifest por DP + contract REST ProT186 + delivery SOW) 124, Today implegite - > § 10.7) 124,
+That * * means *, rules and relations) 124 and ProT187 and ProT188 / ProT189 (ProT190 + gain + owner)) and 124).
+3) 樹 3) 3) 3) 3) 3) 3 JAN.3) 3) 3) 3) 3) 3) 3) 3) 3) 3) 3) 3) 3) 3) 3) 3) 3) 3 3) tendencies 3) 3) 3) 3) 3) 3) 3) 3) 3) Phase 4-5-124
 
-El articulo condena el anti-patron verbal "construyamos un knowledge graph" para resolver integracion (structure/meaning/data colapsados en uno). En GM, la decision ya estaba tomada (C4b: LPG + IRIs `gm:`, sin SPARQL); lo que faltaba era **nombrar la capa de intercambio como CDM propio** y apuntar a sus riesgos.
+The article condemns the anti-verbal pattern "we build a knowledge graph" to solve integration (structure / meaning / data collapsed into one). At GM, the decision was already choose (casi) (Cwritb: LPG + IRIs PROT194, without SPARQL). What was missing was * * name the exchange layer as his own CDM neighand aim at his risks.
 
-### 10.7.1 Que es el CDM en GM
+# # 10.7.1 What's the CDM at GM
 
-CDM = **contrato de formato de intercambio**, no significado, no estado, no inferencia. Su unico trabajo: N sistemas (agentes, tools, SOW, clientes externos) → N mappings a un formato compartido, en vez de N×(N-1) traducciones punto a punto (patron Canonical Data Model, Hohpe & Woolf 2003).
+CDM = * * exchange format contract * *, nonmeaning, nonstatus, noninference. His only work: N systems (agents, tools, SOW, outside customers) → N mapps to a shared format, rather than N × (N-1) point to point translations (Canonical Data Model, Hohpe & Woolf 2003).
 
-En estado de productos Gold tras `PublishCatalogSnapshotJob` (`PLAN_KNOWLEDGE_DISCOVERY.md` §11.6):
+In product status Gold after ProT195 (ProT196 § 11.6):
 
-```text
-gold/{dp_name}/v{semver}.parquet   <- CDM por DP (formato de intercambio)
-gold/{dp_name}/manifest.json        <- schema/version/grain/owner
-bronze|silver/...                  <- no CDM (metadatos internos, no contrato expuesto)
-```
+PROT0
 
-### 10.7.2 Reglas (CDM de GM)
+# # 10.7.2 Rules (GM's CDM)
 
-1. **CDM != ontologia; mergearlos es el error del articulo.** El manifest declara `grain`/`formula` de un DP (formato), no la definicion del termino (es de `glossary` + `data_products`). No poner semantica entera en el manifest.
-2. **CDM != knowledge graph.** El grafo extrae estado (`rel_*`, alias); no es el diccionario de intercambio. Ese gap (C4) ya esta marcado en §10.5.
-3. **Versionado por DP** (`v{semver}`) + diff entre runs silver = CDM versionable y auditable; conecta con `data_product_reconciliations` (§10.4) para cuadrar la metrica.
-4. **Export/Import = capa CDM.** Al publicar un DP (`production` + snapshot), el zip de oro + glosario JSON es el CDM que el cliente consume. No es la ontologia; es su proyeccion serializada.
-5. **Parquet gold sin columnas `block`** (PII). La PII de `block` queda en silver/offline; no entra al contrato de oro. Reflejarlo en `manifest.json`.
+1 inally * * CDM! = ontology, and the misconduct of the article. * * The manifest declares ProT197 / ProT198 of a DP (format), and does not define the term (as ProT199 + ProT200). Don inally put an entire week at the manifest.
+2. * * CDM! = knowledge graph. * * The graph removes status (PROT201, alias) and is not an exchange dictionary. That gap (C4)'s already marked at § 10.5.
+3. * * Extruded by DP * * podrá ProT202) + diff entre run silver = versionable and auditable CDM and connected with ProT203 (§ 10.4) to square the metal.
+4. * * Export / Import = CDM layer. * * When posting a DP (PROT204 + snapshot), JSON's gold and glossary zip is the CDM that the client consumes. It's not onthell 執.lt's burg ancell.Sin.
+5. * * Parquet gold without ProT205 columns * * (pII). ProT206's pII remains in silver / offline and does not come into the gold contract. Reflect it at PROT207.
 
-### 10.7.3 Complejidad del absorbido
+# # 10.7.3 Complicity of absorbed
 
-`Nombrar capa CDM + versionado + manifest.json` — `S`-`M` / ~200 LOC backend + UI minima / medio (revisar import/export, no tocar retrieval) / `dataproducts` + `source_config` + UI bind agente / verificación: exportar DP → consumir sin glosario; PII `block` no entra en gold.
+ProCHAIRMAN - ProT209-liberalisation / Draft + PROT212 + IU bind agent / Hassan: export DP → consumption without glossary and pII PROT213 does not get into gold.
 
-Es un hallazgo de **gobierno**, no de arquitectura nueva. No rompe la decision C4b; la refuerza (el CDM vive en PG + Parquet, no en un triple store).
+It's a finding of * * government profit * *, not new architecture. It does not break decision C4b and strengthens it (the CDM lives at PG + Parquet, iron and steel).

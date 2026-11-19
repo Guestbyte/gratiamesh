@@ -1,146 +1,146 @@
-# Quickstart educativo — GratiaMesh Core
+# Education quickstart — GratiaMesh Core
 
-Guía para **centros educativos, ONG y PYME** que despliegan GratiaMesh con soberanía de datos y custodia pedagógica.  
-Tiempo orientativo: **&lt; 30 min** hasta primer chat con RAG (tras `make dev`).
+Guide for **schools, NGOs, and SMBs** deploying GratiaMesh with data sovereignty and pedagogical oversight.  
+Rough time: **< 30 min** to first RAG chat (after `make dev`).
 
-Relacionado: [`ETHICAL_USE.md`](ETHICAL_USE.md) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`presets/education/`](../presets/education/) · [`STATUS.md`](../STATUS.md)
+Related: [`ETHICAL_USE.md`](ETHICAL_USE.md) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`presets/education/`](../presets/education/) · [`STATUS.md`](../STATUS.md)
 
 ---
 
-## 1. Requisitos
+## 1. Requirements
 
 - Docker + Compose
-- Clave API de al menos un proveedor LLM (OpenAI, Anthropic, Google…) para Bifrost
-- ~4 GB RAM libres para stack completo
+- API key for at least one LLM provider (OpenAI, Anthropic, Google…) for Bifrost
+- ~4 GB free RAM for the full stack
 
 ---
 
-## 2. Despliegue (4 contenedores)
+## 2. Deployment (4 containers)
 
 ```bash
 # repo root
 cp .env.example .env
-# Editar OPENAI_API_KEY (u otro) en .env
+# Edit OPENAI_API_KEY (or other) in .env
 make secrets-init
 make dev
 ```
 
-| URL | Uso |
+| URL | Use |
 |-----|-----|
-| http://localhost:8080 | API + UI (login `root` / `root` — **cambiar en producción**) |
-| http://localhost:4321 | UI con hot reload (opcional) |
+| http://localhost:8080 | API + UI (login `root` / `root` — **change in production**) |
+| http://localhost:4321 | UI with hot reload (optional) |
 | http://localhost:8080/docs | OpenAPI |
 
-Ver [`README.md`](../README.md) para detalle de servicios.
+See [`README.md`](../README.md) for service details.
 
-### Perfil `edu-minimal` (recomendado)
+### `edu-minimal` profile (recommended)
 
-Copia variables desde [`presets/education/edu-minimal-compose/env.education.example`](../presets/education/edu-minimal-compose/env.education.example) a tu `.env`:
+Copy variables from [`presets/education/edu-minimal-compose/env.education.example`](../presets/education/edu-minimal-compose/env.education.example) into your `.env`:
 
-- Rate limit conservador
-- Documentación de cuota diaria sugerida para alumnos (cuando exista `users.daily_token_limit` — G0)
-- Langfuse desactivado por defecto en aulas
+- Conservative rate limit
+- Suggested daily quota documentation for students (when `users.daily_token_limit` exists — G0)
+- Langfuse disabled by default in classrooms
 
 ---
 
-## 3. Primera clase (90 min) — guion sugerido
+## 3. First class (90 min) — suggested script
 
-| Min | Actividad |
+| Min | Activity |
 |-----|-----------|
-| 0–15 | Contexto: IA no es persona; límites y sesgos ([`literacy-pack-es`](../presets/education/literacy-pack-es/) Skills) |
-| 15–30 | Admin: crear knowledge (upload PDF o sync **git** / **web** acotado) |
-| 30–45 | Importar preset **tutor-with-citations** (manual vía API/UI según [`presets/education/README.md`](../presets/education/README.md)) |
-| 45–70 | Alumnos: chat con agente tutor; revisar fragmentos citados |
-| 70–90 | Debrief: qué fuentes usó el modelo; cuándo no fiarse |
+| 0–15 | Context: AI is not a person; limits and bias ([`literacy-pack-es`](../presets/education/literacy-pack-es/) Skills) |
+| 15–30 | Admin: create knowledge (upload PDF or bounded **git** / **web** sync) |
+| 30–45 | Import **tutor-with-citations** preset (manual via API/UI per [`presets/education/README.md`](../presets/education/README.md)) |
+| 45–70 | Students: chat with tutor agent; review cited chunks |
+| 70–90 | Debrief: which sources the model used; when not to trust it |
 
 ---
 
-## 4. Presets educativos
+## 4. Education presets
 
-| Preset | Uso |
+| Preset | Use |
 |--------|-----|
-| [`tutor-with-citations`](../presets/education/tutor-with-citations/) | Tutor con citas obligatorias, cuota student 15k/día (rule YAML) |
-| [`exam-mode`](../presets/education/exam-mode/) | Sin tools externas; solo knowledge del curso |
-| [`literacy-pack-es`](../presets/education/literacy-pack-es/) | 5 Skills de alfabetización digital |
-| [`ngo-transparency-pack`](../presets/education/ngo-transparency-pack/) | ONG: informes con trazabilidad de fuentes |
+| [`tutor-with-citations`](../presets/education/tutor-with-citations/) | Tutor with mandatory citations, student quota 15k/day (rule YAML) |
+| [`exam-mode`](../presets/education/exam-mode/) | No external tools; course knowledge only |
+| [`literacy-pack-es`](../presets/education/literacy-pack-es/) | 5 digital literacy Skills |
+| [`ngo-transparency-pack`](../presets/education/ngo-transparency-pack/) | NGO: reports with source traceability |
 
-En G0 la importación es **manual** (CRUD API/UI); G2 añadirá Import/Export de manifest.
+In G0 import is **manual** (CRUD API/UI); G2 will add manifest Import/Export.
 
 ---
 
-## 5. Roles y grupos (encaje RBAC)
+## 5. Roles and groups (RBAC fit)
 
-Hasta G1 el producto sigue con `admin`/`user`. El plan de permisos mapea el aula así:
+Until G1 the product still has `admin`/`user`. The permissions plan maps the classroom as follows:
 
-| Persona | Rol RBAC | Grupo típico | UI |
+| Persona | RBAC role | Typical group | UI |
 |---------|----------|--------------|-----|
-| Coordinador / IT | `admin` | `coordinators` | `/admin` completo |
-| Docente | `developer` (+ recorte) o rol **custom** | `teachers` | `/admin` knowledge + agents |
-| Alumno | `operator` | `students` / `aula-*` | solo `/app` |
+| Coordinator / IT | `admin` | `coordinators` | full `/admin` |
+| Teacher | `developer` (+ trim) or **custom** role | `teachers` | `/admin` knowledge + agents |
+| Student | `operator` | `students` / `class-*` | `/app` only |
 
-Detalle: [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) **§1** (grill: sin rol system `teacher` en P0). Cuotas por rol/grupo: §6.
+Detail: [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) **§1** (grill: no system `teacher` role in P0). Quotas by role/group: §6.
 
 ---
 
-## 6. Cuotas de tokens (alumnos)
+## 6. Token quotas (students)
 
-Diseño: [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md).
+Design: [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md).
 
-| Fase | Cómo |
+| Phase | How |
 |------|------|
-| **G0 (planificado)** | Campo `daily_token_limit` por usuario + bloqueo 403 |
-| **G1** | Rule `token_quota` por rol `student` |
-| **G2** | Cuota por grupo/aula |
+| **G0 (planned)** | `daily_token_limit` per user + 403 block |
+| **G1** | `token_quota` rule for `student` role |
+| **G2** | Quota per group/class |
 
-Hasta entonces: limitar uso con rate limit global y supervisión docente.
+Until then: limit use with global rate limit and teacher supervision.
 
-**Diferencia:** `rate_limit_per_minute` = anti-abuso; **token_quota** = presupuesto diario pedagógico.
-
----
-
-## 7. IA y menores
-
-- No sustituir supervisión adulta en menores.
-- Evitar tools de email, SMS o navegación autónoma en cuentas `student` (preset `exam-mode`).
-- Política de edad y duración de sesión: rules `session_max_duration` (G2).
-- Contenido sensible: lista de bloqueo en guardrail `content_blocklist` (G2).
+**Difference:** `rate_limit_per_minute` = abuse prevention; **token_quota** = pedagogical daily budget.
 
 ---
 
-## 8. Modo offline / modelos locales (orientación)
+## 7. AI and minors
 
-GratiaMesh enruta inferencia vía **Bifrost**. Para modelos locales:
-
-1. Despliega Ollama/vLLM en tu red.
-2. Registra el provider en Bifrost (`/v1/providers`).
-3. Selecciona ese LLM en el agente.
-
-Reduce dependencia de nube y coste; requiere hardware adecuado. Detalle: [`docs/LLM_PROVIDERS_PLAN.md`](LLM_PROVIDERS_PLAN.md).
+- Do not replace adult supervision for minors.
+- Avoid email, SMS, or autonomous browsing tools on `student` accounts (`exam-mode` preset).
+- Age policy and session length: `session_max_duration` rules (G2).
+- Sensitive content: block list in `content_blocklist` guardrail (G2).
 
 ---
 
-## 9. Checklist admin antes de abrir el aula
+## 8. Offline / local models (orientation)
 
-- [ ] Contraseña `root` cambiada
-- [ ] [`ETHICAL_USE.md`](ETHICAL_USE.md) leído y adaptado a la política del centro
-- [ ] Knowledge del curso indexado (`ready` o `degraded` entendido)
-- [ ] Agente tutor con system prompt de **modo tutor** (no dar solución final en examen)
-- [ ] Cuotas o rate limits configurados
-- [ ] Plan de qué hacer si el modelo alucina (docente corrige en público)
+GratiaMesh routes inference via **Bifrost**. For local models:
+
+1. Deploy Ollama/vLLM on your network.
+2. Register the provider in Bifrost (`/v1/providers`).
+3. Select that LLM on the agent.
+
+Reduces cloud dependency and cost; requires adequate hardware. Detail: [`docs/LLM_PROVIDERS_PLAN.md`](LLM_PROVIDERS_PLAN.md).
 
 ---
 
-## 10. ONG y PYME (variantes)
+## 9. Admin checklist before opening the classroom
 
-| Perfil | Enfoque |
+- [ ] `root` password changed
+- [ ] [`ETHICAL_USE.md`](ETHICAL_USE.md) read and adapted to center policy
+- [ ] Course knowledge indexed (`ready` or `degraded` understood)
+- [ ] Tutor agent with **tutor mode** system prompt (no final exam answer)
+- [ ] Quotas or rate limits configured
+- [ ] Plan if the model hallucinates (teacher corrects in public)
+
+---
+
+## 10. NGO and SMB (variants)
+
+| Profile | Focus |
 |--------|---------|
-| **ONG** | Knowledge web/git; preset `ngo-transparency-pack`; datos en país |
-| **PYME** | Un agente interno + S3/drive; cuotas FinOps; sin rol `student` |
+| **NGO** | Knowledge web/git; `ngo-transparency-pack` preset; in-country data |
+| **SMB** | One internal agent + S3/drive; FinOps quotas; no `student` role |
 
 ---
 
-## 11. Puente a Enterprise
+## 11. Bridge to Enterprise
 
-Universidades públicas reguladas o centros con ENS: SSO (Keycloak), informes OWL/SHACL, multi-tenant — **GratiaMesh Enterprise**. Core basta para piloto pedagógico y primeros cursos.
+Regulated public universities or ENS centers: SSO (Keycloak), OWL/SHACL reports, multi-tenant — **GratiaMesh Enterprise**. Core is enough for pedagogical pilot and first courses.
 
-Contacto comercial: contacto comercial vía canales del mantenedor (ver `docs/OPEN_SOURCE_STRATEGY.md`).
+Commercial contact: maintainer channels (see `docs/OPEN_SOURCE_STRATEGY.md`).

@@ -1,4 +1,4 @@
-# Ruta de prueba — prod local k8s (`gratiamesh.prod.local`)
+# Test path — prod local k8s (`gratiamesh.prod.local`)
 
 Smoke checklist after a **clean** prod-local redeploy (`make prod-clean` → `make prod`) + seed.
 Goal: validate the same binary/image built from DEV sources in a **real** image-only namespace (no air, no bind-mount).
@@ -11,7 +11,7 @@ make mkcert-generate   # includes gratiamesh.prod.local (+ TLS secret in both ns
 make hosts-add         # needs sudo once
 ```
 
-**Hosts (si `make hosts-add` falla por sudo):**
+**Hosts (if `make hosts-add` fails due to sudo):**
 
 ```bash
 sudo sh -c 'printf "%s\n" \
@@ -66,12 +66,12 @@ GRATIA_URL=https://gratiamesh.prod.local ./scripts/smoke-prod-local.sh
 
 ## Functional route (API)
 
-| # | Paso | Cómo verificar |
+| # | Step | How to verify |
 |---|------|----------------|
 | 1 | Health / ready | `curl -fsSk https://gratiamesh.prod.local/health` → db/bifrost/storage ok; `/api/v1/ready` → `ok` |
 | 2 | Login | `POST /api/v1/auth/login` `root`/`root` |
 | 3 | Assistant boot | `GET /api/v1/agents` → `gratia-assistant`, ~71 `effectiveToolIds`, 2 tool groups, 0 knowledge |
-| 4 | Catalog | ≥17 LLMs (con seed+keys), tools include `gm_*` + MCP tools, 4 sandboxes, 4 MCP servers |
+| 4 | Catalog | ≥17 LLMs (with seed+keys), tools include `gm_*` + MCP tools, 4 sandboxes, 4 MCP servers |
 | 5 | Sandbox deploy | `POST /api/v1/sandboxes/{id}/deploy` → status `running` |
 | 6 | Sandbox command | `POST .../commands/{commandId}/test` e.g. `add` → `sum` |
 | 7 | Chat agent | `POST /v1/chat/completions` `model=agent:poc-echo` (tool add) |

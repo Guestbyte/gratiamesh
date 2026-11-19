@@ -1,10 +1,10 @@
 # Manual test script — LLM catalog, shared providers & CLI
 
-> **Scope:** P0–P2 del plan catálogo upstream + credenciales compartidas + CLI.  
-> **Entorno:** k3s-dev (`https://gratiamesh.local`) · usuario admin seed `root`/`root`  
-> **Duración orientativa:** 20–30 min
+> **Scope:** P0–P2 of upstream catalog plan + shared credentials + CLI.  
+> **Environment:** k3s-dev (`https://gratiamesh.local`) · admin seed user `root`/`root`  
+> **Rough duration:** 20–30 min
 
-## 0. Prerrequisitos
+## 0. Prerequisites
 
 ```bash
 cd deploy/k3s-dev && make dev          # cluster OK
@@ -17,97 +17,97 @@ gratiamesh auth login --email root --password root $SRV
 gratiamesh auth whoami $SRV
 ```
 
-**Criterio:** `/health` → `status: ok` · `whoami` → role admin.
+**Criterion:** `/health` → `status: ok` · `whoami` → role admin.
 
 ---
 
-## 1. CLI — credenciales compartidas (providers)
+## 1. CLI — shared credentials (providers)
 
-| # | Acción | Comando | Esperado |
+| # | Action | Command | Expected |
 |---|--------|---------|----------|
-| 1.1 | Listar (vacío o existentes) | `gratiamesh get llm-providers $SRV` | Tabla JSON/array; sin error 401 |
-| 1.2 | Crear provider | `gratiamesh llm providers create -d '{"name":"openrouter","kind":"openrouter","api_key":"sk-or-TEST-..."}' $SRV` | HTTP 201 · `has_api_key: true` (sin mostrar secret) |
-| 1.3 | Get por nombre | `gratiamesh llm providers get openrouter $SRV -o json` | Mismo id · `enabled: true` |
-| 1.4 | Atajo get | `gratiamesh get llm-providers openrouter $SRV` | Igual que 1.3 |
-| 1.5 | Rotar key | `gratiamesh llm providers update openrouter -d '{"api_key":"sk-or-NEW-..."}' $SRV` | 200 · sigue `has_api_key: true` |
-| 1.6 | Listar de nuevo | `gratiamesh get llm-providers $SRV` | Fila `openrouter` presente |
+| 1.1 | List (empty or existing) | `gratiamesh get llm-providers $SRV` | Table JSON/array; no 401 |
+| 1.2 | Create provider | `gratiamesh llm providers create -d '{"name":"openrouter","kind":"openrouter","api_key":"sk-or-TEST-..."}' $SRV` | HTTP 201 · `has_api_key: true` (secret not shown) |
+| 1.3 | Get by name | `gratiamesh llm providers get openrouter $SRV -o json` | Same id · `enabled: true` |
+| 1.4 | get shortcut | `gratiamesh get llm-providers openrouter $SRV` | Same as 1.3 |
+| 1.5 | Rotate key | `gratiamesh llm providers update openrouter -d '{"api_key":"sk-or-NEW-..."}' $SRV` | 200 · still `has_api_key: true` |
+| 1.6 | List again | `gratiamesh get llm-providers $SRV` | Row `openrouter` present |
 
-**Notas:** sustituir `sk-or-TEST-...` por una key real de OpenRouter en dev.
+**Notes:** replace `sk-or-TEST-...` with a real OpenRouter key in dev.
 
 ---
 
-## 2. CLI — LLM sin api_key propia
+## 2. CLI — LLM without its own api_key
 
-| # | Acción | Comando | Esperado |
+| # | Action | Command | Expected |
 |---|--------|---------|----------|
-| 2.1 | Crear LLM sin key | `gratiamesh create llms -d '{"name":"cli-shared-test","provider":"openrouter","model_name":"deepseek/deepseek-v4-flash","enabled":true}' $SRV` | 201 · sync Bifrost OK (puede tardar) |
-| 2.2 | Verificar fila | `gratiamesh get llms cli-shared-test $SRV -o json` | `has_api_key: false` · provider `openrouter` |
-| 2.3 | Sync status | `gratiamesh llm sync-status $SRV -o json` | Fila `cli-shared-test` con `sync_status: synced` (o `pending` → reintentar tras job) |
+| 2.1 | Create LLM without key | `gratiamesh create llms -d '{"name":"cli-shared-test","provider":"openrouter","model_name":"deepseek/deepseek-v4-flash","enabled":true}' $SRV` | 201 · Bifrost sync OK (may take a moment) |
+| 2.2 | Verify row | `gratiamesh get llms cli-shared-test $SRV -o json` | `has_api_key: false` · provider `openrouter` |
+| 2.3 | Sync status | `gratiamesh llm sync-status $SRV -o json` | Row `cli-shared-test` with `sync_status: synced` (or `pending` → retry after job) |
 | 2.4 | Reconcile | `gratiamesh llm reconcile --yes $SRV` | `queued: true` |
-| 2.5 | Test conexión (UI o API) | Playground o `gratiamesh api POST /api/v1/llm/test-connection -d '{"provider":"openrouter","model_name":"deepseek/deepseek-v4-flash","type":"llm"}' $SRV` | `success: true` |
+| 2.5 | Test connection (UI or API) | Playground or `gratiamesh api POST /api/v1/llm/test-connection -d '{"provider":"openrouter","model_name":"deepseek/deepseek-v4-flash","type":"llm"}' $SRV` | `success: true` |
 
-**Fallo esperado (negativo):** borrar provider con LLMs activos:
+**Expected failure (negative):** delete provider with active LLMs:
 
 ```bash
 gratiamesh llm providers delete openrouter --yes $SRV
-# → 409 conflict si cli-shared-test sigue usando openrouter
+# → 409 conflict if cli-shared-test still uses openrouter
 ```
 
 ---
 
-## 3. CLI — catálogo upstream
+## 3. CLI — upstream catalog
 
-| # | Acción | Comando | Esperado |
+| # | Action | Command | Expected |
 |---|--------|---------|----------|
-| 3.1 | Listar catálogo | `gratiamesh llm catalog --provider openrouter $SRV -o json` | `data[]` con modelos · campo `provider` |
-| 3.2 | Filtro registered | `gratiamesh llm catalog --provider openrouter --registered false --page-size 5 $SRV` | Solo modelos no registrados |
-| 3.3 | Búsqueda | `gratiamesh llm catalog --provider openrouter --q deepseek $SRV` | Subconjunto con “deepseek” en nombre/id |
-| 3.4 | Segunda llamada (cache) | Repetir 3.1 inmediatamente | Misma respuesta · latencia menor (cache TTL 30 min) |
-| 3.5 | Invalidar cache | `gratiamesh llm reconcile --yes $SRV` | Tras job, catálogo sigue coherente |
+| 3.1 | List catalog | `gratiamesh llm catalog --provider openrouter $SRV -o json` | `data[]` with models · field `provider` |
+| 3.2 | registered filter | `gratiamesh llm catalog --provider openrouter --registered false --page-size 5 $SRV` | Only unregistered models |
+| 3.3 | Search | `gratiamesh llm catalog --provider openrouter --q deepseek $SRV` | Subset with “deepseek” in name/id |
+| 3.4 | Second call (cache) | Repeat 3.1 immediately | Same response · lower latency (30 min TTL cache) |
+| 3.5 | Invalidate cache | `gratiamesh llm reconcile --yes $SRV` | After job, catalog stays consistent |
 
 ---
 
-## 4. UI v2 — paridad con CLI
+## 4. UI v2 — parity with CLI
 
-Abrir `https://gratiamesh.local/admin/build/models`
+Open `https://gratiamesh.local/admin/build/models`
 
-| # | Pestaña | Verificación |
+| # | Tab | Verification |
 |---|---------|--------------|
-| 4.1 | **Providers** | Tabla muestra `openrouter` · badge “Configured” |
-| 4.2 | **Providers** | Crear/editar credential · toast éxito |
-| 4.3 | **Models** | New model → provider `openrouter` → hint “Optional — shared credential” · crear sin API key |
-| 4.4 | **Discover** | Lista upstream · botón “Register model” pre-rellena formulario |
-| 4.5 | **Sync status** | Fila del LLM creado · Reconcile encola job |
+| 4.1 | **Providers** | Table shows `openrouter` · “Configured” badge |
+| 4.2 | **Providers** | Create/edit credential · success toast |
+| 4.3 | **Models** | New model → provider `openrouter` → hint “Optional — shared credential” · create without API key |
+| 4.4 | **Discover** | Upstream list · “Register model” pre-fills form |
+| 4.5 | **Sync status** | Row for created LLM · Reconcile enqueues job |
 
 ---
 
-## 5. Assistant (opcional)
+## 5. Assistant (optional)
 
-En chat con `agent:gratia-assistant`:
+In chat with `agent:gratia-assistant`:
 
-1. “Lista providers LLM compartidos” → tool `gm_list_llm_providers`
-2. “Catálogo openrouter no registrados” → `gm_list_llm_catalog`
-3. “Estado sync de LLMs” → `gm_llm_sync_status`
+1. “List shared LLM providers” → tool `gm_list_llm_providers`
+2. “Unregistered openrouter catalog” → `gm_list_llm_catalog`
+3. “LLM sync status” → `gm_llm_sync_status`
 
 ---
 
-## 6. Limpieza
+## 6. Cleanup
 
 ```bash
 gratiamesh delete llms cli-shared-test --yes $SRV
 gratiamesh llm providers delete openrouter --yes $SRV
 ```
 
-**Criterio final:** `get llm-providers` vacío · LLM de prueba eliminado.
+**Final criterion:** `get llm-providers` empty · test LLM deleted.
 
 ---
 
-## Checklist resumen
+## Summary checklist
 
 - [ ] CLI providers CRUD
-- [ ] LLM create sin `api_key` con provider compartido
+- [ ] LLM create without `api_key` with shared provider
 - [ ] `llm catalog` / `sync-status` / `reconcile`
-- [ ] UI Providers + Discover + modal shared key
-- [ ] Limpieza completada
+- [ ] UI Providers + Discover + shared key modal
+- [ ] Cleanup done
 
-Ver también: [`MODEL_CATALOG.md`](MODEL_CATALOG.md) · [`CLI.md`](CLI.md)
+See also: [`MODEL_CATALOG.md`](MODEL_CATALOG.md) · [`CLI.md`](CLI.md)

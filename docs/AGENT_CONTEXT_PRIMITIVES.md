@@ -1,8 +1,8 @@
-# Tools, Skills y Knowledge Bases — vocabulario y mapeo en GratiaMesh
+# Tools, Skills, and Knowledge Bases — vocabulary and mapping in GratiaMesh
 
-Referencia interna de producto y arquitectura (no material de marketing). Resume el marco de tres piezas que suelen usarse al diseñar agentes y cómo encaja — o no — con lo que GratiaMesh implementa hoy.
+Internal product and architecture reference (not marketing). Summarizes the three-piece framework often used when designing agents and how it does — or does not — map to what GratiaMesh implements today.
 
-Documentación extendida de skills/tools puede mantenerse en copia local gitignored (`docs/private/`, solo mantenedores).
+Extended skills/tools documentation may live in a local gitignored copy (`docs/private/`, maintainers only).
 
 ---
 

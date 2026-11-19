@@ -1,61 +1,61 @@
-# Glosario de dominio Acme (candidatos Gold)
+# Acme domain glossary (Gold candidates)
 
-Definiciones canónicas sintéticas. Sirven como filas `glossary` + anclas de `data_products`.
+Synthetic canonical definitions. Used as `glossary` rows + `data_products` anchors.
 
 ## entity_customer
-Cliente canónico de Acme. Identidad estable `customer_id` (C-00N). Alias = nombre comercial. Segmento ∈ {smb, midmarket, enterprise}.
+Canonical Acme customer. Stable identity `customer_id` (C-00N). Alias = trade name. Segment ∈ {smb, midmarket, enterprise}.
 
 ## entity_product
-Producto o plan comercial con `sku` estable. Categorías: hardware, licencia, servicios, saas. Precio de lista en EUR.
+Commercial product or plan with stable `sku`. Categories: hardware, license, services, saas. List price in EUR.
 
 ## entity_order
-Pedido comercial con `order_id` entero. Estados: pending | paid | cancelled | refunded | committed.
+Commercial order with integer `order_id`. States: pending | paid | cancelled | refunded | committed.
 
 ## evt_order_placed
-Evento inmutable: se registra al crear el pedido (`order_date`). Correcciones = nuevo evento / nuevo estado, no reescritura silenciosa del hecho.
+Immutable event: recorded when the order is created (`order_date`). Corrections = new event / new state, not silent rewrite of the fact.
 
 ## evt_delivery_committed
-Compromiso de entrega con fecha límite. Ejemplo: pedido **2093** a Nova Consulting (C-005), entrega antes del **30 de abril de 2026**, total **3.659,85 EUR**.
+Delivery commitment with deadline. Example: order **2093** for Nova Consulting (C-005), delivery before **30 April 2026**, total **3,659.85 EUR**.
 
 ## evt_license_renewal_proposed
-Propuesta de renovación anual de Licencia Pro (LIC-202). Importe anual = 12 × 240 EUR = **2.880 EUR** (alineado con email ventas→gerencia).
+Annual Pro License (LIC-202) renewal proposal. Annual amount = 12 × 240 EUR = **2,880 EUR** (aligned with sales→management email).
 
 ## metric_gmv_paid_q1
-**GMV pagado T1 2026** = suma de `line_amount_eur` de líneas cuyos pedidos tienen `status=paid` en T1.
-Grain: una fila por trimestre · anclas: entity_order, entity_customer.
-Fórmula: `SUM(order_lines.line_amount_eur) WHERE orders.status='paid' AND order_date IN Q1`.
+**Q1 2026 paid GMV** = sum of `line_amount_eur` for lines whose orders have `status=paid` in Q1.
+Grain: one row per quarter · anchors: entity_order, entity_customer.
+Formula: `SUM(order_lines.line_amount_eur) WHERE orders.status='paid' AND order_date IN Q1`.
 
 ## metric_license_arr
-ARR de Licencia Pro = `list_price_eur(LIC-202) * 12` por unidad contratada, o importe de renovación acordado (2.880 EUR / unidad-año en la propuesta 2026).
+Pro License ARR = `list_price_eur(LIC-202) * 12` per contracted unit, or agreed renewal amount (2,880 EUR / unit-year in 2026 proposal).
 
 ## metric_vacation_days_entitlement
-Días naturales de vacaciones por empleado y año completo = **25**. Grain: una fila por empleado·año.
+Calendar vacation days per employee per full year = **25**. Grain: one row per employee·year.
 
 ## rel_order_customer
-Pedido → Cliente (`orders.customer_id` → `customers.customer_id`).
+Order → Customer (`orders.customer_id` → `customers.customer_id`).
 
 ## rel_order_line_product
-Línea de pedido → Producto (`order_lines.sku` → `products.sku`).
+Order line → Product (`order_lines.sku` → `products.sku`).
 
 ## rel_customer_buys_category
-Cliente compra categorías agregadas (hardware | licencias | servicios) vía líneas.
+Customer buys aggregated categories (hardware | licenses | services) via lines.
 
 ## rules_vacation
-25 días/año; mínimo 5 días por tramo; máx. 10 días acumulables; antelación 15 días; cupo verano 30%.
+25 days/year; minimum 5 days per block; max 10 days carryover; 15 days notice; summer quota 30%.
 
 ## rules_telework
-Máximo 3 días/semana; aprobación del responsable; soporte no teletrabaja los lunes.
+Maximum 3 days/week; manager approval; support does not telework on Mondays.
 
 ## rules_security_credentials
-Rotación de credenciales cada 90 días; MFA en producción; cifrado de disco obligatorio.
+Credential rotation every 90 days; MFA in production; disk encryption mandatory.
 
 ## rules_press_financials
-Cifras financieras públicas requieren autorización del CFO; portavoz = Ana Costa (E-010).
+Public financial figures require CFO authorization; spokesperson = Ana Costa (E-010).
 
-## PII — clasificación de dominio
-- Clientes (`entity_customer`): email, teléfono, dirección, tax_id → handling típico **mask**.
-- Empleados (`entity_employee`): DNI, IBAN, email personal, fecha nacimiento → **block** en knowledge no-RRHH.
-- Instrumentos de pago: IBAN / `card_last4` → **mask|redact**; empleados **block**.
-- Documentos no estructurados con salud (`leave-request-e031.md`) → categoría especial → **block** fuera de cola RRHH.
-- Inventario detallado PII: `pii-inventory.md`.
-- Inventario términos discovery: `glossary-inventory.md` (acceptance bandeja glosario).
+## PII — domain classification
+- Customers (`entity_customer`): email, phone, address, tax_id → typical handling **mask**.
+- Employees (`entity_employee`): national ID, IBAN, personal email, birth date → **block** in non-HR knowledge.
+- Payment instruments: IBAN / `card_last4` → **mask|redact**; employees **block**.
+- Unstructured health documents (`leave-request-e031.md`) → special category → **block** outside HR queue.
+- Detailed PII inventory: `pii-inventory.md`.
+- Discovery term inventory: `glossary-inventory.md` (glossary queue acceptance).

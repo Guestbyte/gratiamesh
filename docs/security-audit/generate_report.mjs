@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * generate_report.mjs — Gera o relatório de auditoria de segurança em PDF (A4, pt-BR).
+ * generate_report.mjs — Generate security audit report PDF (A4).
  *
- * Stack: Node >= 22 (WebSocket nativo) + Google Chrome headless via DevTools Protocol.
- * - Gera um HTML autocontido (gráficos SVG inline) em docs/security-audit/
- * - Imprime o PDF via CDP com margens ~2cm e header/footer com título e página.
+ * Stack: Node >= 22 (native WebSocket) + Google Chrome headless via DevTools Protocol.
+ * - Writes self-contained HTML (inline SVG charts) under docs/security-audit/
+ * - Prints PDF via CDP with ~2cm margins and header/footer with title and page number.
  *
- * Uso:  node generate_report.mjs
- * Saída: docs/security-audit/relatorio-auditoria-seguranca.pdf
+ * Usage:  node generate_report.mjs
+ * Output: docs/security-audit/relatorio-auditoria-seguranca.pdf
+ * Canonical English audit: docs/audits/security-audit-2026-07-16.md
  */
 import { writeFile, mkdir, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';

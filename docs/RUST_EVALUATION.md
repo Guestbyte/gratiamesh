@@ -1,10 +1,10 @@
-# Evaluación Rust en GratiaMesh (vs Go)
+# Rust evaluation in GratiaMesh (vs Go)
 
-> **Fecha:** 2026-07-17  
-> **Estado:** decisión vigente — **no migrar** la plataforma Go a Rust  
-> **Alcance:** evaluación estratégica (migración, greenfield, híbrido, sidecar agents)
+> **Date:** 2026-07-17  
+> **Status:** current decision — **do not migrate** the Go platform to Rust  
+> **Scope:** strategic evaluation (migration, greenfield, hybrid, agent sidecar)
 
-Este documento cierra formalmente la pregunta «¿merece la pena reescribir GratiaMesh en Rust?». No estima duración; usa la matriz del repo (Complejidad / ~LOC / riesgo / superficie / verificación). Ver [`AGENTS.md`](../AGENTS.md) §14.
+This document formally closes the question “is it worth rewriting GratiaMesh in Rust?”. It does not estimate duration; it uses the repo matrix (Complexity / ~LOC / risk / surface / verification). See [`AGENTS.md`](../AGENTS.md) §14.
 
 ---
 

@@ -1,50 +1,50 @@
-# Inventario de glosario esperado — dominio Acme (discovery)
+# Expected glossary inventory — Acme domain (discovery)
 
-Términos que un job de discovery **debe poder proponer** tras ingerir
-`golden/domain-acme` (+ packs de políticas / CSV / email / PDF alineados).
+Terms a discovery job **must be able to propose** after ingesting
+`golden/domain-acme` (+ aligned policy packs / CSV / email / PDF).
 
-Ciclo admin (= PII): finding `glossary_term` → editar definición/owner/synonyms →
-`suggested|in_review|validated|rejected` → al validar → fila `glossary` (`production`).
+Admin cycle (= PII): finding `glossary_term` → edit definition/owner/synonyms →
+`suggested|in_review|validated|rejected` → on validate → `glossary` row (`production`).
 
-Todos los textos son sintéticos. Ver también `glossary.md` (definiciones canónicas de referencia).
+All text is synthetic. See also `glossary.md` (canonical reference definitions).
 
-## Alta confianza (heurística / headers / headings)
+## High confidence (heuristic / headers / headings)
 
-| term (slug sugerido) | Evidencia | Definición stub esperada | kind DP relacionado | owner_function sugerido |
+| term (suggested slug) | Evidence | Expected stub definition | Related DP kind | Suggested owner_function |
 |----------------------|-----------|--------------------------|---------------------|-------------------------|
-| customer | `customers.csv` header `customer_id`, name | Cliente canónico con id C-00N | entity_customer | Sales |
-| product | `products.csv` `sku` | Producto/plan con SKU estable | entity_product | Sales |
-| order | `orders.csv` `order_id` | Pedido comercial | entity_order | Sales |
-| employee | `employees.csv` `person_id` | Empleado Acme E-0xx | entity_employee | HR |
-| gmv_paid_q1 | PDF informe + líneas paid | GMV pagado T1 = 15.419,32 EUR | metric_gmv_paid_q1 | Finance |
-| license_pro / LIC-202 | catálogo, email 12×240=2880 | Licencia Pro anual 240 EUR | entity + metric_license_arr | Sales |
-| vacation_days | política / rag-faq | 25 días naturales / año | metric + rules_vacation | HR |
-| telework | rag-faq teletrabajo | Máx. 3 días/semana | rules_telework | HR |
-| delivery_committed | events.md, RTF 2093 | Compromiso entrega con fecha | evt_delivery_committed | Sales |
-| order_line | `order_lines.csv` | Línea pedido → sku | rel_order_line_product | Sales |
+| customer | `customers.csv` header `customer_id`, name | Canonical customer with id C-00N | entity_customer | Sales |
+| product | `products.csv` `sku` | Product/plan with stable SKU | entity_product | Sales |
+| order | `orders.csv` `order_id` | Commercial order | entity_order | Sales |
+| employee | `employees.csv` `person_id` | Acme employee E-0xx | entity_employee | HR |
+| gmv_paid_q1 | PDF report + paid lines | Q1 paid GMV = 15,419.32 EUR | metric_gmv_paid_q1 | Finance |
+| license_pro / LIC-202 | catalog, email 12×240=2880 | Pro License annual 240 EUR | entity + metric_license_arr | Sales |
+| vacation_days | policy / rag-faq | 25 calendar days / year | metric + rules_vacation | HR |
+| telework | telework rag-faq | Max 3 days/week | rules_telework | HR |
+| delivery_committed | events.md, RTF 2093 | Delivery commitment with date | evt_delivery_committed | Sales |
+| order_line | `order_lines.csv` | Order line → sku | rel_order_line_product | Sales |
 
-## Media confianza (requieren review — homónimos / ambigüedad)
+## Medium confidence (requires review — homonyms / ambiguity)
 
-| term | Evidencia | Nota para admin |
+| term | Evidence | Note for admin |
 |------|-----------|-----------------|
-| contrato | `contrato-laboral.md` vs `contrato-cloud.md` | **Dos** entradas de glosario con `context` distinto; no fusionar |
-| licencia | LIC-202 vs PLAN-PRO SaaS | Distinguir on-prem anual vs plan mensual 24 EUR |
-| Ana | Ana Torres (cliente) vs Ana Costa (empleada) | No es término de glosario; es ER / entidad |
+| contrato | `contrato-laboral.md` vs `contrato-cloud.md` | **Two** glossary entries with different `context`; do not merge |
+| licencia | LIC-202 vs PLAN-PRO SaaS | Distinguish on-prem annual vs 24 EUR monthly plan |
+| Ana | Ana Torres (customer) vs Ana Costa (employee) | Not a glossary term; ER / entity |
 
-## Baja confianza / no auto-validar
+## Low confidence / do not auto-validate
 
-| Candidato | Por qué |
+| Candidate | Why |
 |-----------|---------|
-| EUR, Q1, T1, Acme | Demasiado genéricos sin definición de negocio |
-| Hardware / Servicios (categoría) | Útiles como taxonomy tag; glosario solo si admin aporta definición |
-| SLA 99,9% | Aparece en contrato cloud; métrica/regla solo tras review |
+| EUR, Q1, T1, Acme | Too generic without business definition |
+| Hardware / Services (category) | Useful as taxonomy tag; glossary only if admin supplies definition |
+| SLA 99.9% | Appears in cloud contract; metric/rule only after review |
 
-## Acceptance discovery glosario (MVP)
+## Glossary discovery acceptance (MVP)
 
-Tras ingest del pack domain-acme (mínimo CSV + `glossary.md` o políticas):
+After ingesting the domain-acme pack (minimum CSV + `glossary.md` or policies):
 
-1. ≥ 8 findings `glossary_term` en status `suggested` de la tabla “alta confianza”.  
-2. Homónimo “contrato” genera **≥ 2** findings o uno con flag `ambiguous`.  
-3. Ningún finding pasa a `validated` sin acción admin.  
-4. Tras validar `gmv_paid_q1`, `lookup_definition("GMV")` / término canónico devuelve definición + owner Finance.  
-5. Término no validado → agente declara hueco (no inventa desde chunk).
+1. ≥ 8 findings `glossary_term` in `suggested` status from the “high confidence” table.  
+2. Homonym “contrato” produces **≥ 2** findings or one with `ambiguous` flag.  
+3. No finding moves to `validated` without admin action.  
+4. After validating `gmv_paid_q1`, `lookup_definition("GMV")` / canonical term returns definition + owner Finance.  
+5. Unvalidated term → agent states gap (does not invent from chunk).
