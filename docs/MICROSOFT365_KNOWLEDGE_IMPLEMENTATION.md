@@ -1,65 +1,65 @@
-# Implementación técnica: Knowledge Microsoft 365 / SharePoint
+# Technical implementation: Microsoft 365 / SharePoint knowledge
 
-> **Proyecto:** GratiaMesh v2  
-> **Fecha:** 2026-06-05 (revisión consolidada)  
-> **Estado:** MVP implementado — migración `00024`, sync/probe/UI  
-> **Relacionado:** [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`STATUS.md`](../STATUS.md)
+> **Project:** GratiaMesh v2  
+> **Date:** 2026-06-05 (consolidated review)  
+> **Status:** MVP implemented — migration `00024`, sync/probe/UI  
+> **Related:** [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`STATUS.md`](../STATUS.md)
 
 ---
 
-## 1. Resumen ejecutivo
+## 1. Executive summary
 
-Este documento define la implementación de colecciones knowledge de tipo **`microsoft365`** en GratiaMesh v2 para sincronizar documentos desde **SharePoint document libraries** mediante **Microsoft Graph API** (app-only / client credentials).
+This document defines **`microsoft365`** knowledge collections in GratiaMesh v2 to sync documents from **SharePoint document libraries** via **Microsoft Graph API** (app-only / client credentials).
 
-### Alcance MVP (confirmado)
+### MVP scope (confirmed)
 
-| Incluido | Excluido |
+| Included | Excluded |
 |----------|----------|
 | SharePoint **document libraries** (`/sites/{id}/drive`) | SharePoint **lists**, **site pages**, wikis |
-| App-only auth (`Sites.Read.All` + `Files.Read.All`) | OneDrive **Personal** (requiere OAuth delegado) |
-| Credenciales inline o datasource reutilizable | Export Graph a texto (`?format=pdf`); Tika parsea binarios |
-| Probe pre-creación con sample de archivos | Probe de datasource (`POST /datasources/{id}/probe`) — fase 2 |
-| Sync manual + schedule (`sync_schedule`) | Delta query incremental — fase 2 |
-| Dedup por extensión/MIME en list | Dedup por `eTag` en list — **pendiente fase 2** |
+| App-only auth (`Sites.Read.All` + `Files.Read.All`) | OneDrive **Personal** (requires delegated OAuth) |
+| Inline credentials or reusable datasource | Export Graph a texto (`?format=pdf`); Tika parsea binarios |
+| Pre-create probe with file sample | Datasource probe (`POST /datasources/{id}/probe`) — phase 2 |
+| Sync manual + schedule (`sync_schedule`) | Incremental delta query — phase 2 |
+| Dedup by extension/MIME in list | Dedup by `eTag` in list — **pending phase 2** |
 
-### Objetivos
+### Objectives
 
-| Objetivo | Descripción |
+| Objective | Description |
 |----------|-------------|
-| Conexión | Configurar credenciales Azure AD (inline o datasource reutilizable) |
-| Probe | Validar conectividad y listar muestra de archivos antes de crear la colección |
-| Sync | Importar documentos desde una carpeta SharePoint con filtro de patrones |
-| Schedule | Programar actualizaciones periódicas (`sync_schedule` / `next_sync_at`) |
-| Indexación | Pipeline existente: Tika → chunk (800/100) → Bifrost embed → **pgvector** |
+| Connection | Configure Azure AD credentials (inline or reusable datasource) |
+| Probe | Validate connectivity and list file sample before creating the collection |
+| Sync | Import documents from a SharePoint folder with pattern filter |
+| Schedule | Schedule periodic updates (`sync_schedule` / `next_sync_at`) |
+| Indexing | Existing pipeline: Tika → chunk (800/100) → Bifrost embed → **pgvector** |
 
-### Decisiones de diseño (confirmadas)
+### Design decisions (confirmed)
 
-| Decisión | Elección | Motivo |
+| Decision | Choice | Rationale |
 |----------|----------|--------|
-| API | **Microsoft Graph only** | Paridad con `sharepoint-graph` de SofIA; REST legacy no se porta |
-| `source_type` | **`microsoft365`** | Alineado con [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) §7.1; UI label "SharePoint / Microsoft 365" |
-| Nomenclatura producto | **No renombrar a `sharepoint`** | Evita `if microsoft365 && resource_type==onedrive`; OneDrive futuro = `source_type` separado o fase 2 acotada |
-| Arquitectura | **2 capas** (datasource + collection) | Gratia aplana datasource + retriever; `folder_path`, `file_pattern`, `recursive` en `gratia.knowledge` |
-| Cliente Go | **REST directo** + OAuth manual | Sin `msgraph-sdk-go` ni `azidentity` en MVP; patrón análogo a `driveclient.go` |
-| Inline config | **JSONB** en SQL → `[]byte` en sqlc | Igual que `drive_inline_config`, `git_inline_config` |
-| Vector store | **pgvector** | Arquitectura nativa GratiaMesh |
-| Migración | **`00024_knowledge_microsoft365.sql`** | `00023` reservado por Graph Memory (`00023_knowledge_graph.sql`) |
+| API | **Microsoft Graph only** | Parity with SofIA `sharepoint-graph`; legacy REST not ported |
+| `source_type` | **`microsoft365`** | Aligned with [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) §7.1; UI label "SharePoint / Microsoft 365" |
+| Product naming | **Do not rename to `sharepoint`** | Avoids `if microsoft365 && resource_type==onedrive`; future OneDrive = separate `source_type` or scoped phase 2 |
+| Architecture | **2 layers** (datasource + collection) | Gratia flattens datasource + retriever; `folder_path`, `file_pattern`, `recursive` on `gratia.knowledge` |
+| Go client | **Direct REST** + manual OAuth | No `msgraph-sdk-go` or `azidentity` in MVP; pattern analogous to `driveclient.go` |
+| Inline config | **JSONB** in SQL → `[]byte` in sqlc | Same as `drive_inline_config`, `git_inline_config` |
+| Vector store | **pgvector** | Native GratiaMesh architecture |
+| Migration | **`00024_knowledge_microsoft365.sql`** `00023` reserved for Graph Memory (`00023_knowledge_graph.sql`) |
 
-### Estimación de esfuerzo (referencia)
+### Effort estimate (reference)
 
-| Escenario | Días (~) |
+| Scenario | Days (~) |
 |-----------|----------|
-| MVP completo (backend + tests + UI + probe knowledge) | **12–14** |
-| MVP reducido (sin probe DS, sin E2E tenant, UI simplificada) | **~9** |
-| Implementación real (2026-06-05) | ~12 días equivalentes |
+| Full MVP (backend + tests + UI + knowledge probe) | **12–14** |
+| Reduced MVP (no DS probe, no E2E tenant, simplified UI) | **~9** |
+| Actual implementation (2026-06-05) | ~12 days equivalentes |
 
 ---
 
 ## 2. Contexto: SofIA vs GratiaMesh
 
-### 2.1 SofIA — modelo actual (Python)
+### 2.1 SofIA — current model (Python)
 
-En SofIA, SharePoint **no es un knowledge type**. Es un conector de datasource enlazado a un data retriever de tipo `file`:
+In SofIA, SharePoint **is not a knowledge type**. It is a datasource connector linked to a `file` data retriever:
 
 ```mermaid
 flowchart LR
@@ -74,20 +74,20 @@ flowchart LR
 
 | Componente | Archivo |
 |------------|---------|
-| Conector Graph | `libraries/sofia-core/src/sofia_core/knowledge/connector.py` → `SharepointGraphConnector` |
+| Graph connector | `libraries/sofia-core/src/sofia_core/knowledge/connector.py` → `SharepointGraphConnector` |
 | Schema datasource | `backend/src/schemas/admin/datasource.py` |
 | Schema retriever | `backend/src/schemas/admin/dataretriever.py` → `folder_path`, `file_pattern`, `recursive` |
 | Runner sync | `libraries/sofia-core/src/sofia_core/knowledge/runner.py` |
 
-**Flujo SofIA:** datasource `sharepoint-graph` → knowledge + retriever `file` → CronJob sync → descarga a `/tmp` → Qdrant.
+**SofIA flow:** datasource `sharepoint-graph` → knowledge + retriever `file` → CronJob sync → download to `/tmp` → Qdrant.
 
-SofIA **solo indexa document libraries** (`_get_drive_id` + `children`); no listas ni site pages.
+SofIA **only indexes document libraries** (`_get_drive_id` + `children`); not lists or site pages.
 
-### 2.2 GratiaMesh — estado actual
+### 2.2 GratiaMesh — current state
 
-| Fuente | `source_type` | Probe | Sync worker | Schedule | Vector |
+| Source | `source_type` | Probe | Sync worker | Schedule | Vector |
 |--------|---------------|-------|-------------|----------|--------|
-| Upload manual | `files` | — | upload directo | — | pgvector |
+| Upload manual | `files` | — | direct upload | — | pgvector |
 | S3 / MinIO | `s3` | `s3-probe` | `SyncKnowledgeS3Job` | ticker 60s | pgvector |
 | Google Drive | `drive` | `drive-probe` | `SyncKnowledgeDriveJob` | ticker 60s | pgvector |
 | Git | `git` | `git-probe` | `SyncKnowledgeGitJob` | ticker 60s | pgvector |
@@ -95,73 +95,73 @@ SofIA **solo indexa document libraries** (`_get_drive_id` + `children`); no list
 | RSS/Atom | `rss` | `rss-probe` | `SyncKnowledgeRSSJob` | manual | pgvector |
 | **Microsoft 365** | `microsoft365` | ✅ `microsoft365-probe` | ✅ `SyncKnowledgeMicrosoft365Job` | ✅ ticker 60s | pgvector |
 
-**Patrón de referencia:** `internal/knowledgesvc/drivesync_run.go` — fases `list → tombstone → finalize`, index lock, `source_uri` estable, `IngestKnowledgeDocumentJob` por documento.
+**Reference pattern:** `internal/knowledgesvc/drivesync_run.go` — phases `list → tombstone → finalize`, index lock, stable `source_uri`, `IngestKnowledgeDocumentJob` per document.
 
 ---
 
-## 3. Requisitos Azure AD
+## 3. Azure AD requirements
 
-### 3.1 Permisos de aplicación
+### 3.1 Application permissions
 
-La app registration debe usar **Application permissions** (app-only, sin usuario interactivo):
+La app registration must use **Application permissions** (app-only, sin usuario interactivo):
 
-| Permiso Graph | Tipo | Uso |
+| Graph permission | Type | Use |
 |---------------|------|-----|
-| `Sites.Read.All` | Application | Resolver site ID y acceder a bibliotecas |
-| `Files.Read.All` | Application | Listar y descargar archivos del drive |
+| `Sites.Read.All` | Application | Resolve site ID and access libraries |
+| `Files.Read.All` | Application | List and download drive files |
 
-> **Admin consent obligatorio** en el tenant del cliente.
+> **Admin consent required** in the customer tenant.
 
-### 3.2 Configuración paso a paso
+### 3.2 Step-by-step configuration
 
 1. **Azure Portal** → Microsoft Entra ID → App registrations → New registration
-2. Nombre: `GratiaMesh-SharePoint-Reader` (o convención del cliente)
-3. Supported account types: *Single tenant* (típico enterprise)
-4. **Certificates & secrets** → New client secret → copiar valor (solo visible una vez)
+2. Name: `GratiaMesh-SharePoint-Reader` (or customer convention)
+3. Supported account types: *Single tenant* (typical enterprise)
+4. **Certificates & secrets** → New client secret → copy value (visible only once)
 5. **API permissions** → Microsoft Graph → Application permissions: `Sites.Read.All`, `Files.Read.All`
 6. **Grant admin consent**
 7. Anotar: **Tenant ID**, **Client ID**, **Client Secret**
 
-### 3.3 Identificación del site SharePoint
+### 3.3 SharePoint site identification
 
-| Campo Gratia | Ejemplo | Notas |
+| Campo Gratia | Ejemplo | Notes |
 |--------------|---------|-------|
-| `site_hostname` (en inline config / datasource) | `empresa.sharepoint.com` | Solo hostname, sin `https://` |
-| `site_path` | `/sites/recursoshumanos` | Prefijo `/`; default `/` para site raíz |
-| `microsoft365_site_id` (columna knowledge) | UUID Graph | Resuelto en probe/primer sync; **inmutable**; usado en llamadas API |
-| `microsoft365_drive_id` (columna knowledge) | `b!…` | Drive por defecto del site; cacheado en knowledge |
+| `site_hostname` (en inline config / datasource) | `empresa.sharepoint.com` | Hostname only, without `https://` |
+| `site_path` | `/sites/recursoshumanos` | Prefix `/`; default `/` for site root |
+| `microsoft365_site_id` (columna knowledge) | UUID Graph | Resolved on probe/first sync; **immutable**; used in API calls |
+| `microsoft365_drive_id` (columna knowledge) | `b!…` | Default site drive; cached on knowledge |
 
 **Lookup Graph:** `GET /sites/{hostname}:{site_path}`  
 Ejemplo: `GET /sites/empresa.sharepoint.com:/sites/recursoshumanos`
 
-No almacenar `site_url` como clave de lookup (URLs cambian al renombrar sites). Usar `site_hostname` + `site_path` para configuración humana y `site_id`/`drive_id` para API.
+Do not store `site_url` as lookup key (URLs change when sites are renamed). Use `site_hostname` + `site_path` for human configuration and `site_id`/`drive_id` for API.
 
-### 3.4 Semántica de `folder_path`
+### 3.4 `folder_path` semantics
 
 Portado de SofIA `SharepointGraphConnector._get_folder_item_id`:
 
-| Valor | Resolución Graph |
+| Value | Graph resolution |
 |-------|------------------|
-| `root`, `/`, `.`, vacío | Raíz del drive por defecto del site |
-| `HR/Policies` (relativo) | `GET /drives/{driveId}/root:/HR/Policies:` |
-| `/sites/mysite/Documentos compartidos/HR` (completo) | Recomendado si el relativo falla |
+| `root`, `/`, `.`, empty | Default site drive root |
+| `HR/Policies` (relative) | `GET /drives/{driveId}/root:/HR/Policies:` |
+| `/sites/mysite/Documentos compartidos/HR` (absolute) | Recommended if relative fails |
 
-> En bibliotecas en español el nombre suele ser `Documentos compartidos` en lugar de `Shared Documents`.
+> In Spanish libraries the name is often `Documentos compartidos` instead of `Shared Documents`.
 
-### 3.5 Rotación de secretos y seguridad en reposo
+### 3.5 Secret rotation and security at rest
 
-- Rotar `client_secret` cada 12 meses (recomendación Microsoft)
-- Gratia permite actualizar vía `PUT /api/v1/knowledge/{id}` o `PUT /api/v1/datasources/{id}`
-- El secret **nunca** se devuelve en GET: handlers exponen `microsoft365_inline_has_secret: true` y vacían `client_secret` (patrón Drive/S3/Git)
-- **Cifrado en reposo:** los `*_inline_config` se almacenan en texto plano en PostgreSQL; la seguridad depende del cifrado de volumen/storage en producción. Cifrado por columna con `BIFROST_ENCRYPTION_KEY` (como Bifrost) es deuda técnica transversal (~3 días, todas las fuentes).
+- Rotar `client_secret` cada 12 meses (Microsoft recommendation)
+- Gratia allows updating via `PUT /api/v1/knowledge/{id}` o `PUT /api/v1/datasources/{id}`
+- Secret **never** returned on GET: handlers expose `microsoft365_inline_has_secret: true` and clear `client_secret` (Drive/S3/Git pattern)
+- **Encryption at rest:** los `*_inline_config` se almacenan en plaintext in PostgreSQL; la seguridad depends on volume/storage encryption in production. Per-column encryption with `BIFROST_ENCRYPTION_KEY` (like Bifrost) is cross-cutting tech debt (~3 days, all sources).
 
 ---
 
-## 4. Modelo de datos
+## 4. Data model
 
-### 4.1 Migración `00024_knowledge_microsoft365.sql`
+### 4.1 Migration `00024_knowledge_microsoft365.sql`
 
-> **Nota:** `00023` = Graph Memory. M365 usa **`00024`**.
+> **Note:** `00023` = Graph Memory. M365 usa **`00024`**.
 
 ```sql
 -- +goose Up (extracto)
@@ -191,10 +191,10 @@ ON CONFLICT (kind) DO NOTHING;
 
 **Decisiones de schema:**
 
-| Tema | Decisión |
+| Topic | Decision |
 |------|----------|
 | `microsoft365_inline_config` | JSONB (sqlc → `[]byte`); consistente con Drive/Git |
-| `datasources_kind_check` | **No ampliado en 00024**; validación en Go (`microsoft365connection.go` exige `kind=microsoft365`) |
+| `datasources_kind_check` | **Not extended in 00024**; validation in Go (`microsoft365connection.go` requires `kind=microsoft365`) |
 | `source_etag` en `knowledge_documents` | **Pendiente fase 2** — dedup eTag no implementado en MVP |
 | `microsoft365_last_delta_token` | Columna nullable incluida; reservada para delta query fase 2 |
 
@@ -210,11 +210,11 @@ ON CONFLICT (kind) DO NOTHING;
 }
 ```
 
-**Validación (Go):** UUIDs para tenant/client; secret no vacío; hostname sin protocolo ni path; `site_path` con prefijo `/`.
+**Validation (Go):** UUIDs for tenant/client; non-empty secret; hostname without protocol or path; `site_path` with `/` prefix.
 
 ### 4.3 Datasource `kind=microsoft365`
 
-Mismo JSON en `gratia.datasources.config`. Permite reutilizar credenciales entre colecciones (patrón Drive). CRUD en UI; **probe de datasource diferido a fase 2** (el probe de knowledge es más útil: valida folder + sample).
+Mismo JSON en `gratia.datasources.config`. Allows reusing credentials across collections (Drive pattern). UI CRUD; **datasource probe deferred to phase 2** (knowledge probe is more useful: validates folder + sample).
 
 ### 4.4 Identidad de documentos: `source_uri`
 
@@ -229,7 +229,7 @@ microsoft365-datasource:{datasourceId}:{driveItemId}
 
 ### 4.5 Formatos indexables
 
-Extensión vía `IsSyncableKey` **o** MIME si la extensión falta (`IsSyncableMicrosoft365Item`):
+Extension via `IsSyncableKey` **or** MIME when extension missing (`IsSyncableMicrosoft365Item`):
 
 ```
 .txt, .md, .markdown, .pdf, .json, .html, .htm, .docx
@@ -241,7 +241,7 @@ Filtro adicional por `microsoft365_file_pattern` (glob, ej. `*.pdf` o `*`).
 
 ---
 
-## 5. Arquitectura
+## 5. Architecture
 
 ### 5.1 Diagrama general
 
@@ -265,26 +265,26 @@ flowchart TD
 
 ### 5.2 Fases del sync job
 
-Copia del patrón `drivesync_run.go`:
+Copy of `drivesync_run.go` pattern:
 
-| Fase | Descripción |
+| Phase | Description |
 |------|-------------|
-| `list` | Resolver site → drive → folder; BFS si `recursive=true`; paginación `@odata.nextLink`; crear docs; encolar ingest |
-| `tombstone` | Eliminar documentos cuyo `source_uri` no está en `seenItemIDs` |
+| `list` | Resolve site → drive → folder; BFS if `recursive=true`; `@odata.nextLink` pagination; create docs; enqueue ingest |
+| `tombstone` | Delete documents whose `source_uri` is not in `seenItemIDs` |
 | `finalize` | `finalizeKnowledgeIndexRun`, `last_synced_at`, `next_sync_at` |
 
 **Index lock owner:** `microsoft365_sync` (`IndexOwnerMicrosoft365Sync`).
 
-**Límites:** `appsettings.ResolveS3SyncLimits` (`MaxEnqueue`, `EnqueueBatch`, `MaxPending`).
+**Limits:** `appsettings.ResolveS3SyncLimits` (`MaxEnqueue`, `EnqueueBatch`, `MaxPending`).
 
-**Descarga:** límite **8 MB** por archivo (`io.LimitReader`); archivos mayores se omiten en list o fallan en download.
+**Download:** **8 MB** limit per file (`io.LimitReader`); larger files skipped in list or fail on download.
 
-### 5.3 Semántica de contadores (`SyncMicrosoft365Result`)
+### 5.3 Counter semantics (`SyncMicrosoft365Result`)
 
 | Campo | Significado |
 |-------|-------------|
 | `skipped` | Archivos que no pasan filtro (formato/MIME/pattern) |
-| `skipped_over_limit` | Límite `MaxEnqueue` alcanzado |
+| `skipped_over_limit` | `MaxEnqueue` limit reached |
 | `errors` | Fallos Graph o encolado de jobs durante sync |
 | `enqueued` / `imported` | Jobs de ingest encolados en esta fase |
 | `tombstoned` | Documentos eliminados en fase tombstone |
@@ -293,7 +293,7 @@ Los fallos de ingest **posteriores** al sync se reflejan en `knowledge_documents
 
 ---
 
-## 6. Cliente Microsoft Graph (Go)
+## 6. Microsoft Graph client (Go)
 
 ### 6.1 Auth (MVP)
 
@@ -312,20 +312,20 @@ Cachear `access_token` hasta `expires_in - 60s`. Migrar a `azidentity` solo si s
 
 | Archivo | Responsabilidad |
 |---------|-----------------|
-| `microsoft365config.go` | Structs, parse JSON, validación, `IsSyncableMicrosoft365Item` |
+| `microsoft365config.go` | Structs, parse JSON, validation, `IsSyncableMicrosoft365Item` |
 | `microsoft365connection.go` | `ResolveMicrosoft365Connection` (inline / datasource) |
 | `microsoft365client.go` | Auth, site/drive resolve, list, download, 429 + Retry-After |
-| `microsoft365probe.go` | Probe pre-creación; persiste `site_id`/`drive_id` |
+| `microsoft365probe.go` | Pre-create probe; persists `site_id`/`drive_id` |
 | `microsoft365sync.go` | `EnqueueKnowledgeMicrosoft365Sync` |
-| `microsoft365sync_run.go` | Orquestación list/tombstone/finalize |
-| `microsoft365display.go` | Display location + redacción GET |
+| `microsoft365sync_run.go` | list/tombstone/finalize orchestration |
+| `microsoft365display.go` | Display location + GET redaction |
 | `extract.go` | `LoadDocumentBytesFromMicrosoft365` |
 | `jobs/schedule_microsoft365.go` | Ticker 60s |
 | `jobs/worker_sync_microsoft365.go` | Worker background job |
 
 ### 6.3 Endpoints Graph (MVP)
 
-| Operación | Método | Endpoint |
+| Operation | Method | Endpoint |
 |-----------|--------|----------|
 | Token | POST | `https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token` |
 | Resolver site | GET | `/sites/{hostname}:{site_path}` |
@@ -342,27 +342,27 @@ Priorizar header **`Retry-After`** en respuestas 429; fallback exponencial (port
 
 | Capa | Estado MVP | Fase 2 |
 |------|------------|--------|
-| Skip por extensión/MIME/tamaño en `list` | ✅ | — |
+| Skip by extension/MIME/size in `list` | ✅ | — |
 | Skip por `eTag`/`lastModifiedDateTime` | ❌ pendiente | Columnas `source_etag`, `source_modified_at` en `knowledge_documents` |
 | Delta query | ❌ | `microsoft365_last_delta_token` |
 
-> **Deuda compartida:** Drive/S3 tampoco deduplican por eTag hoy; M365 es más sensible por throttling Graph. Priorizar eTag en fase 2.
+> **Shared debt:** Drive/S3 also do not dedupe by eTag today; M365 is more sensitive to Graph throttling. Prioritize eTag in phase 2.
 
 ---
 
-## 7. API REST
+## 7. REST API
 
 ### 7.1 Endpoints
 
-| Método | Path | Estado |
+| Method | Path | Status |
 |--------|------|--------|
 | POST | `/api/v1/knowledge/microsoft365-probe` | ✅ |
 | POST | `/api/v1/knowledge/{id}/sync-microsoft365` | ✅ |
-| POST | `/api/v1/knowledge` | ✅ validación `source_type=microsoft365` |
+| POST | `/api/v1/knowledge` | ✅ `source_type=microsoft365` validation |
 | PUT | `/api/v1/knowledge/{id}` | ✅ folder_path, pattern, schedule |
 | POST | `/api/v1/datasources/{id}/probe` (`kind=microsoft365`) | ⏳ fase 2 |
 
-### 7.2 Request: crear colección
+### 7.2 Request: create collection
 
 ```json
 {
@@ -386,7 +386,7 @@ Priorizar header **`Retry-After`** en respuestas 429; fallback exponencial (port
 
 ### 7.3 Schedule presets
 
-Reutilizar `s3schedule.go`: `(vacío)` manual · `2m` · `15m` · `1h` · `6h` · `24h`.
+Reuse `s3schedule.go`: `(empty)` manual · `2m` · `15m` · `1h` · `6h` · `24h`.
 
 Ticker: `ScheduleKnowledgeMicrosoft365SyncEvery(ctx, q, 60*time.Second)` en `server.go`.
 
@@ -394,7 +394,7 @@ Ticker: `ScheduleKnowledgeMicrosoft365SyncEvery(ctx, q, 60*time.Second)` en `ser
 
 ## 8. UI
 
-### 8.1 `knowledge.astro` — crear colección
+### 8.1 `knowledge.astro` — create collection
 
 Bloque `create-microsoft365-fields` con probe integrado:
 
@@ -409,21 +409,21 @@ Bloque `create-microsoft365-fields` con probe integrado:
 | Sync schedule | `sync_schedule` |
 | Test connection | → `microsoft365-probe` |
 
-**UX recomendada (mejora futura):** wizard de 3 pasos — (1) credenciales, (2) site, (3) library + folder. MVP actual: formulario único con probe (paridad funcional, menos guiado).
+**UX recomendada (mejora futura):** wizard de 3 pasos — (1) credenciales, (2) site, (3) library + folder. MVP actual: formulario single con probe (paridad funcional, menos guiado).
 
-### 8.2 Detalle colección
+### 8.2 Collection detail
 
-KPIs sync, botón **Sync now**, barra progreso, historial index runs.
+Sync KPIs, **Sync now** button, progress bar, index run history.
 
 ### 8.3 `datasources.astro`
 
-CRUD `kind=microsoft365` (credenciales + site). Sin botón probe en MVP.
+CRUD `kind=microsoft365` (credentials + site). No probe button in MVP.
 
 ---
 
-## 9. Mapeo SofIA → Gratia
+## 9. SofIA → Gratia mapping
 
-| SofIA | Gratia | Notas |
+| SofIA | Gratia | Notes |
 |-------|--------|-------|
 | Datasource `sharepoint-graph` | `kind=microsoft365` + inline config | Graph API |
 | Retriever `folder_path` | `microsoft365_folder_path` | Columna knowledge |
@@ -431,15 +431,15 @@ CRUD `kind=microsoft365` (credenciales + site). Sin botón probe en MVP.
 | Retriever `recursive` | `microsoft365_recursive` | Default `true` |
 | Cron daily/weekly/monthly | `sync_schedule` granular | `2m`…`24h` |
 | Qdrant | pgvector | `chunk_embeddings` |
-| Probe en create DS | Probe knowledge dedicado | Más útil (folder + sample) |
+| Probe on create DS | Dedicated knowledge probe | More useful (folder + sample) |
 
 **No portar:** REST legacy `sharepoint`, modelo `data_retriever` separado para files.
 
 ---
 
-## 10. Manejo de errores
+## 10. Error handling
 
-| Código Graph | Mensaje usuario | Acción |
+| Graph code | User message | Action |
 |--------------|-----------------|--------|
 | 401 | Invalid credentials or expired secret | Verificar tenant/client/secret |
 | 403 | Insufficient permissions. Grant admin consent | Azure Portal → API permissions |
@@ -450,7 +450,7 @@ CRUD `kind=microsoft365` (credenciales + site). Sin botón probe en MVP.
 
 ---
 
-## 11. Algoritmo sync (pseudocódigo)
+## 11. Sync algorithm (pseudocode)
 
 ```
 function RunMicrosoft365Sync(args):
@@ -482,7 +482,7 @@ function RunMicrosoft365Sync(args):
 
 ---
 
-## 12. Indexación vectorial
+## 12. Vector indexing
 
 ```
 IngestKnowledgeDocumentJob
@@ -492,7 +492,7 @@ IngestKnowledgeDocumentJob
   → embedding → pgvector
 ```
 
-**Búsqueda:** `POST /knowledge/{id}/search` — RRF híbrido. **Agent RAG:** sin cambios.
+**Search:** `POST /knowledge/{id}/search` — hybrid RRF. **Agent RAG:** unchanged.
 
 ---
 
@@ -504,13 +504,13 @@ IngestKnowledgeDocumentJob
 | Unit client | `microsoft365client_test.go` | mock HTTP: token, pagination, 429 |
 | Unit sync/probe | `*_test.go` | tombstone, requeue |
 | CI | `make test` | **Sin tenant M365 real** (httptest mocks) |
-| Integración manual | env vars opcionales | `MICROSOFT365_TEST_TENANT`, `_CLIENT_ID`, `_CLIENT_SECRET`; `t.Skip()` si ausentes |
+| Manual integration | optional env vars | `MICROSOFT365_TEST_TENANT`, `_CLIENT_ID`, `_CLIENT_SECRET`; `t.Skip()` if absent |
 
-Documentar tenant de desarrollo en `CONTRIBUTING.md` (fase 2).
+Document development tenant in `CONTRIBUTING.md` (phase 2).
 
 ---
 
-## 14. Checklist de implementación
+## 14. Implementation checklist
 
 ### Nuevos archivos
 
@@ -529,7 +529,7 @@ Documentar tenant de desarrollo en `CONTRIBUTING.md` (fase 2).
 ### Archivos modificados
 
 - [x] `queries/knowledge.sql` — CRUD + `ListKnowledgeDueForMicrosoft365Sync`
-- [x] `handlers/knowledge_collections.go` — create, probe, sync, redacción secret
+- [x] `handlers/knowledge_collections.go` — create, probe, sync, secret redaction
 - [x] `server/routes_knowledge.go` — rutas probe/sync
 - [x] `server/server.go` — ticker schedule
 - [x] `knowledgesvc/extract.go` — download path
@@ -542,13 +542,13 @@ Documentar tenant de desarrollo en `CONTRIBUTING.md` (fase 2).
 
 ---
 
-## 15. Criterios de aceptación (Definition of Done)
+## 15. Acceptance criteria (Definition of Done)
 
-- [x] Crear colección `microsoft365` con credenciales inline o datasource
+- [x] Create `microsoft365` collection with inline or datasource credentials
 - [x] Probe devuelve sample de archivos antes de crear
 - [x] Sync manual importa `.pdf`, `.docx`, `.txt`, `.md`, `.html`, `.json`
-- [x] Schedule `1h` ejecuta sync automático
-- [x] Documentos buscables vía `POST /knowledge/{id}/search`
+- [x] `1h` schedule runs automatic sync
+- [x] Documentos buscables via `POST /knowledge/{id}/search`
 - [x] Tombstone elimina docs borrados en SharePoint
 - [x] `client_secret` enmascarado en respuestas API
 - [x] Tests unitarios pasan con `make test`
@@ -556,21 +556,21 @@ Documentar tenant de desarrollo en `CONTRIBUTING.md` (fase 2).
 
 ---
 
-## 16. Roadmap fase 2
+## 16. Phase 2 roadmap
 
-| Feature | Descripción | Esfuerzo |
+| Feature | Description | Effort |
 |---------|-------------|----------|
-| **Dedup eTag** | `source_etag` + `source_modified_at` en `knowledge_documents`; skip ingest si sin cambios | +1 día |
-| **Delta query** | `microsoft365_last_delta_token` | +2 días |
-| **Probe datasource** | `POST /datasources/{id}/probe` para `kind=microsoft365` | +0.5 días |
-| **OneDrive for Business** | `/users/{id}/drive` tenant-wide; App-only | +3–5 días |
-| **OneDrive Personal** | OAuth delegado + `user_microsoft365_tokens` | **Out of scope** (+5–7 días) |
-| **ACL tags** | Metadata desde permisos Graph; filtrado retrieval | +3 días (Enterprise) |
-| **Wizard UI 3 pasos** | Site picker + library selector | +1 día |
-| **Cifrado inline configs** | Todas las fuentes, no solo M365 | ~3 días transversal |
-| **Retrofit eTag** | Drive/S3/Git sync | +1 día |
+| **Dedup eTag** | `source_etag` + `source_modified_at` en `knowledge_documents`; skip ingest if unchanged | +1 day |
+| **Delta query** | `microsoft365_last_delta_token` | +2 days |
+| **Probe datasource** | `POST /datasources/{id}/probe` para `kind=microsoft365` | +0.5 days |
+| **OneDrive for Business** | `/users/{id}/drive` tenant-wide; App-only | +3–5 days |
+| **OneDrive Personal** | OAuth delegado + `user_microsoft365_tokens` | **Out of scope** (+5–7 days) |
+| **ACL tags** | Metadata desde permisos Graph; filtrado retrieval | +3 days (Enterprise) |
+| **3-step wizard UI** | Site picker + library selector | +1 day |
+| **Cifrado inline configs** | Todas las fuentes, no solo M365 | ~3 days transversal |
+| **Retrofit eTag** | Drive/S3/Git sync | +1 day |
 
-### Priorización sugerida (si hay conflicto de recursos)
+### Suggested prioritization (if resource conflict)
 
 1. **Dedup eTag** — reduce carga Graph y jobs (mayor ROI operativo)
 2. **Delta query** — listados incrementales eficientes
@@ -580,14 +580,14 @@ Graph Memory (`00023`) puede implementarse en paralelo; no compite con M365 tras
 
 ---
 
-## 17. Referencias
+## 17. References
 
-| Recurso | Ubicación |
+| Resource | Location |
 |---------|-----------|
 | Conector Graph SofIA | `libraries/sofia-core/src/sofia_core/knowledge/connector.py` |
-| Sync Drive Gratia (patrón) | `gratia-backend/internal/knowledgesvc/drivesync_run.go` |
+| Gratia Drive sync (pattern) | `gratia-backend/internal/knowledgesvc/drivesync_run.go` |
 | Cliente M365 Gratia | `gratia-backend/internal/knowledgesvc/microsoft365client.go` |
-| Migración | `gratia-backend/migrations/00024_knowledge_microsoft365.sql` |
+| Migration | `gratia-backend/migrations/00024_knowledge_microsoft365.sql` |
 | Plan fuentes knowledge | `docs/KNOWLEDGE_SOURCES_PLAN.md` |
 | Microsoft Graph Sites API | https://learn.microsoft.com/en-us/graph/api/resources/sharepoint |
 | Microsoft Graph DriveItems | https://learn.microsoft.com/en-us/graph/api/resources/driveitem |

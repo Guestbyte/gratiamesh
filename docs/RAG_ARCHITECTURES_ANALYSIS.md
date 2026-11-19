@@ -1,75 +1,75 @@
-# Análisis: 4 arquitecturas RAG vs GratiaMesh
+# Analysis: Four RAG Architectures vs GratiaMesh
 
-> Última actualización: 2026-06-25 (Fase 2: reranker stub + métricas + streaming SSE)  
-> Fuente: [I Tested 4 RAG Architectures. One Survived Production.](https://blog.stackademic.com/i-tested-4-rag-architectures-one-survived-production-42e60a000dc4) (Stackademic, May 2026)  
-> Relacionado: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`TODO.md`](../PUBLIC_ROADMAP.md) § Knowledge RAG
+> Last updated: 2026-06-25 (Phase 2: reranker stub + metrics + SSE streaming)  
+> Source: [I Tested 4 RAG Architectures. One Survived Production.](https://blog.stackademic.com/i-tested-4-rag-architectures-one-survived-production-42e60a000dc4) (Stackademic, May 2026)  
+> Related: [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`TODO.md`](../PUBLIC_ROADMAP.md) § Knowledge RAG
 
 ---
 
-## Resumen ejecutivo
+## Executive summary
 
-El artículo compara cuatro arquitecturas RAG en un corpus real (~50k documentos) y concluye que **Hybrid RAG + Reranking** es la que mejor sobrevive en producción: buen equilibrio entre precisión, latencia y complejidad operativa. Recomienda **Agentic RAG** solo para el ~30% de consultas complejas y **GraphRAG** para dominios con relaciones estables y preguntas multi-hop.
+The article compares four RAG architectures on a real corpus (~50k documents) and concludes that **Hybrid RAG + Reranking** survives production best: a good balance of precision, latency, and operational complexity. It recommends **Agentic RAG** only for ~30% of complex queries and **GraphRAG** for domains with stable relationships and multi-hop questions.
 
-**GratiaMesh hoy** ya supera el *Naive RAG* del artículo (tiene híbrido vector + léxico — `pg_trgm` y full-text PostgreSQL (`tsvector`) — + RRF), pero **aún no tiene reranker**, el agente RAG es **parcialmente agéntico** (pre-inyección obligatoria + un round de tools), y **GraphRAG pragmático está en MVP** (grafo compartido en PostgreSQL, tools sync/async, sin pre-inyección automática — ver [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md)).
+**GratiaMesh today** already surpasses the article's *Naive RAG* (hybrid vector + lexical — `pg_trgm` and PostgreSQL full-text (`tsvector`) — + RRF), but **still lacks a production reranker path in the default retriever**, RAG agents are **partially agentic** (mandatory pre-injection + one round of tools), and **pragmatic GraphRAG is at MVP** (shared graph in PostgreSQL, sync/async tools, no automatic pre-injection — see [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md)).
 
-| Arquitectura (artículo) | Estado en GratiaMesh | Ajuste recomendado |
+| Architecture (article) | Status in GratiaMesh | Recommended adjustment |
 |-------------------------|----------------------|--------------------|
-| Naive RAG | Superado (nunca fue solo vector) | No regresar; usar como baseline de tests |
-| **Hybrid + Rerank** | **Híbrido ✅ / Rerank ✅ stub (Cohere)** | **Fase 2 iniciada**: CohereReranker stub en `llmgateway/reranker_cohere.go`; pendiente wiring en `BuildRetriever` + métricas precision@k reales |
-| Agentic RAG | **Implementado ~80%** (E3 router ADK + E5 rag_mode) | E1–E5 completos (ver `EINO_RESEARCH_AND_PLAN.md`); pendiente: rerank wiring, evaluation harness |
-| GraphRAG | **Fase 4 entregada** (extracción LLM + embeddings + búsqueda semántica + RRF + UI Cytoscape) | ✅ Ver [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) §Fase 4 (T4.1–T4.7) |
+| Naive RAG | Surpassed (never vector-only) | Do not regress; use as test baseline |
+| **Hybrid + Rerank** | **Hybrid done / Rerank stub (Cohere)** | **Phase 2 started**: CohereReranker stub in `llmgateway/reranker_cohere.go`; pending wiring in `BuildRetriever` + real precision@k metrics |
+| Agentic RAG | **~80% implemented** (E3 ADK router + E5 rag_mode) | E1–E5 complete (see `EINO_RESEARCH_AND_PLAN.md`); pending: rerank wiring, evaluation harness |
+| GraphRAG | **Phase 4 delivered** (LLM extraction + embeddings + semantic search + RRF + Cytoscape UI) | See [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) Phase 4 (T4.1–T4.7) |
 
-**Conclusión para GratiaMesh:** la arquitectura que mejor se acopla al monolito Go + PostgreSQL único es **Hybrid + Rerank como default**, evolucionando hacia **routing agéntico selectivo** y **GraphRAG ligero en Postgres** (no Microsoft GraphRAG completo) donde las métricas lo justifiquen.
+**Conclusion for GratiaMesh:** the architecture that fits the Go monolith + single PostgreSQL best is **Hybrid + Rerank as default**, evolving toward **selective agentic routing** and **lightweight GraphRAG in Postgres** (not full Microsoft GraphRAG) where metrics justify it.
 
-### Compatibilidad con el substrate Eino (2026-06-25)
+### Eino substrate compatibility (2026-06-25)
 
-La fase 2 del plan Eino (ver [`EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md)) introduce `ChatModelAgent + AgentTool` como nuevo substrate para orquestación multi-agente. Implicaciones para RAG:
+Eino plan phase 2 (see [`EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md)) introduces `ChatModelAgent + AgentTool` as the new multi-agent orchestration substrate. Implications for RAG:
 
-- **Pre-inyección migra a `adk.ChatModelAgentMiddleware`** (`adk_rag.go`): el `BeforeModelRewriteState` re-escribe el system prompt con chunks retrieved, igual que `supervisor.go` legacy pero via middleware (más limpio, test-friendly).
-- **`rag_mode` flag** (`agents/rag_mode.go`): por agente, controla si el middleware pre-inyecta (`always`), nunca (`tool_only`), o decide heurísticamente (`auto`).
-- **Métricas RAG Prometheus** (`metrics/rag.go`): `rag_retrieval_requests_total`, `rag_reranker_requests_total`, `rag_avg_kept_per_run`, `rag_avg_pool_per_run`, `rag_avg_pool_to_kept_ratio`. Visibles en `/metrics`.
-- **Feature flag `AGENT_RUNTIME_ADK`** (`agentrun/runner.go`): `false` = legacy SupervisorGraph + pre-inject manual; `true` = Eino ADK + middleware. Default `false` para rollback; opt-in via env var.
-- **Streaming SSE** (`adk_runner.go` + `agent_run.go`): Leaf ADK hace single-frame SSE (Bifrost token-by-token parcial, pendiente upstream bug en tool_call fragment re-assembly). Router ADK deshabilita streaming por la misma razón.
+- **Pre-injection moves to `adk.ChatModelAgentMiddleware`** (`adk_rag.go`): `BeforeModelRewriteState` rewrites the system prompt with retrieved chunks, same as legacy `supervisor.go` but via middleware (cleaner, test-friendly).
+- **`rag_mode` flag** (`agents/rag_mode.go`): per agent, controls whether middleware pre-injects (`always`), never (`tool_only`), or decides heuristically (`auto`).
+- **RAG Prometheus metrics** (`metrics/rag.go`): `rag_retrieval_requests_total`, `rag_reranker_requests_total`, `rag_avg_kept_per_run`, `rag_avg_pool_per_run`, `rag_avg_pool_to_kept_ratio`. Exposed on `/metrics`.
+- **Feature flag `AGENT_RUNTIME_ADK`** (`agentrun/runner.go`): `false` = legacy SupervisorGraph + manual pre-inject; `true` = Eino ADK + middleware. Default `false` for rollback; opt-in via env var.
+- **SSE streaming** (`adk_runner.go` + `agent_run.go`): ADK leaf uses single-frame SSE (partial Bifrost token-by-token; upstream bug pending on tool_call fragment re-assembly). ADK router disables streaming for the same reason.
 
 ---
 
-## Qué mide el artículo
+## What the article measures
 
-El autor evalúa cuatro dimensiones en producción real:
+The author evaluates four dimensions in real production:
 
-1. **Retrieval precision** — ¿los chunks recuperados son relevantes?
-2. **Answer faithfulness** — ¿la respuesta se apoya en el contexto?
-3. **Latencia bajo carga**
-4. **Confident wrong answers** — respuestas incorrectas pero con tono seguro (métrica crítica en prod)
+1. **Retrieval precision** — are retrieved chunks relevant?
+2. **Answer faithfulness** — does the answer stay grounded in context?
+3. **Latency under load**
+4. **Confident wrong answers** — incorrect answers with a confident tone (critical prod metric)
 
-Resultados reportados (mismo corpus, mismas queries):
+Reported results (same corpus, same queries):
 
-| Arquitectura | Precisión | Resp. incorrectas confiadas | Latencia | Complejidad setup |
+| Architecture | Precision | Confident wrong answers | Latency | Setup complexity |
 |--------------|-----------|----------------------------|----------|-------------------|
-| Naive RAG | Baja | Alta | ~800 ms | Baja |
-| Hybrid + Rerank | Alta | Baja (−60%) | ~1.1 s | Media |
-| Agentic RAG | Muy alta | Muy baja | 2–5 s | Alta |
-| GraphRAG | Alta (relacional) | Baja | 1.5–4 s | Muy alta |
+| Naive RAG | Low | High | ~800 ms | Low |
+| Hybrid + Rerank | High | Low (−60%) | ~1.1 s | Medium |
+| Agentic RAG | Very high | Very low | 2–5 s | High |
+| GraphRAG | High (relational) | Low | 1.5–4 s | Very high |
 
-Distribución de carga real: **~70% lookups factuales** (Hybrid suficiente), **~30% multi-hop/comparativas** (Agentic o Graph ayudan).
+Real load distribution: **~70% factual lookups** (Hybrid sufficient), **~30% multi-hop/comparisons** (Agentic or Graph help).
 
 ---
 
-## Estado actual de GratiaMesh (baseline)
+## Current GratiaMesh state (baseline)
 
-### Pipeline de ingestión
+### Ingestion pipeline
 
 ```
-Fuente (files/s3/drive/git/web/rss)
+Source (files/s3/drive/git/web/rss)
   → Tika extract
   → chunk 800 chars / overlap 100
-  → embed vía Bifrost
+  → embed via Bifrost
   → gratia.knowledge_chunks + gratia.chunk_embeddings
 ```
 
-Archivos clave: `internal/knowledgesvc/reindex.go`, `internal/embedding/knowledge.go`, `internal/llmgateway/embedder.go`.
+Key files: `internal/knowledgesvc/reindex.go`, `internal/embedding/knowledge.go`, `internal/llmgateway/embedder.go`.
 
-### Pipeline de retrieval en runtime
+### Runtime retrieval pipeline
 
 ```mermaid
 flowchart TD
@@ -83,96 +83,96 @@ flowchart TD
     H --> I[LLM Generate]
     I --> J{tool call?}
     J -->|search_knowledge| D
-    J -->|call_agent_*| K[runDelegatedLeaf con RAG propio]
+    J -->|call_agent_*| K[runDelegatedLeaf with own RAG]
 ```
 
-| Parámetro | Valor actual | Ubicación |
+| Parameter | Current value | Location |
 |-----------|--------------|-----------|
 | Chunk size / overlap | 800 / 100 (hardcoded) | `knowledgesvc/reindex.go` |
 | Top-K retrieval | 10 | `retrieval/eino_adapter.go` |
-| Pool candidatos RRF | 2× top-K por rama | `vectorrepo/repo.go` |
-| RRF constant k | 60 | SQL embebido |
-| Lexical | pg_trgm (`%`, `similarity`) + `tsvector` (`plainto_tsquery('simple')`, `ts_rank_cd`) | Dos ramas léxicas fusionadas con la vectorial por RRF; no BM25 |
-| Reranker | **No existe** | — |
-| HNSW index | Settings en `app_settings`, **sin índice creado** | — |
-| Pre-inyección RAG | **Siempre** si hay `knowledge_ids` | `agents/supervisor.go` |
+| RRF candidate pool | 2× top-K per branch | `vectorrepo/repo.go` |
+| RRF constant k | 60 | Embedded SQL |
+| Lexical | pg_trgm (`%`, `similarity`) + `tsvector` (`plainto_tsquery('simple')`, `ts_rank_cd`) | Two lexical branches fused with vector via RRF; not BM25 |
+| Reranker | **Not in default path** | — |
+| HNSW index | Settings in `app_settings`, **index not created** | — |
+| RAG pre-injection | **Always** when `knowledge_ids` set | `agents/supervisor.go` |
 
-### Vínculo agente ↔ knowledge
+### Agent ↔ knowledge binding
 
-- `agents.knowledge_ids UUID[]` — sin join table
-- RAG activo cuando el array no está vacío (independiente de `agent_type`)
-- Todos los collections vinculados deben compartir el mismo modelo de embedding (`embedding/resolve.go`)
+- `agents.knowledge_ids UUID[]` — no join table
+- RAG active when the array is non-empty (independent of `agent_type`)
+- All linked collections must share the same embedding model (`embedding/resolve.go`)
 
 ---
 
-## Arquitectura 1: Naive RAG
+## Architecture 1: Naive RAG
 
-### Qué propone el artículo
+### What the article proposes
 
-Retrieve-then-generate clásico: chunk → embed → vector DB → top-k por similitud coseno → prompt al LLM.
+Classic retrieve-then-generate: chunk → embed → vector DB → top-k by cosine similarity → prompt the LLM.
 
 ```python
-# Patrón del artículo (LangChain + Qdrant)
+# Article pattern (LangChain + Qdrant)
 retriever = vectorstore.as_retriever(search_kwargs={"k": 5})
 chain = RetrievalQA.from_chain_type(llm=llm, retriever=retriever)
 ```
 
-**Problema en prod:** similitud semántica ≠ relevancia. Falla en identificadores técnicos, siglas, números de modelo y preguntas multi-documento. Muchas respuestas incorrectas con alta confianza.
+**Prod problem:** semantic similarity ≠ relevance. Fails on technical identifiers, acronyms, model numbers, and multi-document questions. Many wrong answers with high confidence.
 
-### Qué tiene GratiaMesh
+### What GratiaMesh has
 
-GratiaMesh **nunca implementó Naive RAG puro**. Desde el POC ([`.sisyphus/plans/gratiamesh-v2-go-bifrost-poc-mejorado.md`](../.sisyphus/plans/gratiamesh-v2-go-bifrost-poc-mejorado.md) §D8) la decisión fue **híbrido obligatorio**:
+GratiaMesh **never shipped pure Naive RAG**. Since the POC ([`.sisyphus/plans/gratiamesh-v2-go-bifrost-poc-mejorado.md`](../.sisyphus/plans/gratiamesh-v2-go-bifrost-poc-mejorado.md) §D8) the decision was **hybrid mandatory**:
 
 ```27:60:gratia-backend/internal/repository/vectorrepo/repo.go
 // vector_results (cosine) FULL OUTER JOIN trigram_results FULL OUTER JOIN fts_results → RRF score
 ```
 
-Equivalente Go del flujo naive (solo vector) sería trivial — una query `ORDER BY embedding <=> $query LIMIT k` — pero **no es el path de producción**.
+The Go equivalent of naive (vector-only) flow would be trivial — `ORDER BY embedding <=> $query LIMIT k` — but **it is not the production path**.
 
-### Cómo implementarlo en Go (si se necesitara baseline)
+### How to implement in Go (if a baseline were needed)
 
-| Componente | Implementación |
+| Component | Implementation |
 |------------|----------------|
-| Retriever vector-only | Nuevo método `vectorrepo.SearchSimilarChunks` (ya referenciado en POC, posible stub) |
-| Wiring | Flag `retrieval_mode=vector_only` en agent o knowledge collection |
-| Complejidad | **Baja** (1–2 días) |
+| Vector-only retriever | New `vectorrepo.SearchSimilarChunks` method (referenced in POC, possible stub) |
+| Wiring | `retrieval_mode=vector_only` flag on agent or knowledge collection |
+| Complexity | **Low** (1–2 days) |
 
-### Veredicto para GratiaMesh
+### Verdict for GratiaMesh
 
 | | |
 |---|---|
-| **¿Implementar?** | No como path de producción |
-| **Uso** | Baseline en evals (`make test` + golden queries) para medir el delta del híbrido |
-| **Ventaja** | Simplicidad, latencia mínima (~800 ms artículo) |
-| **Desventaja** | Peor precisión; contradice decisiones ya tomadas en el repo |
+| **Implement?** | Not as a production path |
+| **Use** | Eval baseline (`make test` + golden queries) to measure hybrid delta |
+| **Advantage** | Simplicity, minimum latency (~800 ms per article) |
+| **Disadvantage** | Worse precision; contradicts decisions already taken in the repo |
 
 ---
 
-## Arquitectura 2: Hybrid RAG + Reranking
+## Architecture 2: Hybrid RAG + Reranking
 
-### Qué propone el artículo
+### What the article proposes
 
-Tres capas:
+Three layers:
 
-1. **Dense** (embeddings) + **Sparse** (BM25) en paralelo
-2. **RRF** para fusionar rankings
-3. **Cross-encoder reranker** sobre top-20 candidatos → top-5 finales
+1. **Dense** (embeddings) + **Sparse** (BM25) in parallel
+2. **RRF** to merge rankings
+3. **Cross-encoder reranker** on top-20 candidates → final top-5
 
-Es la arquitectura que **sobrevivió en producción** del artículo: −60% respuestas incorrectas confiadas, latencia ~1.1 s aceptable.
+This is the architecture that **survived production** in the article: −60% confident wrong answers, ~1.1 s latency acceptable.
 
-### Qué tiene GratiaMesh hoy
+### What GratiaMesh has today
 
-| Capa | Artículo | GratiaMesh | Gap |
+| Layer | Article | GratiaMesh | Gap |
 |------|----------|------------|-----|
-| Dense | ✅ | ✅ pgvector cosine | HNSW no aplicado en índice |
-| Sparse | BM25 | pg_trgm + PostgreSQL full-text (`tsvector`) | Léxico complementario; no equivale a BM25 |
-| Fusión | RRF | ✅ RRF k=60 en una CTE | Constantes hardcoded |
-| Rerank | Cross-encoder | ❌ | **Gap principal** |
-| Candidatos → final | 20 → 5 | 20 → 10 (2×10) | Ampliar pool pre-rerank |
+| Dense | ✅ | ✅ pgvector cosine | HNSW not applied on index |
+| Sparse | BM25 | pg_trgm + PostgreSQL full-text (`tsvector`) | Complementary lexical; not equivalent to BM25 |
+| Fusion | RRF | RRF k=60 in one CTE | Hardcoded constants |
+| Rerank | Cross-encoder | ❌ | **Main gap** |
+| Candidates → final | 20 → 5 | 20 → 10 (2×10) | Enlarge pre-rerank pool |
 
-[`TODO.md`](../PUBLIC_ROADMAP.md) L65–68 describe explícitamente el objetivo: *"RAG Híbrido + Reranking"* con ColBERT/cross-encoder como estándar de oro.
+[`TODO.md`](../PUBLIC_ROADMAP.md) L65–68 explicitly states the goal: *"Hybrid RAG + Reranking"* with ColBERT/cross-encoder as the gold standard.
 
-### Cómo implementarlo en Go (propuesta)
+### How to implement in Go (proposal)
 
 ```mermaid
 flowchart LR
@@ -186,18 +186,18 @@ flowchart LR
     RR --> C[Context → LLM]
 ```
 
-#### Opción A — Reranker vía API (recomendada para GratiaMesh)
+#### Option A — API reranker (recommended for GratiaMesh)
 
-Encaja con Bifrost como gateway multi-provider:
+Fits Bifrost as multi-provider gateway:
 
-| Proveedor | API | Integración |
+| Provider | API | Integration |
 |-----------|-----|-------------|
-| Cohere | `/v1/rerank` | Nuevo cliente en `internal/llmgateway/reranker.go` |
-| Jina | Rerank API | Idem |
-| Voyage | Rerank | Idem |
-| Local | `cross-encoder/ms-marco-MiniLM` | Sidecar Python o `onnxruntime-go` — más ops |
+| Cohere | `/v1/rerank` | New client in `internal/llmgateway/reranker.go` |
+| Jina | Rerank API | Same |
+| Voyage | Rerank | Same |
+| Local | `cross-encoder/ms-marco-MiniLM` | Python sidecar or `onnxruntime-go` — more ops |
 
-**Paquete nuevo:** `internal/retrieval/rerank.go`
+**New package:** `internal/retrieval/rerank.go`
 
 ```go
 type Reranker interface {
@@ -205,102 +205,102 @@ type Reranker interface {
 }
 
 // EinoHybridRetriever.Retrieve:
-// 1. SearchHybridChunks(ctx, ..., k=50)  // ampliar pool
+// 1. SearchHybridChunks(ctx, ..., k=50)  // widen pool
 // 2. reranker.Rerank(ctx, query, chunks, topN=10)
 ```
 
-#### Opción B — Full-text `tsvector` nativo en Postgres (no BM25)
+#### Option B — Native Postgres full-text `tsvector` (not BM25)
 
-Sustituir o complementar trigram con `tsvector` + `ts_rank_cd`:
+Replace or complement trigram with `tsvector` + `ts_rank_cd`:
 
 ```sql
--- Migración: columna search_vector GENERATED
+-- Migration: search_vector GENERATED column
 ALTER TABLE gratia.knowledge_chunks
   ADD COLUMN search_vector tsvector
   GENERATED ALWAYS AS (to_tsvector('simple', content)) STORED;
 CREATE INDEX ON gratia.knowledge_chunks USING gin (search_vector);
 ```
 
-Tercera rama en la CTE RRF: `vector | trigram | fts`. GratiaMesh usa `ts_rank_cd` con `plainto_tsquery('simple')`; es búsqueda full-text nativa y no debe describirse como BM25. Complejidad **media**.
+Third branch in the RRF CTE: `vector | trigram | fts`. GratiaMesh uses `ts_rank_cd` with `plainto_tsquery('simple')`; this is native full-text search and must not be described as BM25. Complexity **medium**.
 
-#### Opción C — ColBERT / late interaction
+#### Option C — ColBERT / late interaction
 
-Requiere almacenar embeddings por token — **incompatible** con el modelo actual de un vector por chunk. Es un rediseño de indexación. Complejidad **muy alta**. Posponer.
+Requires storing per-token embeddings — **incompatible** with the current one-vector-per-chunk model. Index redesign. Complexity **very high**. Defer.
 
-### Complejidad estimada
+### Estimated complexity
 
-| Tarea | Esfuerzo | Prioridad |
+| Task | Effort | Priority |
 |-------|----------|-----------|
-| Ampliar pool a k=50, rerank a top-10 | 3–5 días | P0 |
-| Cliente reranker + config en `app_settings` | 2–3 días | P0 |
-| BM25/tsvector (opcional) | 3–4 días | P1 |
-| HNSW index + `ef_search` tunable | 2 días | P1 |
-| Métricas precision@k, MRR | 2 días | P1 |
+| Widen pool to k=50, rerank to top-10 | 3–5 days | P0 |
+| Reranker client + `app_settings` config | 2–3 days | P0 |
+| BM25/tsvector (optional) | 3–4 days | P1 |
+| HNSW index + tunable `ef_search` | 2 days | P1 |
+| precision@k, MRR metrics | 2 days | P1 |
 
-### Veredicto para GratiaMesh
+### Verdict for GratiaMesh
 
 | | |
 |---|---|
-| **¿Mejor acoplamiento?** | **Sí — arquitectura default recomendada** |
-| **Ventajas** | Alineado con artículo + TODO + stack PG único; impacto alto, riesgo bajo |
-| **Desventajas** | +200–400 ms latencia; coste API reranker; otro punto de fallo (degraded: skip rerank) |
-| **Buenas prácticas** | Degraded mode: si reranker falla → devolver top-K RRF; log + métrica; no bloquear chat |
+| **Best fit?** | **Yes — recommended default architecture** |
+| **Advantages** | Aligned with article + TODO + single PG stack; high impact, low risk |
+| **Disadvantages** | +200–400 ms latency; reranker API cost; another failure point (degraded: skip rerank) |
+| **Good practices** | Degraded mode: if reranker fails → return RRF top-K; log + metric; do not block chat |
 
 ---
 
-## Arquitectura 3: Agentic RAG
+## Architecture 3: Agentic RAG
 
-### Qué propone el artículo
+### What the article proposes
 
-Cambio de paradigma: *"decide cómo recuperar → genera → evalúa si la respuesta es suficiente → re-recupera si no"*.
+Paradigm shift: *"decide how to retrieve → generate → evaluate whether the answer is sufficient → re-retrieve if not"*.
 
-Componentes LangGraph del artículo:
+LangGraph components from the article:
 
-- **Query routing** — comparativas → híbrido; listados → dense k=15; default → compression retriever
-- **Generate** con contexto
+- **Query routing** — comparisons → hybrid; listings → dense k=15; default → compression retriever
+- **Generate** with context
 - **Evaluate** — LLM responde `sufficient` / `insufficient`
-- **Loop** hasta 3 iteraciones
+- **Loop** up to 3 iterations
 
-Resultado: muy alta precisión en multi-hop; latencia 2–5 s; coste LLM × iteraciones.
+Outcome: very high precision on multi-hop; 2–5 s latency; LLM cost × iterations.
 
-### Qué tiene GratiaMesh hoy
+### What GratiaMesh has today
 
-| Capacidad agéntica | Estado | Detalle |
+| Agentic capability | Status | Detail |
 |--------------------|--------|---------|
-| Tool `search_knowledge` | ✅ | LLM puede re-buscar con query distinta |
-| Pre-inyección obligatoria | ⚠️ | RAG **siempre** antes del primer Generate |
-| ReAct multi-step | ❌ | Un round de tools; no loop evaluate→retrieve |
-| Query routing | ❌ | No hay clasificador de intención |
-| Self-critique | ❌ | No evalúa calidad de respuesta |
+| Tool `search_knowledge` | ✅ | LLM can re-search with a different query |
+| Mandatory pre-injection | ⚠️ | RAG **always** before first Generate |
+| ReAct multi-step | ❌ | One tool round; no evaluate→retrieve loop |
+| Query routing | ❌ | No intent classifier |
+| Self-critique | ❌ | Does not evaluate answer quality |
 | Supervisor delegation | ✅ | `call_agent_*` — routing a sub-agentes, no a estrategias RAG |
-| eino `compose.Graph` | ❌ | Orchestración custom en `SupervisorGraph` |
+| eino `compose.Graph` | ❌ | Custom orchestration in `SupervisorGraph` |
 
 ```99:117:gratia-backend/internal/agents/supervisor.go
-// Pre-inyección SIEMPRE que Retriever != nil
+// Pre-injection ALWAYS when Retriever != nil
 if g.config.Retriever != nil && retrievalQuery != "" {
     docs, err := g.config.Retriever.Retrieve(ctx, retrievalQuery)
     // → system message "Retrieved context:\n- ..."
 }
 ```
 
-**Diagnóstico:** GratiaMesh es **"Hybrid RAG + tools opcionales"**, no Agentic RAG completo. La pre-inyección fija contradice el principio agéntico de decidir *si* y *cómo* recuperar.
+**Diagnosis:** GratiaMesh is **"Hybrid RAG + optional tools"**, not full Agentic RAG. Fixed pre-injection contradicts the agentic principle of deciding *whether* and *how* to retrieve.
 
-### Cómo implementarlo en Go (propuesta)
+### How to implement in Go (proposal)
 
-Respetando el **boundary** (`internal/agents/*` sin pgx) y el patrón existente:
+Respecting the **boundary** (`internal/agents/*` without pgx) and the existing pattern:
 
-#### Fase 1 — Retrieval bajo demanda (quick win)
+#### Phase 1 — On-demand retrieval (quick win)
 
-- Flag en agent: `rag_mode: always | tool_only | auto`
-- `always` = comportamiento actual
-- `tool_only` = solo `search_knowledge`; el LLM decide cuándo buscar
-- `auto` = heurística simple (longitud query, keywords `compare|list|all`) sin LLM extra
+- Flag on agent: `rag_mode: always | tool_only | auto`
+- `always` = current behavior
+- `tool_only` = `search_knowledge` only; LLM decides when to search
+- `auto` = simple heuristic (query length, keywords `compare|list|all`) without extra LLM
 
-**Archivos:** `agents_params.go`, `supervisor.go` (condicionar pre-inject), migración columna `rag_mode`.
+**Files:** `agents_params.go`, `supervisor.go` (gate pre-inject), migration column `rag_mode`.
 
-#### Fase 2 — Loop evaluate→retrieve (Agentic lite)
+#### Phase 2 — Evaluate→retrieve loop (Agentic lite)
 
-Extender `SupervisorGraph` o añadir `AgenticRAGGraph` en `internal/agents/`:
+Extend `SupervisorGraph` or add `AgenticRAGGraph` in `internal/agents/`:
 
 ```mermaid
 stateDiagram-v2
@@ -312,10 +312,10 @@ stateDiagram-v2
     Evaluate --> [*]: sufficient OR max iterations
 ```
 
-Implementación sin LangGraph — encaja con eino o loop manual en Go:
+Implementation without LangGraph — fits eino or manual Go loop:
 
 ```go
-// internal/agents/agentic_rag.go (nuevo)
+// internal/agents/agentic_rag.go (new)
 type AgenticRAGConfig struct {
     Retriever   retrieval.Retriever  // interface, no concrete
     ChatModel   model.ChatModel
@@ -324,146 +324,146 @@ type AgenticRAGConfig struct {
 }
 ```
 
-**Coste:** +1–2 llamadas LLM por query compleja (evaluate + posible re-retrieve).
+**Cost:** +1–2 LLM calls per complex query (evaluate + possible re-retrieve).
 
-#### Fase 3 — Routing multi-herramienta (alineado con TODO.md L72)
+#### Phase 3 — Multi-tool routing (aligned with TODO.md L72)
 
-Enrutar a distintas herramientas según intención:
+Route to different tools by intent:
 
-| Tipo pregunta | Herramienta GratiaMesh |
+| Question type | GratiaMesh tool |
 |---------------|------------------------|
 | Fact lookup | Hybrid + Rerank (default) |
-| Comparativa / multi-hop | Agentic loop |
-| Relacional (ventas Q3) | `datasources` probe + Text-to-SQL (futuro) |
-| Infraestructura / relaciones | Graph traverse ([`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md)) |
-| PDF largo estructurado | Vectorless / page-tree (futuro, TODO L62) |
+| Comparison / multi-hop | Agentic loop |
+| Relational (Q3 sales) | `datasources` probe + Text-to-SQL (future) |
+| Infrastructure / relations | Graph traverse ([`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md)) |
+| Long structured PDF | Vectorless / page-tree (future, TODO L62) |
 
-### Complejidad estimada
+### Estimated complexity
 
-| Fase | Esfuerzo | Cuándo |
+| Phase | Effort | When |
 |------|----------|--------|
-| rag_mode tool_only | 2–3 días | Tras reranker |
-| Evaluate loop (3 iter max) | 1–2 semanas | Si métricas lo piden |
-| Routing multi-tool | 2–3 semanas | Con Graph + SQL RAG |
+| rag_mode tool_only | 2–3 days | After reranker |
+| Evaluate loop (3 iter max) | 1–2 weeks | If metrics require it |
+| Routing multi-tool | 2–3 weeks | With Graph + SQL RAG |
 
-### Veredicto para GratiaMesh
+### Verdict for GratiaMesh
 
 | | |
 |---|---|
-| **¿Mejor acoplamiento?** | **Complemento**, no reemplazo del híbrido |
-| **Ventajas** | Mejor en ~30% queries complejas; encaja con supervisor/chain existentes |
-| **Desventajas** | Latencia variable; coste tokens; difícil de razonar en SLA |
-| **Buenas prácticas (artículo + Gratia)** | Hybrid default; Agentic solo con señales de complejidad; instrumentar iteraciones y abort early |
+| **Best fit?** | **Complement**, not hybrid replacement |
+| **Advantages** | Better on ~30% complex queries; fits existing supervisor/chain |
+| **Disadvantages** | Variable latency; token cost; hard to reason about in SLAs |
+| **Good practices (article + Gratia)** | Hybrid default; Agentic only with complexity signals; instrument iterations and abort early |
 
 ---
 
-## Arquitectura 4: GraphRAG
+## Architecture 4: GraphRAG
 
-### Qué propone el artículo
+### What the article proposes
 
-Suplementa o reemplaza vector DB con **knowledge graph**. Microsoft GraphRAG añade:
+Supplements or replaces vector DB with a **knowledge graph**. Microsoft GraphRAG adds:
 
-- Extracción de entidades y relaciones
-- **Community summaries** jerárquicos
-- **Local search** (entidades vecinas, rápido)
-- **Global search** (temas corpus-wide, lento)
+- Entity and relation extraction
+- Hierarchical **community summaries**
+- **Local search** (neighbor entities, fast)
+- **Global search** (corpus-wide themes, slow)
 
-Mejor en preguntas relacionales y multi-hop global; peor en lookups simples; **indexing cost alto** en corpora que cambian frecuentemente.
+Better on relational and global multi-hop questions; worse on simple lookups; **high indexing cost** on frequently changing corpora.
 
-### Qué tiene GratiaMesh hoy
+### What GratiaMesh has today
 
-**Código: 0%.** Plan detallado en [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md):
+**Code: 0%.** Detailed plan in [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md):
 
-- `source_type='graph'` en `gratia.knowledge`
-- Nodos/aristas en PostgreSQL (`knowledge_graph_nodes`, `knowledge_graph_edges`)
-- Traversal con **`WITH RECURSIVE`** (sin Neo4j) — artículo alternativo citado en conversación previa
+- `source_type='graph'` on `gratia.knowledge`
+- Nodes/edges in PostgreSQL (`knowledge_graph_nodes`, `knowledge_graph_edges`)
+- Traversal with **`WITH RECURSIVE`** (no Neo4j) — alternative article cited in prior discussion
 - Tools: `search_graph_nodes`, `traverse_graph`, `mutate_graph` (async)
-- Escritura compartida multi-agente vía cola `GraphMutationJob`
+- Shared multi-agent writes via `GraphMutationJob` queue
 
-[`TODO.md`](../PUBLIC_ROADMAP.md) L63 menciona Neo4j/FalkorDB; el plan acordado **rechaza** segundo datastore por alineación con "PostgreSQL único".
+[`TODO.md`](../PUBLIC_ROADMAP.md) L63 mentions Neo4j/FalkorDB; the agreed plan **rejects** a second datastore to stay aligned with "single PostgreSQL".
 
 ### Diferencia: Microsoft GraphRAG vs plan GratiaMesh
 
-| Aspecto | Microsoft GraphRAG | Plan GratiaMesh |
+| Aspect | Microsoft GraphRAG | GratiaMesh plan |
 |---------|-------------------|-----------------|
-| Storage | Graph + vector externo | PostgreSQL property graph |
-| Indexing | LLM extract + community detection | Manual + agent writes + futuro bulk extract |
-| Global queries | Map-reduce sobre summaries | No planificado fase 1–3 |
-| Update cost | Rebuild communities | Incremental (nodos/edges + async mutations) |
-| Complejidad | Muy alta | Media-alta |
+| Storage | Graph + external vector | PostgreSQL property graph |
+| Indexing | LLM extract + community detection | Manual + agent writes + future bulk extract |
+| Global queries | Map-reduce sobre summaries | Not planned phases 1–3 |
+| Update cost | Rebuild communities | Incremental (nodes/edges + async mutations) |
+| Complejidad | Very high | Medium-high |
 
-El plan GratiaMesh es **GraphRAG pragmático** — más cercano al *local search* del artículo que al pipeline completo Microsoft.
+The GratiaMesh plan is **pragmatic GraphRAG** — closer to the article's *local search* than the full Microsoft pipeline.
 
-### Cómo implementarlo en Go
+### How to implement in Go
 
-Seguir [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) fases T1–T4:
+Follow [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) phases T1–T4:
 
-1. `internal/repository/graphrepo/` — CTE recursivas (pgx puro)
-2. Partición `knowledge_ids` → vector vs graph en `agentrun`
+1. `internal/repository/graphrepo/` — recursive CTEs (pure pgx)
+2. Partition `knowledge_ids` → vector vs graph in `agentrun`
 3. Tools sync + async write
-4. (Futuro) Extracción entidades desde documentos → job batch
+4. (Future) Entity extraction from documents → batch job
 
-Integración con routing agéntico (TODO L72):
+Integration with agentic routing (TODO L72):
 
 ```
-"¿Cómo se conecta API X con auth Y?" → traverse_graph(from=X, rel=USES, depth=3)
+"How does API X connect to auth Y?" → traverse_graph(from=X, rel=USES, depth=3)
 ```
 
-### Complejidad estimada
+### Estimated complexity
 
-| Fase | Esfuerzo | ROI |
+| Phase | Effort | ROI |
 |------|----------|-----|
-| GRAPH_MEMORY_PLAN Fase 1–2 | 2–3 semanas | Medio — solo si hay casos relationales |
-| Community summaries (estilo MS) | 4–6 semanas | Bajo salvo dominio legal/investigación |
-| Hybrid graph+vector embeddings (Fase 4 plan) | 2 semanas | Alto a largo plazo |
+| GRAPH_MEMORY_PLAN Phase 1–2 | 2–3 weeks | Medium — only if relational use cases exist |
+| Community summaries (MS style) | 4–6 weeks | Low except legal/research domains |
+| Hybrid graph+vector embeddings (plan Phase 4) | 2 weeks | High long term |
 
-### Veredicto para GratiaMesh
+### Verdict for GratiaMesh
 
 | | |
 |---|---|
-| **¿Mejor acoplamiento?** | **Sí, pero acotado** — complemento para relaciones, no default |
-| **Ventajas** | Mismo PG; memoria compartida multi-agente; CTEs sin Neo4j |
-| **Desventajas** | No sustituye RAG documental; indexing manual inicial; no global search MS |
-| **Cuándo usar** | Infra, ontologías, CRM relations, datos estables ([`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) corpora estables) |
+| **Best fit?** | **Yes, but scoped** — complement for relations, not default |
+| **Advantages** | Same PG; shared multi-agent memory; CTEs without Neo4j |
+| **Disadvantages** | Does not replace document RAG; manual initial indexing; no MS global search |
+| **When to use** | Infra, ontologies, CRM relations, stable data ([`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) stable corpora) |
 
 ---
 
-## Matriz comparativa: artículo vs GratiaMesh vs propuesta
+## Comparative matrix: article vs GratiaMesh vs proposal
 
-| Dimensión | Naive | Hybrid+Rerank | Agentic | GraphRAG |
+| Dimension | Naive | Hybrid+Rerank | Agentic | GraphRAG |
 |-----------|-------|---------------|---------|----------|
-| **Estado GratiaMesh** | Superado | 70% (falta rerank) | 40% | 0% (plan) |
-| **Encaje monolito Go+PG** | Alto | **Muy alto** | Alto | Alto (plan PG) |
-| **Complejidad impl.** | Baja | **Media** | Alta | Media-alta |
-| **Latencia esperada** | ~800 ms | ~1–1.5 s | 2–5 s | 1–3 s |
-| **Ops / infra extra** | Ninguna | API rerank | Ninguna | Ninguna (vs Neo4j) |
-| **Mejor para** | Demos | **Prod general (70%)** | Multi-hop (30%) | Relaciones estables |
-| **Prioridad GratiaMesh** | — | **P0** | P1 | P2 |
+| **GratiaMesh status** | Surpassed | 70% (rerank pending) | 40% | 0% (plan) |
+| **Go+PG monolith fit** | High | **Very high** | High | High (PG plan) |
+| **Implementation complexity** | Low | **Medium** | High | Medium-high |
+| **Expected latency** | ~800 ms | ~1–1.5 s | 2–5 s | 1–3 s |
+| **Ops / extra infra** | None | API rerank | None | None (vs Neo4j) |
+| **Best for** | Demos | **General prod (70%)** | Multi-hop (30%) | Stable relations |
+| **GratiaMesh priority** | — | **P0** | P1 | P2 |
 
 ---
 
-## Recomendación de roadmap para GratiaMesh
+## Roadmap recommendation for GratiaMesh
 
-Alineada con el artículo, [`TODO.md`](../PUBLIC_ROADMAP.md) y [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md):
+Aligned with the article, [`TODO.md`](../PUBLIC_ROADMAP.md), and [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md):
 
 ```mermaid
 flowchart TD
     subgraph P0 [P0 — Default prod]
-        H[Hybrid actual pgvector+trgm+RRF]
+        H[Current hybrid pgvector+trgm+RRF]
         R[+ Reranker API top50→10]
-        M[Métricas retrieval + faithfulness]
+        M[Retrieval + faithfulness metrics]
     end
-    subgraph P1 [P1 — Agéntico selectivo]
+    subgraph P1 [P1 — Selective agentic]
         T[rag_mode tool_only / auto]
         E[Evaluate loop opt-in max 3]
-        RT[Routing heurístico simple]
+        RT[Simple heuristic routing]
     end
     subgraph P2 [P2 — Graph complement]
-        G[GRAPH_MEMORY_PLAN Fase 1-2]
-        GR[traverse_graph en routing]
+        G[GRAPH_MEMORY_PLAN Phase 1-2]
+        GR[traverse_graph in routing]
     end
-    subgraph P3 [P3 — Solo si métricas]
-        B[BM25 tsvector tercera rama]
+    subgraph P3 [P3 — Metrics-driven only]
+        B[BM25 tsvector third branch]
         C[Community summaries]
         S[Text-to-SQL datasources]
     end
@@ -473,117 +473,117 @@ flowchart TD
     G --> B
 ```
 
-### P0 — Cerrar Hybrid + Rerank (2 semanas)
+### P0 — Close Hybrid + Rerank (2 weeks)
 
-- [ ] Cliente reranker en `internal/llmgateway/reranker.go`
-- [ ] Pool k=50 → rerank top-10 en `EinoHybridRetriever.Retrieve`
+- [ ] Reranker client in `internal/llmgateway/reranker.go`
+- [ ] Pool k=50 → rerank top-10 in `EinoHybridRetriever.Retrieve`
 - [ ] Config: `app_settings.rerank_enabled`, `rerank_model`, `rerank_top_n`
-- [ ] Degraded mode sin reranker
-- [ ] Golden set eval: precision@5, tasa "confident wrong" (manual o LLM-judge)
+- [ ] Degraded mode without reranker
+- [ ] Golden set eval: precision@5, "confident wrong" rate (manual or LLM-judge)
 
-### P1 — Agentic selectivo (2–3 semanas)
+### P1 — Selective agentic (2–3 weeks)
 
 - [ ] `agents.rag_mode`: `always | tool_only | auto`
-- [ ] Desactivar pre-inject en `tool_only`
-- [ ] Loop evaluate→retrieve opt-in por agent (`agentic_rag_enabled`)
-- [ ] Métricas: `rag_iterations`, `rag_route_strategy`
+- [ ] Disable pre-inject in `tool_only`
+- [ ] Per-agent opt-in evaluate→retrieve loop (`agentic_rag_enabled`)
+- [ ] Metrics: `rag_iterations`, `rag_route_strategy`
 
-### P2 — GraphRAG pragmático (ver GRAPH_MEMORY_PLAN)
+### P2 — Pragmatic GraphRAG (see GRAPH_MEMORY_PLAN)
 
-- [x] Fases T1–T2 del plan de grafo (MVP: `source_type=graph`, tools, worker async, UI admin)
-- [ ] Integrar `traverse_graph` en routing agéntico selectivo (P1)
-- [x] Métricas en `/metrics`: `graph_mutations_applied_total`, `graph_mutations_failed_total`, `graph_traversal_duration_seconds`
-- [ ] No implementar Microsoft GraphRAG completo salvo requisito explícito
+- [x] Graph plan phases T1–T2 (MVP: `source_type=graph`, tools, async worker, admin UI)
+- [ ] Integrate `traverse_graph` into selective agentic routing (P1)
+- [x] Metrics on `/metrics`: `graph_mutations_applied_total`, `graph_mutations_failed_total`, `graph_traversal_duration_seconds`
+- [ ] Do not implement full Microsoft GraphRAG unless explicitly required
 
-### P3 — Extensiones bajo demanda
+### P3 — On-demand extensions
 
-- [x] / 🟡 **tsvector 3ª rama RRF** — plan listo, **próxima tarea ejecutable:** [`PLAN_TSVECTOR_RRF.md`](PLAN_TSVECTOR_RRF.md) (antes de roadmap #1)
+- [x] / 🟡 **tsvector 3rd RRF branch** — plan ready, **next executable task:** [`PLAN_TSVECTOR_RRF.md`](PLAN_TSVECTOR_RRF.md) (before roadmap #1)
 - [ ] HNSW index real + tuning
-- [ ] Text-to-SQL vía `datasources` (TODO L70)
-- [ ] Vectorless RAG para PDFs largos (TODO L62)
-- [ ] Chunk metadata + filtro exacto (ola posterior a tsvector; ver análisis 2026-08)
+- [ ] Text-to-SQL via `datasources` (TODO L70)
+- [ ] Vectorless RAG for long PDFs (TODO L62)
+- [ ] Chunk metadata + exact filter (wave after tsvector; see 2026-08 analysis)
 
 ---
 
-## Buenas prácticas (artículo + GratiaMesh)
+## Good practices (article + GratiaMesh)
 
-### 1. Instrumentar todo
+### 1. Instrument everything
 
-El artículo insiste: sin métricas no hay mejora. GratiaMesh tiene OTel/Prometheus opt-in ([`docs/OPERATIONS.md`](OPERATIONS.md)) pero **faltan métricas RAG específicas**:
+The article insists: without metrics there is no improvement. GratiaMesh has opt-in OTel/Prometheus ([`docs/OPERATIONS.md`](OPERATIONS.md)) but **lacks RAG-specific metrics**:
 
-| Métrica | Tipo | Uso |
+| Metric | Type | Use |
 |---------|------|-----|
-| `rag_retrieval_duration_seconds` | Histogram | Latencia por etapa (embed, search, rerank) |
-| `rag_chunks_returned` | Gauge | ¿Recuperación vacía? |
+| `rag_retrieval_duration_seconds` | Histogram | Latency per stage (embed, search, rerank) |
+| `rag_chunks_returned` | Gauge | Empty retrieval? |
 | `rag_rerank_skipped_total` | Counter | Degraded mode |
-| `rag_agentic_iterations` | Histogram | Coste Agentic |
-| `rag_user_feedback` | Event | Thumbs up/down en UI chat |
+| `rag_agentic_iterations` | Histogram | Agentic cost |
+| `rag_user_feedback` | Event | Thumbs up/down in chat UI |
 
-### 2. Evaluar con queries reales
+### 2. Evaluate with real queries
 
-No synthetic benchmarks only. Capturar queries de `/chat` (anonimizadas) → golden set en `gratia-backend/internal/retrieval/eval_test.go`.
+Not synthetic benchmarks only. Capture queries from `/chat` (anonymized) → golden set in `gratia-backend/internal/retrieval/eval_test.go`.
 
-### 3. Empezar simple, añadir complejidad solo con datos
+### 3. Start simple, add complexity only with data
 
-Orden del artículo validado para GratiaMesh:
+Article order validated for GratiaMesh:
 
-1. Verificar chunking + embedding en queries simples
-2. Añadir reranker (mayor ROI)
-3. Agentic solo si reranker insuficiente en cohorte compleja
-4. Graph solo para dominios relacionales confirmados
+1. Verify chunking + embedding on simple queries
+2. Add reranker (highest ROI)
+3. Agentic only if reranker insufficient on complex cohort
+4. Graph only for confirmed relational domains
 
-### 4. Degraded modes coherentes
+### 4. Coherent degraded modes
 
-Patrón ya usado en ingest (`degraded` sin embeddings → trigram only):
+Pattern already used in ingest (`degraded` without embeddings → trigram only):
 
-| Fallo | Comportamiento |
+| Failure | Behavior |
 |-------|----------------|
-| Bifrost embed down | 503 en agent con knowledge (actual) |
-| Reranker down | Skip rerank, usar RRF top-K |
-| Graph traverse timeout | Respuesta parcial + log |
-| Agentic max iters | Responder con mejor esfuerzo + disclaimer |
+| Bifrost embed down | 503 on agent with knowledge (current) |
+| Reranker down | Skip rerank, use RRF top-K |
+| Graph traverse timeout | Partial answer + log |
+| Agentic max iters | Respond best-effort + disclaimer |
 
-### 5. No romper el boundary Go
+### 5. Do not break the Go boundary
 
-- SQL recursivo → `graphrepo/`, `vectorrepo/` (pgx)
-- Orquestación RAG → `internal/retrieval/`, `internal/agentrun/`
-- Agentes → interfaces (`retriever.Retriever`, `memory.Store`) sin importar `db`
+- Recursive SQL → `graphrepo/`, `vectorrepo/` (pgx)
+- RAG orchestration → `internal/retrieval/`, `internal/agentrun/`
+- Agents → interfaces (`retriever.Retriever`, `memory.Store`) without importing `db`
 
 ---
 
-## Conclusión
+## Conclusion
 
-El artículo y el estado de GratiaMesh convergen en la misma lección: **Hybrid + Rerank es el default de producción**. GratiaMesh ya tiene la parte difícil (híbrido + RRF en una CTE PostgreSQL, pipeline ingest, wiring multi-agente); el **siguiente paso de mayor impacto es el reranker**, no saltar a Agentic o GraphRAG.
+The article and GratiaMesh state converge on the same lesson: **Hybrid + Rerank is the production default**. GratiaMesh already has the hard part (hybrid + RRF in one PostgreSQL CTE, ingest pipeline, multi-agent wiring); the **next highest-impact step is the reranker**, not jumping to Agentic or GraphRAG.
 
-La estrategia óptima para el monolito Go:
+Optimal strategy for the Go monolith:
 
 1. **Default:** Hybrid + Rerank (P0)
-2. **~30% queries complejas:** Agentic opt-in con retrieval bajo demanda (P1)
-3. **Dominios relacionales estables:** Graph en PostgreSQL según [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) (P2)
-4. **Naive RAG:** solo como baseline de evaluación, no en prod
+2. **~30% complex queries:** Agentic opt-in with on-demand retrieval (P1)
+3. **Stable relational domains:** Graph in PostgreSQL per [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) (P2)
+4. **Naive RAG:** evaluation baseline only, not prod
 
-Esta progresión respeta PostgreSQL único, Bifrost como gateway, la cola `background_jobs` para escrituras graph async, y evita la complejidad operativa de Neo4j o Microsoft GraphRAG completo hasta que las métricas lo exijan.
+This progression respects single PostgreSQL, Bifrost as gateway, the `background_jobs` queue for async graph writes, and avoids Neo4j or full Microsoft GraphRAG operational complexity until metrics demand it.
 
 ---
 
-## Referencias internas
+## Internal references
 
-| Documento | Relevancia |
+| Document | Relevance |
 |-----------|------------|
-| [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) | GraphRAG en PG, tools, cola async |
-| [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) | Memoria agente vía Markdown/links (sin RAG): No-Go como sustituto; spike opcional sobre graph |
-| [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) | Fuentes, ingest, sync |
-| [`TODO.md`](../PUBLIC_ROADMAP.md) L61–72 | Backlog RAG explícito del equipo |
-| [`ARCHITECTURE.md`](../ARCHITECTURE.md) §T11 | Hybrid RRF (doc parcialmente stale) |
-| [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | L4 Conocimiento, PG único |
-| [`EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) | Plan Eino + ADK + RAG middleware (E1–E5 + D) |
-| `gratia-backend/internal/repository/vectorrepo/repo.go` | Implementación RRF actual |
+| [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) | GraphRAG in PG, tools, async queue |
+| [`MARKDOWN_MEMORY_EVALUATION.md`](MARKDOWN_MEMORY_EVALUATION.md) | Agent memory via Markdown/links (no RAG): No-Go as substitute; optional spike on graph |
+| [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) | Sources, ingest, sync |
+| [`TODO.md`](../PUBLIC_ROADMAP.md) L61–72 | Explicit team RAG backlog |
+| [`ARCHITECTURE.md`](../ARCHITECTURE.md) §T11 | Hybrid RRF (partially stale doc) |
+| [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | L4 Knowledge, single PG |
+| [`EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) | Eino plan + ADK + RAG middleware (E1–E5 + D) |
+| `gratia-backend/internal/repository/vectorrepo/repo.go` | Current RRF implementation |
 | `gratia-backend/internal/agents/rag_mode.go` | `rag_mode` flag (always/tool_only/auto) |
-| `gratia-backend/internal/agentrun/adk_rag.go` | ADK RAG middleware (substituye pre-inject manual) |
-| `gratia-backend/internal/llmgateway/reranker_cohere.go` | Cohere reranker stub (Fase 2) |
-| `gratia-backend/internal/metrics/rag.go` | Métricas Prometheus RAG (Fase 2) |
+| `gratia-backend/internal/agentrun/adk_rag.go` | ADK RAG middleware (replaces manual pre-inject) |
+| `gratia-backend/internal/llmgateway/reranker_cohere.go` | Cohere reranker stub (Phase 2) |
+| `gratia-backend/internal/metrics/rag.go` | RAG Prometheus metrics (Phase 2) |
 
-## Referencia externa
+## External reference
 
 - [I Tested 4 RAG Architectures. One Survived Production.](https://blog.stackademic.com/i-tested-4-rag-architectures-one-survived-production-42e60a000dc4) — Stackademic, May 2026
-- [Graph Queries with Recursive CTEs — You Don't Need Neo4j](https://www.crunchydata.com/blog/recursive-ctes-for-graph-queries) — alternativa PG para GraphRAG ligero
+- [Graph Queries with Recursive CTEs — You Don't Need Neo4j](https://www.crunchydata.com/blog/recursive-ctes-for-graph-queries) — PG alternative for lightweight GraphRAG

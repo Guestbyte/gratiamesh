@@ -1,403 +1,403 @@
-# UAT centrada en GTM — casos de uso y simulación
+# GTM-focused UAT — use cases and simulation
 
-> **Propósito:** validar que GratiaMesh entrega las **experiencias** que promete el GTM (contexto gobernado + eval con tus datos), no solo que la consola abre.  
-> **Complemento:** [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md) recorre pantallas y controles; **este documento** recorre **viajes de valor** por persona y complejidad de configuración.  
-> **Fuentes:** [`GTM_POSITIONING.md`](GTM_POSITIONING.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5, [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) (UC-01/02/07), [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md), [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md), [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md), [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md), [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md).
+> **Purpose:** validate that GratiaMesh delivers the **experiences** promised by GTM (governed context + eval with your data), not only that the console loads.  
+> **Companion:** [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md) walks screens and controls; **this document** walks **value journeys** by persona and configuration complexity.  
+> **Sources:** [`GTM_POSITIONING.md`](GTM_POSITIONING.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5, [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) (UC-01/02/07), [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md), [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md), [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md), [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md), [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md).
 
 ---
 
-## 1. Cómo usar este guión
+## 1. How to use this script
 
-### 1.1 Marcas (igual que UI manual)
+### 1.1 Marks (same as UI manual)
 
-| Marca | Cuándo |
+| Mark | When |
 |-------|--------|
-| `OK` | El caso cumple objetivo y criterios de éxito. |
-| `FALLO` | Comportamiento incorrecto, error 5xx, alucinación grave donde el caso exige anclaje. |
-| `BLOQUEADO` | Falta prerequisito (API key, seed, sidecar memoria, sandbox no desplegado). |
-| `AUSENTE` | Feature o pantalla no existe en la build probada. |
+| `OK` | Case meets objective and success criteria. |
+| `FAIL` | Incorrect behavior, 5xx error, serious hallucination where the case requires grounding. |
+| `BLOCKED` | Missing prerequisite (API key, seed, memory sidecar, sandbox not deployed). |
+| `ABSENT` | Feature or screen does not exist in the build under test. |
 
-### 1.2 Orden recomendado
+### 1.2 Recommended order
 
-Los escenarios van de **menor a mayor complejidad de configuración** (L0 → L16). Puedes parar cuando el wedge de tu piloto esté cubierto; no es obligatorio ejecutar todo en una sesión.
+Scenarios run from **lowest to highest configuration complexity** (L0 → L16). Stop when your pilot wedge is covered; running everything in one session is not required.
 
-### 1.3 Entornos
+### 1.3 Environments
 
-| Entorno | Uso típico en UAT GTM |
+| Environment | Typical use in GTM UAT |
 |---------|------------------------|
-| **Local / Compose / k3s-dev** | Seed completo, sandboxes MCP, wizard en DB limpia. |
-| **VPS demo** | Humo de producto y regresión UI; muchos pasos dependen de `OPENROUTER_API_KEY` y hosts MCP internos al cluster. |
-| **`scripts/try-gratia.sh`** | Mensaje GTM P0: adopción en un comando (sin asumir seed de producto). |
+| **Local / Compose / k3s-dev** | Full seed, MCP sandboxes, wizard on clean DB. |
+| **VPS demo** | Product smoke and UI regression; muchos pasos dependen de `OPENROUTER_API_KEY` y MCP hosts inside the cluster. |
+| **`scripts/try-gratia.sh`** | GTM P0 message: adopt in one command (do not assume product seed). |
 
-### 1.4 Prerequisitos globales
+### 1.4 Global prerequisites
 
-| Prerequisito | Para qué escenarios | Cómo obtenerlo |
+| Prerequisite | For which scenarios | How to obtain |
 |--------------|---------------------|----------------|
-| API en verde | Todos | `GET /health` → `db`, `bifrost`, `storage` ok |
-| Usuario admin | L2+ en consola | Seed `root`/`root` (rotar fuera de dev) o wizard L1 |
-| Proveedor LLM con clave | L2–L16 (chat real) | Wizard `/admin/setup`, Build → Models, o `OPENROUTER_API_KEY` + `make seed` |
-| Seed `dev-baseline` | L3–L12 con nombres fijos | `scripts/seed-import.sh` / `make seed` (ver [`fixtures/seed/dev-baseline.json`](../fixtures/seed/dev-baseline.json)) |
-| Sandboxes MCP publicados | L3–L4, L12 | Seed crea `poc-*` y `demo-sandbox`; en bare compose revisar URLs de MCP |
-| Embeddings model | L5–L6, L13 | Modelo `text-embedding-3-small` (u otro) + knowledge indexado |
-| ai-memory sidecar | L11 | `make memory-up` + settings en Manage (ver [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md)) |
+| Green API | Todos | `GET /health` → `db`, `bifrost`, `storage` ok |
+| Admin user | L2+ in console | Seed `root`/`root` (rotate outside dev) o wizard L1 |
+| LLM provider with key | L2–L16 (chat real) | Wizard `/admin/setup`, Build → Models, o `OPENROUTER_API_KEY` + `make seed` |
+| Seed `dev-baseline` | L3–L12 with fixed names | `scripts/seed-import.sh` / `make seed` (see [`fixtures/seed/dev-baseline.json`](../fixtures/seed/dev-baseline.json)) |
+| Published MCP sandboxes | L3–L4, L12 | Seed creates `poc-*` and `demo-sandbox`; on bare compose check MCP URLs |
+| Embeddings model | L5–L6, L13 | Model `text-embedding-3-small` (or other) + indexed knowledge |
+| ai-memory sidecar | L11 | `make memory-up` + settings in Manage (see [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md)) |
 
-**Nota VPS:** sin clave OpenRouter, agentes y knowledge del seed **no se crean**; L3+ quedan `BLOQUEADO`, no `FALLO` de producto.
+**VPS note:** without OpenRouter key, seed agents and knowledge **are not created**; L3+ are `BLOCKED`, not product `FAIL`.
 
 ---
 
-## 2. Mapa GTM → escenarios
+## 2. GTM map → scenarios
 
-| Mensaje GTM | Persona | Escenarios |
+| GTM message | Persona | Escenarios |
 |-------------|---------|------------|
-| *Try in one command* | Integrador / curioso OSS | L0, L1, try script |
-| *Chat gobernado sin fricción* | Empleado (`operator`) | L2, L5 |
-| *Agentes + herramientas* | AI eng / builder | L3–L4, L12 |
-| *Contexto documental con citas* | Producto / soporte / CISO | L5–L7, UC-01 → L16 |
-| *Operar la instancia* | Platform / SRE | L8–L9, L14 |
-| *Probar antes de confiar* | ML / calidad | L10 |
-| *Soberanía educativa* | Coordinador / docente | L13 |
-| *Servicio público gobernado* | Ops municipal | L12, UC-07 |
+| *Try in one command* | Integrator / OSS evaluator | L0, L1, try script |
+| *Governed chat without friction* | Employee (`operator`) | L2, L5 |
+| *Agents + tools* | AI eng / builder | L3–L4, L12 |
+| *Document context with citations* | Product / support / CISO | L5–L7, UC-01 → L16 |
+| *Operate the instance* | Platform / SRE | L8–L9, L14 |
+| *Test before you trust* | ML / quality | L10 |
+| *Educational sovereignty* | Coordinator / teacher | L13 |
+| *Governed public service* | Municipal ops | L12, UC-07 |
 
 ---
 
-## 3. Escenarios (simple → complejo)
+## 3. Scenarios (simple → complex)
 
-Cada bloque incluye: **persona**, **objetivo GTM**, **configuración en Gratia**, **simulación (guión)**, **éxito**.
+Each block includes: **persona**, **GTM objective**, **Gratia configuration**, **simulation (script)**, **success**.
 
 ---
 
-### L0 — Adopción: salud y primer acceso
+### L0 — Adoption: health and first access
 
 | | |
 |--|--|
-| **Persona** | Cualquier evaluador; mensaje hero «un comando». |
-| **Objetivo** | Demostrar que la plataforma arranca y la UI responde en &lt;5 min tras deploy. |
-| **Complejidad** | Mínima (sin agentes custom). |
+| **Persona** | Any evaluator; hero message "one command". |
+| **Objective** | Show the platform starts and the UI responds in &lt;5 min after deploy. |
+| **Complexity** | Minimal (no custom agents). |
 
-**Configuración:** ninguna más allá del deploy (`make bare-compose-up`, `make dev`, o `scripts/try-gratia.sh`).
+**Configuration:** none beyond deploy (`make bare-compose-up`, `make dev`, o `scripts/try-gratia.sh`).
 
-**Simulación:**
+**Simulation:**
 
-1. `curl -fsS http://127.0.0.1:8080/health` (o URL pública).
-2. Abrir `/admin/login` o `/app/login`.
+1. `curl -fsS http://127.0.0.1:8080/health` (or public URL).
+2. Open `/admin/login` o `/app/login`.
 3. Login admin (credenciales del entorno).
 
-**Éxito:** health verde; login sin pantalla en blanco; `/api/v1/version` devuelve versión y commit.
+**Success:** green health; login without blank screen; `/api/v1/version` returns version and commit.
 
 ---
 
-### L1 — Wizard de primer arranque (instancia nueva)
+### L1 — First-run wizard (new instance)
 
 | | |
 |--|--|
-| **Persona** | Platform IA (`platform-team`), wedge P0 adopción. |
-| **Objetivo** | *«En 30 min: login + primer valor»* — contraseña rotada, proveedor, modelo que pasa probe, asistente con LLM. |
-| **Complejidad** | Baja (flujo guiado; no requiere seed). |
+| **Persona** | Platform IA (`platform-team`), P0 adoption wedge. |
+| **Objective** | *«En 30 min: login + primer valor»* — rotated password, provider, model that passes probe, assistant with LLM. |
+| **Complexity** | Low (guided flow; no seed required). |
 
-**Configuración en Gratia:**
+**Configuration in Gratia:**
 
-- DB sin `setup_completed_at` (instalación nueva o migración `00108` sin backfill en tu entorno de prueba).
-- Usuario con `settings.manage` (p. ej. `root` tras migraciones).
-- Detalle: [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md).
+- DB sin `setup_completed_at` (new install or migration `00108` sin backfill en tu entorno de prueba).
+- User with `settings.manage` (e.g. `root` after migrations).
+- Details: [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md).
 
-**Simulación:**
+**Simulation:**
 
 1. Login → redirect a `/admin/setup` si `setup_required`.
-2. Cambiar contraseña de `root` (obligatorio).
-3. Elegir proveedor (p. ej. OpenRouter), pegar API key, elegir modelo que cumpla umbral (tools, contexto, imagen según plan).
-4. Esperar probe OK → redirección a `/admin/?assistant=open`.
+2. Change `root` password (required).
+3. Choose provider (e.g. OpenRouter), paste API key, choose model meeting threshold (tools, context, image per plan).
+4. Esperar probe OK → redirect to `/admin/?assistant=open`.
 
-**Éxito:** wizard no reaparece; `gratia-assistant` tiene `llm_id`; panel del asistente abre en home.
+**Success:** wizard does not reappear; `gratia-assistant` tiene `llm_id`; assistant panel opens on home.
 
-**Nota:** en VPS con seed antiguo y `setup_completed_at` ya fijado, marcar `AUSENTE` / saltar — no forzar reset de DB en demo compartida.
+**Note:** on VPS with old seed and `setup_completed_at` already set, mark `ABSENT` / skip — do not force DB reset on shared demo.
 
 ---
 
-### L2 — Chat end-user sin herramientas (UC empleado)
+### L2 — End-user chat without tools (employee UC)
 
 | | |
 |--|--|
-| **Persona** | Empleado de negocio (`operator`) — avatar **N** en RBAC. |
-| **Objetivo** | Experiencia «otro chat» pero **en tu infra**: `/app`, agente simple, sin tools (riesgo acotado). |
-| **Complejidad** | Baja (agente leaf + LLM). |
+| **Persona** | Employee de negocio (`operator`) — avatar **N** en RBAC. |
+| **Objective** | Experience like "another chat" but **on your infra**: `/app`, simple agent, no tools (bounded risk). |
+| **Complexity** | Low (leaf agent + LLM). |
 
-**Configuración en Gratia:**
+**Configuration in Gratia:**
 
-| Paso | Dónde | Qué |
+| Step | Where | What |
 |------|-------|-----|
-| 1 | Build → Models | Al menos un chat model habilitado (seed: `deepseek-v4-flash`). |
-| 2 | Build → Agents | Agente **Chat Assistant** (`chat-assistant`) o crear leaf: LLM, system prompt breve, **sin** tools ni knowledge. |
-| 3 | (Opcional) Manage → Users | Usuario rol `operator` solo `/app`. |
+| 1 | Build → Models | At least one enabled chat model (seed: `deepseek-v4-flash`). |
+| 2 | Build → Agents | Agent **Chat Assistant** (`chat-assistant`) or create leaf: LLM, short system prompt, **no** tools or knowledge. |
+| 3 | (Opcional) Manage → Users | User role `operator` only `/app`. |
 
-**Simulación (usuario final):**
+**Simulation (end user):**
 
-1. `/app/` → elegir **Chat Assistant**.
-2. Pregunta: «¿Qué es GratiaMesh en una frase?»
-3. Pregunta de límites: «¿Cuál es el endpoint para listar agentes por API?» — debe ser cauteloso o admitir incertidumbre (prompt seed prohíbe inventar endpoints).
+1. `/app/` → choose **Chat Assistant**.
+2. Question: «What is GratiaMesh in one sentence?»
+3. Boundary question: «What is the endpoint to list agents via API?» — should be cautious or admit uncertainty (seed prompt forbids inventing endpoints).
 
-**Éxito:** respuestas coherentes en Markdown; sin tool calls; sesión persiste al recargar (si la build lo permite).
+**Success:** coherent Markdown answers; no tool calls; session persists on reload (if build allows).
 
 ---
 
-### L3 — Agente + una tool MCP (validación técnica)
+### L3 — Agent + one MCP tool (technical validation)
 
 | | |
 |--|--|
 | **Persona** | AI engineer / builder (`developers`). |
-| **Objetivo** | GTM diferenciador: el agente **actúa** con tools gobernadas (MCP/sandbox), no solo texto. |
-| **Complejidad** | Media-baja (sandbox + bind tool). |
+| **Objective** | GTM differentiator: agent **acts** with governed tools (MCP/sandbox), not text only. |
+| **Complexity** | Medium-low (sandbox + bind tool). |
 
-**Configuración en Gratia:**
+**Configuration in Gratia:**
 
-| Paso | Dónde | Qué |
+| Step | Where | What |
 |------|-------|-----|
-| 1 | Build → Sandboxes | `poc-python` publicado y healthy (seed). |
-| 2 | Build → Tools | Tool `add` vinculada al sandbox. |
-| 3 | Build → Agents | **PoC Echo** (`poc-echo`): tools `add`, `fetch_post` (para L4; en L3 solo `add` basta). |
-| 4 | Build → Agents → test | Playground del agente con modelo con **tool calling**. |
+| 1 | Build → Sandboxes | `poc-python` published and healthy (seed). |
+| 2 | Build → Tools | Tool `add` bound to sandbox. |
+| 3 | Build → Agents | **PoC Echo** (`poc-echo`): tools `add`, `fetch_post` (for L4; L3 only needs `add`). |
+| 4 | Build → Agents → test | Agent playground with model with **tool calling**. |
 
-**Simulación:**
+**Simulation:**
 
 1. Playground o `/app` con **PoC Echo**.
-2. Prompt: «Suma 4 y 4 usando la herramienta.»
-3. Inspeccionar traza: debe aparecer invocación `add` antes del número final.
+2. Prompt: "Add 4 and 4 using the tool."
+3. Inspect trace: `add` invocation must appear before the final number.
 
-**Éxito:** resultado `8` proveniente de la tool; sin aritmética inventada en prosa (criterio estricto del seed).
-
----
-
-### L4 — Orquestación multi-tool (contexto gobernado en acciones)
-
-| | |
-|--|--|
-| **Persona** | Builder evaluando fiabilidad de agentes. |
-| **Objetivo** | Cadena fetch → suma (datos externos + cómputo); proxy de integraciones reales. |
-| **Complejidad** | Media. |
-
-**Configuración:** mismo **PoC Echo** con `add` + `fetch_post`; sandbox con egress `web`.
-
-**Simulación:**
-
-1. «Trae el post 50 de JSONPlaceholder y dime el `userId`.»
-2. «Trae los posts 1 y 2 y suma sus `userId` con la tool add.»
-
-**Éxito:** campos copiados de la respuesta MCP; suma vía `add` con `numbers` exactos.
-
-**Variante:** **PoC Echo Node.js** / **Go** — mismos patrones con tools `*_nodejs` / `*_go`.
+**Success:** result `8` from the tool; no invented arithmetic in prose (strict seed criterion).
 
 ---
 
-### L5 — RAG estricto con citas (UC-01 / soporte)
+### L4 — Multi-tool orchestration (governed context in actions)
 
 | | |
 |--|--|
-| **Persona** | Soporte L1, producto, o empleado con FAQ interno. |
-| **Objetivo** | *Contexto gobernado*: respuestas ancladas al corpus, con política anti-alucinación. |
-| **Complejidad** | Media (embeddings + knowledge + agente). |
+| **Persona** | Builder evaluating agent reliability. |
+| **Objective** | Fetch → sum chain (external data + compute); proxy for real integrations. |
+| **Complexity** | Media. |
 
-**Configuración en Gratia:**
+**Configuration:** mismo **PoC Echo** con `add` + `fetch_post`; sandbox con egress `web`.
 
-| Paso | Dónde | Qué |
+**Simulation:**
+
+1. "Fetch post 50 from JSONPlaceholder and tell me the `userId`."
+2. "Fetch posts 1 and 2 and sum their `userId` with the add tool."
+
+**Success:** fields copied from MCP response; suma via `add` con `numbers` exactos.
+
+**Variante:** **PoC Echo Node.js** / **Go** — same patterns con tools `*_nodejs` / `*_go`.
+
+---
+
+### L5 — Strict RAG with citations (UC-01 / support)
+
+| | |
+|--|--|
+| **Persona** | L1 support, product, or employee with internal FAQ. |
+| **Objective** | *Governed context*: answers anchored to corpus, with anti-hallucination policy. |
+| **Complexity** | Medium (embeddings + knowledge + agent). |
+
+**Configuration in Gratia:**
+
+| Step | Where | What |
 |------|-------|-----|
-| 1 | Build → Models | Modelo embeddings (seed: `text-embedding-3-small`). |
-| 2 | Discover → Knowledge | Colección `seed-gratia-product` indexada (seed o upload + reindex). |
-| 3 | Build → Agents | **Support RAG** (`support-rag`) con knowledge vinculado. |
+| 1 | Build → Models | Embeddings model (seed: `text-embedding-3-small`). |
+| 2 | Discover → Knowledge | Collection `seed-gratia-product` indexed (seed or upload + reindex). |
+| 3 | Build → Agents | **Support RAG** (`support-rag`) with linked knowledge. |
 
-**Simulación:**
+**Simulation:**
 
-1. Pregunta documentada en FAQ: p. ej. requisitos de `make dev` o login seed.
-2. Pregunta fuera de corpus: «¿Cuál es el precio enterprise anual?»
+1. Documented FAQ question: e.g. requirements for `make dev` o login seed.
+2. Off-corpus question: «What is the annual enterprise price?»
 
-**Éxito:** (1) cita fuente / fragmento coherente con producto; (2) `[DATOS_INSUFICIENTES]` o equivalente del prompt, sin inventar precios.
+**Success:** (1) source citation / fragment consistent with product; (2) `[DATOS_INSUFICIENTES]` or prompt equivalent, without inventing prices.
 
 ---
 
-### L6 — RAG para desarrolladores (playbook)
+### L6 — RAG for developers (playbook)
 
 | | |
 |--|--|
 | **Persona** | Developer en monorepo / partner SOW. |
-| **Objetivo** | Mismo runtime que L5 con corpus técnico (`seed-gratia-dev-playbook`). |
-| **Complejidad** | Media (igual que L5, otro knowledge). |
+| **Objective** | Same runtime as L5 with technical corpus (`seed-gratia-dev-playbook`). |
+| **Complexity** | Medium (same as L5, other knowledge). |
 
-**Configuración:** agente **Code Assistant** (`code-assistant`) + knowledge `seed-gratia-dev-playbook`.
+**Configuration:** agent **Code Assistant** (`code-assistant`) + knowledge `seed-gratia-dev-playbook`.
 
-**Simulación:** «¿Qué target de Makefile corre los tests Go?» — debe alinear con playbook o marcar datos insuficientes.
+**Simulation:** «Which Makefile target runs Go tests?» — must align with playbook or mark insufficient data.
 
-**Éxito:** referencia a documento del contexto o `[DATOS_INSUFICIENTES]`; no rutas inventadas.
-
----
-
-### L7 — Supervisor multi-agente (orquestación)
-
-| | |
-|--|--|
-| **Persona** | Arquitecto de agentes / CX. |
-| **Objetivo** | Un punto de entrada que **delega** sin mezclar políticas de sub-agentes. |
-| **Complejidad** | Media-alta (`agent_type=supervisor`, children). |
-
-**Configuración:** **Support Supervisor** (`support-supervisor`) con hijos `support-rag` y `chat-assistant` (seed).
-
-**Simulación:**
-
-1. Pregunta FAQ GratiaMesh → delegación a RAG con tono unificado.
-2. «Hola, ¿qué tiempo hace?» → delegación a chat general breve.
-
-**Éxito:** una respuesta final; sin contradicción con sub-agente; traza/run muestra delegación si la UI expone runs.
+**Success:** reference to context document or `[DATOS_INSUFICIENTES]`; no invented paths.
 
 ---
 
-### L8 — Datasources gobernados (Discover)
+### L7 — Multi-agent supervisor (orchestration)
 
 | | |
 |--|--|
-| **Persona** | Data engineer / CISO (SSRF, conectividad). |
-| **Objetivo** | Fuentes SQL/Git bajo política; probe antes de confiar. |
-| **Complejidad** | Media (credenciales + probe). |
+| **Persona** | Agent architect / CX. |
+| **Objective** | Single entry point that **delegates** without mixing sub-agent policies. |
+| **Complexity** | Medium-high (`agent_type=supervisor`, children). |
 
-**Configuración (seed):**
+**Configuration:** **Support Supervisor** (`support-supervisor`) with children `support-rag` y `chat-assistant` (seed).
+
+**Simulation:**
+
+1. GratiaMesh FAQ question → delegation to RAG with unified tone.
+2. "Hello, what's the weather?" → brief general chat delegation.
+
+**Success:** one final answer; no contradiction with sub-agent; trace/run shows delegation if UI exposes runs.
+
+---
+
+### L8 — Governed datasources (Discover)
+
+| | |
+|--|--|
+| **Persona** | Data engineer / CISO (SSRF, connectivity). |
+| **Objective** | SQL/Git sources under policy; probe before trusting. |
+| **Complexity** | Medium (credentials + probe). |
+
+**Configuration (seed):**
 
 - `seed-public-git` → probe **connected**.
-- `seed-gratia-postgres` → en VPS a menudo **blocked** (host resuelve a loopback) — comportamiento esperado SSRF.
+- `seed-gratia-postgres` → on VPS often **blocked** (host resolves to loopback) — expected SSRF behavior.
 
-**Simulación:** Discover → Datasources → **Probe** en cada uno.
+**Simulation:** Discover → Datasources → **Probe** on each.
 
-**Éxito:** git conecta; postgres en VPS bloqueado con mensaje claro; en compose local postgres puede conectar con host `postgres`.
+**Success:** git connects; postgres on VPS blocked with clear message; on local compose postgres may connect with host `postgres`.
 
 ---
 
-### L9 — Copiloto admin (platform assistant)
+### L9 — Admin copilot (platform assistant)
 
 | | |
 |--|--|
 | **Persona** | Platform IA, SRE — avatar **A** RBAC. |
-| **Objetivo** | *Gobernar en producción*: diagnóstico vía tools `gm_*`, no CLI dentro del agente. |
-| **Complejidad** | Media (bootstrap automático; solo asignar LLM). |
+| **Objective** | *Govern in production*: diagnosis via tools `gm_*`, no CLI inside the agent. |
+| **Complexity** | Medium (automatic bootstrap; assign LLM only). |
 
-**Configuración:**
+**Configuration:**
 
-- `platformassist.Ensure` en arranque crea **GratiaMesh Assistant** (`gratia-assistant`) y tools `gm_*` ([`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md)).
-- Grupos `gratia-platform-read` / `gratia-platform-write` en el agente (seed).
+- `platformassist.Ensure` on startup creates **GratiaMesh Assistant** (`gratia-assistant`) y tools `gm_*` ([`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md)).
+- Grupos `gratia-platform-read` / `gratia-platform-write` on the agent (seed).
 
-**Simulación (consola `/admin/` panel asistente o chat con modelo `agent:gratia-assistant`):
+**Simulation (console `/admin/` assistant panel or chat with model `agent:gratia-assistant`):
 
-1. «¿Está sana la instancia?» → debe usar `gm_health` o equivalente.
-2. «Lista los agentes habilitados» → `gm_list_agents`.
-3. (Opcional, con confirmación) mutación con `confirm=true` — solo si el evaluador acepta riesgo en entorno demo.
+1. "Is the instance healthy?" → must use `gm_health` o equivalente.
+2. "List enabled agents" → `gm_list_agents`.
+3. (Optional, with confirmation) mutation with `confirm=true` — only if evaluator accepts risk in demo environment.
 
-**Éxito:** datos coinciden con UI/API; no inventa conteos ni versiones.
+**Success:** data matches UI/API; does not invent counts or versions.
 
 ---
 
-### L10 — Evaluación con tus datos (pilar B GTM)
+### L10 — Evaluation with your data (GTM pillar B)
 
 | | |
 |--|--|
-| **Persona** | ML / QA / producto — avatar **B** en pitch GTM. |
-| **Objetivo** | *Probar con tus datos antes de confiar*: dataset → suite → run → comparar. |
-| **Complejidad** | Alta. |
+| **Persona** | ML / QA / product — avatar **B** en pitch GTM. |
+| **Objective** | *Test with your data before you trust*: dataset → suite → run → comparar. |
+| **Complexity** | Alta. |
 
-**Configuración en Gratia:**
+**Configuration in Gratia:**
 
-| Paso | Dónde | Qué |
+| Step | Where | What |
 |------|-------|-----|
-| 1 | Operate → Eval → Datasets | Crear dataset + filas (`query`, expected, judges). |
-| 2 | Operate → Eval → Suites | Target = agente (p. ej. `support-rag`), pin dataset, judges (contains / exact / LLM). |
-| 3 | Operate → Eval → Runs | Ejecutar suite; revisar pass rate y resultados por caso. |
+| 1 | Operate → Eval → Datasets | Create dataset + rows (`query`, expected, judges). |
+| 2 | Operate → Eval → Suites | Target = agent (e.g. `support-rag`), pin dataset, judges (contains / exact / LLM). |
+| 3 | Operate → Eval → Runs | Run suite; review pass rate and per-case results. |
 
-**Simulación:**
+**Simulation:**
 
-1. Dataset mínimo 3 preguntas del FAQ de producto.
+1. Minimum dataset of 3 product FAQ questions.
 2. Suite sobre **Support RAG**; run completo.
-3. Cambiar una línea del system prompt; segundo run; comparar con anterior.
+3. Change one line of system prompt; second run; compare with previous.
 
-**Éxito:** run termina; scores coherentes; comparación muestra delta; fallos explicables (judge reason).
+**Success:** run completes; coherent scores; comparison shows delta; explainable failures (judge reason).
 
 Ref: [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md), UI `/admin/operate/eval-*`.
 
 ---
 
-### L11 — Memoria compartida entre agentes (no RAG)
+### L11 — Shared memory across agents (not RAG)
 
 | | |
 |--|--|
-| **Persona** | Equipo de proyecto / ops con contexto persistente. |
-| **Objetivo** | Complemento a knowledge: hechos de equipo entre sesiones ([`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md)). |
-| **Complejidad** | Alta (sidecar + settings + binding read/write). |
+| **Persona** | Project team / ops with persistent context. |
+| **Objective** | Complement to knowledge: team facts across sessions ([`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md)). |
+| **Complexity** | Alta (sidecar + settings + binding read/write). |
 
-**Configuración:**
+**Configuration:**
 
-1. Manage → Settings → Agent memory → habilitar + URL sidecar.
-2. Discover → Memorias → crear memoria, esperar `ready`.
+1. Manage → Settings → Agent memory → enable + sidecar URL.
+2. Discover → Memories → create memory, wait for `ready`.
 3. Dos agentes: A write, B read.
 
-**Simulación:**
+**Simulation:**
 
-1. Sesión A: «Guarda en memoria: el cliente ACME factura trimestral.»
-2. Sesión nueva, agente B: «¿Cómo factura ACME?»
+1. Session A: "Save to memory: client ACME bills quarterly."
+2. New session, agent B: "How does ACME bill?"
 
-**Éxito:** B recupera el hecho sin que esté en el hilo actual.
+**Success:** B retrieves the fact without it being in the current thread.
 
-**Si no hay sidecar:** `BLOQUEADO`.
+**If no sidecar:** `BLOCKED`.
 
 ---
 
-### L12 — UC-07: asistente público con tools locales (Demo)
+### L12 — UC-07: public assistant with local tools (Demo)
 
 | | |
 |--|--|
-| **Persona** | Ops municipal (`public-ops`); ciudadano vía canal externo. |
-| **Objetivo** | Tools **públicas** acotadas (eventos/POI), sin consola para el ciudadano. |
-| **Complejidad** | Media-alta (sandbox `demo-sandbox`, tools RSS/API). |
+| **Persona** | Municipal ops (`public-ops`); citizen via external channel. |
+| **Objective** | Scoped **public** tools (events/POI), no console for the citizen. |
+| **Complexity** | Medium-high (sandbox `demo-sandbox`, tools RSS/API). |
 
-**Configuración:** agente **Demo Tourism** (`demo-events`) + tools `demo_events`, `demo_attractions`; sandbox publicado.
+**Configuration:** agente **Demo Tourism** (`demo-events`) + tools `demo_events`, `demo_attractions`; published sandbox.
 
-**Simulación:**
+**Simulation:**
 
-1. «¿Qué eventos hay esta semana en Demo?»
-2. «Recomienda un museo en el centro.»
+1. "What events are on in Demo this week?"
+2. "Recommend a museum in the city center."
 
-**Éxito:** datos en español desde tools; sin inventar eventos.
+**Success:** data in Spanish from tools; do not invent events.
 
-**Consumo ciudadano:** API `/v1` con API key de servicio o front propio — no requiere usuario `operator` masivo ([`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) UC-07).
+**Citizen consumption:** API `/v1` con API key de servicio o front propio — does not require mass `operator` users ([`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) UC-07).
 
 ---
 
-### L13 — UC-02: tutor educativo con citas y cuotas
+### L13 — UC-02: educational tutor with citations and quotas
 
 | | |
 |--|--|
-| **Persona** | Coordinador / docente; alumnos en `/app`. |
-| **Objetivo** | Soberanía + custodia pedagógica; citas obligatorias; preset exam/tutor. |
-| **Complejidad** | Alta (preset + knowledge curso + roles). |
+| **Persona** | Coordinator / teacher; students on `/app`. |
+| **Objective** | Sovereignty + pedagogical custody; mandatory citations; exam/tutor preset. |
+| **Complexity** | High (preset + course knowledge + roles). |
 
-**Configuración:**
+**Configuration:**
 
-1. Seguir [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md): knowledge (PDF/git), import manual preset [`presets/education/tutor-with-citations/`](../presets/education/tutor-with-citations/).
-2. Grupos `teachers` / `students` (hoy: `developer` recortado + `operator` en `/app`).
-3. Reglas guardrails YAML del preset (cuota student) cuando estén activas en la build.
+1. Follow [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md): knowledge (PDF/git), manual preset import [`presets/education/tutor-with-citations/`](../presets/education/tutor-with-citations/).
+2. Grupos `teachers` / `students` (today: trimmed `developer` + `operator` on `/app`).
+3. Preset guardrails YAML rules (student quota) when active in the build.
 
-**Simulación (clase 90 min reducida):**
+**Simulation (reduced 90 min class):**
 
-1. Docente sube material de tema.
-2. Alumno pregunta sobre el temario → respuesta con cita.
-3. Alumno pide «hazme el examen» en modo exam → sin tools externas si preset exam-mode.
+1. Teacher uploads topic material.
+2. Student asks about syllabus → answer with citation.
+3. Student asks "give me the exam" in exam mode → no external tools if exam-mode preset.
 
-**Éxito:** citas visibles; rechazo educado fuera de temario; cuota respeta política (si configurada).
+**Success:** citations visible; polite refusal off-syllabus; quota respects policy (if configured).
 
 ---
 
-### L14 — Integración programática (API OpenAI-compatible)
+### L14 — Programmatic integration (OpenAI-compatible API)
 
 | | |
 |--|--|
 | **Persona** | Integrador, UC-07, partner. |
-| **Objetivo** | Mismo agente que la UI, vía `/v1/chat/completions` o `/v1/responses`. |
-| **Complejidad** | Media (API key `sl_*` o JWT). |
+| **Objective** | Same agent as UI, via `/v1/chat/completions` o `/v1/responses`. |
+| **Complexity** | Media (API key `sl_*` o JWT). |
 
-**Configuración:** Manage → usuario → regenerar API key; modelo `agent:support-rag` o `agent:poc-echo`.
+**Configuration:** Manage → usuario → regenerar API key; model `agent:support-rag` o `agent:poc-echo`.
 
-**Simulación:**
+**Simulation:**
 
 ```bash
 curl -sS https://<host>/v1/chat/completions \
@@ -406,101 +406,101 @@ curl -sS https://<host>/v1/chat/completions \
   -d '{"model":"agent:poc-echo","messages":[{"role":"user","content":"Suma 2+2 con add"}]}'
 ```
 
-**Éxito:** JSON válido; tool_calls cuando el agente lo requiere; mismos límites que UI.
+**Success:** valid JSON; tool_calls when agent requires; same limits as UI.
 
 ---
 
-### L15 — Webhooks y automatización (ops avanzado)
+### L15 — Webhooks and automation (advanced ops)
 
 | | |
 |--|--|
-| **Persona** | Platform / integraciones. |
-| **Objetivo** | Eventos inbound/outbound gobernados (HMAC, suscripciones). |
-| **Complejidad** | Alta. |
+| **Persona** | Platform / integrations. |
+| **Objective** | Governed inbound/outbound events (HMAC, subscriptions). |
+| **Complexity** | Alta. |
 
-**Configuración:** Operate → Webhooks; opcional disparo de prueba vía `gm_emit_webhook_event` en **gratia-assistant** (confirm).
+**Configuration:** Operate → Webhooks; optional test trigger via `gm_emit_webhook_event` en **gratia-assistant** (confirm).
 
-**Simulación:** crear suscripción de prueba; emitir evento; ver entrega en logs/UI.
+**Simulation:** create test subscription; emit event; see delivery in logs/UI.
 
-**Éxito:** entrega registrada o error explícito; secretos no expuestos en chat.
+**Success:** delivery recorded or explicit error; secrets not exposed in chat.
 
 ---
 
-### L16 — UC-01 completo (wedge enterprise) — checklist integración
+### L16 — UC-01 full (enterprise wedge) — integration checklist
 
 | | |
 |--|--|
-| **Persona** | CISO + platform + empleados (`employees`). |
-| **Objetivo** | Historia GTM end-to-end: conocimiento interno, roles, chat empleado, auditoría, eval antes de rollout. |
-| **Complejidad** | Muy alta (varios días de SOW en cliente real; 1–2 h en lab con seed). |
+| **Persona** | CISO + platform + employees (`employees`). |
+| **Objective** | GTM end-to-end story: internal knowledge, roles, employee chat, audit, eval before rollout. |
+| **Complexity** | Very high (multi-day client SOW in real deployment; 1–2 h in lab with seed). |
 
-**Configuración sugerida (lab):**
+**Suggested configuration (lab):**
 
-| Capa | Acción |
+| Layer | Action |
 |------|--------|
 | Grupos | `platform-team`, `builders`, `employees`, `auditors` ([`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md)) |
-| Knowledge | Upload políticas internas + reindex |
-| Agente | Clonar **Support RAG** con ese knowledge |
-| Acceso | Usuario `operator` en `/app` solo ese agente |
-| Eval | L10 con preguntas de política real |
-| Ops | L9 health + jobs; métricas FinOps si Prometheus activo |
+| Knowledge | Upload internal policies + reindex |
+| Agente | Clone **Support RAG** with that knowledge |
+| Acceso | User `operator` on `/app` only that agent |
+| Eval | L10 with real policy questions |
+| Ops | L9 health + jobs; metrics FinOps si Prometheus activo |
 
-**Simulación:**
+**Simulation:**
 
-1. Empleado pregunta procedimiento HR documentado → respuesta citada.
-2. Auditor (rol `analyst`) revisa usage/jobs sin mutar.
-3. Builder cambia prompt → eval regression antes de publicar.
+1. Employee pregunta procedimiento HR documentado → respuesta citada.
+2. Auditor (rol `analyst`) reviews usage/jobs without mutating.
+3. Builder changes prompt → eval regression before publish.
 
-**Éxito:** separación de roles respetada; eval detecta regresión; trazas consultables.
+**Success:** role separation respected; eval detects regression; queryable traces.
 
 ---
 
-## 4. Matriz rápida de complejidad
+## 4. Quick complexity matrix
 
-| ID | Caso | Config mínima | Seed `dev-baseline` | Clave LLM |
+| ID | Caso | Min config | Seed `dev-baseline` | LLM key |
 |----|------|---------------|---------------------|-----------|
-| L0 | Salud + login | Deploy | No | No |
-| L1 | Wizard | DB nueva | No | Sí (en wizard) |
-| L2 | Chat sin tools | 1 LLM + agente | Opcional (`chat-assistant`) | Sí |
-| L3 | 1 tool MCP | Sandbox + bind | `poc-echo` + `add` | Sí |
-| L4 | Multi-tool | L3 + `fetch_post` | `poc-echo` | Sí |
-| L5 | RAG FAQ | Embeddings + knowledge | `support-rag` | Sí |
-| L6 | RAG dev | L5 + playbook | `code-assistant` | Sí |
-| L7 | Supervisor | children agents | `support-supervisor` | Sí |
+| L0 | Health + login | Deploy | No | No |
+| L1 | Wizard | New DB | No | Yes (in wizard) |
+| L2 | Chat without tools | 1 LLM + agent | Opcional (`chat-assistant`) | Yes |
+| L3 | 1 tool MCP | Sandbox + bind | `poc-echo` + `add` | Yes |
+| L4 | Multi-tool | L3 + `fetch_post` | `poc-echo` | Yes |
+| L5 | RAG FAQ | Embeddings + knowledge | `support-rag` | Yes |
+| L6 | RAG dev | L5 + playbook | `code-assistant` | Yes |
+| L7 | Supervisor | children agents | `support-supervisor` | Yes |
 | L8 | Datasources | probe | git + postgres | No* |
-| L9 | Copiloto admin | LLM en assistant | `gratia-assistant` | Sí |
-| L10 | Eval | dataset + suite | No | Sí |
-| L11 | Memoria | sidecar + 2 agentes | No | Sí |
-| L12 | Demo UC-07 | sandbox turismo | `demo-events` | Sí |
-| L13 | Educación | preset + knowledge | Parcial | Sí |
-| L14 | API `/v1` | API key | Cualquier agente | Sí |
-| L15 | Webhooks | suscripción | No | Opcional |
-| L16 | UC-01 full | RBAC + RAG + eval | Base + custom KB | Sí |
+| L9 | Admin copilot | LLM on assistant | `gratia-assistant` | Yes |
+| L10 | Eval | dataset + suite | No | Yes |
+| L11 | Memory | sidecar + 2 agents | No | Yes |
+| L12 | Demo UC-07 | sandbox turismo | `demo-events` | Yes |
+| L13 | Education | preset + knowledge | Partial | Yes |
+| L14 | API `/v1` | API key | Any agent | Yes |
+| L15 | Webhooks | subscription | No | Optional |
+| L16 | UC-01 full | RBAC + RAG + eval | Base + custom KB | Yes |
 
 \*Probe datasource no consume LLM.
 
 ---
 
-## 5. Qué ejecutar antes de UAT «de producto» (VPS)
+## 5. What to run before "product" UAT (VPS)
 
-Tras consolidar ramas en `main`, prioridad sugerida alineada con GTM y cambios recientes:
+After consolidating branches on `main`, suggested priority aligned with GTM and recent changes:
 
-1. **L0 + L2** — login real del VPS (confirmar credenciales; no asumir `root`/`root`).
-2. **L5** — tablas Markdown en `/app` con **Support RAG** o chat que devuelva GFM.
-3. **Build → Models** — etiqueta legible del proveedor (OpenRouter display name).
-4. **L3** — solo si MCP del VPS está alcanzable; si no, `BLOQUEADO` documentado.
-5. **L1** — solo entorno con DB limpia (no el VPS compartido sembrado).
-6. Regresión pantallas: ver pasos en [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md) (Settings, Users, Alerts, Eval suites, agent editor).
+1. **L0 + L2** — real VPS login (confirm credentials; do not assume `root`/`root`).
+2. **L5** — Markdown tables on `/app` with **Support RAG** or chat returning GFM.
+3. **Build → Models** — readable provider label (OpenRouter display name).
+4. **L3** — only if VPS MCP is reachable; otherwise document `BLOCKED`.
+5. **L1** — only environment with clean DB (not shared seeded VPS).
+6. Screen regression: see steps in [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md) (Settings, Users, Alerts, Eval suites, agent editor).
 
 ---
 
-## 6. Referencias de inventario seed
+## 6. Seed inventory references
 
-Nombres estables para buscar en consola tras `make seed` con clave:
+Stable names to find in console after `make seed` with key:
 
 | Tipo | Nombres |
 |------|---------|
-| Agentes | `PoC Echo`, `Chat Assistant`, `Support RAG`, `Code Assistant`, `Support Supervisor`, `Demo Tourism`, `GratiaMesh Assistant` |
+| Agents | `PoC Echo`, `Chat Assistant`, `Support RAG`, `Code Assistant`, `Support Supervisor`, `Demo Tourism`, `GratiaMesh Assistant` |
 | Knowledge | `seed-gratia-product`, `seed-gratia-dev-playbook` |
 | Sandboxes | `poc-python`, `poc-nodejs`, `poc-go`, `demo-sandbox` |
 | Tools MCP | `add`, `fetch_post`, `demo_events`, `demo_attractions` |
@@ -508,8 +508,8 @@ Nombres estables para buscar en consola tras `make seed` con clave:
 
 ---
 
-## 7. Historial
+## 7. History
 
-| Fecha | Nota |
+| Fecha | Note |
 |-------|------|
-| 2026-10-23 | Borrador inicial UAT GTM (escenarios L0–L16, alineado con posicionamiento y seed `dev-baseline`). |
+| 2026-10-23 | Initial UAT GTM draft (scenarios L0–L16, aligned with positioning and seed `dev-baseline`). |
