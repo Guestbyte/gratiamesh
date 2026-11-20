@@ -21,15 +21,33 @@ func TestClassifyTool(t *testing.T) {
 
 func TestRequiresHITLOptIn(t *testing.T) {
 	off := ToolHITL{}
-	if RequiresHITL(RiskDangerous, off) || RequiresHITL(RiskMutating, off) {
+	if RequiresHITL("gm_delete_agent", RiskDangerous, off) || RequiresHITL("post", RiskMutating, off) {
 		t.Fatal("default policy must not pause")
 	}
 	on := ToolHITL{Mutating: true, Dangerous: true}
-	if !RequiresHITL(RiskDangerous, on) || !RequiresHITL(RiskMutating, on) {
+	if !RequiresHITL("gm_delete_agent", RiskDangerous, on) || !RequiresHITL("post", RiskMutating, on) {
 		t.Fatal("opt-in policy must pause write tiers")
 	}
-	if RequiresHITL(RiskRead, on) {
-		t.Fatal("read tools never pause")
+	if RequiresHITL("search", RiskRead, on) {
+		t.Fatal("read tools never pause via tier alone")
+	}
+	named := ToolHITL{Tools: []string{"enviar_email"}}
+	if !RequiresHITL("enviar_email", RiskRead, named) {
+		t.Fatal("allowlist must pause even read-tier tools")
+	}
+	if RequiresHITL("other", RiskRead, named) {
+		t.Fatal("non-listed tools must not pause")
+	}
+}
+
+func TestHITLTTL(t *testing.T) {
+	p := ToolHITL{}
+	if p.EffectiveTTL().Hours() != 24 {
+		t.Fatal("default ttl")
+	}
+	p.TTLHours = 200
+	if p.EffectiveTTL().Hours() != 168 {
+		t.Fatal("max ttl")
 	}
 }
 

@@ -3,6 +3,7 @@ package agents
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"sort"
@@ -68,6 +69,17 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 			return nil, err
 		}
 		toolRounds++
+		if out != nil && out.parked {
+			early := []*schema.Message{}
+			if len(newHistory) > len(history)+1 {
+				early = newHistory[len(history)+1:]
+			}
+			return nil, &ToolParkedError{
+				BaseHistory:  append([]*schema.Message(nil), history...),
+				Assistant:    resp,
+				EarlyResults: append([]*schema.Message(nil), early...),
+			}
+		}
 		if out.CalledAgent != "" {
 			out.ToolCalls = nil
 			return out.SupervisorOutput, nil
@@ -217,6 +229,7 @@ func summarizeToolMessages(history []*schema.Message) string {
 type toolRoundResult struct {
 	*SupervisorOutput
 	toolExecuted bool
+	parked       bool
 }
 
 func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Message, baseHistory []*schema.Message) (*toolRoundResult, []*schema.Message, error) {
@@ -226,6 +239,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 	}
 	history := append(append([]*schema.Message(nil), baseHistory...), resp)
 	toolExecuted := false
+	parked := false
 
 	for _, tc := range resp.ToolCalls {
 		toolName := tc.Function.Name
@@ -359,7 +373,14 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			toolStepID := stepID("tool", tc.ID, toolName)
 			emitRunStep(ctx, "tool_start", "running", toolStepID, toolName, "", "")
 			if g.config.ApproveTool != nil {
-				if err := g.config.ApproveTool(toolCtx, toolName, tier, args); err != nil {
+				if err := g.config.ApproveTool(toolCtx, toolName, tier, args, tc.ID); err != nil {
+					if errors.Is(err, ErrToolParked) {
+						toolSpan.End()
+						emitRunStep(ctx, "hitl_pending", "running", toolStepID, toolName, "", "waiting for approval")
+						toolExecuted = true
+						parked = true
+						continue
+					}
 					emitRunStep(ctx, "tool_error", "error", toolStepID, toolName, "", err.Error())
 					errContent := fmt.Sprintf(`{"ok":false,"error":%q}`, err.Error())
 					RecordToolExecution(toolCtx, ToolExecutionHit{
@@ -455,5 +476,5 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 		history = contextpolicy.PruneOldToolResultsWithMetric(history, pol.PruneToolResultsAfterRounds, metrics.AddContextPolicyPrunedToolRound)
 	}
 
-	return &toolRoundResult{SupervisorOutput: output, toolExecuted: toolExecuted}, history, nil
+	return &toolRoundResult{SupervisorOutput: output, toolExecuted: toolExecuted, parked: parked}, history, nil
 }

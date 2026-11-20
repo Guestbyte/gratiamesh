@@ -176,6 +176,31 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('agents.hitlMutating', 'Pause for approval before tools that change data')"></span>
             </div>
             <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.hitlTools', 'Also require approval for these tools (names)')"></span>
+              <input x-model="form.hitlTools" class="g2-input" @input="checkDirty()" data-testid="v2-agent-edit-hitl-tools" :placeholder="t('agents.hitlToolsPh', 'e.g. enviar_email, crear_ticket')" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.hitlTtl', 'Approval TTL (hours)')"></span>
+              <input x-model="form.hitlTtlHours" type="number" min="1" max="168" class="g2-input" @input="checkDirty()" data-testid="v2-agent-edit-hitl-ttl" />
+              <span class="g2-field__hint" x-text="t('agents.hitlTtlHint', 'Pending requests expire after this many hours (max 168). Default 24.')"></span>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.hitlPolicy', 'Who can approve')"></span>
+              <select x-model="form.hitlApproverPolicy" class="g2-input g2-input--select" @change="checkDirty()" data-testid="v2-agent-edit-hitl-policy">
+                <option value="sponsor" x-text="t('agents.hitlPolicySponsor', 'Sponsor (+ hitl.decide)')"></option>
+                <option value="named" x-text="t('agents.hitlPolicyNamed', 'Named users (+ hitl.decide)')"></option>
+                <option value="any_with_perm" x-text="t('agents.hitlPolicyAny', 'Anyone with hitl.decide')"></option>
+              </select>
+            </label>
+            <label class="g2-field" x-show="form.hitlApproverPolicy === 'named'">
+              <span class="g2-field__label" x-text="t('agents.hitlNamed', 'Approver user IDs')"></span>
+              <input x-model="form.hitlApproverUserIds" class="g2-input" @input="checkDirty()" placeholder="uuid,uuid,…" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.hitlWebhook', 'Approval webhook URL (optional)')"></span>
+              <input x-model="form.hitlWebhookUrl" class="g2-input" @input="checkDirty()" data-testid="v2-agent-edit-hitl-webhook" placeholder="https://…" />
+            </label>
+            <label class="g2-field">
               <span class="g2-field__label" x-text="t('agents.toolPolicyAllow', 'Allow only these tools (names)')"></span>
               <input x-model="form.toolPolicyAllow" class="g2-input" @input="checkDirty()" data-testid="v2-agent-edit-tool-allow" :placeholder="t('agents.toolPolicyAllowPh', 'e.g. search_knowledge, add — empty = all bound tools')" />
               <span class="g2-field__hint" x-text="t('agents.toolPolicyAllowHint', 'Comma-separated tool names. Leave empty to keep every bound tool.')"></span>

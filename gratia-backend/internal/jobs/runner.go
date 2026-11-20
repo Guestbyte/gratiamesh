@@ -435,6 +435,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&ReindexKnowledgeWorker{Queries: r.Queries}).Work
 	case KindAgentRun:
 		return (&AgentRunWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
+	case KindResumeHITL:
+		return (&ResumeHITLWorker{Queries: r.Queries}).Work
 	case KindGraphMutation:
 		return (&GraphMutationWorker{Queries: r.Queries}).Work
 	case KindExtractEntities:

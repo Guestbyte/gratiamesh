@@ -298,10 +298,13 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if req.ToolHITLMutating != nil || req.PIIPolicy != nil || req.ToolPolicyAllow != nil || req.ToolPolicyDeny != nil {
+	if req.ToolHITLMutating != nil || len(req.ToolHITL) > 0 || req.PIIPolicy != nil || req.ToolPolicyAllow != nil || req.ToolPolicyDeny != nil {
 		policy := guardrails.ParseToolHITL(agent.ToolHitl)
 		toolPolicy := guardrails.ParseToolPolicy(agent.ToolPolicy)
 		pii := agent.PiiPolicy
+		if len(req.ToolHITL) > 0 {
+			policy = guardrails.ParseToolHITL(req.ToolHITL)
+		}
 		if req.ToolHITLMutating != nil {
 			on := *req.ToolHITLMutating
 			policy.Mutating = on

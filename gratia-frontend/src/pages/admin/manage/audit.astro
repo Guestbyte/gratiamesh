@@ -22,31 +22,10 @@ export const prerender = true;
 
     <section class="g2-card">
       <h2 class="g2-sec__title" x-text="t('audit.pending', 'Pending tool approvals')"></h2>
-      <p class="g2-field__hint" x-text="t('audit.pendingHint', 'Shown only while an agent with “pause before writes” is blocked on a tool.')"></p>
-      <p x-show="hitl.length === 0" x-text="t('audit.nonePending', 'No pending approvals.')"></p>
-      <table class="g2-table" x-show="hitl.length">
-        <thead>
-          <tr>
-            <th>Tool</th>
-            <th>Tier</th>
-            <th>Args</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <template x-for="row in hitl" :key="row.id">
-            <tr>
-              <td x-text="row.toolName"></td>
-              <td x-text="row.riskTier"></td>
-              <td x-text="row.argsPreview"></td>
-              <td>
-                <button type="button" class="g2-btn g2-btn--primary" @click="decide(row.id, 'approve')">OK</button>
-                <button type="button" class="g2-btn g2-btn--danger" @click="decide(row.id, 'reject')">No</button>
-              </td>
-            </tr>
-          </template>
-        </tbody>
-      </table>
+      <p class="g2-field__hint">
+        <span x-text="t('audit.pendingHint', 'Tool approvals moved to Operate → Approvals.')"></span>
+        <a href="/admin/operate/approvals/" x-text="t('audit.openApprovals', 'Open Approvals')"></a>
+      </p>
     </section>
 
     <section class="g2-card">
@@ -81,7 +60,6 @@ export const prerender = true;
   function gmAuditPage() {
     return {
       events: [],
-      hitl: [],
       t(key, fallback) {
         if (typeof window.t === 'function') return window.t(key, fallback);
         return fallback;
@@ -90,40 +68,11 @@ export const prerender = true;
         await this.load();
       },
       async load() {
-        const [ev, hi] = await Promise.all([
-          fetch('/api/v1/audit-events?limit=80', { credentials: 'same-origin' }),
-          fetch('/api/v1/hitl-requests', { credentials: 'same-origin' }),
-        ]);
+        const ev = await fetch('/api/v1/audit-events?limit=80', { credentials: 'same-origin' });
         if (ev.ok) {
           const body = await ev.json();
           this.events = body.items || [];
         }
-        if (hi.ok) {
-          const body = await hi.json();
-          this.hitl = body.items || [];
-        }
-      },
-      async decide(id, decision) {
-        const ok = await window.gmConfirm({
-          title: decision === 'approve' ? 'Approve tool' : 'Reject tool',
-          message: decision === 'approve'
-            ? 'The waiting agent run will execute this tool.'
-            : 'The waiting agent run will receive a rejection.',
-          confirmText: decision === 'approve' ? 'Approve' : 'Reject',
-          danger: decision !== 'approve',
-        });
-        if (!ok) return;
-        const res = await fetch('/api/v1/hitl-requests/' + encodeURIComponent(id), {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ decision }),
-        });
-        if (!res.ok) {
-          window.gmToast && window.gmToast({ message: 'Could not record the decision', type: 'error' });
-          return;
-        }
-        await this.load();
       },
     };
   }

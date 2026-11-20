@@ -47,7 +47,7 @@
     avatarError: '',
     editingAgentIndicator: '',
 
-    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
     /* ── Init: resolve mode from URL and load everything ────────────── */
     async init() {
@@ -179,7 +179,7 @@
 
     /* ── Form population ────────────────────────────────────────────── */
     emptyForm() {
-      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
     },
     formatOutputSchema(raw) {
       if (raw == null || raw === '' || raw === 'null') return '';
@@ -248,6 +248,11 @@
         streamResponses: a.streamResponses !== false,
         showExecutionSteps: a.showExecutionSteps !== false,
         hitlMutating: !!(a.toolHitl && (a.toolHitl.mutating || a.toolHitl.dangerous)),
+        hitlTools: (a.toolHitl && Array.isArray(a.toolHitl.tools) ? a.toolHitl.tools.join(', ') : '') || '',
+        hitlTtlHours: String((a.toolHitl && a.toolHitl.ttl_hours) || 24),
+        hitlApproverPolicy: (a.toolHitl && a.toolHitl.approver_policy) || 'sponsor',
+        hitlApproverUserIds: (a.toolHitl && Array.isArray(a.toolHitl.approver_user_ids) ? a.toolHitl.approver_user_ids.join(',') : '') || '',
+        hitlWebhookUrl: (a.toolHitl && a.toolHitl.webhook_url) || '',
         toolPolicyAllow: this.joinToolNames((a.toolPolicy && a.toolPolicy.allow) || []),
         toolPolicyDeny: this.joinToolNames((a.toolPolicy && a.toolPolicy.deny) || []),
         piiPolicy: a.piiPolicy === 'deny' ? 'deny' : 'allow',
@@ -535,6 +540,17 @@
       body.stream_responses = f.streamResponses !== false;
       body.show_execution_steps = f.showExecutionSteps !== false;
       body.tool_hitl_mutating = !!f.hitlMutating;
+      const hitlTools = String(f.hitlTools || '').split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+      const hitlNamed = String(f.hitlApproverUserIds || '').split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+      body.tool_hitl = {
+        mutating: !!f.hitlMutating,
+        dangerous: !!f.hitlMutating,
+        tools: hitlTools,
+        ttl_hours: parseInt(f.hitlTtlHours, 10) || 24,
+        approver_policy: f.hitlApproverPolicy || 'sponsor',
+        approver_user_ids: hitlNamed,
+        webhook_url: String(f.hitlWebhookUrl || '').trim(),
+      };
       body.tool_policy_allow = this.splitToolNames(f.toolPolicyAllow);
       body.tool_policy_deny = this.splitToolNames(f.toolPolicyDeny);
       body.pii_policy = f.piiPolicy === 'deny' ? 'deny' : 'allow';

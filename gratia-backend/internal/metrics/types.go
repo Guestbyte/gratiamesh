@@ -64,6 +64,7 @@ type Platform struct {
 	FailedJobs        int64            `json:"failed_jobs"`
 	JobsPending       int64            `json:"jobs_pending"`
 	JobsRunning       int64            `json:"jobs_running"`
+	HITLPending       int64            `json:"hitl_pending"`
 }
 
 // Sessions tracks chat session activity over time.

@@ -21,9 +21,13 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 )
 
-func approveTool(queries *db.Queries, agent db.GratiaAgent, runID uuid.UUID) func(context.Context, string, string, string) error {
-	return func(ctx context.Context, name, tier, args string) error {
-		return hitlgate.Enforce(ctx, queries, agent, runID, name, tier, args)
+func approveTool(queries *db.Queries, agent db.GratiaAgent, runID, sessionID uuid.UUID) func(context.Context, string, string, string, string) error {
+	return func(ctx context.Context, name, tier, args, toolCallID string) error {
+		err := hitlgate.Park(ctx, queries, agent, runID, name, tier, args, toolCallID, sessionID.String())
+		if hitlgate.IsParked(err) {
+			return agents.ErrToolParked
+		}
+		return err
 	}
 }
 
@@ -185,7 +189,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		ChatMemoryLimit:      agent.ChatMemoryLimit,
 		ContextPolicy:        pol,
 		ExecutionGate:        runtimeconfig.Check,
-		ApproveTool:          approveTool(queries, agent, opts.RunID),
+		ApproveTool:          approveTool(queries, agent, opts.RunID, opts.SessionID),
 		StreamEmit:           streamEmitFor(agent, opts, &streamed),
 	})
 
@@ -297,7 +301,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		ChatMemoryLimit:      agent.ChatMemoryLimit,
 		ContextPolicy:        pol,
 		ExecutionGate:        runtimeconfig.Check,
-		ApproveTool:          approveTool(queries, agent, opts.RunID),
+		ApproveTool:          approveTool(queries, agent, opts.RunID, opts.SessionID),
 		StreamEmit:           streamEmitFor(agent, opts, &streamed),
 	})
 
