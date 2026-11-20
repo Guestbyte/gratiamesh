@@ -12,8 +12,9 @@ import (
 	"gratia/internal/guardrails"
 	"gratia/internal/observability"
 	"gratia/internal/repository/graphrepo"
-	"gratia/internal/retrieval"
 	"gratia/internal/tools"
+
+	"github.com/cloudwego/eino/components/retriever"
 	"gratia/internal/tools/platform"
 
 	"gratia/internal/agents/contextpolicy"
@@ -85,7 +86,7 @@ func BuildToolset(
 	ctx context.Context,
 	queries *db.Queries,
 	primary db.GratiaAgent,
-	retriever *retrieval.EinoHybridRetriever,
+	retriever retriever.Retriever,
 	delegateIDs []uuid.UUID,
 	runID uuid.UUID,
 	userQuery string,
@@ -97,7 +98,7 @@ func BuildToolset(
 		toolList = append(toolList, tools.DefaultSearchTool(queries, retriever))
 	}
 
-	_, graphIDs, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, primary.KnowledgeIds)
+	_, graphIDs, _, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, primary.KnowledgeIds)
 	if err == nil && len(graphIDs) > 0 && db.Pool != nil {
 		write := anyGraphWriteEnabled(ctx, queries, graphIDs)
 		repo := graphrepo.New(db.Pool)
@@ -296,7 +297,7 @@ func anyGraphWriteEnabled(ctx context.Context, q *db.Queries, graphIDs []uuid.UU
 }
 
 func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string, agent db.GratiaAgent) string {
-	_, graphIDs, err := graphsvc.PartitionKnowledgeIDs(ctx, q, agent.KnowledgeIds)
+	_, graphIDs, _, err := graphsvc.PartitionKnowledgeIDs(ctx, q, agent.KnowledgeIds)
 	hasCatalog := len(agent.DataProductIds) > 0 || len(agent.GlossaryIds) > 0
 	if (err != nil || len(graphIDs) == 0) && !hasCatalog {
 		return base

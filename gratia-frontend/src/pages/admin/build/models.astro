@@ -676,6 +676,17 @@ export const prerender = true;
             <span class="g2-field__label" x-text="t('models.providersColKind', 'Kind')"></span>
             <input x-model="gratiaProviderForm.kind" type="text" class="g2-input" :placeholder="t('models.providerKindPlaceholder', 'openrouter, openai, gemini…')" data-testid="v2-providers-form-kind" />
           </label>
+          <div class="g2-form-grid" style="grid-column:1/-1" x-show="String(gratiaProviderForm.kind || gratiaProviderForm.name || '').toLowerCase() === 'azure'" x-cloak data-testid="v2-providers-azure-fields">
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('models.azureEndpoint', 'Azure / Foundry endpoint')"></span>
+              <input x-model="gratiaProviderForm.azureEndpoint" type="url" class="g2-input g2-cell-mono" placeholder="https://….openai.azure.com" data-testid="v2-providers-form-azure-endpoint" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('models.azureDeployments', 'Deployment aliases (JSON)')"></span>
+              <textarea x-model="gratiaProviderForm.azureAliasesJson" rows="3" class="g2-input g2-cell-mono" placeholder='{"gpt-4o":"my-gpt4o-deployment"}' data-testid="v2-providers-form-azure-aliases"></textarea>
+              <p class="g2-field__hint" x-text="t('models.azureDeploymentsHint', 'Map model names used in Gratia to Azure deployment names. Stored on the provider and synced to Bifrost.')"></p>
+            </label>
+          </div>
           <label class="g2-field">
             <span class="g2-field__label"><span x-text="t('models.apiKey', 'API key')"></span> <span x-text="gratiaProviderEditing ? '' : '*'"></span></span>
             <input

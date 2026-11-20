@@ -6,12 +6,11 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
-	"gratia/internal/retrieval"
-
+	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
 )
 
-func DefaultSearchTool(queries *db.Queries, vectors *retrieval.EinoHybridRetriever) agents.Tool {
+func DefaultSearchTool(queries *db.Queries, vectors retriever.Retriever) agents.Tool {
 	_ = queries
 	return agents.Tool{
 		Name:        "search_knowledge",

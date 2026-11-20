@@ -60,6 +60,8 @@ export const prerender = true;
         <option value="minio" x-text="t('datasources.kindMinio', 'MinIO')"></option>
         <option value="drive" x-text="t('datasources.kindDrive', 'Drive')"></option>
         <option value="git" x-text="t('datasources.kindGit', 'Git')"></option>
+        <option value="azure_blob" x-text="t('datasources.kindAzureBlob', 'Azure Blob')"></option>
+        <option value="azure_ai_search" x-text="t('datasources.kindAzureSearch', 'Azure AI Search')"></option>
       </select>
       <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-datasources-status" @change="page = 1; selectedIds = []">
         <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
@@ -156,6 +158,8 @@ export const prerender = true;
                 <option value="minio" x-text="t('datasources.kindMinio', 'MinIO')"></option>
                 <option value="drive" x-text="t('datasources.kindDrive', 'Drive')"></option>
                 <option value="git" x-text="t('datasources.kindGit', 'Git')"></option>
+                <option value="azure_blob" x-text="t('datasources.kindAzureBlob', 'Azure Blob')"></option>
+                <option value="azure_ai_search" x-text="t('datasources.kindAzureSearch', 'Azure AI Search')"></option>
               </select>
             </label>
           </div>
@@ -230,6 +234,14 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('common.serviceAccountJson', 'Service account JSON')"></span>
               <textarea x-model="form.service_account_json_text" rows="10" class="g2-input g2-cell-mono" placeholder='{"type":"service_account","project_id":"…",…}' data-testid="v2-datasources-form-drive-sa"></textarea>
               <p class="g2-field__hint" x-show="editing" x-text="t('datasources.leaveEmptySa', 'Leave empty to keep the existing service account JSON.')"></p>
+            </label>
+          </div>
+
+          <div x-show="isAzureKind(form.kind)" data-testid="v2-datasources-fields-azure">
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('datasources.azureConfigJson', 'Azure config JSON')"></span>
+              <textarea x-model="form.azure_config_json_text" rows="8" class="g2-input g2-cell-mono" placeholder='{"account_url":"…","container":"docs","auth_type":"account_key"} or Search {"mode":"index","endpoint":"…","index_name":"idx","auth_type":"api_key"}' data-testid="v2-datasources-form-azure-json"></textarea>
+              <p class="g2-field__hint" x-show="editing" x-text="t('datasources.leaveEmptyAzure', 'Leave empty to keep the existing Azure config.')"></p>
             </label>
           </div>
 
@@ -380,6 +392,7 @@ export const prerender = true;
         },
         isSqlKind(kind) { return kind === 'postgres' || kind === 'mysql'; },
         isS3Kind(kind) { return kind === 's3' || kind === 'minio'; },
+        isAzureKind(kind) { return kind === 'azure_blob' || kind === 'azure_ai_search'; },
         fmtProbed(d) {
           const raw = this.lastProbedOf(d);
           if (!raw) return '—';
@@ -483,6 +496,7 @@ export const prerender = true;
             user_name: '',
             user_pat: '',
             service_account_json_text: '',
+            azure_config_json_text: '',
           };
         },
 
@@ -535,6 +549,15 @@ export const prerender = true;
             form.service_account_json_text = Object.keys(sa).length
               ? JSON.stringify(sa, null, 2)
               : '';
+          } else if (this.isAzureKind(kind)) {
+            const redacted = { ...cfg };
+            if (redacted.account_key) redacted.account_key = '';
+            if (redacted.api_key) redacted.api_key = '';
+            if (redacted.client_secret) redacted.client_secret = '';
+            if (redacted.sas_token) redacted.sas_token = '';
+            form.azure_config_json_text = Object.keys(cfg).length
+              ? JSON.stringify(redacted, null, 2)
+              : '';
           }
           this.form = form;
           this.modalOpen = true;
@@ -576,6 +599,24 @@ export const prerender = true;
                 user_pat: pat,
               },
             };
+          }
+          if (this.isAzureKind(kind)) {
+            const raw = String(this.form.azure_config_json_text || '').trim();
+            if (!raw) {
+              if (this.editing && prev && Object.keys(prev).length) {
+                return { config: { ...prev } };
+              }
+              return { error: 'Azure config JSON is required.' };
+            }
+            try {
+              const parsed = JSON.parse(raw);
+              if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                return { error: 'Azure config JSON must be an object.' };
+              }
+              return { config: parsed };
+            } catch (_e) {
+              return { error: 'Invalid Azure config JSON.' };
+            }
           }
           if (this.isS3Kind(kind)) {
             let secret = String(this.form.aws_secret_access_key || '');

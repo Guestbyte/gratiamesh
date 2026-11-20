@@ -318,6 +318,37 @@
           }
         },
 
+        async testAzureSearch(k) {
+          if (!k?.id) return;
+          this.saving = true;
+          this.azureSearchTestMsg = '';
+          this.detailError = '';
+          try {
+            const q = String(this.azureSearchTestQuery || '').trim() || 'what is covered?';
+            const res = await fetch(`/api/v1/knowledge/${k.id}/azure-search-test`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ query: q, top: 3 }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Test query failed.';
+              this.azureSearchTestMsg = this.detailError;
+              return;
+            }
+            const hits = data.sample || data.results || [];
+            this.azureSearchTestMsg = hits.length
+              ? hits.map((h, i) => `${i + 1}. ${h.title || h.document_id || h.id || 'hit'} (${h.score ?? ''})`).join('\n')
+              : (data.ok ? `OK · ${data.hits || 0} hits` : (data.error || data.message || 'No hits.'));
+          } catch (e) {
+            this.detailError = e.message || 'Test query failed.';
+            this.azureSearchTestMsg = this.detailError;
+          } finally {
+            this.saving = false;
+          }
+        },
+
         async reindex(k) {
           if (!k?.id) return;
           const ok = await window.gmConfirm({

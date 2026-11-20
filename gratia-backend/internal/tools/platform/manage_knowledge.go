@@ -372,6 +372,8 @@ func actionSyncKnowledge(ctx context.Context, queries *db.Queries, args json.Raw
 		err = knowledgesvc.EnqueueKnowledgeRSSSync(ctx, queries, k.ID, trigger)
 	case "microsoft365":
 		err = knowledgesvc.EnqueueKnowledgeMicrosoft365Sync(ctx, queries, k.ID, trigger)
+	case "azure_blob":
+		err = knowledgesvc.EnqueueKnowledgeAzureBlobSync(ctx, queries, k.ID, trigger)
 	default:
 		return "", fmt.Errorf("source_type %q has no sync (use reindex for files/graph)", k.SourceType)
 	}

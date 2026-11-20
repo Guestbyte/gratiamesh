@@ -11,11 +11,10 @@ import (
 	"gratia/internal/guardrails"
 	"gratia/internal/metrics"
 	"gratia/internal/observability"
-	"gratia/internal/retrieval"
-
 	"gratia/internal/agents/contextpolicy"
 
 	"github.com/cloudwego/eino/components/model"
+	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
@@ -46,7 +45,7 @@ type SupervisorConfig struct {
 	MaxExpandPerDiscover int
 	SubAgents            map[string]*SubAgent
 	MessageStore         memory.Store
-	Retriever            *retrieval.EinoHybridRetriever
+	Retriever            retriever.Retriever
 	ChatModel            model.ToolCallingChatModel
 	// RagMode controls pre-inject retrieval (always / tool_only / auto).
 	RagMode string

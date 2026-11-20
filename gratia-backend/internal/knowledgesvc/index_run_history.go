@@ -27,6 +27,7 @@ const (
 	IndexTriggerGitSync     = "git_sync"
 	IndexTriggerWebSync          = "web_sync"
 	IndexTriggerMicrosoft365Sync = "microsoft365_sync"
+	IndexTriggerAzureBlobSync    = "azure_blob_sync"
 	IndexTriggerManualSync       = "manual_sync"
 	IndexTriggerScheduled   = "scheduled_sync"
 	IndexTriggerInitialSync = "initial_sync"
@@ -227,6 +228,8 @@ func indexRunTriggerFromOwner(owner string) string {
 		return IndexTriggerWebSync
 	case IndexOwnerMicrosoft365Sync:
 		return IndexTriggerMicrosoft365Sync
+	case IndexOwnerAzureBlobSync:
+		return IndexTriggerAzureBlobSync
 	default:
 		return ""
 	}

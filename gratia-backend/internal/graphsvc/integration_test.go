@@ -77,12 +77,12 @@ func TestPartitionKnowledgeIDs_graphOnly(t *testing.T) {
 	}
 	t.Cleanup(func() { _, _ = q.DeleteKnowledge(ctx, g.ID) })
 
-	v, graphIDs, err := PartitionKnowledgeIDs(ctx, q, []uuid.UUID{g.ID})
+	v, graphIDs, remote, err := PartitionKnowledgeIDs(ctx, q, []uuid.UUID{g.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(v) != 0 || len(graphIDs) != 1 {
-		t.Fatalf("v=%v graph=%v", v, graphIDs)
+	if len(v) != 0 || len(graphIDs) != 1 || len(remote) != 0 {
+		t.Fatalf("v=%v graph=%v remote=%v", v, graphIDs, remote)
 	}
 }
 
@@ -115,7 +115,7 @@ func TestPartitionKnowledgeIDs_mixed(t *testing.T) {
 		t.Skip("no vector knowledge in DB for mixed partition test")
 	}
 
-	vectorIDs, graphIDs, err := PartitionKnowledgeIDs(ctx, q, []uuid.UUID{vectorID, g.ID})
+	vectorIDs, graphIDs, remoteIDs, err := PartitionKnowledgeIDs(ctx, q, []uuid.UUID{vectorID, g.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,5 +124,8 @@ func TestPartitionKnowledgeIDs_mixed(t *testing.T) {
 	}
 	if len(vectorIDs) != 1 || vectorIDs[0] != vectorID {
 		t.Fatalf("vectorIDs=%v", vectorIDs)
+	}
+	if len(remoteIDs) != 0 {
+		t.Fatalf("remoteIDs=%v", remoteIDs)
 	}
 }

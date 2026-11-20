@@ -74,9 +74,14 @@ type UpdateKnowledgeRequest struct {
 	GraphConfig        json.RawMessage `json:"graph_config,omitempty"`
 	ExtractionMode     *string         `json:"extraction_mode,omitempty"`
 	ExtractionOCRMode  *string         `json:"extraction_ocr_mode,omitempty"`
-	DiscoveryProfile   *string         `json:"discovery_profile,omitempty"`
-	ContainsPII        *bool           `json:"contains_pii,omitempty"`
-	DataClassification *string         `json:"data_classification,omitempty"`
+	DiscoveryProfile         *string         `json:"discovery_profile,omitempty"`
+	ContainsPII              *bool           `json:"contains_pii,omitempty"`
+	DataClassification       *string         `json:"data_classification,omitempty"`
+	AzureBlobConnectionMode  *string         `json:"azure_blob_connection_mode,omitempty"`
+	AzureBlobInlineConfig    json.RawMessage `json:"azure_blob_inline_config,omitempty"`
+	AzureBlobPrefix          *string         `json:"azure_blob_prefix,omitempty"`
+	AzureBlobFilePattern     *string         `json:"azure_blob_file_pattern,omitempty"`
+	DatasourceID             *string         `json:"datasource_id,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -405,6 +410,15 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge", err)
 		return
+	}
+
+	if current.SourceType == "azure_blob" {
+		if patched, perr := patchAzureBlobKnowledgeConfig(ctx, queries, current, req); perr != nil {
+			httpx.WriteErrorFromErr(w, http.StatusBadRequest, perr)
+			return
+		} else if patched != nil {
+			k = *patched
+		}
 	}
 
 	if updates.ScheduleChanged {

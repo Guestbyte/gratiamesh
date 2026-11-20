@@ -68,8 +68,10 @@ export const prerender = true;
         <option value="web" x-text="t('knowledge.sourceWeb', 'Web')"></option>
         <option value="rss" x-text="t('knowledge.sourceRss', 'RSS')"></option>
         <option value="graph" x-text="t('knowledge.sourceGraph', 'Graph')"></option>
-        <option value="microsoft365" x-text="t('knowledge.sourceM365', 'Microsoft 365')"></option>
-      </select>
+                <option value="microsoft365" x-text="t('knowledge.sourceM365', 'Microsoft 365')"></option>
+                <option value="azure_blob" x-text="t('knowledge.sourceAzureBlob', 'Azure Blob')"></option>
+                <option value="azure_ai_search" x-text="t('knowledge.sourceAzureSearch', 'Azure AI Search')"></option>
+              </select>
       <select x-model="docsFilter" class="g2-input g2-input--select" data-testid="v2-knowledge-docs-filter" @change="page = 1; selectedIds = []">
         <option value="" x-text="t('knowledge.anyDocs', 'Any docs')"></option>
         <option value="has" x-text="t('knowledge.hasDocuments', 'Has documents')"></option>
@@ -175,13 +177,15 @@ export const prerender = true;
                 <option value="rss" x-text="t('knowledge.sourceRss', 'RSS')"></option>
                 <option value="graph" x-text="t('knowledge.sourceGraphMemory', 'Graph memory')"></option>
                 <option value="microsoft365" x-text="t('knowledge.sourceM365', 'Microsoft 365')"></option>
+                <option value="azure_blob" x-text="t('knowledge.sourceAzureBlob', 'Azure Blob')"></option>
+                <option value="azure_ai_search" x-text="t('knowledge.sourceAzureSearch', 'Azure AI Search / Foundry IQ')"></option>
               </select>
             </label>
             <label class="g2-field g2-field--span">
               <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
               <textarea x-model="form.description" rows="2" class="g2-input" data-testid="v2-knowledge-form-description"></textarea>
             </label>
-            <label class="g2-field" x-show="form.source_type !== 'graph'">
+            <label class="g2-field" x-show="form.source_type !== 'graph' && form.source_type !== 'azure_ai_search'">
               <span class="g2-field__label" x-text="t('knowledge.embeddingModel', 'Embedding model *')"></span>
               <select x-model="form.embedding_llm_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-embedding">
                 <option value="" x-text="t('common.selectEllipsis', 'Select…')"></option>
@@ -428,6 +432,103 @@ export const prerender = true;
             </div>
           </div>
 
+          <!-- Azure Blob -->
+          <div x-show="!editing && form.source_type === 'azure_blob'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-azure-blob">
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.connection', 'Connection')"></span>
+              <select x-model="form.azure_blob_connection_mode" class="g2-input g2-input--select" data-testid="v2-knowledge-form-azure-blob-mode">
+                <option value="external_inline" x-text="t('knowledge.connExternalInline', 'External (inline credentials)')"></option>
+                <option value="external_datasource" x-text="t('knowledge.connExternalDatasource', 'External (datasource)')"></option>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('knowledge.azureBlobPrefix', 'Prefix')"></span>
+              <input x-model="form.azure_blob_prefix" class="g2-input g2-cell-mono" placeholder="docs/" data-testid="v2-knowledge-form-azure-blob-prefix" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('knowledge.filePattern', 'File pattern')"></span>
+              <input x-model="form.azure_blob_file_pattern" class="g2-input g2-cell-mono" placeholder="*" data-testid="v2-knowledge-form-azure-blob-pattern" />
+            </label>
+            <label class="g2-field g2-field--span" x-show="form.azure_blob_connection_mode === 'external_datasource'">
+              <span class="g2-field__label" x-text="t('common.datasource', 'Datasource')"></span>
+              <select x-model="form.datasource_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-azure-blob-ds">
+                <option value="" x-text="t('common.selectEllipsis', 'Select…')"></option>
+                <template x-for="d in datasourcesByKind(['azure_blob'])" :key="d.id">
+                  <option :value="d.id" x-text="d.name"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field g2-field--span" x-show="form.azure_blob_connection_mode !== 'external_datasource'">
+              <span class="g2-field__label" x-text="t('knowledge.inlineConfigJson', 'Inline config JSON')"></span>
+              <textarea x-model="form.azure_blob_inline_json" rows="5" class="g2-input g2-cell-mono" placeholder='{"account_url":"https://….blob.core.windows.net","container":"docs","auth_type":"account_key","account_key":"…"}' data-testid="v2-knowledge-form-azure-blob-json"></textarea>
+              <span class="g2-field__hint" x-text="t('knowledge.azureBlobAuthHint', 'auth_type: account_key | sas | client_secret | managed_identity. For client_secret include tenant_id, client_id, client_secret.')"></span>
+            </label>
+          </div>
+
+          <!-- Azure AI Search / Foundry IQ -->
+          <div x-show="!editing && form.source_type === 'azure_ai_search'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-azure-search">
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('knowledge.azureSearchMode', 'Mode')"></span>
+              <select x-model="form.azure_search_mode" class="g2-input g2-input--select" data-testid="v2-knowledge-form-azure-search-mode">
+                <option value="index" x-text="t('knowledge.azureSearchModeIndex', 'Search index')"></option>
+                <option value="knowledge_base" x-text="t('knowledge.azureSearchModeKB', 'Foundry IQ knowledge base')"></option>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.connection', 'Connection')"></span>
+              <select x-model="form.azure_search_connection_mode" class="g2-input g2-input--select" data-testid="v2-knowledge-form-azure-search-conn">
+                <option value="external_inline" x-text="t('knowledge.connExternalInline', 'External (inline credentials)')"></option>
+                <option value="external_datasource" x-text="t('knowledge.connExternalDatasource', 'External (datasource)')"></option>
+              </select>
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('knowledge.azureSearchEndpoint', 'Endpoint')"></span>
+              <input x-model="form.azure_search_endpoint" class="g2-input g2-cell-mono" placeholder="https://….search.windows.net" data-testid="v2-knowledge-form-azure-search-endpoint" />
+            </label>
+            <label class="g2-field" x-show="form.azure_search_mode === 'index'">
+              <span class="g2-field__label" x-text="t('knowledge.azureSearchIndex', 'Index name')"></span>
+              <input x-model="form.azure_search_index" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-azure-search-index" />
+            </label>
+            <label class="g2-field" x-show="form.azure_search_mode === 'knowledge_base'">
+              <span class="g2-field__label" x-text="t('knowledge.azureSearchKB', 'Knowledge base name')"></span>
+              <input x-model="form.azure_search_kb" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-azure-search-kb" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('knowledge.azureSearchAuth', 'Auth')"></span>
+              <select x-model="form.azure_search_auth" class="g2-input g2-input--select" data-testid="v2-knowledge-form-azure-search-auth">
+                <option value="key">API key</option>
+                <option value="entra">Entra client credentials</option>
+                <option value="managed_identity">Managed identity</option>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('knowledge.azureSearchIdField', 'id_field')"></span>
+              <input x-model="form.azure_search_id_field" class="g2-input g2-cell-mono" placeholder="id" data-testid="v2-knowledge-form-azure-search-id-field" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('knowledge.azureSearchTitleField', 'title_field')"></span>
+              <input x-model="form.azure_search_title_field" class="g2-input g2-cell-mono" placeholder="title" data-testid="v2-knowledge-form-azure-search-title-field" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('knowledge.azureSearchContentFields', 'content_fields (comma-separated)')"></span>
+              <input x-model="form.azure_search_content_fields" class="g2-input g2-cell-mono" placeholder="content,chunk" data-testid="v2-knowledge-form-azure-search-content-fields" />
+            </label>
+            <label class="g2-field g2-field--span" x-show="form.azure_search_connection_mode === 'external_datasource'">
+              <span class="g2-field__label" x-text="t('common.datasource', 'Datasource')"></span>
+              <select x-model="form.datasource_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-azure-search-ds">
+                <option value="" x-text="t('common.selectEllipsis', 'Select…')"></option>
+                <template x-for="d in datasourcesByKind(['azure_ai_search'])" :key="d.id">
+                  <option :value="d.id" x-text="d.name"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field g2-field--span" x-show="form.azure_search_connection_mode !== 'external_datasource' && form.azure_search_auth === 'key'">
+              <span class="g2-field__label" x-text="t('knowledge.azureSearchKey', 'Query / admin key')"></span>
+              <input x-model="form.azure_search_api_key" type="password" class="g2-input" autocomplete="off" data-testid="v2-knowledge-form-azure-search-key" />
+            </label>
+            <p class="g2-field__hint g2-field--span" x-text="t('knowledge.azureSearchRemoteHint', 'Remote collection: no local documents or reindex. After create, use Test query on the detail panel.')"></p>
+          </div>
+
           <!-- Graph -->
           <div x-show="!editing && form.source_type === 'graph'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-graph">
             <label class="g2-field g2-field--span">
@@ -466,14 +567,23 @@ export const prerender = true;
         </header>
         <div class="g2-dialog__body" x-show="detail">
           <div class="g2-detail-actions">
-            <label class="g2-btn g2-btn--primary" x-show="detail && sourceType(detail) !== 'graph'" data-testid="v2-knowledge-upload">
+            <label class="g2-btn g2-btn--primary" x-show="detail && sourceType(detail) !== 'graph' && sourceType(detail) !== 'azure_ai_search'" data-testid="v2-knowledge-upload">
               <span x-text="t('common.upload', 'Upload')"></span>
               <input type="file" class="g2-sr-only" multiple @change="uploadDocs($event)" :disabled="!!saving" />
             </label>
             <button type="button" class="g2-btn" x-show="detail && isSyncable(sourceType(detail))" @click="syncOne(detail)" :disabled="!!saving" data-testid="v2-knowledge-sync" x-text="t('common.sync', 'Sync')"></button>
-            <button type="button" class="g2-btn" x-show="detail && sourceType(detail) !== 'graph'" @click="reindex(detail)" :disabled="!!saving" data-testid="v2-knowledge-detail-reindex" x-text="t('common.reindex', 'Reindex')"></button>
+            <button type="button" class="g2-btn" x-show="detail && sourceType(detail) !== 'graph' && sourceType(detail) !== 'azure_ai_search'" @click="reindex(detail)" :disabled="!!saving" data-testid="v2-knowledge-detail-reindex" x-text="t('common.reindex', 'Reindex')"></button>
+            <button type="button" class="g2-btn g2-btn--primary" x-show="detail && isRemoteSearch(sourceType(detail))" @click="testAzureSearch(detail)" :disabled="!!saving" data-testid="v2-knowledge-azure-search-test" x-text="t('knowledge.testQuery', 'Test query')"></button>
             <button type="button" class="g2-btn" @click="openEdit(detail)" data-testid="v2-knowledge-detail-edit" x-text="t('common.edit', 'Edit')"></button>
             <button type="button" class="g2-btn g2-btn--danger" @click="deleteOne(detail, true)" :disabled="!!saving" data-testid="v2-knowledge-detail-delete" x-text="t('common.delete', 'Delete')"></button>
+          </div>
+          <div x-show="detail && isRemoteSearch(sourceType(detail))" class="g2-source-block" data-testid="v2-knowledge-azure-search-panel">
+            <p class="g2-field__hint" x-text="t('knowledge.azureSearchRemoteDetail', 'Remote Azure AI Search / Foundry IQ collection. Documents stay in Azure; Gratia queries them at runtime.')"></p>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('knowledge.testQuery', 'Test query')"></span>
+              <input x-model="azureSearchTestQuery" class="g2-input" data-testid="v2-knowledge-azure-search-test-query" />
+            </label>
+            <p x-show="azureSearchTestMsg" class="g2-cell-mono" style="white-space:pre-wrap" x-text="azureSearchTestMsg" data-testid="v2-knowledge-azure-search-test-msg"></p>
           </div>
           <p x-show="detailError" x-cloak class="g2-error" x-text="detailError"></p>
 

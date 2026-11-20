@@ -39,7 +39,7 @@
     openGratiaProviderCreate() {
       this.gratiaProviderEditing = false;
       this.gratiaProviderEditingId = '';
-      this.gratiaProviderForm = { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true };
+      this.gratiaProviderForm = { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true, azureEndpoint: '', azureAliasesJson: '' };
       this.gratiaProviderFormError = '';
       this.gratiaProviderModalOpen = true;
     },
@@ -48,6 +48,11 @@
       this.gratiaProviderEditing = true;
       this.gratiaProviderEditingId = p.id;
       const hasKey = !!p.has_api_key;
+      let cfg = {};
+      try {
+        cfg = typeof p.config === 'string' ? JSON.parse(p.config || '{}') : (p.config || {});
+      } catch (_e) { cfg = {}; }
+      const aliases = cfg.azure_deployments || cfg.deployments || null;
       this.gratiaProviderForm = {
         displayName: p.display_name || p.name || '',
         name: p.name || '',
@@ -55,6 +60,8 @@
         upstream: p.upstream || 'bifrost',
         apiKey: hasKey ? this.gratiaProviderKeyMask : '',
         enabled: p.enabled !== false,
+        azureEndpoint: cfg.base_url || cfg.endpoint || '',
+        azureAliasesJson: aliases ? JSON.stringify(aliases, null, 2) : '',
       };
       this.gratiaProviderFormError = '';
       this.gratiaProviderModalOpen = true;
@@ -96,15 +103,36 @@
         this.gratiaProviderFormError = this.t('models.providerApiKeyRequired', 'API key is required for a new provider credential.');
         return;
       }
+      const kind = (this.gratiaProviderForm.kind || '').trim() || undefined;
       const body = {
         name,
         display_name: displayName,
-        kind: (this.gratiaProviderForm.kind || '').trim() || undefined,
+        kind,
         upstream: (this.gratiaProviderForm.upstream || 'bifrost').trim(),
         enabled: !!this.gratiaProviderForm.enabled,
       };
       const apiKey = (this.gratiaProviderForm.apiKey || '').trim();
       if (apiKey && apiKey !== this.gratiaProviderKeyMask) body.api_key = apiKey;
+      if (String(kind || name).toLowerCase() === 'azure') {
+        const cfg = {};
+        const ep = String(this.gratiaProviderForm.azureEndpoint || '').trim();
+        if (ep) cfg.base_url = ep.replace(/\/+$/, '');
+        const rawAliases = String(this.gratiaProviderForm.azureAliasesJson || '').trim();
+        if (rawAliases) {
+          try {
+            const parsed = JSON.parse(rawAliases);
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              this.gratiaProviderFormError = this.t('models.azureAliasesInvalid', 'Deployment aliases must be a JSON object.');
+              return;
+            }
+            cfg.azure_deployments = parsed;
+          } catch (_e) {
+            this.gratiaProviderFormError = this.t('models.azureAliasesInvalid', 'Deployment aliases must be a JSON object.');
+            return;
+          }
+        }
+        body.config = cfg;
+      }
       this.gratiaProvidersSaving = true;
       this.gratiaProviderFormError = '';
       try {

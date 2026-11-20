@@ -219,6 +219,13 @@ func enqueueBackgroundJob(ctx context.Context, q *db.Queries, kind string, args 
 		// not run the same phase twice while one is pending/running.
 		opts.DedupeKey = "s3:" + s.KnowledgeID.String() + ":" + phase
 	}
+	if s, ok := args.(SyncAzureBlobJobArgs); ok {
+		phase := strings.TrimSpace(s.Phase)
+		if phase == "" {
+			phase = "list"
+		}
+		opts.DedupeKey = "azure_blob:" + s.KnowledgeID.String() + ":" + phase
+	}
 	return jobqueue.EnqueueWithOpts(ctx, q, kind, args, maxAttempts, opts)
 }
 
