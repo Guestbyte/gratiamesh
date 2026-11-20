@@ -47,10 +47,11 @@ type Snapshot struct {
 	ChatMemoryLimit     int             `json:"chat_memory_limit"`
 	TokenQuota          json.RawMessage `json:"token_quota,omitempty"`
 	RunBudget           json.RawMessage `json:"run_budget,omitempty"`
-	RequireRagCitation  *bool           `json:"require_rag_citation,omitempty"`
-	ReasoningEffort     *string         `json:"reasoning_effort,omitempty"`
-	ContextPolicy       json.RawMessage `json:"context_policy,omitempty"`
-	OrchestrationConfig json.RawMessage `json:"orchestration_config,omitempty"`
+	RequireRagCitation   *bool           `json:"require_rag_citation,omitempty"`
+	RequireLiteralQuotes *bool           `json:"require_literal_quotes,omitempty"`
+	ReasoningEffort      *string         `json:"reasoning_effort,omitempty"`
+	ContextPolicy        json.RawMessage `json:"context_policy,omitempty"`
+	OrchestrationConfig  json.RawMessage `json:"orchestration_config,omitempty"`
 }
 
 // FieldChange is one field-level diff entry (plan §3.2).
@@ -101,10 +102,11 @@ func SnapshotFromAgent(a db.GratiaAgent) Snapshot {
 		ChatMemoryLimit:     int(a.ChatMemoryLimit),
 		TokenQuota:          rawJSON(a.TokenQuota),
 		RunBudget:           rawJSON(a.RunBudget),
-		RequireRagCitation:  boolPtr(a.RequireRagCitation),
-		ReasoningEffort:     textPtr(a.ReasoningEffort),
-		ContextPolicy:       rawJSON(a.ContextPolicy),
-		OrchestrationConfig: rawJSON(a.OrchestrationConfig),
+		RequireRagCitation:   boolPtr(a.RequireRagCitation),
+		RequireLiteralQuotes: boolPtr(a.RequireLiteralQuotes),
+		ReasoningEffort:      textPtr(a.ReasoningEffort),
+		ContextPolicy:        rawJSON(a.ContextPolicy),
+		OrchestrationConfig:  rawJSON(a.OrchestrationConfig),
 	}
 	if a.LLMID.Valid {
 		id := a.LLMID.UUID
@@ -150,10 +152,11 @@ func liveParamsFromSnapshot(agentID uuid.UUID, snap Snapshot) db.UpdateAgentLive
 		ChatMemoryLimit:     int32From(snap.ChatMemoryLimit),
 		TokenQuota:          jsonBytes(snap.TokenQuota),
 		RunBudget:           jsonBytes(snap.RunBudget),
-		RequireRagCitation:  boolFrom(snap.RequireRagCitation),
-		ReasoningEffort:     pgText(snap.ReasoningEffort),
-		ContextPolicy:       jsonBytes(snap.ContextPolicy),
-		OrchestrationConfig: jsonBytes(snap.OrchestrationConfig),
+		RequireRagCitation:   boolFrom(snap.RequireRagCitation),
+		RequireLiteralQuotes: boolFrom(snap.RequireLiteralQuotes),
+		ReasoningEffort:      pgText(snap.ReasoningEffort),
+		ContextPolicy:        jsonBytes(snap.ContextPolicy),
+		OrchestrationConfig:  jsonBytes(snap.OrchestrationConfig),
 	}
 	if snap.LLMID != nil {
 		p.LLMID = uuid.NullUUID{UUID: *snap.LLMID, Valid: true}
@@ -296,6 +299,7 @@ func Diff(from, to Snapshot) []FieldChange {
 		{"token_quota", jsonEq(from.TokenQuota, to.TokenQuota), jsonPreview(from.TokenQuota), jsonPreview(to.TokenQuota)},
 		{"run_budget", jsonEq(from.RunBudget, to.RunBudget), jsonPreview(from.RunBudget), jsonPreview(to.RunBudget)},
 		{"require_rag_citation", valEq(from.RequireRagCitation, to.RequireRagCitation), deref(from.RequireRagCitation), deref(to.RequireRagCitation)},
+		{"require_literal_quotes", valEq(from.RequireLiteralQuotes, to.RequireLiteralQuotes), deref(from.RequireLiteralQuotes), deref(to.RequireLiteralQuotes)},
 		{"reasoning_effort", valEq(from.ReasoningEffort, to.ReasoningEffort), deref(from.ReasoningEffort), deref(to.ReasoningEffort)},
 		{"context_policy", jsonEq(from.ContextPolicy, to.ContextPolicy), jsonPreview(from.ContextPolicy), jsonPreview(to.ContextPolicy)},
 		{"orchestration_config", jsonEq(from.OrchestrationConfig, to.OrchestrationConfig), jsonPreview(from.OrchestrationConfig), jsonPreview(to.OrchestrationConfig)},

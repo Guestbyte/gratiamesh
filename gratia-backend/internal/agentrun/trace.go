@@ -10,6 +10,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 )
 
 const (
@@ -46,6 +47,7 @@ type persistedCitation struct {
 // TraceMeta is optional audit metadata folded into agent_run_traces JSONB.
 type TraceMeta struct {
 	Citations     []agents.CitationHit
+	QuoteClaims   []guardrails.QuoteClaim
 	GuardrailKind string
 	SchemaOK      *bool
 	SchemaError   string
@@ -54,16 +56,17 @@ type TraceMeta struct {
 }
 
 type persistedRunTrace struct {
-	Tools         []persistedToolHit    `json:"tools,omitempty"`
-	KnowledgeHits []agents.KnowledgeHit `json:"knowledge_hits,omitempty"`
-	Citations     []persistedCitation   `json:"citations,omitempty"`
-	ErrorClass    string                `json:"error_class,omitempty"`
-	DoomLoop      bool                  `json:"doom_loop,omitempty"`
-	GuardrailKind string                `json:"guardrail_kind,omitempty"`
-	SchemaOK      *bool                 `json:"schema_ok,omitempty"`
-	SchemaError   string                `json:"schema_error,omitempty"`
-	AgentVersion  int32                 `json:"agent_version,omitempty"`
-	PromptHash    string                `json:"prompt_hash,omitempty"`
+	Tools         []persistedToolHit       `json:"tools,omitempty"`
+	KnowledgeHits []agents.KnowledgeHit    `json:"knowledge_hits,omitempty"`
+	Citations     []persistedCitation      `json:"citations,omitempty"`
+	QuoteClaims   []guardrails.QuoteClaim  `json:"quote_claims,omitempty"`
+	ErrorClass    string                   `json:"error_class,omitempty"`
+	DoomLoop      bool                     `json:"doom_loop,omitempty"`
+	GuardrailKind string                   `json:"guardrail_kind,omitempty"`
+	SchemaOK      *bool                    `json:"schema_ok,omitempty"`
+	SchemaError   string                   `json:"schema_error,omitempty"`
+	AgentVersion  int32                    `json:"agent_version,omitempty"`
+	PromptHash    string                   `json:"prompt_hash,omitempty"`
 }
 
 func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeHit, runErr error, meta TraceMeta) ([]byte, error) {
@@ -109,6 +112,9 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 			Via:         c.Via,
 		})
 	}
+	if len(meta.QuoteClaims) > 0 {
+		trace.QuoteClaims = meta.QuoteClaims
+	}
 	if runErr != nil {
 		trace.ErrorClass = classifyRunError(runErr)
 	}
@@ -145,6 +151,7 @@ func promptHashForAgent(agent db.GratiaAgent) string {
 func traceMetaFromResult(agent db.GratiaAgent, result Result) TraceMeta {
 	return TraceMeta{
 		Citations:     result.Citations,
+		QuoteClaims:   result.QuoteClaims,
 		GuardrailKind: result.GuardrailKind,
 		SchemaOK:      result.SchemaOK,
 		SchemaError:   result.SchemaError,

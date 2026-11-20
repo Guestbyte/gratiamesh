@@ -385,6 +385,9 @@ func marshalAgentChatCompletion(agent db.GratiaAgent, result agentrun.Result, pu
 			"completion_tokens_details": map[string]interface{}{},
 		},
 	}
+	if ext := agentrun.BuildGratiaExtension(result); ext != nil {
+		resp["gratia"] = ext
+	}
 	return json.Marshal(resp)
 }
 
@@ -435,7 +438,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 			fallback := agentrun.BuildEmptyFallbackMessage(agent, runErr)
 			writeOpenAIChatStreamChunk(w, flusher, genID, publicModelID, map[string]interface{}{"role": "assistant"}, "")
 			writeOpenAIChatStreamChunk(w, flusher, genID, publicModelID, map[string]interface{}{"content": fallback.Content}, "stop")
-			writeAgentChatStreamDone(w, flusher, genID, publicModelID, usageAcc)
+			writeAgentChatStreamDone(w, flusher, genID, publicModelID, usageAcc, nil)
 			return nil
 		}
 		return runErr
@@ -456,7 +459,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 		finishReason = "tool_calls"
 	}
 	writeOpenAIChatStreamChunk(w, flusher, genID, publicModelID, map[string]interface{}{}, finishReason)
-	writeAgentChatStreamDone(w, flusher, genID, publicModelID, usageAcc)
+	writeAgentChatStreamDone(w, flusher, genID, publicModelID, usageAcc, agentrun.BuildGratiaExtension(result))
 	return nil
 }
 
@@ -489,23 +492,29 @@ func writeOpenAIChatStreamChunk(w http.ResponseWriter, flusher http.Flusher, id,
 	}
 }
 
-func writeAgentChatStreamDone(w http.ResponseWriter, flusher http.Flusher, genID, model string, usage *llmgateway.UsageAccumulator) {
-	if usage != nil && (usage.PromptTokens > 0 || usage.CompletionTokens > 0) {
-		usageChunk := map[string]interface{}{
-			"id":      genID,
-			"object":  "chat.completion.chunk",
-			"created": time.Now().Unix(),
-			"model":   model,
-			"choices": []map[string]interface{}{},
-			"usage": map[string]interface{}{
-				"prompt_tokens":             usage.PromptTokens,
-				"completion_tokens":         usage.CompletionTokens,
-				"total_tokens":              usage.PromptTokens + usage.CompletionTokens,
-				"prompt_tokens_details":     map[string]interface{}{},
-				"completion_tokens_details": map[string]interface{}{},
-			},
+func writeAgentChatStreamDone(w http.ResponseWriter, flusher http.Flusher, genID, model string, usage *llmgateway.UsageAccumulator, gratia *agentrun.GratiaExtension) {
+	chunk := map[string]interface{}{
+		"id":      genID,
+		"object":  "chat.completion.chunk",
+		"created": time.Now().Unix(),
+		"model":   model,
+		"choices": []map[string]interface{}{},
+	}
+	hasUsage := usage != nil && (usage.PromptTokens > 0 || usage.CompletionTokens > 0)
+	if hasUsage {
+		chunk["usage"] = map[string]interface{}{
+			"prompt_tokens":             usage.PromptTokens,
+			"completion_tokens":         usage.CompletionTokens,
+			"total_tokens":              usage.PromptTokens + usage.CompletionTokens,
+			"prompt_tokens_details":     map[string]interface{}{},
+			"completion_tokens_details": map[string]interface{}{},
 		}
-		ub, _ := json.Marshal(usageChunk)
+	}
+	if gratia != nil {
+		chunk["gratia"] = gratia
+	}
+	if hasUsage || gratia != nil {
+		ub, _ := json.Marshal(chunk)
 		_, _ = io.WriteString(w, "data: "+string(ub)+"\n\n")
 	}
 	_, _ = io.WriteString(w, "data: [DONE]\n\n")

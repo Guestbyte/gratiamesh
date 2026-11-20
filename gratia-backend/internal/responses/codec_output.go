@@ -26,6 +26,7 @@ type ResponseObject struct {
 	Output  []map[string]any `json:"output"`
 	Usage   UsageBlock       `json:"usage"`
 	Created int64            `json:"created_at,omitempty"`
+	Gratia  any              `json:"gratia,omitempty"`
 }
 
 // MarshalAgentResponse builds a completed Response from an agent run.
@@ -75,6 +76,9 @@ func MarshalAgentResponse(publicID, publicModel string, result agentrun.Result, 
 			OutputTokens: usageAcc.CompletionTokens,
 			TotalTokens:  usageAcc.PromptTokens + usageAcc.CompletionTokens,
 		},
+	}
+	if ext := agentrun.BuildGratiaExtension(result); ext != nil {
+		obj.Gratia = ext
 	}
 	return json.Marshal(obj)
 }

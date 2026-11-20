@@ -47,11 +47,12 @@ type agentResponse struct {
 	TokenQuota          any                    `json:"tokenQuota,omitempty"`
 	RunBudget           any                    `json:"runBudget,omitempty"`
 	ContextPolicy       any                    `json:"contextPolicy,omitempty"`
-	RequireRAGCitation  bool                   `json:"requireRagCitation"`
-	RequireCitation     bool                   `json:"requireCitation"` // same DB flag; preferred API name
-	StreamResponses     bool                   `json:"streamResponses"`
-	ShowExecutionSteps  bool                   `json:"showExecutionSteps"`
-	OutputSchema        any                    `json:"outputSchema,omitempty"`
+	RequireRAGCitation   bool `json:"requireRagCitation"`
+	RequireCitation      bool `json:"requireCitation"` // same DB flag; preferred API name
+	RequireLiteralQuotes bool `json:"requireLiteralQuotes"`
+	StreamResponses      bool `json:"streamResponses"`
+	ShowExecutionSteps   bool `json:"showExecutionSteps"`
+	OutputSchema         any  `json:"outputSchema,omitempty"`
 	ToolHITL            any                    `json:"toolHitl,omitempty"`
 	ToolPolicy          any                    `json:"toolPolicy,omitempty"`
 	PIIPolicy           string                 `json:"piiPolicy"`
@@ -103,10 +104,11 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		TokenQuota:          tokenQuotaAPI(a.TokenQuota),
 		RunBudget:           tokenQuotaAPI(a.RunBudget),
 		ContextPolicy:       tokenQuotaAPI(a.ContextPolicy),
-		RequireRAGCitation:  a.RequireRagCitation,
-		RequireCitation:     a.RequireRagCitation,
-		StreamResponses:     a.StreamResponses,
-		ShowExecutionSteps:  a.ShowExecutionSteps,
+		RequireRAGCitation:   a.RequireRagCitation,
+		RequireCitation:      a.RequireRagCitation,
+		RequireLiteralQuotes: a.RequireLiteralQuotes && a.RequireRagCitation,
+		StreamResponses:      a.StreamResponses,
+		ShowExecutionSteps:   a.ShowExecutionSteps,
 		OutputSchema:        tokenQuotaAPI(a.OutputSchema),
 		ToolHITL:            tokenQuotaAPI(a.ToolHitl),
 		ToolPolicy:          tokenQuotaAPI(a.ToolPolicy),

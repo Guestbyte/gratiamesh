@@ -105,6 +105,7 @@ type AssistantRunMeta struct {
 	AgentUsed       string
 	ExecutionSteps  []map[string]any
 	Citations       []map[string]string
+	QuoteClaims     []map[string]any
 }
 
 // SetLastAssistantTelemetry writes usage, latency and optional run details
@@ -114,7 +115,7 @@ func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, session
 	if len(runMeta) > 0 {
 		rm = runMeta[0]
 	}
-	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 && len(tools) == 0 && len(rm.ExecutionSteps) == 0 && len(rm.Citations) == 0 && rm.ModelUsed == "" && rm.ReasoningEffort == "" && rm.AgentUsed == "" {
+	if tokensIn <= 0 && tokensOut <= 0 && latencyMs <= 0 && len(knowledges) == 0 && len(subagents) == 0 && len(tools) == 0 && len(rm.ExecutionSteps) == 0 && len(rm.Citations) == 0 && len(rm.QuoteClaims) == 0 && rm.ModelUsed == "" && rm.ReasoningEffort == "" && rm.AgentUsed == "" {
 		return
 	}
 	mid := LastMessageIDForSession(ctx, queries, sessionID, "assistant")
@@ -130,6 +131,9 @@ func SetLastAssistantTelemetry(ctx context.Context, queries *db.Queries, session
 	}
 	if len(rm.Citations) > 0 {
 		meta["citations"] = rm.Citations
+	}
+	if len(rm.QuoteClaims) > 0 {
+		meta["quote_claims"] = rm.QuoteClaims
 	}
 	if len(subagents) > 0 {
 		meta["subagents"] = subagents

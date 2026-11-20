@@ -161,7 +161,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		store = memory.NewSliceMessageStore(seedMsgs)
 	}
 
-	sysPrompt := enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent)
+	sysPrompt := withLiteralQuoteHint(enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent), agent)
 	if hasMemoryTools(toolList) {
 		sysPrompt = agentmemory.EnrichSystemPrompt(sysPrompt)
 	}
@@ -282,7 +282,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		AgentID:   agent.ID,
 		AgentName: agent.Name,
 		SystemPrompt: buildSupervisorSystemPrompt(
-			enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent),
+			withLiteralQuoteHint(enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent), agent),
 			toolList,
 		),
 		Tools:                toolList,

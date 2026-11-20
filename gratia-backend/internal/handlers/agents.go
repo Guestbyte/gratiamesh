@@ -143,6 +143,17 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if req.RequireLiteralQuotes.Set && req.RequireLiteralQuotes.Value && agent.RequireRagCitation {
+		agent, err = queries.UpdateAgentRequireLiteralQuotes(ctx, db.UpdateAgentRequireLiteralQuotesParams{
+			ID:                   agent.ID,
+			RequireLiteralQuotes: true,
+		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+
 	audit.Record(ctx, queries, audit.Event{
 		Action: "create", ResourceType: "agent",
 		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
@@ -342,6 +353,24 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		agent, err = queries.UpdateAgentOutputSchema(ctx, db.UpdateAgentOutputSchemaParams{
 			ID:           agent.ID,
 			OutputSchema: schemaBytes,
+		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+
+	if req.RequireLiteralQuotes.Set || req.RequireCitation.Set || req.RequireRAGCitation.Set {
+		literal := agent.RequireLiteralQuotes
+		if req.RequireLiteralQuotes.Set {
+			literal = req.RequireLiteralQuotes.Value
+		}
+		if !agent.RequireRagCitation {
+			literal = false
+		}
+		agent, err = queries.UpdateAgentRequireLiteralQuotes(ctx, db.UpdateAgentRequireLiteralQuotesParams{
+			ID:                   agent.ID,
+			RequireLiteralQuotes: literal,
 		})
 		if err != nil {
 			httpx.WriteInternalError(w, "handlers/agents", err)

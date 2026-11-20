@@ -180,6 +180,9 @@ func streamAgentResponsesNative(w http.ResponseWriter, ctx context.Context, star
 	}
 
 	respObj := responses.BuildCompletedFromAccumulator(publicID, publicModel, content, toolCalls, usageAcc)
+	if ext := agentrun.BuildGratiaExtension(result); ext != nil {
+		respObj.Gratia = ext
+	}
 	body, _ := responses.ResponseObjectToJSON(respObj)
 
 	if !liveDeltas && strings.TrimSpace(content) != "" {

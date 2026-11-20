@@ -402,6 +402,7 @@ func persistAgentAssistantTelemetry(ctx context.Context, queries *db.Queries, se
 	meta := assistantRunMetaForAgent(ctx, queries, agent)
 	meta.ExecutionSteps = runstep.Meta(result.ExecutionSteps)
 	meta.Citations = citationsForPersist(ctx, queries, result)
+	meta.QuoteClaims = quoteClaimsForPersist(result)
 	chatmedia.SetLastAssistantTelemetry(ctx, queries, sessionID, tokensIn, tokensOut, int32(time.Since(start).Milliseconds()), knowledges, subagents, toolExecutionsForPersist(result), meta)
 }
 
@@ -484,6 +485,36 @@ func citationsForPersist(ctx context.Context, queries *db.Queries, result agentr
 		}
 	}
 	return chatmedia.ResolveCitations(ctx, queries, in)
+}
+
+func quoteClaimsForPersist(result agentrun.Result) []map[string]any {
+	if len(result.QuoteClaims) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(result.QuoteClaims))
+	for _, c := range result.QuoteClaims {
+		m := map[string]any{
+			"quote":    c.Quote,
+			"verified": c.Verified,
+		}
+		if c.ChunkID != "" {
+			m["chunk_id"] = c.ChunkID
+		}
+		if c.KnowledgeID != "" {
+			m["knowledge_id"] = c.KnowledgeID
+		}
+		if c.DocumentID != "" {
+			m["document_id"] = c.DocumentID
+		}
+		if c.CharStart != nil {
+			m["char_start"] = *c.CharStart
+		}
+		if c.CharEnd != nil {
+			m["char_end"] = *c.CharEnd
+		}
+		out = append(out, m)
+	}
+	return out
 }
 
 // writeAgentStreamHeaders sets the SSE response headers and writes a

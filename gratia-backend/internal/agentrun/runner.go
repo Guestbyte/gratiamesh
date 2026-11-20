@@ -61,6 +61,9 @@ func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Op
 		result.Citations = trace.CitationsCopy()
 		result.ToolExecutions = trace.ToolExecutionsCopy()
 		result.ExecutionSteps = runstep.Compact(steps)
+		if runErr == nil {
+			attachLiteralQuotes(ctx, queries, agent, &result)
+		}
 	}()
 	scope := agents.ToolInvocationScope{
 		AgentID:   agent.ID,
