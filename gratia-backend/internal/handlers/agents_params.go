@@ -44,6 +44,7 @@ type CreateAgentRequest struct {
 	RunBudget           OptionalRunBudget           `json:"run_budget"`
 	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
+	RequireCitation     OptionalBool                `json:"require_citation"` // preferred alias of require_rag_citation
 	StreamResponses     OptionalBool                `json:"stream_responses"`
 	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
 	OutputSchema        OptionalRunBudget           `json:"output_schema"`
@@ -73,6 +74,7 @@ type UpdateAgentRequest struct {
 	RunBudget           OptionalRunBudget           `json:"run_budget"`
 	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
+	RequireCitation     OptionalBool                `json:"require_citation"` // preferred alias of require_rag_citation
 	StreamResponses     OptionalBool                `json:"stream_responses"`
 	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
 	OutputSchema        OptionalRunBudget           `json:"output_schema"`
@@ -236,10 +238,7 @@ func buildCreateAgentParams(indicator string, req CreateAgentRequest) (db.Create
 			return db.CreateAgentParams{}, err
 		}
 	}
-	cite := false
-	if req.RequireRAGCitation.Set {
-		cite = req.RequireRAGCitation.Value
-	}
+	cite := resolveRequireCitation(req.RequireCitation, req.RequireRAGCitation, false)
 	var stream pgtype.Bool
 	if req.StreamResponses.Set {
 		stream = pgtype.Bool{Bool: req.StreamResponses.Value, Valid: true}
@@ -326,10 +325,7 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota,
 			return db.UpdateAgentParams{}, err
 		}
 	}
-	cite := pgtype.Bool{Bool: existingCite, Valid: true}
-	if req.RequireRAGCitation.Set {
-		cite = pgtype.Bool{Bool: req.RequireRAGCitation.Value, Valid: true}
-	}
+	cite := pgtype.Bool{Bool: resolveRequireCitation(req.RequireCitation, req.RequireRAGCitation, existingCite), Valid: true}
 	stream := pgtype.Bool{Bool: existingStream, Valid: true}
 	if req.StreamResponses.Set {
 		stream = pgtype.Bool{Bool: req.StreamResponses.Value, Valid: true}
@@ -362,4 +358,15 @@ func buildUpdateAgentParams(id uuid.UUID, req UpdateAgentRequest, existingQuota,
 		StreamResponses:     stream,
 		ShowExecutionSteps:  steps,
 	}, nil
+}
+
+// resolveRequireCitation prefers require_citation over require_rag_citation alias.
+func resolveRequireCitation(preferred, alias OptionalBool, existing bool) bool {
+	if preferred.Set {
+		return preferred.Value
+	}
+	if alias.Set {
+		return alias.Value
+	}
+	return existing
 }

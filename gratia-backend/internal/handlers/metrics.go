@@ -56,6 +56,7 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	metrics.WriteGraphPrometheus(w)
 	metrics.WriteContextPolicyPrometheus(w)
 	metrics.WriteRAGPrometheus(w)
+	metrics.WriteWebSearchPrometheus(w)
 	metrics.WriteExtractionPrometheus(w)
 	metrics.WriteEvalPrometheus(w)
 	llmgateway.WriteBifrostBreakerPrometheus(w)

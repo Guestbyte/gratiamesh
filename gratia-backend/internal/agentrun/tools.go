@@ -137,6 +137,8 @@ func BuildToolset(
 					tool, buildErr = tools.MCPTool(ctx, queries, row)
 				case "platform":
 					tool, buildErr = platform.PlatformTool(ctx, queries, row)
+				case "web_search":
+					tool, buildErr = tools.WebSearchTool(queries, row)
 				default:
 					continue
 				}

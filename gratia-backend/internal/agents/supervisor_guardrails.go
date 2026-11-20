@@ -17,9 +17,14 @@ func applyRequireRAGCitation(out *SupervisorOutput, require bool) {
 	if out == nil || !require {
 		return
 	}
+	// require_citation: knowledge OR web (CitationHit.Via / SourceURI).
+	hitCount := len(out.Citations)
+	if hitCount == 0 {
+		hitCount = len(out.KnowledgeHits)
+	}
 	d := guardrails.CheckRequireRAGCitation(guardrails.CitationCheckInput{
 		Require:    true,
-		HitCount:   len(out.KnowledgeHits),
+		HitCount:   hitCount,
 		MinSources: 1,
 	})
 	if d.Allow {

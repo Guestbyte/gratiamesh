@@ -48,6 +48,7 @@ type agentResponse struct {
 	RunBudget           any                    `json:"runBudget,omitempty"`
 	ContextPolicy       any                    `json:"contextPolicy,omitempty"`
 	RequireRAGCitation  bool                   `json:"requireRagCitation"`
+	RequireCitation     bool                   `json:"requireCitation"` // same DB flag; preferred API name
 	StreamResponses     bool                   `json:"streamResponses"`
 	ShowExecutionSteps  bool                   `json:"showExecutionSteps"`
 	OutputSchema        any                    `json:"outputSchema,omitempty"`
@@ -103,6 +104,7 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		RunBudget:           tokenQuotaAPI(a.RunBudget),
 		ContextPolicy:       tokenQuotaAPI(a.ContextPolicy),
 		RequireRAGCitation:  a.RequireRagCitation,
+		RequireCitation:     a.RequireRagCitation,
 		StreamResponses:     a.StreamResponses,
 		ShowExecutionSteps:  a.ShowExecutionSteps,
 		OutputSchema:        tokenQuotaAPI(a.OutputSchema),

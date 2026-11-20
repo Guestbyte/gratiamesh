@@ -110,8 +110,10 @@ export const prerender = true;
           <ul>
             <template x-for="(c, index) in (detail?.trace?.citations || [])" :key="index">
               <li data-testid="v2-operate-runs-citation">
+                <span class="g2-badge" x-text="(c.via || c.Via) === 'web' ? 'Web' : 'Knowledge'"></span>
                 <code x-text="c.chunk_id || c.ChunkID || '—'"></code>
                 · kb <code x-text="c.knowledge_id || c.KnowledgeID || '—'"></code>
+                <span x-show="c.source_uri || c.SourceURI"> · <a :href="c.source_uri || c.SourceURI" target="_blank" rel="noopener" class="g2-cell-mono" x-text="c.file_name || c.FileName || c.source_uri || c.SourceURI"></a></span>
                 · score <span class="g2-cell-mono" x-text="Number(c.score ?? c.Score ?? 0).toFixed(3)"></span>
                 <span x-show="c.file_name || c.FileName"> · <span x-text="c.file_name || c.FileName"></span></span>
               </li>

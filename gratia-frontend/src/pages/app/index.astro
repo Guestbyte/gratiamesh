@@ -326,6 +326,7 @@ export const prerender = true;
                             :title="c.file_name || c.name || 'Source'"
                           >
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15A2.5 2.5 0 0 0 6.5 22H20"/></svg>
+                            <span class="app-source__badge" x-text="(c.via === 'web') ? 'Web' : 'Knowledge'"></span>
                             <span class="app-source__name" x-text="c.file_name || c.name || 'Source'"></span>
                             <span class="app-source__meta" x-show="c.score" x-text="'· ' + Number(c.score).toFixed(2)"></span>
                           </button>

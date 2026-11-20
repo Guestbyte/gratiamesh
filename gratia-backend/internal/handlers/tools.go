@@ -10,6 +10,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/tools"
+	"gratia/internal/tools/websearch"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -32,7 +33,7 @@ func ListTools(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/tools", err)
 		return
 	}
-	writeToolsJSON(w, items)
+	writeToolsJSON(w, r, items)
 }
 
 func CreateTool(w http.ResponseWriter, r *http.Request) {
@@ -44,6 +45,12 @@ func CreateTool(w http.ResponseWriter, r *http.Request) {
 	cfg := req.Config
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
+	}
+	var err error
+	cfg, err = prepareToolConfig(req.ToolType, cfg, nil)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	if err := enforceMCPToolGate(r, req.ToolType, cfg); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
@@ -73,7 +80,7 @@ func CreateTool(w http.ResponseWriter, r *http.Request) {
 		ResourceID: tool.ID.String(), ResourceName: tool.Name,
 		Summary: "created tool via API",
 	})
-	writeToolJSON(w, http.StatusCreated, tool)
+	writeToolJSON(w, http.StatusCreated, r, tool)
 }
 
 func GetTool(w http.ResponseWriter, r *http.Request) {
@@ -87,7 +94,7 @@ func GetTool(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "not found")
 		return
 	}
-	writeToolJSON(w, http.StatusOK, tool)
+	writeToolJSON(w, http.StatusOK, r, tool)
 }
 
 func UpdateTool(w http.ResponseWriter, r *http.Request) {
@@ -111,6 +118,11 @@ func UpdateTool(w http.ResponseWriter, r *http.Request) {
 	cfg := req.Config
 	if len(cfg) == 0 {
 		cfg = []byte("{}")
+	}
+	cfg, err = prepareToolConfig(req.ToolType, cfg, existing.Config)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 	if err := enforceMCPToolGate(r, req.ToolType, cfg); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
@@ -157,7 +169,7 @@ func UpdateTool(w http.ResponseWriter, r *http.Request) {
 		Summary: "updated tool via API",
 	})
 	InvalidateAllAgentToolSnaps()
-	writeToolJSON(w, http.StatusOK, tool)
+	writeToolJSON(w, http.StatusOK, r, tool)
 }
 
 func DeleteTool(w http.ResponseWriter, r *http.Request) {
@@ -224,7 +236,7 @@ func GetAgentTools(w http.ResponseWriter, r *http.Request) {
 		"toolIds":          directIDs,
 		"toolGroupIds":     groupIDs,
 		"effectiveToolIds": effIDs,
-		"tools":            toolsToResponses(effective),
+		"tools":            toolsToResponses(r, effective),
 		"groups":           groups,
 	})
 }
@@ -269,6 +281,14 @@ func SetAgentTools(w http.ResponseWriter, r *http.Request) {
 		"tool_ids":       req.ToolIDs,
 		"tool_group_ids": req.ToolGroupIDs,
 	})
+}
+
+// prepareToolConfig seals web_search keys; other types pass through.
+func prepareToolConfig(toolType string, cfg, existing []byte) ([]byte, error) {
+	if strings.ToLower(strings.TrimSpace(toolType)) != "web_search" {
+		return cfg, nil
+	}
+	return websearch.PrepareStore(cfg, existing)
 }
 
 // enforceMCPToolGate rejects MCP catalog tools whose mcp_tool_name is outside

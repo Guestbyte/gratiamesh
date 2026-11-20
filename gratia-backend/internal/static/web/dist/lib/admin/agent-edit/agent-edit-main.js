@@ -520,7 +520,10 @@
       if (Array.isArray(f.glossaryIds)) body.glossary_ids = f.glossaryIds;
       body.tool_ids = Array.isArray(f.toolIds) ? f.toolIds : [];
       body.tool_group_ids = Array.isArray(f.toolGroupIds) ? f.toolGroupIds : [];
-      if (typeof f.requireRag === 'boolean') body.require_rag_citation = f.requireRag;
+      if (typeof f.requireRag === 'boolean') {
+        body.require_citation = f.requireRag;
+        body.require_rag_citation = f.requireRag; // alias
+      }
       {
         const os = String(f.outputSchema || '').trim();
         if (!os) body.output_schema = null;

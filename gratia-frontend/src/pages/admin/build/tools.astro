@@ -16,7 +16,7 @@ export const prerender = true;
           <h1 class="g2-page__title" data-i18n="common.tools"><span data-i18n="common.tools">Tools</span></h1>
           <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-tools-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
         </div>
-        <p class="g2-page__sub" data-i18n="tools.subtitle"><span data-i18n="tools.subtitle">Logical tools exposed to agents (MCP, API, SQL, RAG).</span></p>
+        <p class="g2-page__sub" data-i18n="tools.subtitle"><span data-i18n="tools.subtitle">Logical tools exposed to agents (MCP, API, SQL, RAG, Web search).</span></p>
       </div>
       <button type="button" class="g2-btn g2-btn--primary" @click="openCreate()" data-testid="v2-tools-new">
         + <span x-text="t('common.newTool', 'New tool')"></span>
@@ -51,6 +51,7 @@ export const prerender = true;
         <option value="api" x-text="t('tools.typeApi', 'API')"></option>
         <option value="sql" x-text="t('tools.typeSql', 'SQL')"></option>
         <option value="rag" x-text="t('tools.typeRag', 'RAG')"></option>
+        <option value="web_search" x-text="t('tools.typeWebSearch', 'Web search')"></option>
       </select>
       <select x-model="sandboxFilter" class="g2-input g2-input--select" data-testid="v2-tools-sandbox">
         <option value="" x-text="t('tools.allSandboxes', 'All sandboxes')"></option>
@@ -151,6 +152,7 @@ export const prerender = true;
                 <option value="api" x-text="t('tools.typeApi', 'API')"></option>
                 <option value="sql" x-text="t('tools.typeSql', 'SQL')"></option>
                 <option value="rag" x-text="t('tools.typeRag', 'RAG')"></option>
+                <option value="web_search" x-text="t('tools.typeWebSearch', 'Web search')"></option>
               </select>
             </label>
             <label class="g2-field">
@@ -223,7 +225,44 @@ export const prerender = true;
             </div>
           </div>
 
-          <div x-show="form.type !== 'mcp'" class="g2-field g2-field--span">
+          <div x-show="form.type === 'web_search'" class="g2-form-grid" data-testid="v2-tools-web-search">
+            <p class="g2-field__hint g2-field--span" x-text="t('tools.webSearchHint', 'Lets the agent call a search provider. Bind the tool on each agent that should use it.')"></p>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('tools.webProvider', 'Provider')"></span>
+              <select x-model="form.wsProvider" class="g2-input g2-input--select" data-testid="v2-tools-form-ws-provider">
+                <option value="tavily">Tavily</option>
+                <option value="brave">Brave</option>
+                <option value="serper">Serper</option>
+              </select>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('tools.webApiKey', 'API key')"></span>
+              <input x-model="form.wsApiKey" type="password" class="g2-input" autocomplete="new-password" data-testid="v2-tools-form-ws-key" :placeholder="form.wsHasKey ? t('tools.secretKeep', 'Leave blank to keep') : t('tools.webApiKeyRequired', 'Required')" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('tools.webDailyCap', 'Daily cap (UTC)')"></span>
+              <input x-model.number="form.wsDailyCap" type="number" min="1" class="g2-input" data-testid="v2-tools-form-ws-cap" />
+              <span x-show="editing && form.wsUsedToday != null" class="g2-field__hint" x-text="t('tools.webQuota', '{used} / {cap} searches today', { used: form.wsUsedToday || 0, cap: form.wsDailyCap || 0 })"></span>
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('tools.webMaxResults', 'Max results')"></span>
+              <input x-model.number="form.wsMaxResults" type="number" min="1" max="20" class="g2-input" data-testid="v2-tools-form-ws-max" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('tools.webTimeout', 'Timeout (ms)')"></span>
+              <input x-model.number="form.wsTimeoutMs" type="number" min="1000" max="60000" class="g2-input" data-testid="v2-tools-form-ws-timeout" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('tools.webAllowDomains', 'Allow domains (optional)')"></span>
+              <input x-model="form.wsAllowDomains" class="g2-input" data-testid="v2-tools-form-ws-allow" :placeholder="t('tools.webDomainsPh', 'example.com, docs.example.com')" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('tools.webDenyDomains', 'Deny domains (optional)')"></span>
+              <input x-model="form.wsDenyDomains" class="g2-input" data-testid="v2-tools-form-ws-deny" :placeholder="t('tools.webDomainsPh', 'example.com, docs.example.com')" />
+            </label>
+          </div>
+
+          <div x-show="form.type !== 'mcp' && form.type !== 'web_search'" class="g2-field g2-field--span">
             <span class="g2-field__label" x-text="t('tools.configJson', 'Config (JSON)')"></span>
             <div id="v2-tool-config-editor" class="g2-code-editor-mount"></div>
           </div>
@@ -440,7 +479,7 @@ export const prerender = true;
         tryArgsText: '{}',
         tryResult: '',
         trying: false,
-        form: { name: '', type: 'mcp', description: '', enabled: true, groupId: '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', mcpAuthType: 'none', mcpAuthSecret: '', mcpHasAuthSecret: false, timeoutSec: 60, schemaText: '', configText: '{}' },
+        form: { name: '', type: 'mcp', description: '', enabled: true, groupId: '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', mcpAuthType: 'none', mcpAuthSecret: '', mcpHasAuthSecret: false, timeoutSec: 60, schemaText: '', configText: '{}', wsProvider: 'tavily', wsApiKey: '', wsHasKey: false, wsDailyCap: 100, wsMaxResults: 5, wsTimeoutMs: 15000, wsAllowDomains: '', wsDenyDomains: '', wsUsedToday: null },
 
         httpEnabledFor(toolId) {
           return (this.httpSummaries || []).some((h) => String(h.tool_id || h.toolId) === String(toolId) && h.enabled);
@@ -620,8 +659,15 @@ export const prerender = true;
         typeBadge(t) {
           const v = this.typeOf(t);
           if (v === 'mcp') return 'g2-badge--brand';
+          if (v === 'web_search') return 'g2-badge--brand';
           if (v === 'api') return 'g2-badge--warn';
           return 'g2-badge--neutral';
+        },
+        splitDomains(s) {
+          return String(s || '').split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
+        },
+        joinDomains(arr) {
+          return Array.isArray(arr) ? arr.join(', ') : '';
         },
         descOf(t) {
           const d = t.description;
@@ -764,7 +810,7 @@ export const prerender = true;
 
         blankForm() {
           const ungrouped = (this.toolGroups || []).find((g) => g.slug === 'ungrouped');
-          return { name: '', type: 'mcp', description: '', enabled: true, groupId: ungrouped?.id || '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', mcpAuthType: 'none', mcpAuthSecret: '', mcpHasAuthSecret: false, timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}' };
+          return { name: '', type: 'mcp', description: '', enabled: true, groupId: ungrouped?.id || '', mcpServer: '', mcpCommand: '', mcpAllowedTools: '', mcpAuthType: 'none', mcpAuthSecret: '', mcpHasAuthSecret: false, timeoutSec: 60, schemaText: JSON.stringify({ type: 'object', properties: {} }, null, 2), configText: '{}', wsProvider: 'tavily', wsApiKey: '', wsHasKey: false, wsDailyCap: 100, wsMaxResults: 5, wsTimeoutMs: 15000, wsAllowDomains: '', wsDenyDomains: '', wsUsedToday: null };
         },
         async openCreate() {
           this.editing = false;
@@ -800,7 +846,16 @@ export const prerender = true;
             mcpAllowedTools: '',
             timeoutSec: Math.max(1, Math.round((cfg.timeout_ms || 60000) / 1000)),
             schemaText: JSON.stringify(cfg.input_schema || { type: 'object' }, null, 2),
-            configText: JSON.stringify(type === 'mcp' ? {} : cfg, null, 2),
+            configText: JSON.stringify(type === 'mcp' || type === 'web_search' ? {} : cfg, null, 2),
+            wsProvider: cfg.provider || 'tavily',
+            wsApiKey: '',
+            wsHasKey: !!cfg.has_api_key,
+            wsDailyCap: cfg.daily_cap || 100,
+            wsMaxResults: cfg.max_results || 5,
+            wsTimeoutMs: cfg.timeout_ms || 15000,
+            wsAllowDomains: this.joinDomains(cfg.allow_domains),
+            wsDenyDomains: this.joinDomains(cfg.deny_domains),
+            wsUsedToday: cfg.used_today != null ? cfg.used_today : null,
           };
           this.mcpCommands = this.commandsForMcp(this.form.mcpServer);
           this.fillMcpGateFromServer();
@@ -825,6 +880,9 @@ export const prerender = true;
             const el = document.getElementById('v2-tool-schema-editor');
             if (!el) return;
             await GMCodeEditor.create(el, { id: 'v2-tool-schema', language: 'json', value: this.form.schemaText, height: '180px' });
+          } else if (type === 'web_search') {
+            GMCodeEditor.dispose('v2-tool-schema');
+            GMCodeEditor.dispose('v2-tool-config');
           } else {
             GMCodeEditor.dispose('v2-tool-schema');
             const el = document.getElementById('v2-tool-config-editor');
@@ -853,6 +911,20 @@ export const prerender = true;
               timeout_ms: Math.max(1, parseInt(this.form.timeoutSec, 10) || 60) * 1000,
               input_schema: inputSchema,
             };
+          } else if (this.form.type === 'web_search') {
+            if (!this.editing && !(this.form.wsApiKey || '').trim()) {
+              this.error = this.t('tools.webApiKeyRequired', 'API key is required.');
+              return;
+            }
+            config = {
+              provider: this.form.wsProvider || 'tavily',
+              daily_cap: Number(this.form.wsDailyCap) || 100,
+              max_results: Number(this.form.wsMaxResults) || 5,
+              timeout_ms: Number(this.form.wsTimeoutMs) || 15000,
+              allow_domains: this.splitDomains(this.form.wsAllowDomains),
+              deny_domains: this.splitDomains(this.form.wsDenyDomains),
+            };
+            if ((this.form.wsApiKey || '').trim()) config.api_key = this.form.wsApiKey.trim();
           } else {
             try {
               config = JSON.parse((window.GMCodeEditor && GMCodeEditor.getValue('v2-tool-config')) || this.form.configText || '{}');

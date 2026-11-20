@@ -17,6 +17,7 @@ State of features: [`STATUS.md`](../STATUS.md). Public roadmap summary: [`PUBLIC
 | Knowledge + hybrid RAG | Discover → Knowledge, `/api/v1/knowledge/*` | PostgreSQL pgvector, worker, extraction (Tika or internal) |
 | Background jobs | Operate → Jobs | PostgreSQL `background_jobs`, worker role |
 | Tool invocations (ops) | Operate → Tool invocations | `tool_invocations` audit log; agent `tool_policy` + doom-loop in run budget |
+| Web search tools | Build → Tools (`web_search`), bind per agent | Provider keys sealed; daily UTC quota; citations Knowledge\|Web; `require_citation` |
 | End-user chat | `/app/*` | Same as agents + branding settings |
 | Admin Console | `/admin/*` | API embed static UI |
 

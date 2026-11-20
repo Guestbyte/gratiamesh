@@ -166,11 +166,34 @@ func (t *RunTrace) recordCitation(d *schema.Document, knowledgeID string, score 
 		c.FileName = metaString(d.MetaData, "file_name")
 		c.SourceURI = metaString(d.MetaData, "source_uri")
 	}
+	t.RecordCitationHit(c)
+}
+
+// RecordCitationHit appends or upgrades a citation (RAG or web). Dedupes by ChunkID or SourceURI.
+func (t *RunTrace) RecordCitationHit(c CitationHit) {
+	if t == nil {
+		return
+	}
+	c.Snippet = truncateSnippet(c.Snippet, MaxCitationSnippetRunes)
+	key := strings.TrimSpace(c.ChunkID)
+	if key == "" {
+		key = strings.TrimSpace(c.SourceURI)
+	}
+	if key == "" {
+		return
+	}
+	if c.ChunkID == "" {
+		c.ChunkID = key
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	for i := range t.citations {
-		if t.citations[i].ChunkID == chunkID {
-			if score > t.citations[i].Score {
+		existing := t.citations[i].ChunkID
+		if existing == "" {
+			existing = t.citations[i].SourceURI
+		}
+		if existing == key {
+			if c.Score > t.citations[i].Score {
 				t.citations[i] = c
 			}
 			return
