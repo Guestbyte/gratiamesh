@@ -232,6 +232,44 @@ WHERE source_type = 'rss'
 ORDER BY next_sync_at NULLS FIRST
 LIMIT $1;
 
+-- name: ListKnowledgeDueForAzureBlobSync :many
+SELECT * FROM gratia.knowledge
+WHERE source_type = 'azure_blob'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1;
+
+-- name: UpdateKnowledgeAzureBlobConfig :one
+UPDATE gratia.knowledge
+SET azure_blob_connection_mode = COALESCE(sqlc.narg('azure_blob_connection_mode'), azure_blob_connection_mode),
+    azure_blob_inline_config = COALESCE(sqlc.narg('azure_blob_inline_config')::jsonb, azure_blob_inline_config),
+    azure_blob_inline_secret_enc = CASE
+        WHEN sqlc.narg('azure_blob_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('azure_blob_inline_secret_enc')::bytea
+        ELSE azure_blob_inline_secret_enc
+    END,
+    azure_blob_prefix = COALESCE(sqlc.narg('azure_blob_prefix'), azure_blob_prefix),
+    azure_blob_file_pattern = COALESCE(sqlc.narg('azure_blob_file_pattern'), azure_blob_file_pattern),
+    datasource_id = COALESCE(sqlc.narg('datasource_id'), datasource_id),
+    sync_schedule = COALESCE(sqlc.narg('sync_schedule'), sync_schedule),
+    next_sync_at = COALESCE(sqlc.narg('next_sync_at'), next_sync_at),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: UpdateKnowledgeAzureSearchConfig :one
+UPDATE gratia.knowledge
+SET azure_search_connection_mode = COALESCE(sqlc.narg('azure_search_connection_mode'), azure_search_connection_mode),
+    azure_search_inline_config = COALESCE(sqlc.narg('azure_search_inline_config')::jsonb, azure_search_inline_config),
+    azure_search_inline_secret_enc = CASE
+        WHEN sqlc.narg('azure_search_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('azure_search_inline_secret_enc')::bytea
+        ELSE azure_search_inline_secret_enc
+    END,
+    datasource_id = COALESCE(sqlc.narg('datasource_id'), datasource_id),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
 -- name: UpdateKnowledgeMicrosoft365SiteDrive :exec
 UPDATE gratia.knowledge
 SET microsoft365_site_id = COALESCE(sqlc.narg('site_id'), microsoft365_site_id),
