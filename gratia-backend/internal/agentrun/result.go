@@ -24,6 +24,8 @@ type Result struct {
 	ToolExecutions  []agents.ToolExecutionHit
 	ExecutionSteps  []runstep.Step
 	GuardrailKind   string
+	SchemaOK        *bool
+	SchemaError     string
 	ChatModel       *llmgateway.BifrostChatModel
 	// Streamed is true when the runner emitted chunks via Emit during
 	// execution. The SSE handler uses this to avoid duplicating the

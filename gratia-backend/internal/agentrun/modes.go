@@ -208,6 +208,8 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		Citations:       output.Citations,
 		ToolExecutions:  agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
 		GuardrailKind:   output.GuardrailKind,
+		SchemaOK:        output.SchemaOK,
+		SchemaError:     output.SchemaError,
 		ChatModel:       modelWithTools,
 		Streamed:        streamed,
 	}, nil
@@ -318,6 +320,8 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		Citations:       output.Citations,
 		ToolExecutions:  agents.RunTraceFromContext(ctx).ToolExecutionsCopy(),
 		GuardrailKind:   output.GuardrailKind,
+		SchemaOK:        output.SchemaOK,
+		SchemaError:     output.SchemaError,
 		ChatModel:       modelWithTools,
 		Streamed:        streamed,
 	}, nil

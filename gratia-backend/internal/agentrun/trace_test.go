@@ -14,7 +14,7 @@ import (
 )
 
 func TestBuildRunTraceJSONClassifiesErrors(t *testing.T) {
-	payload, err := buildRunTraceJSON(nil, nil, errors.New("upstream request timeout"))
+	payload, err := buildRunTraceJSON(nil, nil, errors.New("upstream request timeout"), TraceMeta{})
 	if err != nil {
 		t.Fatalf("build trace: %v", err)
 	}
@@ -32,7 +32,7 @@ func TestBuildRunTraceJSONMarksDoomLoop(t *testing.T) {
 		Name:   "add",
 		Args:   `{"a":1}`,
 		Result: "[gratia:doom_loop] Loop detected: tool \"add\" was called 3 times",
-	}}, nil, nil)
+	}}, nil, nil, TraceMeta{})
 	if err != nil {
 		t.Fatalf("build trace: %v", err)
 	}
@@ -58,7 +58,18 @@ func TestBuildRunTraceJSONBoundsAndRedactsSecrets(t *testing.T) {
 		}
 	}
 
-	payload, err := buildRunTraceJSON(hits, []agents.KnowledgeHit{{ID: "k-1", Chunks: 2, BestScore: 0.8, Via: agents.KnowledgeViaTool}}, nil)
+	ok := false
+	payload, err := buildRunTraceJSON(hits, []agents.KnowledgeHit{{ID: "k-1", Chunks: 2, BestScore: 0.8, Via: agents.KnowledgeViaTool}}, nil, TraceMeta{
+		Citations: []agents.CitationHit{{
+			ChunkID: "c1", KnowledgeID: "k-1", Score: 0.91, DocumentID: "d1", FileName: "note.txt", Via: agents.KnowledgeViaTool,
+			Snippet: "CLINICAL SECRET TEXT that must not persist",
+		}},
+		GuardrailKind: "output_schema",
+		SchemaOK:      &ok,
+		SchemaError:   "answer is not valid JSON",
+		AgentVersion:  3,
+		PromptHash:    "abc123",
+	})
 	if err != nil {
 		t.Fatalf("build trace: %v", err)
 	}
@@ -89,6 +100,22 @@ func TestBuildRunTraceJSONBoundsAndRedactsSecrets(t *testing.T) {
 	}
 	if len(got.KnowledgeHits) != 1 || got.KnowledgeHits[0].ID != "k-1" {
 		t.Fatalf("knowledge hits = %#v, want the recorded collection", got.KnowledgeHits)
+	}
+	var full persistedRunTrace
+	if err := json.Unmarshal(payload, &full); err != nil {
+		t.Fatalf("decode full: %v", err)
+	}
+	if len(full.Citations) != 1 || full.Citations[0].ChunkID != "c1" || full.Citations[0].Score != 0.91 {
+		t.Fatalf("citations = %#v", full.Citations)
+	}
+	if strings.Contains(string(payload), "CLINICAL SECRET") {
+		t.Fatalf("citation snippet leaked into trace: %s", payload)
+	}
+	if full.PromptHash != "abc123" || full.AgentVersion != 3 || full.GuardrailKind != "output_schema" {
+		t.Fatalf("meta = %#v", full)
+	}
+	if full.SchemaOK == nil || *full.SchemaOK {
+		t.Fatalf("schema_ok = %#v, want false", full.SchemaOK)
 	}
 }
 
@@ -123,7 +150,7 @@ func TestPersistRunTraceStoresBoundedRedactedTrace(t *testing.T) {
 		t.Fatalf("create run: %v", err)
 	}
 	tools := []agents.ToolExecutionHit{{Name: "search", Args: `{"api_key":"secret-value"}`, Result: "timeout", LatencyMS: 17}}
-	if err := persistRunTrace(ctx, run.ID, tools, []agents.KnowledgeHit{{ID: "kb-1", Chunks: 2, Via: agents.KnowledgeViaTool}}, errors.New("upstream request timeout")); err != nil {
+	if err := persistRunTrace(ctx, run.ID, tools, []agents.KnowledgeHit{{ID: "kb-1", Chunks: 2, Via: agents.KnowledgeViaTool}}, errors.New("upstream request timeout"), TraceMeta{PromptHash: "deadbeef", AgentVersion: 1}); err != nil {
 		t.Fatalf("persist trace: %v", err)
 	}
 	var payload []byte
