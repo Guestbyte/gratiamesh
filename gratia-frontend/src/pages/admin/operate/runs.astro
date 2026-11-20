@@ -120,6 +120,18 @@ export const prerender = true;
             </template>
           </ul>
           <p x-show="!(detail?.trace?.citations || []).length" class="g2-empty">No citations recorded (IDs + scores only).</p>
+          <h3>Literal quotes</h3>
+          <ul>
+            <template x-for="(q, index) in (detail?.trace?.quote_claims || [])" :key="index">
+              <li data-testid="v2-operate-runs-quote-claim">
+                <span class="g2-badge" x-text="q.verified ? 'Verified' : 'Unverified'"></span>
+                <span class="g2-cell-mono" x-text="q.quote || ''"></span>
+                <span x-show="q.chunk_id"> · <code x-text="q.chunk_id"></code></span>
+                <span x-show="q.char_start != null"> · <span class="g2-cell-mono" x-text="(q.char_start ?? '') + ':' + (q.char_end ?? '')"></span></span>
+              </li>
+            </template>
+          </ul>
+          <p x-show="!(detail?.trace?.quote_claims || []).length" class="g2-empty">No literal quote claims.</p>
         </div>
       </section>
     </div>

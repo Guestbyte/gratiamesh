@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"gratia/internal/agents"
+	"gratia/internal/guardrails"
 	"gratia/internal/llmgateway"
 	"gratia/internal/runstep"
 
@@ -21,6 +22,7 @@ type Result struct {
 	KnowledgeIDs    []string
 	KnowledgeHits   []agents.KnowledgeHit
 	Citations       []agents.CitationHit
+	QuoteClaims     []guardrails.QuoteClaim
 	ToolExecutions  []agents.ToolExecutionHit
 	ExecutionSteps  []runstep.Step
 	GuardrailKind   string

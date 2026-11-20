@@ -56,6 +56,17 @@ type CitationRef struct {
 	Via         string  `json:"via,omitempty"`
 }
 
+// QuoteClaimRef is one G7 literal-quote verification result.
+type QuoteClaimRef struct {
+	Quote       string `json:"quote"`
+	Verified    bool   `json:"verified"`
+	ChunkID     string `json:"chunk_id,omitempty"`
+	KnowledgeID string `json:"knowledge_id,omitempty"`
+	DocumentID  string `json:"document_id,omitempty"`
+	CharStart   *int   `json:"char_start,omitempty"`
+	CharEnd     *int   `json:"char_end,omitempty"`
+}
+
 type MessageSource struct {
 	Type string `json:"type"`
 	ID   string `json:"id"`
@@ -93,6 +104,7 @@ type EnhancedMessage struct {
 	Tools            []ToolCallInfo      `json:"tools,omitempty"`
 	Knowledges       []KnowledgeRef      `json:"knowledges,omitempty"`
 	Citations        []CitationRef       `json:"citations,omitempty"`
+	QuoteClaims      []QuoteClaimRef     `json:"quote_claims,omitempty"`
 	Subagents        []SubagentRef       `json:"subagents,omitempty"`
 	ReasoningContent string              `json:"reasoningContent,omitempty"`
 	ExecutionSteps   []ExecutionStep     `json:"executionSteps,omitempty"`
@@ -190,6 +202,51 @@ func parseExecutionSteps(metadata []byte) []ExecutionStep {
 	}
 	if len(out) == 0 {
 		return nil
+	}
+	return out
+}
+
+func parseQuoteClaims(metadata []byte) []QuoteClaimRef {
+	if len(metadata) == 0 {
+		return nil
+	}
+	var meta map[string]interface{}
+	if err := json.Unmarshal(metadata, &meta); err != nil {
+		return nil
+	}
+	raw, ok := meta["quote_claims"].([]interface{})
+	if !ok {
+		return nil
+	}
+	out := make([]QuoteClaimRef, 0, len(raw))
+	for _, item := range raw {
+		cm, ok := item.(map[string]interface{})
+		if !ok {
+			continue
+		}
+		ref := QuoteClaimRef{
+			Quote:       metaStr(cm, "quote"),
+			ChunkID:     metaStr(cm, "chunk_id"),
+			KnowledgeID: metaStr(cm, "knowledge_id"),
+			DocumentID:  metaStr(cm, "document_id"),
+		}
+		switch v := cm["verified"].(type) {
+		case bool:
+			ref.Verified = v
+		}
+		switch v := cm["char_start"].(type) {
+		case float64:
+			i := int(v)
+			ref.CharStart = &i
+		}
+		switch v := cm["char_end"].(type) {
+		case float64:
+			i := int(v)
+			ref.CharEnd = &i
+		}
+		if ref.Quote != "" {
+			out = append(out, ref)
+		}
 	}
 	return out
 }
@@ -503,6 +560,7 @@ func ListChatMessagesEnhanced(w http.ResponseWriter, r *http.Request) {
 		msg.ReasoningContent = reasoning
 		msg.Knowledges = knowledges
 		msg.Citations = citations
+		msg.QuoteClaims = parseQuoteClaims(m.Metadata)
 		msg.Subagents = subagents
 		if rating, ok := feedbackByMsg[m.ID]; ok {
 			r := rating

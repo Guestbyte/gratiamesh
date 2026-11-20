@@ -13,6 +13,7 @@ import (
 	"gratia/internal/alerts"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 	"gratia/internal/jobqueue"
 	"gratia/internal/llmgateway"
 	"gratia/internal/runstep"
@@ -204,6 +205,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		}
 		runMeta.ExecutionSteps = runstep.Meta(result.ExecutionSteps)
 		runMeta.Citations = citationsForAsyncPersist(ctx, q, result.Citations)
+		runMeta.QuoteClaims = quoteClaimsMaps(result.QuoteClaims)
 		chatmedia.SetLastAssistantTelemetry(ctx, q, in.SessionID, usageAcc.PromptTokens, usageAcc.CompletionTokens, int32(time.Since(started).Milliseconds()), knowledges, subagents, toolExecutionsInput(result.ToolExecutions), runMeta)
 	}
 
@@ -251,6 +253,33 @@ func knowledgeHitsInput(hits []agents.KnowledgeHit) []chatmedia.KnowledgeHitInpu
 			BestScore: h.BestScore,
 			Via:       h.Via,
 		}
+	}
+	return out
+}
+
+func quoteClaimsMaps(claims []guardrails.QuoteClaim) []map[string]any {
+	if len(claims) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(claims))
+	for _, c := range claims {
+		m := map[string]any{"quote": c.Quote, "verified": c.Verified}
+		if c.ChunkID != "" {
+			m["chunk_id"] = c.ChunkID
+		}
+		if c.KnowledgeID != "" {
+			m["knowledge_id"] = c.KnowledgeID
+		}
+		if c.DocumentID != "" {
+			m["document_id"] = c.DocumentID
+		}
+		if c.CharStart != nil {
+			m["char_start"] = *c.CharStart
+		}
+		if c.CharEnd != nil {
+			m["char_end"] = *c.CharEnd
+		}
+		out = append(out, m)
 	}
 	return out
 }

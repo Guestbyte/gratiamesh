@@ -57,3 +57,10 @@ SET output_schema = sqlc.narg('output_schema')::jsonb,
 WHERE id = sqlc.arg('id')
 RETURNING *;
 
+-- name: UpdateAgentRequireLiteralQuotes :one
+UPDATE gratia.agents
+SET require_literal_quotes = sqlc.arg('require_literal_quotes')::boolean,
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+

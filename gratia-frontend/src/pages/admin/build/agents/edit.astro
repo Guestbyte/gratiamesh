@@ -157,11 +157,19 @@ export const prerender = true;
             </div>
             <div class="g2-switch-row">
               <label class="g2-switch">
-                <input x-model="form.requireRag" type="checkbox" @change="checkDirty()" />
+                <input x-model="form.requireRag" type="checkbox" @change="if (!form.requireRag) form.requireLiteralQuotes = false; checkDirty()" />
                 <span class="g2-switch__track" aria-hidden="true"></span>
               </label>
               <span class="g2-field__label" x-text="t('agents.requireCitation', 'Require citation in answers')"></span>
               <span class="g2-field__hint" x-text="t('agents.requireCitationHint', 'Knowledge or web sources')"></span>
+            </div>
+            <div class="g2-switch-row" x-show="form.requireRag">
+              <label class="g2-switch">
+                <input x-model="form.requireLiteralQuotes" type="checkbox" @change="checkDirty()" data-testid="v2-agent-edit-literal-quotes" />
+                <span class="g2-switch__track" aria-hidden="true"></span>
+              </label>
+              <span class="g2-field__label" x-text="t('agents.requireLiteralQuotes', 'Require literal quotes')"></span>
+              <span class="g2-field__hint" x-text="t('agents.requireLiteralQuotesHint', 'Verify quoted text against knowledge passages (soft badges)')"></span>
             </div>
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('agents.outputSchema', 'Final answer JSON Schema')"></span>

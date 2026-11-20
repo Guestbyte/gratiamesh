@@ -76,6 +76,8 @@ type GratiaAgent struct {
 	ToolPolicy []byte `db:"tool_policy" json:"toolPolicy"`
 	// Optional JSON Schema (Draft 2020-12) validated against the final assistant answer. NULL/empty = off.
 	OutputSchema []byte `db:"output_schema" json:"outputSchema"`
+	// G7: when true (and require_rag_citation), verify assistant quotes against knowledge chunks (soft badges; no refuse).
+	RequireLiteralQuotes bool `db:"require_literal_quotes" json:"requireLiteralQuotes"`
 }
 
 // Admin-managed exposure channels per agent (API keys ch_* and web embed guests).

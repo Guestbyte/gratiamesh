@@ -345,6 +345,18 @@ export const prerender = true;
                       </template>
                     </div>
                   </template>
+                  <template x-if="(m.quote_claims || []).length > 0">
+                    <div class="app-sources" data-testid="app-quote-claims">
+                      <template x-for="(q, qi) in (m.quote_claims || [])" :key="qi">
+                        <div class="app-cite">
+                          <span class="app-source">
+                            <span class="app-source__badge" x-text="q.verified ? 'Verified' : 'Unverified'"></span>
+                            <span class="app-source__name" x-text="q.quote || ''"></span>
+                          </span>
+                        </div>
+                      </template>
+                    </div>
+                  </template>
                   <template x-if="!(m.citations || []).length && (m.knowledges || []).length > 0">
                     <div class="app-sources">
                       <template x-for="k in (m.knowledges || [])" :key="k.id || k.name">

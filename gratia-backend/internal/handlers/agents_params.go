@@ -44,12 +44,13 @@ type CreateAgentRequest struct {
 	TokenQuota          OptionalQuota               `json:"token_quota"`
 	RunBudget           OptionalRunBudget           `json:"run_budget"`
 	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
-	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
-	RequireCitation     OptionalBool                `json:"require_citation"` // preferred alias of require_rag_citation
-	StreamResponses     OptionalBool                `json:"stream_responses"`
-	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
-	OutputSchema        OptionalRunBudget           `json:"output_schema"`
-	SponsorID           string                      `json:"sponsor_id,omitempty"`
+	RequireRAGCitation     OptionalBool      `json:"require_rag_citation"`
+	RequireCitation        OptionalBool      `json:"require_citation"` // preferred alias of require_rag_citation
+	RequireLiteralQuotes   OptionalBool      `json:"require_literal_quotes"`
+	StreamResponses        OptionalBool      `json:"stream_responses"`
+	ShowExecutionSteps     OptionalBool      `json:"show_execution_steps"`
+	OutputSchema           OptionalRunBudget `json:"output_schema"`
+	SponsorID              string            `json:"sponsor_id,omitempty"`
 }
 
 // UpdateAgentRequest is the JSON body for PATCH /api/v1/agents/{id}.
@@ -74,16 +75,17 @@ type UpdateAgentRequest struct {
 	TokenQuota          OptionalQuota               `json:"token_quota"`
 	RunBudget           OptionalRunBudget           `json:"run_budget"`
 	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
-	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
-	RequireCitation     OptionalBool                `json:"require_citation"` // preferred alias of require_rag_citation
-	StreamResponses     OptionalBool                `json:"stream_responses"`
-	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
-	OutputSchema        OptionalRunBudget           `json:"output_schema"`
-	ToolHITLMutating    *bool                       `json:"tool_hitl_mutating,omitempty"`
-	ToolHITL            json.RawMessage             `json:"tool_hitl,omitempty"` // full policy replace when set
-	PIIPolicy           *string                     `json:"pii_policy,omitempty"`
-	ToolPolicyAllow     *[]string                   `json:"tool_policy_allow,omitempty"`
-	ToolPolicyDeny      *[]string                   `json:"tool_policy_deny,omitempty"`
+	RequireRAGCitation   OptionalBool      `json:"require_rag_citation"`
+	RequireCitation      OptionalBool      `json:"require_citation"` // preferred alias of require_rag_citation
+	RequireLiteralQuotes OptionalBool      `json:"require_literal_quotes"`
+	StreamResponses      OptionalBool      `json:"stream_responses"`
+	ShowExecutionSteps   OptionalBool      `json:"show_execution_steps"`
+	OutputSchema         OptionalRunBudget `json:"output_schema"`
+	ToolHITLMutating     *bool             `json:"tool_hitl_mutating,omitempty"`
+	ToolHITL             json.RawMessage   `json:"tool_hitl,omitempty"` // full policy replace when set
+	PIIPolicy            *string           `json:"pii_policy,omitempty"`
+	ToolPolicyAllow      *[]string         `json:"tool_policy_allow,omitempty"`
+	ToolPolicyDeny       *[]string         `json:"tool_policy_deny,omitempty"`
 }
 
 // ErrInvalidLLMID and ErrInvalidKnowledgeID are returned by the
