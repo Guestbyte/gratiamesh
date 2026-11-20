@@ -448,6 +448,11 @@
 .app-source:hover { border-color: var(--accent); }
 .app-source--btn { cursor: pointer; font: inherit; }
 .app-source__name { font-weight: 600; }
+.app-source__badge {
+  font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+  color: var(--text-muted); border: 1px solid var(--border); border-radius: 0.25rem;
+  padding: 0 0.28rem; line-height: 1.3;
+}
 .app-source__meta { color: var(--text-muted); font-size: 0.7rem; }
 .app-cite { display: flex; flex-direction: column; gap: 0.25rem; max-width: 100%; }
 .app-cite__body {

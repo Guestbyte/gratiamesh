@@ -129,3 +129,20 @@ func TestRequireRAGCitationWithoutHits(t *testing.T) {
 		t.Fatal("expected refusal message")
 	}
 }
+
+func TestRequireCitationAllowsWebHits(t *testing.T) {
+	out := &SupervisorOutput{
+		Message: &schema.Message{Role: schema.Assistant, Content: "based on search"},
+		Citations: []CitationHit{{
+			SourceURI: "https://news.example/x",
+			FileName:  "News",
+			Via:       "web",
+			Score:     0.8,
+			ChunkID:   "https://news.example/x",
+		}},
+	}
+	applyRequireRAGCitation(out, true)
+	if out.GuardrailKind != "" {
+		t.Fatalf("web citations should satisfy require_citation, got kind=%q", out.GuardrailKind)
+	}
+}

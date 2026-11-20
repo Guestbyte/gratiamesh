@@ -61,3 +61,18 @@ func TestRecordKnowledgeDocsCitationsTopByScore(t *testing.T) {
 		t.Fatalf("snippet=%q", cites[0].Snippet)
 	}
 }
+
+func TestRecordCitationHitWeb(t *testing.T) {
+	_, trace := WithRunTrace(context.Background())
+	trace.RecordCitationHit(CitationHit{
+		SourceURI: "https://example.com/a",
+		FileName:  "Example",
+		Snippet:   "hello web",
+		Score:     0.9,
+		Via:       "web",
+	})
+	cites := trace.CitationsCopy()
+	if len(cites) != 1 || cites[0].Via != "web" || cites[0].ChunkID != "https://example.com/a" {
+		t.Fatalf("got %#v", cites)
+	}
+}

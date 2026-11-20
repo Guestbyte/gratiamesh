@@ -39,6 +39,7 @@ type persistedCitation struct {
 	Score       float64 `json:"score,omitempty"`
 	DocumentID  string  `json:"document_id,omitempty"`
 	FileName    string  `json:"file_name,omitempty"`
+	SourceURI   string  `json:"source_uri,omitempty"`
 	Via         string  `json:"via,omitempty"`
 }
 
@@ -104,6 +105,7 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 			Score:       c.Score,
 			DocumentID:  c.DocumentID,
 			FileName:    c.FileName,
+			SourceURI:   c.SourceURI,
 			Via:         c.Via,
 		})
 	}
