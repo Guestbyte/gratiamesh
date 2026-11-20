@@ -163,12 +163,12 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		if errors.Is(err, ErrExternalAgent) || errors.Is(err, ErrPermanentRun) {
 			return markRunFailed(ctx, q, runID, in, err, result)
 		}
-		if traceErr := persistRunTrace(ctx, runID, result.ToolExecutions, result.KnowledgeHits, err); traceErr != nil {
+		if traceErr := persistRunTrace(ctx, runID, result.ToolExecutions, result.KnowledgeHits, err, traceMetaFromResult(agent, result)); traceErr != nil {
 			return traceErr
 		}
 		return fmt.Errorf("agent run: %w", err)
 	}
-	if err := persistRunTrace(ctx, runID, result.ToolExecutions, result.KnowledgeHits, nil); err != nil {
+	if err := persistRunTrace(ctx, runID, result.ToolExecutions, result.KnowledgeHits, nil, traceMetaFromResult(agent, result)); err != nil {
 		return err
 	}
 	if result.GuardrailKind != "" {
@@ -293,11 +293,24 @@ func toolExecutionsInput(hits []agents.ToolExecutionHit) []map[string]string {
 func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, in AsyncRunInput, err error, results ...Result) error {
 	var tools []agents.ToolExecutionHit
 	var hits []agents.KnowledgeHit
+	var meta TraceMeta
 	if len(results) > 0 {
 		tools = results[0].ToolExecutions
 		hits = results[0].KnowledgeHits
+		meta = TraceMeta{
+			Citations:     results[0].Citations,
+			GuardrailKind: results[0].GuardrailKind,
+			SchemaOK:      results[0].SchemaOK,
+			SchemaError:   results[0].SchemaError,
+		}
 	}
-	if traceErr := persistRunTrace(ctx, runID, tools, hits, err); traceErr != nil {
+	if run, gerr := q.GetAgentRunByID(ctx, runID); gerr == nil {
+		if agent, aerr := q.GetAgentByID(ctx, run.AgentID); aerr == nil {
+			meta.AgentVersion = agent.LiveVersionNumber
+			meta.PromptHash = promptHashForAgent(agent)
+		}
+	}
+	if traceErr := persistRunTrace(ctx, runID, tools, hits, err, meta); traceErr != nil {
 		return traceErr
 	}
 	msg := err.Error()

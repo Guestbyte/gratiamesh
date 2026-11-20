@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 )
 
-func persistRunTrace(ctx context.Context, runID uuid.UUID, tools []agents.ToolExecutionHit, hits []agents.KnowledgeHit, runErr error) error {
-	payload, err := buildRunTraceJSON(tools, hits, runErr)
+func persistRunTrace(ctx context.Context, runID uuid.UUID, tools []agents.ToolExecutionHit, hits []agents.KnowledgeHit, runErr error, meta TraceMeta) error {
+	payload, err := buildRunTraceJSON(tools, hits, runErr, meta)
 	if err != nil {
 		return fmt.Errorf("build agent run trace: %w", err)
 	}

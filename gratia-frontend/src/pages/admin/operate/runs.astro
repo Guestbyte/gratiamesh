@@ -57,7 +57,10 @@ export const prerender = true;
             <h2 class="g2-dialog__title">Agent run trace</h2>
             <p class="g2-cell-muted" x-text="detail?.run_id"></p>
           </div>
-          <button type="button" class="g2-icon-btn" aria-label="Close" @click="closeTrace()">✕</button>
+          <div style="display:flex;gap:0.5rem;align-items:center">
+            <button type="button" class="g2-btn g2-btn--sm" data-testid="v2-operate-runs-trace-export" @click="exportTrace()" x-text="t('operate.exportTrace', 'Export JSON')"></button>
+            <button type="button" class="g2-icon-btn" aria-label="Close" @click="closeTrace()">✕</button>
+          </div>
         </header>
         <div class="g2-dialog__body">
           <p><strong>Status:</strong> <span x-text="detail?.status"></span></p>
@@ -66,6 +69,15 @@ export const prerender = true;
             <strong>Doom-loop:</strong>
             <span class="g2-badge g2-badge--neutral">detected</span>
             <span class="g2-cell-muted"> — identical tool+args nudged; not a hard stop.</span>
+          </p>
+          <p x-show="detail?.trace?.guardrail_kind" data-testid="v2-operate-runs-trace-guardrail">
+            <strong>Guardrail:</strong>
+            <span class="g2-badge g2-badge--warn" x-text="detail?.trace?.guardrail_kind"></span>
+            <span class="g2-cell-muted" x-show="detail?.trace?.schema_ok === false" x-text="detail?.trace?.schema_error || ''"></span>
+          </p>
+          <p x-show="detail?.trace?.agent_version || detail?.trace?.prompt_hash" class="g2-cell-muted" data-testid="v2-operate-runs-trace-pin">
+            <span x-show="detail?.trace?.agent_version">v<span x-text="detail?.trace?.agent_version"></span></span>
+            <span x-show="detail?.trace?.prompt_hash"> · prompt <code class="g2-cell-mono" x-text="(detail?.trace?.prompt_hash || '').slice(0,12)"></code></span>
           </p>
           <h3>Tool calls</h3>
           <template x-for="(tool, index) in (detail?.trace?.tools || [])" :key="index">
@@ -85,10 +97,27 @@ export const prerender = true;
           <h3>Knowledge hits</h3>
           <ul>
             <template x-for="(hit, index) in (detail?.trace?.knowledge_hits || [])" :key="index">
-              <li data-testid="v2-operate-runs-knowledge-hit"><code x-text="hit.ID || hit.id"></code> · <span x-text="hit.Chunks ?? hit.chunks"></span> chunks · <span x-text="hit.Via || hit.via"></span></li>
+              <li data-testid="v2-operate-runs-knowledge-hit">
+                <code x-text="hit.ID || hit.id"></code>
+                · <span x-text="hit.Chunks ?? hit.chunks"></span> chunks
+                · <span x-text="hit.Via || hit.via"></span>
+                <span x-show="(hit.BestScore ?? hit.best_score) != null"> · best <span class="g2-cell-mono" x-text="Number(hit.BestScore ?? hit.best_score).toFixed(3)" data-testid="v2-operate-runs-knowledge-score"></span></span>
+              </li>
             </template>
           </ul>
           <p x-show="!(detail?.trace?.knowledge_hits || []).length" class="g2-empty">No knowledge hits recorded.</p>
+          <h3>Citations</h3>
+          <ul>
+            <template x-for="(c, index) in (detail?.trace?.citations || [])" :key="index">
+              <li data-testid="v2-operate-runs-citation">
+                <code x-text="c.chunk_id || c.ChunkID || '—'"></code>
+                · kb <code x-text="c.knowledge_id || c.KnowledgeID || '—'"></code>
+                · score <span class="g2-cell-mono" x-text="Number(c.score ?? c.Score ?? 0).toFixed(3)"></span>
+                <span x-show="c.file_name || c.FileName"> · <span x-text="c.file_name || c.FileName"></span></span>
+              </li>
+            </template>
+          </ul>
+          <p x-show="!(detail?.trace?.citations || []).length" class="g2-empty">No citations recorded (IDs + scores only).</p>
         </div>
       </section>
     </div>
@@ -124,6 +153,16 @@ export const prerender = true;
           }
         },
         closeTrace() { this.detail = null; },
+        exportTrace() {
+          if (!this.detail) return;
+          const blob = new Blob([JSON.stringify(this.detail, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'agent-run-trace-' + (this.detail.run_id || 'unknown') + '.json';
+          a.click();
+          URL.revokeObjectURL(url);
+        },
         isDoomLoopResult(result) {
           return typeof result === 'string' && result.trimStart().startsWith('[gratia:doom_loop]');
         },

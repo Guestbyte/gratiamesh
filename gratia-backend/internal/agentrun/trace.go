@@ -1,20 +1,25 @@
 package agentrun
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"regexp"
 	"strings"
 
 	"gratia/internal/agents"
+	"gratia/internal/db"
 )
 
 const (
-	maxRunTraceBytes = 60 * 1024
-	maxRunTraceTools = 50
-	maxTraceText     = 2048
-	maxTraceName     = 128
-	maxTraceHits     = 50
+	maxRunTraceBytes     = 60 * 1024
+	maxRunTraceTools     = 50
+	maxTraceText         = 2048
+	maxTraceName         = 128
+	maxTraceHits         = 50
+	maxTraceCitations    = 20
+	maxTraceSchemaErrLen = 180
 )
 
 var traceSecretPattern = regexp.MustCompile(`(?i)((?:authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|credential)["']?\s*[:=]\s*["']?)([^"'\s,}]+)`)
@@ -27,15 +32,47 @@ type persistedToolHit struct {
 	LatencyMS int64  `json:"latency_ms"`
 }
 
+// persistedCitation is IDs+scores only (no snippet) to keep clinical PII out of traces.
+type persistedCitation struct {
+	ChunkID     string  `json:"chunk_id,omitempty"`
+	KnowledgeID string  `json:"knowledge_id,omitempty"`
+	Score       float64 `json:"score,omitempty"`
+	DocumentID  string  `json:"document_id,omitempty"`
+	FileName    string  `json:"file_name,omitempty"`
+	Via         string  `json:"via,omitempty"`
+}
+
+// TraceMeta is optional audit metadata folded into agent_run_traces JSONB.
+type TraceMeta struct {
+	Citations     []agents.CitationHit
+	GuardrailKind string
+	SchemaOK      *bool
+	SchemaError   string
+	AgentVersion  int32
+	PromptHash    string
+}
+
 type persistedRunTrace struct {
 	Tools         []persistedToolHit    `json:"tools,omitempty"`
 	KnowledgeHits []agents.KnowledgeHit `json:"knowledge_hits,omitempty"`
+	Citations     []persistedCitation   `json:"citations,omitempty"`
 	ErrorClass    string                `json:"error_class,omitempty"`
 	DoomLoop      bool                  `json:"doom_loop,omitempty"`
+	GuardrailKind string                `json:"guardrail_kind,omitempty"`
+	SchemaOK      *bool                 `json:"schema_ok,omitempty"`
+	SchemaError   string                `json:"schema_error,omitempty"`
+	AgentVersion  int32                 `json:"agent_version,omitempty"`
+	PromptHash    string                `json:"prompt_hash,omitempty"`
 }
 
-func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeHit, runErr error) ([]byte, error) {
-	trace := persistedRunTrace{}
+func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeHit, runErr error, meta TraceMeta) ([]byte, error) {
+	trace := persistedRunTrace{
+		GuardrailKind: meta.GuardrailKind,
+		SchemaOK:      meta.SchemaOK,
+		SchemaError:   truncateTraceText(meta.SchemaError, maxTraceSchemaErrLen),
+		AgentVersion:  meta.AgentVersion,
+		PromptHash:    meta.PromptHash,
+	}
 	toolCount := len(tools)
 	if toolCount > maxRunTraceTools {
 		toolCount = maxRunTraceTools
@@ -56,6 +93,20 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 		hits = hits[:maxTraceHits]
 	}
 	trace.KnowledgeHits = append(trace.KnowledgeHits, hits...)
+	cites := meta.Citations
+	if len(cites) > maxTraceCitations {
+		cites = cites[:maxTraceCitations]
+	}
+	for _, c := range cites {
+		trace.Citations = append(trace.Citations, persistedCitation{
+			ChunkID:     c.ChunkID,
+			KnowledgeID: c.KnowledgeID,
+			Score:       c.Score,
+			DocumentID:  c.DocumentID,
+			FileName:    c.FileName,
+			Via:         c.Via,
+		})
+	}
 	if runErr != nil {
 		trace.ErrorClass = classifyRunError(runErr)
 	}
@@ -64,13 +115,39 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 		if err != nil {
 			return nil, err
 		}
-		if len(payload) <= maxRunTraceBytes || len(trace.Tools) == 0 {
-			if len(payload) > maxRunTraceBytes {
-				return nil, errors.New("run trace exceeds storage limit")
-			}
+		if len(payload) <= maxRunTraceBytes {
 			return payload, nil
 		}
-		trace.Tools = trace.Tools[:len(trace.Tools)-1]
+		switch {
+		case len(trace.Tools) > 0:
+			trace.Tools = trace.Tools[:len(trace.Tools)-1]
+		case len(trace.Citations) > 0:
+			trace.Citations = trace.Citations[:len(trace.Citations)-1]
+		case len(trace.KnowledgeHits) > 0:
+			trace.KnowledgeHits = trace.KnowledgeHits[:len(trace.KnowledgeHits)-1]
+		default:
+			return nil, errors.New("run trace exceeds storage limit")
+		}
+	}
+}
+
+func promptHashForAgent(agent db.GratiaAgent) string {
+	raw := ""
+	if agent.SystemPrompt.Valid {
+		raw = agent.SystemPrompt.String
+	}
+	sum := sha256.Sum256([]byte(raw))
+	return hex.EncodeToString(sum[:])
+}
+
+func traceMetaFromResult(agent db.GratiaAgent, result Result) TraceMeta {
+	return TraceMeta{
+		Citations:     result.Citations,
+		GuardrailKind: result.GuardrailKind,
+		SchemaOK:      result.SchemaOK,
+		SchemaError:   result.SchemaError,
+		AgentVersion:  agent.LiveVersionNumber,
+		PromptHash:    promptHashForAgent(agent),
 	}
 }
 
