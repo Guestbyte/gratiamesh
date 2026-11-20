@@ -122,6 +122,9 @@ func loadPlatform(ctx context.Context, q *db.Queries, p *Platform) {
 	if c, err := q.CountBackgroundJobsByStatus(ctx, "running"); err == nil {
 		p.JobsRunning = c
 	}
+	if c, err := q.CountPendingHITLRequests(ctx); err == nil {
+		p.HITLPending = c
+	}
 }
 
 func loadSessions(ctx context.Context, q *db.Queries, since5m, since24h pgtype.Timestamptz, messagesTotal int64) Sessions {

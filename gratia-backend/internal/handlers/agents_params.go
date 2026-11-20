@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 
@@ -79,6 +80,7 @@ type UpdateAgentRequest struct {
 	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
 	OutputSchema        OptionalRunBudget           `json:"output_schema"`
 	ToolHITLMutating    *bool                       `json:"tool_hitl_mutating,omitempty"`
+	ToolHITL            json.RawMessage             `json:"tool_hitl,omitempty"` // full policy replace when set
 	PIIPolicy           *string                     `json:"pii_policy,omitempty"`
 	ToolPolicyAllow     *[]string                   `json:"tool_policy_allow,omitempty"`
 	ToolPolicyDeny      *[]string                   `json:"tool_policy_deny,omitempty"`

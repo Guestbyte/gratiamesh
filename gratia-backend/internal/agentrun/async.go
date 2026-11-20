@@ -109,7 +109,8 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		}
 	}
 	switch run.Status {
-	case "completed", "failed", "cancelled":
+	case "completed", "failed", "cancelled", "waiting_approval":
+		// waiting_approval is resumed by ResumeHITLJob, not AgentRunJob reclaim.
 		return nil
 	case "pending":
 		if err := q.MarkAgentRunRunning(ctx, runID); err != nil {
@@ -160,6 +161,9 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		StepLocale: runstep.ResolveLocale(in.Message, "", ""),
 	})
 	if err != nil {
+		if parked, ok := agents.AsToolParked(err); ok {
+			return parkRun(ctx, q, runID, in.SessionID, parked)
+		}
 		if errors.Is(err, ErrExternalAgent) || errors.Is(err, ErrPermanentRun) {
 			return markRunFailed(ctx, q, runID, in, err, result)
 		}

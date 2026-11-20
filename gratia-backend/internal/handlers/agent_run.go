@@ -186,8 +186,14 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		writeAgentStreamHeaders(w)
 	}
 
-	if req.Async {
-		if sse {
+	// Durable HITL cannot block a sync request; force async when policy can park.
+	forceAsync := req.Async || guardrails.HITLEnabled(agent.ToolHitl)
+	if forceAsync {
+		if sse && !req.Async {
+			// Drop stream when auto-promoting to async for HITL.
+			sse = false
+		}
+		if req.Async && sse {
 			httpx.WriteError(w, http.StatusBadRequest, "async and stream cannot be used together")
 			return
 		}

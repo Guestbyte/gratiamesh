@@ -383,9 +383,9 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/hitl-requests", deps.withPerm("agents.update")(http.HandlerFunc(handlers.ListPendingHITL)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/hitl-requests", deps.withPerm("hitl.read")(http.HandlerFunc(handlers.ListPendingHITL)), &docs.Route{
 		Summary:     "Aprobaciones de tools pendientes",
-		Description: "Llamadas a tools en pausa porque el agente tiene tool_hitl activo.",
+		Description: "Cola durable de tool calls en waiting_approval (HITL).",
 		OperationID: "listPendingHITL",
 		Tags:        []string{"Admin"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
@@ -394,10 +394,20 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	s.registerRoute(http.MethodGet, "/api/v1/hitl-requests/count", deps.withPerm("hitl.read")(http.HandlerFunc(handlers.CountPendingHITL)), &docs.Route{
+		Summary:     "Contador de aprobaciones pendientes",
+		OperationID: "countPendingHITL",
+		Tags:        []string{"Admin"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "pending count", Value: docs.GenericObject()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+		},
+	})
 	hitlID := docs.PathParam("id", "UUID de la solicitud HITL")
-	s.registerRoute(http.MethodPost, "/api/v1/hitl-requests/{id}", deps.withPerm("agents.update")(http.HandlerFunc(handlers.DecideHITL)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/hitl-requests/{id}", deps.withPerm("hitl.decide")(http.HandlerFunc(handlers.DecideHITL)), &docs.Route{
 		Summary:     "Aprobar o rechazar una tool",
-		Description: "Body {decision: approve|reject}. El run que espera continúa o recibe error.",
+		Description: "Body {decision: approve|reject, reason?}. Encola ResumeHITLJob cuando no quedan pending.",
 		OperationID: "decideHITL",
 		Tags:        []string{"Admin"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},

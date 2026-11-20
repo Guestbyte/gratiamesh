@@ -1,17 +1,21 @@
-// Package hitlgate pauses a tool call until an operator approves it, and
-// refuses runs that would touch knowledge marked as containing PII.
+// Package hitlgate parks mutating/dangerous tool calls until an operator
+// decides, and refuses runs that would touch knowledge marked as containing PII.
 package hitlgate
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
+	"gratia/internal/metrics"
 	"gratia/internal/runstep"
 
 	"github.com/google/uuid"
@@ -19,31 +23,31 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const (
-	// WaitTimeout is how long a run blocks for an operator decision.
-	WaitTimeout = 2 * time.Minute
-	pollEvery   = 400 * time.Millisecond
-)
-
-// ErrRejected is returned when an operator rejects the tool call.
-var ErrRejected = errors.New("hitl rejected")
-
-// ErrExpired is returned when nobody decides before WaitTimeout.
-var ErrExpired = errors.New("hitl expired")
+// ErrParked is returned when a tool call was inserted as pending and the run
+// must stop until ResumeHITLJob continues it.
+var ErrParked = errors.New("hitl parked")
 
 // ErrPIIDenied is returned when pii_policy=deny and a linked collection is flagged.
 var ErrPIIDenied = errors.New("agent pii_policy denies knowledge marked contains_pii")
 
-// Store is the subset of db.Queries used while a run is paused.
+// Store is the subset of db.Queries used while parking a tool call.
 type Store interface {
 	InsertHITLRequest(ctx context.Context, arg db.InsertHITLRequestParams) (db.GratiaHitlRequest, error)
-	GetHITLRequest(ctx context.Context, id uuid.UUID) (db.GratiaHitlRequest, error)
 	GetKnowledgeByID(ctx context.Context, id uuid.UUID) (db.GratiaKnowledge, error)
 }
 
-// Enforce inserts a request and polls until approved, rejected, or expired.
+// Checkpoint is stored on hitl_requests.checkpoint for ResumeHITLJob.
+type Checkpoint struct {
+	ToolCallID string          `json:"tool_call_id"`
+	ToolName   string          `json:"tool_name"`
+	Args       json.RawMessage `json:"args"`
+	RiskTier   string          `json:"risk_tier"`
+	SessionID  string          `json:"session_id,omitempty"`
+}
+
+// Park inserts a pending HITL row when policy requires it and returns ErrParked.
 // A nil store or a policy that does not require HITL returns nil immediately.
-func Enforce(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.UUID, toolName, tier, args string) error {
+func Park(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.UUID, toolName, tier, args, toolCallID, sessionID string) error {
 	if store == nil {
 		return nil
 	}
@@ -51,96 +55,60 @@ func Enforce(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.
 	if tier == "" {
 		tier = guardrails.ClassifyTool(toolName, "")
 	}
-	if !guardrails.RequiresHITL(tier, policy) {
+	if !guardrails.RequiresHITL(toolName, tier, policy) {
 		return nil
 	}
-	hitlID := "hitl:" + toolName
+	if runID == uuid.Nil {
+		return fmt.Errorf("%w: durable HITL requires agent_runs id", ErrParked)
+	}
+
+	hitlStepID := "hitl:" + toolName
 	runstep.Emit(ctx, runstep.Step{
 		Kind:    "hitl_pending",
 		Status:  "running",
-		ID:      hitlID,
+		ID:      hitlStepID,
 		Tool:    toolName,
 		Display: runstep.Prettify(toolName),
 	})
-	waitCtx, cancel := context.WithTimeout(ctx, WaitTimeout)
-	defer cancel()
+
+	rawArgs := json.RawMessage(args)
+	if !json.Valid(rawArgs) {
+		rawArgs, _ = json.Marshal(args)
+	}
+	cp, _ := json.Marshal(Checkpoint{
+		ToolCallID: toolCallID,
+		ToolName:   toolName,
+		Args:       rawArgs,
+		RiskTier:   tier,
+		SessionID:  sessionID,
+	})
 
 	var run uuid.NullUUID
 	if runID != uuid.Nil {
 		run = uuid.NullUUID{UUID: runID, Valid: true}
 	}
-	row, err := store.InsertHITLRequest(waitCtx, db.InsertHITLRequestParams{
+	row, err := store.InsertHITLRequest(ctx, db.InsertHITLRequestParams{
 		AgentID:     agent.ID,
 		RunID:       run,
 		ToolName:    toolName,
 		RiskTier:    tier,
-		ArgsPreview: preview(args, 240),
-		ExpiresAt:   pgtype.Timestamptz{Time: time.Now().Add(WaitTimeout), Valid: true},
+		ArgsPreview: redactPreview(args, 240),
+		ExpiresAt:   pgtype.Timestamptz{Time: time.Now().UTC().Add(policy.EffectiveTTL()), Valid: true},
+		Checkpoint:  cp,
 	})
 	if err != nil {
-		err = fmt.Errorf("hitl insert: %w", err)
-		emitHITLResult(ctx, hitlID, toolName, err)
-		return err
+		return fmt.Errorf("hitl insert: %w", err)
 	}
-	ticker := time.NewTicker(pollEvery)
-	defer ticker.Stop()
-	for {
-		current, err := store.GetHITLRequest(waitCtx, row.ID)
-		if err != nil {
-			err = fmt.Errorf("hitl poll: %w", err)
-			emitHITLResult(ctx, hitlID, toolName, err)
-			return err
-		}
-		switch current.Status {
-		case "approved":
-			emitHITLResult(ctx, hitlID, toolName, nil)
-			return nil
-		case "rejected":
-			err = fmt.Errorf("%w: tool %s", ErrRejected, toolName)
-			emitHITLResult(ctx, hitlID, toolName, err)
-			return err
-		case "expired":
-			err = fmt.Errorf("%w: tool %s", ErrExpired, toolName)
-			emitHITLResult(ctx, hitlID, toolName, err)
-			return err
-		}
-		if current.ExpiresAt.Valid && time.Now().After(current.ExpiresAt.Time) {
-			err = fmt.Errorf("%w: tool %s", ErrExpired, toolName)
-			emitHITLResult(ctx, hitlID, toolName, err)
-			return err
-		}
-		select {
-		case <-waitCtx.Done():
-			if errors.Is(waitCtx.Err(), context.DeadlineExceeded) {
-				err = fmt.Errorf("%w: tool %s", ErrExpired, toolName)
-			} else {
-				err = waitCtx.Err()
-			}
-			emitHITLResult(ctx, hitlID, toolName, err)
-			return err
-		case <-ticker.C:
-		}
-	}
+	metrics.IncHITL("pending")
+	go fireWebhook(policy, agent, row)
+
+	return fmt.Errorf("%w: tool %s request %s", ErrParked, toolName, row.ID)
 }
 
-func emitHITLResult(ctx context.Context, id, toolName string, err error) {
-	kind, status := "hitl_approved", "done"
-	detail := ""
-	if err != nil {
-		detail = err.Error()
-		kind, status = "hitl_rejected", "error"
-		if errors.Is(err, ErrExpired) {
-			kind = "hitl_expired"
-		}
-	}
-	runstep.Emit(ctx, runstep.Step{
-		Kind:    kind,
-		Status:  status,
-		ID:      id,
-		Tool:    toolName,
-		Display: runstep.Prettify(toolName),
-		Detail:  detail,
-	})
+// Enforce is the durable park entry point (name kept for call-site compat).
+// It never polls; operators Decide via API and ResumeHITLJob continues the run.
+func Enforce(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.UUID, toolName, tier, args string) error {
+	return Park(ctx, store, agent, runID, toolName, tier, args, "", "")
 }
 
 // CheckPII refuses the run when the agent denies PII and a linked collection is flagged.
@@ -163,11 +131,58 @@ func CheckPII(ctx context.Context, store Store, agent db.GratiaAgent) error {
 	return nil
 }
 
-func preview(s string, max int) string {
+func redactPreview(s string, max int) string {
+	// ponytail: light scrub; full PII policy redaction can deepen later
 	s = strings.TrimSpace(s)
+	lower := strings.ToLower(s)
+	for _, key := range []string{"password", "secret", "token", "ssn", "dni"} {
+		if strings.Contains(lower, key) {
+			s = `{"redacted":true}`
+			break
+		}
+	}
 	if utf8.RuneCountInString(s) <= max {
 		return s
 	}
 	runes := []rune(s)
 	return string(runes[:max]) + "…"
+}
+
+func fireWebhook(policy guardrails.ToolHITL, agent db.GratiaAgent, row db.GratiaHitlRequest) {
+	url := strings.TrimSpace(policy.WebhookURL)
+	if url == "" {
+		return
+	}
+	payload := map[string]any{
+		"event":           "hitl.pending",
+		"hitl_id":         row.ID.String(),
+		"agent_id":        agent.ID.String(),
+		"agent_indicator": agent.Indicator,
+		"tool_name":       row.ToolName,
+		"risk_tier":       row.RiskTier,
+		"expires_at":      row.ExpiresAt.Time.UTC().Format(time.RFC3339),
+		"approvals_url":   "/admin/operate/approvals",
+	}
+	if row.RunID.Valid {
+		payload["run_id"] = row.RunID.UUID.String()
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if secret := strings.TrimSpace(policy.WebhookSecret); secret != "" {
+		req.Header.Set("X-Gratia-Webhook-Secret", secret)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return
+	}
+	_ = resp.Body.Close()
 }

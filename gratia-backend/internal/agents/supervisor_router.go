@@ -87,6 +87,17 @@ func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Mess
 	if err != nil {
 		return nil, err
 	}
+	if round != nil && round.parked {
+		early := []*schema.Message{}
+		if len(history) > len(baseHistory)+1 {
+			early = history[len(baseHistory)+1:]
+		}
+		return nil, &ToolParkedError{
+			BaseHistory:  append([]*schema.Message(nil), baseHistory...),
+			Assistant:    resp,
+			EarlyResults: append([]*schema.Message(nil), early...),
+		}
+	}
 	if round.CalledAgent != "" || !round.toolExecuted {
 		return round.SupervisorOutput, nil
 	}
