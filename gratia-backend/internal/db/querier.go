@@ -615,6 +615,7 @@ type Querier interface {
 	UpdateAgentLiveConfig(ctx context.Context, arg UpdateAgentLiveConfigParams) (GratiaAgent, error)
 	UpdateAgentMemory(ctx context.Context, arg UpdateAgentMemoryParams) (GratiaAgentMemory, error)
 	UpdateAgentMemoryProvision(ctx context.Context, arg UpdateAgentMemoryProvisionParams) (GratiaAgentMemory, error)
+	UpdateAgentOutputSchema(ctx context.Context, arg UpdateAgentOutputSchemaParams) (GratiaAgent, error)
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)
 	UpdateAgentSystemPrompt(ctx context.Context, arg UpdateAgentSystemPromptParams) (GratiaAgent, error)
 	UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error)

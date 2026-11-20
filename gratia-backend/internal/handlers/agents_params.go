@@ -46,6 +46,7 @@ type CreateAgentRequest struct {
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
 	StreamResponses     OptionalBool                `json:"stream_responses"`
 	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
+	OutputSchema        OptionalRunBudget           `json:"output_schema"`
 	SponsorID           string                      `json:"sponsor_id,omitempty"`
 }
 
@@ -74,6 +75,7 @@ type UpdateAgentRequest struct {
 	RequireRAGCitation  OptionalBool                `json:"require_rag_citation"`
 	StreamResponses     OptionalBool                `json:"stream_responses"`
 	ShowExecutionSteps  OptionalBool                `json:"show_execution_steps"`
+	OutputSchema        OptionalRunBudget           `json:"output_schema"`
 	ToolHITLMutating    *bool                       `json:"tool_hitl_mutating,omitempty"`
 	PIIPolicy           *string                     `json:"pii_policy,omitempty"`
 	ToolPolicyAllow     *[]string                   `json:"tool_policy_allow,omitempty"`

@@ -50,6 +50,7 @@ type agentResponse struct {
 	RequireRAGCitation  bool                   `json:"requireRagCitation"`
 	StreamResponses     bool                   `json:"streamResponses"`
 	ShowExecutionSteps  bool                   `json:"showExecutionSteps"`
+	OutputSchema        any                    `json:"outputSchema,omitempty"`
 	ToolHITL            any                    `json:"toolHitl,omitempty"`
 	ToolPolicy          any                    `json:"toolPolicy,omitempty"`
 	PIIPolicy           string                 `json:"piiPolicy"`
@@ -104,6 +105,7 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		RequireRAGCitation:  a.RequireRagCitation,
 		StreamResponses:     a.StreamResponses,
 		ShowExecutionSteps:  a.ShowExecutionSteps,
+		OutputSchema:        tokenQuotaAPI(a.OutputSchema),
 		ToolHITL:            tokenQuotaAPI(a.ToolHitl),
 		ToolPolicy:          tokenQuotaAPI(a.ToolPolicy),
 		PIIPolicy:           a.PiiPolicy,

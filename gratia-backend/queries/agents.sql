@@ -50,3 +50,10 @@ SET tool_hitl = sqlc.arg('tool_hitl')::jsonb,
     updated_at = now()
 WHERE id = sqlc.arg('id');
 
+-- name: UpdateAgentOutputSchema :one
+UPDATE gratia.agents
+SET output_schema = sqlc.narg('output_schema')::jsonb,
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+

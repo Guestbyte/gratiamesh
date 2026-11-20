@@ -61,7 +61,7 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	llmgateway.WriteBifrostBreakerPrometheus(w)
 
 	total, user, agent, llm := guardrails.BlockCounts()
-	tq, spend, retries, cite := guardrails.KindBlockCounts()
+	tq, spend, retries, cite, outSchema := guardrails.KindBlockCounts()
 	fmt.Fprintf(w, "# HELP gratiamesh_guardrail_blocks_total Guardrail blocks by kind and subject\n")
 	fmt.Fprintf(w, "# TYPE gratiamesh_guardrail_blocks_total counter\n")
 	fmt.Fprintf(w, "gratiamesh_guardrail_blocks_total{kind=\"token_quota\",subject=\"user\"} %d\n", user)
@@ -71,6 +71,7 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "gratiamesh_guardrail_blocks_total{kind=\"spend_cap\"} %d\n", spend)
 	fmt.Fprintf(w, "gratiamesh_guardrail_blocks_total{kind=\"max_retries\"} %d\n", retries)
 	fmt.Fprintf(w, "gratiamesh_guardrail_blocks_total{kind=\"require_rag_citation\"} %d\n", cite)
+	fmt.Fprintf(w, "gratiamesh_guardrail_blocks_total{kind=\"output_schema\"} %d\n", outSchema)
 	fmt.Fprintf(w, "# HELP gratiamesh_agent_doomloop_detected_total Identical tool+args repeated consecutively (synthetic nudge, not a hard stop)\n")
 	fmt.Fprintf(w, "# TYPE gratiamesh_agent_doomloop_detected_total counter\n")
 	fmt.Fprintf(w, "gratiamesh_agent_doomloop_detected_total %d\n", guardrails.DoomLoopDetectedCount())

@@ -48,6 +48,15 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var outputSchemaBytes []byte
+	if req.OutputSchema.Set {
+		outputSchemaBytes, err = guardrails.CompileOutputSchemaForStore(req.OutputSchema.Raw)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
 	agent, err := queries.CreateAgent(ctx, params)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/agents", err)
@@ -121,6 +130,17 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+
+	if req.OutputSchema.Set {
+		agent, err = queries.UpdateAgentOutputSchema(ctx, db.UpdateAgentOutputSchemaParams{
+			ID:           agent.ID,
+			OutputSchema: outputSchemaBytes,
+		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
 	}
 
 	audit.Record(ctx, queries, audit.Event{
@@ -307,6 +327,22 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 		if refreshed, gerr := queries.GetAgentByID(ctx, agent.ID); gerr == nil {
 			agent = refreshed
+		}
+	}
+
+	if req.OutputSchema.Set {
+		schemaBytes, cerr := guardrails.CompileOutputSchemaForStore(req.OutputSchema.Raw)
+		if cerr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, cerr.Error())
+			return
+		}
+		agent, err = queries.UpdateAgentOutputSchema(ctx, db.UpdateAgentOutputSchemaParams{
+			ID:           agent.ID,
+			OutputSchema: schemaBytes,
+		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
 		}
 	}
 

@@ -37,11 +37,12 @@ var blocksBySubject = struct {
 	llm   atomic.Uint64
 }{}
 var blocksByKind = struct {
-	tokenQuota atomic.Uint64
-	spendCap   atomic.Uint64
-	maxRetries atomic.Uint64
-	citation   atomic.Uint64
-	doomLoop   atomic.Uint64
+	tokenQuota   atomic.Uint64
+	spendCap     atomic.Uint64
+	maxRetries   atomic.Uint64
+	citation     atomic.Uint64
+	outputSchema atomic.Uint64
+	doomLoop     atomic.Uint64
 }{}
 
 // IncBlock increments Prometheus-facing counters for token_quota subjects.
@@ -68,6 +69,8 @@ func IncKindBlock(kind string) {
 		blocksByKind.maxRetries.Add(1)
 	case KindRequireRAGCitation:
 		blocksByKind.citation.Add(1)
+	case KindOutputSchema:
+		blocksByKind.outputSchema.Add(1)
 	case KindTokenQuota:
 		blocksByKind.tokenQuota.Add(1)
 	}
@@ -91,8 +94,8 @@ func BlockCounts() (total, user, agent, llm uint64) {
 }
 
 // KindBlockCounts returns per-kind block counters.
-func KindBlockCounts() (tokenQuota, spendCap, maxRetries, citation uint64) {
-	return blocksByKind.tokenQuota.Load(), blocksByKind.spendCap.Load(), blocksByKind.maxRetries.Load(), blocksByKind.citation.Load()
+func KindBlockCounts() (tokenQuota, spendCap, maxRetries, citation, outputSchema uint64) {
+	return blocksByKind.tokenQuota.Load(), blocksByKind.spendCap.Load(), blocksByKind.maxRetries.Load(), blocksByKind.citation.Load(), blocksByKind.outputSchema.Load()
 }
 
 // EvaluateTokenQuotas checks user, then agent, then llm (AND). First block wins.
