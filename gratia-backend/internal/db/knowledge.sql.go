@@ -177,20 +177,27 @@ INSERT INTO gratia.knowledge (
     web_inline_config,
     microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path,
     microsoft365_file_pattern, microsoft365_recursive,
+    azure_blob_connection_mode, azure_blob_inline_config, azure_blob_prefix, azure_blob_file_pattern,
+    azure_search_connection_mode, azure_search_inline_config,
     extraction_mode,
     discovery_profile,
     s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc,
-    web_inline_secret_enc, microsoft365_inline_secret_enc
+    web_inline_secret_enc, microsoft365_inline_secret_enc,
+    azure_blob_inline_secret_enc, azure_search_inline_secret_enc
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
-    COALESCE(NULLIF($26::text, ''), 'inherit'),
-    COALESCE(NULLIF($27::text, ''), 'off'),
-    $28,
-    $29,
-    $30,
-    $31,
-    $32
+    $26, $27, $28, $29,
+    $30, $31,
+    COALESCE(NULLIF($32::text, ''), 'inherit'),
+    COALESCE(NULLIF($33::text, ''), 'off'),
+    $34,
+    $35,
+    $36,
+    $37,
+    $38,
+    $39,
+    $40
 )
 RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc, data_classification, contains_pii, azure_blob_connection_mode, azure_blob_inline_config, azure_blob_inline_secret_enc, azure_blob_prefix, azure_blob_file_pattern, azure_search_connection_mode, azure_search_inline_config, azure_search_inline_secret_enc
 `
@@ -221,6 +228,12 @@ type CreateKnowledgeCollectionParams struct {
 	Microsoft365FolderPath      pgtype.Text        `db:"microsoft365_folder_path" json:"microsoft365FolderPath"`
 	Microsoft365FilePattern     string             `db:"microsoft365_file_pattern" json:"microsoft365FilePattern"`
 	Microsoft365Recursive       bool               `db:"microsoft365_recursive" json:"microsoft365Recursive"`
+	AzureBlobConnectionMode     pgtype.Text        `db:"azure_blob_connection_mode" json:"azureBlobConnectionMode"`
+	AzureBlobInlineConfig       []byte             `db:"azure_blob_inline_config" json:"azureBlobInlineConfig"`
+	AzureBlobPrefix             pgtype.Text        `db:"azure_blob_prefix" json:"azureBlobPrefix"`
+	AzureBlobFilePattern        string             `db:"azure_blob_file_pattern" json:"azureBlobFilePattern"`
+	AzureSearchConnectionMode   pgtype.Text        `db:"azure_search_connection_mode" json:"azureSearchConnectionMode"`
+	AzureSearchInlineConfig     []byte             `db:"azure_search_inline_config" json:"azureSearchInlineConfig"`
 	ExtractionMode              string             `db:"extraction_mode" json:"extractionMode"`
 	DiscoveryProfile            string             `db:"discovery_profile" json:"discoveryProfile"`
 	S3InlineSecretEnc           []byte             `db:"s3_inline_secret_enc" json:"s3InlineSecretEnc"`
@@ -228,6 +241,8 @@ type CreateKnowledgeCollectionParams struct {
 	GitInlineSecretEnc          []byte             `db:"git_inline_secret_enc" json:"gitInlineSecretEnc"`
 	WebInlineSecretEnc          []byte             `db:"web_inline_secret_enc" json:"webInlineSecretEnc"`
 	Microsoft365InlineSecretEnc []byte             `db:"microsoft365_inline_secret_enc" json:"microsoft365InlineSecretEnc"`
+	AzureBlobInlineSecretEnc    []byte             `db:"azure_blob_inline_secret_enc" json:"azureBlobInlineSecretEnc"`
+	AzureSearchInlineSecretEnc  []byte             `db:"azure_search_inline_secret_enc" json:"azureSearchInlineSecretEnc"`
 }
 
 func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowledgeCollectionParams) (GratiaKnowledge, error) {
@@ -257,6 +272,12 @@ func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowl
 		arg.Microsoft365FolderPath,
 		arg.Microsoft365FilePattern,
 		arg.Microsoft365Recursive,
+		arg.AzureBlobConnectionMode,
+		arg.AzureBlobInlineConfig,
+		arg.AzureBlobPrefix,
+		arg.AzureBlobFilePattern,
+		arg.AzureSearchConnectionMode,
+		arg.AzureSearchInlineConfig,
 		arg.ExtractionMode,
 		arg.DiscoveryProfile,
 		arg.S3InlineSecretEnc,
@@ -264,6 +285,8 @@ func (q *Queries) CreateKnowledgeCollection(ctx context.Context, arg CreateKnowl
 		arg.GitInlineSecretEnc,
 		arg.WebInlineSecretEnc,
 		arg.Microsoft365InlineSecretEnc,
+		arg.AzureBlobInlineSecretEnc,
+		arg.AzureSearchInlineSecretEnc,
 	)
 	var i GratiaKnowledge
 	err := row.Scan(
@@ -2147,11 +2170,23 @@ SET name = $1,
     microsoft365_folder_path = COALESCE($21, microsoft365_folder_path),
     microsoft365_file_pattern = COALESCE($22, microsoft365_file_pattern),
     microsoft365_recursive = COALESCE($23, microsoft365_recursive),
-    extraction_mode = COALESCE($24, extraction_mode),
-    extraction_ocr_mode = COALESCE($25, extraction_ocr_mode),
-    discovery_profile = COALESCE($26, discovery_profile),
+    azure_blob_inline_config = COALESCE($24::jsonb, azure_blob_inline_config),
+    azure_blob_inline_secret_enc = CASE
+        WHEN $24::jsonb IS NOT NULL THEN $25::bytea
+        ELSE azure_blob_inline_secret_enc
+    END,
+    azure_blob_prefix = COALESCE($26, azure_blob_prefix),
+    azure_blob_file_pattern = COALESCE($27, azure_blob_file_pattern),
+    azure_search_inline_config = COALESCE($28::jsonb, azure_search_inline_config),
+    azure_search_inline_secret_enc = CASE
+        WHEN $28::jsonb IS NOT NULL THEN $29::bytea
+        ELSE azure_search_inline_secret_enc
+    END,
+    extraction_mode = COALESCE($30, extraction_mode),
+    extraction_ocr_mode = COALESCE($31, extraction_ocr_mode),
+    discovery_profile = COALESCE($32, discovery_profile),
     updated_at = now()
-WHERE id = $27
+WHERE id = $33
 RETURNING id, name, description, content_type, file_name, file_size, extracted_text, status, metadata, error_count, last_error, created_at, updated_at, storage_key, source_type, s3_prefix, s3_bucket, embedding_llm_id, s3_connection_mode, datasource_id, s3_inline_config, sync_schedule, last_synced_at, next_sync_at, index_started_at, index_lock_owner, last_index_completed_at, last_index_duration_secs, drive_connection_mode, drive_inline_config, drive_folder_id, git_connection_mode, git_inline_config, git_path_prefix, git_branch, git_last_commit_sha, web_inline_config, web_last_crawl_at, web_page_count, graph_write_enabled, graph_config, microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path, microsoft365_file_pattern, microsoft365_recursive, microsoft365_last_delta_token, microsoft365_site_id, microsoft365_drive_id, extraction_mode, extraction_ocr_mode, discovery_profile, slug, owner_user_id, s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc, web_inline_secret_enc, microsoft365_inline_secret_enc, data_classification, contains_pii, azure_blob_connection_mode, azure_blob_inline_config, azure_blob_inline_secret_enc, azure_blob_prefix, azure_blob_file_pattern, azure_search_connection_mode, azure_search_inline_config, azure_search_inline_secret_enc
 `
 
@@ -2179,6 +2214,12 @@ type UpdateKnowledgeCollectionParams struct {
 	Microsoft365FolderPath      pgtype.Text   `db:"microsoft365_folder_path" json:"microsoft365FolderPath"`
 	Microsoft365FilePattern     pgtype.Text   `db:"microsoft365_file_pattern" json:"microsoft365FilePattern"`
 	Microsoft365Recursive       pgtype.Bool   `db:"microsoft365_recursive" json:"microsoft365Recursive"`
+	AzureBlobInlineConfig       []byte        `db:"azure_blob_inline_config" json:"azureBlobInlineConfig"`
+	AzureBlobInlineSecretEnc    []byte        `db:"azure_blob_inline_secret_enc" json:"azureBlobInlineSecretEnc"`
+	AzureBlobPrefix             pgtype.Text   `db:"azure_blob_prefix" json:"azureBlobPrefix"`
+	AzureBlobFilePattern        pgtype.Text   `db:"azure_blob_file_pattern" json:"azureBlobFilePattern"`
+	AzureSearchInlineConfig     []byte        `db:"azure_search_inline_config" json:"azureSearchInlineConfig"`
+	AzureSearchInlineSecretEnc  []byte        `db:"azure_search_inline_secret_enc" json:"azureSearchInlineSecretEnc"`
 	ExtractionMode              pgtype.Text   `db:"extraction_mode" json:"extractionMode"`
 	ExtractionOcrMode           pgtype.Text   `db:"extraction_ocr_mode" json:"extractionOcrMode"`
 	DiscoveryProfile            pgtype.Text   `db:"discovery_profile" json:"discoveryProfile"`
@@ -2210,6 +2251,12 @@ func (q *Queries) UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowl
 		arg.Microsoft365FolderPath,
 		arg.Microsoft365FilePattern,
 		arg.Microsoft365Recursive,
+		arg.AzureBlobInlineConfig,
+		arg.AzureBlobInlineSecretEnc,
+		arg.AzureBlobPrefix,
+		arg.AzureBlobFilePattern,
+		arg.AzureSearchInlineConfig,
+		arg.AzureSearchInlineSecretEnc,
 		arg.ExtractionMode,
 		arg.ExtractionOcrMode,
 		arg.DiscoveryProfile,

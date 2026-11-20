@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/azuresearch"
 	"gratia/internal/knowledgesvc"
 
 	"github.com/go-chi/chi/v5"
@@ -323,6 +324,97 @@ func ProbeKnowledgeMicrosoft365(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+func SyncKnowledgeAzureBlob(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	res, err := knowledgesvc.SyncFromAzureBlob(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(res)
+}
+
+// ProbeKnowledgeAzureBlob tests Azure Blob connectivity before create.
+func ProbeKnowledgeAzureBlob(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		AzureBlobConnectionMode string          `json:"azure_blob_connection_mode"`
+		DatasourceID            string          `json:"datasource_id,omitempty"`
+		AzureBlobInlineConfig   json.RawMessage `json:"azure_blob_inline_config,omitempty"`
+		AzureBlobPrefix         string          `json:"azure_blob_prefix,omitempty"`
+		AzureBlobFilePattern    string          `json:"azure_blob_file_pattern,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	dsID := uuid.Nil
+	if strings.TrimSpace(req.DatasourceID) != "" {
+		var err error
+		dsID, err = uuid.Parse(strings.TrimSpace(req.DatasourceID))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid datasource_id")
+			return
+		}
+	}
+	out, err := knowledgesvc.ProbeAzureBlobConnection(
+		ctx, queries, req.AzureBlobConnectionMode, dsID, req.AzureBlobInlineConfig,
+		req.AzureBlobPrefix, req.AzureBlobFilePattern,
+	)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_probes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// ProbeKnowledgeAzureSearch tests Azure AI Search connectivity before create.
+func ProbeKnowledgeAzureSearch(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		AzureSearchConnectionMode string          `json:"azure_search_connection_mode"`
+		DatasourceID              string          `json:"datasource_id,omitempty"`
+		AzureSearchInlineConfig   json.RawMessage `json:"azure_search_inline_config,omitempty"`
+		Query                     string          `json:"query,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	dsID := uuid.Nil
+	if strings.TrimSpace(req.DatasourceID) != "" {
+		var err error
+		dsID, err = uuid.Parse(strings.TrimSpace(req.DatasourceID))
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid datasource_id")
+			return
+		}
+	}
+	out, err := azuresearch.ProbeAzureSearchConnection(
+		ctx, queries, req.AzureSearchConnectionMode, dsID, req.AzureSearchInlineConfig, req.Query,
+	)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_probes", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

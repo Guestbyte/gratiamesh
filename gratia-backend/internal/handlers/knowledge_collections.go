@@ -12,6 +12,7 @@ import (
 	"gratia/internal/embedding"
 	"gratia/internal/graphsvc"
 	"gratia/internal/httpx"
+	"gratia/internal/azuresearch"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/slugutil"
 	"gratia/internal/storage"
@@ -48,6 +49,12 @@ type CreateKnowledgeCollectionRequest struct {
 	Microsoft365FolderPath     string          `json:"microsoft365_folder_path,omitempty"`
 	Microsoft365FilePattern    string          `json:"microsoft365_file_pattern,omitempty"`
 	Microsoft365Recursive      *bool           `json:"microsoft365_recursive,omitempty"`
+	AzureBlobConnectionMode    string          `json:"azure_blob_connection_mode,omitempty"`
+	AzureBlobInlineConfig      json.RawMessage `json:"azure_blob_inline_config,omitempty"`
+	AzureBlobPrefix            string          `json:"azure_blob_prefix,omitempty"`
+	AzureBlobFilePattern       string          `json:"azure_blob_file_pattern,omitempty"`
+	AzureSearchConnectionMode  string          `json:"azure_search_connection_mode,omitempty"`
+	AzureSearchInlineConfig    json.RawMessage `json:"azure_search_inline_config,omitempty"`
 	ExtractionMode             string          `json:"extraction_mode,omitempty"`
 	ExtractionOCRMode          string          `json:"extraction_ocr_mode,omitempty"`
 	DiscoveryProfile           string          `json:"discovery_profile,omitempty"`
@@ -82,8 +89,8 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "source_type required")
 		return
 	}
-	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "graph" && sourceType != "microsoft365" {
-		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, web, rss, graph, or microsoft365")
+	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "graph" && sourceType != "microsoft365" && sourceType != "azure_blob" && sourceType != "azure_ai_search" {
+		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, web, rss, graph, microsoft365, azure_blob, or azure_ai_search")
 		return
 	}
 
@@ -91,7 +98,7 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	queries := db.New(db.Pool)
 
 	var embeddingLLMID uuid.UUID
-	if sourceType != "graph" {
+	if sourceType != "graph" && sourceType != "azure_ai_search" {
 		var err error
 		embeddingLLMID, err = uuid.Parse(strings.TrimSpace(req.EmbeddingLLMID))
 		if err != nil {
@@ -151,6 +158,15 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	if req.Microsoft365Recursive != nil {
 		m365Recursive = *req.Microsoft365Recursive
 	}
+	azureBlobConnMode := pgtype.Text{}
+	var azureBlobInline []byte
+	azureBlobPrefix := pgtype.Text{String: strings.Trim(knowledgesvc.NormalizePrefix(req.AzureBlobPrefix), "/"), Valid: strings.TrimSpace(req.AzureBlobPrefix) != ""}
+	azureBlobPattern := strings.TrimSpace(req.AzureBlobFilePattern)
+	if azureBlobPattern == "" {
+		azureBlobPattern = "*"
+	}
+	azureSearchConnMode := pgtype.Text{}
+	var azureSearchInline []byte
 	driveFolder := pgtype.Text{String: strings.TrimSpace(req.DriveFolderID), Valid: strings.TrimSpace(req.DriveFolderID) != ""}
 	gitPathPrefix := pgtype.Text{String: strings.Trim(knowledgesvc.NormalizePrefix(req.GitPathPrefix), "/"), Valid: strings.TrimSpace(req.GitPathPrefix) != ""}
 	gitBranch := pgtype.Text{String: strings.TrimSpace(req.GitBranch), Valid: strings.TrimSpace(req.GitBranch) != ""}
@@ -246,8 +262,34 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if sourceType == "azure_ai_search" {
+		var err error
+		azureSearchConnMode, datasourceID, azureSearchInline, err = azuresearch.ValidateAzureSearchCreateInput(
+			req.AzureSearchConnectionMode,
+			req.DatasourceID,
+			req.AzureSearchInlineConfig,
+		)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
+	if sourceType == "azure_blob" {
+		var err error
+		azureBlobConnMode, datasourceID, azureBlobInline, err = knowledgesvc.ValidateAzureBlobCreateInput(
+			req.AzureBlobConnectionMode,
+			req.DatasourceID,
+			req.AzureBlobInlineConfig,
+		)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
 	nextSync := knowledgesvc.ComputeNextSyncAt(strings.TrimSpace(req.SyncSchedule))
-	if sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "microsoft365" {
+	if sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "microsoft365" && sourceType != "azure_blob" {
 		nextSync = pgtype.Timestamptz{Valid: false}
 	} else if trimmed := strings.TrimSpace(req.SyncSchedule); trimmed != "" {
 		if err := knowledgesvc.ValidateSyncScheduleAgainstLastIndex(trimmed, 0); err != nil {
@@ -304,6 +346,18 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "cannot seal microsoft 365 credentials")
 		return
 	}
+	azureBlobInline, azureBlobSecret, serr := knowledgesvc.SealInlineConfig(azureBlobInline)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal azure blob credentials")
+		return
+	}
+	azureSearchInline, azureSearchSecret, serr := knowledgesvc.SealInlineConfig(azureSearchInline)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal azure search credentials")
+		return
+	}
+
+	embNull := uuid.NullUUID{UUID: embeddingLLMID, Valid: sourceType != "graph" && sourceType != "azure_ai_search"}
 
 	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
 		Name:                       req.Name,
@@ -312,7 +366,7 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		SourceType:                 sourceType,
 		S3Prefix:                   pgtype.Text{String: strings.Trim(s3Prefix, "/"), Valid: s3Prefix != ""},
 		S3Bucket:                   s3Bucket,
-		EmbeddingLLMID:             uuid.NullUUID{UUID: embeddingLLMID, Valid: true},
+		EmbeddingLLMID:             embNull,
 		S3ConnectionMode:           connMode,
 		DatasourceID:               datasourceID,
 		S3InlineConfig:             inlineConfig,
@@ -334,6 +388,14 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		Microsoft365FolderPath:     m365Folder,
 		Microsoft365FilePattern:    m365Pattern,
 		Microsoft365Recursive:      m365Recursive,
+		AzureBlobConnectionMode:    azureBlobConnMode,
+		AzureBlobInlineConfig:      azureBlobInline,
+		AzureBlobPrefix:            azureBlobPrefix,
+		AzureBlobFilePattern:       azureBlobPattern,
+		AzureBlobInlineSecretEnc:   azureBlobSecret,
+		AzureSearchConnectionMode:  azureSearchConnMode,
+		AzureSearchInlineConfig:    azureSearchInline,
+		AzureSearchInlineSecretEnc: azureSearchSecret,
 		SyncSchedule:               pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
 		NextSyncAt:                 nextSync,
 		ExtractionMode:             extractionMode,
@@ -376,6 +438,12 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	}
 	if sourceType == "microsoft365" {
 		_ = knowledgesvc.EnqueueKnowledgeMicrosoft365Sync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
+	}
+	if sourceType == "azure_blob" {
+		_ = knowledgesvc.EnqueueKnowledgeAzureBlobSync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
+	}
+	if sourceType == "azure_ai_search" {
+		_ = queries.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: k.ID, Status: "ready"})
 	}
 
 	w.Header().Set("Content-Type", "application/json")

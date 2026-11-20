@@ -42,20 +42,27 @@ INSERT INTO gratia.knowledge (
     web_inline_config,
     microsoft365_connection_mode, microsoft365_inline_config, microsoft365_folder_path,
     microsoft365_file_pattern, microsoft365_recursive,
+    azure_blob_connection_mode, azure_blob_inline_config, azure_blob_prefix, azure_blob_file_pattern,
+    azure_search_connection_mode, azure_search_inline_config,
     extraction_mode,
     discovery_profile,
     s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc,
-    web_inline_secret_enc, microsoft365_inline_secret_enc
+    web_inline_secret_enc, microsoft365_inline_secret_enc,
+    azure_blob_inline_secret_enc, azure_search_inline_secret_enc
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
+    $26, $27, $28, $29,
+    sqlc.narg('azure_search_connection_mode'), sqlc.narg('azure_search_inline_config'),
     COALESCE(NULLIF(sqlc.arg('extraction_mode')::text, ''), 'inherit'),
     COALESCE(NULLIF(sqlc.arg('discovery_profile')::text, ''), 'off'),
     sqlc.narg('s3_inline_secret_enc'),
     sqlc.narg('drive_inline_secret_enc'),
     sqlc.narg('git_inline_secret_enc'),
     sqlc.narg('web_inline_secret_enc'),
-    sqlc.narg('microsoft365_inline_secret_enc')
+    sqlc.narg('microsoft365_inline_secret_enc'),
+    sqlc.narg('azure_blob_inline_secret_enc'),
+    sqlc.narg('azure_search_inline_secret_enc')
 )
 RETURNING *;
 
@@ -114,6 +121,18 @@ SET name = sqlc.arg('name'),
     microsoft365_folder_path = COALESCE(sqlc.narg('microsoft365_folder_path'), microsoft365_folder_path),
     microsoft365_file_pattern = COALESCE(sqlc.narg('microsoft365_file_pattern'), microsoft365_file_pattern),
     microsoft365_recursive = COALESCE(sqlc.narg('microsoft365_recursive'), microsoft365_recursive),
+    azure_blob_inline_config = COALESCE(sqlc.narg('azure_blob_inline_config')::jsonb, azure_blob_inline_config),
+    azure_blob_inline_secret_enc = CASE
+        WHEN sqlc.narg('azure_blob_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('azure_blob_inline_secret_enc')::bytea
+        ELSE azure_blob_inline_secret_enc
+    END,
+    azure_blob_prefix = COALESCE(sqlc.narg('azure_blob_prefix'), azure_blob_prefix),
+    azure_blob_file_pattern = COALESCE(sqlc.narg('azure_blob_file_pattern'), azure_blob_file_pattern),
+    azure_search_inline_config = COALESCE(sqlc.narg('azure_search_inline_config')::jsonb, azure_search_inline_config),
+    azure_search_inline_secret_enc = CASE
+        WHEN sqlc.narg('azure_search_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('azure_search_inline_secret_enc')::bytea
+        ELSE azure_search_inline_secret_enc
+    END,
     extraction_mode = COALESCE(sqlc.narg('extraction_mode'), extraction_mode),
     extraction_ocr_mode = COALESCE(sqlc.narg('extraction_ocr_mode'), extraction_ocr_mode),
     discovery_profile = COALESCE(sqlc.narg('discovery_profile'), discovery_profile),

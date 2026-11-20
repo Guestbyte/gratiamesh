@@ -80,6 +80,8 @@ func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.Grati
 		return err
 	}
 
+	llm = enrichAzureLLMFromProvider(ctx, q, llm)
+
 	spec := providerSpecFromLLM(llm)
 	if err := c.EnsureProvider(ctx, spec); err != nil {
 		recordSyncFailure(ctx, q, llm.ID, err)
@@ -109,7 +111,7 @@ func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.Grati
 // Bifrost expects "value" to be {value, env_var, from_env}, not a plain
 // string (see v2/README.md "Bifrost upstream contract").
 func (c *BifrostClient) putOrPostKey(ctx context.Context, provider string, llm db.GratiaLLM, modelName, apiKey string) error {
-	keyBody, err := json.Marshal(map[string]interface{}{
+	payload := map[string]interface{}{
 		"id":   llm.ID.String(),
 		"name": bifrostKeyName(llm),
 		"value": map[string]interface{}{
@@ -120,7 +122,11 @@ func (c *BifrostClient) putOrPostKey(ctx context.Context, provider string, llm d
 		"models":  []string{modelName},
 		"weight":  1.0,
 		"enabled": llm.Enabled,
-	})
+	}
+	if azureCfg := azureKeyConfigFromLLM(llm, modelName); azureCfg != nil {
+		payload["azure_key_config"] = azureCfg
+	}
+	keyBody, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("marshal key: %w", err)
 	}
@@ -203,6 +209,87 @@ func resolveProviderKeyForSync(ctx context.Context, q *db.Queries, llm db.Gratia
 	return resolved.Value, nil
 }
 
+
+// enrichAzureLLMFromProvider fills BaseURL / azure_deployments from the shared
+// provider credential config when the LLM row omitted them.
+func enrichAzureLLMFromProvider(ctx context.Context, q *db.Queries, llm db.GratiaLLM) db.GratiaLLM {
+	if BifrostProviderName(llm.Provider) != "azure" || q == nil {
+		return llm
+	}
+	p, err := q.GetLLMProviderByName(ctx, llm.Provider)
+	if err != nil {
+		return llm
+	}
+	var cfg map[string]interface{}
+	if len(p.Config) == 0 {
+		return llm
+	}
+	if err := json.Unmarshal(p.Config, &cfg); err != nil {
+		return llm
+	}
+	if !llm.BaseURL.Valid || strings.TrimSpace(llm.BaseURL.String) == "" {
+		if ep, ok := cfg["base_url"].(string); ok && strings.TrimSpace(ep) != "" {
+			llm.BaseURL = pgtype.Text{String: strings.TrimRight(strings.TrimSpace(ep), "/"), Valid: true}
+		} else if ep, ok := cfg["endpoint"].(string); ok && strings.TrimSpace(ep) != "" {
+			llm.BaseURL = pgtype.Text{String: strings.TrimRight(strings.TrimSpace(ep), "/"), Valid: true}
+		}
+	}
+	if deps, ok := cfg["azure_deployments"].(map[string]interface{}); ok && len(deps) > 0 {
+		extra := map[string]interface{}{}
+		if len(llm.Extra) > 0 {
+			_ = json.Unmarshal(llm.Extra, &extra)
+		}
+		if _, has := extra["azure_deployments"]; !has {
+			extra["azure_deployments"] = deps
+			if b, err := json.Marshal(extra); err == nil {
+				llm.Extra = b
+			}
+		}
+	}
+	return llm
+}
+
+// azureKeyConfigFromLLM builds Bifrost azure_key_config when provider is azure.
+// Endpoint comes from BaseURL / Extra.base_url; deployments from Extra.azure_deployments
+// (map model→deployment) with a fallback of modelName→modelName.
+func azureKeyConfigFromLLM(llm db.GratiaLLM, modelName string) map[string]interface{} {
+	if BifrostProviderName(llm.Provider) != "azure" {
+		return nil
+	}
+	endpoint := ""
+	if llm.BaseURL.Valid {
+		endpoint = strings.TrimRight(strings.TrimSpace(llm.BaseURL.String), "/")
+	}
+	deployments := map[string]string{}
+	if len(llm.Extra) > 0 {
+		var extra map[string]interface{}
+		if err := json.Unmarshal(llm.Extra, &extra); err == nil {
+			if endpoint == "" {
+				if s, ok := extra["base_url"].(string); ok {
+					endpoint = strings.TrimRight(strings.TrimSpace(s), "/")
+				}
+			}
+			if m, ok := extra["azure_deployments"].(map[string]interface{}); ok {
+				for k, v := range m {
+					if s, ok := v.(string); ok && strings.TrimSpace(k) != "" && strings.TrimSpace(s) != "" {
+						deployments[strings.TrimSpace(k)] = strings.TrimSpace(s)
+					}
+				}
+			}
+		}
+	}
+	if endpoint == "" {
+		return nil
+	}
+	if len(deployments) == 0 && modelName != "" {
+		deployments[modelName] = modelName
+	}
+	cfg := map[string]interface{}{
+		"endpoint":    endpoint,
+		"deployments": deployments,
+	}
+	return cfg
+}
 
 // DeleteLLMFromBifrost removes the LLM's key from every relevant
 // provider alias. The provider itself stays (it may host other LLMs);

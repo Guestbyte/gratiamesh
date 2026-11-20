@@ -21,6 +21,7 @@ const (
 	IndexOwnerGitSync          = "git_sync"
 	IndexOwnerWebSync          = "web_sync"
 	IndexOwnerMicrosoft365Sync = "microsoft365_sync"
+	IndexOwnerAzureBlobSync    = "azure_blob_sync"
 	IndexOwnerReindex          = "reindex"
 	IndexOwnerIngest           = "ingest"
 

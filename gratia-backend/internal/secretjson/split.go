@@ -19,6 +19,8 @@ var secretKeys = map[string]struct{}{
 	"private_key":           {},
 	"secret":                {},
 	"client_secret":         {},
+	"account_key":           {},
+	"sas_token":             {},
 	"api_key":               {},
 	"access_token":          {},
 	"refresh_token":         {},

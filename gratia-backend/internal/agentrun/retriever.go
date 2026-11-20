@@ -8,12 +8,14 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/embedding"
+	"gratia/internal/azuresearch"
 	"gratia/internal/graphsvc"
 	"gratia/internal/llmgateway"
 	"gratia/internal/repository/vectorrepo"
 	"gratia/internal/resourceacl"
 	"gratia/internal/retrieval"
 
+	"github.com/cloudwego/eino/components/retriever"
 	"github.com/google/uuid"
 )
 
@@ -24,13 +26,14 @@ import (
 var ErrEmbedderUnavailable = errors.New("embedding service unavailable")
 
 // BuildRetriever constructs the hybrid vector + lexical retriever used by
-// the default RAG tool. Returns (nil, nil) when the agent has no vector
-// knowledge attached — including graph-only agents.
+// the default RAG tool, optionally merged with remote Azure AI Search sources.
+// Returns (nil, nil) when the agent has no vector or remote knowledge attached
+// — including graph-only agents.
 //
 // extraKnowledgeIDs optionally extends the agent's knowledge scope with
 // user-owned collections (Mis Documentos). The caller must derive them from
 // the authenticated user (never from the client).
-func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, extraKnowledgeIDs ...[]uuid.UUID) (*retrieval.EinoHybridRetriever, error) {
+func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, extraKnowledgeIDs ...[]uuid.UUID) (retriever.Retriever, error) {
 	knowledgeIDs := agent.KnowledgeIds
 	for _, extra := range extraKnowledgeIDs {
 		knowledgeIDs = unionUUIDs(knowledgeIDs, extra)
@@ -45,41 +48,63 @@ func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 	if len(knowledgeIDs) == 0 {
 		return nil, nil
 	}
-	if db.Pool == nil {
-		return nil, errors.New("db pool not initialised")
-	}
 
-	vectorIDs, _, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, knowledgeIDs)
+	vectorIDs, _, remoteIDs, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, knowledgeIDs)
 	if err != nil {
 		return nil, err
 	}
-	if len(vectorIDs) == 0 {
+	if len(vectorIDs) == 0 && len(remoteIDs) == 0 {
 		return nil, nil
 	}
 
-	spec, err := embedding.ResolveForAgentKnowledge(ctx, queries, vectorIDs)
-	if err != nil {
-		return nil, err
-	}
-	// Same route as reindex (direct OpenRouter when configured) — not Bifrost-only.
-	emb, err := embedding.NewEmbedderForKnowledge(ctx, queries, vectorIDs[0], spec)
-	if err != nil || emb == nil {
-		return nil, ErrEmbedderUnavailable
+	var parts []retriever.Retriever
+
+	if len(vectorIDs) > 0 {
+		if db.Pool == nil {
+			return nil, errors.New("db pool not initialised")
+		}
+		spec, err := embedding.ResolveForAgentKnowledge(ctx, queries, vectorIDs)
+		if err != nil {
+			return nil, err
+		}
+		emb, err := embedding.NewEmbedderForKnowledge(ctx, queries, vectorIDs[0], spec)
+		if err != nil || emb == nil {
+			return nil, ErrEmbedderUnavailable
+		}
+		vecRepo := vectorrepo.NewVectorRepo(db.Pool)
+		opts := retrieval.HybridRetrieverOptions{
+			Vectors:        vecRepo,
+			Embedder:       emb,
+			EmbeddingModel: spec.StorageKey,
+			KnowledgeIDs:   vectorIDs,
+			TopK:           10,
+		}
+		if strings.TrimSpace(os.Getenv("COHERE_API_KEY")) != "" {
+			opts.Reranker = llmgateway.NewCohereRerankerFromEnv()
+		}
+		hybrid, err := retrieval.NewEinoHybridRetrieverWithOptions(opts)
+		if err != nil {
+			return nil, err
+		}
+		parts = append(parts, hybrid)
 	}
 
-	vecRepo := vectorrepo.NewVectorRepo(db.Pool)
-	opts := retrieval.HybridRetrieverOptions{
-		Vectors:        vecRepo,
-		Embedder:       emb,
-		EmbeddingModel: spec.StorageKey,
-		KnowledgeIDs:   vectorIDs,
-		TopK:           10,
+	if len(remoteIDs) > 0 {
+		remoteParts, err := azuresearch.BuildAzureSearchRetrievers(ctx, queries, remoteIDs)
+		if err != nil {
+			return nil, err
+		}
+		parts = append(parts, remoteParts...)
 	}
-	// V1 global rerank: only widen the candidate pool when Cohere is configured.
-	if strings.TrimSpace(os.Getenv("COHERE_API_KEY")) != "" {
-		opts.Reranker = llmgateway.NewCohereRerankerFromEnv()
+
+	switch len(parts) {
+	case 0:
+		return nil, nil
+	case 1:
+		return parts[0], nil
+	default:
+		return retrieval.NewMultiRetriever(parts, 10)
 	}
-	return retrieval.NewEinoHybridRetrieverWithOptions(opts)
 }
 
 // unionUUIDs returns the union of a and b preserving order and dropping

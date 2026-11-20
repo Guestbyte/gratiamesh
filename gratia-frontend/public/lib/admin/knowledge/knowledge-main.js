@@ -68,6 +68,21 @@
             microsoft365_connection_mode: 'external_inline',
             microsoft365_folder_path: '',
             microsoft365_inline_json: '',
+            azure_blob_connection_mode: 'external_inline',
+            azure_blob_prefix: '',
+            azure_blob_file_pattern: '*',
+            azure_blob_inline_json: '',
+            azure_search_connection_mode: 'external_inline',
+            azure_search_mode: 'index',
+            azure_search_endpoint: '',
+            azure_search_index: '',
+            azure_search_kb: '',
+            azure_search_auth: 'key',
+            azure_search_api_key: '',
+            azure_search_id_field: 'id',
+            azure_search_title_field: 'title',
+            azure_search_content_fields: 'content',
+            azure_search_inline_json: '',
             graph_config_text: '{"schema_hint":"","max_traversal_depth":5}',
             graph_write_enabled: false,
             data_classification: 'unclassified',
@@ -76,6 +91,8 @@
             acl_groups: '',
           };
         },
+        azureSearchTestMsg: '',
+        azureSearchTestQuery: 'what is covered?',
 
         pgText(v) { return window.g2PgText(v); },
         llmName(id) {
@@ -119,7 +136,10 @@
           return Number(n) || 0;
         },
         isSyncable(st) {
-          return ['s3', 'drive', 'git', 'web', 'rss', 'microsoft365'].includes(st);
+          return ['s3', 'drive', 'git', 'web', 'rss', 'microsoft365', 'azure_blob'].includes(st);
+        },
+        isRemoteSearch(st) {
+          return st === 'azure_ai_search';
         },
         discoveryProfile(k) {
           return String(this.pgText(k?.discoveryProfile || k?.discovery_profile) || 'off').toLowerCase();
@@ -133,6 +153,7 @@
             web: 'sync-web',
             rss: 'sync-rss',
             microsoft365: 'sync-microsoft365',
+            azure_blob: 'sync-azure-blob',
           }[st] || '';
         },
         truncate(s, n) {
@@ -417,6 +438,55 @@
                 } catch (_e) {
                   return { __error: 'Invalid Microsoft 365 inline JSON.' };
                 }
+              }
+            }
+          }
+          if (f.source_type === 'azure_blob') {
+            body.azure_blob_connection_mode = f.azure_blob_connection_mode || 'external_inline';
+            body.azure_blob_prefix = (f.azure_blob_prefix || '').trim();
+            body.azure_blob_file_pattern = (f.azure_blob_file_pattern || '*').trim() || '*';
+            if (body.azure_blob_connection_mode === 'external_datasource') {
+              body.datasource_id = f.datasource_id;
+            } else {
+              const raw = String(f.azure_blob_inline_json || '').trim();
+              if (raw) {
+                try {
+                  body.azure_blob_inline_config = JSON.parse(raw);
+                } catch (_e) {
+                  return { __error: 'Invalid Azure Blob inline JSON.' };
+                }
+              }
+            }
+          }
+          if (f.source_type === 'azure_ai_search') {
+            body.azure_search_connection_mode = f.azure_search_connection_mode || 'external_inline';
+            if (body.azure_search_connection_mode === 'external_datasource') {
+              body.datasource_id = f.datasource_id;
+            } else {
+              const raw = String(f.azure_search_inline_json || '').trim();
+              if (raw) {
+                try {
+                  body.azure_search_inline_config = JSON.parse(raw);
+                } catch (_e) {
+                  return { __error: 'Invalid Azure AI Search inline JSON.' };
+                }
+              } else {
+                const authUI = f.azure_search_auth || 'key';
+                const authType = authUI === 'entra' ? 'entra_client' : (authUI === 'key' ? 'api_key' : authUI);
+                body.azure_search_inline_config = {
+                  mode: f.azure_search_mode || 'index',
+                  endpoint: (f.azure_search_endpoint || '').trim(),
+                  index_name: (f.azure_search_index || '').trim(),
+                  knowledge_base_name: (f.azure_search_kb || '').trim(),
+                  auth_type: authType,
+                  api_key: f.azure_search_api_key || '',
+                  id_field: (f.azure_search_id_field || 'id').trim() || 'id',
+                  title_field: (f.azure_search_title_field || 'title').trim() || 'title',
+                  content_fields: String(f.azure_search_content_fields || 'content')
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+                };
               }
             }
           }

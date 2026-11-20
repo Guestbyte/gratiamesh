@@ -63,6 +63,11 @@ func Probe(ctx context.Context, kind string, configJSON []byte) ProbeResult {
 		return probeDrive(ctx, configJSON)
 	case "git":
 		return probeGit(configJSON)
+	case "azure_blob", "azure_ai_search":
+		// Connectivity for Azure kinds is validated via knowledge azure-*-probe
+		// endpoints (full credential + optional query). Datasource probe stays
+		// a shallow JSON shape check so Console save/test does not 500.
+		return probeAzureDatasourceConfig(kind, configJSON)
 	default:
 		return ProbeResult{OK: false, Message: "unsupported kind for probe: " + kind}
 	}

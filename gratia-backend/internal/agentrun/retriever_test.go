@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"gratia/internal/db"
+	"gratia/internal/retrieval"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -65,8 +66,12 @@ func TestBuildRetriever_rerankerEnvWidensCandidatePool(t *testing.T) {
 	if err != nil || ret == nil {
 		t.Fatalf("build without cohere: %v", err)
 	}
-	if ret.CandidatePoolSize() != 20 {
-		t.Fatalf("pool without cohere = %d, want 20", ret.CandidatePoolSize())
+	hybrid, ok := ret.(*retrieval.EinoHybridRetriever)
+	if !ok {
+		t.Fatalf("expected hybrid retriever, got %T", ret)
+	}
+	if hybrid.CandidatePoolSize() != 20 {
+		t.Fatalf("pool without cohere = %d, want 20", hybrid.CandidatePoolSize())
 	}
 
 	_ = os.Setenv("COHERE_API_KEY", "unit-test-key")
@@ -74,7 +79,11 @@ func TestBuildRetriever_rerankerEnvWidensCandidatePool(t *testing.T) {
 	if err != nil || ret2 == nil {
 		t.Fatalf("build with cohere: %v", err)
 	}
-	if ret2.CandidatePoolSize() != 50 {
-		t.Fatalf("pool with cohere = %d, want 50", ret2.CandidatePoolSize())
+	hybrid2, ok := ret2.(*retrieval.EinoHybridRetriever)
+	if !ok {
+		t.Fatalf("expected hybrid retriever, got %T", ret2)
+	}
+	if hybrid2.CandidatePoolSize() != 50 {
+		t.Fatalf("pool with cohere = %d, want 50", hybrid2.CandidatePoolSize())
 	}
 }
