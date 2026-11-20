@@ -303,6 +303,16 @@ export const prerender = true;
           <div class="g2-sec__body g2-achan">
             <p class="g2-field__hint" x-show="!editing" x-text="t('agentChannels.saveFirst', 'Save the agent first, then add channels.')"></p>
 
+            <div class="g2-callout g2-achan__bridge" data-testid="v2-agent-channel-im-bridge" x-show="editing" style="margin-bottom: 1rem;">
+              <p style="margin:0 0 0.35rem;font-weight:600;color:var(--g2-text-1);" x-text="t('agentChannels.imBridgeTitle', 'Messaging apps (Telegram / Slack / Teams)')"></p>
+              <p class="g2-field__hint" x-text="t('agentChannels.imBridgeBody', 'Native IM channels are not built yet. Run a thin bot outside Gratia that forwards text to POST /v1/responses with a scoped ch_* API key (create below). Map chat_id to your own session store; send the model reply back via the IM API. Do not put bot tokens in Gratia.')"></p>
+              <pre class="g2-achan__snippet g2-achan__snippet--sm" data-testid="v2-agent-channel-im-bridge-snippet" x-text="imBridgeSnippet"></pre>
+              <div class="g2-achan__row-actions">
+                <button type="button" class="g2-btn g2-btn--sm" @click="copyText(imBridgeSnippet)" data-testid="v2-agent-channel-im-bridge-copy"
+                  x-text="t('agentChannels.imBridgeCopy', 'Copy bridge example')"></button>
+              </div>
+            </div>
+
             <div class="g2-achan__grid">
               <!-- API pack -->
               <article class="g2-achan__card" data-testid="v2-agent-channel-api-pack">

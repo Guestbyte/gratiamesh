@@ -158,11 +158,24 @@ Agent page → Channels → Embed:
 
 ### 2.8 Out of scope (Embed MVP)
 
-- Teams / Slack  
+- Teams / Slack / Telegram / WhatsApp as **native** `agent_channels.kind`  
 - Adaptive cards  
 - Multi-agent selector in iframe  
 - HITL inbox  
 - Anonymous without rate limit or origins (prod)
+
+### 2.8.1 IM bridge (shipped docs + Console hint)
+
+Until a native IM kind exists, operators connect messaging apps with a **thin external bot**:
+
+1. Create an **API** channel on the agent (`ch_*`, show-once).
+2. Bot receives IM updates (Telegram/Slack/…) and keeps `chat_id` ↔ conversation state **outside** Gratia.
+3. Bot calls `POST /v1/responses` with `Authorization: Bearer ch_…` and `model=<agent indicator>`.
+4. Bot posts the assistant text back via the IM provider API.
+
+**Do not** store IM bot tokens in Gratia. Console: Agent → Channels → “Messaging apps” callout + copyable curl (`data-testid=v2-agent-channel-im-bridge`).
+
+Native `kind=telegram|slack|teams` remains **deferred** (secrets sealing, webhook verify, sticky session, outbound client).
 
 ### 2.9 Verification
 

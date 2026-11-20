@@ -19,6 +19,21 @@
         return `curl -sS ${this.apiEndpoint} \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${model}","input":"Hello"}'`;
       },
 
+      // ponytail: IM = external bot → ch_*; no native Telegram/Slack kind yet
+      get imBridgeSnippet() {
+        const model = this.editingAgentIndicator || '<agent-indicator>';
+        const key = this.revealedKey || 'ch_YOUR_KEY';
+        return [
+          '# External IM bot (Telegram/Slack/…) — keep the bot token outside Gratia',
+          '# 1) Create an API channel below and paste the ch_* key here',
+          '# 2) On each IM message, call Gratia then reply via the IM API',
+          `curl -sS ${this.apiEndpoint} \\`,
+          `  -H "Authorization: Bearer ${key}" \\`,
+          `  -H "Content-Type: application/json" \\`,
+          `  -d '{"model":"${model}","input":"<user message from IM>"}'`,
+        ].join('\n');
+      },
+
       async loadChannels() {
         if (!this.editingId) {
           this.channels = [];
