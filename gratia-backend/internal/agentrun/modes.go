@@ -1,6 +1,7 @@
 package agentrun
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -180,6 +181,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 		MaxToolIters:         guardrails.EffectiveMaxToolRounds(budget),
 		RunBudget:            budget,
 		RequireRAGCitation:   agent.RequireRagCitation,
+		OutputSchema:         agent.OutputSchema,
 		ChatMemoryLimit:      agent.ChatMemoryLimit,
 		ContextPolicy:        pol,
 		ExecutionGate:        runtimeconfig.Check,
@@ -211,7 +213,16 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 	}, nil
 }
 
+func agentHasOutputSchema(agent db.GratiaAgent) bool {
+	raw := bytes.TrimSpace(agent.OutputSchema)
+	return len(raw) > 0 && string(raw) != "null" && string(raw) != "{}"
+}
+
 func streamEmitFor(agent db.GratiaAgent, opts Options, streamed *bool) func(*schema.Message) {
+	// ponytail: output_schema post-validate must not stream invalid prose first
+	if agentHasOutputSchema(agent) {
+		return nil
+	}
 	if !opts.Stream || !agent.StreamResponses || opts.Emit == nil {
 		return nil
 	}
@@ -280,6 +291,7 @@ func runSupervisor(ctx context.Context, queries *db.Queries, agent db.GratiaAgen
 		MaxToolIters:         guardrails.EffectiveMaxToolRounds(budget),
 		RunBudget:            budget,
 		RequireRAGCitation:   agent.RequireRagCitation,
+		OutputSchema:         agent.OutputSchema,
 		ChatMemoryLimit:      agent.ChatMemoryLimit,
 		ContextPolicy:        pol,
 		ExecutionGate:        runtimeconfig.Check,

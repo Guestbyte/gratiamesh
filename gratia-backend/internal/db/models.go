@@ -74,6 +74,8 @@ type GratiaAgent struct {
 	ShowExecutionSteps bool `db:"show_execution_steps" json:"showExecutionSteps"`
 	// Optional {"allow":["tool_a"],"deny":["tool_b"]}. Empty allow = no allowlist. Deny always wins.
 	ToolPolicy []byte `db:"tool_policy" json:"toolPolicy"`
+	// Optional JSON Schema (Draft 2020-12) validated against the final assistant answer. NULL/empty = off.
+	OutputSchema []byte `db:"output_schema" json:"outputSchema"`
 }
 
 // Admin-managed exposure channels per agent (API keys ch_* and web embed guests).

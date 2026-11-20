@@ -47,7 +47,7 @@
     avatarError: '',
     editingAgentIndicator: '',
 
-    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, streamResponses: true, showExecutionSteps: true, hitlMutating: false, toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
     /* ── Init: resolve mode from URL and load everything ────────────── */
     async init() {
@@ -179,7 +179,14 @@
 
     /* ── Form population ────────────────────────────────────────────── */
     emptyForm() {
-      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, streamResponses: true, showExecutionSteps: true, hitlMutating: false, toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+    },
+    formatOutputSchema(raw) {
+      if (raw == null || raw === '' || raw === 'null') return '';
+      if (typeof raw === 'string') {
+        try { return JSON.stringify(JSON.parse(raw), null, 2); } catch (_e) { return raw; }
+      }
+      try { return JSON.stringify(raw, null, 2); } catch (_e) { return ''; }
     },
     splitToolNames(raw) {
       return String(raw || '').split(/[,\n]+/).map((s) => s.trim()).filter(Boolean);
@@ -237,6 +244,7 @@
         cpToolTopK: cp?.tool_top_k != null ? String(cp.tool_top_k) : '',
         cpToolCore: Array.isArray(cp?.tool_core) ? cp.tool_core.join(', ') : '',
         requireRag: !!a.requireRagCitation,
+        outputSchema: this.formatOutputSchema(a.outputSchema),
         streamResponses: a.streamResponses !== false,
         showExecutionSteps: a.showExecutionSteps !== false,
         hitlMutating: !!(a.toolHitl && (a.toolHitl.mutating || a.toolHitl.dangerous)),
@@ -513,6 +521,14 @@
       body.tool_ids = Array.isArray(f.toolIds) ? f.toolIds : [];
       body.tool_group_ids = Array.isArray(f.toolGroupIds) ? f.toolGroupIds : [];
       if (typeof f.requireRag === 'boolean') body.require_rag_citation = f.requireRag;
+      {
+        const os = String(f.outputSchema || '').trim();
+        if (!os) body.output_schema = null;
+        else {
+          try { body.output_schema = JSON.parse(os); }
+          catch (_e) { throw new Error('Final answer JSON Schema must be valid JSON'); }
+        }
+      }
       body.stream_responses = f.streamResponses !== false;
       body.show_execution_steps = f.showExecutionSteps !== false;
       body.tool_hitl_mutating = !!f.hitlMutating;

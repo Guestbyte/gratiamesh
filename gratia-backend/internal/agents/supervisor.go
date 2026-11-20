@@ -57,6 +57,10 @@ type SupervisorConfig struct {
 	RunBudget *guardrails.RunBudget
 	// RequireRAGCitation forces a refusal when KnowledgeHits are empty after the run.
 	RequireRAGCitation bool
+	// OutputSchema, when non-empty JSON Schema bytes, validates the final assistant message.
+	OutputSchema []byte
+	// SchemaOK / SchemaError are filled on the output after post-validate (for traces).
+
 	// ChatMemoryLimit is the sliding window size for MessageStore.GetMessages (default 20).
 	ChatMemoryLimit int32
 	// ContextPolicy trims tool results, summarizes history, caps RAG (nil = defaults).
@@ -101,8 +105,10 @@ type SupervisorOutput struct {
 	KnowledgeHits   []KnowledgeHit
 	Citations       []CitationHit
 	// GuardrailKind is set when the run was stopped or rewritten by a guardrail
-	// (spend_cap, max_retries, require_rag_citation).
+	// (spend_cap, max_retries, require_rag_citation, output_schema).
 	GuardrailKind string
+	SchemaOK      *bool
+	SchemaError   string
 }
 
 func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*SupervisorOutput, error) {
@@ -275,6 +281,7 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		}
 		out.Citations = RunTraceFromContext(ctx).CitationsCopy()
 		applyRequireRAGCitation(out, g.config.RequireRAGCitation)
+		applyOutputSchema(out, g.config.OutputSchema)
 	}
 	return out, nil
 }

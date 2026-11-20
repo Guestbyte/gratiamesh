@@ -34,6 +34,33 @@ func applyRequireRAGCitation(out *SupervisorOutput, require bool) {
 	}
 }
 
+func applyOutputSchema(out *SupervisorOutput, schemaJSON []byte) {
+	if out == nil {
+		return
+	}
+	content := ""
+	if out.Message != nil {
+		content = out.Message.Content
+	}
+	d := guardrails.CheckOutputSchema(guardrails.OutputSchemaCheckInput{
+		Schema:  schemaJSON,
+		Content: content,
+	})
+	ok := d.SchemaOK && d.Allow
+	out.SchemaOK = &ok
+	if d.Allow {
+		return
+	}
+	out.SchemaError = d.SchemaError
+	guardrails.IncKindBlock(guardrails.KindOutputSchema)
+	out.GuardrailKind = guardrails.KindOutputSchema
+	out.ToolCalls = nil
+	out.Message = &schema.Message{
+		Role:    schema.Assistant,
+		Content: d.Message,
+	}
+}
+
 func (g *SupervisorGraph) effectiveRunBudget() *guardrails.RunBudget {
 	b := g.config.RunBudget
 	if b == nil && g.config.MaxToolIters > 0 {
