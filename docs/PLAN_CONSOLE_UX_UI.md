@@ -1,0 +1,355 @@
+# Plan — Console UX/UI unification (Admin)
+
+> Status: **analysis + proposed plan** (not implemented).  
+> Scope: Gratia Console `/admin/*` (`AdminLayout`, overviews, KPIs, shell, theme).  
+> Related: [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) · [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) · [`ui-components.md`](ui-components.md) · [`PRODUCT_MAP.md`](PRODUCT_MAP.md)
+
+---
+
+## 1. Verdict
+
+The Console IA (Product / Discover / Build / Operate / Manage) is sound and matches the product map. The friction is **visual density + dual design systems + shell chrome**, not a need to invent a new product taxonomy from scratch.
+
+**Primary jobs that feel hard today**
+
+| Job | Friction |
+|-----|----------|
+| See platform health / KPIs at a glance | Same flat KPI tiles everywhere; health repeated on Home, Operate Overview, Metrics |
+| Edit agents | Long single-page form; no sticky section nav; chrome + rail steal width |
+| Move between sections | Top nav + left rail + breadcrumb + Home link + project stub = redundant chrome |
+| Trust light mode as “professional ops UI” | Console light theme is **Silk Moth cream/honey** (`gratia-console-theme.css`), while brand guide is **Deep Mesh & Core Glow** (ocean/teal) |
+
+**Confirm:** keep the five-section model. Adjust rail grouping, shell chrome, KPI patterns, and tokens — do not rebuild IA from zero.
+
+---
+
+## 2. Current surface (as of analysis)
+
+### 2.1 Shell
+
+| Element | Location | Notes |
+|---------|----------|--------|
+| Top banner | `AdminLayout.astro` | Brand, **project selector (placeholder)**, search/⌘K, section nav + flyouts, locale, theme, profile |
+| Left rail | `.g2-rail` | Per-section links; fixed ~200px; **not collapsible** |
+| Breadcrumb | `.g2-breadcrumb` | Always includes Home link |
+| Footer | `.g2-footer` | Brand + **version**, health popover, shortcut links; **no GitHub** |
+| Theme default | `data-theme="dark"` + `localStorage` | Dark wins unless user chose light |
+
+### 2.2 Dual token systems (root cause of “unprofessional light”)
+
+| System | Files | Palette | Used by |
+|--------|-------|---------|---------|
+| **gm-*** Deep Mesh | `theme/tokens.css`, `brand-colors-gratia-mesh.md` | Ocean `#0A2E44`, Teal `#1F90A5`, Amber `#F9A825`, Ghost `#F4F7F9` | Legacy / chat / older UI |
+| **g2-*** Silk Moth | `gratia-console-theme.css` | Cream `#f7f2e8`, honey brand `#d9a94e`, warm browns | **Admin Console** |
+
+Mascot colors (cream/honey) are valid for **illustration**. For an **ops console**, cream + honey primary reads soft/editorial, not enterprise. Light mode should lean on Deep Mesh neutrals + teal action, keep honey as **accent only** (warnings, mascot, rare highlight).
+
+### 2.3 Navigation inventory
+
+```
+Home                    → /admin/
+Product                 → Overview, Chat (/app/), My Documents
+Discover                → Overview, Knowledge, Datasources, Data Retrievers
+Build                   → Overview, Models, Agents, Data Agents, Tools, Sandboxes, Playground
+Operate                 → Overview, Jobs, Runs, Approvals, Invocations, Webhooks,
+                          Alerts, Autoscaling, Metrics,
+                          Eval datasets / suites / runs   ← dense rail
+Manage                  → Overview, Users, Groups, RBAC, Settings, Sign-in,
+                          Import/Export, Audit
+```
+
+Bug/debt: `sections[]` still sets Discover/Build/Operate/Manage `href: '/'` (flyout buttons work; direct section click does not land on overview).
+
+### 2.4 KPI / hub pattern today
+
+Almost every hub/list page uses the same block:
+
+```
+g2-page__header (title + subtitle + Refresh)
+g2-kpis → many equal-weight g2-kpi tiles (counts / status strings)
+optional g2-quick cards (emoji + title)
+```
+
+Problems: no hierarchy (critical vs inventory), no sparklines/trends, emoji as visual system, Health duplicated 3×, list KPIs that are really filters (Agents, Knowledge) compete with platform KPIs for the same visual language.
+
+### 2.5 Agent editor
+
+`/admin/build/agents/edit` — WordPress-style two-column form (identity, model, knowledge, tools, budgets, channels…). Usable but cognitively long; no in-page TOC; rail + header width hurts editing on laptop.
+
+---
+
+## 3. Personas (console)
+
+| Persona | Goal | Needs from UI |
+|---------|------|----------------|
+| **Platform admin** | Health, jobs, users, settings | Sparse Home, clear alerts, Manage/Operate deep links |
+| **Builder** | Models → Agents → Tools → Playground | Build hub + editor that keeps focus; less chrome |
+| **Data steward** | Knowledge / datasources / retrievers | Discover hub + filter KPIs that feel like filters, not dashboards |
+| **Operator / eval** | Runs, jobs, metrics, eval | Operate grouped; Metrics as the deep dashboard, not a clone of Home |
+
+---
+
+## 4. Proposed menu / submenu structure
+
+**Keep** top sections. **Change** landing hrefs, Home placement, and Operate/Manage grouping.
+
+### 4.1 Top banner (sections)
+
+| Section | Click target | Rail |
+|---------|--------------|------|
+| *(Brand)* | `/admin/` Home | — |
+| Product | `/admin/product/overview` | unchanged |
+| Discover | `/admin/discover/overview` | unchanged |
+| Build | `/admin/build/overview` | unchanged |
+| Operate | `/admin/operate/overview` | **regroup** (below) |
+| Manage | `/admin/manage/overview` | light regroup |
+
+**Remove** the separate **Home** item from the top nav (brand becomes Home).  
+**Remove** Projects dropdown from header (no multi-project yet; YAGNI). Reintroduce under Manage when real projects exist.  
+**Remove** version from header (keep in footer).
+
+### 4.2 Operate rail (proposed)
+
+```
+Overview
+── Runtime ────────────────
+Jobs
+Agent runs
+Approvals
+Tool invocations
+── Connectivity ───────────
+Webhooks
+Alerts
+Autoscaling
+── Insight ────────────────
+Metrics
+Eval                     → flyout or nested: Datasets | Suites | Runs
+```
+
+Minimum lazy version: keep three Eval links but under a visual **Eval** group header in the rail (no new routes). Full version: one `Eval` rail item + sub-tabs on a shared page.
+
+### 4.3 Manage rail (proposed)
+
+```
+Overview
+Users
+Groups
+RBAC
+── Access ─────────────────
+Sign-in (SSO)
+── Platform ───────────────
+Settings
+Import / Export
+Audit
+```
+
+### 4.4 Product / Discover / Build
+
+No structural rename. Product stays end-user facing; Discover = corpus; Build = construction. Optional later: move Playground to a banner action (global) — **defer** unless Build rail still feels crowded after rail collapse.
+
+---
+
+## 5. Home and section hubs
+
+### 5.1 Global Home (`/admin/`)
+
+**One job:** “Is the platform OK, and where do I go next?”
+
+| Zone | Content | Rule |
+|------|---------|------|
+| **Status strip** | Overall + degraded components only (not every healthy service as a KPI tile) | Compact row / dots, not 6 equal cards |
+| **Attention** | Failed jobs, open approvals, alerts firing | Only if count > 0 or always show with muted zero |
+| **Pulse (24h)** | Requests, tokens, active sessions | 3 metrics max; link → Metrics |
+| **Go to** | 4–6 links by persona (Build agents, Knowledge, Jobs, Metrics, Users, Settings) | Text + icon (SVG), no emoji grid |
+
+Drop full inventory grid (users/agents/llms/…) from Home — that lives on section overviews and Metrics.
+
+### 5.2 Section overview pattern (Product / Discover / Build / Operate / Manage)
+
+Shared skeleton:
+
+```
+PageHeader (title, one-line purpose, primary CTA if any)
+Hero metrics (3–4 section-specific, hierarchical)
+Secondary row OR table snapshot (optional)
+Section shortcuts (links to rail children)
+```
+
+| Section | Hero metrics (examples) | CTA |
+|---------|-------------------------|-----|
+| Product | Sessions 24h, messages, my docs count | Open Chat |
+| Discover | Knowledge collections, ready vs error, datasources | Upload / New knowledge |
+| Build | Agents enabled, models enabled, tools, sandboxes | New agent |
+| Operate | Health summary, jobs pending/failed, runs 24h | View failed jobs |
+| Manage | Users, groups, SSO status, last audit events | Invite / New user |
+
+**Metrics page** remains the dense dashboard (inventory + tops + Grafana). Overviews stay lighter than Metrics.
+
+### 5.3 List-page “KPI” filters
+
+Agents / Knowledge style clickable counts stay, but visually as **`g2-filter-stat`** (smaller, outlined, “filter” affordance), not the same class as platform KPI hero cards.
+
+---
+
+## 6. KPI component system (unified)
+
+| Component | Role | Visual |
+|-----------|------|--------|
+| `StatusStrip` | Health overall + exceptions | Horizontal; status dots; not a KPI grid |
+| `KpiHero` | 1–4 primary metrics | Large value, label, optional delta/link |
+| `KpiFilter` | List filters | Compact; active state; aria-pressed |
+| `MetricRow` | Secondary inventory | Dense definition list or compact grid |
+| `Sparkline` (phase 2) | Trend on Pulse / Metrics | SVG; only if API already exposes series |
+
+**Rules**
+
+- One visual weight per page for “the number that matters.”
+- Linkable KPIs must look linkable (chevron / hover), not only `cursor:pointer`.
+- Prefer status color + text; never color alone.
+- No emoji as primary iconography in new work (SVG or none).
+
+---
+
+## 7. Shell changes (explicit requests)
+
+| Request | Proposal | Effort |
+|---------|----------|--------|
+| Quitar despliegue de proyectos del header | Delete `.g2-project` block + Alpine `projectOpen` | S |
+| Icon/nombre entorno clicable → Home | Wrap `.g2-banner__brand` in `<a href="/admin/">` (brand name = environment product name) | S |
+| Quitar enlace Home del header | Remove Home from `sections[]`; breadcrumb Home optional (keep crumb only) | S |
+| Quitar versión del header | Hide/remove `g2-banner__version` / release span in banner; footer keeps version | S |
+| Light mode por defecto | Default `data-theme="light"`; `localStorage` only overrides; update brand-colors doc | S |
+| Rail colapsable | Toggle chevron; collapsed = icons or section initials + tooltip; persist `localStorage` `gratia-console-rail` | M |
+| Footer → GitHub | Icon link `https://github.com/Guestbyte/gratiamesh` next to brand/version | S |
+
+### 7.1 Collapsed rail behavior
+
+- Expanded: current labels (~200px).
+- Collapsed: ~56px; show first letter or small SVG; `title` + tooltip; Overview = section glyph.
+- Collapse control: chevron on rail header (and keyboard).
+- Home (no rail): no empty gutter.
+
+### 7.2 Header after cleanup (wireframe)
+
+```
+[ Logo GratiaMesh ]   [ Search ⌘K ]   Product Discover Build Operate Manage   [EN] [☀] [Avatar]
+         └── link Home
+```
+
+No Projects · no Home tab · no version pill.
+
+---
+
+## 8. Color / light mode proposal (professional + on-brand)
+
+**Decision:** Console light mode adopts **Deep Mesh** neutrals and teal primary. Honey (`#D9A94E` / Core Amber family) = warning + mascot accent only — not primary buttons.
+
+### 8.1 Proposed light tokens (g2 aliases remapped)
+
+| Role | Hex | Notes |
+|------|-----|--------|
+| Canvas | `#F4F7F9` | Ghost White (brand guide) |
+| Surface | `#FFFFFF` | Cards / rail / banner |
+| Border | `#E0E6ED` | Border Gray |
+| Text | `#0A2E44` | Deep Ocean |
+| Text muted | `#475569` | Steel |
+| Primary / action | `#1F90A5` | Mesh Teal |
+| Primary hover | `#2BA3B8` | |
+| Primary on-btn text | `#FFFFFF` | Ensure WCAG on teal |
+| Warning accent | `#F9A825` / honey | Badges, alerts — not fills for primary CTA |
+| Success / error / info | keep emerald / crimson / sky (brand semantic) | |
+
+Dark mode: keep deep ink canvas; shift brand accent from honey-primary to **teal** for consistency across themes (honey remains warning).
+
+### 8.2 What this fixes
+
+- Cream parchment background → cool professional gray-blue white.
+- Honey buttons → teal CTAs aligned with Deep Mesh logo story.
+- One story: mascot (warm) for brand moments; console (cool ocean/teal) for work.
+
+### 8.3 Component polish (spacing / buttons)
+
+| Token | Target |
+|-------|--------|
+| Page padding | `--g2-space-5` vertical rhythm; consistent `g2-main` padding |
+| Primary button | Teal fill, white text, 32–36px height, `--g2-radius-md` |
+| Secondary | Surface + border; hover surface-2 |
+| Danger | Outline or soft red fill; never honey |
+| Focus ring | Teal 2px; visible on light |
+| Tables | Stronger header/muted row hover; cell padding from space scale |
+| Cards | Prefer border over shadow on light; shadow-sm only for popovers |
+
+Update [`ui-components.md`](ui-components.md) to document **g2** as Console system of record (gm remains chat/legacy until a later merge).
+
+---
+
+## 9. Agent editor UX (targeted)
+
+Not a full redesign in phase 1. Plan:
+
+1. **Sticky local nav** (Identity / Model / Knowledge / Tools / Budgets / Channels / …) — jump links.
+2. **Wider main** when rail collapsed (default collapsed on edit routes optional).
+3. **Publish/Save bar** sticky bottom or top actions already present — keep single primary Save.
+4. Later: tabs only if jump links still fail usability tests.
+
+---
+
+## 10. Implementation phases
+
+Complexity / change / risk (no calendar estimates).
+
+| Phase | Scope | Complexity / ~LOC / risk | Verification |
+|-------|--------|---------------------------|--------------|
+| **P0 Shell** | Projects out; brand→Home; Home tab out; version out of header; GitHub in footer; light default | S / ~150 / low | Manual shell + E2E selectors if any |
+| **P0 Tokens** | Remap g2 light (+ dark brand accent) to Deep Mesh; button/spacing pass on shell + one CRUD page | M / ~200 CSS / medium (visual) | Screenshot light/dark; contrast check |
+| **P1 Rail** | Collapse toggle + persistence; Operate/Manage group labels | M / ~250 / low | Resize + keyboard |
+| **P1 Home/Hubs** | Home rewrite; align 5 overviews to hero pattern; StatusStrip | M / ~400 / medium | API fields already exist |
+| **P1 KPI CSS** | `KpiHero` vs `KpiFilter` classes; migrate Agents/Knowledge | S / ~150 / low | Existing E2E KPI tests |
+| **P2 Agent editor** | Sticky section nav + prefer collapsed rail | M / ~200 / low | Edit smoke |
+| **P2 Metrics** | Dedupe vs Home; optional sparklines | M / depends on API / medium | Metrics page |
+
+**Out of scope this plan:** multi-project, React rewrite, new chart library, merging gm+g2 into one file (document debt only).
+
+---
+
+## 11. Acceptance criteria (when implementing)
+
+- [ ] Header has no Projects control, no version, no Home tab; brand navigates to `/admin/`.
+- [ ] Default theme is light; toggle still persists dark.
+- [ ] Light surfaces use Ghost/Ocean/Teal; primary buttons are teal on white text.
+- [ ] Left rail collapses and state persists across reloads.
+- [ ] Footer shows GitHub icon → `Guestbyte/gratiamesh`.
+- [ ] Home shows status + attention + pulse + go-to — not a full inventory wall.
+- [ ] Section overviews follow the shared hero pattern; Metrics stays the dense view.
+- [ ] List filter stats no longer share identical styling with hero KPIs.
+- [ ] `make frontend-embed` after UI changes; smoke `/admin/` light mode.
+
+---
+
+## 12. Open questions (defaults if silent)
+
+| Question | Default |
+|----------|---------|
+| Collapse rail by default? | Expanded on desktop; collapsed remembered if user sets it; **force collapsed on agent edit** |
+| Keep honey anywhere in chrome? | Favicon/avatar only; not buttons |
+| Eval as one rail item? | Group headers first; single item later |
+| Breadcrumb still shows Home? | Yes (text), since header Home tab is gone |
+| Environment name vs product name? | Keep branding API name; click → Home (projects deferred) |
+
+---
+
+## 13. File touch map (implementation)
+
+| Area | Files |
+|------|--------|
+| Shell | `gratia-frontend/src/layouts/AdminLayout.astro`, `styles/gratia-console-shell.css`, `public/lib/admin/shell.js` |
+| Theme | `lib/gratia-console-theme.css`, `docs/brand-colors-gratia-mesh.md` |
+| Home / hubs | `pages/admin/index.astro`, `*/overview.astro` |
+| KPI styles | `gratia-console-shell.css` (+ page classes) |
+| Docs | this plan, `ui-components.md`, `docs/README.md` |
+
+---
+
+## 14. Summary
+
+IA stays Foundry-like. Fix chrome noise, collapse the rail, make light mode Deep Mesh professional, and give KPIs hierarchy so Home / hubs / Metrics / list filters stop looking the same. Implement in P0→P2 above after this plan is confirmed.
