@@ -69,6 +69,9 @@ var (
 
 	syncMu        sync.Mutex
 	syncEnqueued  = map[string]uint64{}
+	sftpAckOK     atomic.Uint64
+	sftpAckFail   atomic.Uint64
+	sftpArchived  atomic.Uint64
 	syncTombstone = map[string]uint64{}
 
 	probeMu      sync.Mutex
@@ -126,6 +129,22 @@ func AddSyncResult(sourceType string, enqueued, tombstoned int) {
 	}
 	if tombstoned > 0 {
 		syncTombstone[src] += uint64(tombstoned)
+	}
+}
+
+// AddSFTPAck records mirror-mode remote acknowledge outcomes.
+func AddSFTPAck(ok bool) {
+	if ok {
+		sftpAckOK.Add(1)
+	} else {
+		sftpAckFail.Add(1)
+	}
+}
+
+// AddSFTPArchive records Seaweed retention deletes for SFTP mirror collections.
+func AddSFTPArchive(n int) {
+	if n > 0 {
+		sftpArchived.Add(uint64(n))
 	}
 }
 
@@ -219,6 +238,13 @@ func WriteDataPrometheus(w io.Writer) {
 	for k, v := range tomb {
 		fmt.Fprintf(w, "gratia_sync_tombstoned_total{source_type=%q} %d\n", k, v)
 	}
+	fmt.Fprintf(w, "# HELP gratia_sftp_ack_total SFTP mirror remote acknowledge outcomes\n")
+	fmt.Fprintf(w, "# TYPE gratia_sftp_ack_total counter\n")
+	fmt.Fprintf(w, "gratia_sftp_ack_total{result=\"ok\"} %d\n", sftpAckOK.Load())
+	fmt.Fprintf(w, "gratia_sftp_ack_total{result=\"error\"} %d\n", sftpAckFail.Load())
+	fmt.Fprintf(w, "# HELP gratia_sftp_archive_deleted_total SFTP mirror Seaweed retention deletes\n")
+	fmt.Fprintf(w, "# TYPE gratia_sftp_archive_deleted_total counter\n")
+	fmt.Fprintf(w, "gratia_sftp_archive_deleted_total %d\n", sftpArchived.Load())
 
 	probeMu.Lock()
 	okM := copyU64Map(probeOK)

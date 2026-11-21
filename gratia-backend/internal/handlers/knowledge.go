@@ -82,6 +82,7 @@ type UpdateKnowledgeRequest struct {
 	AzureBlobPrefix          *string         `json:"azure_blob_prefix,omitempty"`
 	AzureBlobFilePattern     *string         `json:"azure_blob_file_pattern,omitempty"`
 	DatasourceID             *string         `json:"datasource_id,omitempty"`
+	SFTPInlineConfig         json.RawMessage `json:"sftp_inline_config,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -414,6 +415,14 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 
 	if current.SourceType == "azure_blob" {
 		if patched, perr := patchAzureBlobKnowledgeConfig(ctx, queries, current, req); perr != nil {
+			httpx.WriteErrorFromErr(w, http.StatusBadRequest, perr)
+			return
+		} else if patched != nil {
+			k = *patched
+		}
+	}
+	if current.SourceType == "sftp" {
+		if patched, perr := patchSFTPKnowledgeConfig(ctx, queries, current, req); perr != nil {
 			httpx.WriteErrorFromErr(w, http.StatusBadRequest, perr)
 			return
 		} else if patched != nil {

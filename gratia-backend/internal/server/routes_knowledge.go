@@ -62,6 +62,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-rss", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeRSS)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-microsoft365", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeMicrosoft365)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-azure-blob", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeAzureBlob)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-sftp", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeSFTP)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/azure-search-test", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.TestKnowledgeAzureSearch)), nil)
 
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/graph/nodes", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListGraphNodes)), nil)
@@ -146,6 +147,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/rss-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeRSS)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/microsoft365-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeMicrosoft365)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/azure-blob-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeAzureBlob)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/sftp-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeSFTP)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/azure-search-probe", deps.withPerm("knowledge.probe")(http.HandlerFunc(handlers.ProbeKnowledgeAzureSearch)), nil)
 
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge", deps.withPerm("knowledge.create")(http.HandlerFunc(handlers.CreateKnowledge)), &docs.Route{

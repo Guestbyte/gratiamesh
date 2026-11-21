@@ -55,6 +55,7 @@ type CreateKnowledgeCollectionRequest struct {
 	AzureBlobFilePattern       string          `json:"azure_blob_file_pattern,omitempty"`
 	AzureSearchConnectionMode  string          `json:"azure_search_connection_mode,omitempty"`
 	AzureSearchInlineConfig    json.RawMessage `json:"azure_search_inline_config,omitempty"`
+	SFTPInlineConfig           json.RawMessage `json:"sftp_inline_config,omitempty"`
 	ExtractionMode             string          `json:"extraction_mode,omitempty"`
 	ExtractionOCRMode          string          `json:"extraction_ocr_mode,omitempty"`
 	DiscoveryProfile           string          `json:"discovery_profile,omitempty"`
@@ -89,8 +90,8 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "source_type required")
 		return
 	}
-	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "graph" && sourceType != "microsoft365" && sourceType != "azure_blob" && sourceType != "azure_ai_search" {
-		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, web, rss, graph, microsoft365, azure_blob, or azure_ai_search")
+	if sourceType != "files" && sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "graph" && sourceType != "microsoft365" && sourceType != "azure_blob" && sourceType != "azure_ai_search" && sourceType != "sftp" {
+		httpx.WriteError(w, http.StatusBadRequest, "source_type must be files, s3, drive, git, web, rss, graph, microsoft365, azure_blob, azure_ai_search, or sftp")
 		return
 	}
 
@@ -167,6 +168,7 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	}
 	azureSearchConnMode := pgtype.Text{}
 	var azureSearchInline []byte
+	var sftpInline []byte
 	driveFolder := pgtype.Text{String: strings.TrimSpace(req.DriveFolderID), Valid: strings.TrimSpace(req.DriveFolderID) != ""}
 	gitPathPrefix := pgtype.Text{String: strings.Trim(knowledgesvc.NormalizePrefix(req.GitPathPrefix), "/"), Valid: strings.TrimSpace(req.GitPathPrefix) != ""}
 	gitBranch := pgtype.Text{String: strings.TrimSpace(req.GitBranch), Valid: strings.TrimSpace(req.GitBranch) != ""}
@@ -288,8 +290,17 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if sourceType == "sftp" {
+		var err error
+		sftpInline, err = knowledgesvc.ValidateSFTPCreateInput(req.SFTPInlineConfig)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
 	nextSync := knowledgesvc.ComputeNextSyncAt(strings.TrimSpace(req.SyncSchedule))
-	if sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "microsoft365" && sourceType != "azure_blob" {
+	if sourceType != "s3" && sourceType != "drive" && sourceType != "git" && sourceType != "web" && sourceType != "rss" && sourceType != "microsoft365" && sourceType != "azure_blob" && sourceType != "sftp" {
 		nextSync = pgtype.Timestamptz{Valid: false}
 	} else if trimmed := strings.TrimSpace(req.SyncSchedule); trimmed != "" {
 		if err := knowledgesvc.ValidateSyncScheduleAgainstLastIndex(trimmed, 0); err != nil {
@@ -356,6 +367,11 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "cannot seal azure search credentials")
 		return
 	}
+	sftpInline, sftpSecret, serr := knowledgesvc.SealInlineConfig(sftpInline)
+	if serr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "cannot seal sftp credentials")
+		return
+	}
 
 	embNull := uuid.NullUUID{UUID: embeddingLLMID, Valid: sourceType != "graph" && sourceType != "azure_ai_search"}
 
@@ -396,6 +412,8 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		AzureSearchConnectionMode:  azureSearchConnMode,
 		AzureSearchInlineConfig:    azureSearchInline,
 		AzureSearchInlineSecretEnc: azureSearchSecret,
+		SftpInlineConfig:           sftpInline,
+		SftpInlineSecretEnc:        sftpSecret,
 		SyncSchedule:               pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
 		NextSyncAt:                 nextSync,
 		ExtractionMode:             extractionMode,
@@ -442,6 +460,9 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	if sourceType == "azure_blob" {
 		_ = knowledgesvc.EnqueueKnowledgeAzureBlobSync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
 	}
+	if sourceType == "sftp" {
+		_ = knowledgesvc.EnqueueKnowledgeSFTPSync(ctx, queries, k.ID, knowledgesvc.IndexTriggerInitialSync)
+	}
 	if sourceType == "azure_ai_search" {
 		_ = queries.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: k.ID, Status: "ready"})
 	}
@@ -482,8 +503,12 @@ func GetKnowledgeDetail(w http.ResponseWriter, r *http.Request) {
 	for _, secretField := range []string{
 		"s3InlineSecretEnc", "driveInlineSecretEnc", "gitInlineSecretEnc",
 		"webInlineSecretEnc", "microsoft365InlineSecretEnc",
+		"azureBlobInlineSecretEnc", "azureSearchInlineSecretEnc", "sftpInlineSecretEnc",
 	} {
 		delete(payload, secretField)
+	}
+	if len(k.SftpInlineSecretEnc) > 0 {
+		payload["sftp_inline_has_secret"] = true
 	}
 	if len(k.S3InlineSecretEnc) > 0 {
 		payload["s3_inline_has_secret"] = true

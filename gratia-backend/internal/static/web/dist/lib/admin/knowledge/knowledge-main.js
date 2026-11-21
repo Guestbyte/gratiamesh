@@ -72,6 +72,18 @@
             azure_blob_prefix: '',
             azure_blob_file_pattern: '*',
             azure_blob_inline_json: '',
+            sftp_host: '',
+            sftp_port: 22,
+            sftp_username: '',
+            sftp_password: '',
+            sftp_private_key: '',
+            sftp_remote_path: '/inbox',
+            sftp_file_pattern: '*',
+            sftp_blob_mode: 'remote',
+            sftp_ack: 'delete',
+            sftp_done_path: '/inbox/done',
+            sftp_archive_days: 90,
+            sftp_archive_max_gb: 0,
             azure_search_connection_mode: 'external_inline',
             azure_search_mode: 'index',
             azure_search_endpoint: '',
@@ -136,7 +148,25 @@
           return Number(n) || 0;
         },
         isSyncable(st) {
-          return ['s3', 'drive', 'git', 'web', 'rss', 'microsoft365', 'azure_blob'].includes(st);
+          return ['s3', 'drive', 'git', 'web', 'rss', 'microsoft365', 'azure_blob', 'sftp'].includes(st);
+        },
+        sftpAckPreview() {
+          const f = this.form;
+          if (f.sftp_blob_mode !== 'mirror') return '';
+          const path = (f.sftp_remote_path || '/').trim() || '/';
+          if (f.sftp_ack === 'move') {
+            return `Will move to ${(f.sftp_done_path || '/inbox/done').trim()} after ingest`;
+          }
+          return `Will delete ${path} files after ingest`;
+        },
+        sftpBlobBadge(k) {
+          const cfg = k?.sftpInlineConfig || k?.sftp_inline_config;
+          let mode = '';
+          if (cfg && typeof cfg === 'object') mode = cfg.blob_mode || cfg.blobMode || '';
+          if (!mode && typeof cfg === 'string') {
+            try { mode = JSON.parse(cfg).blob_mode || ''; } catch (_) {}
+          }
+          return mode === 'mirror' ? 'Mirrored' : (mode === 'remote' ? 'Remote' : '');
         },
         isRemoteSearch(st) {
           return st === 'azure_ai_search';
@@ -154,6 +184,7 @@
             rss: 'sync-rss',
             microsoft365: 'sync-microsoft365',
             azure_blob: 'sync-azure-blob',
+            sftp: 'sync-sftp',
           }[st] || '';
         },
         truncate(s, n) {
@@ -458,6 +489,25 @@
               }
             }
           }
+          if (f.source_type === 'sftp') {
+            const gb = Number(f.sftp_archive_max_gb) || 0;
+            body.sftp_inline_config = {
+              host: (f.sftp_host || '').trim(),
+              port: Number(f.sftp_port) || 22,
+              username: (f.sftp_username || '').trim(),
+              password: f.sftp_password || '',
+              private_key: f.sftp_private_key || '',
+              remote_path: (f.sftp_remote_path || '').trim(),
+              file_pattern: (f.sftp_file_pattern || '*').trim() || '*',
+              blob_mode: f.sftp_blob_mode || 'remote',
+              ack: f.sftp_blob_mode === 'mirror' ? (f.sftp_ack || 'delete') : '',
+              remote_done_path: f.sftp_ack === 'move' ? (f.sftp_done_path || '').trim() : '',
+              archive_after_days: f.sftp_blob_mode === 'mirror' ? (Number(f.sftp_archive_days) || 0) : 0,
+              archive_max_bytes: f.sftp_blob_mode === 'mirror' && gb > 0 ? Math.round(gb * 1024 * 1024 * 1024) : 0,
+              archive_action: 'delete',
+              host_key_policy: 'accept_new',
+            };
+          }
           if (f.source_type === 'azure_ai_search') {
             body.azure_search_connection_mode = f.azure_search_connection_mode || 'external_inline';
             if (body.azure_search_connection_mode === 'external_datasource') {
@@ -569,6 +619,10 @@
               }
             }
             return payload;
+          }
+          if (kind === 'sftp') {
+            const body = this.buildCreateBody();
+            return { sftp_inline_config: body.sftp_inline_config || {} };
           }
           return {};
         },

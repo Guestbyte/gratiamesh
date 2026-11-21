@@ -144,7 +144,11 @@ WHERE j.kind IN (
         'SyncKnowledgeS3Job',
         'SyncKnowledgeDriveJob',
         'SyncKnowledgeGitJob',
-        'SyncKnowledgeWebJob'
+        'SyncKnowledgeWebJob',
+        'SyncKnowledgeRSSJob',
+        'SyncKnowledgeMicrosoft365Job',
+        'SyncKnowledgeAzureBlobJob',
+        'SyncKnowledgeSFTPJob'
     )
   AND j.status IN ('pending', 'running')
   AND (j.args->>'knowledge_id')::uuid = @kid::uuid;

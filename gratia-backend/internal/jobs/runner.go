@@ -429,6 +429,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&SyncKnowledgeMicrosoft365Worker{Queries: r.Queries}).Work
 	case KindSyncKnowledgeAzureBlob:
 		return (&SyncKnowledgeAzureBlobWorker{Queries: r.Queries}).Work
+	case KindSyncKnowledgeSFTP:
+		return (&SyncKnowledgeSFTPWorker{Queries: r.Queries}).Work
 	case KindReconcileBifrost:
 		return (&ReconcileBifrostWorker{Queries: r.Queries, Gateway: r.Gateway}).Work
 	case KindReindexEmbeddings:

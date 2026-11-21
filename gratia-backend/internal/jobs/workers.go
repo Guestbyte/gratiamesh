@@ -33,6 +33,7 @@ const (
 	KindSyncKnowledgeRSS           = "SyncKnowledgeRSSJob"
 	KindSyncKnowledgeMicrosoft365  = "SyncKnowledgeMicrosoft365Job"
 	KindSyncKnowledgeAzureBlob     = "SyncKnowledgeAzureBlobJob"
+	KindSyncKnowledgeSFTP          = "SyncKnowledgeSFTPJob"
 	KindAgentRun                   = "AgentRunJob"
 	KindResumeHITL                 = "ResumeHITLJob"
 	KindReconcileBifrost           = "ReconcileBifrostJob"

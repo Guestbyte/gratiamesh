@@ -32,6 +32,9 @@ func loadDocumentBytes(ctx context.Context, doc db.GratiaKnowledgeDocument) ([]b
 	if strings.HasPrefix(uri, "azure_blob:") {
 		return LoadDocumentBytesFromAzureBlob(ctx, doc, strings.TrimPrefix(uri, "azure_blob:"))
 	}
+	if strings.HasPrefix(uri, "sftp:") {
+		return LoadDocumentBytesFromSFTP(ctx, doc, strings.TrimPrefix(uri, "sftp:"))
+	}
 	if strings.HasPrefix(uri, "drive-datasource:") || strings.HasPrefix(uri, "drive-inline:") {
 		return LoadDocumentBytesFromDrive(ctx, doc, driveFileIDFromURI(uri))
 	}
