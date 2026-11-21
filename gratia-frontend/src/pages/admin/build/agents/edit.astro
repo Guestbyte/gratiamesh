@@ -60,6 +60,39 @@ export const prerender = true;
 
     <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
 
+    <!-- Sticky in-page map (plan: On this page) -->
+    <nav class="g2-aedit__toc" x-show="!loading && !notFound" x-cloak data-testid="v2-agent-edit-toc"
+      :aria-label="t('agentEdit.onThisPage', 'On this page')">
+      <span class="g2-aedit__toc-label" x-text="t('agentEdit.onThisPage', 'On this page')"></span>
+      <button type="button" class="g2-aedit__toc-link" :class="{ 'is-active': tocSection === 'identity' }"
+        data-testid="v2-agent-edit-toc-identity" @click="jumpToSection('identity')"
+        x-text="t('agentEdit.identity', 'Identity')"></button>
+      <button type="button" class="g2-aedit__toc-link" :class="{ 'is-active': tocSection === 'behavior' }"
+        data-testid="v2-agent-edit-toc-instructions" @click="jumpToSection('behavior')"
+        x-text="t('agentEdit.tocInstructions', 'Instructions')"></button>
+      <button type="button" class="g2-aedit__toc-link" :class="{ 'is-active': tocSection === 'knowledge' }"
+        data-testid="v2-agent-edit-toc-knowledge" @click="jumpToSection('knowledge')"
+        x-text="t('agentEdit.knowledge', 'Knowledge')"></button>
+      <button type="button" class="g2-aedit__toc-link" x-show="editing" :class="{ 'is-active': tocSection === 'channels' }"
+        data-testid="v2-agent-edit-toc-channels" @click="jumpToSection('channels')"
+        x-text="t('agentEdit.channels', 'Channels')"></button>
+      <button type="button" class="g2-aedit__toc-link" :class="{ 'is-active': tocSection === 'tools' }"
+        data-testid="v2-agent-edit-toc-tools" @click="jumpToSection('tools')"
+        x-text="t('common.tools', 'Tools')"></button>
+      <button type="button" class="g2-aedit__toc-link" :class="{ 'is-active': tocSection === 'advanced' }"
+        data-testid="v2-agent-edit-toc-advanced" @click="jumpToSection('advanced')"
+        x-text="t('agentEdit.advanced', 'Advanced')"></button>
+      <button type="button" class="g2-aedit__toc-link" :class="{ 'is-active': tocSection === 'model' }"
+        data-testid="v2-agent-edit-toc-model" @click="jumpToSection('model')"
+        x-text="t('agentEdit.model', 'Model')"></button>
+      <button type="button" class="g2-aedit__toc-link" :class="{ 'is-active': tocSection === 'quota' }"
+        data-testid="v2-agent-edit-toc-quota" @click="jumpToSection('quota')"
+        x-text="t('agentEdit.tocQuota', 'Quota')"></button>
+      <button type="button" class="g2-aedit__toc-link" x-show="editing" :class="{ 'is-active': tocSection === 'versions' }"
+        data-testid="v2-agent-edit-toc-versions" @click="jumpToSection('versions')"
+        x-text="t('agents.versions', 'Versions')"></button>
+    </nav>
+
     <!-- ── Two-column layout (WordPress style) ────────────────────────── -->
     <form id="agent-edit-form" class="g2-aedit" @submit.prevent="save()" x-show="!loading && !notFound" x-cloak>
 
@@ -67,7 +100,7 @@ export const prerender = true;
       <div class="g2-aedit__main">
 
         <!-- Identity -->
-        <section class="g2-sec" data-testid="v2-agent-edit-identity">
+        <section class="g2-sec" data-aedit-sec="identity" data-testid="v2-agent-edit-identity">
           <header class="g2-sec__head">
             <div>
               <h2 class="g2-sec__title" x-text="t('agentEdit.identity', 'Identity')"></h2>
@@ -114,7 +147,7 @@ export const prerender = true;
         </section>
 
         <!-- Behavior (plegada por defecto) -->
-        <details class="g2-sec g2-aedit__fold" data-testid="v2-agent-edit-behavior">
+        <details class="g2-sec g2-aedit__fold" data-aedit-sec="behavior" data-testid="v2-agent-edit-behavior">
           <summary class="g2-sec__head g2-aedit__fold-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agentEdit.behavior', 'Behavior')"></h2>
@@ -253,7 +286,7 @@ export const prerender = true;
         </details>
 
         <!-- Knowledge & Data (plegada por defecto) -->
-        <details class="g2-sec g2-aedit__fold" data-testid="v2-agent-edit-knowledge">
+        <details class="g2-sec g2-aedit__fold" data-aedit-sec="knowledge" data-testid="v2-agent-edit-knowledge">
           <summary class="g2-sec__head g2-aedit__fold-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agentEdit.knowledgeData', 'Knowledge & data')"></h2>
@@ -334,7 +367,7 @@ export const prerender = true;
         </details>
 
         <!-- Channels: expose agent outside Console -->
-        <details class="g2-sec g2-aedit__fold" open data-testid="v2-agent-edit-channels" x-show="editing">
+        <details class="g2-sec g2-aedit__fold" open data-aedit-sec="channels" data-testid="v2-agent-edit-channels" x-show="editing">
           <summary class="g2-sec__head g2-aedit__fold-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agentChannels.title', 'Channels')"></h2>
@@ -463,7 +496,7 @@ export const prerender = true;
         </details>
 
         <!-- Tools (plegada por defecto) -->
-        <details class="g2-sec g2-aedit__fold" data-testid="v2-agent-edit-tools">
+        <details class="g2-sec g2-aedit__fold" data-aedit-sec="tools" data-testid="v2-agent-edit-tools">
           <summary class="g2-sec__head g2-aedit__fold-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agents.colTools', 'Tools')"></h2>
@@ -516,7 +549,7 @@ export const prerender = true;
         </details>
 
         <!-- Orchestration avanzada (plegada por defecto) -->
-        <details class="g2-sec g2-aedit__fold g2-aedit__advanced" data-testid="v2-agent-edit-advanced">
+        <details class="g2-sec g2-aedit__fold g2-aedit__advanced" data-aedit-sec="advanced" data-testid="v2-agent-edit-advanced">
           <summary class="g2-sec__head g2-aedit__fold-sum g2-aedit__advanced-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agentEdit.advanced', 'Advanced orchestration')"></h2>
@@ -680,7 +713,7 @@ export const prerender = true;
         </div>
 
         <!-- Model -->
-        <div class="g2-aedit__side-sec">
+        <div class="g2-aedit__side-sec" data-aedit-sec="model">
           <h3 class="g2-aedit__side-title" x-text="t('agentEdit.model', 'Model')"></h3>
           <div class="g2-aedit__side-body">
             <label class="g2-field">
@@ -696,7 +729,7 @@ export const prerender = true;
         </div>
 
         <!-- Quota -->
-        <div class="g2-aedit__side-sec">
+        <div class="g2-aedit__side-sec" data-aedit-sec="quota">
           <h3 class="g2-aedit__side-title" x-text="t('common.tokenQuota', 'Token quota (FinOps)')"></h3>
           <div class="g2-aedit__side-body">
             <div class="g2-switch-row">
@@ -752,7 +785,7 @@ export const prerender = true;
 
         <!-- Version history (entering-live snapshots; plan §7) -->
         <details class="g2-aedit__side-sec g2-aedit__side-details" x-show="editing" x-cloak
-          data-testid="v2-agent-edit-versions">
+          data-aedit-sec="versions" data-testid="v2-agent-edit-versions">
           <summary class="g2-aedit__side-title">
             <span x-text="t('agents.versions', 'Versions')"></span>
             <span class="g2-aedit__side-count" x-show="versions.length"
@@ -880,6 +913,7 @@ export const prerender = true;
   <script src="/lib/admin/agent-edit/agent-edit-tools.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-channels.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-try.js" is:inline></script>
+  <script src="/lib/admin/agent-edit/agent-edit-toc.js" is:inline></script>
   <script src="/lib/admin/agent-edit.js" is:inline></script>
 
   <style>
@@ -954,6 +988,49 @@ export const prerender = true;
     @media (max-width: 640px) {
       .g2-aedit__title-name { max-width: 100%; }
       .g2-tool-groups { max-height: none; }
+    }
+
+    /* Sticky “On this page” strip */
+    .g2-aedit__toc {
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 0.45rem;
+      margin: 0 0 0.85rem;
+      padding: 0.55rem 0.65rem;
+      background: color-mix(in srgb, var(--g2-surface) 92%, transparent);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--g2-border);
+      border-radius: 10px;
+    }
+    .g2-aedit__toc-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--g2-text-3);
+      margin-right: 0.25rem;
+    }
+    .g2-aedit__toc-link {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--g2-text-2);
+      font: inherit;
+      font-size: 0.8rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .g2-aedit__toc-link:hover { background: var(--g2-surface-2); color: var(--g2-text-1); }
+    .g2-aedit__toc-link.is-active {
+      border-color: color-mix(in srgb, var(--g2-brand, #1F90A5) 40%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand, #1F90A5) 10%, transparent);
+      color: var(--g2-text-1);
+      font-weight: 600;
     }
 
     /* Try drawer (Foundry-style right panel) */

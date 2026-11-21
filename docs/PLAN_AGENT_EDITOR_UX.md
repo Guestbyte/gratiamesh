@@ -1,14 +1,9 @@
 # Plan — Agent editor UX (punto 1)
 
-> Status: **in progress** — Try drawer shipped; sticky TOC still planned.  
-> Parent: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md) §P2.  
-> Page: `/admin/build/agents/edit?id=…` · source `gratia-frontend/src/pages/admin/build/agents/edit.astro`
-
-Other Console UX leftovers (overviews, Metrics, list filters) stay parked in the parent plan — this doc is **only** the agent editor.
-
-### Shipped: Try drawer (Foundry-style)
-
-Header **Try** opens a right-side chat panel that creates a playground session for the current agent and streams `/api/v1/agents/{id}/run`. Tests the **last saved** config (toast if dirty). Full Playground stays as a link inside the panel. See `agent-edit-try.js`.
+> Status: **shipped** (Try drawer + sticky TOC). Deploy with product `VERSION`.  
+> Parent: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md) §P2 / §15 (other console UX still parked).  
+> Page: `/admin/build/agents/edit?id=…` · `gratia-frontend/src/pages/admin/build/agents/edit.astro`  
+> JS: `public/lib/admin/agent-edit/{agent-edit-try,agent-edit-toc}.js` (+ compose in `agent-edit.js`)
 
 ---
 
@@ -18,165 +13,107 @@ A builder opens an agent to **change one thing and leave** (prompt, model, tools
 
 They should always know:
 
-1. **Where am I** in the agent config?
-2. **How do I jump** to the part I care about without hunting?
-3. **What is “live” vs draft**, and how do I Save / Publish?
+1. **Where am I** in the agent config? → sticky **On this page** TOC  
+2. **How do I jump** without hunting? → TOC opens folds and scrolls  
+3. **Does it work?** → header **Try** (Foundry-style right chat) without leaving the editor  
+4. **Live vs draft** → existing badges + Save / Publish (unchanged)
 
 ---
 
-## 2. What exists today (structure)
-
-Layout inspired by classic WP post editor: **main column + right side**.
+## 2. Layout (current)
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│ ← Agents   [Name]  draft/live badges     Help · Playground · Save │
-├────────────────────────────────────┬─────────────────────────┤
-│ MAIN (scroll)                      │ SIDE (~340px)           │
-│                                    │                         │
-│ Identity (always open)             │ Publish (enabled+Save)  │
-│ ▸ Behavior (folded)                │ Model (LLM select)      │
-│ ▸ Knowledge & data (folded)        │ Token quota             │
-│ ▸ Channels (open if editing)       │ Cost/run estimate       │
-│ ▸ Tools (folded)                   │ ▸ Versions              │
-│ ▸ Advanced orchestration (folded)  │ ▸ Alert rules           │
-│                                    │ Danger zone (delete)    │
-└────────────────────────────────────┴─────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│ ← Agents   [Name]  draft/live          Help · Try · Save             │
+├──────────────────────────────────────────────────────────────────────┤
+│ On this page: Identity · Instructions · Knowledge · Channels · …     │  sticky
+├────────────────────────────────────┬─────────────────────────────────┤
+│ MAIN                               │ SIDE (~340px)                   │
+│ Identity                           │ Publish                         │
+│ ▸ Behavior (Instructions)          │ Model · Quota · Cost            │
+│ ▸ Knowledge · Channels · Tools     │ Versions · Alerts · Danger      │
+│ ▸ Advanced                         │                                 │
+└────────────────────────────────────┴─────────────────────────────────┘
+         ▲ Try open → fixed right drawer (chat) over / beside page
 ```
 
-| Zone | Blocks | UX notes |
-|------|--------|----------|
-| **Main** | Identity, Behavior, Knowledge, Channels, Tools, Advanced | Most of Behavior/Knowledge/Tools/Advanced start **collapsed** (`<details>`). Channels open when editing. |
-| **Side** | Publish, Model, Quota, Cost, Versions, Alerts, Delete | Always visible while scrolling main — but **Model lives here**, not in main. |
-| **Chrome** | Console left rail + page header | Already collapses rail on this URL; still competes for width on laptop. |
-
-E2E (`e2e/console/agent-edit.spec.ts`) asserts folds start closed and create/edit flows work — any nav must **open** a fold when jumping into it.
-
----
-
-## 3. Functional problems (user language)
-
-| Symptom | Why it happens |
-|---------|----------------|
-| “I can’t find Tools / Channels / the prompt” | Long page + folds closed; no map of the page |
-| “Where do I pick the model?” | Model is on the **right**, not next to Behavior/Identity |
-| “I opened Behavior and drowned” | One fold mixes instructions, generation knobs, HITL, ACL, tool allow/deny |
-| “Am I editing live or a draft?” | Badges exist, but navigation doesn’t reinforce publish mental model |
-| Laptop feels cramped | Console rail + side column + main — even with rail collapsed |
-
-**Not the problem (yet):** lack of tabs, lack of a wizard, lack of React. The page already has the right *pieces*; orientation is missing.
+| Zone | Blocks | Notes |
+|------|--------|--------|
+| **TOC** | Jump links | Sticky strip; opens `<details>` on jump; Channels/Versions only when editing |
+| **Main** | Identity + folds | Behavior/Knowledge/Tools/Advanced start collapsed |
+| **Side** | Publish, Model, Quota, … | Model stays on the side (linked from TOC) |
+| **Try** | Right drawer | Saved agent via playground session + streamed run |
 
 ---
 
-## 4. Personas on this page
+## 3. Shipped: Try drawer (Foundry-style)
 
-| Persona | Typical visit | Needs |
-|---------|---------------|--------|
-| **Builder** | Change prompt / tools / channels | Jump to one section, save, playground |
-| **FinOps / admin** | Quota, enabled flag, cost glance | Side panel stays; don’t bury Publish |
-| **New agent** | Name + model + short prompt | Identity + Model + Behavior visible path |
+| Item | Behavior |
+|------|----------|
+| Entry | Header **Try** / **Close try** (`v2-agent-edit-try`) |
+| Panel | Fixed right drawer under banner (`v2-agent-edit-try-panel`) |
+| Session | `POST /api/v1/playground/sessions` with `agent_id` |
+| Run | `POST /api/v1/agents/{id}/run?stream=1` + `gmAgentRunSSE` |
+| Dirty form | Toast: unsaved edits are **not** in Try — Save first |
+| Full Playground | Link inside panel (`v2-agent-edit-run`) |
+| New chat | Resets session (`v2-agent-edit-try-reset`) |
 
----
-
-## 5. Proposed UX (lazy, incremental)
-
-### 5.1 In-page “On this page” nav (core)
-
-Sticky **mini-index** of destinations (jump links), not a redesign.
-
-**Destinations (functional labels):**
-
-| Nav label | Lands on | Notes |
-|-----------|----------|--------|
-| Identity | main Identity | always open |
-| Instructions | Behavior fold | **open fold** on jump |
-| Knowledge | Knowledge fold | open on jump |
-| Channels | Channels fold | only when editing |
-| Tools | Tools fold | open on jump |
-| Advanced | Advanced fold | open on jump |
-| Model | side Model | scroll/focus side block |
-| Quota | side Quota | same |
-| Versions | side Versions | open details if closed |
-
-**Behavior of a jump:**
-
-1. Expand target `<details>` if closed.  
-2. `scrollIntoView` with offset under sticky header.  
-3. Mark nav item as current (IntersectionObserver or click state).  
-4. Do **not** change URL hash required for MVP (optional `#!section=` later for deep links).
-
-**Placement (choose one — recommendation A):**
-
-| Option | Description | Pros | Cons |
-|--------|-------------|------|------|
-| **A — Sticky strip under page header** | Horizontal pills / text links | Cheap; works with side column; mobile-friendly wrap | Less “map” than a left TOC |
-| B — Third column left of main | Vertical TOC | Classic docs feel | Three columns on laptop; conflicts with console rail |
-| C — Inside side, above Publish | TOC + publish together | One right column | Side already long; TOC scrolls away |
-
-**Decision: A** for first ship. Add B only if A fails a quick usability pass.
-
-### 5.2 Space
-
-- Keep **force-collapsed console rail** on edit URL (already in `shell.js`).  
-- Optional: slightly narrower side (320→300) only if TOC strip needs room — YAGNI until measured.
-
-### 5.3 Save / Publish (no redesign)
-
-- Keep primary **Save** in header + side Publish.  
-- Jump nav must not steal the Save affordance.  
-- Sticky bottom bar = **out of scope** until jump nav is validated.
-
-### 5.4 Explicitly not now
-
-- Tabs that replace folds (high churn, breaks E2E folds contract).  
-- Splitting Behavior into 3 pages.  
-- Moving Model into main (side is correct for “always visible binding”) — only **link it from the TOC**.  
-- Wizard for create.
+**Not in scope:** try-with-unsaved-payload API; model override inside Try (uses agent’s bound LLM).
 
 ---
 
-## 6. Wireframe (target)
+## 4. Shipped: sticky “On this page” TOC
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│ ← Agents   Research bot   Draft pending     Playground  Save │
-├──────────────────────────────────────────────────────────────┤
-│ On this page: Identity · Instructions · Knowledge · Channels │
-│               Tools · Advanced · Model · Quota · Versions    │  ← sticky
-├────────────────────────────────────┬─────────────────────────┤
-│ [sections as today]                │ Publish / Model / …     │
-└────────────────────────────────────┴─────────────────────────┘
-```
+| Nav label | `data-aedit-sec` | Action |
+|-----------|------------------|--------|
+| Identity | `identity` | scroll |
+| Instructions | `behavior` | open fold + scroll |
+| Knowledge | `knowledge` | open + scroll |
+| Channels | `channels` | edit only |
+| Tools | `tools` | open + scroll |
+| Advanced | `advanced` | open + scroll |
+| Model | `model` | side scroll |
+| Quota | `quota` | side scroll |
+| Versions | `versions` | edit only; open side details |
 
-Mobile: TOC wraps or becomes a compact `<select>` “Jump to…” — same destinations.
-
----
-
-## 7. Acceptance (when implementing)
-
-- [ ] Sticky “On this page” nav visible on desktop while scrolling main.  
-- [ ] Jump to a folded section **opens** it and scrolls to it.  
-- [ ] Jump to Model / Quota / Versions reaches the side blocks.  
-- [ ] Create + edit E2E still green (`agent-edit.spec.ts`); add 1–2 tests for jump + open fold.  
-- [ ] Console rail stays collapsed by default on this route.  
-- [ ] No new dependencies; Alpine + CSS only.  
-- [ ] `make frontend-embed` after UI change.
-
-Complexity: **M** / ~200 LOC / risk **low** (layout + scroll helpers).
+Placement: **option A** (horizontal sticky strip under page header). No URL hash required.
 
 ---
 
-## 8. Verification sketch
+## 5. Explicitly not now
 
-1. Open existing agent → TOC lists destinations.  
-2. Click Instructions → Behavior expands, prompt in view.  
-3. Click Model → LLM select in view.  
-4. Click Tools → fold opens.  
-5. Narrow viewport → jump control still usable.  
-6. Playwright: jump Tools → `open` attribute + visible tool filter.
+- Tabs replacing folds  
+- Splitting Behavior into multiple pages  
+- Moving Model into main  
+- Create wizard  
+- Sticky bottom Save bar  
 
 ---
 
-## 9. Parked (not this doc)
+## 6. Acceptance
 
-See parent plan backlog: section overviews hero pattern, Metrics dedupe, list-page KPI→filter migration, token unification, multi-project, Playground in banner, Eval rail collapse.
+- [x] Sticky “On this page” nav  
+- [x] Jump opens folded sections  
+- [x] Jump to Model / Quota / Versions  
+- [x] Try drawer without leaving editor  
+- [x] E2E: Try open/close; TOC jump opens Tools  
+- [x] Console rail force-collapsed on edit URL (pre-existing)  
+- [x] Alpine + CSS only; `make frontend-embed`  
+
+Surface coverage: **N/A** — UI reuse of playground / agent run (no new API, audit, KPIs, `gm_*`, CLI).
+
+---
+
+## 7. Verification
+
+1. Edit agent → TOC visible; click Instructions → Behavior opens.  
+2. Click Model → LLM select in view.  
+3. Click Tools → fold open + filter visible.  
+4. Try → drawer; URL stays on edit; Send uses saved config.  
+5. Playwright: `e2e/console/agent-edit.spec.ts` (Try + TOC).  
+
+---
+
+## 8. Parked (parent §15)
+
+Section overviews hero, Metrics vs Home, list KPI→filter, token merge, multi-project.
