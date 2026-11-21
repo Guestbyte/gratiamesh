@@ -159,6 +159,17 @@ test.describe('v2 agent edit page', () => {
     await expect(panel).not.toHaveClass(/is-open/);
   });
 
+  test('TOC jump opens Tools fold', async ({ page }) => {
+    await page.getByTestId('v2-agents-edit').first().click();
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=/);
+    await expect(page.getByTestId('v2-agent-edit-toc')).toBeVisible({ timeout: 15000 });
+    const tools = page.getByTestId('v2-agent-edit-tools');
+    await expect(tools).not.toHaveAttribute('open');
+    await page.getByTestId('v2-agent-edit-toc-tools').click();
+    await expect(tools).toHaveAttribute('open', '');
+    await expect(page.getByTestId('v2-agent-edit-tool-filter')).toBeVisible();
+  });
+
   test('deep-link compat: ?edit=<id> on the list redirects to the editor', async ({ page }) => {
     const rows = page.locator('tbody tr');
     await expect(rows.first()).toBeVisible({ timeout: 15000 });

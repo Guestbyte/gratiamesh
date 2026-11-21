@@ -1,7 +1,7 @@
 # Plan — Console UX/UI unification (Admin)
 
 > Status: **P0/P1 implemented** (shell, tokens, rail collapse, Home/KPI classes).  
-> **Next (punto 1 only):** agent editor — plan in [`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md) (planned, not coded).  
+> **Punto 1 (agent editor):** shipped — Try drawer + sticky TOC ([`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md)).  
 > **Parked for later:** overviews hero, Metrics dedupe, list KPI→filter migration (§15).  
 > Scope: Gratia Console `/admin/*` (`AdminLayout`, overviews, KPIs, shell, theme).  
 > Related: [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) · [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) · [`ui-components.md`](ui-components.md) · [`PRODUCT_MAP.md`](PRODUCT_MAP.md)
@@ -306,7 +306,7 @@ Complexity / change / risk (no calendar estimates).
 | **P1 Rail** | Collapse toggle + persistence; Operate/Manage group labels | M / ~250 / low | Resize + keyboard | ✅ |
 | **P1 Home** | Home status + attention + pulse + go-to | M / ~200 / medium | Home smoke | ✅ partial (Home done; overviews parked) |
 | **P1 KPI CSS** | `KpiHero` vs `KpiFilter` classes; migrate Agents/Knowledge | S / ~150 / low | Existing E2E KPI tests | ✅ classes; full list migrate parked |
-| **P2 Agent editor** | Sticky section nav — see `PLAN_AGENT_EDITOR_UX.md` | M / ~200 / low | Edit smoke + jump E2E | 📋 planned |
+| **P2 Agent editor** | Try drawer + sticky TOC — see `PLAN_AGENT_EDITOR_UX.md` | M / ~400 / low | Edit smoke + jump/Try E2E | ✅ |
 | **P2 Metrics** | Dedupe vs Home; optional sparklines | M / depends on API / medium | Metrics page | ⏸ parked |
 | **P2 Overviews** | Align 5 section overviews to hero pattern | M / ~400 / medium | Overview smoke | ⏸ parked |
 
@@ -354,7 +354,7 @@ Complexity / change / risk (no calendar estimates).
 
 ## 14. Summary
 
-IA stays Foundry-like. P0/P1 shell+tokens+rail+Home shipped. **Next workstream:** agent editor jump nav (`PLAN_AGENT_EDITOR_UX.md`). Remaining hub/KPI/Metrics work is parked in §15.
+IA stays Foundry-like. P0/P1 shell+tokens+rail+Home shipped. **Punto 1 (agent editor Try + TOC) shipped.** Remaining hub/KPI/Metrics work is parked in §15 (next: overviews hero when resumed).
 
 ---
 
