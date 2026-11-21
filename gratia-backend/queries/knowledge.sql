@@ -44,16 +44,19 @@ INSERT INTO gratia.knowledge (
     microsoft365_file_pattern, microsoft365_recursive,
     azure_blob_connection_mode, azure_blob_inline_config, azure_blob_prefix, azure_blob_file_pattern,
     azure_search_connection_mode, azure_search_inline_config,
+    sftp_inline_config,
     extraction_mode,
     discovery_profile,
     s3_inline_secret_enc, drive_inline_secret_enc, git_inline_secret_enc,
     web_inline_secret_enc, microsoft365_inline_secret_enc,
-    azure_blob_inline_secret_enc, azure_search_inline_secret_enc
+    azure_blob_inline_secret_enc, azure_search_inline_secret_enc,
+    sftp_inline_secret_enc
 )
 VALUES (
     $1, $2, $3, $4, $5, $6, $7, 'pending', $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25,
     $26, $27, $28, $29,
     sqlc.narg('azure_search_connection_mode'), sqlc.narg('azure_search_inline_config'),
+    sqlc.narg('sftp_inline_config'),
     COALESCE(NULLIF(sqlc.arg('extraction_mode')::text, ''), 'inherit'),
     COALESCE(NULLIF(sqlc.arg('discovery_profile')::text, ''), 'off'),
     sqlc.narg('s3_inline_secret_enc'),
@@ -62,7 +65,8 @@ VALUES (
     sqlc.narg('web_inline_secret_enc'),
     sqlc.narg('microsoft365_inline_secret_enc'),
     sqlc.narg('azure_blob_inline_secret_enc'),
-    sqlc.narg('azure_search_inline_secret_enc')
+    sqlc.narg('azure_search_inline_secret_enc'),
+    sqlc.narg('sftp_inline_secret_enc')
 )
 RETURNING *;
 
@@ -132,6 +136,11 @@ SET name = sqlc.arg('name'),
     azure_search_inline_secret_enc = CASE
         WHEN sqlc.narg('azure_search_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('azure_search_inline_secret_enc')::bytea
         ELSE azure_search_inline_secret_enc
+    END,
+    sftp_inline_config = COALESCE(sqlc.narg('sftp_inline_config')::jsonb, sftp_inline_config),
+    sftp_inline_secret_enc = CASE
+        WHEN sqlc.narg('sftp_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('sftp_inline_secret_enc')::bytea
+        ELSE sftp_inline_secret_enc
     END,
     extraction_mode = COALESCE(sqlc.narg('extraction_mode'), extraction_mode),
     extraction_ocr_mode = COALESCE(sqlc.narg('extraction_ocr_mode'), extraction_ocr_mode),
@@ -258,6 +267,27 @@ WHERE source_type = 'azure_blob'
   AND (next_sync_at IS NULL OR next_sync_at <= now())
 ORDER BY next_sync_at NULLS FIRST
 LIMIT $1;
+
+-- name: ListKnowledgeDueForSFTPSync :many
+SELECT * FROM gratia.knowledge
+WHERE source_type = 'sftp'
+  AND sync_schedule IS NOT NULL AND sync_schedule <> ''
+  AND (next_sync_at IS NULL OR next_sync_at <= now())
+ORDER BY next_sync_at NULLS FIRST
+LIMIT $1;
+
+-- name: UpdateKnowledgeSFTPConfig :one
+UPDATE gratia.knowledge
+SET sftp_inline_config = COALESCE(sqlc.narg('sftp_inline_config')::jsonb, sftp_inline_config),
+    sftp_inline_secret_enc = CASE
+        WHEN sqlc.narg('sftp_inline_config')::jsonb IS NOT NULL THEN sqlc.narg('sftp_inline_secret_enc')::bytea
+        ELSE sftp_inline_secret_enc
+    END,
+    sync_schedule = COALESCE(sqlc.narg('sync_schedule'), sync_schedule),
+    next_sync_at = COALESCE(sqlc.narg('next_sync_at'), next_sync_at),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
 
 -- name: UpdateKnowledgeAzureBlobConfig :one
 UPDATE gratia.knowledge

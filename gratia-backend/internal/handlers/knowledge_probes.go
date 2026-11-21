@@ -351,6 +351,45 @@ func SyncKnowledgeAzureBlob(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(res)
 }
 
+func SyncKnowledgeSFTP(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	res, err := knowledgesvc.SyncFromSFTP(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
+	if err != nil {
+		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
+			httpx.WriteError(w, http.StatusConflict, err.Error())
+			return
+		}
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(res)
+}
+
+// ProbeKnowledgeSFTP tests SFTP connectivity before create.
+func ProbeKnowledgeSFTP(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		SFTPInlineConfig json.RawMessage `json:"sftp_inline_config"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	out, err := knowledgesvc.ProbeSFTPConnection(r.Context(), req.SFTPInlineConfig)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_probes", err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
 // ProbeKnowledgeAzureBlob tests Azure Blob connectivity before create.
 func ProbeKnowledgeAzureBlob(w http.ResponseWriter, r *http.Request) {
 	var req struct {

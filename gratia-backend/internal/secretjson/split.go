@@ -13,6 +13,7 @@ import (
 // secretKeys match datasources.RedactConfigJSON. Nested objects are walked.
 var secretKeys = map[string]struct{}{
 	"password":              {},
+	"passphrase":            {},
 	"aws_secret_access_key": {},
 	"awssecretaccesskey":    {},
 	"user_pat":              {},

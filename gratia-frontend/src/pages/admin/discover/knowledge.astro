@@ -121,7 +121,10 @@ export const prerender = true;
                 <span class="g2-cell-muted g2-cell-sub" x-show="pgText(k.description)" x-text="truncate(pgText(k.description), 48)"></span>
               </td>
               <td><span class="g2-cell-mono g2-cell-muted" x-text="slugOf(k) || '—'" data-testid="v2-knowledge-slug"></span></td>
-              <td><span class="g2-badge g2-badge--neutral" x-text="sourceType(k)"></span></td>
+              <td>
+                <span class="g2-badge g2-badge--neutral" x-text="sourceType(k)"></span>
+                <span class="g2-badge g2-badge--neutral" x-show="sourceType(k) === 'sftp' && sftpBlobBadge(k)" x-text="sftpBlobBadge(k)"></span>
+              </td>
               <td><span class="g2-status" :class="statusClass(statusOf(k))" x-text="statusOf(k)"></span></td>
               <td class="g2-cell-muted" x-text="docCount(k)"></td>
               <td class="g2-cell-muted" x-text="agentCount(k)"></td>
@@ -179,6 +182,7 @@ export const prerender = true;
                 <option value="microsoft365" x-text="t('knowledge.sourceM365', 'Microsoft 365')"></option>
                 <option value="azure_blob" x-text="t('knowledge.sourceAzureBlob', 'Azure Blob')"></option>
                 <option value="azure_ai_search" x-text="t('knowledge.sourceAzureSearch', 'Azure AI Search / Foundry IQ')"></option>
+                <option value="sftp" x-text="t('knowledge.sourceSftp', 'SFTP')"></option>
               </select>
             </label>
             <label class="g2-field g2-field--span">
@@ -432,6 +436,79 @@ export const prerender = true;
             </div>
           </div>
 
+          <!-- SFTP -->
+          <div x-show="!editing && form.source_type === 'sftp'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-sftp">
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.host', 'Host *')"></span>
+              <input x-model="form.sftp_host" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-sftp-host" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.port', 'Port')"></span>
+              <input x-model.number="form.sftp_port" type="number" class="g2-input" data-testid="v2-knowledge-form-sftp-port" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.username', 'Username *')"></span>
+              <input x-model="form.sftp_username" class="g2-input" data-testid="v2-knowledge-form-sftp-user" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('common.password', 'Password')"></span>
+              <input x-model="form.sftp_password" type="password" class="g2-input" data-testid="v2-knowledge-form-sftp-password" />
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('knowledge.sftpPrivateKey', 'Private key (optional)')"></span>
+              <textarea x-model="form.sftp_private_key" rows="3" class="g2-input g2-cell-mono" data-testid="v2-knowledge-form-sftp-key"></textarea>
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label" x-text="t('knowledge.sftpRemotePath', 'Remote path *')"></span>
+              <input x-model="form.sftp_remote_path" class="g2-input g2-cell-mono" placeholder="/inbox" data-testid="v2-knowledge-form-sftp-path" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('knowledge.filePattern', 'File pattern')"></span>
+              <input x-model="form.sftp_file_pattern" class="g2-input g2-cell-mono" placeholder="*" data-testid="v2-knowledge-form-sftp-pattern" />
+            </label>
+            <fieldset class="g2-field g2-field--span" data-testid="v2-knowledge-form-sftp-blob-mode">
+              <legend class="g2-field__label" x-text="t('knowledge.sftpBlobMode', 'How should Gratia store files?')"></legend>
+              <label class="g2-switch-row">
+                <input type="radio" class="g2-checkbox" value="remote" x-model="form.sftp_blob_mode" />
+                <span x-text="t('knowledge.sftpBlobRemote', 'Keep on SFTP only (recommended)')"></span>
+              </label>
+              <label class="g2-switch-row">
+                <input type="radio" class="g2-checkbox" value="mirror" x-model="form.sftp_blob_mode" />
+                <span x-text="t('knowledge.sftpBlobMirror', 'Copy into Gratia (drop folder)')"></span>
+              </label>
+              <span class="g2-field__hint" x-show="form.sftp_blob_mode === 'remote'" x-text="t('knowledge.sftpBlobRemoteHint', 'Indexes in place. No copy in platform storage. Reindex re-reads the remote.')"></span>
+              <span class="g2-field__hint" x-show="form.sftp_blob_mode === 'mirror'" x-text="t('knowledge.sftpBlobMirrorHint', 'After each successful ingest, Gratia acknowledges the remote so the inbox does not keep a second copy.')"></span>
+            </fieldset>
+            <div class="g2-field g2-field--span" x-show="form.sftp_blob_mode === 'mirror'" data-testid="v2-knowledge-form-sftp-ack">
+              <span class="g2-field__label" x-text="t('knowledge.sftpAckTitle', 'After a file is safely stored in Gratia…')"></span>
+              <label class="g2-switch-row">
+                <input type="radio" class="g2-checkbox" value="delete" x-model="form.sftp_ack" />
+                <span x-text="t('knowledge.sftpAckDelete', 'Delete from SFTP')"></span>
+              </label>
+              <label class="g2-switch-row">
+                <input type="radio" class="g2-checkbox" value="move" x-model="form.sftp_ack" />
+                <span x-text="t('knowledge.sftpAckMove', 'Move to folder')"></span>
+              </label>
+              <label class="g2-field" x-show="form.sftp_ack === 'move'">
+                <span class="g2-field__label" x-text="t('knowledge.sftpDonePath', 'Done path')"></span>
+                <input x-model="form.sftp_done_path" class="g2-input g2-cell-mono" placeholder="/inbox/done" data-testid="v2-knowledge-form-sftp-done" />
+              </label>
+              <p class="g2-field__hint" x-text="sftpAckPreview()"></p>
+              <label class="g2-field">
+                <span class="g2-field__label" x-text="t('knowledge.sftpArchiveDays', 'Archive after days (0=off)')"></span>
+                <input x-model.number="form.sftp_archive_days" type="number" min="0" class="g2-input" data-testid="v2-knowledge-form-sftp-archive-days" />
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label" x-text="t('knowledge.sftpArchiveMaxGb', 'Max collection size GB (0=off)')"></span>
+                <input x-model.number="form.sftp_archive_max_gb" type="number" min="0" step="0.1" class="g2-input" data-testid="v2-knowledge-form-sftp-archive-gb" />
+              </label>
+            </div>
+            <div class="g2-field g2-field--span">
+              <button type="button" class="g2-btn" @click="probe('sftp')" :disabled="!!probing" data-testid="v2-knowledge-probe-sftp" x-text="t('common.testConnection', 'Test connection')"></button>
+              <span class="g2-field__hint" x-text="probeMsg"></span>
+            </div>
+          </div>
+
           <!-- Azure Blob -->
           <div x-show="!editing && form.source_type === 'azure_blob'" class="g2-form-grid g2-source-block" data-testid="v2-knowledge-fields-azure-blob">
             <label class="g2-field">
@@ -566,8 +643,12 @@ export const prerender = true;
           <button type="button" class="g2-icon-btn" @click="closeDetail()" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
         <div class="g2-dialog__body" x-show="detail">
+          <p class="g2-field__hint" x-show="detail && sourceType(detail) === 'sftp'" data-testid="v2-knowledge-sftp-strip">
+            <span class="g2-badge g2-badge--neutral" x-text="sftpBlobBadge(detail) || 'SFTP'"></span>
+            <span x-text="t('knowledge.sftpDetailHint', 'Sync pulls from the remote path. Mirror mode acknowledges the remote after Seaweed store.')"></span>
+          </p>
           <div class="g2-detail-actions">
-            <label class="g2-btn g2-btn--primary" x-show="detail && sourceType(detail) !== 'graph' && sourceType(detail) !== 'azure_ai_search'" data-testid="v2-knowledge-upload">
+            <label class="g2-btn g2-btn--primary" x-show="detail && sourceType(detail) !== 'graph' && sourceType(detail) !== 'azure_ai_search' && sourceType(detail) !== 'sftp'" data-testid="v2-knowledge-upload">
               <span x-text="t('common.upload', 'Upload')"></span>
               <input type="file" class="g2-sr-only" multiple @change="uploadDocs($event)" :disabled="!!saving" />
             </label>
