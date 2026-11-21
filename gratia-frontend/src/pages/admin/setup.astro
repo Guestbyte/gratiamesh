@@ -100,21 +100,22 @@ export const prerender = true;
         </section>
 
         <section x-show="phase === 'model'" x-cloak data-testid="setup-model">
-          <p class="lead">One chat model for the assistant. It must accept images, declare tool calling, offer at least 16384 tokens of context, and answer a probe within 20 seconds. Embedding models are not accepted.</p>
+          <p class="lead" x-show="providerKind !== 'azure'">One chat model for the assistant. It must accept images, declare tool calling, offer at least 16384 tokens of context, and answer a probe within 20 seconds. Embedding models are not accepted.</p>
+          <p class="lead" x-show="providerKind === 'azure'" x-cloak>Azure OpenAI / Foundry via Bifrost. Enter the resource endpoint and the deployment name. Gratia probes chat and tool-calling live (catalog metadata is skipped for Azure).</p>
           <form @submit.prevent="saveModel">
             <div class="setup__row">
               <div>
                 <label for="setup-upstream">Route</label>
-                <select id="setup-upstream" x-model="upstream" data-testid="setup-upstream">
+                <select id="setup-upstream" x-model="upstream" :disabled="providerKind === 'azure'" data-testid="setup-upstream">
                   <option value="direct">Direct (OpenRouter)</option>
                   <option value="bifrost">Bifrost</option>
                 </select>
               </div>
               <div>
                 <label for="setup-kind">Provider</label>
-                <select id="setup-kind" x-model="providerKind" @change="syncProviderName()" required data-testid="setup-provider-kind">
+                <select id="setup-kind" x-model="providerKind" @change="onProviderKindChange()" required data-testid="setup-provider-kind">
                   <option value="" disabled>Select provider</option>
-                  <template x-for="k in (upstream === 'direct' ? ['openrouter'] : kinds)" :key="k">
+                  <template x-for="k in (upstream === 'direct' && providerKind !== 'azure' ? ['openrouter'] : kinds)" :key="k">
                     <option :value="k" x-text="k"></option>
                   </template>
                 </select>
@@ -126,8 +127,13 @@ export const prerender = true;
             </div>
             <label for="setup-key">API key</label>
             <input id="setup-key" type="password" x-model="apiKey" autocomplete="off" required data-testid="setup-api-key" />
-            <label for="setup-model-name">Model name</label>
-            <input id="setup-model-name" x-model="modelName" placeholder="openai/gpt-4o" required data-testid="setup-model-name" />
+            <div x-show="providerKind === 'azure'" x-cloak>
+              <label for="setup-azure-endpoint">Azure / Foundry endpoint</label>
+              <input id="setup-azure-endpoint" type="url" x-model="azureEndpoint" placeholder="https://YOUR-RESOURCE.openai.azure.com" :required="providerKind === 'azure'" data-testid="setup-azure-endpoint" />
+              <p class="setup__hint">Resource URL only (no /openai/deployments/… path).</p>
+            </div>
+            <label for="setup-model-name" x-text="providerKind === 'azure' ? 'Deployment name' : 'Model name'"></label>
+            <input id="setup-model-name" x-model="modelName" :placeholder="providerKind === 'azure' ? 'gpt-4o' : 'openai/gpt-4o'" required data-testid="setup-model-name" />
             <ul x-show="reasons.length" data-testid="setup-reasons">
               <template x-for="reason in reasons" :key="reason">
                 <li class="setup__miss" x-text="reason"></li>
@@ -172,6 +178,7 @@ export const prerender = true;
           upstream: 'direct',
           apiKey: '',
           modelName: '',
+          azureEndpoint: '',
           assistantId: '',
           get heading() {
             if (this.phase === 'password') return 'Administrator password';
@@ -275,6 +282,12 @@ export const prerender = true;
             if (!this.providerKind) return;
             if (!this.providerName || this.kinds.includes(this.providerName)) this.providerName = this.providerKind;
           },
+          onProviderKindChange() {
+            this.syncProviderName();
+            if (this.providerKind === 'azure') {
+              this.upstream = 'bifrost';
+            }
+          },
           async savePassword() {
             this.error = '';
             if (this.passwordScore < 3 || this.password === 'root') {
@@ -307,19 +320,27 @@ export const prerender = true;
           async saveModel() {
             this.error = '';
             this.reasons = [];
+            if (this.providerKind === 'azure' && !String(this.azureEndpoint || '').trim()) {
+              this.error = 'Azure / Foundry endpoint is required.';
+              return;
+            }
             this.busy = true;
             try {
+              const body = {
+                provider_name: this.providerName,
+                provider_kind: this.providerKind,
+                upstream: this.providerKind === 'azure' ? 'bifrost' : this.upstream,
+                api_key: this.apiKey,
+                model_name: this.modelName,
+              };
+              if (this.providerKind === 'azure') {
+                body.azure_endpoint = String(this.azureEndpoint || '').trim();
+              }
               const res = await fetch('/api/v1/setup/base-model', {
                 method: 'POST',
                 credentials: 'include',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  provider_name: this.providerName,
-                  provider_kind: this.providerKind,
-                  upstream: this.upstream,
-                  api_key: this.apiKey,
-                  model_name: this.modelName,
-                }),
+                body: JSON.stringify(body),
               });
               const data = await res.json().catch(() => ({}));
               if (!res.ok || data.ok === false) {

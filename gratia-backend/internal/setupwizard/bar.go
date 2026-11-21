@@ -47,6 +47,19 @@ func Evaluate(s Snapshot) (reasons []string, needsToolProbe bool) {
 	return reasons, needsToolProbe
 }
 
+// AzureLiveProbeSnapshot skips unreliable Bifrost catalog metadata for Azure
+// OpenAI / Foundry deployments. Evaluate returns no catalog reasons and asks
+// for a live tool probe; chat ProbeLLM remains mandatory in the handler.
+func AzureLiveProbeSnapshot() Snapshot {
+	return Snapshot{
+		Embeddings:    false,
+		Vision:        true,
+		ContextLength: MinContextLength,
+		Tools:         false,
+		ParamsPresent: false,
+	}
+}
+
 // VisionFromModality treats architecture.modality values such as
 // "text+image->text" as image input when input_modalities is empty.
 func VisionFromModality(modality string, inputModalities []string) bool {
