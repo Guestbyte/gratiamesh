@@ -46,5 +46,6 @@ Essential on an AI and data platform: clear feedback without relying on color al
 
 - **Contrast:** validate text/background pairs against WCAG (especially Deep Ocean and Mesh Teal with light or dark text).
 - **Code tokens:** CSS variables and Tailwind utilities (`bg-gm-teal`, `text-gm-ocean`, etc.) live in `frontend/src/lib/gratia-theme.css` (imported from layouts). `frontend/src/styles/global.css` only has `@import "tailwindcss"`; the GratiaMesh theme loads via that file.
-- **Dark / light mode:** by default the UI uses **dark theme** (`data-theme="dark"` on `<html>`). The user can switch to light with the button next to Logout; preference is stored in `localStorage` under key `gratia-mesh-theme` (`dark` | `light`).
+- **Dark / light mode:** Console default is **light** (`data-theme="light"`). Preference is stored in `localStorage` under `gratia-mesh-theme` (`dark` | `light`). Dark only applies when the user chooses it.
+- **Console tokens:** `gratia-console-theme.css` maps g2-* aliases to this Deep Mesh palette (teal primary CTAs). Honey/amber is for warnings and mascot art only — see [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md).
 - **Origin:** this palette was defined as the brand guide (*Deep Mesh & Core Glow*); any product exception should be documented here or in the frontend design system.

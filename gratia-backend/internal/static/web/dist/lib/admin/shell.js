@@ -1,8 +1,7 @@
 document.addEventListener('alpine:init', () => {
   window.Alpine.data('g2Shell', () => ({
-    theme: 'dark',
-    project: 'GratiaMesh Dev',
-    projectOpen: false,
+    theme: 'light',
+    railCollapsed: false,
     profileOpen: false,
     cmdOpen: false,
     cmdQuery: '',
@@ -67,12 +66,28 @@ document.addEventListener('alpine:init', () => {
 
     initTheme() {
       const saved = localStorage.getItem('gratia-mesh-theme');
-      this.theme = saved === 'light' ? 'light' : 'dark';
+      this.theme = saved === 'dark' ? 'dark' : 'light';
       document.documentElement.setAttribute('data-theme', this.theme);
+      try {
+        this.railCollapsed = localStorage.getItem('gratia-console-rail') === 'collapsed';
+      } catch (_e) {
+        this.railCollapsed = false;
+      }
+      // Agent editor: prefer collapsed rail for width.
+      if (/\/admin\/build\/agents\/edit/.test(window.location.pathname)) {
+        this.railCollapsed = true;
+      }
     },
 
     setActiveSection(id) {
       this.openMenu(id);
+    },
+
+    toggleRail() {
+      this.railCollapsed = !this.railCollapsed;
+      try {
+        localStorage.setItem('gratia-console-rail', this.railCollapsed ? 'collapsed' : 'expanded');
+      } catch (_e) {}
     },
 
     toggleTheme() {

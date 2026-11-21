@@ -7,7 +7,7 @@ export const prerender = true;
 
 <AdminLayout title="Home" activeSection="Home" activeRail="">
   <PageStyles />
-  <!-- Home v2 — landing del admin: KPIs de plataforma, estado del sistema y accesos rápidos. -->
+  <!-- Home — status, attention, pulse, go-to (see docs/PLAN_CONSOLE_UX_UI.md). -->
   <div class="g2-page" x-data="g2Home()" x-init="load()">
     <header class="g2-page__header">
       <div>
@@ -22,78 +22,65 @@ export const prerender = true;
       </div>
     </header>
 
-    <!-- System health -->
-    <h3 class="g2-section-title" x-text="t('home.systemHealth', 'System health')"></h3>
-    <div class="g2-kpis" data-testid="v2-home-health">
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('home.overall', 'Overall')"></span>
-        <span class="g2-kpi__value" :class="overallClass" x-text="overall"></span>
+    <!-- Status strip: overall + exceptions only -->
+    <div class="g2-status-strip" data-testid="v2-home-health">
+      <div class="g2-status-strip__overall">
+        <span class="g2-status-strip__dot" :class="overallDot" aria-hidden="true"></span>
+        <span x-text="t('home.overall', 'Overall')"></span>
+        <span :class="overallClass" x-text="overall"></span>
       </div>
-      <template x-for="h in healthComponents" :key="h.name">
-        <div class="g2-kpi g2-kpi--static">
-          <span class="g2-kpi__label" x-text="labelFor(h.name)"></span>
-          <span class="g2-kpi__value" :class="badgeClass(h.status)" x-text="h.status || '—'"></span>
-          <span class="g2-kpi__detail" x-show="h.latency_ms" x-text="`${h.latency_ms}ms`"></span>
-        </div>
-      </template>
+      <div class="g2-status-strip__items" x-show="exceptionComponents.length">
+        <template x-for="h in exceptionComponents" :key="h.name">
+          <span class="g2-status-strip__item" :class="badgeClass(h.status)">
+            <span x-text="labelFor(h.name)"></span>
+            <span x-text="h.status || '—'"></span>
+            <span x-show="h.latency_ms" x-text="` · ${h.latency_ms}ms`"></span>
+          </span>
+        </template>
+      </div>
+      <span class="g2-toolbar__count" x-show="!exceptionComponents.length && loaded" x-text="t('home.allHealthy', 'All components healthy')"></span>
     </div>
 
-    <!-- Platform KPIs -->
-    <h3 class="g2-section-title" x-text="t('home.platform', 'Platform')"></h3>
-    <div class="g2-kpis g2-kpis--auto">
-      <a class="g2-kpi g2-kpi--link" href="/admin/manage/users">
-        <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(stats.users)"></span>
-      </a>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.agents', 'Agents')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(stats.agents)"></span>
-      </div>
-      <a class="g2-kpi g2-kpi--link" href="/admin/build/models">
-        <span class="g2-kpi__label" x-text="t('common.models', 'Models')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(stats.llms)"></span>
-      </a>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.knowledge', 'Knowledge')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(stats.knowledge)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.datasources', 'Datasources')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(stats.datasources)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('home.activeSessions', 'Chat sessions')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(stats.sessions)"></span>
-      </div>
-      <a class="g2-kpi g2-kpi--link" href="/admin/operate/jobs?status=failed">
+    <!-- Attention (only meaningful counts) -->
+    <h3 class="g2-section-title" x-text="t('home.attention', 'Attention')"></h3>
+    <div class="g2-kpis g2-kpis--hero" data-testid="v2-home-attention">
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/jobs?status=failed">
         <span class="g2-kpi__label" x-text="t('common.failedJobs', 'Failed jobs')"></span>
         <span class="g2-kpi__value" :class="stats.failed_jobs > 0 ? 'g2-status off' : 'g2-status ok'" x-text="fmtNum(stats.failed_jobs)"></span>
       </a>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/approvals">
+        <span class="g2-kpi__label" x-text="t('common.approvals', 'Approvals')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.approvals_pending)"></span>
+      </a>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/alerts">
+        <span class="g2-kpi__label" x-text="t('common.alerts', 'Alerts')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.alerts_firing)"></span>
+      </a>
     </div>
 
-    <!-- Usage snapshot 24h -->
+    <!-- Pulse 24h -->
     <h3 class="g2-section-title" x-text="t('home.usage24h', 'Usage (24h)')"></h3>
-    <div class="g2-kpis">
-      <div class="g2-kpi g2-kpi--static">
+    <div class="g2-kpis g2-kpis--hero" data-testid="v2-home-pulse">
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/metrics">
         <span class="g2-kpi__label" x-text="t('home.chatRequests', 'Chat requests')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(stats.chat_requests_24h)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
+      </a>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/metrics">
         <span class="g2-kpi__label" x-text="t('home.tokens24h', 'Tokens (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(stats.chat_tokens_24h)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('home.chatMessages', 'Chat messages')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(stats.messages)"></span>
+      </a>
+      <div class="g2-kpi g2-kpi--hero g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('home.activeSessions', 'Chat sessions')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(stats.sessions)"></span>
       </div>
     </div>
 
-    <!-- Quick access -->
+    <!-- Go to -->
     <h3 class="g2-section-title" x-text="t('home.quickAccess', 'Quick access')"></h3>
     <div class="g2-quick" data-testid="v2-home-quick">
       <template x-for="q in quickLinks" :key="q.href">
         <a class="g2-quick__card" :href="q.href">
-          <span class="g2-quick__icon" x-text="q.icon"></span>
+          <span class="g2-quick__mark" aria-hidden="true" x-text="q.mark"></span>
           <span>
             <span class="g2-quick__title" x-text="t(q.labelKey, q.labelFallback)"></span>
             <span class="g2-quick__desc" x-text="t(q.descKey, q.descFallback)"></span>
@@ -112,20 +99,17 @@ export const prerender = true;
         loading: true,
         loaded: false,
         stats: {},
-        health: [],
         healthComponents: [],
         overall: '—',
         checkedAt: '',
 
         quickLinks: [
-          { icon: '🤖', labelKey: 'common.agents', labelFallback: 'Agents', descKey: 'home.buildAgents', descFallback: 'Build AI agents', href: '/admin/build/agents' },
-          { icon: '🎛', labelKey: 'common.models', labelFallback: 'Models', descKey: 'home.modelsCatalog', descFallback: 'LLM & embedding catalog', href: '/admin/build/models' },
-          { icon: '🏺', labelKey: 'common.knowledge', labelFallback: 'Knowledge', descKey: 'home.knowledgeDesc', descFallback: 'Document corpus & RAG', href: '/admin/discover/knowledge' },
-          { icon: '🗄', labelKey: 'common.datasources', labelFallback: 'Datasources', descKey: 'home.datasourcesDesc', descFallback: 'External connections', href: '/admin/discover/datasources' },
-          { icon: '📟', labelKey: 'common.jobs', labelFallback: 'Jobs', descKey: 'home.backgroundJobs', descFallback: 'Background job queue', href: '/admin/operate/jobs' },
-          { icon: '📉', labelKey: 'common.metrics', labelFallback: 'Metrics', descKey: 'home.usageHealth', descFallback: 'Usage, health, top consumers', href: '/admin/operate/metrics' },
-          { icon: '👥', labelKey: 'common.users', labelFallback: 'Users', descKey: 'home.accountsApi', descFallback: 'Accounts & API', href: '/admin/manage/users' },
-          { icon: '⚙️', labelKey: 'common.settings', labelFallback: 'Settings', descKey: 'home.platformConfig', descFallback: 'Platform configuration', href: '/admin/manage/settings' },
+          { mark: 'A', labelKey: 'common.agents', labelFallback: 'Agents', descKey: 'home.buildAgents', descFallback: 'Build AI agents', href: '/admin/build/agents' },
+          { mark: 'K', labelKey: 'common.knowledge', labelFallback: 'Knowledge', descKey: 'home.knowledgeDesc', descFallback: 'Document corpus & RAG', href: '/admin/discover/knowledge' },
+          { mark: 'J', labelKey: 'common.jobs', labelFallback: 'Jobs', descKey: 'home.backgroundJobs', descFallback: 'Background job queue', href: '/admin/operate/jobs' },
+          { mark: 'M', labelKey: 'common.metrics', labelFallback: 'Metrics', descKey: 'home.usageHealth', descFallback: 'Usage, health, top consumers', href: '/admin/operate/metrics' },
+          { mark: 'U', labelKey: 'common.users', labelFallback: 'Users', descKey: 'home.accountsApi', descFallback: 'Accounts & API', href: '/admin/manage/users' },
+          { mark: 'S', labelKey: 'common.settings', labelFallback: 'Settings', descKey: 'home.platformConfig', descFallback: 'Platform configuration', href: '/admin/manage/settings' },
         ],
 
         t(key, fallback, params) {
@@ -137,6 +121,18 @@ export const prerender = true;
           if (s === 'ok' || s === 'healthy') return 'g2-status ok';
           if (s === 'degraded') return 'g2-status warn';
           return s ? 'g2-status off' : 'g2-status muted';
+        },
+        get overallDot() {
+          const s = this.overall;
+          if (s === 'ok' || s === 'healthy') return 'ok';
+          if (s === 'degraded') return 'warn';
+          return s ? 'off' : '';
+        },
+        get exceptionComponents() {
+          return (this.healthComponents || []).filter((h) => {
+            const s = h.status;
+            return s && s !== 'ok' && s !== 'healthy' && s !== 'skipped' && s !== 'unknown';
+          });
         },
 
         async load() {
@@ -169,9 +165,9 @@ export const prerender = true;
           return labels[name] || name;
         },
         badgeClass(s) {
-          if (s === 'ok' || s === 'healthy') return 'g2-status ok';
-          if (s === 'degraded') return 'g2-status warn';
-          return s ? 'g2-status off' : 'g2-status muted';
+          if (s === 'ok' || s === 'healthy') return 'ok';
+          if (s === 'degraded') return 'warn';
+          return s ? 'off' : '';
         },
         fmtNum(n) { return n == null ? '—' : Number(n).toLocaleString(); },
         fmtDateTime(d) {
@@ -186,12 +182,18 @@ export const prerender = true;
   <style>
     .g2-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; }
     .g2-quick__card {
-      display: flex; align-items: flex-start; gap: 0.6rem; text-decoration: none;
-      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+      display: flex; align-items: flex-start; gap: 0.65rem; text-decoration: none;
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 6px;
       padding: 0.85rem 1rem; color: var(--g2-text-1);
     }
     .g2-quick__card:hover { border-color: var(--g2-border-strong); background: var(--g2-surface-2); }
-    .g2-quick__icon { font-size: 1.1rem; opacity: 0.9; }
+    .g2-quick__mark {
+      width: 1.75rem; height: 1.75rem; border-radius: 6px; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700;
+      background: color-mix(in srgb, var(--g2-brand) 14%, var(--g2-surface));
+      color: var(--g2-brand-link); border: 1px solid color-mix(in srgb, var(--g2-brand) 28%, var(--g2-border));
+    }
     .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
     .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
   </style>
