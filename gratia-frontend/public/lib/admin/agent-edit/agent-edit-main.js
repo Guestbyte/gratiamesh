@@ -755,7 +755,9 @@
       }
     },
     runInPlayground() {
-      window.location.href = '/admin/build/playground?agent=' + encodeURIComponent(this.editingId);
+      // Kept for callers; Prefer Try drawer (toggleTry) in the editor header.
+      if (typeof this.openFullPlayground === 'function') this.openFullPlayground();
+      else window.location.href = '/admin/build/playground?agent=' + encodeURIComponent(this.editingId);
     },
     async confirmDelete() {
       const ok = await window.gmConfirm({
