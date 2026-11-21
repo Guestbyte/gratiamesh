@@ -1,6 +1,8 @@
 # Plan — Console UX/UI unification (Admin)
 
-> Status: **P0/P1 implemented** (shell, tokens, rail collapse, Home/KPI classes). Agent-editor sticky TOC deferred (P2).  
+> Status: **P0/P1 implemented** (shell, tokens, rail collapse, Home/KPI classes).  
+> **Next (punto 1 only):** agent editor — plan in [`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md) (planned, not coded).  
+> **Parked for later:** overviews hero, Metrics dedupe, list KPI→filter migration (§15).  
 > Scope: Gratia Console `/admin/*` (`AdminLayout`, overviews, KPIs, shell, theme).  
 > Related: [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) · [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) · [`ui-components.md`](ui-components.md) · [`PRODUCT_MAP.md`](PRODUCT_MAP.md)
 
@@ -283,14 +285,13 @@ Update [`ui-components.md`](ui-components.md) to document **g2** as Console syst
 
 ---
 
-## 9. Agent editor UX (targeted)
+## 9. Agent editor UX (punto 1 — active planning)
 
-Not a full redesign in phase 1. Plan:
+Full functional plan, structure inventory, and acceptance:
 
-1. **Sticky local nav** (Identity / Model / Knowledge / Tools / Budgets / Channels / …) — jump links.
-2. **Wider main** when rail collapsed (default collapsed on edit routes optional).
-3. **Publish/Save bar** sticky bottom or top actions already present — keep single primary Save.
-4. Later: tabs only if jump links still fail usability tests.
+→ **[`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md)**
+
+Summary: keep WordPress 2-col; add sticky **“On this page”** jump links (main folds + side Model/Quota/Versions); open `<details>` on jump; no tabs yet; rail already force-collapsed on edit URL.
 
 ---
 
@@ -298,15 +299,16 @@ Not a full redesign in phase 1. Plan:
 
 Complexity / change / risk (no calendar estimates).
 
-| Phase | Scope | Complexity / ~LOC / risk | Verification |
-|-------|--------|---------------------------|--------------|
-| **P0 Shell** | Projects out; brand→Home; Home tab out; version out of header; GitHub in footer; light default | S / ~150 / low | Manual shell + E2E selectors if any |
-| **P0 Tokens** | Remap g2 light (+ dark brand accent) to Deep Mesh; button/spacing pass on shell + one CRUD page | M / ~200 CSS / medium (visual) | Screenshot light/dark; contrast check |
-| **P1 Rail** | Collapse toggle + persistence; Operate/Manage group labels | M / ~250 / low | Resize + keyboard |
-| **P1 Home/Hubs** | Home rewrite; align 5 overviews to hero pattern; StatusStrip | M / ~400 / medium | API fields already exist |
-| **P1 KPI CSS** | `KpiHero` vs `KpiFilter` classes; migrate Agents/Knowledge | S / ~150 / low | Existing E2E KPI tests |
-| **P2 Agent editor** | Sticky section nav + prefer collapsed rail | M / ~200 / low | Edit smoke |
-| **P2 Metrics** | Dedupe vs Home; optional sparklines | M / depends on API / medium | Metrics page |
+| Phase | Scope | Complexity / ~LOC / risk | Verification | Status |
+|-------|--------|---------------------------|--------------|--------|
+| **P0 Shell** | Projects out; brand→Home; Home tab out; version out of header; GitHub in footer; light default | S / ~150 / low | Manual shell + E2E selectors if any | ✅ |
+| **P0 Tokens** | Remap g2 light (+ dark brand accent) to Deep Mesh; button/spacing pass on shell + one CRUD page | M / ~200 CSS / medium (visual) | Screenshot light/dark; contrast check | ✅ |
+| **P1 Rail** | Collapse toggle + persistence; Operate/Manage group labels | M / ~250 / low | Resize + keyboard | ✅ |
+| **P1 Home** | Home status + attention + pulse + go-to | M / ~200 / medium | Home smoke | ✅ partial (Home done; overviews parked) |
+| **P1 KPI CSS** | `KpiHero` vs `KpiFilter` classes; migrate Agents/Knowledge | S / ~150 / low | Existing E2E KPI tests | ✅ classes; full list migrate parked |
+| **P2 Agent editor** | Sticky section nav — see `PLAN_AGENT_EDITOR_UX.md` | M / ~200 / low | Edit smoke + jump E2E | 📋 planned |
+| **P2 Metrics** | Dedupe vs Home; optional sparklines | M / depends on API / medium | Metrics page | ⏸ parked |
+| **P2 Overviews** | Align 5 section overviews to hero pattern | M / ~400 / medium | Overview smoke | ⏸ parked |
 
 **Out of scope this plan:** multi-project, React rewrite, new chart library, merging gm+g2 into one file (document debt only).
 
@@ -352,4 +354,20 @@ Complexity / change / risk (no calendar estimates).
 
 ## 14. Summary
 
-IA stays Foundry-like. Fix chrome noise, collapse the rail, make light mode Deep Mesh professional, and give KPIs hierarchy so Home / hubs / Metrics / list filters stop looking the same. Implement in P0→P2 above after this plan is confirmed.
+IA stays Foundry-like. P0/P1 shell+tokens+rail+Home shipped. **Next workstream:** agent editor jump nav (`PLAN_AGENT_EDITOR_UX.md`). Remaining hub/KPI/Metrics work is parked in §15.
+
+---
+
+## 15. Parked backlog (después del punto 1)
+
+Do **not** start these until agent-editor jump nav is accepted or explicitly deferred.
+
+| # | Item | Functional UX (what the user feels) | When to pick up |
+|---|------|--------------------------------------|-----------------|
+| **2** | Section overviews hero | Discover/Build/Operate/Manage Overview still feel like flat KPI walls; user cannot tell “what needs me” vs inventory | After editor |
+| **3** | Metrics vs Home | Opening Metrics after Home feels like a clone; no clear “deep dashboard” job | After #2 or with FinOps ask |
+| **4** | List KPI → filter migrate | Agents/Knowledge clickable counts still look like platform KPIs; filters don’t read as filters | After CSS pattern is reused on 2+ lists |
+| — | Token debt (gm vs g2 merge) | Docs only until a chrome pass needs one token file | Opportunistic |
+| — | Multi-project / Playground-in-banner / Eval rail collapse | Product asks only | Explicit request |
+
+Point-by-point order with the user: **1 (editor) → then 2 → 3 → 4**.
