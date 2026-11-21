@@ -14,8 +14,11 @@ test.describe('v2 shell and navigation', () => {
     page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
     await page.goto('/admin/');
     await expect(page.getByTestId('v2-home-health')).toBeVisible();
-    await expect(page.locator('.g2-project')).toContainText(/GratiaMesh/i);
+    await expect(page.getByTestId('v2-brand-home')).toBeVisible();
+    await expect(page.locator('.g2-project')).toHaveCount(0);
     await expect(page.getByTestId('v2-cmdk-open')).toBeVisible();
+    await expect(page.getByTestId('v2-footer-github')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', /light|dark/);
     expect(
       pageErrors.filter((m) => /is not defined|Unexpected token|SyntaxError/i.test(m)),
       `page errors: ${pageErrors.join(' | ')}`,
@@ -47,12 +50,13 @@ test.describe('v2 shell and navigation', () => {
 
   test('banner sections open flyouts with their submenu items', async ({ page }) => {
     const nav = page.locator('nav[aria-label="Sections"]');
-    // Home sigue siendo la sección activa en la portada y es un link.
-    await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('class', /g2-banner__link--active/);
+    // Brand mark is Home; no separate Home tab in the sections nav.
+    await expect(nav.getByRole('link', { name: 'Home' })).toHaveCount(0);
+    await expect(page.getByTestId('v2-brand-home')).toHaveAttribute('href', '/admin/');
     // Discover/Build/Operate/Manage son botones que abren flyout.
     const manage = nav.getByRole('button', { name: 'Manage' });
     await expect(manage).toBeVisible();
-    // Prefer hover: click + @click.outside on the flyout can close it in the same gesture.
+    // Prefer hover: click navigates to overview; flyout opens on hover.
     await manage.hover();
     // El botón de sección con flyout muestra la flecha/caret indicativa de menú.
     await expect(manage.locator('svg.g2-banner__caret')).toBeVisible();
@@ -72,6 +76,18 @@ test.describe('v2 shell and navigation', () => {
     await expect(page.getByTestId('v2-footer').getByRole('link', { name: 'API Docs' })).toBeVisible();
     // Home no tiene left pane (firma Foundry); el submenú viene del banner.
     await expect(page.locator('.g2-rail')).toHaveCount(0);
+  });
+
+  test('left rail collapses and expands', async ({ page }) => {
+    await page.goto('/admin/build/agents');
+    await ensureLocaleEn(page);
+    const rail = page.locator('.g2-rail');
+    await expect(rail).toBeVisible();
+    await expect(rail).not.toHaveClass(/g2-rail--collapsed/);
+    await page.getByTestId('v2-rail-collapse').click();
+    await expect(rail).toHaveClass(/g2-rail--collapsed/);
+    await page.getByTestId('v2-rail-collapse').click();
+    await expect(rail).not.toHaveClass(/g2-rail--collapsed/);
   });
 
   test('flyout Models navs to /admin/build/models and Data Agents is available', async ({ page }) => {

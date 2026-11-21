@@ -22,20 +22,26 @@ interface Props {
 // Gratia Console layout — top banner, section rail, main content.
 const { title, activeSection = 'Home', activeRail = '', requireAuth = true } = Astro.props;
 
-// Secciones top-level (Foundry). Las secciones sin página de aterrizaje real aún
-// (Discover/Build/Operate/Manage) apuntan a Home hasta que exista su hub.
+// Top sections (Foundry). Brand mark → Home; no separate Home tab.
 const sections = [
-  { id: 'Home', label: 'Home', href: '/admin/' },
   { id: 'Product', label: 'Product', href: '/admin/product/overview' },
-  { id: 'Discover', label: 'Discover', href: '/' },
-  { id: 'Build', label: 'Build', href: '/' },
-  { id: 'Operate', label: 'Operate', href: '/' },
-  { id: 'Manage', label: 'Manage', href: '/' },
+  { id: 'Discover', label: 'Discover', href: '/admin/discover/overview' },
+  { id: 'Build', label: 'Build', href: '/admin/build/overview' },
+  { id: 'Operate', label: 'Operate', href: '/admin/operate/overview' },
+  { id: 'Manage', label: 'Manage', href: '/admin/manage/overview' },
 ];
 
-// Left rail (Gratia Console navigation).
-// `available` marks whether the target page is implemented.
-const railItems: Record<string, { id: string; label: string; href: string; available: boolean; perm?: string | string[] | null }[]> = {
+type RailItem = {
+  id: string;
+  label: string;
+  href: string;
+  available: boolean;
+  perm?: string | string[] | null;
+  group?: string;
+};
+
+// Left rail. `group` draws a section label when it changes.
+const railItems: Record<string, RailItem[]> = {
   Home: [],
   Product: [
     { id: 'Overview', label: 'Overview', href: '/admin/product/overview', available: true, perm: null },
@@ -59,30 +65,44 @@ const railItems: Record<string, { id: string; label: string; href: string; avail
   ],
   Operate: [
     { id: 'Overview', label: 'Overview', href: '/admin/operate/overview', available: true, perm: null },
-    { id: 'Jobs', label: 'Jobs', href: '/admin/operate/jobs', available: true, perm: 'jobs.read' },
-    { id: 'Runs', label: 'Agent runs', href: '/admin/operate/runs', available: true, perm: 'agents.read' },
-    { id: 'Approvals', label: 'Approvals', href: '/admin/operate/approvals', available: true, perm: 'hitl.read' },
-    { id: 'Invocations', label: 'Tool invocations', href: '/admin/operate/invocations', available: true, perm: 'tools.read' },
-    { id: 'Webhooks', label: 'Webhooks', href: '/admin/operate/webhooks', available: true, perm: 'webhooks.read' },
-    { id: 'Alerts', label: 'Alerts', href: '/admin/operate/alerts', available: true, perm: ['settings.read', 'eval.read'] },
-    { id: 'Autoscaling', label: 'Autoscaling', href: '/admin/operate/autoscaling', available: true, perm: 'autoscaling.read' },
-    { id: 'Metrics', label: 'Metrics', href: '/admin/operate/metrics', available: true, perm: 'metrics.view' },
-    { id: 'EvalDatasets', label: 'Eval datasets', href: '/admin/operate/eval-datasets', available: true, perm: 'eval.read' },
-    { id: 'EvalSuites', label: 'Eval suites', href: '/admin/operate/eval-suites', available: true, perm: 'eval.read' },
-    { id: 'EvalRuns', label: 'Eval runs', href: '/admin/operate/eval-runs', available: true, perm: 'eval.read' },
+    { id: 'Jobs', label: 'Jobs', href: '/admin/operate/jobs', available: true, perm: 'jobs.read', group: 'Runtime' },
+    { id: 'Runs', label: 'Agent runs', href: '/admin/operate/runs', available: true, perm: 'agents.read', group: 'Runtime' },
+    { id: 'Approvals', label: 'Approvals', href: '/admin/operate/approvals', available: true, perm: 'hitl.read', group: 'Runtime' },
+    { id: 'Invocations', label: 'Tool invocations', href: '/admin/operate/invocations', available: true, perm: 'tools.read', group: 'Runtime' },
+    { id: 'Webhooks', label: 'Webhooks', href: '/admin/operate/webhooks', available: true, perm: 'webhooks.read', group: 'Connectivity' },
+    { id: 'Alerts', label: 'Alerts', href: '/admin/operate/alerts', available: true, perm: ['settings.read', 'eval.read'], group: 'Connectivity' },
+    { id: 'Autoscaling', label: 'Autoscaling', href: '/admin/operate/autoscaling', available: true, perm: 'autoscaling.read', group: 'Connectivity' },
+    { id: 'Metrics', label: 'Metrics', href: '/admin/operate/metrics', available: true, perm: 'metrics.view', group: 'Insight' },
+    { id: 'EvalDatasets', label: 'Eval datasets', href: '/admin/operate/eval-datasets', available: true, perm: 'eval.read', group: 'Eval' },
+    { id: 'EvalSuites', label: 'Eval suites', href: '/admin/operate/eval-suites', available: true, perm: 'eval.read', group: 'Eval' },
+    { id: 'EvalRuns', label: 'Eval runs', href: '/admin/operate/eval-runs', available: true, perm: 'eval.read', group: 'Eval' },
   ],
   Manage: [
     { id: 'Overview', label: 'Overview', href: '/admin/manage/overview', available: true, perm: null },
     { id: 'Users', label: 'Users', href: '/admin/manage/users', available: true, perm: 'users.read' },
     { id: 'Groups', label: 'Groups', href: '/admin/manage/groups', available: true, perm: ['users.read', 'users.manage', 'rbac.assign', 'rbac.manage'] },
     { id: 'RBAC', label: 'RBAC', href: '/admin/manage/rbac', available: true, perm: ['rbac.assign', 'rbac.manage'] },
-    { id: 'Settings', label: 'Settings', href: '/admin/manage/settings', available: true, perm: 'settings.read' },
-    { id: 'SSO', label: 'Sign-in', href: '/admin/manage/sso', available: true, perm: 'settings.manage' },
-    { id: 'ImportExport', label: 'Import / Export', href: '/admin/manage/import-export', available: true, perm: 'import_export.manage' },
-    { id: 'Audit', label: 'Audit', href: '/admin/manage/audit', available: true, perm: 'audit.read' },
+    { id: 'SSO', label: 'Sign-in', href: '/admin/manage/sso', available: true, perm: 'settings.manage', group: 'Access' },
+    { id: 'Settings', label: 'Settings', href: '/admin/manage/settings', available: true, perm: 'settings.read', group: 'Platform' },
+    { id: 'ImportExport', label: 'Import / Export', href: '/admin/manage/import-export', available: true, perm: 'import_export.manage', group: 'Platform' },
+    { id: 'Audit', label: 'Audit', href: '/admin/manage/audit', available: true, perm: 'audit.read', group: 'Platform' },
   ],
 };
 const rail = railItems[activeSection] || [];
+
+type RailRender =
+  | { kind: 'group'; label: string }
+  | { kind: 'item'; item: RailItem };
+
+const railRender: RailRender[] = [];
+let lastGroup = '';
+for (const r of rail) {
+  if (r.group && r.group !== lastGroup) {
+    railRender.push({ kind: 'group', label: r.group });
+    lastGroup = r.group;
+  }
+  railRender.push({ kind: 'item', item: r });
+}
 
 const permAttr = (perm: string | string[] | null | undefined) => {
   if (perm == null || perm === '') return undefined;
@@ -135,7 +155,7 @@ const docTitleKey = i18nKeyOf(title);
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark" x-data="g2Shell()" x-init="initTheme()">
+<html lang="en" data-theme="light" x-data="g2Shell()" x-init="initTheme()">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -150,9 +170,10 @@ const docTitleKey = i18nKeyOf(title);
       (function () {
         try {
           var v = localStorage.getItem('gratia-mesh-theme');
-          document.documentElement.setAttribute('data-theme', v === 'light' ? 'light' : 'dark');
+          // Default light; only force dark when user explicitly chose it.
+          document.documentElement.setAttribute('data-theme', v === 'dark' ? 'dark' : 'light');
         } catch (e) {
-          document.documentElement.setAttribute('data-theme', 'dark');
+          document.documentElement.setAttribute('data-theme', 'light');
         }
         // Entrance orchestration: once per session, right before body paints.
         try {
@@ -235,7 +256,7 @@ const docTitleKey = i18nKeyOf(title);
     <div class="g2-app">
       <!-- TOP BANNER (Foundry) -->
       <header class="g2-banner">
-        <div class="g2-banner__brand">
+        <a href="/admin/" class="g2-banner__brand" data-testid="v2-brand-home" title="Home">
           <img
             class="g2-banner__logo g2-banner__logo--img"
             data-gm-brand-avatar
@@ -246,31 +267,7 @@ const docTitleKey = i18nKeyOf(title);
           />
           <span class="g2-banner__logo" data-gm-brand-fallback aria-hidden="true">G</span>
           <span class="g2-banner__name" data-gm-brand-name>GratiaMesh</span>
-          <span class="g2-banner__version" data-gm-release-version hidden></span>
-        </div>
-
-        <!-- Project selector (placeholder funcional: un proyecto por ahora) -->
-        <div class="g2-project">
-          <button type="button" class="g2-project__btn" @click="projectOpen = !projectOpen" aria-haspopup="listbox" :aria-expanded="projectOpen">
-            <span class="g2-project__icon" aria-hidden="true">🗂</span>
-            <span x-text="project"></span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-          </button>
-          <div x-show="projectOpen" x-cloak @click.outside="projectOpen = false" class="g2-popover" role="listbox">
-            <div class="g2-popover__header" data-i18n="banner.projects">Projects</div>
-            <button
-              type="button"
-              class="g2-popover__item g2-popover__item--active"
-              @click="projectOpen = false"
-              role="option"
-            >
-              GratiaMesh dev <span class="g2-badge g2-badge--neutral" data-i18n="banner.default">default</span>
-            </button>
-            <div class="g2-popover__footer">
-              <a href="/admin/manage/settings" class="g2-popover__link" data-i18n="banner.manage"><span data-i18n="banner.manage">Manage…</span></a>
-            </div>
-          </div>
-        </div>
+        </a>
 
         <button
           type="button"
@@ -316,7 +313,7 @@ const docTitleKey = i18nKeyOf(title);
                       'g2-banner__link': true,
                       'g2-banner__link--active': activeSection === s.id,
                     }}
-                    @click={`setActiveSection('${s.id}')`}
+                    @click={`window.location.assign('${s.href}')`}
                     aria-haspopup="true"
                     :aria-expanded={`menuOpen === '${s.id}'`}
                   >
@@ -405,29 +402,49 @@ const docTitleKey = i18nKeyOf(title);
       </header>
 
       <!-- BODY: left rail + main -->
-      <div class="g2-body-row">
+      <div class="g2-body-row" :class="{ 'g2-body-row--rail-collapsed': railCollapsed }">
         {rail.length > 0 && (
-          <aside class="g2-rail" aria-label="Section">
-            <div class="g2-rail__title" data-i18n={i18nKeyOf(activeSection)}>{activeSection}</div>
-            {rail.map((r) =>
-              r.available ? (
+          <aside class="g2-rail" :class="{ 'g2-rail--collapsed': railCollapsed }" aria-label="Section">
+            <div class="g2-rail__head">
+              <div class="g2-rail__title" data-i18n={i18nKeyOf(activeSection)}>{activeSection}</div>
+              <button
+                type="button"
+                class="g2-rail__collapse"
+                @click="toggleRail()"
+                :aria-expanded="!railCollapsed"
+                :title="railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+                data-testid="v2-rail-collapse"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path x-show="!railCollapsed" d="M15 18l-6-6 6-6" />
+                  <path x-show="railCollapsed" d="M9 18l6-6-6-6" />
+                </svg>
+              </button>
+            </div>
+            {railRender.map((entry) =>
+              entry.kind === 'group' ? (
+                <div class="g2-rail__group">{entry.label}</div>
+              ) : entry.item.available ? (
                 <a
-                  href={r.href}
+                  href={entry.item.href}
                   class:list={{
                     'g2-rail__item': true,
-                    'g2-rail__item--active': activeRail === r.id,
+                    'g2-rail__item--active': activeRail === entry.item.id,
                   }}
-                  data-gm-perm={permAttr(r.perm)}
+                  data-gm-perm={permAttr(entry.item.perm)}
+                  title={entry.item.label}
                 >
-                  <span data-i18n={i18nKeyOf(r.label)}>{r.label}</span>
+                  <span class="g2-rail__glyph" aria-hidden="true">{entry.item.label.slice(0, 1)}</span>
+                  <span class="g2-rail__label" data-i18n={i18nKeyOf(entry.item.label)}>{entry.item.label}</span>
                 </a>
               ) : (
                 <a
                   href="/admin/"
                   class="g2-rail__item g2-rail__item--soon"
-                  title={`Coming soon (goes to Home): ${r.href}`}
+                  title={`Coming soon (goes to Home): ${entry.item.href}`}
                 >
-                  <span data-i18n={i18nKeyOf(r.label)}>{r.label}</span>
+                  <span class="g2-rail__glyph" aria-hidden="true">{entry.item.label.slice(0, 1)}</span>
+                  <span class="g2-rail__label" data-i18n={i18nKeyOf(entry.item.label)}>{entry.item.label}</span>
                   <span class="g2-badge g2-badge--soon" data-i18n="common.soon">soon</span>
                 </a>
               ),
@@ -462,6 +479,19 @@ const docTitleKey = i18nKeyOf(title);
         <div class="g2-footer__brand">
           <span class="g2-footer__name">GratiaMesh</span>
           <span class="g2-footer__version" x-text="versionLabel" :title="versionTitle">v—</span>
+          <a
+            class="g2-footer__github"
+            href="https://github.com/Guestbyte/gratiamesh"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="GitHub repository"
+            aria-label="GitHub repository"
+            data-testid="v2-footer-github"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.477 2 2 6.486 2 12.021c0 4.425 2.865 8.18 6.839 9.504.5.093.682-.217.682-.483 0-.237-.009-.866-.013-1.7-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.004.071 1.532 1.032 1.532 1.032.892 1.53 2.341 1.088 2.91.833.091-.647.35-1.088.636-1.339-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.31.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.021C22 6.486 17.523 2 12 2z"/>
+            </svg>
+          </a>
         </div>
 
         <div class="g2-footer__wrap">

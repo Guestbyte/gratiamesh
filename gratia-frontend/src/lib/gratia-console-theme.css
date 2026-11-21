@@ -1,85 +1,83 @@
 /**
- * GratiaMesh v2 — design tokens (Microsoft Foundry / Fluent 2 inspired).
+ * GratiaMesh Console — design tokens (Deep Mesh & Core Glow).
  *
- * Estrategia (método Fluent): los dark NO son el negativo de los light;
- * cada alias re-apunta a otro slot de la rampa. La elevación dark tiene
- * surface MAS CLARA que el canvas (surface > bg), al revés que light.
+ * Ops UI uses the product palette (docs/brand-colors-gratia-mesh.md):
+ * Deep Ocean / Mesh Teal / Ghost White. Honey/amber = warning accent only
+ * (mascot silk colors stay in brand art, not primary CTAs).
  *
- * Brand: paleta "Silk Moth" — derivada de Grati, la mascota oficial
- * (polilla de la seda, docs/brand/BRAND_GRATI.md §3.3).
- * Crema/marfil = cuerpo y seda · Miel/ocre = venas y acentos ·
- * Verde musgo = acento secundario · Marrón tierra = contornos/patas.
- * No tocar gratia-theme.css (v1): este fichero es exclusivo del admin v2.
+ * Fluent elevation: dark surfaces are lighter than canvas.
+ * Do not edit gratia-theme.css (chat/legacy gm-* tokens) from here.
  */
 
 :root {
-  /* ── Rampas base (neutral cálido + brand miel) ──────────────────── */
-  --g2-grey-14: #2b2418;   /* texto principal (tinta cálida) */
-  --g2-grey-16: #332b1e;
-  --g2-grey-20: #3d3422;
-  --g2-grey-12: #1f1a12;   /* surface data (tierra oscura)   */
-  --g2-grey-8: #17130e;    /* canvas oscuro (tinta)          */
-  --g2-grey-5: #100d09;    /* canvas dark mode (más profundo) */
-  --g2-grey-96: #f5f2ec;
-  --g2-grey-94: #efeade;
-  --g2-grey-38: #5c4a36;   /* texto secundario (ocre tierra, oscurecido) */
-  --g2-grey-68: #b4a68f;
-  --g2-grey-82: #d4cbbb;
-  --g2-grey-32: #4e4030;
+  /* ── Neutrals (cool ocean) ─────────────────────────────────────── */
+  --g2-grey-14: #0a2e44;   /* Deep Ocean text */
+  --g2-grey-16: #122f42;
+  --g2-grey-20: #1a3a50;
+  --g2-grey-12: #121f2b;   /* elevated dark surface */
+  --g2-grey-8: #0d1820;
+  --g2-grey-5: #0a1219;    /* dark canvas */
+  --g2-grey-96: #eef2f6;
+  --g2-grey-94: #e8eef3;
+  --g2-grey-38: #475569;   /* Steel Text */
+  --g2-grey-68: #8aa8b8;
+  --g2-grey-82: #c5d4de;
+  --g2-grey-32: #2a4558;
 
-  /* Rampa brand derivada de la Miel #D9A94E (identidad Grati) */
-  --g2-brand-40: #c08a32;  /* hover light  — miel oscura    */
-  --g2-brand-60: #d9a94e;  /* primary light = miel         */
-  --g2-brand-70: #b98a2e;  /* primary dark  — ocre miel    */
-  --g2-brand-100: #e6c77f; /* fg/ring light = miel clara   */
-  --g2-brand-160: #6b5429; /* tinta miel (deep)            */
+  /* Mesh Teal ramp (primary action) */
+  --g2-brand-40: #187a8c;  /* hover light */
+  --g2-brand-60: #1f90a5;  /* Mesh Teal */
+  --g2-brand-70: #2ba3b8;  /* teal on dark */
+  --g2-brand-100: #5bbdce;
+  --g2-brand-160: #0a2e44;
+  --g2-amber: #f9a825;     /* Core Amber — warning only */
 
-  /* ── Alias: LIGHT ────────────────────────────────────────────────── */
-  --g2-bg: #f7f2e8;                 /* canvas = marfil claro          */
+  /* ── Alias: LIGHT (default) ────────────────────────────────────── */
+  --g2-bg: #f4f7f9;                 /* Ghost White */
   --g2-bg-hover: var(--g2-grey-96);
-  --g2-surface: #fffdf8;            /* elevated card (crema)         */
-  --g2-surface-2: var(--g2-grey-96);/* hover surface     */
-  --g2-surface-3: var(--g2-grey-94);/* pressed           */
-  --g2-border: #d9cdbb;             /* border gris-pergamino         */
-  --g2-border-strong: #bfae96;
+  --g2-surface: #ffffff;
+  --g2-surface-2: var(--g2-grey-96);
+  --g2-surface-3: var(--g2-grey-94);
+  --g2-border: #e0e6ed;
+  --g2-border-strong: #c5d0db;
   --g2-text-1: var(--g2-grey-14);
   --g2-text-2: var(--g2-grey-38);
-  --g2-text-3: #74634e;
-  --g2-text-disabled: #97876f;
+  --g2-text-3: #64748b;
+  --g2-text-disabled: #94a3b8;
   --g2-brand: var(--g2-brand-60);
   --g2-brand-hover: var(--g2-brand-40);
-  --g2-brand-fg: #2b2418;           /* tinta cálida sobre miel (≥7:1) */
-  --g2-brand-link: var(--g2-brand-60);
+  --g2-brand-fg: #ffffff;
+  --g2-brand-link: #187a8c;
   --g2-ring: var(--g2-brand-60);
-  --g2-muted: #6a5943;              /* hints/sub-textos light (antes 8a7a66) */
-  --g2-success: #4a7a3c;            /* musgo profundo */
-  --g2-warning: #b96a2e;            /* ocre */
-  --g2-danger: #b2473a;             /* tierra rojiza */
-  --g2-info: #4e7b56;               /* musgo-azulado */
+  --g2-muted: #64748b;
+  --g2-success: #047857;
+  --g2-warning: #b45309;
+  --g2-danger: #b91c1c;
+  --g2-info: #1d4ed8;
 
-  /* ── Alias: DARK (re-point a otro slot de rampa) ─────────────────── */
+  /* ── Alias: DARK ───────────────────────────────────────────────── */
   &[data-theme='dark'] {
-    --g2-bg: var(--g2-grey-5);      /* canvas más profundo (tinta)   */
+    --g2-bg: var(--g2-grey-5);
     --g2-bg-2: var(--g2-grey-12);
-    --g2-surface: var(--g2-grey-12);/* elevated surface > canvas     */
+    --g2-surface: var(--g2-grey-12);
     --g2-surface-2: var(--g2-grey-16);
     --g2-surface-3: var(--g2-grey-20);
-    --g2-border: #3a3024;
-    --g2-border-strong: #55432e;
-    --g2-text-1: #f5ede0;
+    --g2-border: #2a4558;
+    --g2-border-strong: #3d5a70;
+    --g2-text-1: #e6eef4;
     --g2-text-2: var(--g2-grey-68);
-    --g2-text-3: #a99a82;
-    --g2-text-disabled: #7a6e58;
-    --g2-brand: var(--g2-brand-70); /* ocre miel */
-    --g2-brand-hover: #c89a3d;
-    --g2-brand-fg: #2b2418;         /* tinta cálida sobre ocre (≥4.9:1) */
+    --g2-text-3: #7a9aab;
+    --g2-text-disabled: #5a7585;
+    --g2-brand: var(--g2-brand-70);
+    --g2-brand-hover: #3db4c8;
+    --g2-brand-fg: #ffffff;
     --g2-brand-link: var(--g2-brand-100);
     --g2-ring: var(--g2-brand-100);
-    --g2-success: #6f9e63;          /* musgo claro */
-    --g2-warning: #d98e3a;          /* miel ocre */
-    --g2-danger: #c96a5a;           /* tierra rojiza clara */
-    --g2-info: var(--g2-brand-100);
-    --g2-muted: #a99a82;            /* hints/sub-textos dark */
+    --g2-success: #34d399;
+    --g2-warning: var(--g2-amber);
+    --g2-danger: #f87171;
+    --g2-info: #60a5fa;
+    --g2-muted: #8aa8b8;
   }
 
   /* ── Radii / stroke ─────────────────────────────────────────────── */

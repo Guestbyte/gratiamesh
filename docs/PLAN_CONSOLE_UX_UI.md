@@ -1,6 +1,6 @@
 # Plan — Console UX/UI unification (Admin)
 
-> Status: **analysis + proposed plan** (not implemented).  
+> Status: **P0/P1 implemented** (shell, tokens, rail collapse, Home/KPI classes). Agent-editor sticky TOC deferred (P2).  
 > Scope: Gratia Console `/admin/*` (`AdminLayout`, overviews, KPIs, shell, theme).  
 > Related: [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) · [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) · [`ui-components.md`](ui-components.md) · [`PRODUCT_MAP.md`](PRODUCT_MAP.md)
 
