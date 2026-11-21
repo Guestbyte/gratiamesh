@@ -20,7 +20,7 @@ var (
 
 var llmCmd = &cobra.Command{
 	Use:   "llm",
-	Short: "LLM catalog, sync status, and shared provider credentials",
+	Short: "LLM catalog, sync, probe, and shared provider credentials",
 }
 
 var llmCatalogCmd = &cobra.Command{
@@ -135,11 +135,42 @@ func getLLMProviders(name string) {
 		})
 }
 
+var llmTestCmd = &cobra.Command{
+	Use:   "test NAME|ID",
+	Short: "Probe an LLM via Bifrost (POST /api/v1/llm/test-connection)",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		spec, err := lookupResource("llms")
+		if err != nil {
+			die(err)
+		}
+		id := resolveResourceID(spec, args[0])
+		c := newClient()
+		var out map[string]any
+		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/llm/test-connection", map[string]any{
+			"llm_id": id,
+		}, &out); err != nil {
+			die(err)
+		}
+		ok, _ := out["success"].(bool)
+		if !ok {
+			msg, _ := out["error"].(string)
+			if msg == "" {
+				msg = "probe failed"
+			}
+			dief("probe failed: %s", msg)
+		}
+		fmt.Println("OK", shortID(id))
+		printValue(out)
+	},
+}
+
 func init() {
 	rootCmd.AddCommand(llmCmd)
 	llmCmd.AddCommand(llmCatalogCmd)
 	llmCmd.AddCommand(llmSyncStatusCmd)
 	llmCmd.AddCommand(llmReconcileCmd)
+	llmCmd.AddCommand(llmTestCmd)
 	llmCmd.AddCommand(llmProvidersCmd)
 
 	llmProvidersCmd.AddCommand(llmProvidersListCmd)

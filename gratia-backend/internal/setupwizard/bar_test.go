@@ -44,6 +44,13 @@ func TestEvaluateRequestsToolProbeWhenParamsMissing(t *testing.T) {
 	}
 }
 
+func TestAzureLiveProbeSnapshot(t *testing.T) {
+	reasons, probe := Evaluate(AzureLiveProbeSnapshot())
+	if len(reasons) != 0 || !probe {
+		t.Fatalf("reasons=%v probe=%v", reasons, probe)
+	}
+}
+
 func TestVisionFromModality(t *testing.T) {
 	if !VisionFromModality("text+image->text", nil) {
 		t.Fatal("modality should count as image input")

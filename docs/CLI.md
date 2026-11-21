@@ -41,7 +41,22 @@ gratiamesh get llm-providers openrouter
 gratiamesh llm catalog --provider openrouter --q deepseek
 gratiamesh llm sync-status
 gratiamesh llm reconcile --yes
+gratiamesh llm test setup-gpt-4o          # POST /api/v1/llm/test-connection
 gratiamesh llm providers list|get|create|update|delete …
+
+# Azure OpenAI / Foundry (Bifrost): provider credential + LLM row
+gratiamesh llm providers create -d '{
+  "name":"azure","kind":"azure","upstream":"bifrost","api_key":"…",
+  "config":{"base_url":"https://YOUR.openai.azure.com",
+            "azure_deployments":{"gpt-4o":"gpt-4o"}}
+}'
+gratiamesh create llms -d '{
+  "name":"foundry-gpt4o","provider":"azure","model_name":"gpt-4o",
+  "base_url":"https://YOUR.openai.azure.com","enabled":true,
+  "extra":{"azure_deployments":{"gpt-4o":"gpt-4o"},"gm":{"type":"llm"}}
+}'
+gratiamesh llm test foundry-gpt4o
+gratiamesh chat --model foundry-gpt4o -m "ping"
 gratiamesh get agents poc-echo
 gratiamesh get agent-channels poc-echo
 gratiamesh get jobs --status failed --watch --interval 5s

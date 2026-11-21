@@ -25,11 +25,12 @@ import (
 const setupAssistantIndicator = "gratia-assistant"
 
 type setupBaseModelRequest struct {
-	ProviderName string `json:"provider_name"`
-	ProviderKind string `json:"provider_kind"`
-	Upstream     string `json:"upstream"`
-	APIKey       string `json:"api_key"`
-	ModelName    string `json:"model_name"`
+	ProviderName  string `json:"provider_name"`
+	ProviderKind  string `json:"provider_kind"`
+	Upstream      string `json:"upstream"`
+	APIKey        string `json:"api_key"`
+	ModelName     string `json:"model_name"`
+	AzureEndpoint string `json:"azure_endpoint,omitempty"` // Foundry / Azure OpenAI resource URL
 }
 
 // GetSetup reports wizard progress for the signed-in administrator.
@@ -80,6 +81,7 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 	req.ProviderName = llmgateway.BifrostProviderName(strings.TrimSpace(req.ProviderName))
 	req.ModelName = strings.TrimSpace(req.ModelName)
 	req.ProviderKind = normalizeLLMProviderKind(req.ProviderKind, req.ProviderName)
+	req.AzureEndpoint = strings.TrimRight(strings.TrimSpace(req.AzureEndpoint), "/")
 	if req.ProviderName == "" || req.ModelName == "" || strings.TrimSpace(req.APIKey) == "" {
 		httpx.WriteError(w, http.StatusBadRequest, "provider_name, model_name and api_key are required")
 		return
@@ -87,6 +89,14 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 	if !isValidLLMProviderKind(req.ProviderKind) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid provider kind")
 		return
+	}
+	// Azure / Foundry first-run always goes through Bifrost (no direct route yet).
+	if req.ProviderKind == "azure" {
+		req.Upstream = llmgateway.UpstreamBifrost
+		if req.AzureEndpoint == "" {
+			httpx.WriteError(w, http.StatusBadRequest, "azure_endpoint is required for kind azure")
+			return
+		}
 	}
 	upstream := llmgateway.UpstreamDirect
 	if strings.TrimSpace(req.Upstream) != "" {
@@ -136,48 +146,58 @@ func PostSetupBaseModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var upstreamModel llmgateway.UpstreamModel
-	if directRoute {
-		route, rerr := llmgateway.ResolveLLMUpstreamRoute(ctx, queries, llm)
-		if rerr != nil {
+	var (
+		reasons        []string
+		needsToolProbe bool
+	)
+	if req.ProviderKind == "azure" {
+		// Foundry / Azure OpenAI deployments are often missing from Bifrost
+		// catalog metadata. Gate on live chat + tool probes instead.
+		reasons, needsToolProbe = setupwizard.Evaluate(setupwizard.AzureLiveProbeSnapshot())
+	} else {
+		var upstreamModel llmgateway.UpstreamModel
+		if directRoute {
+			route, rerr := llmgateway.ResolveLLMUpstreamRoute(ctx, queries, llm)
+			if rerr != nil {
+				discardSetupLLM(ctx, queries, llm, created)
+				httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
+					"ok": false, "reasons": []string{rerr.Error()},
+				})
+				return
+			}
+			dc, dok := route.Gateway.(*llmgateway.BifrostClient)
+			if !dok || dc == nil {
+				discardSetupLLM(ctx, queries, llm, created)
+				httpx.WriteError(w, http.StatusBadGateway, "direct upstream client not available")
+				return
+			}
+			upstreamModel, err = dc.FindCatalogModel(ctx, req.ModelName)
+		} else {
+			if !ok || client == nil {
+				discardSetupLLM(ctx, queries, llm, created)
+				httpx.WriteError(w, http.StatusBadGateway, "bifrost client not available")
+				return
+			}
+			upstreamModel, err = findSetupUpstreamModel(ctx, client, req.ProviderName, req.ModelName)
+		}
+		if err != nil {
 			discardSetupLLM(ctx, queries, llm, created)
 			httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
-				"ok": false, "reasons": []string{rerr.Error()},
+				"ok":      false,
+				"reasons": []string{err.Error()},
 			})
 			return
 		}
-		dc, dok := route.Gateway.(*llmgateway.BifrostClient)
-		if !dok || dc == nil {
-			discardSetupLLM(ctx, queries, llm, created)
-			httpx.WriteError(w, http.StatusBadGateway, "direct upstream client not available")
-			return
+		caps := llmcatalog.InferCapabilities(upstreamModel.SupportedParams, upstreamModel.InputModalities, upstreamModel.ArchitectureModality)
+		snap := setupwizard.Snapshot{
+			Embeddings:    caps.Embeddings || strings.Contains(strings.ToLower(upstreamModel.ArchitectureModality), "embed"),
+			Vision:        setupwizard.VisionFromModality(upstreamModel.ArchitectureModality, upstreamModel.InputModalities),
+			ContextLength: upstreamModel.ContextLength,
+			Tools:         caps.Tools,
+			ParamsPresent: upstreamModel.SupportedParams != nil,
 		}
-		upstreamModel, err = dc.FindCatalogModel(ctx, req.ModelName)
-	} else {
-		if !ok || client == nil {
-			discardSetupLLM(ctx, queries, llm, created)
-			httpx.WriteError(w, http.StatusBadGateway, "bifrost client not available")
-			return
-		}
-		upstreamModel, err = findSetupUpstreamModel(ctx, client, req.ProviderName, req.ModelName)
+		reasons, needsToolProbe = setupwizard.Evaluate(snap)
 	}
-	if err != nil {
-		discardSetupLLM(ctx, queries, llm, created)
-		httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
-			"ok":      false,
-			"reasons": []string{err.Error()},
-		})
-		return
-	}
-	caps := llmcatalog.InferCapabilities(upstreamModel.SupportedParams, upstreamModel.InputModalities, upstreamModel.ArchitectureModality)
-	snap := setupwizard.Snapshot{
-		Embeddings:    caps.Embeddings || strings.Contains(strings.ToLower(upstreamModel.ArchitectureModality), "embed"),
-		Vision:        setupwizard.VisionFromModality(upstreamModel.ArchitectureModality, upstreamModel.InputModalities),
-		ContextLength: upstreamModel.ContextLength,
-		Tools:         caps.Tools,
-		ParamsPresent: upstreamModel.SupportedParams != nil,
-	}
-	reasons, needsToolProbe := setupwizard.Evaluate(snap)
 	if len(reasons) > 0 {
 		discardSetupLLM(ctx, queries, llm, created)
 		httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{"ok": false, "reasons": reasons})
@@ -334,7 +354,7 @@ func upsertSetupProvider(ctx context.Context, queries *db.Queries, req setupBase
 	if err != nil {
 		return db.GratiaLLMProvider{}, err
 	}
-	configJSON, err := encodeLLMProviderConfig(nil)
+	configJSON, err := encodeLLMProviderConfig(setupProviderConfig(req))
 	if err != nil {
 		return db.GratiaLLMProvider{}, err
 	}
@@ -362,7 +382,7 @@ func upsertSetupProvider(ctx context.Context, queries *db.Queries, req setupBase
 		ID:        existing.ID,
 		Name:      existing.Name,
 		Kind:      req.ProviderKind,
-		Config:    existing.Config,
+		Config:    configJSON,
 		Enabled:   true,
 		APIKey:    apiKey,
 		APIKeyEnc: apiKeyEnc,
@@ -375,6 +395,20 @@ func upsertSetupProvider(ctx context.Context, queries *db.Queries, req setupBase
 	return row, nil
 }
 
+// setupProviderConfig stores Azure Foundry endpoint + deployment alias map on
+// the shared provider credential (consumed by azure_key_config sync).
+func setupProviderConfig(req setupBaseModelRequest) map[string]interface{} {
+	if req.ProviderKind != "azure" || req.AzureEndpoint == "" {
+		return nil
+	}
+	return map[string]interface{}{
+		"base_url": req.AzureEndpoint,
+		"azure_deployments": map[string]string{
+			req.ModelName: req.ModelName,
+		},
+	}
+}
+
 func ensureSetupLLM(ctx context.Context, queries *db.Queries, req setupBaseModelRequest) (db.GratiaLLM, bool, error) {
 	name := setupLLMName(req.ModelName)
 	if existing, err := queries.GetLLMByName(ctx, name); err == nil {
@@ -383,17 +417,24 @@ func ensureSetupLLM(ctx context.Context, queries *db.Queries, req setupBaseModel
 		}
 		name = name + "-" + uuid.NewString()[:8]
 	}
-	extra, err := buildLLMExtraJSON(LLMRequest{Type: llmTypeChat}, nil)
-	if err != nil {
-		return db.GratiaLLM{}, false, err
-	}
-	params, err := buildCreateLLMParams(LLMRequest{
+	llmReq := LLMRequest{
 		Name:      name,
 		Provider:  req.ProviderName,
 		ModelName: req.ModelName,
 		Type:      llmTypeChat,
 		Enabled:   true,
-	}, extra)
+	}
+	if req.ProviderKind == "azure" && req.AzureEndpoint != "" {
+		llmReq.BaseURL = req.AzureEndpoint
+		llmReq.Extra = map[string]interface{}{
+			"azure_deployments": map[string]string{req.ModelName: req.ModelName},
+		}
+	}
+	extra, err := buildLLMExtraJSON(llmReq, nil)
+	if err != nil {
+		return db.GratiaLLM{}, false, err
+	}
+	params, err := buildCreateLLMParams(llmReq, extra)
 	if err != nil {
 		return db.GratiaLLM{}, false, err
 	}
