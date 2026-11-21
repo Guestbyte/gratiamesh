@@ -56,6 +56,7 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`brand/README.md`](brand/README.md) | Brand / Grati mascot |
 | [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) | Deep Mesh & Core Glow palette |
 | [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md) | Admin Console UX/UI analysis + unification plan |
+| [`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md) | Agent editor jump-nav UX (punto 1; planned) |
 | [`ui-components.md`](ui-components.md) | UI component catalog |
 | [`REPOSITORY_LAYOUT.md`](REPOSITORY_LAYOUT.md) | Repo tree |
 | [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md) | Bifrost optional: per-provider direct route (OpenRouter first) |
