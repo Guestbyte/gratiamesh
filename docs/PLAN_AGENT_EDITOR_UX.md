@@ -1,10 +1,14 @@
 # Plan — Agent editor UX (punto 1)
 
-> Status: **planned** (not implemented).  
+> Status: **in progress** — Try drawer shipped; sticky TOC still planned.  
 > Parent: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md) §P2.  
 > Page: `/admin/build/agents/edit?id=…` · source `gratia-frontend/src/pages/admin/build/agents/edit.astro`
 
 Other Console UX leftovers (overviews, Metrics, list filters) stay parked in the parent plan — this doc is **only** the agent editor.
+
+### Shipped: Try drawer (Foundry-style)
+
+Header **Try** opens a right-side chat panel that creates a playground session for the current agent and streams `/api/v1/agents/{id}/run`. Tests the **last saved** config (toast if dirty). Full Playground stays as a link inside the panel. See `agent-edit-try.js`.
 
 ---
 

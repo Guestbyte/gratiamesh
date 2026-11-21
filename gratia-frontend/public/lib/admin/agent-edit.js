@@ -6,6 +6,7 @@ document.addEventListener('alpine:init', () => {
       window.g2AgentEditVersionsPart(),
       window.g2AgentEditToolsPart(),
       window.g2AgentEditChannelsPart(),
+      window.g2AgentEditTryPart(),
     ),
   );
 });

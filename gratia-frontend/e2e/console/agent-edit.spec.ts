@@ -143,6 +143,22 @@ test.describe('v2 agent edit page', () => {
     if (name) expect(value.startsWith(name)).toBeTruthy();
   });
 
+  test('Try drawer opens on the right without leaving the editor', async ({ page }) => {
+    await page.getByTestId('v2-agents-edit').first().click();
+    await page.waitForURL(/\/admin\/build\/agents\/edit\/\?id=/);
+    const tryBtn = page.getByTestId('v2-agent-edit-try');
+    await expect(tryBtn).toBeVisible({ timeout: 15000 });
+    await tryBtn.click();
+    const panel = page.getByTestId('v2-agent-edit-try-panel');
+    await expect(panel).toHaveClass(/is-open/);
+    await expect(page.getByTestId('v2-agent-edit-try-input')).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/build\/agents\/edit\/\?id=/);
+    // Still on the editor: identity block visible behind the drawer
+    await expect(page.getByTestId('v2-agent-edit-identity')).toBeVisible();
+    await tryBtn.click();
+    await expect(panel).not.toHaveClass(/is-open/);
+  });
+
   test('deep-link compat: ?edit=<id> on the list redirects to the editor', async ({ page }) => {
     const rows = page.locator('tbody tr');
     await expect(rows.first()).toBeVisible({ timeout: 15000 });
