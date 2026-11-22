@@ -147,7 +147,9 @@ Audit
 
 ### 4.4 Product / Discover / Build
 
-No structural rename. Product stays end-user facing; Discover = corpus; Build = construction. Optional later: move Playground to a banner action (global) — **defer** unless Build rail still feels crowded after rail collapse.
+No structural rename. Product stays end-user facing; Discover = corpus; Build = construction.
+
+**Playground (planned):** not a Build rail page and not a banner shortcut. Chat/test lives **inside** the agent editor (Try drawer — already shipped) and **inside** the model detail/editor (Try for LLM). Standalone `/admin/build/playground` goes away (redirect → Agents or deep-link into Try). See §15.1.
 
 ---
 
@@ -366,6 +368,33 @@ IA stays Foundry-like. P0/P1 + puntos **1–4 shipped** (editor, overview heroes
 | **3** | Metrics vs Home | Live 5m hero + 24h/7d + UI/API mix + by-source + tops %; no health/inventory | ✅ shipped |
 | **4** | List KPI → filter migrate | Compact dashed filter chips + `aria-pressed` on Agents/Knowledge/Jobs/Models/… | ✅ shipped |
 | — | Token debt (gm vs g2 merge) | Docs only until a chrome pass needs one token file | Opportunistic |
-| — | Multi-project / Playground-in-banner / Eval rail collapse | Product asks only | Explicit request |
+| — | Eval rail collapse | Product asks only | Explicit request |
+| **5** | Playground → Agent + Model only | No rail/page/banner playground; Try on agent (done) + Try on model; retire standalone page | Next UX slice |
 
-Point-by-point order with the user: **1 ✅ → 2 ✅ → 3 ✅ → 4 ✅**.
+**Out of scope for now:** multi-project (no product surface today).
+
+Point-by-point order with the user: **1 ✅ → 2 ✅ → 3 ✅ → 4 ✅ → 5 (plan)**.
+
+### 15.1 Playground relocation (punto 5) — plan
+
+**Goal:** Testing is contextual. You try *this* agent or *this* model, not a global chat picker.
+
+| Surface | Today | Target |
+|---------|--------|--------|
+| Build rail `Playground` | Link → `/admin/build/playground` | **Remove** from rail |
+| Build overview quick card | Link to playground | **Remove** (or replace with Agents) |
+| Footer / i18n hub copy | Mentions playground page | Drop page refs |
+| Agent list ▶ | Often jumps to playground | Open agent editor with Try open (`?try=1`) |
+| Agent editor Try drawer | Shipped (`v0.16.10`) | **Keep**; drop “open full Playground” button |
+| Model list / detail | No Try | **Add** Try drawer (chat completions against that LLM) |
+| `/admin/build/playground` (+ legacy `/playground`, `/chat`) | Full page agent|LLM picker | Soft-delete: redirect `?agent=` → editor Try, `?llm=` → model Try, else → Agents |
+| E2E `build-playground.spec.ts` | Page flows | Retarget to agent Try + model Try |
+
+**Defaults (unless you say otherwise):**
+1. No shared “Playground” product name in nav — button label stays **Try**.
+2. Model Try reuses the smallest existing chat path (same session/run APIs the standalone page uses for `llm:` targets), not a new backend.
+3. Keep route file as redirect-only for bookmarks/CLI docs until one release later, then delete.
+
+**Complexity:** `M` · ~300–500 LOC UI + E2E · risk medium (bookmark/E2E break) · surface: `AdminLayout`, `playground.astro`, `agents*`, `models.astro`, E2E.
+
+**Verification:** E2E agent Try + model Try; rail has no Playground; old URL redirects.
