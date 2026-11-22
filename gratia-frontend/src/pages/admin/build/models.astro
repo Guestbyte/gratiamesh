@@ -827,6 +827,9 @@ export const prerender = true;
                 </a>
               </template>
             </div>
+            <div class="g2-try-strip" x-show="m.role === 'assistant' && tryStrip(m)" data-testid="v2-models-try-strip">
+              <span class="g2-try-strip__meta" x-text="tryStrip(m)"></span>
+            </div>
           </div>
         </template>
       </div>
@@ -868,6 +871,7 @@ export const prerender = true;
 
   <script src="/lib/admin/common.js" is:inline></script>
   <script src="/lib/admin/try-drawer.js" is:inline></script>
+  <script src="/lib/admin/run-trace.js" is:inline></script>
   <script src="/lib/admin/models-helpers.js" is:inline></script>
   <script src="/lib/admin/models/models-help.js" is:inline></script>
   <script src="/lib/admin/models/models-main.js" is:inline></script>
@@ -938,6 +942,8 @@ export const prerender = true;
     .g2-aedit__try-pending-att img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--g2-border); }
     .g2-aedit__try-pending-att .g2-icon-btn { position: absolute; top: -6px; right: -6px; background: var(--g2-surface); }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    .g2-try-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 0.35rem; font-size: 0.72rem; color: var(--g2-text-3); }
+    .g2-try-strip__meta { font-variant-numeric: tabular-nums; }
     @media (max-width: 720px) { .g2-aedit__try { width: 100vw; } }
   </style>
   <style is:global>

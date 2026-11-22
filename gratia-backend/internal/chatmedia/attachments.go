@@ -187,24 +187,30 @@ func ResolveKnowledgeHits(ctx context.Context, queries *db.Queries, hits []Knowl
 			continue
 		}
 		name := raw
+		sourceType := ""
 		id, err := uuid.Parse(raw)
 		if err == nil {
 			if k, err := queries.GetKnowledgeByID(ctx, id); err == nil {
 				name = k.Name
 				raw = k.ID.String()
+				sourceType = k.SourceType
 			}
 		}
 		via := h.Via
 		if via == "" {
 			via = "preinject"
 		}
-		out = append(out, map[string]string{
+		m := map[string]string{
 			"id":         raw,
 			"name":       name,
 			"chunks":     strconv.Itoa(h.Chunks),
 			"best_score": strconv.FormatFloat(h.BestScore, 'f', 3, 64),
 			"via":        via,
-		})
+		}
+		if sourceType != "" {
+			m["source_type"] = sourceType
+		}
+		out = append(out, m)
 	}
 	return out
 }

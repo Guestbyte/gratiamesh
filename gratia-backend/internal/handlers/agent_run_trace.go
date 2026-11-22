@@ -1,10 +1,12 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
@@ -51,17 +53,99 @@ func GetAgentRunTrace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if traceErr == nil && len(storedTrace) > 0 {
-		trace = json.RawMessage(storedTrace)
+		trace = enrichRunTraceKnowledge(r.Context(), storedTrace)
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	out := map[string]any{
 		"run_id":      run.ID,
+		"agent_id":    run.AgentID,
 		"status":      run.Status,
 		"error_class": errorClass,
 		"doom_loop":   doomLoop,
 		"trace":       trace,
-	})
+	}
+	if run.TokensIn.Valid {
+		out["tokens_in"] = run.TokensIn.Int32
+	}
+	if run.TokensOut.Valid {
+		out["tokens_out"] = run.TokensOut.Int32
+	}
+	if run.StartedAt.Valid {
+		out["started_at"] = run.StartedAt.Time
+	}
+	if run.CompletedAt.Valid {
+		out["completed_at"] = run.CompletedAt.Time
+	}
+	if run.StartedAt.Valid && run.CompletedAt.Valid {
+		out["latency_ms"] = run.CompletedAt.Time.Sub(run.StartedAt.Time).Milliseconds()
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// enrichRunTraceKnowledge attaches knowledge name + source_type onto knowledge_hits.
+func enrichRunTraceKnowledge(ctx context.Context, raw []byte) json.RawMessage {
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return json.RawMessage(raw)
+	}
+	hitsRaw, ok := payload["knowledge_hits"]
+	if !ok {
+		return json.RawMessage(raw)
+	}
+	hits, ok := hitsRaw.([]any)
+	if !ok || len(hits) == 0 {
+		return json.RawMessage(raw)
+	}
+	ids := make([]uuid.UUID, 0, len(hits))
+	for _, h := range hits {
+		m, ok := h.(map[string]any)
+		if !ok {
+			continue
+		}
+		idStr, _ := m["ID"].(string)
+		if idStr == "" {
+			idStr, _ = m["id"].(string)
+		}
+		idStr = strings.TrimSpace(idStr)
+		if id, err := uuid.Parse(idStr); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return json.RawMessage(raw)
+	}
+	q := db.New(db.Pool)
+	type meta struct{ Name, SourceType string }
+	byID := map[string]meta{}
+	for _, id := range ids {
+		k, err := q.GetKnowledgeByID(ctx, id)
+		if err != nil {
+			continue
+		}
+		byID[id.String()] = meta{Name: k.Name, SourceType: k.SourceType}
+	}
+	for i, h := range hits {
+		m, ok := h.(map[string]any)
+		if !ok {
+			continue
+		}
+		idStr, _ := m["ID"].(string)
+		if idStr == "" {
+			idStr, _ = m["id"].(string)
+		}
+		if meta, ok := byID[strings.TrimSpace(idStr)]; ok {
+			m["name"] = meta.Name
+			m["source_type"] = meta.SourceType
+			hits[i] = m
+		}
+	}
+	payload["knowledge_hits"] = hits
+	out, err := json.Marshal(payload)
+	if err != nil {
+		return json.RawMessage(raw)
+	}
+	return out
 }
 
 func ListAgentRuns(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,160 @@
+---
+/** Shared agent-run / Try Details dialog markup (Alpine parent owns `traceDetail`). */
+---
+<div x-show="traceDetail" x-cloak class="g2-overlay" @click.self="closeTraceDetail()" data-testid="v2-run-trace-overlay">
+  <section class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Run trace" data-testid="v2-run-trace-dialog">
+    <header class="g2-dialog__header">
+      <div>
+        <h2 class="g2-dialog__title" x-text="t('operate.runTrace', 'Run trace')"></h2>
+        <p class="g2-cell-muted" x-text="traceDetail?.run_id || ''"></p>
+      </div>
+      <div style="display:flex;gap:0.5rem;align-items:center">
+        <button type="button" class="g2-btn g2-btn--sm" data-testid="v2-run-trace-export" @click="exportTraceDetail()" x-text="t('operate.exportTrace', 'Export JSON')"></button>
+        <button type="button" class="g2-icon-btn" aria-label="Close" @click="closeTraceDetail()">✕</button>
+      </div>
+    </header>
+    <div class="g2-dialog__body g2-run-trace">
+      <section class="g2-run-trace__sec" data-testid="v2-run-trace-overview">
+        <h3 x-text="t('operate.overview', 'Overview')"></h3>
+        <p>
+          <strong x-text="t('common.status', 'Status')"></strong>:
+          <span x-text="traceDetail?.status || '—'"></span>
+          <span x-show="traceDetail?.model_used"> · <span x-text="traceDetail.model_used"></span></span>
+        </p>
+        <p class="g2-cell-mono" x-show="traceStrip(traceDetail)" x-text="traceStrip(traceDetail)"></p>
+        <p x-show="traceDetail?.error_class"><strong>Error:</strong> <span class="g2-badge g2-badge--danger" x-text="traceDetail.error_class"></span></p>
+        <p x-show="traceDetail?.doom_loop || hasDoomLoopTool(traceDetail)">
+          <span class="g2-badge g2-badge--neutral">doom-loop</span>
+        </p>
+        <p x-show="traceDetail?.trace?.guardrail_kind">
+          <strong>Guardrail:</strong>
+          <span class="g2-badge g2-badge--warn" x-text="traceDetail.trace.guardrail_kind"></span>
+        </p>
+        <p x-show="traceDetail?.trace?.agent_version || traceDetail?.trace?.prompt_hash" class="g2-cell-muted">
+          <span x-show="traceDetail?.trace?.agent_version">v<span x-text="traceDetail.trace.agent_version"></span></span>
+          <span x-show="traceDetail?.trace?.prompt_hash"> · prompt <code x-text="(traceDetail.trace.prompt_hash || '').slice(0,12)"></code></span>
+        </p>
+      </section>
+
+      <section class="g2-run-trace__sec" x-show="(traceDetail?.trace?.execution_steps || []).length" data-testid="v2-run-trace-timeline">
+        <h3 x-text="t('operate.timeline', 'Timeline')"></h3>
+        <ol class="g2-run-trace__steps">
+          <template x-for="(s, i) in (traceDetail?.trace?.execution_steps || [])" :key="i">
+            <li>
+              <span class="g2-badge g2-badge--neutral" x-text="s.kind || s.Kind || 'step'"></span>
+              <strong x-text="s.label || s.Label || s.tool || s.Tool || ''"></strong>
+              <span class="g2-cell-muted" x-text="s.detail || s.Detail || ''"></span>
+            </li>
+          </template>
+        </ol>
+      </section>
+
+      <section class="g2-run-trace__sec" data-testid="v2-run-trace-tools">
+        <h3 x-text="t('operate.toolCalls', 'Tool calls')"></h3>
+        <template x-for="(tool, index) in (traceDetail?.trace?.tools || [])" :key="index">
+          <article class="g2-run-trace__card" data-testid="v2-operate-runs-tool">
+            <div class="g2-run-trace__card-head">
+              <strong x-text="tool.name" data-testid="v2-operate-runs-tool-name"></strong>
+              <span class="g2-cell-mono" x-text="(tool.latency_ms || 0) + ' ms'" data-testid="v2-operate-runs-tool-latency"></span>
+            </div>
+            <p class="g2-cell-muted" x-show="isMcpTool(tool)">
+              MCP
+              <code x-text="mcpServerOf(tool) || '—'"></code>
+              <span x-show="tool.mcp_command || tool.mcpCommand"> / <code x-text="tool.mcp_command || tool.mcpCommand"></code></span>
+              <template x-if="sandboxForTool(tool)">
+                <span>
+                  · <a class="g2-brand-link" :href="'/admin/build/sandboxes'" x-text="sandboxForTool(tool).name || sandboxForTool(tool).id"></a>
+                  <button type="button" class="g2-btn g2-btn--sm" data-testid="v2-run-trace-open-logs"
+                    @click="openSandboxLogs(sandboxForTool(tool))"
+                    x-text="t('operate.openLogs', 'Open logs')"></button>
+                </span>
+              </template>
+            </p>
+            <p class="g2-cell-muted">Arguments</p><pre class="g2-pre" x-text="tool.args || '—'"></pre>
+            <p class="g2-cell-muted">Result</p><pre class="g2-pre" x-text="tool.result || '—'"></pre>
+          </article>
+        </template>
+        <p x-show="!(traceDetail?.trace?.tools || []).length" class="g2-empty">No tool calls recorded.</p>
+      </section>
+
+      <section class="g2-run-trace__sec" x-show="graphToolsSummary(traceDetail).length" data-testid="v2-run-trace-graph">
+        <h3 x-text="t('operate.graph', 'Graph')"></h3>
+        <template x-for="g in graphToolsSummary(traceDetail)" :key="g.name">
+          <article class="g2-run-trace__card">
+            <strong x-text="g.name"></strong>
+            · <span x-text="g.count"></span>×
+            · <span class="g2-cell-mono" x-text="g.latency_ms + ' ms'"></span>
+            <template x-for="(s, si) in g.samples" :key="si">
+              <pre class="g2-pre" x-text="(s.args || '') + '\n→ ' + (s.result || '')"></pre>
+            </template>
+          </article>
+        </template>
+      </section>
+
+      <section class="g2-run-trace__sec" data-testid="v2-run-trace-knowledge">
+        <h3 x-text="t('operate.knowledge', 'Knowledge')"></h3>
+        <ul>
+          <template x-for="(hit, index) in (traceDetail?.trace?.knowledge_hits || [])" :key="index">
+            <li data-testid="v2-operate-runs-knowledge-hit">
+              <strong x-text="hit.name || hit.ID || hit.id"></strong>
+              <span x-show="hit.source_type || hit.sourceType"> · <span class="g2-badge g2-badge--neutral" x-text="hit.source_type || hit.sourceType"></span></span>
+              · <span x-text="hit.Chunks ?? hit.chunks"></span> chunks
+              · <span x-text="hit.Via || hit.via"></span>
+              <span x-show="(hit.BestScore ?? hit.best_score) != null"> · best <span class="g2-cell-mono" x-text="Number(hit.BestScore ?? hit.best_score).toFixed(3)"></span></span>
+            </li>
+          </template>
+        </ul>
+        <p x-show="!(traceDetail?.trace?.knowledge_hits || []).length" class="g2-empty">No knowledge hits recorded.</p>
+        <h4 x-show="(traceDetail?.trace?.citations || []).length" x-text="t('operate.citations', 'Citations')"></h4>
+        <ul>
+          <template x-for="(c, index) in (traceDetail?.trace?.citations || [])" :key="index">
+            <li data-testid="v2-operate-runs-citation">
+              <span class="g2-badge" x-text="(c.via || c.Via) === 'web' ? 'Web' : 'Knowledge'"></span>
+              <code x-text="c.chunk_id || c.ChunkID || '—'"></code>
+              · score <span class="g2-cell-mono" x-text="Number(c.score ?? c.Score ?? 0).toFixed(3)"></span>
+              <p class="g2-run-trace__snippet" x-show="c.snippet || c.Snippet" x-text="c.snippet || c.Snippet"></p>
+            </li>
+          </template>
+        </ul>
+      </section>
+
+      <section class="g2-run-trace__sec" x-show="(traceDetail?.subagents || []).length || (traceDetail?.reasoning_content)" data-testid="v2-run-trace-reasoning">
+        <h3 x-text="t('operate.reasoning', 'Reasoning / subagents')"></h3>
+        <p x-show="traceDetail?.reasoning_effort" class="g2-cell-muted" x-text="'effort: ' + traceDetail.reasoning_effort"></p>
+        <pre class="g2-pre" x-show="traceDetail?.reasoning_content" x-text="traceDetail.reasoning_content"></pre>
+        <ul>
+          <template x-for="(s, i) in (traceDetail?.subagents || [])" :key="i">
+            <li><span x-text="s.name || s.Name || s.id"></span></li>
+          </template>
+        </ul>
+      </section>
+
+      <section class="g2-run-trace__sec" x-show="sandboxLogsText" data-testid="v2-run-trace-logs">
+        <h3 x-text="t('operate.sandboxLogs', 'Sandbox logs')"></h3>
+        <pre class="g2-pre" x-text="sandboxLogsText"></pre>
+      </section>
+    </div>
+  </section>
+</div>
+
+<style is:global>
+  .g2-run-trace__sec { margin-bottom: 1.1rem; }
+  .g2-run-trace__sec h3 { margin: 0 0 0.45rem; font-size: 0.95rem; }
+  .g2-run-trace__sec h4 { margin: 0.75rem 0 0.35rem; font-size: 0.85rem; }
+  .g2-run-trace__card {
+    padding: 0.75rem; margin: 0.5rem 0;
+    border: 1px solid var(--g2-border); border-radius: 0.5rem; background: var(--g2-surface);
+  }
+  .g2-run-trace__card-head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; }
+  .g2-run-trace__steps { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+  .g2-run-trace__snippet {
+    margin: 0.35rem 0 0; padding: 0.45rem 0.55rem; font-size: 0.8rem;
+    background: var(--g2-surface-2, color-mix(in srgb, var(--g2-text) 4%, var(--g2-surface)));
+    border-radius: 6px; white-space: pre-wrap; word-break: break-word;
+  }
+  .g2-try-strip {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem;
+    margin-top: 0.35rem; font-size: 0.72rem; color: var(--g2-text-3);
+  }
+  .g2-try-strip__meta { font-variant-numeric: tabular-nums; }
+</style>
