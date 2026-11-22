@@ -107,12 +107,30 @@ Store on `data_products.attribute_schema` (JSONB document, **catalog metadata on
 }
 ```
 
-**Allowed field types (v1):** `text`, `boolean`, `int4`, `int8`, `numeric`, `timestamptz`, `uuid`, `jsonb` (sparingly — overflow / nested only).
+**Hard limit:** **32 user fields** per DP version (excluding system columns). CertifyGate rejects schemas with more. Overflow beyond 32 is not supported via more columns — use another DP, normalize, or (sparingly) one `jsonb` field inside the 32.
+
+**Allowed field types (v1) → PostgreSQL:**
+
+| Schema `type` | PG column | Notes |
+|---------------|-----------|--------|
+| `text` | `TEXT` | Default for names, keys, free text |
+| `boolean` | `BOOLEAN` | |
+| `int4` | `INTEGER` | |
+| `int8` | `BIGINT` | |
+| `numeric` | `NUMERIC` | Money/quantities; no float |
+| `timestamptz` | `TIMESTAMPTZ` | Always with time zone |
+| `date` | `DATE` | Calendar day without time |
+| `uuid` | `UUID` | FKs / ids |
+| `jsonb` | `JSONB` | At most **one** user `jsonb` field per DP; not for filter/join of declared attrs |
+
+**Not in v1:** `float4/8`, arrays, `bytea`, enums as PG ENUM (use `text` + validity rule), nested structs as columns.
+
+**System columns (always present, do not count toward 32):** `id`, `external_key` (may also appear in `fields` as PK), `document_id`, `source`, `created_at`, `updated_at`, `created_by`. If `external_key` / `document_id` are listed in `fields`, they map to those system columns (no duplicate).
 
 **CertifyGate additions:**
 
 - `attribute_schema_present` (if `records_enabled`)
-- `attribute_schema_valid` (types, primary_key ⊂ fields, ≤ N fields, no reserved names)
+- `attribute_schema_valid` (types, primary_key ⊂ fields, **≤ 32 fields**, ≤1 `jsonb`, no reserved names)
 - `attribute_schema_pii_aligned` (fields marked PII ⊆ `pii_registry` / handling)
 
 Discovery may *suggest*; **human (or explicit API) owns the schema before certify**.
@@ -142,8 +160,8 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 
 **Hybrid by kind:**
 
-1. **OLTP records (SPA/API/agent CRUD):** **Alternative A** — physical typed relation per certified DP version in schema `gratia_records`.  
-2. **Optional overflow:** column `extras jsonb` on that table for non-indexed extension keys (bounded size); **not** the query path for declared indexed fields.  
+1. **OLTP records (SPA/API/agent CRUD):** **Alternative A** — physical typed relation per certified DP version in schema `gratia_records` (**≤32** typed user fields).  
+2. **Nested blob:** at most one user field of type `jsonb` inside that budget — not a shadow EAV for “extra columns”.  
 3. **Analytics (`kind=tabular` large scans):** optional later materialize to Parquet (**D**); does not replace A for transactional CRUD.
 
 **JSONB-only shared table is explicitly out** as the system of record for high-volume filter/join workloads.
@@ -202,14 +220,51 @@ HTTP API / SPA
 
 ---
 
-## 6. Schema evolution
+## 6. Schema evolution and data migration
 
 1. Edit draft schema on new version (`2.0.0`) while `1.x` stays production.  
-2. Certify `2.0.0` → create new physical table.  
-3. Migration job: map columns (add/drop/cast) `v1 → v2`; dual-read flag optional.  
-4. Rebind agents to new DP version; deprecate `1.x`.  
+2. Certify `2.0.0` → **create a new physical table** (`…_v2_0`).  
+3. Optionally run **`MigrateRecordsJob`** (see below).  
+4. Rebind agents / cut traffic to `2.0.0`; deprecate `1.x` when lag is drained.  
 
-Breaking changes never ALTER production relation in place without a version.
+Breaking changes never `ALTER` the live production relation in place.
+
+### 6.1 Are rows migrated?
+
+**Yes, when requested** — not automatic on certify. Certify only creates the empty `v2` table. Migration is an explicit job with a column mapping:
+
+```json
+{
+  "from_version": "1.0.0",
+  "to_version": "2.0.0",
+  "mapping": {
+    "party_name": "party_name",
+    "amount_eur": "amount_cents",
+    "signed_at": "signed_at"
+  },
+  "casts": { "amount_eur": "amount_eur * 100" },
+  "drop_unmapped": true
+}
+```
+
+- Unmapped source columns → dropped (or copied into the single `jsonb` extras field if present and configured).  
+- New required columns without default → job fails until defaults/`COALESCE` provided.  
+- Idempotent upsert into `v2` on `external_key` (or declared PK).
+
+### 6.2 Many rows (high volume)
+
+Do **not** run a single multi-hour transaction.
+
+| Technique | Behavior |
+|-----------|----------|
+| **Batched job** | `MigrateRecordsJob` pages by `id` / `external_key` (e.g. 1k–10k rows), short txs, heartbeat, resumable |
+| **Throttle** | Configurable sleep / max rows per tick so ingest/API keep working |
+| **Online cutover** | Dual-write optional (writers fan-out to v1+v2) while backfill runs; then flip `live_version` |
+| **Verify** | Count + checksum sample (`attrs_hash` / PK set diff) before deprecating v1 |
+| **Huge tables** | Prefer `INSERT INTO v2 SELECT … FROM v1` in batches with key ranges; avoid one giant `CREATE TABLE AS`; consider partitioning v2 before backfill if time-keyed |
+| **Failure** | DLQ batch offsets; v1 remains source of truth until verify passes |
+
+SLA posture: migration of tens of millions of rows is an **ops job** (hours, resumable), not a certify HTTP request. UI/API expose progress (`moved`, `failed`, `eta` optional).
 
 ---
 
@@ -279,11 +334,13 @@ Risks: DDL in prod paths; schema evolution; PII leakage via tools; runaway table
 ## 12. Grill decisions (before code)
 
 1. Extractor v1: document-as-record metadata only vs LLM structured extract?  
-2. Max fields per DP? (propose 64 indexed + `extras`).  
+2. ~~Max fields?~~ **Locked: 32 user fields** (+ system cols; ≤1 user `jsonb`).  
 3. Partition key: optional in schema vs always `created_at` for large DPs?  
 4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
 5. RBAC: reuse `knowledge.*` vs new `data_products.records_read/write`?  
-6. Multi-tenant later: table-per-DP still OK under `gratia_records`?
+6. Multi-tenant later: table-per-DP still OK under `gratia_records`?  
+7. Dual-write during migrate: default off vs opt-in per DP?  
+8. Batch size / max runtime defaults for `MigrateRecordsJob`?
 
 ---
 
@@ -300,8 +357,10 @@ Risks: DDL in prod paths; schema evolution; PII leakage via tools; runaway table
 | Question | Answer |
 |----------|--------|
 | JSONB attrs table? | **Not** the system of record for high-volume query/join. |
-| Alternative? | **Typed physical table per certified DP version** (+ small `extras` jsonb); Parquet/DuckDB only for analytics kinds. |
+| Alternative? | **Typed physical table per certified DP version** (≤1 user `jsonb`); Parquet/DuckDB only for analytics kinds. |
+| Field limit / types? | **32** user fields; `text\|boolean\|int4\|int8\|numeric\|timestamptz\|date\|uuid\|jsonb`. |
 | When are fields declared? | Draft at promote; **required and frozen at certify**; evolve via new DP version. |
+| New version migrate? | New table always; **optional** batched `MigrateRecordsJob` (resumable) — not inside certify. |
 | Lazy MVP? | **No** — P0 schema contract → P1 DDL → P2 API → P3 tools → P4 ingest → P5 scale. |
 
 *End of plan.*
