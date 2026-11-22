@@ -2,7 +2,7 @@
 
 > Status: **P0/P1 implemented** (shell, tokens, rail collapse, Home/KPI classes).  
 > **Punto 1 (agent editor):** shipped — Try drawer + sticky TOC ([`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md)).  
-> **Parked for later:** overviews hero, Metrics dedupe, list KPI→filter migration (§15).  
+> **Parked for later:** Metrics dedupe, list KPI→filter migration (§15). **#2 overviews hero shipped.**  
 > Scope: Gratia Console `/admin/*` (`AdminLayout`, overviews, KPIs, shell, theme).  
 > Related: [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) · [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) · [`ui-components.md`](ui-components.md) · [`PRODUCT_MAP.md`](PRODUCT_MAP.md)
 
@@ -308,7 +308,7 @@ Complexity / change / risk (no calendar estimates).
 | **P1 KPI CSS** | `KpiHero` vs `KpiFilter` classes; migrate Agents/Knowledge | S / ~150 / low | Existing E2E KPI tests | ✅ classes; full list migrate parked |
 | **P2 Agent editor** | Try drawer + sticky TOC — see `PLAN_AGENT_EDITOR_UX.md` | M / ~400 / low | Edit smoke + jump/Try E2E | ✅ |
 | **P2 Metrics** | Dedupe vs Home; optional sparklines | M / depends on API / medium | Metrics page | ⏸ parked |
-| **P2 Overviews** | Align 5 section overviews to hero pattern | M / ~400 / medium | Overview smoke | ⏸ parked |
+| **P2 Overviews** | Align 5 section overviews to hero pattern | M / ~400 / medium | Overview smoke | ✅ shipped |
 
 **Out of scope this plan:** multi-project, React rewrite, new chart library, merging gm+g2 into one file (document debt only).
 
@@ -354,20 +354,18 @@ Complexity / change / risk (no calendar estimates).
 
 ## 14. Summary
 
-IA stays Foundry-like. P0/P1 shell+tokens+rail+Home shipped. **Punto 1 (agent editor Try + TOC) shipped.** Remaining hub/KPI/Metrics work is parked in §15 (next: overviews hero when resumed).
+IA stays Foundry-like. P0/P1 shell+tokens+rail+Home shipped. **Punto 1 (agent editor Try + TOC) shipped. Punto 2 (section overviews hero) shipped** — Operate/Discover/Build/Manage/Product use `g2-kpis--hero` + status strip / metric-row + letter shortcuts. Remaining: Metrics dedupe (#3), list KPI→filter (#4).
 
 ---
 
-## 15. Parked backlog (después del punto 1)
-
-Do **not** start these until agent-editor jump nav is accepted or explicitly deferred.
+## 15. Parked backlog (después del punto 2)
 
 | # | Item | Functional UX (what the user feels) | When to pick up |
 |---|------|--------------------------------------|-----------------|
-| **2** | Section overviews hero | Discover/Build/Operate/Manage Overview still feel like flat KPI walls; user cannot tell “what needs me” vs inventory | After editor |
+| **2** | Section overviews hero | Shared hero + Attention/Pulse or corpus heroes; letter marks | ✅ shipped |
 | **3** | Metrics vs Home | Opening Metrics after Home feels like a clone; no clear “deep dashboard” job | After #2 or with FinOps ask |
 | **4** | List KPI → filter migrate | Agents/Knowledge clickable counts still look like platform KPIs; filters don’t read as filters | After CSS pattern is reused on 2+ lists |
 | — | Token debt (gm vs g2 merge) | Docs only until a chrome pass needs one token file | Opportunistic |
 | — | Multi-project / Playground-in-banner / Eval rail collapse | Product asks only | Explicit request |
 
-Point-by-point order with the user: **1 (editor) → then 2 → 3 → 4**.
+Point-by-point order with the user: **1 ✅ → 2 ✅ → then 3 → 4**.

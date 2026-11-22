@@ -13,128 +13,55 @@ export const prerender = true;
       <div class="g2-page__head-main">
         <div class="g2-page__title-row">
           <h1 class="g2-page__title" x-text="t('buildOverview.title', 'Build Overview')"></h1>
-          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-build-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
         </div>
-        <p class="g2-page__sub" x-text="t('buildOverview.subtitle', 'What you build: models, agents, tools and sandboxes at a glance.')"></p>
+        <p class="g2-page__sub" x-text="t('buildOverview.subtitle', 'What is ready to build: agents, models, tools and sandboxes.')"></p>
       </div>
       <div class="g2-header-actions">
         <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('buildOverview.updated', 'Updated {date}', { date: fmtDateTime(overview.checked_at) })"></span>
+        <a class="g2-btn g2-btn--primary" href="/admin/build/agents/edit/?id=new" x-text="t('buildOverview.newAgent', 'New agent')"></a>
         <button type="button" class="g2-btn" @click="load()" data-testid="v2-build-refresh">
           ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
         </button>
+        <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-build-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
       </div>
     </header>
 
-    <!-- Built components -->
-    <div class="g2-sec__title-row">
-        <h3 class="g2-section-title" x-text="t('buildOverview.buildingBlocks', 'Building blocks')"></h3>
-        <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('blocks')" data-testid="v2-build-blocks-help" :aria-label="helpTitle('blocks')" :title="helpTitle('blocks')">ℹ</button>
-      </div>
-    <div class="g2-kpis" data-testid="v2-build-blocks">
-      <a class="g2-kpi g2-kpi--link" href="/admin/build/models">
-        <span class="g2-kpi__label" x-text="t('common.models', 'Models')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.llms)"></span>
-        <span class="g2-kpi__detail" x-text="t('buildOverview.countEnabled', '{count} enabled', { count: fmtNum(platform.llms_enabled) })"></span>
-      </a>
-      <div class="g2-kpi g2-kpi--static">
+    <h3 class="g2-section-title" x-text="t('buildOverview.buildingBlocks', 'Building blocks')"></h3>
+    <div class="g2-kpis g2-kpis--hero" data-testid="v2-build-blocks">
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/build/agents">
         <span class="g2-kpi__label" x-text="t('common.agents', 'Agents')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.agents)"></span>
-        <span class="g2-kpi__detail" x-text="t('buildOverview.countEnabled', '{count} enabled', { count: fmtNum(platform.agents_enabled) })"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
+        <span class="g2-kpi__value" x-text="fmtNum(platform.agents_enabled)"></span>
+        <span class="g2-kpi__detail" x-text="t('buildOverview.ofTotal', '{n} total', { n: fmtNum(platform.agents) })"></span>
+      </a>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/build/models">
+        <span class="g2-kpi__label" x-text="t('common.models', 'Models')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.llms_enabled)"></span>
+        <span class="g2-kpi__detail" x-text="t('buildOverview.ofTotal', '{n} total', { n: fmtNum(platform.llms) })"></span>
+      </a>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/build/tools">
         <span class="g2-kpi__label" x-text="t('common.tools', 'Tools')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.tools)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
+      </a>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/build/sandboxes">
         <span class="g2-kpi__label" x-text="t('buildOverview.mcpServers', 'MCP servers')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.mcp_servers)"></span>
-      </div>
+      </a>
     </div>
 
-    <!-- Model catalog -->
-    <div class="g2-sec__title-row">
-        <h3 class="g2-section-title" x-text="t('buildOverview.modelCatalog', 'Model catalog')"></h3>
-        <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('catalog')" data-testid="v2-build-catalog-help" :aria-label="helpTitle('catalog')" :title="helpTitle('catalog')">ℹ</button>
-      </div>
-    <div class="g2-kpis">
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('buildOverview.chatLlms', 'Chat LLMs')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(chatLLMs)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('buildOverview.embeddingModels', 'Embedding models')"></span>
-        <span class="g2-kpi__value">—</span>
-      </div>
+    <div class="g2-metric-row" data-testid="v2-build-usage" x-show="loaded">
+      <span><strong x-text="fmtNum(requests24h)"></strong> <span x-text="t('buildOverview.requests24h', 'Requests (24h)')"></span></span>
+      <span><strong x-text="fmtNum(tokens24h)"></strong> <span x-text="t('buildOverview.tokens24h', 'Tokens (24h)')"></span></span>
+      <span><strong x-text="fmtNum(sessions.active_24h)"></strong> <span x-text="t('buildOverview.sessions24h', 'Active sessions (24h)')"></span></span>
     </div>
 
-    <!-- Chat usage driven by built agents/models -->
-    <div class="g2-sec__title-row">
-        <h3 class="g2-section-title" x-text="t('buildOverview.usage', 'Usage')"></h3>
-        <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('usage')" data-testid="v2-build-usage-help" :aria-label="helpTitle('usage')" :title="helpTitle('usage')">ℹ</button>
-      </div>
-    <div class="g2-kpis" data-testid="v2-build-usage">
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('buildOverview.requests24h', 'Requests (24h)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(requests24h)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('buildOverview.tokens24h', 'Tokens (24h)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(tokens24h)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('buildOverview.sessions24h', 'Active sessions (24h)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(sessions.active_24h)"></span>
-      </div>
-    </div>
-
-    <!-- Hub shortcuts -->
-    <div class="g2-sec__title-row">
-        <h3 class="g2-section-title" x-text="t('common.build', 'Build')"></h3>
-        <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('hub')" data-testid="v2-build-hub-help" :aria-label="helpTitle('hub')" :title="helpTitle('hub')">ℹ</button>
-      </div>
+    <h3 class="g2-section-title" x-text="t('common.build', 'Build')"></h3>
     <div class="g2-quick">
-      <a class="g2-quick__card" href="/admin/build/models">
-        <span class="g2-quick__icon">🎛</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.models">Models</span>
-          <span class="g2-quick__desc" data-i18n="home.modelsCatalog">LLM & embedding catalog</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/build/agents">
-        <span class="g2-quick__icon">🤖</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.agents">Agents</span>
-          <span class="g2-quick__desc" data-i18n="buildOverview.crudAgents">CRUD & run agents</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/build/data-agents">
-        <span class="g2-quick__icon">🧭</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.dataAgents">Data Agents</span>
-          <span class="g2-quick__desc" data-i18n="buildOverview.dataAgents">Data-oriented agents</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/build/tools">
-        <span class="g2-quick__icon">🛠</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.tools">Tools</span>
-          <span class="g2-quick__desc" data-i18n="buildOverview.customMcp">Custom & MCP tools</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/build/sandboxes">
-        <span class="g2-quick__icon">📦</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.sandboxes">Sandboxes</span>
-          <span class="g2-quick__desc" data-i18n="buildOverview.sandboxExec">MCP execution sandboxes</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/build/playground">
-        <span class="g2-quick__icon">🎮</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.playground">Playground</span>
-          <span class="g2-quick__desc" data-i18n="buildOverview.chatTest">Chat & test agents</span>
-        </span>
-      </a>
+      <a class="g2-quick__card" href="/admin/build/agents"><span class="g2-quick__mark" aria-hidden="true">A</span><span><span class="g2-quick__title" data-i18n="common.agents">Agents</span><span class="g2-quick__desc" data-i18n="buildOverview.crudAgents">CRUD & run agents</span></span></a>
+      <a class="g2-quick__card" href="/admin/build/models"><span class="g2-quick__mark" aria-hidden="true">M</span><span><span class="g2-quick__title" data-i18n="common.models">Models</span><span class="g2-quick__desc" data-i18n="home.modelsCatalog">LLM & embedding catalog</span></span></a>
+      <a class="g2-quick__card" href="/admin/build/tools"><span class="g2-quick__mark" aria-hidden="true">T</span><span><span class="g2-quick__title" data-i18n="common.tools">Tools</span><span class="g2-quick__desc" data-i18n="buildOverview.customMcp">Custom & MCP tools</span></span></a>
+      <a class="g2-quick__card" href="/admin/build/sandboxes"><span class="g2-quick__mark" aria-hidden="true">S</span><span><span class="g2-quick__title" data-i18n="common.sandboxes">Sandboxes</span><span class="g2-quick__desc" data-i18n="buildOverview.sandboxExec">MCP execution sandboxes</span></span></a>
+      <a class="g2-quick__card" href="/admin/build/data-agents"><span class="g2-quick__mark" aria-hidden="true">D</span><span><span class="g2-quick__title" data-i18n="common.dataAgents">Data Agents</span><span class="g2-quick__desc" data-i18n="buildOverview.dataAgents">Data-oriented agents</span></span></a>
+      <a class="g2-quick__card" href="/admin/build/playground"><span class="g2-quick__mark" aria-hidden="true">P</span><span><span class="g2-quick__title" data-i18n="common.playground">Playground</span><span class="g2-quick__desc" data-i18n="buildOverview.chatTest">Chat & test agents</span></span></a>
     </div>
 
     <div x-show="loading" class="g2-empty" x-text="t('buildOverview.loading', 'Loading…')"></div>
@@ -271,18 +198,6 @@ export const prerender = true;
     });
   </script>
 
-  <style>
-    .g2-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; }
-    .g2-quick__card {
-      display: flex; align-items: flex-start; gap: 0.6rem; text-decoration: none;
-      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
-      padding: 0.85rem 1rem; color: var(--g2-text-1);
-    }
-    .g2-quick__card:hover { border-color: var(--g2-border-strong); background: var(--g2-surface-2); }
-    .g2-quick__icon { font-size: 1.1rem; opacity: 0.9; }
-    .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
-    .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
-  </style>
   <style is:global>
     .g2-page__head-main { min-width: 0; }
     .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }

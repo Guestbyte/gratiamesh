@@ -25,7 +25,8 @@ test.describe('Product menu (v2)', () => {
     await expect(page.getByTestId('v2-product-refresh')).toBeVisible();
 
     const kpis = page.getByTestId('v2-product-chat-kpis').locator('.g2-kpi');
-    await expect(kpis.first()).toContainText(/Sessions|Sesiones/);
+    await expect(kpis.first()).toContainText(/Active sessions|Sesiones activas|Sessions|Sesiones/);
+    await expect(page.getByTestId('v2-product-docs-kpis')).toBeVisible();
   });
 
   test('My Documents page renders uploader and empty table gracefully', async ({ page }) => {

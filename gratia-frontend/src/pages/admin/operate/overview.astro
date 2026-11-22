@@ -13,175 +13,87 @@ export const prerender = true;
       <div class="g2-page__head-main">
         <div class="g2-page__title-row">
           <h1 class="g2-page__title" x-text="t('operateOverview.title', 'Operate Overview')"></h1>
-          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-operate-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
         </div>
-        <p class="g2-page__sub" x-text="t('operateOverview.subtitle', 'System health, background jobs and platform resources at a glance.')"></p>
+        <p class="g2-page__sub" x-text="t('operateOverview.subtitle', 'What needs attention: health, jobs, approvals and alerts.')"></p>
       </div>
       <div class="g2-header-actions">
         <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('operateOverview.updated', 'Updated {date}', { date: fmtDateTime(overview.checked_at) })"></span>
+        <a class="g2-btn g2-btn--primary" href="/admin/operate/jobs?status=failed" x-text="t('operateOverview.viewFailed', 'View failed jobs')"></a>
         <button type="button" class="g2-btn" @click="loadOverview()" data-testid="v2-operate-refresh">
           ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
         </button>
+        <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-operate-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
       </div>
     </header>
 
-    <!-- Health -->
-    <div class="g2-sec__title-row">
-      <h3 class="g2-section-title" x-text="t('operateOverview.systemHealth', 'System health')"></h3>
-      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('health')" data-testid="v2-operate-help-health" :aria-label="helpTitle('health')" :title="helpTitle('health')">ℹ</button>
-    </div>
-    <div class="g2-kpis" data-testid="v2-operate-health">
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('operateOverview.overall', 'Overall')"></span>
-        <span class="g2-kpi__value" :class="overallClass" x-text="overview.health_status || '—'"></span>
+    <!-- Status strip: overall + exceptions only -->
+    <div class="g2-status-strip" data-testid="v2-operate-health">
+      <div class="g2-status-strip__overall">
+        <span class="g2-status-strip__dot" :class="overallDot" aria-hidden="true"></span>
+        <span x-text="t('operateOverview.overall', 'Overall')"></span>
+        <span :class="overallClass" x-text="overview.health_status || '—'"></span>
       </div>
-      <template x-for="h in healthComponents" :key="h.name" x-show="h.name !== 'overall'">
-        <div class="g2-kpi g2-kpi--static">
-          <span class="g2-kpi__label" x-text="labelFor(h.name)"></span>
-          <span class="g2-kpi__value" :class="badgeClass(h.status)" x-text="h.status || '—'"></span>
-          <span class="g2-kpi__detail" x-show="h.latency_ms" x-text="`${h.latency_ms}ms`"></span>
-        </div>
-      </template>
+      <div class="g2-status-strip__items" x-show="exceptionComponents.length">
+        <template x-for="h in exceptionComponents" :key="h.name">
+          <span class="g2-status-strip__item" :class="badgeClass(h.status)">
+            <span x-text="labelFor(h.name)"></span>
+            <span x-text="h.status || '—'"></span>
+            <span x-show="h.latency_ms" x-text="` · ${h.latency_ms}ms`"></span>
+          </span>
+        </template>
+      </div>
+      <span class="g2-toolbar__count" x-show="!exceptionComponents.length && loaded" x-text="t('operateOverview.allHealthy', 'All components healthy')"></span>
     </div>
 
-    <!-- Background jobs -->
-    <div class="g2-sec__title-row">
-      <h3 class="g2-section-title" x-text="t('operateOverview.backgroundJobs', 'Background jobs')"></h3>
-      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('jobs')" data-testid="v2-operate-help-jobs" :aria-label="helpTitle('jobs')" :title="helpTitle('jobs')">ℹ</button>
-    </div>
-    <div class="g2-kpis" data-testid="v2-operate-jobs">
-      <a class="g2-kpi g2-kpi--link" href="/admin/operate/jobs">
-        <span class="g2-kpi__label" x-text="t('operateOverview.pending', 'Pending')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.jobs_pending)"></span>
-      </a>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('operateOverview.running', 'Running')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.jobs_running)"></span>
-      </div>
-      <a class="g2-kpi g2-kpi--link" href="/admin/operate/jobs?status=failed">
-        <span class="g2-kpi__label" x-text="t('operateOverview.failed', 'Failed')"></span>
+    <!-- Attention hero -->
+    <h3 class="g2-section-title" x-text="t('operateOverview.attention', 'Attention')"></h3>
+    <div class="g2-kpis g2-kpis--hero" data-testid="v2-operate-jobs">
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/jobs?status=failed">
+        <span class="g2-kpi__label" x-text="t('operateOverview.failed', 'Failed jobs')"></span>
         <span class="g2-kpi__value" :class="Number(platform.failed_jobs || 0) > 0 ? 'g2-status off' : 'g2-status ok'" x-text="fmtNum(platform.failed_jobs)"></span>
       </a>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('operateOverview.apiKeys', 'API keys')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.api_keys)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static" data-testid="v2-operate-channels">
-        <span class="g2-kpi__label" x-text="t('operateOverview.channels', 'Agent channels')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.channels)"></span>
-        <span class="g2-kpi__detail" x-text="t('operateOverview.channelsEnabled', '{count} enabled', { count: fmtNum(platform.channels_enabled) })"></span>
-      </div>
-    </div>
-
-    <!-- Chat activity -->
-    <div class="g2-sec__title-row">
-      <h3 class="g2-section-title" x-text="t('operateOverview.chatActivity', 'Chat activity')"></h3>
-      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('chat')" data-testid="v2-operate-help-chat" :aria-label="helpTitle('chat')" :title="helpTitle('chat')">ℹ</button>
-    </div>
-    <div class="g2-kpis" data-testid="v2-operate-activity">
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('operateOverview.sessionsTotal', 'Sessions total')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(sessions.total)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('operateOverview.active24h', 'Active (24h)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(sessions.active_24h)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('operateOverview.messagesStored', 'Messages stored')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(sessions.messages_total)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('operateOverview.tokens7d', 'Tokens (7d)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(totalTokens7d)"></span>
-      </div>
-    </div>
-
-    <!-- Inventory -->
-    <div class="g2-sec__title-row">
-      <h3 class="g2-section-title" x-text="t('operateOverview.resources', 'Resources')"></h3>
-      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('resources')" data-testid="v2-operate-help-resources" :aria-label="helpTitle('resources')" :title="helpTitle('resources')">ℹ</button>
-    </div>
-    <div class="g2-kpis g2-kpis--auto" data-testid="v2-operate-resources">
-      <a class="g2-kpi g2-kpi--link" href="/admin/manage/users">
-        <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.users)"></span>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/jobs">
+        <span class="g2-kpi__label" x-text="t('operateOverview.pending', 'Pending')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.jobs_pending)"></span>
+        <span class="g2-kpi__detail" x-text="t('operateOverview.runningDetail', '{n} running', { n: fmtNum(platform.jobs_running) })"></span>
       </a>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.agents', 'Agents')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.agents)"></span>
-      </div>
-      <a class="g2-kpi g2-kpi--link" href="/admin/build/models">
-        <span class="g2-kpi__label" x-text="t('common.models', 'Models')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.llms)"></span>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/approvals">
+        <span class="g2-kpi__label" x-text="t('common.approvals', 'Approvals')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.hitl_pending)"></span>
       </a>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.knowledge', 'Knowledge')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.datasources', 'Datasources')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.tools', 'Tools')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.tools)"></span>
-      </div>
-    </div>
-
-    <!-- Hub shortcuts -->
-    <div class="g2-sec__title-row">
-      <h3 class="g2-section-title" x-text="t('common.operate', 'Operate')"></h3>
-      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('hub')" data-testid="v2-operate-help-hub" :aria-label="helpTitle('hub')" :title="helpTitle('hub')">ℹ</button>
-    </div>
-    <div class="g2-kpis g2-kpis--auto" data-testid="v2-operate-alerts">
-      <a class="g2-kpi g2-kpi--link" href="/admin/operate/alerts">
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/alerts" data-testid="v2-operate-alerts">
         <span class="g2-kpi__label" x-text="t('operateOverview.alerts24h', 'Alerts (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(alerts.firings_24h)"></span>
         <span class="g2-kpi__detail" x-show="alerts.smtp_configured === false" x-text="t('operateOverview.alertsNoSMTP', 'no SMTP')"></span>
       </a>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.sent', 'Sent')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum((alerts.firings_by_status || {}).sent)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.skipped', 'Skipped')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum((alerts.firings_by_status || {}).skipped)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
-        <span class="g2-kpi__value" :class="Number((alerts.firings_by_status || {}).failed || 0) > 0 ? 'g2-status off' : ''" x-text="fmtNum((alerts.firings_by_status || {}).failed)"></span>
+    </div>
+
+    <!-- Pulse → Metrics -->
+    <h3 class="g2-section-title" x-text="t('operateOverview.pulse', 'Pulse')"></h3>
+    <div class="g2-kpis g2-kpis--hero" data-testid="v2-operate-activity">
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/metrics">
+        <span class="g2-kpi__label" x-text="t('operateOverview.active24h', 'Active sessions (24h)')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(sessions.active_24h)"></span>
+      </a>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/metrics">
+        <span class="g2-kpi__label" x-text="t('operateOverview.tokens7d', 'Tokens (7d)')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(totalTokens7d)"></span>
+      </a>
+      <div class="g2-kpi g2-kpi--hero g2-kpi--static" data-testid="v2-operate-channels">
+        <span class="g2-kpi__label" x-text="t('operateOverview.channels', 'Channels enabled')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.channels_enabled)"></span>
       </div>
     </div>
+
+    <h3 class="g2-section-title" x-text="t('common.operate', 'Operate')"></h3>
     <div class="g2-quick">
-      <a class="g2-quick__card" href="/admin/operate/jobs">
-        <span class="g2-quick__icon">📟</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.jobs">Jobs</span>
-          <span class="g2-quick__desc" data-i18n="operateOverview.jobsDesc">Background queue & filters</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/operate/autoscaling">
-        <span class="g2-quick__icon">⚖</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.autoscaling">Autoscaling</span>
-          <span class="g2-quick__desc" data-i18n="operateOverview.autoscalingDesc">Scaler events & dry-run audit</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/operate/metrics">
-        <span class="g2-quick__icon">📉</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.metrics">Metrics</span>
-          <span class="g2-quick__desc" data-i18n="operateOverview.metricsDesc">Chat usage & top consumers</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/operate/eval-datasets" data-testid="v2-operate-quick-eval">
-        <span class="g2-quick__icon">🧪</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.evalDatasets">Eval datasets</span>
-          <span class="g2-quick__desc" data-i18n="operateOverview.evalDesc">Golden sets, suites &amp; runs</span>
-        </span>
-      </a>
+      <a class="g2-quick__card" href="/admin/operate/jobs"><span class="g2-quick__mark" aria-hidden="true">J</span><span><span class="g2-quick__title" data-i18n="common.jobs">Jobs</span><span class="g2-quick__desc" data-i18n="operateOverview.jobsDesc">Background queue & filters</span></span></a>
+      <a class="g2-quick__card" href="/admin/operate/runs"><span class="g2-quick__mark" aria-hidden="true">R</span><span><span class="g2-quick__title" data-i18n="common.runs">Runs</span><span class="g2-quick__desc" x-text="t('operateOverview.runsDesc', 'Agent run history')"></span></span></a>
+      <a class="g2-quick__card" href="/admin/operate/approvals"><span class="g2-quick__mark" aria-hidden="true">A</span><span><span class="g2-quick__title" data-i18n="common.approvals">Approvals</span><span class="g2-quick__desc" x-text="t('operateOverview.approvalsDesc', 'HITL pending inbox')"></span></span></a>
+      <a class="g2-quick__card" href="/admin/operate/alerts"><span class="g2-quick__mark" aria-hidden="true">!</span><span><span class="g2-quick__title" data-i18n="common.alerts">Alerts</span><span class="g2-quick__desc" x-text="t('operateOverview.alertsDesc', 'Firings and rules')"></span></span></a>
+      <a class="g2-quick__card" href="/admin/operate/metrics"><span class="g2-quick__mark" aria-hidden="true">M</span><span><span class="g2-quick__title" data-i18n="common.metrics">Metrics</span><span class="g2-quick__desc" data-i18n="operateOverview.metricsDesc">Chat usage & top consumers</span></span></a>
+      <a class="g2-quick__card" href="/admin/operate/eval-datasets" data-testid="v2-operate-quick-eval"><span class="g2-quick__mark" aria-hidden="true">E</span><span><span class="g2-quick__title" data-i18n="common.evalDatasets">Eval datasets</span><span class="g2-quick__desc" data-i18n="operateOverview.evalDesc">Golden sets, suites &amp; runs</span></span></a>
+      <a class="g2-quick__card" href="/admin/operate/autoscaling"><span class="g2-quick__mark" aria-hidden="true">S</span><span><span class="g2-quick__title" data-i18n="common.autoscaling">Autoscaling</span><span class="g2-quick__desc" data-i18n="operateOverview.autoscalingDesc">Scaler events & dry-run audit</span></span></a>
     </div>
 
     <div x-show="loading" class="g2-empty" x-text="t('operateOverview.loading', 'Loading…')"></div>
@@ -291,6 +203,19 @@ export const prerender = true;
           if (s === 'degraded') return 'g2-status warn';
           return s ? 'g2-status off' : 'g2-status muted';
         },
+        get overallDot() {
+          const s = this.overview.health_status;
+          if (s === 'ok' || s === 'healthy') return 'ok';
+          if (s === 'degraded') return 'warn';
+          return s ? 'off' : '';
+        },
+        get exceptionComponents() {
+          return (this.healthComponents || []).filter((h) => {
+            if (!h || h.name === 'overall') return false;
+            const s = h.status;
+            return s && s !== 'ok' && s !== 'healthy';
+          });
+        },
         get totalTokens7d() {
           const c = this.overview.chat_combined || {};
           const w = c.last_7d || {};
@@ -349,18 +274,6 @@ export const prerender = true;
     });
   </script>
 
-  <style>
-    .g2-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; }
-    .g2-quick__card {
-      display: flex; align-items: flex-start; gap: 0.6rem; text-decoration: none;
-      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
-      padding: 0.85rem 1rem; color: var(--g2-text-1);
-    }
-    .g2-quick__card:hover { border-color: var(--g2-border-strong); background: var(--g2-surface-2); }
-    .g2-quick__icon { font-size: 1.1rem; opacity: 0.9; }
-    .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
-    .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
-  </style>
   <style is:global>
     .g2-page__head-main { min-width: 0; }
     .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }

@@ -12,120 +12,52 @@ export const prerender = true;
     <header class="g2-page__header">
       <div>
         <h1 class="g2-page__title" x-text="t('manageOverview.title', 'Manage Overview')"></h1>
-        <p class="g2-page__sub" x-text="t('manageOverview.subtitle', 'Who has access and how the platform is configured.')"></p>
+        <p class="g2-page__sub" x-text="t('manageOverview.subtitle', 'Who has access and how the platform is governed.')"></p>
       </div>
       <div class="g2-header-actions">
         <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('manageOverview.updated', 'Updated {date}', { date: fmtDateTime(overview.checked_at) })"></span>
+        <a class="g2-btn g2-btn--primary" href="/admin/manage/users" x-text="t('manageOverview.openUsers', 'Users')"></a>
         <button type="button" class="g2-btn" @click="load()" data-testid="v2-manage-refresh">
           ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
         </button>
       </div>
     </header>
 
-    <!-- Access KPIs -->
     <h3 class="g2-section-title" x-text="t('manageOverview.access', 'Access')"></h3>
-    <div class="g2-kpis" data-testid="v2-manage-access">
-      <a class="g2-kpi g2-kpi--link" href="/admin/manage/users">
+    <div class="g2-kpis g2-kpis--hero" data-testid="v2-manage-access">
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/manage/users">
         <span class="g2-kpi__label" x-text="t('common.users', 'Users')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.users)"></span>
       </a>
-      <div class="g2-kpi g2-kpi--static">
+      <div class="g2-kpi g2-kpi--hero g2-kpi--static">
         <span class="g2-kpi__label" x-text="t('manageOverview.apiKeys', 'API keys')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.api_keys)"></span>
       </div>
-      <div class="g2-kpi g2-kpi--static" data-testid="v2-manage-channels">
-        <span class="g2-kpi__label" x-text="t('manageOverview.channels', 'Agent channels')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.channels)"></span>
-        <span class="g2-kpi__detail" x-text="t('manageOverview.channelsEnabled', '{count} enabled', { count: fmtNum(platform.channels_enabled) })"></span>
+      <div class="g2-kpi g2-kpi--hero g2-kpi--static" data-testid="v2-manage-channels">
+        <span class="g2-kpi__label" x-text="t('manageOverview.channels', 'Channels enabled')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.channels_enabled)"></span>
+        <span class="g2-kpi__detail" x-text="t('manageOverview.channelsTotal', '{n} total', { n: fmtNum(platform.channels) })"></span>
       </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('manageOverview.chatSessions', 'Chat sessions')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_sessions)"></span>
-        <span class="g2-kpi__detail" x-text="t('manageOverview.total', 'total')"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('manageOverview.messagesStored', 'Messages stored')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_messages)"></span>
-      </div>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/manage/identity">
+        <span class="g2-kpi__label" x-text="t('common.signIn', 'Sign-in')"></span>
+        <span class="g2-kpi__value" style="font-size:1rem" x-text="t('manageOverview.signInConfig', 'Configure')"></span>
+      </a>
     </div>
 
-    <!-- Configuration KPIs -->
-    <h3 class="g2-section-title" x-text="t('manageOverview.configuration', 'Configuration')"></h3>
-    <div class="g2-kpis g2-kpis--auto" data-testid="v2-manage-config">
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('manageOverview.llmModels', 'LLM models')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.llms)"></span>
-        <span class="g2-kpi__detail" x-text="t('manageOverview.countEnabled', '{count} enabled', { count: fmtNum(platform.llms_enabled) })"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.agents', 'Agents')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.agents)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.knowledge', 'Knowledge')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('common.datasources', 'Datasources')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)"></span>
-      </div>
+    <div class="g2-metric-row" data-testid="v2-manage-usage" x-show="loaded">
+      <span><strong x-text="fmtNum(users24h)"></strong> <span x-text="t('manageOverview.uniqueUsers24h', 'Unique users (24h)')"></span></span>
+      <span><strong x-text="fmtNum(requests24h)"></strong> <span x-text="t('manageOverview.requests24h', 'Requests (24h)')"></span></span>
+      <span><a href="/admin/operate/metrics" x-text="t('manageOverview.openMetrics', 'Open Metrics →')"></a></span>
     </div>
 
-    <!-- Usage snapshot -->
-    <h3 class="g2-section-title" x-text="t('manageOverview.usage', 'Usage')"></h3>
-    <div class="g2-kpis" data-testid="v2-manage-usage">
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('manageOverview.requests24h', 'Requests (24h)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(requests24h)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('manageOverview.tokens24h', 'Tokens (24h)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(tokens24h)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('manageOverview.uniqueUsers24h', 'Unique users (24h)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(users24h)"></span>
-      </div>
-    </div>
-
-    <!-- Hub shortcuts -->
     <h3 class="g2-section-title" x-text="t('common.manage', 'Manage')"></h3>
     <div class="g2-quick">
-      <a class="g2-quick__card" href="/admin/manage/users">
-        <span class="g2-quick__icon">👥</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.users">Users</span>
-          <span class="g2-quick__desc" data-i18n="manageOverview.usersDesc">Accounts, roles & API keys</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/manage/groups">
-        <span class="g2-quick__icon">👪</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.groups">Groups</span>
-          <span class="g2-quick__desc">Teams that inherit roles</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/manage/rbac">
-        <span class="g2-quick__icon">🔐</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.rbac">RBAC</span>
-          <span class="g2-quick__desc">Roles & permission matrix</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/manage/settings">
-        <span class="g2-quick__icon">⚙️</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.settings">Settings</span>
-          <span class="g2-quick__desc" data-i18n="manageOverview.settingsDesc">Branding, limits & quotas</span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/manage/import-export">
-        <span class="g2-quick__icon">📦</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="importExport.title">Import / Export</span>
-          <span class="g2-quick__desc" data-i18n="manageOverview.importExportDesc">Config bundles & history</span>
-        </span>
-      </a>
+      <a class="g2-quick__card" href="/admin/manage/users"><span class="g2-quick__mark" aria-hidden="true">U</span><span><span class="g2-quick__title" data-i18n="common.users">Users</span><span class="g2-quick__desc" data-i18n="manageOverview.usersDesc">Accounts, roles & API keys</span></span></a>
+      <a class="g2-quick__card" href="/admin/manage/groups"><span class="g2-quick__mark" aria-hidden="true">G</span><span><span class="g2-quick__title" data-i18n="common.groups">Groups</span><span class="g2-quick__desc" x-text="t('manageOverview.groupsDesc', 'Teams that inherit roles')"></span></span></a>
+      <a class="g2-quick__card" href="/admin/manage/rbac"><span class="g2-quick__mark" aria-hidden="true">R</span><span><span class="g2-quick__title" data-i18n="common.rbac">RBAC</span><span class="g2-quick__desc" x-text="t('manageOverview.rbacDesc', 'Roles & permission matrix')"></span></span></a>
+      <a class="g2-quick__card" href="/admin/manage/settings"><span class="g2-quick__mark" aria-hidden="true">S</span><span><span class="g2-quick__title" data-i18n="common.settings">Settings</span><span class="g2-quick__desc" data-i18n="manageOverview.settingsDesc">Branding, limits & quotas</span></span></a>
+      <a class="g2-quick__card" href="/admin/manage/audit"><span class="g2-quick__mark" aria-hidden="true">A</span><span><span class="g2-quick__title" data-i18n="common.audit">Audit</span><span class="g2-quick__desc" x-text="t('manageOverview.auditDesc', 'Admin action log')"></span></span></a>
+      <a class="g2-quick__card" href="/admin/manage/import-export"><span class="g2-quick__mark" aria-hidden="true">I</span><span><span class="g2-quick__title" data-i18n="importExport.title">Import / Export</span><span class="g2-quick__desc" data-i18n="manageOverview.importExportDesc">Config bundles & history</span></span></a>
     </div>
 
     <div x-show="loading" class="g2-empty" x-text="t('manageOverview.loading', 'Loading…')"></div>
@@ -187,16 +119,4 @@ export const prerender = true;
     });
   </script>
 
-  <style>
-    .g2-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; }
-    .g2-quick__card {
-      display: flex; align-items: flex-start; gap: 0.6rem; text-decoration: none;
-      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
-      padding: 0.85rem 1rem; color: var(--g2-text-1);
-    }
-    .g2-quick__card:hover { border-color: var(--g2-border-strong); background: var(--g2-surface-2); }
-    .g2-quick__icon { font-size: 1.1rem; opacity: 0.9; }
-    .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
-    .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
-  </style>
 </AdminLayout>

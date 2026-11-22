@@ -13,65 +13,46 @@ export const prerender = true;
       <div class="g2-page__head-main">
         <div class="g2-page__title-row">
           <h1 class="g2-page__title" x-text="t('productOverview.title', 'Product Overview')"></h1>
-          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-product-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
         </div>
-        <p class="g2-page__sub" x-text="t('productOverview.subtitle', 'End-user product at a glance: multi-user chat activity and personal documents.')"></p>
+        <p class="g2-page__sub" x-text="t('productOverview.subtitle', 'End-user product at a glance: chat activity and personal documents.')"></p>
       </div>
       <div class="g2-header-actions">
         <span class="g2-toolbar__count" x-show="overview.checked_at" x-text="t('productOverview.updated', 'Updated {date}', { date: fmtDateTime(overview.checked_at) })"></span>
+        <a class="g2-btn g2-btn--primary" href="/app/" data-testid="v2-product-quick-chat" x-text="t('common.chatApp', 'Open chat')"></a>
         <button type="button" class="g2-btn" @click="load()" data-testid="v2-product-refresh">
           ⟳ <span x-text="t('common.refresh', 'Refresh')"></span>
         </button>
+        <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-product-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
       </div>
     </header>
 
-    <!-- Chat KPIs -->
-    <div class="g2-sec__title-row">
-      <h3 class="g2-section-title" x-text="t('productOverview.chat', 'Chat')"></h3>
-      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('chat')" data-testid="v2-product-chat-help" :aria-label="helpTitle('chat')" :title="helpTitle('chat')">ℹ</button>
-    </div>
-    <div class="g2-kpis" data-testid="v2-product-chat-kpis">
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('productOverview.sessions', 'Sessions')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_sessions)"></span>
-        <span class="g2-kpi__detail" x-text="t('productOverview.total', 'total')"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('productOverview.messages', 'Messages')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_messages)"></span>
-      </div>
-      <div class="g2-kpi g2-kpi--static">
+    <h3 class="g2-section-title" x-text="t('productOverview.chat', 'Chat')"></h3>
+    <div class="g2-kpis g2-kpis--hero" data-testid="v2-product-chat-kpis">
+      <div class="g2-kpi g2-kpi--hero g2-kpi--static">
         <span class="g2-kpi__label" x-text="t('productOverview.active24h', 'Active sessions (24h)')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(sessions.active_24h)"></span>
       </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('productOverview.users', 'Users')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.users)"></span>
+      <div class="g2-kpi g2-kpi--hero g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('productOverview.uiUsers24h', 'UI users (24h)')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum((chatUI.last_24h || {}).unique_users)"></span>
       </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('productOverview.uiUsers24h', 'Active UI users (24h)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(chatUI.last_24h.unique_users)"></span>
+      <div class="g2-kpi g2-kpi--hero g2-kpi--static">
+        <span class="g2-kpi__label" x-text="t('productOverview.sessions', 'Sessions')"></span>
+        <span class="g2-kpi__value" x-text="fmtNum(platform.chat_sessions)"></span>
+        <span class="g2-kpi__detail" x-text="t('productOverview.messagesDetail', '{n} messages', { n: fmtNum(platform.chat_messages) })"></span>
       </div>
-      <div class="g2-kpi g2-kpi--static">
-        <span class="g2-kpi__label" x-text="t('productOverview.uiMessages24h', 'UI messages (24h)')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(chatUI.last_24h.requests)"></span>
-      </div>
-    </div>
-
-    <!-- Documents KPIs -->
-    <div class="g2-sec__title-row">
-      <h3 class="g2-section-title" x-text="t('productOverview.documentsSection', 'Documents')"></h3>
-      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('documents')" data-testid="v2-product-documents-help" :aria-label="helpTitle('documents')" :title="helpTitle('documents')">ℹ</button>
-    </div>
-    <div class="g2-kpis" data-testid="v2-product-docs-kpis">
-      <div class="g2-kpi g2-kpi--static">
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/product/my-documents" data-testid="v2-product-docs-kpis">
         <span class="g2-kpi__label" x-text="t('common.knowledge', 'Knowledge')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.knowledge)"></span>
-        <span class="g2-kpi__detail" x-text="t('productOverview.collections', 'collections (all)')"></span>
-      </div>
+        <span class="g2-kpi__detail" x-text="t('productOverview.collections', 'collections')"></span>
+      </a>
     </div>
 
-    <!-- Top chat users -->
+    <div class="g2-metric-row" x-show="loaded">
+      <span><strong x-text="fmtNum((chatUI.last_24h || {}).requests)"></strong> <span x-text="t('productOverview.uiMessages24h', 'UI messages (24h)')"></span></span>
+      <span><strong x-text="fmtNum(platform.users)"></strong> <span x-text="t('productOverview.users', 'Users')"></span></span>
+    </div>
+
     <div class="g2-sec__title-row">
       <h3 class="g2-section-title" x-text="t('productOverview.topUsers', 'Top users (24h)')"></h3>
       <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('topusers')" data-testid="v2-product-topusers-help" :aria-label="helpTitle('topusers')" :title="helpTitle('topusers')">ℹ</button>
@@ -101,26 +82,10 @@ export const prerender = true;
     </div>
     <p x-show="!loading && loaded && !topUsers.length" class="g2-empty" x-text="t('productOverview.noUsers', 'No chat activity from users in the last 24h.')"></p>
 
-    <!-- Quick links -->
-    <div class="g2-sec__title-row">
-      <h3 class="g2-section-title" x-text="t('productOverview.explore', 'Explore')"></h3>
-      <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('explore')" data-testid="v2-product-explore-help" :aria-label="helpTitle('explore')" :title="helpTitle('explore')">ℹ</button>
-    </div>
+    <h3 class="g2-section-title" x-text="t('productOverview.explore', 'Explore')"></h3>
     <div class="g2-quick">
-      <a class="g2-quick__card" href="/app/" data-testid="v2-product-quick-chat">
-        <span class="g2-quick__icon">💬</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.chatApp">Chat</span>
-          <span class="g2-quick__desc" x-text="t('productOverview.chatDesc', 'Open the end-user chat')"></span>
-        </span>
-      </a>
-      <a class="g2-quick__card" href="/admin/product/my-documents">
-        <span class="g2-quick__icon">📄</span>
-        <span>
-          <span class="g2-quick__title" data-i18n="common.myDocuments">My Documents</span>
-          <span class="g2-quick__desc" x-text="t('productOverview.myDocsDesc', 'Personal documents for RAG')"></span>
-        </span>
-      </a>
+      <a class="g2-quick__card" href="/app/"><span class="g2-quick__mark" aria-hidden="true">C</span><span><span class="g2-quick__title" data-i18n="common.chatApp">Chat</span><span class="g2-quick__desc" x-text="t('productOverview.chatDesc', 'Open the end-user chat')"></span></span></a>
+      <a class="g2-quick__card" href="/admin/product/my-documents"><span class="g2-quick__mark" aria-hidden="true">D</span><span><span class="g2-quick__title" data-i18n="common.myDocuments">My Documents</span><span class="g2-quick__desc" x-text="t('productOverview.myDocsDesc', 'Personal documents for RAG')"></span></span></a>
     </div>
 
     <div x-show="loading" class="g2-empty" x-text="t('productOverview.loading', 'Loading…')"></div>
@@ -161,13 +126,13 @@ export const prerender = true;
     </div>
   </div>
 
-  </div>
-
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2ProductOverview', () => ({
         loading: true,
         loaded: false,
+        helpSec: null,
+        helpCatalog: {},
         overview: {},
         platform: {},
         sessions: {},
@@ -222,18 +187,6 @@ export const prerender = true;
     });
   </script>
 
-  <style>
-    .g2-quick { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.75rem; }
-    .g2-quick__card {
-      display: flex; align-items: flex-start; gap: 0.6rem; text-decoration: none;
-      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
-      padding: 0.85rem 1rem; color: var(--g2-text-1);
-    }
-    .g2-quick__card:hover { border-color: var(--g2-border-strong); background: var(--g2-surface-2); }
-    .g2-quick__icon { font-size: 1.1rem; opacity: 0.9; }
-    .g2-quick__title { display: block; font-size: 0.9rem; font-weight: 600; }
-    .g2-quick__desc { display: block; font-size: 0.75rem; color: var(--g2-text-3); }
-  </style>
   <style is:global>
     .g2-page__head-main { min-width: 0; }
     .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
