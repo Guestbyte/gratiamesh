@@ -321,10 +321,10 @@ Query params use **real column names**, not `attrs.foo`.
 
 ## 9. Ingest materialization
 
-1. DP `source_type=knowledge` + `records_enabled` + extractor config in `source_config` (e.g. `output_schema` mapping, or deterministic path).  
-2. On `knowledge.reindex.finished` / sync complete → enqueue `MaterializeRecordsJob`.  
-3. Per new/changed document: produce 0..N record payloads → validate → upsert.  
-4. Failures → DLQ / findings; do not block RAG ingest.
+1. DP `source_type=knowledge` + `records_enabled` + extractor config in `source_config`.  
+2. On `knowledge.reindex.finished` / sync complete → enqueue `MaterializeRecordsJob` **only if** auto-materialize is enabled (does not block RAG).  
+3. Per new/changed document: extract → validate → **upsert** by `external_key` (insert or update). **No** full-table delete/reinsert on reindex.  
+4. Failures → DLQ / findings; RAG ingest stays successful even if extract fails.
 
 **Extractor v1 (grill locked):** LLM / structured extract → **0..N records per document** (always; no per-DP cardinality flag). Hard cap **50 records/doc** (truncate + warn in job log).  
 The model does **not** invent the field list: it receives the frozen `attribute_schema` (name, type, **description**, optional `extract_hint`) and must fill only those keys.  
@@ -361,9 +361,11 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 2. ~~Max fields?~~ **Locked: 32 user fields** (+ system cols; ≤1 user `jsonb`).  
 2b. ~~Cardinality/doc?~~ **Locked: B** — always 0..N per doc, hard cap 50 (simpler than a per-DP many/one flag).  
 2c. ~~Record identity / external_key?~~ **Locked: C** — if schema declares `natural_key` (business fields), upsert key = those values; else `{document_id}:{index}`.  
+2d. ~~RBAC?~~ **Locked: B** — `data_products.records_read` / `data_products.records_write` (not reuse knowledge.*).  
+2e. **Reindex vs records:** reindex rebuilds RAG chunks/vectors only. Record materialize is a **separate** job (triggered after sync/reindex *if* `auto_materialize`); always **upsert** by external_key — never blind truncate+reinsert of the whole table. Orphan policy grill below.  
 3. Partition key: optional in schema vs always `created_at` for large DPs?  
 4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
-5. RBAC: reuse `knowledge.*` vs new `data_products.records_read/write`?  
+5. ~~RBAC?~~ see 2d.  
 6. Multi-tenant later: table-per-DP still OK under `gratia_records`?  
 7. ~~Migrate job?~~ **Locked: no migrate job.** Same table; **ADD + DROP** (DROP with `gmConfirm` danger + API `confirm_destructive`).  
 8. Allow `float` in Console with money warning? (type already allowed)  
