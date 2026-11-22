@@ -71,6 +71,7 @@ Store on `data_products.attribute_schema` (JSONB document, **catalog metadata on
 {
   "version": 1,
   "primary_key": ["external_key"],
+  "natural_key": ["party_name", "signed_at"],
   "fields": [
     {
       "name": "external_key",
@@ -125,6 +126,8 @@ Store on `data_products.attribute_schema` (JSONB document, **catalog metadata on
 | Ingest/OCR text | Raw corpus the extractor reads; does not declare fields |
 
 Extractor prompt = system instructions + **full attribute_schema (names, types, descriptions, hints)** + document text/chunks → JSON object(s) validated against types before upsert.
+
+**Upsert key (grill locked C):** if `natural_key` is non-empty, `external_key` = stable hash/canonical join of those field values (plus `data_product_id` scope); if empty, `external_key` = `{document_id}:{index}` for that extract batch.
 
 **Hard limit:** **32 user fields** per DP version (excluding system columns). CertifyGate rejects schemas with more. Overflow beyond 32 is not supported via more columns — use another DP, normalize, or (sparingly) one `jsonb` field inside the 32.
 
@@ -357,6 +360,7 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 1. ~~Extractor v1?~~ **Locked:** LLM/structured extract; fields via `description` + optional `extract_hint`.  
 2. ~~Max fields?~~ **Locked: 32 user fields** (+ system cols; ≤1 user `jsonb`).  
 2b. ~~Cardinality/doc?~~ **Locked: B** — always 0..N per doc, hard cap 50 (simpler than a per-DP many/one flag).  
+2c. ~~Record identity / external_key?~~ **Locked: C** — if schema declares `natural_key` (business fields), upsert key = those values; else `{document_id}:{index}`.  
 3. Partition key: optional in schema vs always `created_at` for large DPs?  
 4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
 5. RBAC: reuse `knowledge.*` vs new `data_products.records_read/write`?  
