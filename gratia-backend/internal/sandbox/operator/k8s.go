@@ -94,6 +94,9 @@ func (o *k8sOperator) Deploy(ctx context.Context, in DeployInput) (DeployResult,
 			"seed.json":       string(seed),
 		},
 	}
+	if runner.Language == "python" {
+		cm.Data["gratia_client.py"] = string(EmbeddedGratiaClient())
+	}
 	if _, err := o.clientset.CoreV1().ConfigMaps(o.namespace).Create(ctx, cm, metav1.CreateOptions{}); err != nil {
 		if !apierrors.IsAlreadyExists(err) {
 			return DeployResult{}, fmt.Errorf("configmap %s: %w", cmName, err)
@@ -173,12 +176,19 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 		readyDelay = 5
 		liveDelay = 30
 	}
+	runtimePort := strings.TrimSpace(in.RuntimePort)
+	if runtimePort == "" {
+		runtimePort = "9414"
+	}
+	apiBase := strings.TrimRight(strings.TrimSpace(in.APIBaseURL), "/")
 	env := []corev1.EnvVar{
 		{Name: "PORT", Value: "8080"},
 		{Name: "GRATIA_MCP_SEED_FILE", Value: "/app/seed.json"},
 		{Name: "GRATIA_MCP_SANDBOX", Value: in.SandboxName},
 		{Name: "GRATIA_SNAPSHOT_URL", Value: in.SnapshotURL},
 		{Name: "GRATIA_SNAPSHOT_TTL_SEC", Value: ttl},
+		{Name: "GRATIA_RUNTIME_PORT", Value: runtimePort},
+		{Name: "GRATIA_API_BASE_URL", Value: apiBase},
 		publishKeyEnv(in),
 	}
 	return &appsv1.Deployment{

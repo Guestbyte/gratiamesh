@@ -134,6 +134,7 @@ Same source as dashboard/metrics HTTP (`usage_log`, sqlc counts, `metrics.BuildO
 | `gm_create_mcp` / `gm_update_mcp` / `gm_delete_mcp` | `mcp.*` | MCP server CRUD (+ `allowed_tools`) |
 | `gm_create_sandbox` / `gm_update_sandbox` / `gm_delete_sandbox` | `sandboxes.*` | CRUD (+ undeploy on delete) |
 | `gm_publish_sandbox` / `gm_deploy_sandbox` / `gm_stop_sandbox` / `gm_restart_sandbox` | `sandboxes.*` | K8s lifecycle |
+| `gm_get_sandbox_runtime` / `gm_set_sandbox_runtime` / `gm_test_sandbox_runtime` | `sandboxes.runtime.*` | Helpers allowlist (`sb_*`); test = allowlist check (full invoke via API/CLI) |
 | `gm_create_sandbox_command` / `gm_update_sandbox_command` / `gm_delete_sandbox_command` | `sandboxes.commands.*` | MCP command CRUD |
 | `gm_validate_sandbox_command` / `gm_test_sandbox_command` | `sandboxes.commands.*` | Validate / invoke via MCP |
 | `gm_retry_job` / `gm_cancel_job` | `jobs.*` | Jobs |

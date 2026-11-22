@@ -23,6 +23,9 @@ type sandboxResponse struct {
 	PublishedAt       pgtype.Timestamptz `json:"publishedAt"`
 	CreatedAt         pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt         pgtype.Timestamptz `json:"updatedAt"`
+	RuntimeKeyPrefix  string             `json:"runtimeKeyPrefix,omitempty"`
+	RuntimeKeyRotated string             `json:"runtimeKeyRotatedAt,omitempty"`
+	HasRuntimeKey     bool               `json:"hasRuntimeKey"`
 }
 
 type sandboxCommandResponse struct {
@@ -60,6 +63,13 @@ func newSandboxResponse(s db.GratiaSandbox) sandboxResponse {
 	}
 	if len(s.PublishedSnapshot) > 0 {
 		r.PublishedSnapshot = json.RawMessage(s.PublishedSnapshot)
+	}
+	if s.RuntimeKeyPrefix.Valid {
+		r.RuntimeKeyPrefix = s.RuntimeKeyPrefix.String
+	}
+	r.HasRuntimeKey = s.RuntimeKeyHash.Valid && s.RuntimeKeyHash.String != ""
+	if s.RuntimeKeyRotatedAt.Valid {
+		r.RuntimeKeyRotated = s.RuntimeKeyRotatedAt.Time.UTC().Format("2006-01-02T15:04:05Z")
 	}
 	return r
 }

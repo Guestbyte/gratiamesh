@@ -1393,6 +1393,35 @@
         "type": "grafana-postgresql-datasource",
         "uid": "gratiamesh-pg"
       },
+      "type": "timeseries",
+      "title": "Sandbox helper calls (daily)",
+      "id": 312,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 82
+      },
+      "description": "call_agent/tool/model invokes from audit (gratia_metrics.v_sandbox_helper_calls_daily).",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "gratiamesh-pg"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT day AS time, kind || ':' || result AS metric, calls AS value\nFROM gratia_metrics.v_sandbox_helper_calls_daily\nWHERE day > now() - interval '30 days'\nORDER BY 1",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "gratiamesh-pg"
+      },
       "type": "stat",
       "title": "MCP invokes (range)",
       "id": 32,

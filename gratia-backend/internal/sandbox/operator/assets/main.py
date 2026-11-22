@@ -17,9 +17,29 @@ SANDBOX_NAME = os.environ.get("GRATIA_MCP_SANDBOX", "poc-python")
 SNAPSHOT_URL = os.environ.get("GRATIA_SNAPSHOT_URL", "").strip()
 SNAPSHOT_KEY = os.environ.get("GRATIA_MCP_PUBLISH_KEY", "dev-mcp-key")
 SNAPSHOT_TTL = int(os.environ.get("GRATIA_SNAPSHOT_TTL_SEC", "30"))
+RUNTIME_PORT = int(os.environ.get("GRATIA_RUNTIME_PORT", "9414"))
+API_BASE_URL = (os.environ.get("GRATIA_API_BASE_URL") or "").rstrip("/")
 DEFAULT_EXECUTION_TIMEOUT_SEC = 60
 MAX_EXECUTION_TIMEOUT_SEC = 120
 MCP_KEY_HEADER = "X-Gratia-MCP-Key"
+
+# Secrets never inherited by untrusted Execute children.
+_SECRET_ENV_KEYS = (
+    "GRATIA_MCP_PUBLISH_KEY",
+    "GRATIA_SANDBOX_RUNTIME_KEY",
+    "GRATIA_API_KEY",
+    "JWT_SECRET",
+)
+
+
+def execute_child_env():
+    env = {k: v for k, v in os.environ.items() if k not in _SECRET_ENV_KEYS}
+    env["GRATIA_RUNTIME_URL"] = f"http://127.0.0.1:{RUNTIME_PORT}"
+    env.pop("GRATIA_MCP_PUBLISH_KEY", None)
+    # ConfigMap mounts SDK at /app/gratia_client.py
+    pp = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = "/app" if not pp else "/app:" + pp
+    return env
 
 _registry = None
 _registry_loaded_at = 0.0
@@ -146,6 +166,7 @@ def run_execute_with_timeout(source_code, arguments, timeout_sec):
             capture_output=True,
             timeout=timeout_sec,
             check=False,
+            env=execute_child_env(),
         )
     except subprocess.TimeoutExpired as exc:
         raise TimeoutError(f"command execution exceeded {timeout_sec}s limit") from exc
@@ -350,8 +371,98 @@ class Handler(BaseHTTPRequestHandler):
         print(f"[mcp-runner] {self.address_string()} - {line}", flush=True)
 
 
+class RuntimeHandler(BaseHTTPRequestHandler):
+    """Trusted loopback proxy: Execute → host → Gratia API (sb_* never in child)."""
+
+    def log_message(self, fmt, *args):
+        print(f"[runtime] {self.address_string()} - {fmt % args}", flush=True)
+
+    def _write(self, status, body):
+        raw = body if isinstance(body, (bytes, bytearray)) else json.dumps(body).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path in ("/health", "/v1/health"):
+            self._write(200, {"ok": True, "runtime": True})
+            return
+        if path.startswith("/v1/jobs/"):
+            self._proxy("GET", "/api/v1/sandbox-runtime/jobs/" + path.rsplit("/", 1)[-1], b"")
+            return
+        self._write(404, {"error": "not found"})
+
+    def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        length = int(self.headers.get("Content-Length", "0") or 0)
+        body = self.rfile.read(length) if length else b"{}"
+        if path in ("/v1/invoke", "/v1/call_agent", "/v1/call_tool", "/v1/call_model"):
+            # Normalize SDK shortcuts into invoke payload when path encodes kind.
+            if path != "/v1/invoke":
+                kind = path.rsplit("_", 1)[-1]  # agent|tool|model
+                try:
+                    payload = json.loads(body or b"{}")
+                except json.JSONDecodeError:
+                    payload = {}
+                if "kind" not in payload:
+                    payload["kind"] = kind
+                body = json.dumps(payload).encode("utf-8")
+            self._proxy("POST", "/api/v1/sandbox-runtime/invoke", body)
+            return
+        self._write(404, {"error": "not found"})
+
+    def _proxy(self, method, api_path, body):
+        if not API_BASE_URL or not SNAPSHOT_KEY:
+            self._write(503, {"error": "runtime not configured"})
+            return
+        url = API_BASE_URL + api_path
+        req = urllib.request.Request(url, data=body if method == "POST" else None, method=method)
+        req.add_header("Authorization", f"Bearer {SNAPSHOT_KEY}")
+        req.add_header("Content-Type", "application/json")
+        depth = self.headers.get("X-Gratia-Sandbox-Depth")
+        if depth:
+            req.add_header("X-Gratia-Sandbox-Depth", depth)
+        triggered = self.headers.get("X-Gratia-Triggered-By")
+        if triggered:
+            req.add_header("X-Gratia-Triggered-By", triggered)
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                raw = resp.read()
+                self.send_response(resp.status)
+                self.send_header("Content-Type", resp.headers.get("Content-Type", "application/json"))
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+        except urllib.error.HTTPError as exc:
+            raw = exc.read() if exc.fp else b"{}"
+            self.send_response(exc.code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+        except Exception as exc:  # noqa: BLE001
+            self._write(502, {"error": str(exc)})
+
+
+def start_runtime_server():
+    if not API_BASE_URL:
+        print("[runtime] GRATIA_API_BASE_URL empty — helper proxy disabled", flush=True)
+        return None
+    srv = ThreadingHTTPServer(("127.0.0.1", RUNTIME_PORT), RuntimeHandler)
+    import threading
+
+    t = threading.Thread(target=srv.serve_forever, name="gratia-runtime", daemon=True)
+    t.start()
+    print(f"[runtime] loopback helpers on 127.0.0.1:{RUNTIME_PORT}", flush=True)
+    return srv
+
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8080"))
+    start_runtime_server()
     # ponytail: operator InternalMCPURL is http://<pod>.svc:8080/mcp. TLS here breaks the contract.
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)  # NOSONAR
     print(

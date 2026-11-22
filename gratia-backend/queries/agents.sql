@@ -9,6 +9,9 @@ SELECT * FROM gratia.agents WHERE id = $1;
 -- name: GetAgentByIndicator :one
 SELECT * FROM gratia.agents WHERE indicator = $1;
 
+-- name: GetAgentByName :one
+SELECT * FROM gratia.agents WHERE name = $1 LIMIT 1;
+
 -- name: ListAgents :many
 SELECT * FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2;
 

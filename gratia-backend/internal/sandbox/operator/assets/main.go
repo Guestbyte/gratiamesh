@@ -70,6 +70,78 @@ func logf(format string, args ...interface{}) {
 	log.Printf("[mcp-runner] "+format, args...)
 }
 
+func scrubExecuteEnv(in []string) []string {
+	deny := map[string]struct{}{
+		"GRATIA_MCP_PUBLISH_KEY": {}, "GRATIA_SANDBOX_RUNTIME_KEY": {},
+		"GRATIA_API_KEY": {}, "JWT_SECRET": {},
+	}
+	out := make([]string, 0, len(in)+1)
+	for _, e := range in {
+		key, _, _ := strings.Cut(e, "=")
+		if _, bad := deny[key]; bad {
+			continue
+		}
+		out = append(out, e)
+	}
+	port := envOr("GRATIA_RUNTIME_PORT", "9414")
+	out = append(out, "GRATIA_RUNTIME_URL=http://127.0.0.1:"+port)
+	return out
+}
+
+func startRuntimeProxy() {
+	apiBase := strings.TrimRight(strings.TrimSpace(os.Getenv("GRATIA_API_BASE_URL")), "/")
+	if apiBase == "" {
+		logf("runtime helpers disabled (no GRATIA_API_BASE_URL)")
+		return
+	}
+	port := envOr("GRATIA_RUNTIME_PORT", "9414")
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "runtime": true})
+	})
+	mux.HandleFunc("/v1/health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]interface{}{"ok": true, "runtime": true})
+	})
+	mux.HandleFunc("/v1/invoke", func(w http.ResponseWriter, r *http.Request) {
+		proxyRuntime(w, r, apiBase+"/api/v1/sandbox-runtime/invoke")
+	})
+	mux.HandleFunc("/v1/jobs/", func(w http.ResponseWriter, r *http.Request) {
+		id := strings.TrimPrefix(r.URL.Path, "/v1/jobs/")
+		proxyRuntime(w, r, apiBase+"/api/v1/sandbox-runtime/jobs/"+id)
+	})
+	go func() {
+		logf("runtime loopback helpers on 127.0.0.1:%s", port)
+		if err := http.ListenAndServe("127.0.0.1:"+port, mux); err != nil {
+			logf("runtime proxy stopped: %v", err)
+		}
+	}()
+}
+
+func proxyRuntime(w http.ResponseWriter, r *http.Request, target string) {
+	var body io.Reader
+	if r.Method == http.MethodPost {
+		raw, _ := io.ReadAll(r.Body)
+		body = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, target, body)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	req.Header.Set("Authorization", "Bearer "+snapshotKey)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(resp.StatusCode)
+	_, _ = w.Write(raw)
+}
+
 func authorizeMCPRequest(r *http.Request) bool {
 	expected := []byte(snapshotKey)
 	if len(expected) == 0 {
@@ -546,6 +618,7 @@ func runExecuteWithTimeout(sourceCode string, arguments map[string]interface{}, 
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binPath)
 	cmd.Stdin = bytes.NewReader(payload)
+	cmd.Env = scrubExecuteEnv(os.Environ())
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -742,6 +815,7 @@ func main() {
 		}
 	})
 
+	startRuntimeProxy()
 	port := envOr("PORT", "8080")
 	addr := "0.0.0.0:" + port
 	snap := "seed:" + seedFile

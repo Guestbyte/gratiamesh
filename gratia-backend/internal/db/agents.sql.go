@@ -261,6 +261,58 @@ func (q *Queries) GetAgentByIndicator(ctx context.Context, indicator string) (Gr
 	return i, err
 }
 
+const getAgentByName = `-- name: GetAgentByName :one
+SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes FROM gratia.agents WHERE name = $1 LIMIT 1
+`
+
+func (q *Queries) GetAgentByName(ctx context.Context, name string) (GratiaAgent, error) {
+	row := q.db.QueryRow(ctx, getAgentByName, name)
+	var i GratiaAgent
+	err := row.Scan(
+		&i.ID,
+		&i.Indicator,
+		&i.Name,
+		&i.AgentType,
+		&i.LLMProviderID,
+		&i.SystemPrompt,
+		&i.Enabled,
+		&i.AvatarURL,
+		&i.KnowledgeIds,
+		&i.ChatMemoryLimit,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LLMID,
+		&i.Description,
+		&i.Temperature,
+		&i.AvatarStorageKey,
+		&i.OrchestrationConfig,
+		&i.RagMode,
+		&i.TokenQuota,
+		&i.RunBudget,
+		&i.RequireRagCitation,
+		&i.DataProductIds,
+		&i.GlossaryIds,
+		&i.ReasoningEffort,
+		&i.ContextPolicy,
+		&i.EvalSuiteID,
+		&i.DraftConfig,
+		&i.DraftSavedAt,
+		&i.DraftSavedBy,
+		&i.LiveVersionNumber,
+		&i.ToolHitl,
+		&i.PiiPolicy,
+		&i.SponsorID,
+		&i.SponsorInferred,
+		&i.SponsorOrphaned,
+		&i.StreamResponses,
+		&i.ShowExecutionSteps,
+		&i.ToolPolicy,
+		&i.OutputSchema,
+		&i.RequireLiteralQuotes,
+	)
+	return i, err
+}
+
 const listAgents = `-- name: ListAgents :many
 SELECT id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes FROM gratia.agents ORDER BY created_at DESC LIMIT $1 OFFSET $2
 `

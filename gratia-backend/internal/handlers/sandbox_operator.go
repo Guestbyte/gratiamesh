@@ -9,9 +9,11 @@ import (
 	"strings"
 
 	"gratia/internal/alerts"
+	"gratia/internal/audit"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/sandbox/operator"
+	"gratia/internal/sandbox/sbconfig"
 	"gratia/internal/tools"
 	"gratia/internal/webhooks"
 
@@ -167,29 +169,37 @@ func DeploySandbox(w http.ResponseWriter, r *http.Request) {
 		sandbox = deploying
 	}
 
-	publishKey, keyErr := mcpPublishKey()
-	if keyErr != nil {
-		httpx.WriteError(w, http.StatusServiceUnavailable, "mcp publish key not configured")
+	// One sb_* identity per sandbox (snapshot + MCP + helpers); plain only for host env.
+	runtimePlain, sandbox, mintErr := sbconfig.MintKey(ctx, q, sandbox.ID)
+	if mintErr != nil {
+		httpx.WriteInternalError(w, "handlers/sandbox_operator", mintErr)
 		return
 	}
+	audit.Record(ctx, q, audit.Event{
+		Action: "sandbox.runtime.mint", ResourceType: "sandbox",
+		ResourceID: sandbox.ID.String(), ResourceName: sandbox.Name,
+		Summary: "sandbox runtime key minted on deploy",
+		Detail:  map[string]any{"prefix": sandbox.RuntimeKeyPrefix.String},
+	})
+	apiBase := apiInternalBaseURL()
 	result, err := op.Deploy(ctx, operator.DeployInput{
-		SandboxName:          sandbox.Name,
-		RuntimeLanguage:      sandbox.RuntimeLanguage,
-		K8sName:              cfg.K8sName,
-		Replicas:             cfg.Replicas,
-		Image:                cfg.Image,
-		CPURequest:           cfg.CPURequest,
-		MemoryRequest:        cfg.MemoryRequest,
-		CPULimit:             cfg.CPULimit,
-		MemoryLimit:          cfg.MemoryLimit,
-		SnapshotURL:          sandboxSnapshotURL(sandbox.Name),
-		PublishKey:           publishKey,
-		PublishKeySecretName: mcpPublishKeySecretName(),
-		PublishKeySecretKey:  mcpPublishKeySecretKey(),
-		SnapshotTTLSec:       cfg.SnapshotTTLSec,
-		SeedJSON:             seed,
-		NetworkPolicy:        cfg.NetworkPolicy,
-		AllowEgressHTTPS:     cfg.AllowEgressHTTPS,
+		SandboxName:      sandbox.Name,
+		RuntimeLanguage:  sandbox.RuntimeLanguage,
+		K8sName:          cfg.K8sName,
+		Replicas:         cfg.Replicas,
+		Image:            cfg.Image,
+		CPURequest:       cfg.CPURequest,
+		MemoryRequest:    cfg.MemoryRequest,
+		CPULimit:         cfg.CPULimit,
+		MemoryLimit:      cfg.MemoryLimit,
+		SnapshotURL:      sandboxSnapshotURL(sandbox.Name),
+		PublishKey:       runtimePlain, // sb_* — host only; Execute spawn must strip
+		SnapshotTTLSec:   cfg.SnapshotTTLSec,
+		SeedJSON:         seed,
+		NetworkPolicy:    cfg.NetworkPolicy,
+		AllowEgressHTTPS: cfg.AllowEgressHTTPS,
+		APIBaseURL:       apiBase,
+		RuntimePort:      "9414",
 	})
 	if err != nil {
 		if failed, ferr := updateSandboxStatus(ctx, q, sandbox, "failed"); ferr == nil {
@@ -388,6 +398,9 @@ func TestSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		mcpURL = operator.InternalMCPURL(cfg.K8sName, ns)
 	}
 
+	if plain, perr := sbconfig.PlainKey(sandbox); perr == nil && plain != "" {
+		ctx = tools.WithMCPInvokeKey(ctx, plain)
+	}
 	result, err := tools.InvokeMCPToolAtURL(ctx, mcpURL, cmd.Name, req.Arguments, int(cmd.ExecutionTimeoutSec)*1000)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadGateway, err.Error())

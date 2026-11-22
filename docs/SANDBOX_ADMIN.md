@@ -11,6 +11,21 @@ Compose can deploy runners with `GRATIA_SANDBOX_OPERATOR=docker` and the Compose
 
 Destructive confirmations: always `window.gmConfirm` (not `window.confirm`).
 
+## Runtime helpers (`call_agent` / `call_tool` / `call_model`)
+
+Operated sandboxes (K8s/Docker runners) can call Gratia agents, tools, and LLMs from untrusted `Execute` code **without** secrets in the child env.
+
+| Piece | Behavior |
+|-------|----------|
+| Allowlist | `sandboxes.config.runtime.{agents,tools,llms}` (UI / `PUT …/runtime` / `gm_set_sandbox_runtime`). Empty = helpers off. |
+| Identity | Per-sandbox `sb_*` minted on **Deploy** (host-only). Execute never sees it. |
+| Host | Loopback `127.0.0.1:$GRATIA_RUNTIME_PORT` proxies to `POST /api/v1/sandbox-runtime/invoke`. |
+| SDK (Python) | `from gratia_client import Gratia; Gratia.runtime().call_agent(...)` (`/app/gratia_client.py`). |
+| Reentry | Max depth 2 for same-sandbox nested Execute. |
+| Remote URL sandboxes | Helpers not available (no trusted host). |
+
+Threat model: MCP command source is untrusted; allowlist is the blast-radius control; `call_agent` runs the agent’s full toolset.
+
 ## Concepts
 
 | Entity | Table | Role |

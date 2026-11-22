@@ -32,7 +32,7 @@ State of features: [`STATUS.md`](../STATUS.md). Public roadmap summary: [`PUBLIC
 | **ai-memory** | Compose profile `memory` | MCP memory sidecar; extra secrets in `.env` |
 | **Public HTTPS** | Compose profile `public` | Caddy + ACME |
 | **Agent / model eval** | Default in full builds | Operate → Eval *; async jobs |
-| **MCP sandboxes** | k3s or operator deploy | Build → Sandboxes; see [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) |
+| **MCP sandboxes** | k3s or operator deploy; runtime helpers `call_*` + `sb_*` | Build → Sandboxes; see [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) |
 | **Prometheus / Grafana** | `make observability-up` | Opt-in; not required for core |
 | **Platform assistant** | Auto on boot | Agent `gratia-assistant` + platform tools |
 | **Internal autoscaling** | Off by default | Settings; do not combine with K8s HPA |

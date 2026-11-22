@@ -280,6 +280,22 @@ export const prerender = true;
             <input x-model="form.remoteUrl" type="text" placeholder="http://127.0.0.1:9100/mcp" class="g2-input g2-cell-mono" data-testid="v2-sandboxes-form-url" :title="t('sandboxes.remoteUrlHint', 'Remote MCP runner URL (bare metal). Empty = Kubernetes-managed sandbox. Probe checks the MCP handshake.')" />
             <p class="g2-field__hint" x-text="t('sandboxes.remoteUrlHint', 'Remote MCP runner URL (bare metal). Empty = Kubernetes-managed sandbox. Probe checks the MCP handshake.')"></p>
           </label>
+          <fieldset class="g2-field" x-show="!form.remoteUrl" data-testid="v2-sandboxes-runtime-helpers">
+            <legend class="g2-field__label" x-text="t('sandboxes.runtimeHelpers', 'Gratia runtime helpers')"></legend>
+            <p class="g2-field__hint" x-text="t('sandboxes.runtimeHelpersHint', 'Allowlist for call_agent / call_tool / call_model from MCP Execute. Empty = helpers off. Identity (sb_*) is minted on Deploy.')"></p>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('sandboxes.runtimeAgents', 'Agents (comma-separated names/indicators)')"></span>
+              <input x-model="form.runtimeAgents" type="text" class="g2-input" data-testid="v2-sandboxes-runtime-agents" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('sandboxes.runtimeTools', 'Tools (comma-separated names)')"></span>
+              <input x-model="form.runtimeTools" type="text" class="g2-input" data-testid="v2-sandboxes-runtime-tools" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('sandboxes.runtimeLlms', 'LLMs (comma-separated names)')"></span>
+              <input x-model="form.runtimeLlms" type="text" class="g2-input" data-testid="v2-sandboxes-runtime-llms" />
+            </label>
+          </fieldset>
           <div class="g2-probe-row" x-show="form.remoteUrl">
             <button type="button" class="g2-btn g2-btn--sm" @click="probeFormURL()" :disabled="probing" data-testid="v2-sandboxes-form-probe">
               <span x-text="probing ? t('sandboxes.probing', 'Probing…') : t('sandboxes.probe', 'Probe')"></span>

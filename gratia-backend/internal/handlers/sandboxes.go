@@ -10,9 +10,11 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/sandbox/operator"
+	"gratia/internal/sandbox/sbconfig"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -67,19 +69,30 @@ type sandboxCommandSnapshot struct {
 }
 
 type sandboxPublishedSnapshot struct {
-	Name            string                   `json:"name"`
-	RuntimeLanguage string                   `json:"runtime_language"`
-	Commands        []sandboxCommandSnapshot `json:"commands"`
+	Name            string                     `json:"name"`
+	RuntimeLanguage string                     `json:"runtime_language"`
+	Commands        []sandboxCommandSnapshot   `json:"commands"`
+	Runtime         sbconfig.Allowlist         `json:"runtime,omitempty"`
 }
 
 func MCPInternalKeyMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := strings.TrimSpace(r.Header.Get("X-Gratia-MCP-Key"))
+		if strings.HasPrefix(got, auth.SandboxKeyPrefix) {
+			q := db.New(db.Pool)
+			sandbox, err := auth.ResolveSandboxKey(r.Context(), q, got)
+			if err != nil {
+				httpx.WriteError(w, http.StatusUnauthorized, "invalid mcp key")
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(auth.WithSandboxID(r.Context(), sandbox.ID)))
+			return
+		}
 		expected, err := resolveMCPPublishKey()
 		if err != nil {
 			httpx.WriteError(w, http.StatusServiceUnavailable, "mcp publish key not configured")
 			return
 		}
-		got := r.Header.Get("X-Gratia-MCP-Key")
 		if !secureStringEqual(got, expected) {
 			httpx.WriteError(w, http.StatusUnauthorized, "invalid mcp key")
 			return
@@ -570,6 +583,10 @@ func GetPublishedSandboxByName(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "sandbox not found")
 		return
 	}
+	if sid, ok := auth.SandboxIDFromContext(ctx); ok && sid != sandbox.ID {
+		httpx.WriteError(w, http.StatusForbidden, "sandbox key mismatch")
+		return
+	}
 	if len(sandbox.PublishedSnapshot) > 0 {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(sandbox.PublishedSnapshot)
@@ -593,6 +610,7 @@ func buildSandboxSnapshot(ctx context.Context, q *db.Queries, sandbox db.GratiaS
 		Name:            sandbox.Name,
 		RuntimeLanguage: sandbox.RuntimeLanguage,
 		Commands:        make([]sandboxCommandSnapshot, 0, len(commands)),
+		Runtime:         sbconfig.ParseAllowlist(sandbox.Config),
 	}
 	for _, cmd := range commands {
 		desc := ""
