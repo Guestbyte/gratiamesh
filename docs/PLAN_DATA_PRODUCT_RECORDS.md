@@ -211,7 +211,7 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 |---------|------------|
 | Millions of rows / DP | Partition large relations by time (`signed_at` / `created_at`) when schema declares a partition key |
 | Many DPs | Schema `gratia_records` isolation; connection search_path unchanged for app (`gratia`) |
-| Cross-DP joins | Explicit API/SQL via known relations + FKs in schema (`ref`); no JSON path joins |
+| Cross-DP joins | **Deferred (v1):** no FK/`ref` between DPs; SPA joins client-side or via two API calls. Later: typed `ref` + enforce |
 | Write fan-in ingest | `COPY` / batched upsert on `(external_key)`; idempotent writers |
 | Vacuum/bloat | Fillfactor + autovacuum tune per large relation; avoid wide Tobstombed JSONB |
 
@@ -367,8 +367,9 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 2e. **Reindex vs records:** reindex = RAG only; materialize = separate upsert job (no table truncate).  
 2f. ~~Doc delete / orphans?~~ **Locked: C** — soft: set `source_missing=true` (and null `document_id` if needed); do not cascade-delete records; GC/manual later.  
 2g. ~~Agent write / delete?~~ **Locked: C + soft delete** — bound DP → upsert + soft-delete free (no HITL); `deleted_at`; hard purge not v1.  
+2h. ~~Cross-DP FK?~~ **Locked: C** — defer; v1 no `ref` to other DPs; only knowledge `document_id`.  
 3. Partition key: optional in schema vs always `created_at` for large DPs?  
-4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
+4. ~~Cross-DP FK~~ see 2h.  
 5. ~~RBAC?~~ see 2d.  
 6. Multi-tenant later: table-per-DP still OK under `gratia_records`?  
 7. ~~Migrate job?~~ **Locked: no migrate job.** Same table; **ADD + DROP** (DROP with `gmConfirm` danger + API `confirm_destructive`).  
