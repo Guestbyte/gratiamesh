@@ -152,7 +152,7 @@ Extractor prompt = system instructions + **full attribute_schema (names, types, 
 
 **Not in v1:** arrays, `bytea`, PG ENUM types (use `text` + validity rule), nested structs as columns, `float4`.
 
-**System columns (always present, do not count toward 32):** `id`, `external_key` (may also appear in `fields` as PK), `document_id`, `source`, `source_missing`, `created_at`, `updated_at`, `created_by`. If `external_key` / `document_id` are listed in `fields`, they map to those system columns (no duplicate).
+**System columns (always present, do not count toward 32):** `id`, `external_key` (may also appear in `fields` as PK), `document_id`, `source`, `source_missing`, `deleted_at`, `created_at`, `updated_at`, `created_by`. If `external_key` / `document_id` are listed in `fields`, they map to those system columns (no duplicate).
 
 **CertifyGate additions:**
 
@@ -198,8 +198,9 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 - Created **only** when CertifyGate passes and `records_enabled`.  
 - Name: deterministic `dp_<sanitized_name>` (collision → suffix with short id).  
 - Registry row: `data_products.records_relation` = `'gratia_records.dp_contrato'`.  
-- Always include system columns: `id uuid pk`, `external_key`, `document_id`, `source`, `source_missing boolean default false`, `created_at`, `updated_at`, `created_by`.  
+- Always include system columns: `id uuid pk`, `external_key`, `document_id`, `source`, `source_missing boolean default false`, `deleted_at timestamptz null`, `created_at`, `updated_at`, `created_by`.  
 - On knowledge document delete: set `source_missing=true` for rows pointing at that doc (soft orphan); no cascade DELETE of records.  
+- Record delete (API/agent): **soft** — set `deleted_at=now()`; list/get exclude soft-deleted by default (`include_deleted=true` to see them). Hard purge = admin-only later (not v1).  
 - User fields from `attribute_schema` mapped 1:1 to PG types.  
 - Indexes: PK/unique from schema + explicit `index` flags + default btree on `external_key`, `document_id`, `updated_at`.  
 - Later fields: `ALTER ADD` / `ALTER DROP` (DROP only with destructive confirm). Rename/type-change → add+drop or new DP. GC when DP unbound.
@@ -222,7 +223,7 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 |--------|-----------|------|
 | **API** | `GET/POST/PATCH/DELETE /api/v1/data-products/{id}/records` (+ list filters on typed cols) | JWT / `sl_*` + RBAC `data_products.records_*` |
 | **Ingest** | After document sync/reindex: `MaterializeRecordsJob` — extract → upsert by `external_key` | Worker; uses DP schema + extractor binding |
-| **Tool / SDK** | Agent tools `list_records`, `get_record`, `upsert_record`, `delete_record` (bound DPs only) | Agent tool policy + PII handling |
+| **Tool / SDK** | Agent tools `list_records`, `get_record`, `upsert_record`, `delete_record` (bound DPs only; delete = soft) | Bound DP + `records_write`; no extra HITL in v1 |
 | **Function URL** | Optional expose upsert as `tk_*` for external systems | Existing tool HTTP keys |
 | **Hooks** | Inbound webhook `action_type=record_upsert` | HMAC |
 
@@ -266,7 +267,7 @@ HTTP API / SPA
 
 **DROP UX (mandatory):** Console uses `window.gmConfirm` with `danger: true` — copy must state that **all values of this field will be permanently deleted** across existing records (show approx row count if cheap). No `window.confirm`. API requires an explicit confirm flag (`confirm_destructive: true`) so CLI/scripts cannot drop by accident.
 
-**System columns** (`id`, `external_key`, `document_id`, `source`, timestamps, `created_by`) are **never** droppable.
+**System columns** (`id`, `external_key`, `document_id`, `source`, `source_missing`, `deleted_at`, timestamps, `created_by`) are **never** droppable.
 
 **Forbidden in-place (v1):** rename column, change type, shrink nullability without default. Wrong type → new field + drop old (with confirm), or new DP.
 
@@ -301,7 +302,7 @@ Prefer: add correctly typed column → backfill via API/ingest/agent → DROP ol
 | GET | `/api/v1/data-products/{id}/records` | Filter/sort/pagination on typed columns |
 | GET | `/api/v1/data-products/{id}/records/{rid}` | |
 | POST | `/api/v1/data-products/{id}/records` | Upsert by `external_key` supported |
-| PATCH/DELETE | `/api/v1/data-products/{id}/records/{rid}` | |
+| PATCH/DELETE | `/api/v1/data-products/{id}/records/{rid}` | DELETE = soft (`deleted_at`); list hides deleted unless `include_deleted=true` |
 
 Query params use **real column names**, not `attrs.foo`.
 
@@ -315,8 +316,8 @@ Query params use **real column names**, not `attrs.foo`.
 | `list_certified_objects` | Unchanged (DP catalog) |
 | `list_records` | Filter/limit on bound DP |
 | `get_record` | By id or external_key |
-| `upsert_record` | Validate schema; optional HITL |
-| `delete_record` | Policy-gated |
+| `upsert_record` | Validate schema; allowed when DP bound (no HITL in v1) |
+| `delete_record` | Soft delete (`deleted_at`); same bound-DP write policy, no HITL |
 
 ---
 
@@ -365,6 +366,7 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 2d. ~~RBAC?~~ **Locked: B** — `data_products.records_read` / `data_products.records_write` (not reuse knowledge.*).  
 2e. **Reindex vs records:** reindex = RAG only; materialize = separate upsert job (no table truncate).  
 2f. ~~Doc delete / orphans?~~ **Locked: C** — soft: set `source_missing=true` (and null `document_id` if needed); do not cascade-delete records; GC/manual later.  
+2g. ~~Agent write / delete?~~ **Locked: C + soft delete** — bound DP → upsert + soft-delete free (no HITL); `deleted_at`; hard purge not v1.  
 3. Partition key: optional in schema vs always `created_at` for large DPs?  
 4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
 5. ~~RBAC?~~ see 2d.  
@@ -393,6 +395,7 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 | When are fields declared? | Draft at promote; **required at first certify**; then `ALTER ADD` / `ALTER DROP`. |
 | Drop field? | **Yes**, with UI danger confirm + API flag — deletes column data; no migrate job. |
 | Migrate job / new table? | **No** by default. Redesign → optional new DP. |
+| Agent writes? | Bound DP: upsert + **soft** delete (`deleted_at`); no HITL; hard purge later. |
 | Lazy MVP? | **No** — P0 schema → P1 DDL → P2 API → P3 tools → P4 ingest → P5 scale. |
 
 *End of plan.*
