@@ -148,7 +148,7 @@ Extractor prompt = system instructions + **full attribute_schema (names, types, 
 
 **Why both `int` and `bigint`:** PostgreSQL storage/index width and range. Use `int` unless values may exceed ~2.1e9 or you ingest foreign 64-bit ids — then `bigint`. (Aliases `int4`/`int8` accepted = same types.)
 
-**Float:** yes, as `float` → `float8` only (no `float4` in the public schema). Document the precision caveat in Console help; certify does not block float, but money fields should use `numeric`.
+**Float:** yes, as `float` → `float8` only (no `float4` in the public schema). **Console (locked A):** when admin picks `float`, show help/toast — prefer `numeric` for money. Certify does **not** block float.
 
 **Not in v1:** arrays, `bytea`, PG ENUM types (use `text` + validity rule), nested structs as columns, `float4`.
 
@@ -386,7 +386,7 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 5. ~~RBAC?~~ see 2d.  
 6. ~~Multi-tenant~~ see 2j.  
 7. ~~Migrate job?~~ **Locked: no migrate job.** Same table; **ADD + DROP** (DROP with `gmConfirm` danger + API `confirm_destructive`).  
-8. Allow `float` in Console with money warning? (type already allowed)  
+8. ~~Float UI warning?~~ **Locked: A** — Console help/toast when selecting `float`: prefer `numeric` for money; certify still allows float.  
 9. Soft-hide deprecated fields instead of hard DROP? (defer — v1 = hard DROP)
 
 ---
