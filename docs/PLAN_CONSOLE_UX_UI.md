@@ -2,7 +2,7 @@
 
 > Status: **P0/P1 implemented** (shell, tokens, rail collapse, Home/KPI classes).  
 > **Punto 1 (agent editor):** shipped — Try drawer + sticky TOC ([`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md)).  
-> **Parked for later:** token debt / multi-project (§15). **#2–#4 shipped** (overviews, Metrics, list filter stats).  
+> **Parked for later:** multi-project (§15). Token debt ✅ (shared `brand.css`). **#2–#6 shipped**.  
 > Scope: Gratia Console `/admin/*` (`AdminLayout`, overviews, KPIs, shell, theme).  
 > Related: [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) · [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) · [`ui-components.md`](ui-components.md) · [`PRODUCT_MAP.md`](PRODUCT_MAP.md)
 
@@ -41,8 +41,9 @@ The Console IA (Product / Discover / Build / Operate / Manage) is sound and matc
 
 | System | Files | Palette | Used by |
 |--------|-------|---------|---------|
-| **gm-*** Deep Mesh | `theme/tokens.css`, `brand-colors-gratia-mesh.md` | Ocean `#0A2E44`, Teal `#1F90A5`, Amber `#F9A825`, Ghost `#F4F7F9` | Legacy / chat / older UI |
-| **g2-*** Silk Moth | `gratia-console-theme.css` | Cream `#f7f2e8`, honey brand `#d9a94e`, warm browns | **Admin Console** |
+| **Brand** | `theme/brand.css` | Ocean / Teal / Amber / Ghost hex (single source) | Imported by chat + console |
+| **gm-*** semantics | `theme/tokens.css` | `--bg` / `--surface` / … over brand | Chat `/app`, legacy |
+| **g2-*** semantics | `gratia-console-theme.css` | `--g2-bg` / `--g2-brand` / … over brand | **Admin Console** |
 
 Mascot colors (cream/honey) are valid for **illustration**. For an **ops console**, cream + honey primary reads soft/editorial, not enterprise. Light mode should lean on Deep Mesh neutrals + teal action, keep honey as **accent only** (warnings, mascot, rare highlight).
 
@@ -283,7 +284,7 @@ Dark mode: keep deep ink canvas; shift brand accent from honey-primary to **teal
 | Tables | Stronger header/muted row hover; cell padding from space scale |
 | Cards | Prefer border over shadow on light; shadow-sm only for popovers |
 
-Update [`ui-components.md`](ui-components.md) to document **g2** as Console system of record (gm remains chat/legacy until a later merge).
+Update [`ui-components.md`](ui-components.md): **g2** = Console semantic layer; **gm** = chat/legacy semantics; both share `theme/brand.css` hex.
 
 ---
 
@@ -356,7 +357,7 @@ Complexity / change / risk (no calendar estimates).
 
 ## 14. Summary
 
-IA stays Foundry-like. P0/P1 + puntos **1–4 shipped** (editor, overview heroes, Metrics usage, list `g2-kpi--filter` / `g2-filter-stat`). Remaining opportunistic: token debt, multi-project.
+IA stays Foundry-like. P0/P1 + puntos **1–6 shipped**. Remaining opportunistic: multi-project; Eval rail collapse (Product ask).
 
 ---
 
@@ -367,7 +368,7 @@ IA stays Foundry-like. P0/P1 + puntos **1–4 shipped** (editor, overview heroes
 | **2** | Section overviews hero | Shared hero + Attention/Pulse or corpus heroes; letter marks | ✅ shipped |
 | **3** | Metrics vs Home | Live 5m hero + 24h/7d + UI/API mix + by-source + tops %; no health/inventory | ✅ shipped |
 | **4** | List KPI → filter migrate | Compact dashed filter chips + `aria-pressed` on Agents/Knowledge/Jobs/Models/… | ✅ shipped |
-| — | Token debt (gm vs g2 merge) | Docs only until a chrome pass needs one token file | Opportunistic |
+| — | Token debt (gm vs g2 merge) | ✅ shared `theme/brand.css`; g2/gm keep semantic prefixes | done |
 | — | Eval rail collapse | Product asks only | Explicit request |
 | **5** | Playground → Agent + Model only | ✅ shipped | No rail/page/banner playground; Try on agent (done) + Try on model; retire standalone page | Next UX slice |
 
