@@ -1276,7 +1276,7 @@
   },
   "metrics": {
     "title": "Métricas",
-    "subtitle": "Salud de la plataforma, inventario, uso de chat y principales consumidores.",
+    "subtitle": "Uso de chat en vivo, mix de fuentes y principales consumidores.",
     "systemHealth": "Salud del sistema",
     "platformInventory": "Inventario de la plataforma",
     "chatUsageSnapshot": "Instantánea de uso de chat",
