@@ -1276,7 +1276,7 @@
   },
   "metrics": {
     "title": "Metrics",
-    "subtitle": "Platform health, inventory, chat usage and top consumers.",
+    "subtitle": "Live chat usage, source mix and top consumers.",
     "systemHealth": "System health",
     "platformInventory": "Platform inventory",
     "chatUsageSnapshot": "Chat usage snapshot",
