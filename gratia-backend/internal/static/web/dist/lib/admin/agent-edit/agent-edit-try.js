@@ -1,4 +1,4 @@
-/* g2AgentEditTryPart — Foundry-style Try drawer (saved agent via playground session) */
+/* g2AgentEditTryPart — Foundry-style Try drawer (saved agent + image attachments) */
 (function () {
   window.g2AgentEditTryPart = function () {
     return {
@@ -10,22 +10,14 @@
       tryStreaming: false,
       tryError: '',
       tryLoading: false,
+      tryPendingAttachments: [],
 
       toggleTry() {
         if (!this.editing || !this.editingId) return;
         this.tryOpen = !this.tryOpen;
         if (this.tryOpen) {
           this.tryError = '';
-          if (this.dirty && window.gmToast) {
-            window.gmToast({
-              message: this.t(
-                'agentEdit.tryUnsavedHint',
-                'Unsaved edits are not in this try — Save first to test the latest config.',
-              ),
-              type: 'warning',
-              duration: 4500,
-            });
-          }
+          this._tryUnsavedHint(4500);
           if (!this.trySessionId) this.ensureTrySession();
           else this.scrollTryToEnd();
         }
@@ -35,10 +27,16 @@
         this.tryOpen = false;
       },
 
-      openFullPlayground() {
-        if (!this.editingId) return;
-        window.location.href =
-          '/admin/build/playground?agent=' + encodeURIComponent(this.editingId);
+      _tryUnsavedHint(duration) {
+        if (!this.dirty || !window.gmToast) return;
+        window.gmToast({
+          message: this.t(
+            'agentEdit.tryUnsavedHint',
+            'Unsaved edits are not in this try — Save first to test the latest config.',
+          ),
+          type: 'warning',
+          duration: duration || 3500,
+        });
       },
 
       async ensureTrySession() {
@@ -64,6 +62,7 @@
           }
           this.trySessionId = data.session_id || data.id || '';
           this.tryMessages = [];
+          this.clearTryPending();
           if (!this.trySessionId) {
             this.tryError = this.t('agentEdit.tryStartFailed', 'Could not start try session.');
           }
@@ -81,7 +80,47 @@
         this.tryMessages = [];
         this.tryDraft = '';
         this.tryError = '';
+        this.clearTryPending();
         await this.ensureTrySession();
+      },
+
+      clearTryPending() {
+        (this.tryPendingAttachments || []).forEach((a) => {
+          if (a && a.preview) URL.revokeObjectURL(a.preview);
+        });
+        this.tryPendingAttachments = [];
+      },
+
+      tryAttachmentURL(att) {
+        return window.gmTryDrawer ? window.gmTryDrawer.attachmentURL(att) : '';
+      },
+      tryIsImageAtt(att) {
+        return window.gmTryDrawer ? window.gmTryDrawer.isImageAtt(att) : false;
+      },
+      tryMsgAttachments(m) {
+        return window.gmTryDrawer ? window.gmTryDrawer.messageAttachments(m) : [];
+      },
+
+      async tryPickFiles(ev) {
+        const files = ev && ev.target && ev.target.files ? Array.from(ev.target.files) : [];
+        if (ev && ev.target) ev.target.value = '';
+        if (!files.length) return;
+        if (!this.trySessionId) await this.ensureTrySession();
+        if (!this.trySessionId) return;
+        for (const file of files) {
+          const att = await window.gmTryDrawer.uploadSessionImage(
+            this.trySessionId,
+            file,
+            this.t.bind(this),
+          );
+          if (att) this.tryPendingAttachments.push(att);
+        }
+      },
+
+      removeTryPending(idx) {
+        const a = this.tryPendingAttachments[idx];
+        if (a && a.preview) URL.revokeObjectURL(a.preview);
+        this.tryPendingAttachments.splice(idx, 1);
       },
 
       tryOnEnter(e) {
@@ -102,25 +141,29 @@
 
       async trySend() {
         const text = (this.tryDraft || '').trim();
-        if (!text || this.tryBusy || !this.editingId) return;
+        const attIds = (this.tryPendingAttachments || []).map((a) => a.id).filter(Boolean);
+        if ((!text && !attIds.length) || this.tryBusy || !this.editingId) return;
         if (!this.trySessionId) {
           await this.ensureTrySession();
           if (!this.trySessionId) return;
         }
-        if (this.dirty && window.gmToast) {
-          window.gmToast({
-            message: this.t(
-              'agentEdit.tryUnsavedHint',
-              'Unsaved edits are not in this try — Save first to test the latest config.',
-            ),
-            type: 'warning',
-            duration: 3500,
-          });
-        }
+        this._tryUnsavedHint(3500);
         this.tryBusy = true;
         this.tryError = '';
         this.tryDraft = '';
-        const optimistic = { role: 'user', content: text, _optimistic: true };
+        const pendingSnap = [...this.tryPendingAttachments];
+        this.tryPendingAttachments = [];
+        const optimistic = {
+          role: 'user',
+          content: text,
+          _optimistic: true,
+          attachments: pendingSnap.map((a) => ({
+            id: a.id,
+            file_name: a.name,
+            content_type: a.type,
+            download_url: a.download_url || a.preview,
+          })),
+        };
         this.tryMessages.push(optimistic);
         this.scrollTryToEnd();
         try {
@@ -131,7 +174,8 @@
             body: JSON.stringify({
               session_id: this.trySessionId,
               stream: true,
-              message: text,
+              message: text || ' ',
+              attachment_ids: attIds,
             }),
           });
           if (!res.ok) {
@@ -139,6 +183,7 @@
             this.tryError = data.error || this.t('playground.runFailed', 'The run failed.');
             this.tryMessages = this.tryMessages.filter((m) => m !== optimistic);
             this.tryDraft = text;
+            this.tryPendingAttachments = pendingSnap;
             return;
           }
           const ct = res.headers.get('content-type') || '';
@@ -164,6 +209,7 @@
               this.tryError = (err && err.message) || this.t('playground.runFailed', 'The run failed.');
               this.tryMessages = this.tryMessages.filter((m) => m !== optimistic);
               this.tryDraft = text;
+              this.tryPendingAttachments = pendingSnap;
               return;
             } finally {
               this.tryStreaming = false;
@@ -173,6 +219,7 @@
               this.tryError = this.t('playground.emptyReply', 'The assistant returned an empty reply.');
               this.tryMessages = this.tryMessages.filter((m) => m !== optimistic);
               this.tryDraft = text;
+              this.tryPendingAttachments = pendingSnap;
               return;
             }
           } else {
@@ -181,11 +228,15 @@
               this.tryMessages.push({ role: 'assistant', content: data.response });
             }
           }
+          pendingSnap.forEach((a) => {
+            if (a.preview) URL.revokeObjectURL(a.preview);
+          });
           await this.reloadTryMessages();
         } catch (_e) {
           this.tryError = this.t('playground.sendConnectionError', 'Connection error while sending.');
           this.tryMessages = this.tryMessages.filter((m) => m !== optimistic);
           this.tryDraft = text;
+          this.tryPendingAttachments = pendingSnap;
         } finally {
           this.tryStreaming = false;
           this.tryBusy = false;

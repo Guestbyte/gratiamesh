@@ -61,7 +61,6 @@ const railItems: Record<string, RailItem[]> = {
     { id: 'DataAgents', label: 'Data Agents', href: '/admin/build/data-agents', available: true, perm: 'data_agents.read' },
     { id: 'Tools', label: 'Tools', href: '/admin/build/tools', available: true, perm: 'tools.read' },
     { id: 'Sandboxes', label: 'Sandboxes', href: '/admin/build/sandboxes', available: true, perm: 'sandboxes.read' },
-    { id: 'Playground', label: 'Playground', href: '/admin/build/playground', available: true, perm: 'chat.execute' },
   ],
   Operate: [
     { id: 'Overview', label: 'Overview', href: '/admin/operate/overview', available: true, perm: null },
@@ -540,7 +539,6 @@ const docTitleKey = i18nKeyOf(title);
 
         <nav class="g2-footer__links" aria-label="Footer">
           <a href="/app/" class="g2-footer__link" data-i18n="common.chatApp"><span data-i18n="common.chatApp">Chat</span></a>
-          <a href="/admin/build/playground" class="g2-footer__link" data-i18n="common.playground"><span data-i18n="common.playground">Playground</span></a>
           <a href="/admin/operate/jobs" class="g2-footer__link" data-i18n="common.jobs"><span data-i18n="common.jobs">Jobs</span></a>
           <a href="/admin/operate/metrics" class="g2-footer__link" data-i18n="common.metrics"><span data-i18n="common.metrics">Metrics</span></a>
           <a href="/admin/manage/settings" class="g2-footer__link" data-i18n="common.settings"><span data-i18n="common.settings">Settings</span></a>
