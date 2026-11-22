@@ -390,11 +390,24 @@ Point-by-point order with the user: **1 ✅ → 2 ✅ → 3 ✅ → 4 ✅ → 5 
 | `/admin/build/playground` (+ legacy `/playground`, `/chat`) | Full page agent|LLM picker | Soft-delete: redirect `?agent=` → editor Try, `?llm=` → model Try, else → Agents |
 | E2E `build-playground.spec.ts` | Page flows | Retarget to agent Try + model Try |
 
-**Defaults (unless you say otherwise):**
-1. No shared “Playground” product name in nav — button label stays **Try**.
-2. Model Try reuses the smallest existing chat path (same session/run APIs the standalone page uses for `llm:` targets), not a new backend.
-3. Keep route file as redirect-only for bookmarks/CLI docs until one release later, then delete.
+**Grilled decisions (locked):**
 
-**Complexity:** `M` · ~300–500 LOC UI + E2E · risk medium (bookmark/E2E break) · surface: `AdminLayout`, `playground.astro`, `agents*`, `models.astro`, E2E.
+| # | Decision |
+|---|----------|
+| 1 | Primary user = builder editing a specific agent/model (not loose demo chat) |
+| 2 | Model Try = right drawer on **Models list** (not modal, not new edit page) |
+| 3 | Remove Build rail Playground; `/admin/build/playground` **redirects** (`?agent=` → editor Try, `?llm=` → Models Try, else → Agents) |
+| 4 | **Remove** agent-list ▶ (no playground shortcut); editor keeps Try only (drop “open full Playground”) |
+| 5 | Model Try only for **enabled chat/LLM** models |
+| 6 | One thread + Reset; **no** session-history sidebar |
+| 7 | Try = **saved** config; dirty → hint “Save to try changes” |
+| 8 | Open Model Try via row **Try** action button |
+| 9–10 | **Attachments (images)** on **both** Tries in the **same ship** as relocate |
+| 11 | Shared Try UI module; each screen shows only its own target (agent **or** model) |
+| 12 | Remove Build overview Playground card + footer Playground link |
 
-**Verification:** E2E agent Try + model Try; rail has no Playground; old URL redirects.
+**Out of scope this slice:** multi-project; new backend; non-image attachments; session archive UI.
+
+**Complexity:** `L` · ~500–800 LOC UI + E2E (relocate + shared Try + attachments) · risk medium · surface: `AdminLayout`, `playground.astro`→redirect, `agents*`, `models.astro`, `agent-edit-try` / shared try lib, E2E.
+
+**Verification:** E2E agent Try (+ image attach) + model Try (+ image attach); rail/overview/footer have no Playground; old URL redirects; agent list has no ▶.
