@@ -205,15 +205,26 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 - Indexes: PK/unique from schema + explicit `index` flags + default btree on `external_key`, `document_id`, `updated_at`.  
 - Later fields: `ALTER ADD` / `ALTER DROP` (DROP only with destructive confirm). Rename/type-change → add+drop or new DP. GC when DP unbound.
 
-### 3.5 Volume posture
+### 3.5 Volume posture (scale ladder — no premature partition)
+
+**v1:** one **flat** heap table per DP. No `PARTITION BY` at certify.
 
 | Concern | Mitigation |
 |---------|------------|
-| Millions of rows / DP | Partition large relations by time (`signed_at` / `created_at`) when schema declares a partition key |
+| Millions of rows / DP | Climb the ladder below when metrics say so — not at first certify |
 | Many DPs | Schema `gratia_records` isolation; connection search_path unchanged for app (`gratia`) |
 | Cross-DP joins | **Deferred (v1):** no FK/`ref` between DPs; SPA joins client-side or via two API calls. Later: typed `ref` + enforce |
 | Write fan-in ingest | `COPY` / batched upsert on `(external_key)`; idempotent writers |
-| Vacuum/bloat | Fillfactor + autovacuum tune per large relation; avoid wide Tobstombed JSONB |
+| Vacuum/bloat | Fillfactor + autovacuum tune per large relation; soft-delete + `source_missing` leave dead tuples — partial index `WHERE deleted_at IS NULL` |
+
+**P5 scale ladder (ops triggers, not design-time guess):**
+
+1. **Indexes first** — btree on filter cols; **partial** indexes excluding soft-deleted.  
+2. **BRIN** on `created_at` / business date when table is append-heavy and >~few M rows (cheap, no rewrite).  
+3. **Optional RANGE partition** — only if schema later declares `partition_key` (must be a date/`timestamptz` field) *and* ops sees prune benefit; convert flat → partitioned via controlled `CREATE TABLE … PARTITION` + attach (ops playbook, not auto-certify).  
+4. **Detach / archive** old partitions → Parquet/DuckDB path for analytics; OLTP keeps hot window.
+
+Trigger examples (heuristic, not hard gates): list p95 latency, vacuum lag, table size vs RAM. Until then: flat.
 
 ---
 
@@ -368,7 +379,8 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 2f. ~~Doc delete / orphans?~~ **Locked: C** — soft: set `source_missing=true` (and null `document_id` if needed); do not cascade-delete records; GC/manual later.  
 2g. ~~Agent write / delete?~~ **Locked: C + soft delete** — bound DP → upsert + soft-delete free (no HITL); `deleted_at`; hard purge not v1.  
 2h. ~~Cross-DP FK?~~ **Locked: C** — defer; v1 no `ref` to other DPs; only knowledge `document_id`.  
-3. Partition key: optional in schema vs always `created_at` for large DPs?  
+2i. ~~Partition?~~ **Locked: C + ladder** — v1 flat table; P5 scale ladder (see §3.5): BRIN → optional `partition_key` RANGE → detach/archive. Never auto-partition on certify.  
+3. ~~Partition key~~ see 2i.  
 4. ~~Cross-DP FK~~ see 2h.  
 5. ~~RBAC?~~ see 2d.  
 6. Multi-tenant later: table-per-DP still OK under `gratia_records`?  
