@@ -334,10 +334,23 @@ Query params use **real column names**, not `attrs.foo`.
 
 ## 9. Ingest materialization
 
-1. DP `source_type=knowledge` + `records_enabled` + extractor config in `source_config`.  
-2. On `knowledge.reindex.finished` / sync complete → enqueue `MaterializeRecordsJob` **only if** auto-materialize is enabled (does not block RAG).  
-3. Per new/changed document: extract → validate → **upsert** by `external_key` (insert or update). **No** full-table delete/reinsert on reindex.  
-4. Failures → DLQ / findings; RAG ingest stays successful even if extract fails.
+### 9.1 Binding model (locked)
+
+| Side | Rule |
+|------|------|
+| **Knowledge → N DPs** | A knowledge base may link **0..N** certified record-bearing DPs (binding table / `knowledge.data_product_ids` + per-link flags). |
+| **DP alone** | A DP may have **zero** knowledge links — “isolated” product: rows only via API / agent / hooks. Still gets physical table on certify. |
+| **Upsert trigger** | Lives on the **knowledge↔DP link** (and/or knowledge cron settings): flag `materialize_on_reindex` per link. Not a global surprise at certify. |
+| **Cron** | Knowledge’s **own** sync/reindex cron (existing ingest schedule). When that run finishes RAG work, for each linked DP with `materialize_on_reindex=true` → enqueue `MaterializeRecordsJob` for that DP×knowledge. Does **not** block vectors. |
+| **Manual** | “Materialize now” on knowledge (all linked DPs with records) or on DP (all linked knowledges / selected). |
+
+Default for new links: **`materialize_on_reindex=false`** (opt-in). Isolated DPs: no ingest job unless linked later.
+
+### 9.2 Job behavior
+
+1. Scope = documents of that knowledge × target DP schema.  
+2. Per new/changed document: extract → validate → **upsert** by `external_key`. **No** full-table truncate.  
+3. Failures → DLQ / findings; RAG stays successful if extract fails.
 
 **Extractor v1 (grill locked):** LLM / structured extract → **0..N records per document** (always; no per-DP cardinality flag). Hard cap **50 records/doc** (truncate + warn in job log).  
 The model does **not** invent the field list: it receives the frozen `attribute_schema` (name, type, **description**, optional `extract_hint`) and must fill only those keys.  
@@ -387,7 +400,8 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 6. ~~Multi-tenant~~ see 2j.  
 7. ~~Migrate job?~~ **Locked: no migrate job.** Same table; **ADD + DROP** (DROP with `gmConfirm` danger + API `confirm_destructive`).  
 8. ~~Float UI warning?~~ **Locked: A** — Console help/toast when selecting `float`: prefer `numeric` for money; certify still allows float.  
-9. ~~Field soft-hide?~~ **Locked: A** — v1 hard DROP only (with confirm); column deprecate/hide = post-v1 if needed.
+9. ~~Field soft-hide?~~ **Locked: A** — v1 hard DROP only (with confirm); column deprecate/hide = post-v1 if needed.  
+10. ~~Materialize trigger?~~ **Locked:** knowledge↔DP link flag `materialize_on_reindex` (default off); runs on **knowledge cron/reindex**, not certify. Knowledge → N DPs; DP may be **isolated** (no knowledge; API/agent only).
 
 ---
 
@@ -410,6 +424,7 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 | Drop field? | **Yes**, with UI danger confirm + API flag — deletes column data; no migrate job. |
 | Migrate job / new table? | **No** by default. Redesign → optional new DP. |
 | Agent writes? | Bound DP: upsert + **soft** delete (`deleted_at`); no HITL; hard purge later. |
+| Materialize? | Per knowledge↔DP link on knowledge reindex/cron; DP may exist with no knowledge. |
 | Lazy MVP? | **No** — P0 schema → P1 DDL → P2 API → P3 tools → P4 ingest → P5 scale. |
 
 *End of plan.*
