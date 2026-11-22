@@ -1313,6 +1313,14 @@ type GratiaMetricsVMCPServersCatalog struct {
 	Sandboxes int64              `db:"sandboxes" json:"sandboxes"`
 }
 
+// Daily sandbox-runtime helper invokes from audit_events
+type GratiaMetricsVSandboxHelperCallsDaily struct {
+	Day    pgtype.Date `db:"day" json:"day"`
+	Kind   interface{} `db:"kind" json:"kind"`
+	Result interface{} `db:"result" json:"result"`
+	Calls  int64       `db:"calls" json:"calls"`
+}
+
 // Sandbox catalog for PublicOps panels — no config/source.
 type GratiaMetricsVSandboxesCatalog struct {
 	ID              uuid.UUID          `db:"id" json:"id"`
@@ -1484,6 +1492,12 @@ type GratiaSandbox struct {
 	PublishedAt       pgtype.Timestamptz `db:"published_at" json:"publishedAt"`
 	CreatedAt         pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt         pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	// SHA-256 of sb_* sandbox runtime key
+	RuntimeKeyHash   pgtype.Text `db:"runtime_key_hash" json:"runtimeKeyHash"`
+	RuntimeKeyPrefix pgtype.Text `db:"runtime_key_prefix" json:"runtimeKeyPrefix"`
+	// Encrypted sb_* plaintext (cryptoenvelope) for API→MCP outbound
+	RuntimeKeyEnc       []byte             `db:"runtime_key_enc" json:"runtimeKeyEnc"`
+	RuntimeKeyRotatedAt pgtype.Timestamptz `db:"runtime_key_rotated_at" json:"runtimeKeyRotatedAt"`
 }
 
 type GratiaSandboxCommand struct {

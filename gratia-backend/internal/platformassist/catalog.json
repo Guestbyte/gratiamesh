@@ -2004,6 +2004,60 @@
       }
     },
     {
+      "name": "gm_get_sandbox_runtime",
+      "description": "Get sandbox runtime helpers allowlist and sb_* key status. Admin.",
+      "enabled": true,
+      "config": {
+        "action": "sandboxes.runtime.get",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "name": { "type": "string" }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_set_sandbox_runtime",
+      "description": "Set sandbox runtime allowlist (agents/tools/llms). Requires confirm=true. Admin.",
+      "enabled": true,
+      "config": {
+        "action": "sandboxes.runtime.set",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "agents": { "type": "array", "items": { "type": "string" } },
+            "tools": { "type": "array", "items": { "type": "string" } },
+            "llms": { "type": "array", "items": { "type": "string" } },
+            "confirm": { "type": "boolean" }
+          },
+          "required": ["confirm"]
+        }
+      }
+    },
+    {
+      "name": "gm_test_sandbox_runtime",
+      "description": "Test call_agent|call_tool|call_model for a sandbox allowlist. Admin.",
+      "enabled": true,
+      "config": {
+        "action": "sandboxes.runtime.test",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "kind": { "type": "string", "enum": ["agent", "tool", "model"] },
+            "resource": { "type": "string" },
+            "input": {}
+          },
+          "required": ["kind", "resource"]
+        }
+      }
+    },
+    {
       "name": "gm_stop_sandbox",
       "description": "Stop sandbox deployment. Requires confirm=true. Admin.",
       "enabled": true,

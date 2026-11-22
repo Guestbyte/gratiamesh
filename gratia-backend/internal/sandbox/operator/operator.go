@@ -47,6 +47,10 @@ type DeployInput struct {
 	NetworkPolicy bool
 	// AllowEgressHTTPS allows TCP/443 (demos like fetch_post). Default true.
 	AllowEgressHTTPS bool
+	// APIBaseURL is the internal Gratia API base (host helper proxy target).
+	APIBaseURL string
+	// RuntimePort is the loopback helper port inside the runner (default 9414).
+	RuntimePort string
 }
 
 // DeployResult is returned after a successful deploy.

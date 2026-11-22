@@ -12,9 +12,26 @@ const SANDBOX_NAME = process.env.GRATIA_MCP_SANDBOX || 'poc-node';
 const SNAPSHOT_URL = (process.env.GRATIA_SNAPSHOT_URL || '').trim();
 const SNAPSHOT_KEY = process.env.GRATIA_MCP_PUBLISH_KEY || 'dev-mcp-key';
 const SNAPSHOT_TTL = Number.parseInt(process.env.GRATIA_SNAPSHOT_TTL_SEC || '30', 10) || 30;
+const RUNTIME_PORT = Number.parseInt(process.env.GRATIA_RUNTIME_PORT || '9414', 10) || 9414;
+const API_BASE_URL = (process.env.GRATIA_API_BASE_URL || '').replace(/\/$/, '');
 const DEFAULT_EXECUTION_TIMEOUT_SEC = 60;
 const MAX_EXECUTION_TIMEOUT_SEC = 120;
 const MCP_KEY_HEADER = 'x-gratia-mcp-key';
+const SECRET_ENV_KEYS = new Set([
+  'GRATIA_MCP_PUBLISH_KEY',
+  'GRATIA_SANDBOX_RUNTIME_KEY',
+  'GRATIA_API_KEY',
+  'JWT_SECRET',
+]);
+
+function executeChildEnv() {
+  const env = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (!SECRET_ENV_KEYS.has(k)) env[k] = v;
+  }
+  env.GRATIA_RUNTIME_URL = `http://127.0.0.1:${RUNTIME_PORT}`;
+  return env;
+}
 
 function authorizeMcp(req) {
   const expected = SNAPSHOT_KEY || '';
@@ -122,6 +139,7 @@ function runExecuteWithTimeout(sourceCode, argumentsObj, timeoutSec) {
     encoding: 'utf8',
     timeout: timeoutSec * 1000,
     maxBuffer: 4 * 1024 * 1024,
+    env: executeChildEnv(),
   });
   if (completed.error && completed.error.code === 'ETIMEDOUT') {
     throw new Error(`command execution exceeded ${timeoutSec}s limit`);
@@ -282,6 +300,61 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+function startRuntimeServer() {
+  if (!API_BASE_URL) {
+    log('runtime helpers disabled (no GRATIA_API_BASE_URL)');
+    return;
+  }
+  http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      if (url.pathname === '/health' || url.pathname === '/v1/health') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, runtime: true }));
+        return;
+      }
+      let apiPath = '';
+      let body = null;
+      if (req.method === 'POST' && (url.pathname === '/v1/invoke' || url.pathname.startsWith('/v1/call_'))) {
+        apiPath = '/api/v1/sandbox-runtime/invoke';
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        body = Buffer.concat(chunks);
+        if (url.pathname !== '/v1/invoke') {
+          const kind = url.pathname.split('_').pop();
+          let payload = {};
+          try { payload = JSON.parse(body.toString('utf8') || '{}'); } catch (_) {}
+          if (!payload.kind) payload.kind = kind;
+          body = Buffer.from(JSON.stringify(payload));
+        }
+      } else if (req.method === 'GET' && url.pathname.startsWith('/v1/jobs/')) {
+        apiPath = '/api/v1/sandbox-runtime/jobs/' + url.pathname.split('/').pop();
+      } else {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'not found' }));
+        return;
+      }
+      const upstream = await fetch(API_BASE_URL + apiPath, {
+        method: req.method,
+        headers: {
+          Authorization: `Bearer ${SNAPSHOT_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: req.method === 'POST' ? body : undefined,
+      });
+      const raw = Buffer.from(await upstream.arrayBuffer());
+      res.writeHead(upstream.status, { 'Content-Type': 'application/json', 'Content-Length': raw.length });
+      res.end(raw);
+    } catch (exc) {
+      res.writeHead(502, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: String(exc && exc.message || exc) }));
+    }
+  }).listen(RUNTIME_PORT, '127.0.0.1', () => {
+    log(`runtime loopback helpers on 127.0.0.1:${RUNTIME_PORT}`);
+  });
+}
+
+startRuntimeServer();
 const port = Number.parseInt(process.env.PORT || '8080', 10);
 server.listen(port, '0.0.0.0', () => {
   log(`serving sandbox=${SANDBOX_NAME} port=${port} runtime=nodejs snapshot=${SNAPSHOT_URL || 'seed:' + SEED_FILE}`);

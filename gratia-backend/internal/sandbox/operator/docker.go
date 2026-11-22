@@ -115,6 +115,11 @@ func (o *dockerOperator) Deploy(ctx context.Context, in DeployInput) (DeployResu
 	}
 
 	port := nat.Port("8080/tcp")
+	runtimePort := strings.TrimSpace(in.RuntimePort)
+	if runtimePort == "" {
+		runtimePort = "9414"
+	}
+	apiBase := strings.TrimRight(strings.TrimSpace(in.APIBaseURL), "/")
 	cfg := &container.Config{
 		Image: imageRef,
 		Env: []string{
@@ -124,6 +129,8 @@ func (o *dockerOperator) Deploy(ctx context.Context, in DeployInput) (DeployResu
 			"GRATIA_SNAPSHOT_URL=" + in.SnapshotURL,
 			"GRATIA_SNAPSHOT_TTL_SEC=" + ttl,
 			"GRATIA_MCP_PUBLISH_KEY=" + publishKey,
+			"GRATIA_RUNTIME_PORT=" + runtimePort,
+			"GRATIA_API_BASE_URL=" + apiBase,
 			"HOME=/tmp",
 			"TMPDIR=/tmp",
 		},

@@ -15,6 +15,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/alerts"
+	"gratia/internal/cryptoenvelope"
 	"gratia/internal/db"
 
 	"github.com/google/uuid"
@@ -220,6 +221,13 @@ func callMCPTool(ctx context.Context, queries *db.Queries, cfg MCPToolConfig, ar
 	sendKey := shouldSendPlatformKey(server.URL, server.Config)
 	if !sendKey {
 		logPlatformKeyWithheld(server.Name, server.URL, server.Config)
+	}
+	if sendKey {
+		if sb, sbErr := queries.GetSandboxByMCPServerID(callCtx, uuid.NullUUID{UUID: server.ID, Valid: true}); sbErr == nil {
+			if plain, perr := sandboxPlainRuntimeKey(sb); perr == nil && plain != "" {
+				callCtx = WithMCPInvokeKey(callCtx, plain)
+			}
+		}
 	}
 	if err := initializeMCP(callCtx, server.Name, server.URL, server.Config, sendKey); err != nil {
 		return "", err
@@ -430,9 +438,32 @@ func initializeMCP(ctx context.Context, serverName, serverURL string, serverConf
 	return nil
 }
 
+type mcpInvokeKeyContextKey struct{}
+
+// WithMCPInvokeKey overrides X-Gratia-MCP-Key for one call chain (per-sandbox sb_*).
+func WithMCPInvokeKey(ctx context.Context, key string) context.Context {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, mcpInvokeKeyContextKey{}, key)
+}
+
+func mcpInvokeKeyFromContext(ctx context.Context) string {
+	s, _ := ctx.Value(mcpInvokeKeyContextKey{}).(string)
+	return strings.TrimSpace(s)
+}
+
 // resolveMCPInvokeKey returns the key the API sends on POST /mcp.
-// Same secret as snapshot publish (GRATIA_MCP_PUBLISH_KEY); mirrors handlers fallbacks.
+// Prefer per-sandbox sb_* from context; else GRATIA_MCP_PUBLISH_KEY.
 func resolveMCPInvokeKey() (string, error) {
+	return resolveMCPInvokeKeyCtx(context.Background())
+}
+
+func resolveMCPInvokeKeyCtx(ctx context.Context) (string, error) {
+	if key := mcpInvokeKeyFromContext(ctx); key != "" {
+		return key, nil
+	}
 	key := strings.TrimSpace(os.Getenv("GRATIA_MCP_PUBLISH_KEY"))
 	if key != "" {
 		return key, nil
@@ -497,4 +528,11 @@ func doMCPRequest(ctx context.Context, serverURL string, payload mcpJSONRPCReque
 		return nil
 	}
 	return decodeMCPRPCPayload(respBody, wantID, out)
+}
+
+func sandboxPlainRuntimeKey(sandbox db.GratiaSandbox) (string, error) {
+	if len(sandbox.RuntimeKeyEnc) == 0 {
+		return "", fmt.Errorf("no runtime key")
+	}
+	return cryptoenvelope.Decrypt(sandbox.RuntimeKeyEnc)
 }

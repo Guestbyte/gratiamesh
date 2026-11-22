@@ -15,7 +15,7 @@ import (
 const createSandbox = `-- name: CreateSandbox :one
 INSERT INTO gratia.sandboxes (name, runtime_language, status, mcp_server_id, internal_base_url, config)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at
+RETURNING id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at
 `
 
 type CreateSandboxParams struct {
@@ -49,6 +49,10 @@ func (q *Queries) CreateSandbox(ctx context.Context, arg CreateSandboxParams) (G
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RuntimeKeyHash,
+		&i.RuntimeKeyPrefix,
+		&i.RuntimeKeyEnc,
+		&i.RuntimeKeyRotatedAt,
 	)
 	return i, err
 }
@@ -63,7 +67,7 @@ func (q *Queries) DeleteSandbox(ctx context.Context, id uuid.UUID) error {
 }
 
 const getSandboxByID = `-- name: GetSandboxByID :one
-SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at FROM gratia.sandboxes WHERE id = $1
+SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at FROM gratia.sandboxes WHERE id = $1
 `
 
 func (q *Queries) GetSandboxByID(ctx context.Context, id uuid.UUID) (GratiaSandbox, error) {
@@ -81,12 +85,45 @@ func (q *Queries) GetSandboxByID(ctx context.Context, id uuid.UUID) (GratiaSandb
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RuntimeKeyHash,
+		&i.RuntimeKeyPrefix,
+		&i.RuntimeKeyEnc,
+		&i.RuntimeKeyRotatedAt,
+	)
+	return i, err
+}
+
+const getSandboxByMCPServerID = `-- name: GetSandboxByMCPServerID :one
+SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at FROM gratia.sandboxes
+WHERE mcp_server_id = $1
+LIMIT 1
+`
+
+func (q *Queries) GetSandboxByMCPServerID(ctx context.Context, mcpServerID uuid.NullUUID) (GratiaSandbox, error) {
+	row := q.db.QueryRow(ctx, getSandboxByMCPServerID, mcpServerID)
+	var i GratiaSandbox
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.RuntimeLanguage,
+		&i.Status,
+		&i.MCPServerID,
+		&i.InternalBaseURL,
+		&i.Config,
+		&i.PublishedSnapshot,
+		&i.PublishedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RuntimeKeyHash,
+		&i.RuntimeKeyPrefix,
+		&i.RuntimeKeyEnc,
+		&i.RuntimeKeyRotatedAt,
 	)
 	return i, err
 }
 
 const getSandboxByName = `-- name: GetSandboxByName :one
-SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at FROM gratia.sandboxes WHERE name = $1
+SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at FROM gratia.sandboxes WHERE name = $1
 `
 
 func (q *Queries) GetSandboxByName(ctx context.Context, name string) (GratiaSandbox, error) {
@@ -104,12 +141,45 @@ func (q *Queries) GetSandboxByName(ctx context.Context, name string) (GratiaSand
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RuntimeKeyHash,
+		&i.RuntimeKeyPrefix,
+		&i.RuntimeKeyEnc,
+		&i.RuntimeKeyRotatedAt,
+	)
+	return i, err
+}
+
+const getSandboxByRuntimeKeyHash = `-- name: GetSandboxByRuntimeKeyHash :one
+SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at FROM gratia.sandboxes
+WHERE runtime_key_hash = $1
+LIMIT 1
+`
+
+func (q *Queries) GetSandboxByRuntimeKeyHash(ctx context.Context, runtimeKeyHash pgtype.Text) (GratiaSandbox, error) {
+	row := q.db.QueryRow(ctx, getSandboxByRuntimeKeyHash, runtimeKeyHash)
+	var i GratiaSandbox
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.RuntimeLanguage,
+		&i.Status,
+		&i.MCPServerID,
+		&i.InternalBaseURL,
+		&i.Config,
+		&i.PublishedSnapshot,
+		&i.PublishedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RuntimeKeyHash,
+		&i.RuntimeKeyPrefix,
+		&i.RuntimeKeyEnc,
+		&i.RuntimeKeyRotatedAt,
 	)
 	return i, err
 }
 
 const listRunningSandboxes = `-- name: ListRunningSandboxes :many
-SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at FROM gratia.sandboxes WHERE status = 'running' ORDER BY name
+SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at FROM gratia.sandboxes WHERE status = 'running' ORDER BY name
 `
 
 func (q *Queries) ListRunningSandboxes(ctx context.Context) ([]GratiaSandbox, error) {
@@ -133,6 +203,10 @@ func (q *Queries) ListRunningSandboxes(ctx context.Context) ([]GratiaSandbox, er
 			&i.PublishedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RuntimeKeyHash,
+			&i.RuntimeKeyPrefix,
+			&i.RuntimeKeyEnc,
+			&i.RuntimeKeyRotatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -145,7 +219,7 @@ func (q *Queries) ListRunningSandboxes(ctx context.Context) ([]GratiaSandbox, er
 }
 
 const listSandboxes = `-- name: ListSandboxes :many
-SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at FROM gratia.sandboxes ORDER BY name
+SELECT id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at FROM gratia.sandboxes ORDER BY name
 `
 
 func (q *Queries) ListSandboxes(ctx context.Context) ([]GratiaSandbox, error) {
@@ -169,6 +243,10 @@ func (q *Queries) ListSandboxes(ctx context.Context) ([]GratiaSandbox, error) {
 			&i.PublishedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RuntimeKeyHash,
+			&i.RuntimeKeyPrefix,
+			&i.RuntimeKeyEnc,
+			&i.RuntimeKeyRotatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -187,7 +265,7 @@ SET published_snapshot = $2,
     status = 'running',
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at
+RETURNING id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at
 `
 
 type PublishSandboxParams struct {
@@ -210,6 +288,56 @@ func (q *Queries) PublishSandbox(ctx context.Context, arg PublishSandboxParams) 
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RuntimeKeyHash,
+		&i.RuntimeKeyPrefix,
+		&i.RuntimeKeyEnc,
+		&i.RuntimeKeyRotatedAt,
+	)
+	return i, err
+}
+
+const setSandboxRuntimeKey = `-- name: SetSandboxRuntimeKey :one
+UPDATE gratia.sandboxes
+SET runtime_key_hash = $2,
+    runtime_key_prefix = $3,
+    runtime_key_enc = $4,
+    runtime_key_rotated_at = now(),
+    updated_at = now()
+WHERE id = $1
+RETURNING id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at
+`
+
+type SetSandboxRuntimeKeyParams struct {
+	ID               uuid.UUID   `db:"id" json:"id"`
+	RuntimeKeyHash   pgtype.Text `db:"runtime_key_hash" json:"runtimeKeyHash"`
+	RuntimeKeyPrefix pgtype.Text `db:"runtime_key_prefix" json:"runtimeKeyPrefix"`
+	RuntimeKeyEnc    []byte      `db:"runtime_key_enc" json:"runtimeKeyEnc"`
+}
+
+func (q *Queries) SetSandboxRuntimeKey(ctx context.Context, arg SetSandboxRuntimeKeyParams) (GratiaSandbox, error) {
+	row := q.db.QueryRow(ctx, setSandboxRuntimeKey,
+		arg.ID,
+		arg.RuntimeKeyHash,
+		arg.RuntimeKeyPrefix,
+		arg.RuntimeKeyEnc,
+	)
+	var i GratiaSandbox
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.RuntimeLanguage,
+		&i.Status,
+		&i.MCPServerID,
+		&i.InternalBaseURL,
+		&i.Config,
+		&i.PublishedSnapshot,
+		&i.PublishedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RuntimeKeyHash,
+		&i.RuntimeKeyPrefix,
+		&i.RuntimeKeyEnc,
+		&i.RuntimeKeyRotatedAt,
 	)
 	return i, err
 }
@@ -224,7 +352,7 @@ SET name = $2,
     config = $7,
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at
+RETURNING id, name, runtime_language, status, mcp_server_id, internal_base_url, config, published_snapshot, published_at, created_at, updated_at, runtime_key_hash, runtime_key_prefix, runtime_key_enc, runtime_key_rotated_at
 `
 
 type UpdateSandboxParams struct {
@@ -260,6 +388,10 @@ func (q *Queries) UpdateSandbox(ctx context.Context, arg UpdateSandboxParams) (G
 		&i.PublishedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RuntimeKeyHash,
+		&i.RuntimeKeyPrefix,
+		&i.RuntimeKeyEnc,
+		&i.RuntimeKeyRotatedAt,
 	)
 	return i, err
 }

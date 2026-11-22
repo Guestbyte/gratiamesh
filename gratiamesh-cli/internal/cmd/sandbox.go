@@ -225,6 +225,79 @@ func stringsEqualFoldJSON(s string) bool {
 	return s == "json" || s == "yaml"
 }
 
+var (
+	sandboxRuntimeKind  string
+	sandboxRuntimeName  string
+	sandboxRuntimeInput string
+)
+
+var sandboxRuntimeCmd = &cobra.Command{
+	Use:   "runtime",
+	Short: "Sandbox runtime helpers allowlist / test",
+}
+
+var sandboxRuntimeGetCmd = &cobra.Command{
+	Use:   "get NAME|ID",
+	Short: "Show runtime allowlist and sb_* status",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := resolveSandboxID(args[0])
+		c := newClient()
+		var out any
+		if err := c.GetJSON(context.Background(), "/api/v1/sandboxes/"+id+"/runtime", &out); err != nil {
+			die(err)
+		}
+		printValue(out)
+	},
+}
+
+var sandboxRuntimeSetCmd = &cobra.Command{
+	Use:   "set NAME|ID",
+	Short: "Set runtime allowlist via JSON on stdin or --agents/--tools/--llms flags later; body: {agents,tools,llms}",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := resolveSandboxID(args[0])
+		dec := json.NewDecoder(cmd.InOrStdin())
+		var body map[string]any
+		if err := dec.Decode(&body); err != nil {
+			dief("read allowlist JSON: %v", err)
+		}
+		c := newClient()
+		var out any
+		if err := c.JSON(context.Background(), http.MethodPut, "/api/v1/sandboxes/"+id+"/runtime", body, &out); err != nil {
+			die(err)
+		}
+		printValue(out)
+	},
+}
+
+var sandboxRuntimeTestCmd = &cobra.Command{
+	Use:   "test NAME|ID",
+	Short: "Admin test of call_agent|call_tool|call_model",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := resolveSandboxID(args[0])
+		if strings.TrimSpace(sandboxRuntimeName) == "" {
+			dief("--name is required")
+		}
+		var input any
+		if err := json.Unmarshal([]byte(sandboxRuntimeInput), &input); err != nil {
+			dief("invalid --input JSON: %v", err)
+		}
+		body := map[string]any{
+			"kind":  sandboxRuntimeKind,
+			"name":  sandboxRuntimeName,
+			"input": input,
+		}
+		c := newClient()
+		var out any
+		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/sandboxes/"+id+"/runtime/test", body, &out); err != nil {
+			die(err)
+		}
+		printValue(out)
+	},
+}
+
 func init() {
 	rootCmd.AddCommand(sandboxCmd)
 	sandboxCmd.AddCommand(sandboxListCmd)
@@ -235,6 +308,13 @@ func init() {
 	sandboxCmd.AddCommand(sandboxLogsCmd)
 	sandboxCmd.AddCommand(sandboxTestCmd)
 	sandboxCmd.AddCommand(sandboxCommandsCmd)
+	sandboxCmd.AddCommand(sandboxRuntimeCmd)
+	sandboxRuntimeCmd.AddCommand(sandboxRuntimeGetCmd)
+	sandboxRuntimeCmd.AddCommand(sandboxRuntimeSetCmd)
+	sandboxRuntimeCmd.AddCommand(sandboxRuntimeTestCmd)
 	sandboxLogsCmd.Flags().Int64Var(&sandboxLogsTail, "tail", 200, "Number of log lines")
 	sandboxTestCmd.Flags().StringVar(&sandboxTestArgs, "args", "{}", "JSON arguments for the command")
+	sandboxRuntimeTestCmd.Flags().StringVar(&sandboxRuntimeKind, "kind", "model", "agent|tool|model")
+	sandboxRuntimeTestCmd.Flags().StringVar(&sandboxRuntimeName, "name", "", "Resource name")
+	sandboxRuntimeTestCmd.Flags().StringVar(&sandboxRuntimeInput, "input", `""`, "JSON input")
 }

@@ -94,6 +94,7 @@ If name exists → PUT; otherwise → POST.
 
 ```bash
 gratiamesh sandbox list|publish|deploy|stop|restart|logs|commands|test …
+gratiamesh sandbox runtime get|set|test …   # helpers allowlist + admin invoke test
 gratiamesh knowledge upload|reindex|--wait|documents|index-runs|sync|create-sftp|test-sftp …
 gratiamesh jobs failed|retry|cancel|bulk-retry --ids 1,2
 

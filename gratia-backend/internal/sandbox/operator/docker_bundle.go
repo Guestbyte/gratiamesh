@@ -48,6 +48,12 @@ func writeRunnerBundle(containerName, entrypoint string, main []byte, seed []byt
 		_ = os.RemoveAll(dir)
 		return "", err
 	}
+	if entrypoint == "main.py" {
+		if err := os.WriteFile(filepath.Join(dir, "gratia_client.py"), EmbeddedGratiaClient(), 0o644); err != nil {
+			_ = os.RemoveAll(dir)
+			return "", err
+		}
+	}
 	return dir, nil
 }
 

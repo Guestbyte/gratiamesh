@@ -82,7 +82,7 @@ func clearMCPSession(cacheKey string) {
 func applyMCPAuthHeaders(req *http.Request, auth mcpServerAuth, sendPlatformKey bool) error {
 	req.Header.Set("Accept", mcpAcceptHeader)
 	if sendPlatformKey {
-		key, err := resolveMCPInvokeKey()
+		key, err := resolveMCPInvokeKeyCtx(req.Context())
 		if err != nil {
 			return fmt.Errorf("mcp invoke auth: %w", err)
 		}

@@ -179,6 +179,12 @@ func actionRequiredPerm(action string) string {
 			return "sandboxes.delete"
 		case "sandboxes.runtime_stats":
 			return "sandboxes.runtime"
+		case "sandboxes.runtime.test":
+			return "sandboxes.invoke"
+		case "sandboxes.runtime.get":
+			return "sandboxes.read"
+		case "sandboxes.runtime.set":
+			return "sandboxes.update"
 		}
 		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") || action == "sandboxes.logs" {
 			return "sandboxes.read"
@@ -228,6 +234,10 @@ func actionRequiredPerm(action string) string {
 }
 
 func authorizePlatformAction(ctx context.Context, queries *db.Queries, action string) error {
+	// Sandbox-runtime allowlist is the authz gate (sb_*); skip user RBAC.
+	if _, ok := auth.SandboxIDFromContext(ctx); ok {
+		return nil
+	}
 	permission := actionRequiredPerm(action)
 	if permission == "" {
 		return fmt.Errorf("platform action %q has no permission policy", action)

@@ -24,7 +24,7 @@
     modalOpen: false,
     editing: false,
     editingId: '',
-    form: { name: '', runtime: 'python', replicas: 1, scriptPolicy: 'standard', egress: 'internal' },
+    form: { name: '', runtime: 'python', replicas: 1, scriptPolicy: 'standard', egress: 'internal', runtimeAgents: '', runtimeTools: '', runtimeLlms: '' },
     deployOpen: false,
     deployId: '',
     deployLabel: '',
@@ -654,8 +654,11 @@
       this.error = '';
       this.probeResult = null;
       this.probeRowNotice = '';
-      this.form = { name: '', runtime: 'python', replicas: 1, scriptPolicy: 'standard', egress: 'internal', remoteUrl: '' };
+      this.form = { name: '', runtime: 'python', replicas: 1, scriptPolicy: 'standard', egress: 'internal', remoteUrl: '', runtimeAgents: '', runtimeTools: '', runtimeLlms: '' };
       this.modalOpen = true;
+    },
+    csvList(s) {
+      return String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
     },
     openEdit(s) {
       this.editing = true;
@@ -664,6 +667,7 @@
       this.probeResult = null;
       this.probeRowNotice = '';
       const cfg = this.parseConfig(s.config);
+      const rt = cfg.runtime || {};
       this.form = {
         name: s.name || '',
         runtime: this.normalizeLang(s.runtimeLanguage || s.runtime_language),
@@ -671,6 +675,9 @@
         scriptPolicy: cfg.script_policy || cfg.scriptPolicy || 'open',
         egress: this.egressFromConfig(cfg),
         remoteUrl: this.pgText(s?.internalBaseUrl) || this.pgText(s?.internal_base_url) || '',
+        runtimeAgents: Array.isArray(rt.agents) ? rt.agents.join(', ') : '',
+        runtimeTools: Array.isArray(rt.tools) ? rt.tools.join(', ') : '',
+        runtimeLlms: Array.isArray(rt.llms) ? rt.llms.join(', ') : '',
       };
       this.modalOpen = true;
     },
@@ -710,6 +717,13 @@
       }
       config.script_policy = this.form.scriptPolicy || 'standard';
       config.egress = this.form.egress === 'web' ? 'web' : 'internal';
+      if (!(this.form.remoteUrl || '').trim()) {
+        config.runtime = {
+          agents: this.csvList(this.form.runtimeAgents),
+          tools: this.csvList(this.form.runtimeTools),
+          llms: this.csvList(this.form.runtimeLlms),
+        };
+      }
       const body = this.sandboxPayload(existing, config, {
         name: this.form.name.trim(),
         runtime_language: this.normalizeLang(this.form.runtime),

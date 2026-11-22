@@ -129,6 +129,59 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+	s.registerRoute(http.MethodPost, "/api/v1/sandbox-runtime/invoke", handlers.SandboxRuntimeKeyMiddleware(http.HandlerFunc(handlers.SandboxRuntimeInvoke)), &docs.Route{
+		Summary:     "Sandbox runtime helper invoke",
+		Description: "call_agent|call_tool|call_model for operated sandboxes (Bearer sb_*).",
+		OperationID: "sandboxRuntimeInvoke",
+		Tags:        []string{"Sandboxes"},
+		RequestBody: &docs.RequestBody{Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:        {Description: "Helper result", Value: docs.GenericObject()},
+			http.StatusAccepted:  {Description: "Background job enqueued", Value: docs.GenericObject()},
+			http.StatusForbidden: {Description: "Allowlist or depth", Value: docs.ErrorSchema()},
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/sandbox-runtime/jobs/{id}", handlers.SandboxRuntimeKeyMiddleware(http.HandlerFunc(handlers.SandboxRuntimeJobStatus)), &docs.Route{
+		Summary:     "Sandbox runtime helper job status",
+		OperationID: "sandboxRuntimeJobStatus",
+		Tags:        []string{"Sandboxes"},
+		Parameters:  openapi3.Parameters{docs.PathParam("id", "Background job id")},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Job status", Value: docs.GenericObject()},
+		},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/sandboxes/{id}/runtime", deps.withPerm("sandboxes.read")(http.HandlerFunc(handlers.GetSandboxRuntimeAllowlist)), &docs.Route{
+		Summary:     "Get sandbox runtime allowlist",
+		OperationID: "getSandboxRuntimeAllowlist",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Allowlist + key status", Value: docs.GenericObject()},
+		},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/sandboxes/{id}/runtime", deps.withPerm("sandboxes.update")(http.HandlerFunc(handlers.PutSandboxRuntimeAllowlist)), &docs.Route{
+		Summary:     "Set sandbox runtime allowlist",
+		OperationID: "putSandboxRuntimeAllowlist",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam},
+		RequestBody: &docs.RequestBody{Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Sandbox updated", Value: docs.GenericObject()},
+		},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/runtime/test", deps.withPerm("sandboxes.invoke")(http.HandlerFunc(handlers.TestSandboxRuntime)), &docs.Route{
+		Summary:     "Test sandbox runtime helper (admin)",
+		OperationID: "testSandboxRuntime",
+		Tags:        []string{"Sandboxes"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{sandboxIDParam},
+		RequestBody: &docs.RequestBody{Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Helper result", Value: docs.GenericObject()},
+		},
+	})
 	s.registerRoute(http.MethodPost, "/api/v1/sandboxes/{id}/publish", deps.withPerm("sandboxes.publish")(http.HandlerFunc(handlers.PublishSandbox)), &docs.Route{
 		Summary:     "Publicar sandbox",
 		Description: "Genera snapshot de comandos habilitados para el runner MCP.",
