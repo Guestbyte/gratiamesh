@@ -28,7 +28,7 @@ Product intent:
 | **Data product (DP)** | Certified catalog object (`gratia.data_products`). The *type* / contract. |
 | **Attribute schema** | Declared fields of instances of that DP (names, types, nullability, indexes, PII flags). |
 | **Record** | One instance row of a certified DP (e.g. one contract). |
-| **Physical relation** | PostgreSQL table (or partitioned child) that stores records for one DP version. |
+| **Physical relation** | PostgreSQL table (or partitioned child) that stores records for one DP lineage (grows via additive `ALTER`). |
 | **Knowledge link** | Optional `document_id` / chunk anchors tying a record to RAG corpus. |
 
 **DP ≠ record.** DP `contrato` (definition) vs record `ACME-2024-017` (instance).
@@ -46,8 +46,8 @@ Attributes are a **first-class contract artifact**, not inferred ad hoc at write
 | Discover | finding `data_product_candidate` | Optional **suggested** fields from scanner (column names, entity props). Stored on finding payload only. |
 | Promote | DP `in_review` / `draft` | Schema copied into DP as **draft schema** (`attribute_schema` JSON). Admin editable. |
 | Edit (Console/API) | `in_review` | Admin declares/edits fields: name, type, required, unique, index, pii_handling, description. |
-| **Certify** | gate → `production` | Schema **required** for record-bearing kinds. Gate fails if missing/invalid. Schema **frozen** for this DP `version`. |
-| Evolve | new `version` (semver) | Schema change = new version (+ optional migration job). No silent ALTER of live physical table without version bump. |
+| **Certify** | gate → `production` | Schema **required** for record-bearing kinds. Creates physical table. Existing field types/names are locked. |
+| Evolve | minor semver | **Additive only:** `ALTER ADD COLUMN` (+ indexes). Drop/rename/type-change forbidden in place — use a **new DP** if breaking. |
 | Deprecate | `deprecated` / `archived` | Writes rejected; reads allowed per policy. |
 
 ### 2.2 Record-bearing kinds
@@ -115,15 +115,20 @@ Store on `data_products.attribute_schema` (JSONB document, **catalog metadata on
 |---------------|-----------|--------|
 | `text` | `TEXT` | Default for names, keys, free text |
 | `boolean` | `BOOLEAN` | |
-| `int4` | `INTEGER` | |
-| `int8` | `BIGINT` | |
-| `numeric` | `NUMERIC` | Money/quantities; no float |
+| `int` | `INTEGER` (`int4`) | Counts, small enums-as-int, flags numeric |
+| `bigint` | `BIGINT` (`int8`) | Large counters, external numeric ids that exceed 2³¹−1 |
+| `numeric` | `NUMERIC` | **Money / exact quantities** (preferred over float) |
+| `float` | `DOUBLE PRECISION` (`float8`) | Allowed when approximate is OK (scores, sensors). **Not** for money |
 | `timestamptz` | `TIMESTAMPTZ` | Always with time zone |
 | `date` | `DATE` | Calendar day without time |
 | `uuid` | `UUID` | FKs / ids |
 | `jsonb` | `JSONB` | At most **one** user `jsonb` field per DP; not for filter/join of declared attrs |
 
-**Not in v1:** `float4/8`, arrays, `bytea`, enums as PG ENUM (use `text` + validity rule), nested structs as columns.
+**Why both `int` and `bigint`:** PostgreSQL storage/index width and range. Use `int` unless values may exceed ~2.1e9 or you ingest foreign 64-bit ids — then `bigint`. (Aliases `int4`/`int8` accepted = same types.)
+
+**Float:** yes, as `float` → `float8` only (no `float4` in the public schema). Document the precision caveat in Console help; certify does not block float, but money fields should use `numeric`.
+
+**Not in v1:** arrays, `bytea`, PG ENUM types (use `text` + validity rule), nested structs as columns, `float4`.
 
 **System columns (always present, do not count toward 32):** `id`, `external_key` (may also appear in `fields` as PK), `document_id`, `source`, `created_at`, `updated_at`, `created_by`. If `external_key` / `document_id` are listed in `fields`, they map to those system columns (no duplicate).
 
@@ -151,7 +156,7 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 
 | ID | Approach | Query/join | Ops cost | Fit |
 |----|----------|------------|----------|-----|
-| **A. Physical table per DP version** | On certify: `CREATE TABLE gratia_records.dp_<slug>_v<ver> (…typed cols…)` | Best: btree/brin, native joins, `EXPLAIN` normal | DDL lifecycle, migrations on schema evolve | **Primary recommendation for entity/event** |
+| **A. Physical table per DP** | On certify: `CREATE TABLE gratia_records.dp_<slug> (…typed cols…)`; later `ALTER ADD` | Best: btree/brin, native joins | Additive DDL only | **Primary recommendation for entity/event** |
 | **B. Partitioned parent** | One parent `data_product_records` **typed wide** or per-kind; `PARTITION BY LIST (data_product_id)` with typed child tables | Very good if children are typed | Partition mgmt | Good multi-tenant ops story |
 | **C. Shared JSONB + expression/generated columns** | Hot fields → generated stored cols + indexes; rest JSONB | Good for few hot keys; collapses when many filterable fields | Low DDL | Interim / low-field DPs only |
 | **D. Parquet + DuckDB** | Materialize columnar files for `tabular`/`metric` analytics | Excellent aggregations; poor chatty CRUD | Separate engine | **Analytics path only** (see DuckDB plan) — not SPA CRUD |
@@ -160,7 +165,7 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 
 **Hybrid by kind:**
 
-1. **OLTP records (SPA/API/agent CRUD):** **Alternative A** — physical typed relation per certified DP version in schema `gratia_records` (**≤32** typed user fields).  
+1. **OLTP records (SPA/API/agent CRUD):** **Alternative A** — one physical typed relation per certified DP in schema `gratia_records` (**≤32** typed user fields; grows with `ALTER ADD`).  
 2. **Nested blob:** at most one user field of type `jsonb` inside that budget — not a shadow EAV for “extra columns”.  
 3. **Analytics (`kind=tabular` large scans):** optional later materialize to Parquet (**D**); does not replace A for transactional CRUD.
 
@@ -169,12 +174,12 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 ### 3.4 Physical table rules (A)
 
 - Created **only** when CertifyGate passes and `records_enabled`.  
-- Name: deterministic `dp_<sanitized_name>_v<major_minor>` (collision → suffix with short id).  
-- Registry row: `data_products.records_relation` = `'gratia_records.dp_contrato_v1_0'`.  
-- Always include system columns: `id uuid pk`, `external_key`, `document_id`, `source`, `created_at`, `updated_at`, `created_by`, `attrs_hash` (optional).  
+- Name: deterministic `dp_<sanitized_name>` (collision → suffix with short id).  
+- Registry row: `data_products.records_relation` = `'gratia_records.dp_contrato'`.  
+- Always include system columns: `id uuid pk`, `external_key`, `document_id`, `source`, `created_at`, `updated_at`, `created_by`.  
 - User fields from `attribute_schema` mapped 1:1 to PG types.  
 - Indexes: PK/unique from schema + explicit `index` flags + default btree on `external_key`, `document_id`, `updated_at`.  
-- Drop/rename only via version deprecate + GC job (never silent drop while agents bound).
+- Later fields: `ALTER TABLE … ADD COLUMN` only. Drop/rename/type-change → new DP (old table kept until unbound + GC).
 
 ### 3.5 Volume posture
 
@@ -198,7 +203,7 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 | **Function URL** | Optional expose upsert as `tk_*` for external systems | Existing tool HTTP keys |
 | **Hooks** | Inbound webhook `action_type=record_upsert` | HMAC |
 
-All writers **validate** against frozen `attribute_schema` (required, types, unique). PII fields respect `pii_handling` on read paths to LLM/tools.
+All writers **validate** against current `attribute_schema` (required, types, unique). New columns may be null on old rows until populated. PII fields respect `pii_handling` on read paths to LLM/tools.
 
 ---
 
@@ -220,51 +225,41 @@ HTTP API / SPA
 
 ---
 
-## 6. Schema evolution and data migration
+## 6. Schema evolution (default: additive `ALTER` — no migrate job)
 
-1. Edit draft schema on new version (`2.0.0`) while `1.x` stays production.  
-2. Certify `2.0.0` → **create a new physical table** (`…_v2_0`).  
-3. Optionally run **`MigrateRecordsJob`** (see below).  
-4. Rebind agents / cut traffic to `2.0.0`; deprecate `1.x` when lag is drained.  
+**Product default:** production schemas only **grow**. No backfill job in the happy path.
 
-Breaking changes never `ALTER` the live production relation in place.
+### 6.1 Allowed changes on a live DP (same physical table)
 
-### 6.1 Are rows migrated?
+| Change | How | Data |
+|--------|-----|------|
+| **Add field** | `ALTER TABLE … ADD COLUMN` (nullable, or `NOT NULL DEFAULT …`) | Existing rows get `NULL` / default instantly — **no row rewrite job** in PG for simple ADD |
+| **Add index** | `CREATE INDEX` (prefer `CONCURRENTLY` via worker) | No data copy |
+| Mark field PII / description | Catalog metadata only | No DDL |
 
-**Yes, when requested** — not automatic on certify. Certify only creates the empty `v2` table. Migration is an explicit job with a column mapping:
+Bump **minor** semver on the DP (`1.0.0` → `1.1.0`) when fields are added; `records_relation` **unchanged**.
 
-```json
-{
-  "from_version": "1.0.0",
-  "to_version": "2.0.0",
-  "mapping": {
-    "party_name": "party_name",
-    "amount_eur": "amount_cents",
-    "signed_at": "signed_at"
-  },
-  "casts": { "amount_eur": "amount_eur * 100" },
-  "drop_unmapped": true
-}
-```
+**Forbidden in-place (v1):** drop column, rename column, change type, shrink nullability without default, reorder-as-identity. Those are *breaking*.
 
-- Unmapped source columns → dropped (or copied into the single `jsonb` extras field if present and configured).  
-- New required columns without default → job fails until defaults/`COALESCE` provided.  
-- Idempotent upsert into `v2` on `external_key` (or declared PK).
+### 6.2 Options when you refuse a migrate job
 
-### 6.2 Many rows (high volume)
+| Option | Behavior | When to use |
+|--------|----------|-------------|
+| **A. Additive-only (default)** | Only ADD; same table forever for that DP lineage | Normal SPA evolution |
+| **B. New DP name** | Create `contrato_v2` as a **new** data product + empty table; leave old DP read-only | Breaking redesign without touching old rows |
+| **C. New table, no backfill** | Rare: certify creates `…_v2_0` empty; writers go to v2; **old rows stay on v1** until natural expiry | Intentional cold archive; dual-bind agents if needed |
+| **D. Manual/ops SQL** | Maintainer runs DDL/DML outside product | Escape hatch; not a platform feature |
+| **E. Batched migrate job** | Explicit `MigrateRecordsJob` v1→v2 with mapping | **Opt-in only** — not built unless a real breaking case demands it |
 
-Do **not** run a single multi-hour transaction.
+**Locked product stance:** ship **A**; support **B** via normal “create DP”; do **not** build **E** in the first delivery. **C** only if grill insists on versioned table names without backfill.
 
-| Technique | Behavior |
-|-----------|----------|
-| **Batched job** | `MigrateRecordsJob` pages by `id` / `external_key` (e.g. 1k–10k rows), short txs, heartbeat, resumable |
-| **Throttle** | Configurable sleep / max rows per tick so ingest/API keep working |
-| **Online cutover** | Dual-write optional (writers fan-out to v1+v2) while backfill runs; then flip `live_version` |
-| **Verify** | Count + checksum sample (`attrs_hash` / PK set diff) before deprecating v1 |
-| **Huge tables** | Prefer `INSERT INTO v2 SELECT … FROM v1` in batches with key ranges; avoid one giant `CREATE TABLE AS`; consider partitioning v2 before backfill if time-keyed |
-| **Failure** | DLQ batch offsets; v1 remains source of truth until verify passes |
+### 6.3 Why ADD is enough for “no migrate”
 
-SLA posture: migration of tens of millions of rows is an **ops job** (hours, resumable), not a certify HTTP request. UI/API expose progress (`moved`, `failed`, `eta` optional).
+PostgreSQL `ADD COLUMN` with NULL/default does not rewrite the heap for common cases (PG 11+). Millions of rows stay put; new writers populate the new column going forward. That matches “I don’t want a migration job.”
+
+### 6.4 Breaking changes later
+
+If type change / drop is ever required: prefer **B** (new DP) over in-product migrate. Document that choosing a wrong type at first certify is expensive — Console should warn on `float` for money and on `int` when values may overflow.
 
 ---
 
@@ -313,7 +308,7 @@ Extractor v1 options (pick in grill): LLM structured extract vs rule/template vs
 | Phase | Scope | Outcome |
 |-------|--------|---------|
 | **P0 — Contract** | `attribute_schema` column + API edit + CertifyGate checks; no row store yet | Schema is real before storage |
-| **P1 — DDL engine** | On certify: create `gratia_records.*` typed table; registry `records_relation`; drop/deprecate GC | Physical store ready |
+| **P1 — DDL engine** | On certify: `CREATE TABLE`; on additive schema publish: `ALTER ADD` + indexes; GC only for unbound DPs | Physical store ready |
 | **P2 — Records API** | CRUD/list/filter + RBAC + audit | SPA can run without side DB |
 | **P3 — Agent tools** | list/get/upsert/delete_record | Agents operate instances |
 | **P4 — Ingest materialize** | Job + extractor binding | SFTP/docs → rows |
@@ -327,7 +322,7 @@ Skipping P0–P1 and shipping JSONB “to learn” is **explicitly rejected** fo
 
 `Data product records — XL / ~2–4k LOC / high / migrations+DDL engine+handlers+tools+jobs+UI schema editor / certify E2E + load test filters`
 
-Risks: DDL in prod paths; schema evolution; PII leakage via tools; runaway table count; extractor quality. Mitigations: version freeze, gate, RBAC, table GC, extractor behind HITL for sensitive DPs.
+Risks: DDL in prod paths; wrong first-certify types (no in-place type change); PII leakage via tools; runaway table count; extractor quality. Mitigations: additive-only gate, Console warnings (`float`/money, `int` overflow), RBAC, table GC, extractor behind HITL for sensitive DPs.
 
 ---
 
@@ -339,8 +334,8 @@ Risks: DDL in prod paths; schema evolution; PII leakage via tools; runaway table
 4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
 5. RBAC: reuse `knowledge.*` vs new `data_products.records_read/write`?  
 6. Multi-tenant later: table-per-DP still OK under `gratia_records`?  
-7. Dual-write during migrate: default off vs opt-in per DP?  
-8. Batch size / max runtime defaults for `MigrateRecordsJob`?
+7. ~~Migrate job / new table per version?~~ **Locked default: additive `ALTER` only; no migrate job in v1.** Breaking → new DP name (option B).  
+8. Allow `float` in Console with money warning? (type already allowed)
 
 ---
 
@@ -357,10 +352,10 @@ Risks: DDL in prod paths; schema evolution; PII leakage via tools; runaway table
 | Question | Answer |
 |----------|--------|
 | JSONB attrs table? | **Not** the system of record for high-volume query/join. |
-| Alternative? | **Typed physical table per certified DP version** (≤1 user `jsonb`); Parquet/DuckDB only for analytics kinds. |
-| Field limit / types? | **32** user fields; `text\|boolean\|int4\|int8\|numeric\|timestamptz\|date\|uuid\|jsonb`. |
-| When are fields declared? | Draft at promote; **required and frozen at certify**; evolve via new DP version. |
-| New version migrate? | New table always; **optional** batched `MigrateRecordsJob` (resumable) — not inside certify. |
-| Lazy MVP? | **No** — P0 schema contract → P1 DDL → P2 API → P3 tools → P4 ingest → P5 scale. |
+| Alternative? | **One typed physical table per certified DP** (≤1 user `jsonb`); Parquet/DuckDB only for analytics kinds. |
+| Field limit / types? | **32** user fields; `text\|boolean\|int\|bigint\|numeric\|float\|timestamptz\|date\|uuid\|jsonb` (≤1). |
+| When are fields declared? | Draft at promote; **required at first certify**; then **additive only** (`ALTER ADD`). |
+| New version / migrate? | **No migrate job.** Add fields in place; breaking → new DP (empty table), old rows stay. |
+| Lazy MVP? | **No** — P0 schema → P1 DDL → P2 API → P3 tools → P4 ingest → P5 scale. |
 
 *End of plan.*
