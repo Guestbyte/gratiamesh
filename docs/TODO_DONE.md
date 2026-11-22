@@ -129,7 +129,7 @@ G1.6 detail: in-run counters en `SupervisorGraph`, metric `gratiamesh_guardrail_
 | Item | Note |
 |------|------|
 | Corpus golden Acme (+ PII/glosario inventarios) | ✅ `fixtures/golden/` · [`PLAN_GOLDEN_DATASETS.md`](PLAN_GOLDEN_DATASETS.md) · mirror Seaweed `s3://gratia/golden/` |
-| Plan discovery / Data Intelligence | ✅ I1–I4 (2026-08-23) · [`PLAN_KNOWLEDGE_DISCOVERY.md`](PLAN_KNOWLEDGE_DISCOVERY.md) · promote Gold + agent catalog ids · I4+ Parquet/lookup ⬜ |
+| Plan discovery / Data Intelligence | ✅ I1–I4 (2026-08-23) · [`PLAN_KNOWLEDGE_DISCOVERY.md`](PLAN_KNOWLEDGE_DISCOVERY.md) · promote Gold + agent catalog ids · I4+ split: **records OLTP** [`PLAN_DATA_PRODUCT_RECORDS.md`](PLAN_DATA_PRODUCT_RECORDS.md) ⬜ · Parquet/DuckDB analytics ⬜ |
 
 ---
 
