@@ -427,7 +427,8 @@ Point-by-point order with the user: **1 ✅ → 2 ✅ → 3 ✅ → 4 ✅ → 5 
 | 5 | **Out:** per-call LLM breakdown, TTFT (keeps Complexity out of XL/runtime-heavy) |
 | 6 | **Ship after** §15.1 playground relocate (two ships) |
 | 7 | Knowledge layer: resolve KB **name + source_type** + via; dedicated **Graph** section (summarize `search_graph_*` / `traverse_graph` / `get_graph_node` tools); **citation snippets** in Details (truncate + existing redaction; PII-aware) |
+| 8 | Sandbox/MCP tools: persist `backend` / `mcp_server` / `mcp_command` on trace tools; resolve **sandbox id/name**; links to Sandbox + Invocations; **Open logs** on demand (not embedded). Same Details UI in **agent Try** and **Operate → Runs** |
 
-**Complexity (this ship alone):** `L` · ~700–1k LOC (UI shared dialog + strip + KB/graph enrich + snippets in trace) · risk medium (PII in snippets; 60KB trace cap) · surface: Try drawers, `runs.astro`, `agent_run_traces` / message metadata, knowledge name lookup · verification: E2E Try strip+Details (KB+graph+snippet) + Operate Runs Details.
+**Complexity (this ship alone):** `L` · ~800–1.2k LOC (UI shared dialog + strip + KB/graph + sandbox meta/links/logs) · risk medium (PII snippets; 60KB trace cap; log fetch ACL) · surface: Try drawers, `runs.astro`, `agent_run_traces` persistence, sandbox resolve + logs API · verification: E2E Try Details (KB+graph+snippet+SB links/logs) + Operate Runs Details parity.
 
 **Skipped until asked:** TTFT, per-LLM-call tokens/ms, FinOps cost in Details.
