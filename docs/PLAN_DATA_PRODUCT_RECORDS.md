@@ -152,7 +152,7 @@ Extractor prompt = system instructions + **full attribute_schema (names, types, 
 
 **Not in v1:** arrays, `bytea`, PG ENUM types (use `text` + validity rule), nested structs as columns, `float4`.
 
-**System columns (always present, do not count toward 32):** `id`, `external_key` (may also appear in `fields` as PK), `document_id`, `source`, `source_missing`, `deleted_at`, `created_at`, `updated_at`, `created_by`. If `external_key` / `document_id` are listed in `fields`, they map to those system columns (no duplicate).
+**System columns (always present, do not count toward 32):** `id`, `external_key` (may also appear in `fields` as PK), `document_id`, `source`, `source_missing`, `override_fields`, `deleted_at`, `created_at`, `updated_at`, `created_by`. If `external_key` / `document_id` are listed in `fields`, they map to those system columns (no duplicate).
 
 **CertifyGate additions:**
 
@@ -198,7 +198,7 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 - Created **only** when CertifyGate passes and `records_enabled`.  
 - Name: deterministic `dp_<sanitized_name>` (collision → suffix with short id).  
 - Registry row: `data_products.records_relation` = `'gratia_records.dp_contrato'`.  
-- Always include system columns: `id uuid pk`, `external_key`, `document_id`, `source`, `source_missing boolean default false`, `deleted_at timestamptz null`, `created_at`, `updated_at`, `created_by`.  
+- Always include system columns: `id uuid pk`, `external_key`, `document_id`, `source`, `source_missing boolean default false`, `override_fields text[] default '{}'`, `deleted_at timestamptz null`, `created_at`, `updated_at`, `created_by`.  
 - On knowledge document delete: set `source_missing=true` for rows pointing at that doc (soft orphan); no cascade DELETE of records.  
 - Record delete (API/agent): **soft** — set `deleted_at=now()`; list/get exclude soft-deleted by default (`include_deleted=true` to see them). Hard purge = admin-only later (not v1).  
 - User fields from `attribute_schema` mapped 1:1 to PG types.  
@@ -352,6 +352,17 @@ Default for new links: **`materialize_on_reindex=false`** (opt-in). Isolated DPs
 2. Per new/changed document: extract → validate → **upsert** by `external_key`. **No** full-table truncate.  
 3. Failures → DLQ / findings; RAG stays successful if extract fails.
 
+### 9.3 Rematerialize vs API edits (locked B)
+
+If a row was corrected via API (or agent write counted as manual), a later materialize **must not overwrite** those fields.
+
+| Rule | Behavior |
+|------|----------|
+| **Provenance** | System col or side map: per-field (or whole-row) mark when last writer was `api` / `agent` / `ingest`. Minimal v1: `manual_override boolean` on row **or** `override_fields text[]` of column names touched by non-ingest writers. |
+| **Upsert merge** | Ingest sets a column only if it is **not** in override set (and optionally only if current value is null). New `external_key` → full insert from extract. |
+| **Clear override** | Explicit API (`PATCH … clear_overrides` / unset flag) or admin “Allow rematerialize to refill” — then next job may write those fields again. |
+| **Reindex alone** | Never truncates; with B, corrected values survive repeated reindex+materialize. |
+
 **Extractor v1 (grill locked):** LLM / structured extract → **0..N records per document** (always; no per-DP cardinality flag). Hard cap **50 records/doc** (truncate + warn in job log).  
 The model does **not** invent the field list: it receives the frozen `attribute_schema` (name, type, **description**, optional `extract_hint`) and must fill only those keys.  
 Field semantics are **declared on the DP** (admin / promote from discovery suggestions), not inferred ad hoc from each PDF. Graph/RAG may supply *evidence* for values; they do not define the column contract.
@@ -401,7 +412,8 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 7. ~~Migrate job?~~ **Locked: no migrate job.** Same table; **ADD + DROP** (DROP with `gmConfirm` danger + API `confirm_destructive`).  
 8. ~~Float UI warning?~~ **Locked: A** — Console help/toast when selecting `float`: prefer `numeric` for money; certify still allows float.  
 9. ~~Field soft-hide?~~ **Locked: A** — v1 hard DROP only (with confirm); column deprecate/hide = post-v1 if needed.  
-10. ~~Materialize trigger?~~ **Locked:** knowledge↔DP link flag `materialize_on_reindex` (default off); runs on **knowledge cron/reindex**, not certify. Knowledge → N DPs; DP may be **isolated** (no knowledge; API/agent only).
+10. ~~Materialize trigger?~~ **Locked:** knowledge↔DP link flag `materialize_on_reindex` (default off); runs on **knowledge cron/reindex**, not certify. Knowledge → N DPs; DP may be **isolated** (no knowledge; API/agent only).  
+11. ~~Rematerialize vs API?~~ **Locked: B** — API/agent edits win; ingest upsert skips overridden fields until clear_overrides.
 
 ---
 
