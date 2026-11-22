@@ -650,7 +650,7 @@
             if (goRun) {
               window.location.href = warn.run_id
                 ? this.evalRunHref(warn)
-                : '/admin/operate/eval-suites';
+                : '/admin/operate/eval?tab=suites';
             }
             this.editEvalWarning = warn.message ? warn : this.editEvalWarning;
             this.error = warn.message || data.error || this.t('agents.hardGateTitle', 'Save blocked by eval hard gate');
@@ -785,7 +785,7 @@
         danger: true,
       });
       if (goRun) {
-        window.location.href = warn.run_id ? this.evalRunHref(warn) : '/admin/operate/eval-suites';
+        window.location.href = warn.run_id ? this.evalRunHref(warn) : '/admin/operate/eval?tab=suites';
       }
     },
     openHelp() {
@@ -806,8 +806,8 @@
     /* ── Eval helpers (same as agents.js) ───────────────────────────── */
     evalRunHref(warn) {
       const id = warn?.run_id || warn?.runId || '';
-      if (!id) return '/admin/operate/eval-runs';
-      return '/admin/operate/eval-runs?run_id=' + encodeURIComponent(id);
+      if (!id) return '/admin/operate/eval?tab=runs';
+      return '/admin/operate/eval?tab=runs&run_id=' + encodeURIComponent(id);
     },
     evalWarningMeta(warn) {
       if (!warn) return '';

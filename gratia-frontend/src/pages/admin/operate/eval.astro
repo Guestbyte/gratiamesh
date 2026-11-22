@@ -1,0 +1,86 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+import EvalDatasetsPanel from '@components/admin/eval/EvalDatasetsPanel.astro';
+import EvalSuitesPanel from '@components/admin/eval/EvalSuitesPanel.astro';
+import EvalRunsPanel from '@components/admin/eval/EvalRunsPanel.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Eval" activeSection="Operate" activeRail="Eval">
+  <PageStyles />
+  <div class="g2-eval-hub" x-data="g2EvalHub()" x-init="boot()" data-testid="v2-eval-hub">
+    <div class="g2-tabs" role="tablist" aria-label="Eval views">
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': tab === 'datasets' }"
+        :aria-selected="tab === 'datasets'"
+        @click="setTab('datasets')"
+        data-testid="v2-eval-tab-datasets"
+        x-text="t('eval.evalDatasets', 'Eval datasets')"
+      ></button>
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': tab === 'suites' }"
+        :aria-selected="tab === 'suites'"
+        @click="setTab('suites')"
+        data-testid="v2-eval-tab-suites"
+        x-text="t('eval.evalSuites', 'Eval suites')"
+      ></button>
+      <button
+        type="button"
+        role="tab"
+        class="g2-tab"
+        :class="{ 'g2-tab--active': tab === 'runs' }"
+        :aria-selected="tab === 'runs'"
+        @click="setTab('runs')"
+        data-testid="v2-eval-tab-runs"
+        x-text="t('eval.evalRuns', 'Eval runs')"
+      ></button>
+    </div>
+
+    <div x-show="tab === 'datasets'" x-cloak data-testid="v2-eval-panel-datasets">
+      <EvalDatasetsPanel />
+    </div>
+    <div x-show="tab === 'suites'" x-cloak data-testid="v2-eval-panel-suites">
+      <EvalSuitesPanel />
+    </div>
+    <div x-show="tab === 'runs'" x-cloak data-testid="v2-eval-panel-runs">
+      <EvalRunsPanel />
+    </div>
+  </div>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      window.Alpine.data('g2EvalHub', () => ({
+        tab: 'datasets',
+        boot() {
+          const params = new URLSearchParams(window.location.search);
+          const raw = (params.get('tab') || '').toLowerCase();
+          if (raw === 'datasets' || raw === 'suites' || raw === 'runs') this.tab = raw;
+          else if (params.has('run_id')) this.tab = 'runs';
+          else if (params.has('suite_id')) this.tab = 'runs';
+          else if (params.has('dataset_id')) this.tab = 'suites';
+        },
+        setTab(next) {
+          if (!next || next === this.tab) return;
+          this.tab = next;
+          const url = new URL(window.location.href);
+          url.searchParams.set('tab', next);
+          // Drop cross-tab deep-link noise when leaving that surface.
+          if (next !== 'runs') {
+            url.searchParams.delete('run_id');
+            url.searchParams.delete('suite_id');
+          }
+          if (next !== 'suites') url.searchParams.delete('dataset_id');
+          history.replaceState({}, '', url.pathname + url.search + url.hash);
+        },
+      }));
+    });
+  </script>
+</AdminLayout>

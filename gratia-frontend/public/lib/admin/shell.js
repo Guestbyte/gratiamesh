@@ -55,9 +55,10 @@ document.addEventListener('alpine:init', () => {
       { section: 'Manage', label: 'RBAC', href: '/admin/manage/rbac', perm: ['rbac.assign', 'rbac.manage'] },
       { section: 'Manage', label: 'Settings', href: '/admin/manage/settings', perm: 'settings.read' },
       { section: 'Manage', label: 'Import / Export', href: '/admin/manage/import-export', perm: 'import_export.manage' },
-      { section: 'Operate', label: 'Eval datasets', href: '/admin/operate/eval-datasets', perm: 'eval.read' },
-      { section: 'Operate', label: 'Eval suites', href: '/admin/operate/eval-suites', perm: 'eval.read' },
-      { section: 'Operate', label: 'Eval runs', href: '/admin/operate/eval-runs', perm: 'eval.read' },
+      { section: 'Operate', label: 'Eval', href: '/admin/operate/eval', perm: 'eval.read' },
+      { section: 'Operate', label: 'Eval datasets', href: '/admin/operate/eval?tab=datasets', perm: 'eval.read' },
+      { section: 'Operate', label: 'Eval suites', href: '/admin/operate/eval?tab=suites', perm: 'eval.read' },
+      { section: 'Operate', label: 'Eval runs', href: '/admin/operate/eval?tab=runs', perm: 'eval.read' },
     ],
 
     get commands() {
@@ -150,6 +151,7 @@ window.gmPagePermission = function gmPagePermission(pathname) {
     ['/admin/manage/rbac', ['rbac.assign', 'rbac.manage']],
     ['/admin/manage/settings', 'settings.read'],
     ['/admin/manage/import-export', 'import_export.manage'],
+    ['/admin/operate/eval', 'eval.read'],
     ['/admin/operate/eval-datasets', 'eval.read'],
     ['/admin/operate/eval-suites', 'eval.read'],
     ['/admin/operate/eval-runs', 'eval.read'],

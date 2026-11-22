@@ -199,7 +199,8 @@
     "saved": "Guardado",
     "info": "Info",
     "warning": "Aviso",
-    "critical": "Crítico"
+    "critical": "Crítico",
+    "eval": "Eval"
   },
   "banner": {
     "projects": "Proyectos",

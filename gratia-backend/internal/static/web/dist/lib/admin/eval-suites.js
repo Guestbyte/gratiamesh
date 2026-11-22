@@ -456,7 +456,7 @@
             const res = await fetch('/api/v1/eval/suites/' + row.id + '/run', { method: 'POST', credentials: 'include' });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
-            window.location.href = '/admin/operate/eval-runs?suite_id=' + encodeURIComponent(row.id)
+            window.location.href = '/admin/operate/eval?tab=runs&suite_id=' + encodeURIComponent(row.id)
               + '&run_id=' + encodeURIComponent(data.id || '');
           } catch (e) {
             await window.gmConfirm({ title: this.t('common.error', 'Error'), message: String(e?.message || e), confirmText: 'OK', infoOnly: true });

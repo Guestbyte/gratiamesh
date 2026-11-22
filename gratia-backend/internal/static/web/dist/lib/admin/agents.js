@@ -224,8 +224,8 @@
         },
         evalRunHref(warn) {
           const id = warn?.run_id || warn?.runId || '';
-          if (!id) return '/admin/operate/eval-runs';
-          return '/admin/operate/eval-runs?run_id=' + encodeURIComponent(id);
+          if (!id) return '/admin/operate/eval?tab=runs';
+          return '/admin/operate/eval?tab=runs&run_id=' + encodeURIComponent(id);
         },
         evalWarningMeta(warn) {
           if (!warn) return '';
