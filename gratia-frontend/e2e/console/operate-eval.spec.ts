@@ -3,14 +3,15 @@ import { test, expect } from '@playwright/test';
 test.describe('v2 operate evaluation', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
-  test('datasets page loads and opens create modal', async ({ page }) => {
+  test('datasets tab loads and opens create modal', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
 
-    await page.goto('/admin/operate/eval-datasets');
+    await page.goto('/admin/operate/eval?tab=datasets');
+    await expect(page.getByTestId('v2-eval-hub')).toBeVisible();
+    await expect(page.getByTestId('v2-eval-tab-datasets')).toBeVisible();
     await expect(page.getByTestId('v2-eval-datasets-refresh')).toBeVisible();
     await expect(page.getByTestId('v2-eval-datasets-create')).toBeVisible();
-    await expect(page.getByTestId('v2-eval-datasets-link-suites')).toBeVisible();
 
     await page.waitForFunction(() => {
       const visible = (el: Element | null) => {
@@ -26,7 +27,6 @@ test.describe('v2 operate evaluation', () => {
     await expect(page.getByTestId('v2-eval-datasets-form')).toBeVisible();
     await expect(page.getByTestId('v2-eval-datasets-form-name')).toBeVisible();
 
-    // Close create, open publish to assert template UX (needs at least one dataset row or create+skip).
     await page.keyboard.press('Escape');
 
     expect(
@@ -36,7 +36,7 @@ test.describe('v2 operate evaluation', () => {
   });
 
   test('publish dialog exposes templates and disables empty publish', async ({ page }) => {
-    await page.goto('/admin/operate/eval-datasets');
+    await page.goto('/admin/operate/eval?tab=datasets');
     const publishBtn = page.getByTestId('v2-eval-datasets-publish').first();
     test.skip(!(await publishBtn.count()), 'no datasets to open publish');
     await publishBtn.click();
@@ -46,13 +46,12 @@ test.describe('v2 operate evaluation', () => {
     await expect(page.getByTestId('v2-eval-datasets-publish-save')).toBeDisabled();
   });
 
-  test('suites page loads create form with judges and thresholds', async ({ page }) => {
+  test('suites tab loads create form with judges and thresholds', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
 
-    await page.goto('/admin/operate/eval-suites');
+    await page.goto('/admin/operate/eval?tab=suites');
     await expect(page.getByTestId('v2-eval-suites-create')).toBeVisible();
-    await expect(page.getByTestId('v2-eval-suites-link-runs')).toBeVisible();
 
     await page.getByTestId('v2-eval-suites-create').click();
     await expect(page.getByTestId('v2-eval-suites-form')).toBeVisible();
@@ -73,11 +72,11 @@ test.describe('v2 operate evaluation', () => {
     ).toEqual([]);
   });
 
-  test('runs page shows KPIs and filters; opens detail when data exists', async ({ page }) => {
+  test('runs tab shows KPIs and filters; opens detail when data exists', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(String(err.message || err)));
 
-    await page.goto('/admin/operate/eval-runs');
+    await page.goto('/admin/operate/eval?tab=runs');
     await expect(page.getByTestId('v2-eval-runs-refresh')).toBeVisible();
     await expect(page.getByTestId('v2-eval-runs-kpis')).toBeVisible();
     await expect(page.getByTestId('v2-eval-runs-status')).toBeVisible();
@@ -108,7 +107,7 @@ test.describe('v2 operate evaluation', () => {
   });
 
   test('header templates and import/export controls', async ({ page }) => {
-    await page.goto('/admin/operate/eval-datasets');
+    await page.goto('/admin/operate/eval?tab=datasets');
     await expect(page.getByTestId('v2-eval-datasets-header-template-csv')).toBeVisible();
     await expect(page.getByTestId('v2-eval-datasets-header-template-jsonl')).toBeVisible();
 
@@ -125,7 +124,7 @@ test.describe('v2 operate evaluation', () => {
   });
 
   test('suites expose prompt-improve dialog controls', async ({ page }) => {
-    await page.goto('/admin/operate/eval-suites');
+    await page.goto('/admin/operate/eval?tab=suites');
     const nameBtn = page.getByTestId('v2-eval-suites-name').first();
     test.skip(!(await nameBtn.count()), 'no suites');
     await nameBtn.click();
@@ -140,7 +139,7 @@ test.describe('v2 operate evaluation', () => {
   });
 
   test('runs detail offers PDF export when a run exists', async ({ page }) => {
-    await page.goto('/admin/operate/eval-runs');
+    await page.goto('/admin/operate/eval?tab=runs');
     const detailBtn = page.getByTestId('v2-eval-runs-detail').first();
     test.skip(!(await detailBtn.count()), 'no eval runs');
     await detailBtn.click();
@@ -148,18 +147,28 @@ test.describe('v2 operate evaluation', () => {
     await expect(page.getByTestId('v2-eval-runs-export-pdf')).toBeVisible();
   });
 
-  test('cross-nav between eval pages works', async ({ page }) => {
-    await page.goto('/admin/operate/eval-datasets');
-    await page.getByTestId('v2-eval-datasets-link-suites').click();
-    await expect(page).toHaveURL(/\/admin\/operate\/eval-suites/);
-    await page.getByTestId('v2-eval-suites-link-runs').click();
-    await expect(page).toHaveURL(/\/admin\/operate\/eval-runs/);
-    await page.getByTestId('v2-eval-runs-link-suites').click();
-    await expect(page).toHaveURL(/\/admin\/operate\/eval-suites/);
+  test('tabs switch between datasets, suites and runs', async ({ page }) => {
+    await page.goto('/admin/operate/eval?tab=datasets');
+    await expect(page.getByTestId('v2-eval-panel-datasets')).toBeVisible();
+    await page.getByTestId('v2-eval-tab-suites').click();
+    await expect(page).toHaveURL(/tab=suites/);
+    await expect(page.getByTestId('v2-eval-suites-create')).toBeVisible();
+    await page.getByTestId('v2-eval-tab-runs').click();
+    await expect(page).toHaveURL(/tab=runs/);
+    await expect(page.getByTestId('v2-eval-runs-refresh')).toBeVisible();
+    await page.getByTestId('v2-eval-tab-datasets').click();
+    await expect(page).toHaveURL(/tab=datasets/);
   });
 
-  test('operate overview has evaluation shortcut', async ({ page }) => {
-    await page.goto('/admin/operate/overview');
-    await expect(page.getByTestId('v2-operate-quick-eval')).toBeVisible();
+  test('legacy eval URLs redirect into hub tabs', async ({ page }) => {
+    await page.goto('/admin/operate/eval-datasets');
+    await expect(page).toHaveURL(/\/admin\/operate\/eval\/?\?tab=datasets/);
+    await expect(page.getByTestId('v2-eval-hub')).toBeVisible();
+
+    await page.goto('/admin/operate/eval-suites');
+    await expect(page).toHaveURL(/\/admin\/operate\/eval\/?\?tab=suites/);
+
+    await page.goto('/admin/operate/eval-runs');
+    await expect(page).toHaveURL(/\/admin\/operate\/eval\/?\?tab=runs/);
   });
 });

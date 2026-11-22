@@ -357,7 +357,7 @@ Complexity / change / risk (no calendar estimates).
 
 ## 14. Summary
 
-IA stays Foundry-like. P0/P1 + puntos **1–6 shipped**. Remaining opportunistic: multi-project; Eval rail collapse (Product ask).
+IA stays Foundry-like. P0/P1 + puntos **1–6 shipped** + Eval rail B. Remaining opportunistic: multi-project.
 
 ---
 
@@ -369,7 +369,7 @@ IA stays Foundry-like. P0/P1 + puntos **1–6 shipped**. Remaining opportunistic
 | **3** | Metrics vs Home | Live 5m hero + 24h/7d + UI/API mix + by-source + tops %; no health/inventory | ✅ shipped |
 | **4** | List KPI → filter migrate | Compact dashed filter chips + `aria-pressed` on Agents/Knowledge/Jobs/Models/… | ✅ shipped |
 | — | Token debt (gm vs g2 merge) | ✅ shared `theme/brand.css`; g2/gm keep semantic prefixes | done |
-| — | Eval rail collapse | Product asks only | Explicit request |
+| — | Eval rail collapse | ✅ one rail `Eval` + tabs on `/admin/operate/eval`; legacy URLs redirect `?tab=` | done (`v0.16.17`) |
 | **5** | Playground → Agent + Model only | ✅ shipped | No rail/page/banner playground; Try on agent (done) + Try on model; retire standalone page | Next UX slice |
 
 **Out of scope for now:** multi-project (no product surface today).

@@ -72,9 +72,7 @@ const railItems: Record<string, RailItem[]> = {
     { id: 'Alerts', label: 'Alerts', href: '/admin/operate/alerts', available: true, perm: ['settings.read', 'eval.read'], group: 'Connectivity' },
     { id: 'Autoscaling', label: 'Autoscaling', href: '/admin/operate/autoscaling', available: true, perm: 'autoscaling.read', group: 'Connectivity' },
     { id: 'Metrics', label: 'Metrics', href: '/admin/operate/metrics', available: true, perm: 'metrics.view', group: 'Insight' },
-    { id: 'EvalDatasets', label: 'Eval datasets', href: '/admin/operate/eval-datasets', available: true, perm: 'eval.read', group: 'Eval' },
-    { id: 'EvalSuites', label: 'Eval suites', href: '/admin/operate/eval-suites', available: true, perm: 'eval.read', group: 'Eval' },
-    { id: 'EvalRuns', label: 'Eval runs', href: '/admin/operate/eval-runs', available: true, perm: 'eval.read', group: 'Eval' },
+    { id: 'Eval', label: 'Eval', href: '/admin/operate/eval', available: true, perm: 'eval.read', group: 'Eval' },
   ],
   Manage: [
     { id: 'Overview', label: 'Overview', href: '/admin/manage/overview', available: true, perm: null },
@@ -133,6 +131,7 @@ const i18nKeyOf = (label) => {
     Alerts: 'common.alerts',
     Autoscaling: 'common.autoscaling',
     Metrics: 'common.metrics', Users: 'common.users', Groups: 'common.groups',
+    Eval: 'common.eval',
     EvalDatasets: 'common.evalDatasets', 'Eval datasets': 'common.evalDatasets',
     EvalSuites: 'common.evalSuites', 'Eval suites': 'common.evalSuites',
     EvalRuns: 'common.evalRuns', 'Eval runs': 'common.evalRuns',
