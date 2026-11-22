@@ -323,7 +323,7 @@ Query params use **real column names**, not `attrs.foo`.
 3. Per new/changed document: produce 0..N record payloads → validate → upsert.  
 4. Failures → DLQ / findings; do not block RAG ingest.
 
-**Extractor v1 (grill locked: B):** LLM / structured extract → **0..N records per document**.  
+**Extractor v1 (grill locked):** LLM / structured extract → **0..N records per document** (always; no per-DP cardinality flag). Hard cap **50 records/doc** (truncate + warn in job log).  
 The model does **not** invent the field list: it receives the frozen `attribute_schema` (name, type, **description**, optional `extract_hint`) and must fill only those keys.  
 Field semantics are **declared on the DP** (admin / promote from discovery suggestions), not inferred ad hoc from each PDF. Graph/RAG may supply *evidence* for values; they do not define the column contract.
 
@@ -354,8 +354,9 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 
 ## 12. Grill decisions (before code)
 
-1. ~~Extractor v1?~~ **Locked: B** — LLM/structured extract → 0..N records/doc; fields driven by schema `description` + optional `extract_hint`.  
+1. ~~Extractor v1?~~ **Locked:** LLM/structured extract; fields via `description` + optional `extract_hint`.  
 2. ~~Max fields?~~ **Locked: 32 user fields** (+ system cols; ≤1 user `jsonb`).  
+2b. ~~Cardinality/doc?~~ **Locked: B** — always 0..N per doc, hard cap 50 (simpler than a per-DP many/one flag).  
 3. Partition key: optional in schema vs always `created_at` for large DPs?  
 4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
 5. RBAC: reuse `knowledge.*` vs new `data_products.records_read/write`?  
