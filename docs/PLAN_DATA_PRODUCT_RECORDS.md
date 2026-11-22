@@ -47,7 +47,7 @@ Attributes are a **first-class contract artifact**, not inferred ad hoc at write
 | Promote | DP `in_review` / `draft` | Schema copied into DP as **draft schema** (`attribute_schema` JSON). Admin editable. |
 | Edit (Console/API) | `in_review` | Admin declares/edits fields: name, type, required, unique, index, pii_handling, description. |
 | **Certify** | gate → `production` | Schema **required** for record-bearing kinds. Creates physical table. Existing field types/names are locked. |
-| Evolve | minor semver | **Additive only:** `ALTER ADD COLUMN` (+ indexes). Drop/rename/type-change forbidden in place — use a **new DP** if breaking. |
+| Evolve | minor/major semver | **In place on same table:** `ADD` always; **`DROP` allowed** with destructive confirm (data loss). Rename/type-change still → new DP or explicit cast path (not v1). |
 | Deprecate | `deprecated` / `archived` | Writes rejected; reads allowed per policy. |
 
 ### 2.2 Record-bearing kinds
@@ -179,7 +179,7 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 - Always include system columns: `id uuid pk`, `external_key`, `document_id`, `source`, `created_at`, `updated_at`, `created_by`.  
 - User fields from `attribute_schema` mapped 1:1 to PG types.  
 - Indexes: PK/unique from schema + explicit `index` flags + default btree on `external_key`, `document_id`, `updated_at`.  
-- Later fields: `ALTER TABLE … ADD COLUMN` only. Drop/rename/type-change → new DP (old table kept until unbound + GC).
+- Later fields: `ALTER ADD` / `ALTER DROP` (DROP only with destructive confirm). Rename/type-change → add+drop or new DP. GC when DP unbound.
 
 ### 3.5 Volume posture
 
@@ -225,41 +225,46 @@ HTTP API / SPA
 
 ---
 
-## 6. Schema evolution (default: additive `ALTER` — no migrate job)
+## 6. Schema evolution (same table: `ADD` + optional `DROP` — no migrate job)
 
-**Product default:** production schemas only **grow**. No backfill job in the happy path.
+**Product default:** evolve the **same** physical relation. No backfill/migrate job.
 
 ### 6.1 Allowed changes on a live DP (same physical table)
 
 | Change | How | Data |
 |--------|-----|------|
-| **Add field** | `ALTER TABLE … ADD COLUMN` (nullable, or `NOT NULL DEFAULT …`) | Existing rows get `NULL` / default instantly — **no row rewrite job** in PG for simple ADD |
+| **Add field** | `ALTER TABLE … ADD COLUMN` (nullable, or `NOT NULL DEFAULT …`) | Existing rows get `NULL` / default — no migrate job |
+| **Drop field** | `ALTER TABLE … DROP COLUMN` | **Irreversible loss** of that column’s values on all rows |
 | **Add index** | `CREATE INDEX` (prefer `CONCURRENTLY` via worker) | No data copy |
 | Mark field PII / description | Catalog metadata only | No DDL |
 
-Bump **minor** semver on the DP (`1.0.0` → `1.1.0`) when fields are added; `records_relation` **unchanged**.
+- ADD → bump **minor** semver (`1.0.0` → `1.1.0`).  
+- DROP → bump **major** semver (`1.1.0` → `2.0.0`); `records_relation` **unchanged**.
 
-**Forbidden in-place (v1):** drop column, rename column, change type, shrink nullability without default, reorder-as-identity. Those are *breaking*.
+**DROP UX (mandatory):** Console uses `window.gmConfirm` with `danger: true` — copy must state that **all values of this field will be permanently deleted** across existing records (show approx row count if cheap). No `window.confirm`. API requires an explicit confirm flag (`confirm_destructive: true`) so CLI/scripts cannot drop by accident.
 
-### 6.2 Options when you refuse a migrate job
+**System columns** (`id`, `external_key`, `document_id`, `source`, timestamps, `created_by`) are **never** droppable.
+
+**Forbidden in-place (v1):** rename column, change type, shrink nullability without default. Wrong type → new field + drop old (with confirm), or new DP.
+
+### 6.2 Options without a migrate job
 
 | Option | Behavior | When to use |
 |--------|----------|-------------|
-| **A. Additive-only (default)** | Only ADD; same table forever for that DP lineage | Normal SPA evolution |
-| **B. New DP name** | Create `contrato_v2` as a **new** data product + empty table; leave old DP read-only | Breaking redesign without touching old rows |
-| **C. New table, no backfill** | Rare: certify creates `…_v2_0` empty; writers go to v2; **old rows stay on v1** until natural expiry | Intentional cold archive; dual-bind agents if needed |
-| **D. Manual/ops SQL** | Maintainer runs DDL/DML outside product | Escape hatch; not a platform feature |
-| **E. Batched migrate job** | Explicit `MigrateRecordsJob` v1→v2 with mapping | **Opt-in only** — not built unless a real breaking case demands it |
+| **A. ADD + DROP in place (default)** | `ALTER` on same table; DROP with UI/API confirm | Normal evolution including removing fields |
+| **B. New DP name** | New product + empty table; old DP read-only | Full redesign / isolate old corpus |
+| **C. Manual/ops SQL** | Escape hatch | Emergencies |
+| **D. Batched table-copy migrate** | New relation + backfill | **Not in v1** |
 
-**Locked product stance:** ship **A**; support **B** via normal “create DP”; do **not** build **E** in the first delivery. **C** only if grill insists on versioned table names without backfill.
+**Locked stance:** ship **A** (including DROP with warn). No **D**.
 
-### 6.3 Why ADD is enough for “no migrate”
+### 6.3 PG notes on DROP at volume
 
-PostgreSQL `ADD COLUMN` with NULL/default does not rewrite the heap for common cases (PG 11+). Millions of rows stay put; new writers populate the new column going forward. That matches “I don’t want a migration job.”
+`DROP COLUMN` is metadata-fast in modern PostgreSQL (column marked dropped; heap rewrite deferred). Still treat it as **destructive for the product**: values are unrecoverable via API. Prefer soft-deprecate (hide in UI, keep column) only if we add that later — v1 is hard DROP after confirm.
 
-### 6.4 Breaking changes later
+### 6.4 Type mistakes
 
-If type change / drop is ever required: prefer **B** (new DP) over in-product migrate. Document that choosing a wrong type at first certify is expensive — Console should warn on `float` for money and on `int` when values may overflow.
+Prefer: add correctly typed column → backfill via API/ingest/agent → DROP old column (confirm). Console warns on `float` for money and `int` overflow risk at first certify.
 
 ---
 
@@ -308,7 +313,7 @@ Extractor v1 options (pick in grill): LLM structured extract vs rule/template vs
 | Phase | Scope | Outcome |
 |-------|--------|---------|
 | **P0 — Contract** | `attribute_schema` column + API edit + CertifyGate checks; no row store yet | Schema is real before storage |
-| **P1 — DDL engine** | On certify: `CREATE TABLE`; on additive schema publish: `ALTER ADD` + indexes; GC only for unbound DPs | Physical store ready |
+| **P1 — DDL engine** | On certify: `CREATE TABLE`; schema publish: `ALTER ADD` / `ALTER DROP` (confirm) + indexes; GC unbound DPs | Physical store ready |
 | **P2 — Records API** | CRUD/list/filter + RBAC + audit | SPA can run without side DB |
 | **P3 — Agent tools** | list/get/upsert/delete_record | Agents operate instances |
 | **P4 — Ingest materialize** | Job + extractor binding | SFTP/docs → rows |
@@ -334,8 +339,9 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
 5. RBAC: reuse `knowledge.*` vs new `data_products.records_read/write`?  
 6. Multi-tenant later: table-per-DP still OK under `gratia_records`?  
-7. ~~Migrate job / new table per version?~~ **Locked default: additive `ALTER` only; no migrate job in v1.** Breaking → new DP name (option B).  
-8. Allow `float` in Console with money warning? (type already allowed)
+7. ~~Migrate job?~~ **Locked: no migrate job.** Same table; **ADD + DROP** (DROP with `gmConfirm` danger + API `confirm_destructive`).  
+8. Allow `float` in Console with money warning? (type already allowed)  
+9. Soft-hide deprecated fields instead of hard DROP? (defer — v1 = hard DROP)
 
 ---
 
@@ -354,8 +360,9 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 | JSONB attrs table? | **Not** the system of record for high-volume query/join. |
 | Alternative? | **One typed physical table per certified DP** (≤1 user `jsonb`); Parquet/DuckDB only for analytics kinds. |
 | Field limit / types? | **32** user fields; `text\|boolean\|int\|bigint\|numeric\|float\|timestamptz\|date\|uuid\|jsonb` (≤1). |
-| When are fields declared? | Draft at promote; **required at first certify**; then **additive only** (`ALTER ADD`). |
-| New version / migrate? | **No migrate job.** Add fields in place; breaking → new DP (empty table), old rows stay. |
+| When are fields declared? | Draft at promote; **required at first certify**; then `ALTER ADD` / `ALTER DROP`. |
+| Drop field? | **Yes**, with UI danger confirm + API flag — deletes column data; no migrate job. |
+| Migrate job / new table? | **No** by default. Redesign → optional new DP. |
 | Lazy MVP? | **No** — P0 schema → P1 DDL → P2 API → P3 tools → P4 ingest → P5 scale. |
 
 *End of plan.*
