@@ -198,7 +198,8 @@ Discovery may *suggest*; **human (or explicit API) owns the schema before certif
 - Created **only** when CertifyGate passes and `records_enabled`.  
 - Name: deterministic `dp_<sanitized_name>` (collision → suffix with short id).  
 - Registry row: `data_products.records_relation` = `'gratia_records.dp_contrato'`.  
-- Always include system columns: `id uuid pk`, `external_key`, `document_id`, `source`, `created_at`, `updated_at`, `created_by`.  
+- Always include system columns: `id uuid pk`, `external_key`, `document_id`, `source`, `source_missing boolean default false`, `created_at`, `updated_at`, `created_by`.  
+- On knowledge document delete: set `source_missing=true` for rows pointing at that doc (soft orphan); no cascade DELETE of records.  
 - User fields from `attribute_schema` mapped 1:1 to PG types.  
 - Indexes: PK/unique from schema + explicit `index` flags + default btree on `external_key`, `document_id`, `updated_at`.  
 - Later fields: `ALTER ADD` / `ALTER DROP` (DROP only with destructive confirm). Rename/type-change → add+drop or new DP. GC when DP unbound.
@@ -362,7 +363,8 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 2b. ~~Cardinality/doc?~~ **Locked: B** — always 0..N per doc, hard cap 50 (simpler than a per-DP many/one flag).  
 2c. ~~Record identity / external_key?~~ **Locked: C** — if schema declares `natural_key` (business fields), upsert key = those values; else `{document_id}:{index}`.  
 2d. ~~RBAC?~~ **Locked: B** — `data_products.records_read` / `data_products.records_write` (not reuse knowledge.*).  
-2e. **Reindex vs records:** reindex rebuilds RAG chunks/vectors only. Record materialize is a **separate** job (triggered after sync/reindex *if* `auto_materialize`); always **upsert** by external_key — never blind truncate+reinsert of the whole table. Orphan policy grill below.  
+2e. **Reindex vs records:** reindex = RAG only; materialize = separate upsert job (no table truncate).  
+2f. ~~Doc delete / orphans?~~ **Locked: C** — soft: set `source_missing=true` (and null `document_id` if needed); do not cascade-delete records; GC/manual later.  
 3. Partition key: optional in schema vs always `created_at` for large DPs?  
 4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
 5. ~~RBAC?~~ see 2d.  
