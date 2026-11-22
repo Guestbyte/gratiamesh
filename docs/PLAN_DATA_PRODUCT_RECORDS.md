@@ -83,29 +83,48 @@ Store on `data_products.attribute_schema` (JSONB document, **catalog metadata on
       "name": "party_name",
       "type": "text",
       "required": true,
-      "index": "btree"
+      "index": "btree",
+      "description": "Legal name of the counterparty as stated in the contract header.",
+      "extract_hint": "Look near 'Partes', 'Cliente', 'Contractor'; prefer the non-Gratia party."
     },
     {
       "name": "amount_eur",
       "type": "numeric",
       "required": false,
-      "index": "btree"
+      "index": "btree",
+      "description": "Total contract value in EUR (numeric, no currency symbol).",
+      "extract_hint": "Prefer 'Importe total' / 'Total value'; convert thousands separators."
     },
     {
       "name": "signed_at",
       "type": "timestamptz",
       "required": false,
-      "index": "btree"
+      "index": "btree",
+      "description": "Signature or effective date of the agreement."
     },
     {
       "name": "document_id",
       "type": "uuid",
       "required": false,
-      "ref": "knowledge_documents"
+      "ref": "knowledge_documents",
+      "description": "Platform link to the source document (usually set by the materialize job, not the LLM)."
     }
   ]
 }
 ```
+
+**Field semantics for extraction**
+
+| Source | Role |
+|--------|------|
+| `fields[].description` | **Required** for record-bearing DPs at certify when auto-extract is on — human/glossary meaning of the column |
+| `fields[].extract_hint` | Optional — where/how to find the value in documents (prompt only; not a DB constraint) |
+| Discovery suggest | May pre-fill description from column/entity labels; admin edits before certify |
+| Glossary | Optional link `glossary_term` on a field for governed vocabulary; does not replace `description` |
+| Graph | Evidence / related entities at query time — **not** the schema of the record table |
+| Ingest/OCR text | Raw corpus the extractor reads; does not declare fields |
+
+Extractor prompt = system instructions + **full attribute_schema (names, types, descriptions, hints)** + document text/chunks → JSON object(s) validated against types before upsert.
 
 **Hard limit:** **32 user fields** per DP version (excluding system columns). CertifyGate rejects schemas with more. Overflow beyond 32 is not supported via more columns — use another DP, normalize, or (sparingly) one `jsonb` field inside the 32.
 
@@ -304,7 +323,9 @@ Query params use **real column names**, not `attrs.foo`.
 3. Per new/changed document: produce 0..N record payloads → validate → upsert.  
 4. Failures → DLQ / findings; do not block RAG ingest.
 
-Extractor v1 options (pick in grill): LLM structured extract vs rule/template vs “one document = one record” with metadata columns only.
+**Extractor v1 (grill locked: B):** LLM / structured extract → **0..N records per document**.  
+The model does **not** invent the field list: it receives the frozen `attribute_schema` (name, type, **description**, optional `extract_hint`) and must fill only those keys.  
+Field semantics are **declared on the DP** (admin / promote from discovery suggestions), not inferred ad hoc from each PDF. Graph/RAG may supply *evidence* for values; they do not define the column contract.
 
 ---
 
@@ -333,7 +354,7 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 
 ## 12. Grill decisions (before code)
 
-1. Extractor v1: document-as-record metadata only vs LLM structured extract?  
+1. ~~Extractor v1?~~ **Locked: B** — LLM/structured extract → 0..N records/doc; fields driven by schema `description` + optional `extract_hint`.  
 2. ~~Max fields?~~ **Locked: 32 user fields** (+ system cols; ≤1 user `jsonb`).  
 3. Partition key: optional in schema vs always `created_at` for large DPs?  
 4. Cross-DP FK (`ref` to another DP relation) in v1 or defer?  
