@@ -44,7 +44,7 @@ Attributes are a **first-class contract artifact**, not inferred ad hoc at write
 | Phase | Status | Attribute schema |
 |-------|--------|------------------|
 | Discover | finding `data_product_candidate` | Optional **suggested** fields from scanner (CSV columns, JSON keys, graph props, or **LLM/NER on PDF/prose** when profile `standard|deep` — grill D1=C). Stored on finding payload/evidence only. |
-| Promote | DP `in_review` / `draft` | Schema copied into DP as **draft schema** (`attribute_schema` JSON). Admin editable. |
+| Promote | DP `in_review` / `draft` | **D3=A:** suggested fields from finding evidence/payload are **copied** into DP draft `attribute_schema` (types best-effort / default `text`). Admin editable before certify. |
 | Edit (Console/API) | `in_review` | Admin declares/edits fields: name, type, required, unique, index, pii_handling, description. |
 | **Certify** | gate → `production` | Schema **required** for record-bearing kinds. Creates physical table. Existing field types/names are locked. |
 | Evolve | minor/major semver | **In place on same table:** `ADD` always; **`DROP` allowed** with destructive confirm (data loss). Rename/type-change still → new DP or explicit cast path (not v1). |
@@ -414,7 +414,8 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 9. ~~Field soft-hide?~~ **Locked: A** — v1 hard DROP only (with confirm); column deprecate/hide = post-v1 if needed.  
 10. ~~Materialize trigger?~~ **Locked:** knowledge↔DP link flag `materialize_on_reindex` (default off); runs on **knowledge cron/reindex**, not certify. Knowledge → N DPs; DP may be **isolated** (no knowledge; API/agent only).  
 11. ~~Rematerialize vs API?~~ **Locked: B** — API/agent edits win; ingest upsert skips overridden fields until clear_overrides.  
-12. ~~Discovery D1 (PDF/prose DP candidates)?~~ **Locked: C** — L2/L3 (LLM/NER) under profile `standard|deep` proposes `data_product_candidate` (+ suggested fields in evidence); admin Validate/Reject. Prefer **manual** `POST …/discover`; `lite` unchanged (CSV/JSON/graph/PII only). No auto-certify.
+12. ~~Discovery D1 (PDF/prose DP candidates)?~~ **Locked: C** — L2/L3 (LLM/NER) under profile `standard|deep` proposes `data_product_candidate` (+ suggested fields in evidence); admin Validate/Reject. Prefer **manual** `POST …/discover`; `lite` unchanged (CSV/JSON/graph/PII only). No auto-certify.  
+13. ~~Discovery D3 (schema on Validate)?~~ **Locked: A** — promote copies suggested fields → draft `attribute_schema` (admin edits; certify still gates).
 
 ---
 
