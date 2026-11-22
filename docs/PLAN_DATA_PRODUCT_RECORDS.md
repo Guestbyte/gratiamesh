@@ -1,6 +1,6 @@
 # Plan — Data Product Records (certified entities with typed rows)
 
-> **Status:** design (not implemented).  
+> **Status:** design **locked** (grill closed 2026-11-23) — ready to implement from P0. Not coded yet.  
 > **Parent:** Gold catalog (`data_products`, discovery I1–I4, data contracts).  
 > **Related:** [`OWL.md`](OWL.md) §7–10 · [`AGENT_CONTEXT_PRIMITIVES.md`](AGENT_CONTEXT_PRIMITIVES.md) · [`DUCKDB_OPPORTUNITIES.md`](DUCKDB_OPPORTUNITIES.md) (analytics path, separate) · residual I4+ in discovery.  
 > **Non-goal:** hospital “audit queue” UI (vertical). This plan is the **platform** record store under certified data products so external SPAs and agents can CRUD structured instances without a side database.
@@ -415,7 +415,10 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 10. ~~Materialize trigger?~~ **Locked:** knowledge↔DP link flag `materialize_on_reindex` (default off); runs on **knowledge cron/reindex**, not certify. Knowledge → N DPs; DP may be **isolated** (no knowledge; API/agent only).  
 11. ~~Rematerialize vs API?~~ **Locked: B** — API/agent edits win; ingest upsert skips overridden fields until clear_overrides.  
 12. ~~Discovery D1 (PDF/prose DP candidates)?~~ **Locked: C** — L2/L3 (LLM/NER) under profile `standard|deep` proposes `data_product_candidate` (+ suggested fields in evidence); admin Validate/Reject. Prefer **manual** `POST …/discover`; `lite` unchanged (CSV/JSON/graph/PII only). No auto-certify.  
-13. ~~Discovery D3 (schema on Validate)?~~ **Locked: A** — promote copies suggested fields → draft `attribute_schema` (admin edits; certify still gates).
+13. ~~Discovery D3 (schema on Validate)?~~ **Locked: A** — promote copies suggested fields → draft `attribute_schema` (admin edits; certify still gates).  
+14. ~~Glossary promote quality (G1)?~~ **Locked:** Validate does **not** auto-`production`. Glossary lands **`in_review`**; admin edits definition/owner/synonyms and **publishes** to production (quality gate). Agent `lookup_definition` / bind = production only.  
+15. ~~PII handling on Validate (G2)?~~ **Deferred** — future data-rules / handling analysis; not blocking records P0–P4.  
+16. ~~Grill closed?~~ **Yes** (2026-11-23). Ready to implement from **P0** (attribute_schema + CertifyGate). D1 L2/L3 and G2 are parallel/later tracks.
 
 ---
 
@@ -439,6 +442,11 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 | Migrate job / new table? | **No** by default. Redesign → optional new DP. |
 | Agent writes? | Bound DP: upsert + **soft** delete (`deleted_at`); no HITL; hard purge later. |
 | Materialize? | Per knowledge↔DP link on knowledge reindex/cron; DP may exist with no knowledge. |
+| Rematerialize vs API? | API/agent overrides win (`override_fields`); ingest skips until clear. |
+| PDF DP candidates? | L2/L3 under `standard\|deep` (manual scan preferred); lite = CSV/JSON/graph. |
+| Schema on Validate? | Copy suggested fields → draft `attribute_schema`. |
+| Glossary quality? | Promote → `in_review`; admin publishes to production (not auto). |
+| PII handling G2? | Deferred (data rules later). |
 | Lazy MVP? | **No** — P0 schema → P1 DDL → P2 API → P3 tools → P4 ingest → P5 scale. |
 
 *End of plan.*
