@@ -1,23 +1,12 @@
 /**
- * GratiaMesh — paleta "Deep Mesh & Core Glow" + tema claro/oscuro
- * @see ../../../docs/brand-colors-gratia-mesh.md
- *
- * Por defecto (sin data-theme o data-theme="dark"): interfaz oscura.
- * data-theme="light": interfaz clara (Ghost White).
+ * GratiaMesh chat/legacy theme — semantic tokens over brand primitives.
+ * Brand hex lives in brand.css (shared with console g2-*).
+ * Default (no data-theme / dark): dark UI. data-theme="light": Ghost White.
+ * @see brand.css · docs/brand-colors-gratia-mesh.md
  */
-:root {
-  --gm-deep-ocean: #0a2e44;
-  --gm-mesh-teal: #1f90a5;
-  --gm-mesh-teal-hover: #2ba3b8;
-  --gm-core-amber: #f9a825;
-  --gm-ghost-white: #f4f7f9;
-  --gm-border-gray: #e0e6ed;
-  --gm-steel-text: #475569;
-  --gm-success: #10b981;
-  --gm-error: #ef4444;
-  --gm-process: #3b82f6;
-  --gm-white: #ffffff;
+@import "./brand.css";
 
+:root {
   color-scheme: dark;
 
   /* Oscuro (default) */

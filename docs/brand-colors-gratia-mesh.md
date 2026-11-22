@@ -47,5 +47,7 @@ Essential on an AI and data platform: clear feedback without relying on color al
 - **Contrast:** validate text/background pairs against WCAG (especially Deep Ocean and Mesh Teal with light or dark text).
 - **Code tokens:** CSS variables and Tailwind utilities (`bg-gm-teal`, `text-gm-ocean`, etc.) live in `frontend/src/lib/gratia-theme.css` (imported from layouts). `frontend/src/styles/global.css` only has `@import "tailwindcss"`; the GratiaMesh theme loads via that file.
 - **Dark / light mode:** Console default is **light** (`data-theme="light"`). Preference is stored in `localStorage` under `gratia-mesh-theme` (`dark` | `light`). Dark only applies when the user chooses it.
-- **Console tokens:** `gratia-console-theme.css` maps g2-* aliases to this Deep Mesh palette (teal primary CTAs). Honey/amber is for warnings and mascot art only — see [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md).
+- **Single hex source:** `gratia-frontend/src/lib/theme/brand.css` (`--gm-deep-ocean`, `--gm-mesh-teal`, …). Chat (`theme/tokens.css`) and Console (`gratia-console-theme.css`) both `@import` it; do not re-hardcode these hex values.
+- **Console semantics:** `gratia-console-theme.css` maps `--g2-*` to brand vars (teal primary CTAs). Honey/amber = warnings and mascot art only — see [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md).
+- **Chat semantics:** `theme/tokens.css` keeps `--bg` / `--surface` / `--accent` over the same brand primitives.
 - **Origin:** this palette was defined as the brand guide (*Deep Mesh & Core Glow*); any product exception should be documented here or in the frontend design system.

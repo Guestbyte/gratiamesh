@@ -1,10 +1,11 @@
 # Gratia UI — Component Catalog
 
-Gratia UI is the internal design system built on top of **Tailwind CSS v4** and the existing `gratia-theme.css` tokens. It reduces boilerplate across CRUD pages by extracting recurring UI patterns into typed, reusable Astro components.
+Gratia UI is the internal design system built on top of **Tailwind CSS v4** and shared brand tokens. It reduces boilerplate across CRUD pages by extracting recurring UI patterns into typed, reusable Astro components.
 
 ## Philosophy
 
-- **No external UI library** — Tailwind utility classes + CSS custom properties (`gm-*` tokens).
+- **No external UI library** — Tailwind utility classes + CSS custom properties.
+- **Brand hex once** — `lib/theme/brand.css` (`--gm-deep-ocean`, …). Chat semantics: `theme/tokens.css`. Console semantics: `gratia-console-theme.css` (`--g2-*`).
 - **Astro-first** — Server-rendered components with `is:inline` scripts for interactivity.
 - **Slot-based** — Content passed via slots; behavior controlled by IDs for vanilla JS.
 
