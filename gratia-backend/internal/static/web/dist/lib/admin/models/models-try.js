@@ -205,6 +205,10 @@
         }
       },
 
+      tryStrip(m) {
+        return window.gmRunTrace ? window.gmRunTrace.compactStrip(m) : '';
+      },
+
       /* Deep-link: /admin/build/models/?try=<llmId> */
       openTryFromQuery() {
         try {

@@ -11,6 +11,7 @@ import (
 	"gratia/internal/agents"
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
+	"gratia/internal/runstep"
 )
 
 const (
@@ -21,19 +22,25 @@ const (
 	maxTraceHits         = 50
 	maxTraceCitations    = 20
 	maxTraceSchemaErrLen = 180
+	maxTraceSnippetRunes = 240
+	maxTraceSteps        = 80
 )
 
 var traceSecretPattern = regexp.MustCompile(`(?i)((?:authorization|api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|credential)["']?\s*[:=]\s*["']?)([^"'\s,}]+)`)
 var bearerSecretPattern = regexp.MustCompile(`(?i)(bearer\s+)[a-z0-9._~+/-]+`)
 
 type persistedToolHit struct {
-	Name      string `json:"name"`
-	Args      string `json:"args,omitempty"`
-	Result    string `json:"result,omitempty"`
-	LatencyMS int64  `json:"latency_ms"`
+	Name       string `json:"name"`
+	Args       string `json:"args,omitempty"`
+	Result     string `json:"result,omitempty"`
+	LatencyMS  int64  `json:"latency_ms"`
+	Backend    string `json:"backend,omitempty"`
+	ToolType   string `json:"tool_type,omitempty"`
+	MCPServer  string `json:"mcp_server,omitempty"`
+	MCPCommand string `json:"mcp_command,omitempty"`
 }
 
-// persistedCitation is IDs+scores only (no snippet) to keep clinical PII out of traces.
+// persistedCitation keeps a short redacted snippet for Try/Runs Details.
 type persistedCitation struct {
 	ChunkID     string  `json:"chunk_id,omitempty"`
 	KnowledgeID string  `json:"knowledge_id,omitempty"`
@@ -42,31 +49,45 @@ type persistedCitation struct {
 	FileName    string  `json:"file_name,omitempty"`
 	SourceURI   string  `json:"source_uri,omitempty"`
 	Via         string  `json:"via,omitempty"`
+	Snippet     string  `json:"snippet,omitempty"`
+}
+
+type persistedStep struct {
+	Seq    int    `json:"seq"`
+	ID     string `json:"id,omitempty"`
+	Kind   string `json:"kind,omitempty"`
+	Status string `json:"status,omitempty"`
+	Tool   string `json:"tool,omitempty"`
+	Agent  string `json:"agent,omitempty"`
+	Label  string `json:"label,omitempty"`
+	Detail string `json:"detail,omitempty"`
 }
 
 // TraceMeta is optional audit metadata folded into agent_run_traces JSONB.
 type TraceMeta struct {
-	Citations     []agents.CitationHit
-	QuoteClaims   []guardrails.QuoteClaim
-	GuardrailKind string
-	SchemaOK      *bool
-	SchemaError   string
-	AgentVersion  int32
-	PromptHash    string
+	Citations      []agents.CitationHit
+	QuoteClaims    []guardrails.QuoteClaim
+	ExecutionSteps []runstep.Step
+	GuardrailKind  string
+	SchemaOK       *bool
+	SchemaError    string
+	AgentVersion   int32
+	PromptHash     string
 }
 
 type persistedRunTrace struct {
-	Tools         []persistedToolHit       `json:"tools,omitempty"`
-	KnowledgeHits []agents.KnowledgeHit    `json:"knowledge_hits,omitempty"`
-	Citations     []persistedCitation      `json:"citations,omitempty"`
-	QuoteClaims   []guardrails.QuoteClaim  `json:"quote_claims,omitempty"`
-	ErrorClass    string                   `json:"error_class,omitempty"`
-	DoomLoop      bool                     `json:"doom_loop,omitempty"`
-	GuardrailKind string                   `json:"guardrail_kind,omitempty"`
-	SchemaOK      *bool                    `json:"schema_ok,omitempty"`
-	SchemaError   string                   `json:"schema_error,omitempty"`
-	AgentVersion  int32                    `json:"agent_version,omitempty"`
-	PromptHash    string                   `json:"prompt_hash,omitempty"`
+	Tools          []persistedToolHit      `json:"tools,omitempty"`
+	KnowledgeHits  []agents.KnowledgeHit   `json:"knowledge_hits,omitempty"`
+	Citations      []persistedCitation     `json:"citations,omitempty"`
+	QuoteClaims    []guardrails.QuoteClaim `json:"quote_claims,omitempty"`
+	ExecutionSteps []persistedStep         `json:"execution_steps,omitempty"`
+	ErrorClass     string                  `json:"error_class,omitempty"`
+	DoomLoop       bool                    `json:"doom_loop,omitempty"`
+	GuardrailKind  string                  `json:"guardrail_kind,omitempty"`
+	SchemaOK       *bool                   `json:"schema_ok,omitempty"`
+	SchemaError    string                  `json:"schema_error,omitempty"`
+	AgentVersion   int32                   `json:"agent_version,omitempty"`
+	PromptHash     string                  `json:"prompt_hash,omitempty"`
 }
 
 func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeHit, runErr error, meta TraceMeta) ([]byte, error) {
@@ -87,10 +108,14 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 			trace.DoomLoop = true
 		}
 		trace.Tools = append(trace.Tools, persistedToolHit{
-			Name:      truncateTraceText(redactTraceText(hit.Name), maxTraceName),
-			Args:      truncateTraceText(redactTraceText(hit.Args), maxTraceText),
-			Result:    truncateTraceText(redactTraceText(hit.Result), maxTraceText),
-			LatencyMS: hit.LatencyMS,
+			Name:       truncateTraceText(redactTraceText(hit.Name), maxTraceName),
+			Args:       truncateTraceText(redactTraceText(hit.Args), maxTraceText),
+			Result:     truncateTraceText(redactTraceText(hit.Result), maxTraceText),
+			LatencyMS:  hit.LatencyMS,
+			Backend:    truncateTraceText(hit.Backend, maxTraceName),
+			ToolType:   truncateTraceText(hit.ToolType, maxTraceName),
+			MCPServer:  truncateTraceText(hit.MCPServer, maxTraceName),
+			MCPCommand: truncateTraceText(hit.MCPCommand, maxTraceName),
 		})
 	}
 	if len(hits) > maxTraceHits {
@@ -110,10 +135,27 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 			FileName:    c.FileName,
 			SourceURI:   c.SourceURI,
 			Via:         c.Via,
+			Snippet:     truncateRunes(redactTraceText(c.Snippet), maxTraceSnippetRunes),
 		})
 	}
 	if len(meta.QuoteClaims) > 0 {
 		trace.QuoteClaims = meta.QuoteClaims
+	}
+	steps := meta.ExecutionSteps
+	if len(steps) > maxTraceSteps {
+		steps = steps[:maxTraceSteps]
+	}
+	for _, s := range steps {
+		trace.ExecutionSteps = append(trace.ExecutionSteps, persistedStep{
+			Seq:    s.Seq,
+			ID:     truncateTraceText(s.ID, maxTraceName),
+			Kind:   truncateTraceText(s.Kind, maxTraceName),
+			Status: truncateTraceText(s.Status, maxTraceName),
+			Tool:   truncateTraceText(s.Tool, maxTraceName),
+			Agent:  truncateTraceText(s.Agent, maxTraceName),
+			Label:  truncateTraceText(s.Label, maxTraceName),
+			Detail: truncateTraceText(redactTraceText(s.Detail), maxTraceText),
+		})
 	}
 	if runErr != nil {
 		trace.ErrorClass = classifyRunError(runErr)
@@ -129,6 +171,10 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 		switch {
 		case len(trace.Tools) > 0:
 			trace.Tools = trace.Tools[:len(trace.Tools)-1]
+		case len(trace.ExecutionSteps) > 0:
+			trace.ExecutionSteps = trace.ExecutionSteps[:len(trace.ExecutionSteps)-1]
+		case citationHasSnippet(trace.Citations):
+			clearLastCitationSnippet(trace.Citations)
 		case len(trace.Citations) > 0:
 			trace.Citations = trace.Citations[:len(trace.Citations)-1]
 		case len(trace.KnowledgeHits) > 0:
@@ -137,6 +183,35 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 			return nil, errors.New("run trace exceeds storage limit")
 		}
 	}
+}
+
+func citationHasSnippet(cites []persistedCitation) bool {
+	for _, c := range cites {
+		if c.Snippet != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func clearLastCitationSnippet(cites []persistedCitation) {
+	for i := len(cites) - 1; i >= 0; i-- {
+		if cites[i].Snippet != "" {
+			cites[i].Snippet = ""
+			return
+		}
+	}
+}
+
+func truncateRunes(s string, max int) string {
+	if max <= 0 || s == "" {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= max {
+		return s
+	}
+	return string(runes[:max]) + "…"
 }
 
 func promptHashForAgent(agent db.GratiaAgent) string {
@@ -150,13 +225,14 @@ func promptHashForAgent(agent db.GratiaAgent) string {
 
 func traceMetaFromResult(agent db.GratiaAgent, result Result) TraceMeta {
 	return TraceMeta{
-		Citations:     result.Citations,
-		QuoteClaims:   result.QuoteClaims,
-		GuardrailKind: result.GuardrailKind,
-		SchemaOK:      result.SchemaOK,
-		SchemaError:   result.SchemaError,
-		AgentVersion:  agent.LiveVersionNumber,
-		PromptHash:    promptHashForAgent(agent),
+		Citations:      result.Citations,
+		QuoteClaims:    result.QuoteClaims,
+		ExecutionSteps: result.ExecutionSteps,
+		GuardrailKind:  result.GuardrailKind,
+		SchemaOK:       result.SchemaOK,
+		SchemaError:    result.SchemaError,
+		AgentVersion:   agent.LiveVersionNumber,
+		PromptHash:     promptHashForAgent(agent),
 	}
 }
 

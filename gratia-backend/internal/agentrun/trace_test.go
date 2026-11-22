@@ -108,8 +108,11 @@ func TestBuildRunTraceJSONBoundsAndRedactsSecrets(t *testing.T) {
 	if len(full.Citations) != 1 || full.Citations[0].ChunkID != "c1" || full.Citations[0].Score != 0.91 {
 		t.Fatalf("citations = %#v", full.Citations)
 	}
-	if strings.Contains(string(payload), "CLINICAL SECRET") {
-		t.Fatalf("citation snippet leaked into trace: %s", payload)
+	if full.Citations[0].Snippet == "" {
+		t.Fatalf("expected truncated citation snippet, got empty")
+	}
+	if strings.Contains(full.Citations[0].Snippet, "api_key") {
+		t.Fatalf("snippet should still be secret-redacted: %q", full.Citations[0].Snippet)
 	}
 	if full.PromptHash != "abc123" || full.AgentVersion != 3 || full.GuardrailKind != "output_schema" {
 		t.Fatalf("meta = %#v", full)

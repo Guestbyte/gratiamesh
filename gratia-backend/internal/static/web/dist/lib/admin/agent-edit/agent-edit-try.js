@@ -11,6 +11,9 @@
       tryError: '',
       tryLoading: false,
       tryPendingAttachments: [],
+      traceDetail: null,
+      sandboxes: [],
+      sandboxLogsText: '',
 
       toggleTry() {
         if (!this.editing || !this.editingId) return;
@@ -256,6 +259,63 @@
         } catch (_e) {
           /* keep streamed buffer */
         }
+      },
+
+      tryStrip(m) {
+        return window.gmRunTrace ? window.gmRunTrace.compactStrip(m) : '';
+      },
+      async openTryTrace(m) {
+        if (!window.gmRunTrace) return;
+        if (!this.sandboxes.length) {
+          this.sandboxes = await window.gmRunTrace.resolveSandboxes();
+        }
+        this.sandboxLogsText = '';
+        this.traceDetail = window.gmRunTrace.detailFromMessage(m);
+      },
+      closeTraceDetail() {
+        this.traceDetail = null;
+        this.sandboxLogsText = '';
+      },
+      exportTraceDetail() {
+        if (!this.traceDetail) return;
+        const blob = new Blob([JSON.stringify(this.traceDetail, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'try-trace.json';
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      traceStrip(d) {
+        return window.gmRunTrace ? window.gmRunTrace.compactStrip(d) : '';
+      },
+      isMcpTool(t) {
+        return window.gmRunTrace ? window.gmRunTrace.isMcpTool(t) : false;
+      },
+      mcpServerOf(t) {
+        return window.gmRunTrace ? window.gmRunTrace.mcpServerOf(t) : '';
+      },
+      sandboxForTool(t) {
+        if (!window.gmRunTrace) return null;
+        return window.gmRunTrace.matchSandbox(this.sandboxes, window.gmRunTrace.mcpServerOf(t));
+      },
+      graphToolsSummary(d) {
+        if (!window.gmRunTrace) return [];
+        return window.gmRunTrace.graphSummary(window.gmRunTrace.toolsOf(d));
+      },
+      async openSandboxLogs(sb) {
+        if (!sb || !sb.id || !window.gmRunTrace) return;
+        try {
+          this.sandboxLogsText = await window.gmRunTrace.fetchSandboxLogs(sb.id, 200);
+        } catch (err) {
+          this.sandboxLogsText = err?.message || 'Could not load logs';
+        }
+      },
+      hasDoomLoopTool(detail) {
+        const tools = detail?.trace?.tools || [];
+        return tools.some(
+          (tool) => typeof tool?.result === 'string' && tool.result.trimStart().startsWith('[gratia:doom_loop]'),
+        );
       },
     };
   };

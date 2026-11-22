@@ -2,6 +2,7 @@
 import AdminLayout from '@layouts/AdminLayout.astro';
 import PageStyles from '@components/admin/PageStyles.astro';
 import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
+import RunTraceDialog from '@components/admin/RunTraceDialog.astro';
 
 export const prerender = true;
 ---
@@ -885,6 +886,11 @@ export const prerender = true;
                 </a>
               </template>
             </div>
+            <div class="g2-try-strip" x-show="m.role === 'assistant' && tryStrip(m)" data-testid="v2-agent-edit-try-strip">
+              <span class="g2-try-strip__meta" x-text="tryStrip(m)"></span>
+              <button type="button" class="g2-btn g2-btn--sm" data-testid="v2-agent-edit-try-details"
+                @click="openTryTrace(m)" x-text="t('operate.details', 'Details')"></button>
+            </div>
           </div>
         </template>
         <p x-show="tryBusy && tryStreaming" class="g2-aedit__try-pending"
@@ -924,11 +930,14 @@ export const prerender = true;
           x-text="tryBusy ? t('common.sending', 'Sending…') : t('playground.send', 'Send')"></button>
       </footer>
     </aside>
+
+    <RunTraceDialog />
   </div>
 
   <script src="/lib/admin/common.js" is:inline></script>
   <script src="/lib/agent-run-sse.js" is:inline></script>
   <script src="/lib/admin/try-drawer.js" is:inline></script>
+  <script src="/lib/admin/run-trace.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-main.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-versions.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-tools.js" is:inline></script>

@@ -369,7 +369,7 @@ IA stays Foundry-like. P0/P1 + puntos **1–4 shipped** (editor, overview heroes
 | **4** | List KPI → filter migrate | Compact dashed filter chips + `aria-pressed` on Agents/Knowledge/Jobs/Models/… | ✅ shipped |
 | — | Token debt (gm vs g2 merge) | Docs only until a chrome pass needs one token file | Opportunistic |
 | — | Eval rail collapse | Product asks only | Explicit request |
-| **5** | Playground → Agent + Model only | No rail/page/banner playground; Try on agent (done) + Try on model; retire standalone page | Next UX slice |
+| **5** | Playground → Agent + Model only | ✅ shipped | No rail/page/banner playground; Try on agent (done) + Try on model; retire standalone page | Next UX slice |
 
 **Out of scope for now:** multi-project (no product surface today).
 
@@ -412,7 +412,7 @@ Point-by-point order with the user: **1 ✅ → 2 ✅ → 3 ✅ → 4 ✅ → 5 
 
 **Verification:** E2E agent Try (+ image attach) + model Try (+ image attach); rail/overview/footer have no Playground; old URL redirects; agent list has no ▶.
 
-### 15.2 Try / Operate Runs advanced traces (punto 6) — plan
+### 15.2 Try / Operate Runs advanced traces (punto 6) — ✅ shipped (`v0.16.15`)
 
 **Goal:** After each Try reply (and in Operate → Runs), a **compact strip** + shared **Details** dialog.
 
