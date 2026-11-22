@@ -295,7 +295,7 @@ HTTP API / SPA
 
 ### 6.3 PG notes on DROP at volume
 
-`DROP COLUMN` is metadata-fast in modern PostgreSQL (column marked dropped; heap rewrite deferred). Still treat it as **destructive for the product**: values are unrecoverable via API. Prefer soft-deprecate (hide in UI, keep column) only if we add that later — v1 is hard DROP after confirm.
+`DROP COLUMN` is metadata-fast in modern PostgreSQL (column marked dropped; heap rewrite deferred). Still treat it as **destructive for the product**: values are unrecoverable via API. Soft-deprecate (hide in UI, keep column) is **post-v1** — v1 is hard DROP after confirm only.
 
 ### 6.4 Type mistakes
 
@@ -387,7 +387,7 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 6. ~~Multi-tenant~~ see 2j.  
 7. ~~Migrate job?~~ **Locked: no migrate job.** Same table; **ADD + DROP** (DROP with `gmConfirm` danger + API `confirm_destructive`).  
 8. ~~Float UI warning?~~ **Locked: A** — Console help/toast when selecting `float`: prefer `numeric` for money; certify still allows float.  
-9. Soft-hide deprecated fields instead of hard DROP? (defer — v1 = hard DROP)
+9. ~~Field soft-hide?~~ **Locked: A** — v1 hard DROP only (with confirm); column deprecate/hide = post-v1 if needed.
 
 ---
 
