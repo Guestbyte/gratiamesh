@@ -54,24 +54,24 @@ export const prerender = true;
     <!-- ============ TAB: RULES (config de packs fijos) ============ -->
     <div x-show="tab === 'rules'" x-cloak data-testid="v2-alerts-rules-panel">
       <!-- Filter cards (KPIs) -->
-      <div class="g2-kpis" data-testid="v2-alert-rules-kpis">
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': rulesFilter === '' }" @click="setRulesFilter('')" data-testid="v2-alert-rules-kpi-all">
+      <div class="g2-kpis g2-kpis--filters" data-testid="v2-alert-rules-kpis">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(rulesFilter === '')" :class="{ 'g2-kpi--active': rulesFilter === '' }" @click="setRulesFilter('')" data-testid="v2-alert-rules-kpi-all">
           <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
           <span class="g2-kpi__value" x-text="rulesItems.length"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': rulesFilter === 'on' }" @click="setRulesFilter('on')" data-testid="v2-alert-rules-kpi-on">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(rulesFilter === 'on')" :class="{ 'g2-kpi--active': rulesFilter === 'on' }" @click="setRulesFilter('on')" data-testid="v2-alert-rules-kpi-on">
           <span class="g2-kpi__label" x-text="t('alertRules.kpiOn', 'Rules on')"></span>
           <span class="g2-kpi__value" x-text="countEnabled"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': rulesFilter === 'off' }" @click="setRulesFilter('off')" data-testid="v2-alert-rules-kpi-off">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(rulesFilter === 'off')" :class="{ 'g2-kpi--active': rulesFilter === 'off' }" @click="setRulesFilter('off')" data-testid="v2-alert-rules-kpi-off">
           <span class="g2-kpi__label" x-text="t('alertRules.kpiOff', 'Rules off')"></span>
           <span class="g2-kpi__value" x-text="countDisabled"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': rulesFilter === 'tunable' }" @click="setRulesFilter('tunable')" data-testid="v2-alert-rules-kpi-tunable">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(rulesFilter === 'tunable')" :class="{ 'g2-kpi--active': rulesFilter === 'tunable' }" @click="setRulesFilter('tunable')" data-testid="v2-alert-rules-kpi-tunable">
           <span class="g2-kpi__label" x-text="t('alertRules.kpiTunable', 'Tunable')"></span>
           <span class="g2-kpi__value" x-text="tunableCount"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': rulesFilter === 'customized' }" @click="setRulesFilter('customized')" data-testid="v2-alert-rules-kpi-customized">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(rulesFilter === 'customized')" :class="{ 'g2-kpi--active': rulesFilter === 'customized' }" @click="setRulesFilter('customized')" data-testid="v2-alert-rules-kpi-customized">
           <span class="g2-kpi__label" x-text="t('alertRules.kpiCustomized', 'Customized')"></span>
           <span class="g2-kpi__value" x-text="customizedCount"></span>
         </button>
@@ -215,28 +215,28 @@ export const prerender = true;
 
     <!-- ============ TAB: FIRINGS (inbox de entregas) ============ -->
     <div x-show="tab === 'firings'" x-cloak data-testid="v2-alerts-firings-panel">
-      <div class="g2-kpis" data-testid="v2-alerts-kpis">
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === '' && sevFilter === '' }" @click="clearFiringCardFilters()" data-testid="v2-alerts-kpi-all">
+      <div class="g2-kpis g2-kpis--filters" data-testid="v2-alerts-kpis">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === '' && sevFilter === '')" :class="{ 'g2-kpi--active': statusFilter === '' && sevFilter === '' }" @click="clearFiringCardFilters()" data-testid="v2-alerts-kpi-all">
           <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
           <span class="g2-kpi__value" x-text="fmtNum(summary.firings_24h)"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'sent' }" @click="setStatusFilter('sent')" data-testid="v2-alerts-kpi-sent">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'sent')" :class="{ 'g2-kpi--active': statusFilter === 'sent' }" @click="setStatusFilter('sent')" data-testid="v2-alerts-kpi-sent">
           <span class="g2-kpi__label" x-text="t('common.sent', 'Sent')"></span>
           <span class="g2-kpi__value" x-text="fmtNum(byStatus('sent'))"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'skipped' }" @click="setStatusFilter('skipped')" data-testid="v2-alerts-kpi-skipped">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'skipped')" :class="{ 'g2-kpi--active': statusFilter === 'skipped' }" @click="setStatusFilter('skipped')" data-testid="v2-alerts-kpi-skipped">
           <span class="g2-kpi__label" x-text="t('common.skipped', 'Skipped')"></span>
           <span class="g2-kpi__value" x-text="fmtNum(byStatus('skipped'))"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'failed' }" @click="setStatusFilter('failed')" data-testid="v2-alerts-kpi-failed">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'failed')" :class="{ 'g2-kpi--active': statusFilter === 'failed' }" @click="setStatusFilter('failed')" data-testid="v2-alerts-kpi-failed">
           <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
           <span class="g2-kpi__value" :class="Number(byStatus('failed') || 0) > 0 ? 'g2-status off' : ''" x-text="fmtNum(byStatus('failed'))"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': sevFilter === 'critical' }" @click="setSevFilter('critical')" data-testid="v2-alerts-kpi-critical">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(sevFilter === 'critical')" :class="{ 'g2-kpi--active': sevFilter === 'critical' }" @click="setSevFilter('critical')" data-testid="v2-alerts-kpi-critical">
           <span class="g2-kpi__label" x-text="t('common.critical', 'Critical')"></span>
           <span class="g2-kpi__value" x-text="fmtNum(bySeverity('critical'))"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': sevFilter === 'warning' }" @click="setSevFilter('warning')" data-testid="v2-alerts-kpi-warning">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(sevFilter === 'warning')" :class="{ 'g2-kpi--active': sevFilter === 'warning' }" @click="setSevFilter('warning')" data-testid="v2-alerts-kpi-warning">
           <span class="g2-kpi__label" x-text="t('common.warning', 'Warning')"></span>
           <span class="g2-kpi__value" x-text="fmtNum(bySeverity('warning'))"></span>
         </button>

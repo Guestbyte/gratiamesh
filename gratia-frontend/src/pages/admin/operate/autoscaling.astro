@@ -22,20 +22,20 @@ export const prerender = true;
       </div>
     </header>
 
-    <div class="g2-kpis" data-testid="v2-autoscaling-summary">
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': targetFilter === '' }" @click="setTarget('')">
+    <div class="g2-kpis g2-kpis--filters" data-testid="v2-autoscaling-summary">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(targetFilter === '')" :class="{ 'g2-kpi--active': targetFilter === '' }" @click="setTarget('')">
         <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
         <span class="g2-kpi__value" x-text="total ?? '—'"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': targetFilter === 'worker' }" @click="setTarget('worker')">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(targetFilter === 'worker')" :class="{ 'g2-kpi--active': targetFilter === 'worker' }" @click="setTarget('worker')">
         <span class="g2-kpi__label">Worker</span>
         <span class="g2-kpi__value" x-text="summary.worker ?? 0"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': targetFilter === 'sandbox' }" @click="setTarget('sandbox')">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(targetFilter === 'sandbox')" :class="{ 'g2-kpi--active': targetFilter === 'sandbox' }" @click="setTarget('sandbox')">
         <span class="g2-kpi__label">Sandbox</span>
         <span class="g2-kpi__value" x-text="summary.sandbox ?? 0"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': targetFilter === 'api' }" @click="setTarget('api')">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(targetFilter === 'api')" :class="{ 'g2-kpi--active': targetFilter === 'api' }" @click="setTarget('api')">
         <span class="g2-kpi__label">API</span>
         <span class="g2-kpi__value" x-text="summary.api ?? 0"></span>
       </button>

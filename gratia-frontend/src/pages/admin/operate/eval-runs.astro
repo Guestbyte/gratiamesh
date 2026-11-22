@@ -31,24 +31,24 @@ export const prerender = true;
 
     <p class="g2-page__sub" x-show="msg" x-text="msg" data-testid="v2-eval-runs-msg"></p>
 
-    <div class="g2-kpis" data-testid="v2-eval-runs-kpis">
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === '' && !showRegressionOnly }" @click="setKpiFilter('all')" data-testid="v2-eval-runs-kpi-all">
+    <div class="g2-kpis g2-kpis--filters" data-testid="v2-eval-runs-kpis">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === '' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === '' && !showRegressionOnly }" @click="setKpiFilter('all')" data-testid="v2-eval-runs-kpi-all">
         <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
         <span class="g2-kpi__value" x-text="kpiCounts.all"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'completed' && !showRegressionOnly }" @click="setKpiFilter('completed')" data-testid="v2-eval-runs-kpi-completed">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'completed' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === 'completed' && !showRegressionOnly }" @click="setKpiFilter('completed')" data-testid="v2-eval-runs-kpi-completed">
         <span class="g2-kpi__label" x-text="t('common.completed', 'Completed')"></span>
         <span class="g2-kpi__value" x-text="kpiCounts.completed"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'failed' && !showRegressionOnly }" @click="setKpiFilter('failed')" data-testid="v2-eval-runs-kpi-failed">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'failed' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === 'failed' && !showRegressionOnly }" @click="setKpiFilter('failed')" data-testid="v2-eval-runs-kpi-failed">
         <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
         <span class="g2-kpi__value" x-text="kpiCounts.failed"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'running' && !showRegressionOnly }" @click="setKpiFilter('running')" data-testid="v2-eval-runs-kpi-running">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'running' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === 'running' && !showRegressionOnly }" @click="setKpiFilter('running')" data-testid="v2-eval-runs-kpi-running">
         <span class="g2-kpi__label" x-text="t('common.running', 'Running')"></span>
         <span class="g2-kpi__value" x-text="kpiCounts.running"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': showRegressionOnly }" @click="setKpiFilter('regression')" data-testid="v2-eval-runs-kpi-regression">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(showRegressionOnly)" :class="{ 'g2-kpi--active': showRegressionOnly }" @click="setKpiFilter('regression')" data-testid="v2-eval-runs-kpi-regression">
         <span class="g2-kpi__label" x-text="t('eval.regression', 'Regression')"></span>
         <span class="g2-kpi__value" x-text="kpiCounts.regression"></span>
       </button>

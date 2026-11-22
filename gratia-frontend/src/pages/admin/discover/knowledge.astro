@@ -28,27 +28,27 @@ export const prerender = true;
     </header>
 
     <div class="g2-kpis g2-kpis--filters" data-testid="v2-knowledge-kpis">
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': !statusFilter }" @click="setStatusFilter('')" data-testid="v2-knowledge-kpi-all">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(!statusFilter)" :class="{ 'g2-kpi--active': !statusFilter }" @click="setStatusFilter('')" data-testid="v2-knowledge-kpi-all">
         <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
         <span class="g2-kpi__value" x-text="rows.length"></span>
       </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter === 'ready' }" @click="setStatusFilter(statusFilter === 'ready' ? '' : 'ready')" data-testid="v2-knowledge-kpi-ready">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'ready')" :class="{ 'g2-kpi--active': statusFilter === 'ready' }" @click="setStatusFilter(statusFilter === 'ready' ? '' : 'ready')" data-testid="v2-knowledge-kpi-ready">
         <span class="g2-kpi__label" x-text="t('common.ready', 'Ready')"></span>
         <span class="g2-kpi__value" x-text="countStatus('ready')"></span>
       </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter === 'processing' }" @click="setStatusFilter(statusFilter === 'processing' ? '' : 'processing')" data-testid="v2-knowledge-kpi-processing">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'processing')" :class="{ 'g2-kpi--active': statusFilter === 'processing' }" @click="setStatusFilter(statusFilter === 'processing' ? '' : 'processing')" data-testid="v2-knowledge-kpi-processing">
         <span class="g2-kpi__label" x-text="t('common.processing', 'Processing')"></span>
         <span class="g2-kpi__value" x-text="countStatus('processing')"></span>
       </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter === 'error_degraded' }" @click="setStatusFilter(statusFilter === 'error_degraded' ? '' : 'error_degraded')" data-testid="v2-knowledge-kpi-error">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'error_degraded')" :class="{ 'g2-kpi--active': statusFilter === 'error_degraded' }" @click="setStatusFilter(statusFilter === 'error_degraded' ? '' : 'error_degraded')" data-testid="v2-knowledge-kpi-error">
         <span class="g2-kpi__label" x-text="t('knowledge.errorDegraded', 'Error / Degraded')"></span>
         <span class="g2-kpi__value" x-text="countStatus('error_degraded')"></span>
       </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter === 'pending' }" @click="setStatusFilter(statusFilter === 'pending' ? '' : 'pending')" data-testid="v2-knowledge-kpi-pending">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'pending')" :class="{ 'g2-kpi--active': statusFilter === 'pending' }" @click="setStatusFilter(statusFilter === 'pending' ? '' : 'pending')" data-testid="v2-knowledge-kpi-pending">
         <span class="g2-kpi__label" x-text="t('common.pending', 'Pending')"></span>
         <span class="g2-kpi__value" x-text="countStatus('pending')"></span>
       </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter === 'scheduled' }" @click="setStatusFilter(statusFilter === 'scheduled' ? '' : 'scheduled')" data-testid="v2-knowledge-kpi-scheduled">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'scheduled')" :class="{ 'g2-kpi--active': statusFilter === 'scheduled' }" @click="setStatusFilter(statusFilter === 'scheduled' ? '' : 'scheduled')" data-testid="v2-knowledge-kpi-scheduled">
         <span class="g2-kpi__label" x-text="t('common.scheduled', 'Scheduled')"></span>
         <span class="g2-kpi__value" x-text="countStatus('scheduled')"></span>
       </button>

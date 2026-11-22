@@ -23,17 +23,17 @@ export const prerender = true;
       </button>
     </header>
 
-    <div class="g2-kpis" data-testid="v2-tools-kpis">
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': typeFilter === '' && statusFilter === '' && sandboxFilter === '' }" @click="clearFilters()" data-testid="v2-tools-kpi-all">
+    <div class="g2-kpis g2-kpis--filters" data-testid="v2-tools-kpis">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(typeFilter === '' && statusFilter === '' && sandboxFilter === '')" :class="{ 'g2-kpi--active': typeFilter === '' && statusFilter === '' && sandboxFilter === '' }" @click="clearFilters()" data-testid="v2-tools-kpi-all">
         <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
         <span class="g2-kpi__value" x-text="tools.length"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'enabled' }" @click="setStatusFilter(statusFilter === 'enabled' ? '' : 'enabled')" data-testid="v2-tools-kpi-enabled">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'enabled')" :class="{ 'g2-kpi--active': statusFilter === 'enabled' }" @click="setStatusFilter(statusFilter === 'enabled' ? '' : 'enabled')" data-testid="v2-tools-kpi-enabled">
         <span class="g2-kpi__label" x-text="t('common.enabled', 'Enabled')"></span>
         <span class="g2-kpi__value" x-text="countEnabled"></span>
       </button>
       <template x-for="k in typeCounts" :key="k.key">
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': typeFilter === k.key }" @click="setTypeFilter(typeFilter === k.key ? '' : k.key)">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(typeFilter === k.key)" :class="{ 'g2-kpi--active': typeFilter === k.key }" @click="setTypeFilter(typeFilter === k.key ? '' : k.key)">
           <span class="g2-kpi__label" x-text="k.label"></span>
           <span class="g2-kpi__value" x-text="k.count"></span>
         </button>

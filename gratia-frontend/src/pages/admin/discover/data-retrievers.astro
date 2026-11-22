@@ -22,10 +22,10 @@ export const prerender = true;
       </button>
     </header>
 
-    <div class="g2-kpis" data-testid="v2-data-retrievers-kpis">
+    <div class="g2-kpis g2-kpis--filters" data-testid="v2-data-retrievers-kpis">
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === '' && syncFilter === '' && typeFilter === '')"
         :class="{ 'g2-kpi--active': statusFilter === '' && syncFilter === '' && typeFilter === '' }"
         @click="clearFilters()"
         data-testid="v2-data-retrievers-kpi-all"
@@ -35,7 +35,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'enabled')"
         :class="{ 'g2-kpi--active': statusFilter === 'enabled' }"
         @click="setStatusFilter(statusFilter === 'enabled' ? '' : 'enabled')"
         data-testid="v2-data-retrievers-kpi-enabled"
@@ -45,7 +45,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'disabled')"
         :class="{ 'g2-kpi--active': statusFilter === 'disabled' }"
         @click="setStatusFilter(statusFilter === 'disabled' ? '' : 'disabled')"
         data-testid="v2-data-retrievers-kpi-disabled"
@@ -55,7 +55,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(syncFilter === 'pending')"
         :class="{ 'g2-kpi--active': syncFilter === 'pending' }"
         @click="setSyncFilter(syncFilter === 'pending' ? '' : 'pending')"
         data-testid="v2-data-retrievers-kpi-pending"
@@ -65,7 +65,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(syncFilter === 'error')"
         :class="{ 'g2-kpi--active': syncFilter === 'error' }"
         @click="setSyncFilter(syncFilter === 'error' ? '' : 'error')"
         data-testid="v2-data-retrievers-kpi-error"
