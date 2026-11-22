@@ -152,7 +152,7 @@ Extractor prompt = system instructions + **full attribute_schema (names, types, 
 
 **Not in v1:** arrays, `bytea`, PG ENUM types (use `text` + validity rule), nested structs as columns, `float4`.
 
-**System columns (always present, do not count toward 32):** `id`, `external_key` (may also appear in `fields` as PK), `document_id`, `source`, `created_at`, `updated_at`, `created_by`. If `external_key` / `document_id` are listed in `fields`, they map to those system columns (no duplicate).
+**System columns (always present, do not count toward 32):** `id`, `external_key` (may also appear in `fields` as PK), `document_id`, `source`, `source_missing`, `created_at`, `updated_at`, `created_by`. If `external_key` / `document_id` are listed in `fields`, they map to those system columns (no duplicate).
 
 **CertifyGate additions:**
 
