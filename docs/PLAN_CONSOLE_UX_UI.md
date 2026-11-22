@@ -426,7 +426,8 @@ Point-by-point order with the user: **1 ✅ → 2 ✅ → 3 ✅ → 4 ✅ → 5 
 | 4 | Details: Overview, Timeline (`executionSteps`), Tools, Knowledge/citations/quotes, Reasoning, Subagents, Guardrails — **complete Operate Runs** to match |
 | 5 | **Out:** per-call LLM breakdown, TTFT (keeps Complexity out of XL/runtime-heavy) |
 | 6 | **Ship after** §15.1 playground relocate (two ships) |
+| 7 | Knowledge layer: resolve KB **name + source_type** + via; dedicated **Graph** section (summarize `search_graph_*` / `traverse_graph` / `get_graph_node` tools); **citation snippets** in Details (truncate + existing redaction; PII-aware) |
 
-**Complexity (this ship alone):** `L` · ~500–800 LOC (UI shared dialog + strip + persist/show steps on trace) · risk medium · surface: Try drawers, `runs.astro`, `agent_run_traces` / message metadata · verification: E2E Try strip+Details + Operate Runs Details.
+**Complexity (this ship alone):** `L` · ~700–1k LOC (UI shared dialog + strip + KB/graph enrich + snippets in trace) · risk medium (PII in snippets; 60KB trace cap) · surface: Try drawers, `runs.astro`, `agent_run_traces` / message metadata, knowledge name lookup · verification: E2E Try strip+Details (KB+graph+snippet) + Operate Runs Details.
 
 **Skipped until asked:** TTFT, per-LLM-call tokens/ms, FinOps cost in Details.
