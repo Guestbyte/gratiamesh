@@ -380,10 +380,11 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 2g. ~~Agent write / delete?~~ **Locked: C + soft delete** — bound DP → upsert + soft-delete free (no HITL); `deleted_at`; hard purge not v1.  
 2h. ~~Cross-DP FK?~~ **Locked: C** — defer; v1 no `ref` to other DPs; only knowledge `document_id`.  
 2i. ~~Partition?~~ **Locked: C + ladder** — v1 flat table; P5 scale ladder (see §3.5): BRIN → optional `partition_key` RANGE → detach/archive. Never auto-partition on certify.  
+2j. ~~Multi-tenant layout?~~ **Locked: A** — one `gratia_records` schema + `dp_<slug>` per DP; tenant via app filter / RLS later (no table/schema-per-tenant in v1).  
 3. ~~Partition key~~ see 2i.  
 4. ~~Cross-DP FK~~ see 2h.  
 5. ~~RBAC?~~ see 2d.  
-6. Multi-tenant later: table-per-DP still OK under `gratia_records`?  
+6. ~~Multi-tenant~~ see 2j.  
 7. ~~Migrate job?~~ **Locked: no migrate job.** Same table; **ADD + DROP** (DROP with `gmConfirm` danger + API `confirm_destructive`).  
 8. Allow `float` in Console with money warning? (type already allowed)  
 9. Soft-hide deprecated fields instead of hard DROP? (defer — v1 = hard DROP)
