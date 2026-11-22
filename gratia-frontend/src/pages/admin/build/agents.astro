@@ -143,7 +143,6 @@ export const prerender = true;
                 <span class="g2-status" :class="a.enabled ? 'ok' : 'off'" x-text="a.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"></span>
               </td>
               <td class="g2-table__td-actions">
-                <button type="button" class="g2-icon-btn" title="Run in Playground" @click="run(a)" data-testid="v2-agents-run">▶</button>
                 <button type="button" class="g2-icon-btn" :title="t('common.duplicate', 'Duplicate')" @click="gotoDuplicate(a)" data-testid="v2-agents-duplicate">⧉</button>
                 <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="gotoEdit(a)" data-testid="v2-agents-edit">✏️</button>
                 <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="openDelete(a)" data-testid="v2-agents-delete">🗑</button>

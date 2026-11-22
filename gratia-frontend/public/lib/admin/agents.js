@@ -384,10 +384,6 @@ this.loading = false;
             this.saving = false;
           }
         },
-        run(a) {
-          window.location.href = '/admin/build/playground?agent=' + encodeURIComponent(a.id);
-        },
-
         /* ---- Avatar (list rendering) ---- */
         agentAvatarUrl(a) {
           if (!a) return '';

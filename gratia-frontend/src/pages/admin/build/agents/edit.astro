@@ -865,9 +865,6 @@ export const prerender = true;
           <button type="button" class="g2-btn g2-btn--sm" :disabled="tryBusy" @click="resetTry()"
             data-testid="v2-agent-edit-try-reset"
             x-text="t('agentEdit.tryNew', 'New chat')"></button>
-          <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="openFullPlayground()"
-            data-testid="v2-agent-edit-run"
-            x-text="t('common.playground', 'Playground')"></button>
           <button type="button" class="g2-icon-btn" @click="closeTry()"
             :aria-label="t('common.close', 'Close')" :title="t('common.close', 'Close')">×</button>
         </div>
@@ -881,6 +878,13 @@ export const prerender = true;
             <span class="g2-aedit__try-role"
               x-text="m.role === 'user' ? t('playground.you', 'You') : t('common.agent', 'Agent')"></span>
             <div class="g2-aedit__try-content" x-text="m.content || ''"></div>
+            <div class="g2-aedit__try-atts" x-show="tryMsgAttachments(m).length">
+              <template x-for="att in tryMsgAttachments(m)" :key="att.id || att.file_name">
+                <a :href="tryAttachmentURL(att)" target="_blank" rel="noopener" class="g2-aedit__try-att">
+                  <img x-show="tryIsImageAtt(att)" :src="tryAttachmentURL(att)" :alt="att.file_name || att.name || 'image'" loading="lazy" />
+                </a>
+              </template>
+            </div>
           </div>
         </template>
         <p x-show="tryBusy && tryStreaming" class="g2-aedit__try-pending"
@@ -888,7 +892,22 @@ export const prerender = true;
       </div>
       <p x-show="tryError" x-cloak class="g2-error g2-aedit__try-error" x-text="tryError"
         data-testid="v2-agent-edit-try-error"></p>
+      <div class="g2-aedit__try-pending-atts" x-show="tryPendingAttachments.length" x-cloak>
+        <template x-for="(a, idx) in tryPendingAttachments" :key="a.id">
+          <span class="g2-aedit__try-pending-att">
+            <img :src="a.preview || a.download_url" :alt="a.name" />
+            <button type="button" class="g2-icon-btn" @click="removeTryPending(idx)" aria-label="Remove">×</button>
+          </span>
+        </template>
+      </div>
       <footer class="g2-aedit__try-composer">
+        <input type="file" class="sr-only" accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+          data-testid="v2-agent-edit-try-file" @change="tryPickFiles($event)" />
+        <button type="button" class="g2-icon-btn" :disabled="tryBusy || !editingId"
+          data-testid="v2-agent-edit-try-attach"
+          :title="t('playground.attachImage', 'Attach image')"
+          :aria-label="t('playground.attachImage', 'Attach image')"
+          @click="$el.previousElementSibling.click()">📎</button>
         <textarea
           class="g2-input g2-aedit__try-input"
           rows="2"
@@ -900,7 +919,7 @@ export const prerender = true;
         ></textarea>
         <button type="button" class="g2-btn g2-btn--primary"
           @click="trySend()"
-          :disabled="tryBusy || !(tryDraft || '').trim()"
+          :disabled="tryBusy || (!(tryDraft || '').trim() && !tryPendingAttachments.length)"
           data-testid="v2-agent-edit-try-send"
           x-text="tryBusy ? t('common.sending', 'Sending…') : t('playground.send', 'Send')"></button>
       </footer>
@@ -908,6 +927,8 @@ export const prerender = true;
   </div>
 
   <script src="/lib/admin/common.js" is:inline></script>
+  <script src="/lib/agent-run-sse.js" is:inline></script>
+  <script src="/lib/admin/try-drawer.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-main.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-versions.js" is:inline></script>
   <script src="/lib/admin/agent-edit/agent-edit-tools.js" is:inline></script>
@@ -1106,6 +1127,13 @@ export const prerender = true;
       background: var(--g2-surface);
     }
     .g2-aedit__try-input { flex: 1; resize: none; min-height: 2.75rem; font-size: 0.86rem; }
+    .g2-aedit__try-atts { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.25rem; }
+    .g2-aedit__try-att img { max-width: 120px; max-height: 90px; border-radius: 6px; border: 1px solid var(--g2-border); }
+    .g2-aedit__try-pending-atts { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0 1rem 0.5rem; }
+    .g2-aedit__try-pending-att { position: relative; display: inline-flex; }
+    .g2-aedit__try-pending-att img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; border: 1px solid var(--g2-border); }
+    .g2-aedit__try-pending-att .g2-icon-btn { position: absolute; top: -6px; right: -6px; background: var(--g2-surface); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
     @media (max-width: 720px) {
       .g2-page--try-open { padding-right: 0; }
       .g2-aedit__try { width: 100vw; }

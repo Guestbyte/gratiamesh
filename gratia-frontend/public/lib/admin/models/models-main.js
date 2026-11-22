@@ -211,6 +211,7 @@
         url.searchParams.delete('edit');
         window.history.replaceState({}, '', url.pathname + url.search + url.hash);
       }
+      if (typeof this.openTryFromQuery === 'function') this.openTryFromQuery();
     },
 
     async loadProviders() {

@@ -69,6 +69,11 @@
       this.dirty = false;
       this.loading = false;
       this.queueCostEstimate();
+      if (params.get('try') === '1' && this.editing && this.editingId && typeof this.toggleTry === 'function') {
+        queueMicrotask(() => {
+          if (!this.tryOpen) this.toggleTry();
+        });
+      }
       window.addEventListener('beforeunload', (e) => {
         if (!this.dirty) return;
         e.preventDefault();
@@ -755,9 +760,8 @@
       }
     },
     runInPlayground() {
-      // Kept for callers; Prefer Try drawer (toggleTry) in the editor header.
-      if (typeof this.openFullPlayground === 'function') this.openFullPlayground();
-      else window.location.href = '/admin/build/playground?agent=' + encodeURIComponent(this.editingId);
+      // ponytail: legacy alias — open Try drawer instead of retired playground page
+      if (typeof this.toggleTry === 'function') this.toggleTry();
     },
     async confirmDelete() {
       const ok = await window.gmConfirm({
