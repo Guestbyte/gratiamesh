@@ -406,8 +406,27 @@ Point-by-point order with the user: **1 ✅ → 2 ✅ → 3 ✅ → 4 ✅ → 5 
 | 11 | Shared Try UI module; each screen shows only its own target (agent **or** model) |
 | 12 | Remove Build overview Playground card + footer Playground link |
 
-**Out of scope this slice:** multi-project; new backend; non-image attachments; session archive UI.
+**Out of scope this slice:** multi-project; new backend; non-image attachments; session archive UI; advanced Try/Runs traces (§15.2 — next ship).
 
 **Complexity:** `L` · ~500–800 LOC UI + E2E (relocate + shared Try + attachments) · risk medium · surface: `AdminLayout`, `playground.astro`→redirect, `agents*`, `models.astro`, `agent-edit-try` / shared try lib, E2E.
 
 **Verification:** E2E agent Try (+ image attach) + model Try (+ image attach); rail/overview/footer have no Playground; old URL redirects; agent list has no ▶.
+
+### 15.2 Try / Operate Runs advanced traces (punto 6) — plan
+
+**Goal:** After each Try reply (and in Operate → Runs), a **compact strip** + shared **Details** dialog.
+
+**Grilled decisions (locked):**
+
+| # | Decision |
+|---|----------|
+| 1 | Surfaces = **Try** (agent + model) **and** Operate → Runs (same Details UI) |
+| 2 | Per reply: compact summary + **Details** (not always-expanded timeline) |
+| 3 | Compact strip: agent = tokens + tok/s + ms + `#tools` + `#kb`; model = tokens + tok/s + ms |
+| 4 | Details: Overview, Timeline (`executionSteps`), Tools, Knowledge/citations/quotes, Reasoning, Subagents, Guardrails — **complete Operate Runs** to match |
+| 5 | **Out:** per-call LLM breakdown, TTFT (keeps Complexity out of XL/runtime-heavy) |
+| 6 | **Ship after** §15.1 playground relocate (two ships) |
+
+**Complexity (this ship alone):** `L` · ~500–800 LOC (UI shared dialog + strip + persist/show steps on trace) · risk medium · surface: Try drawers, `runs.astro`, `agent_run_traces` / message metadata · verification: E2E Try strip+Details + Operate Runs Details.
+
+**Skipped until asked:** TTFT, per-LLM-call tokens/ms, FinOps cost in Details.
