@@ -22,25 +22,25 @@ export const prerender = true;
       </button>
     </header>
 
-    <div class="g2-kpis" data-testid="v2-datasources-kpis">
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === '' && kindFilter === '' }" @click="clearFilters()" data-testid="v2-datasources-kpi-all">
+    <div class="g2-kpis g2-kpis--filters" data-testid="v2-datasources-kpis">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === '' && kindFilter === '')" :class="{ 'g2-kpi--active': statusFilter === '' && kindFilter === '' }" @click="clearFilters()" data-testid="v2-datasources-kpi-all">
         <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
         <span class="g2-kpi__value" x-text="rows.length"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'connected' }" @click="setStatusFilter(statusFilter === 'connected' ? '' : 'connected')" data-testid="v2-datasources-kpi-connected">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'connected')" :class="{ 'g2-kpi--active': statusFilter === 'connected' }" @click="setStatusFilter(statusFilter === 'connected' ? '' : 'connected')" data-testid="v2-datasources-kpi-connected">
         <span class="g2-kpi__label" x-text="t('common.connected', 'Connected')"></span>
         <span class="g2-kpi__value" x-text="countStatus('connected')"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'error' }" @click="setStatusFilter(statusFilter === 'error' ? '' : 'error')" data-testid="v2-datasources-kpi-error">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'error')" :class="{ 'g2-kpi--active': statusFilter === 'error' }" @click="setStatusFilter(statusFilter === 'error' ? '' : 'error')" data-testid="v2-datasources-kpi-error">
         <span class="g2-kpi__label" x-text="t('common.error', 'Error')"></span>
         <span class="g2-kpi__value" x-text="countStatus('error')"></span>
       </button>
-      <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': statusFilter === 'unknown' }" @click="setStatusFilter(statusFilter === 'unknown' ? '' : 'unknown')" data-testid="v2-datasources-kpi-unknown">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'unknown')" :class="{ 'g2-kpi--active': statusFilter === 'unknown' }" @click="setStatusFilter(statusFilter === 'unknown' ? '' : 'unknown')" data-testid="v2-datasources-kpi-unknown">
         <span class="g2-kpi__label" x-text="t('common.unknown', 'Unknown')"></span>
         <span class="g2-kpi__value" x-text="countStatus('unknown')"></span>
       </button>
       <template x-for="k in kindCounts" :key="k.key">
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': kindFilter === k.key }" @click="setKindFilter(kindFilter === k.key ? '' : k.key)" :data-testid="`v2-datasources-kpi-kind-${k.key}`">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(kindFilter === k.key)" :class="{ 'g2-kpi--active': kindFilter === k.key }" @click="setKindFilter(kindFilter === k.key ? '' : k.key)" :data-testid="`v2-datasources-kpi-kind-${k.key}`">
           <span class="g2-kpi__label" x-text="k.label"></span>
           <span class="g2-kpi__value" x-text="k.count"></span>
         </button>

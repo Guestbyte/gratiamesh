@@ -25,10 +25,10 @@ export const prerender = true;
     </header>
 
     <!-- Summary KPIs (RBAC roles, not legacy users.role) -->
-    <div class="g2-kpis">
+    <div class="g2-kpis g2-kpis--filters" data-testid="v2-users-kpis">
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(roleFilter === '')"
         :class="{ 'g2-kpi--active': roleFilter === '' }"
         @click="roleFilter = ''"
         data-testid="v2-users-kpi-all"
@@ -38,7 +38,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(roleFilter === 'admin-shell')"
         :class="{ 'g2-kpi--active': roleFilter === 'admin-shell' }"
         @click="roleFilter = 'admin-shell'"
         data-testid="v2-users-kpi-admins"
@@ -49,7 +49,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(roleFilter === 'operator')"
         :class="{ 'g2-kpi--active': roleFilter === 'operator' }"
         @click="roleFilter = 'operator'"
         data-testid="v2-users-kpi-users"

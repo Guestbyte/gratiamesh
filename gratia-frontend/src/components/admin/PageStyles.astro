@@ -195,11 +195,40 @@
     border-radius: 6px;
   }
   .g2-kpi--hero .g2-kpi__value { font-size: 1.45rem; letter-spacing: -0.02em; }
-  .g2-kpi--filter {
-    padding: 0.4rem 0.55rem; border-style: dashed; background: transparent;
+  /* List filters — must not look like dashboard heroes (plan §5.3 / g2-filter-stat) */
+  .g2-kpi--filter,
+  .g2-filter-stat {
+    padding: 0.35rem 0.5rem;
+    min-height: 0;
+    border-style: dashed;
+    border-radius: 4px;
+    background: transparent;
+    gap: 0.05rem;
   }
-  .g2-kpi--filter .g2-kpi__value { font-size: 0.95rem; font-weight: 600; }
-  .g2-kpi--filter.g2-kpi--active { border-style: solid; }
+  .g2-kpi--filter .g2-kpi__label,
+  .g2-filter-stat .g2-kpi__label {
+    font-size: 0.62rem; letter-spacing: 0.04em;
+  }
+  .g2-kpi--filter .g2-kpi__value,
+  .g2-filter-stat .g2-kpi__value {
+    font-size: 0.9rem; font-weight: 600; letter-spacing: 0;
+  }
+  .g2-kpi--filter:hover,
+  .g2-filter-stat:hover {
+    background: color-mix(in srgb, var(--g2-surface-2) 80%, transparent);
+  }
+  .g2-kpi--filter.g2-kpi--active,
+  .g2-filter-stat.g2-kpi--active {
+    border-style: solid;
+    box-shadow: inset 2px 0 0 var(--g2-brand);
+  }
+  .g2-kpis--filters .g2-kpi:not(.g2-kpi--filter):not(.g2-filter-stat):not(.g2-kpi--static) {
+    /* safety: plain g2-kpi inside a filter row still gets compact look */
+    padding: 0.35rem 0.5rem; border-style: dashed; background: transparent;
+  }
+  .g2-kpis--filters .g2-kpi:not(.g2-kpi--filter):not(.g2-filter-stat):not(.g2-kpi--static) .g2-kpi__value {
+    font-size: 0.9rem; font-weight: 600;
+  }
   .g2-kpi--auto { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
   .g2-status-strip {
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem 1rem;

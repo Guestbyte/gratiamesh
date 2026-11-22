@@ -21,10 +21,10 @@ export const prerender = true;
     </header>
 
     <!-- Summary KPIs (click = status filter) -->
-    <div class="g2-kpis" data-testid="v2-jobs-summary">
+    <div class="g2-kpis g2-kpis--filters" data-testid="v2-jobs-summary">
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === '')"
         :class="{ 'g2-kpi--active': statusFilter === '' }"
         @click="setStatus('')"
         data-testid="v2-jobs-kpi-all"
@@ -34,7 +34,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'pending')"
         :class="{ 'g2-kpi--active': statusFilter === 'pending' }"
         @click="setStatus('pending')"
         data-testid="v2-jobs-kpi-pending"
@@ -44,7 +44,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'running')"
         :class="{ 'g2-kpi--active': statusFilter === 'running' }"
         @click="setStatus('running')"
         data-testid="v2-jobs-kpi-running"
@@ -54,7 +54,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'failed')"
         :class="{ 'g2-kpi--active': statusFilter === 'failed' }"
         @click="setStatus('failed')"
         data-testid="v2-jobs-kpi-failed"
@@ -64,7 +64,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'completed')"
         :class="{ 'g2-kpi--active': statusFilter === 'completed' }"
         @click="setStatus('completed')"
         data-testid="v2-jobs-kpi-completed"

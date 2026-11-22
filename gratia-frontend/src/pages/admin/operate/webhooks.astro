@@ -29,10 +29,10 @@ export const prerender = true;
     </div>
 
     <div x-show="activeTab === 'inbound'">
-    <div class="g2-kpis" data-testid="v2-webhooks-summary">
+    <div class="g2-kpis g2-kpis--filters" data-testid="v2-webhooks-summary">
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === '')"
         :class="{ 'g2-kpi--active': statusFilter === '' }"
         @click="setStatusFilter('')"
         data-testid="v2-webhooks-kpi-all"
@@ -42,7 +42,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'enabled')"
         :class="{ 'g2-kpi--active': statusFilter === 'enabled' }"
         @click="setStatusFilter('enabled')"
         data-testid="v2-webhooks-kpi-enabled"
@@ -52,7 +52,7 @@ export const prerender = true;
       </button>
       <button
         type="button"
-        class="g2-kpi"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'disabled')"
         :class="{ 'g2-kpi--active': statusFilter === 'disabled' }"
         @click="setStatusFilter('disabled')"
         data-testid="v2-webhooks-kpi-disabled"
@@ -153,12 +153,12 @@ export const prerender = true;
     </div>
 
     <div x-show="activeTab === 'outbound'">
-      <div class="g2-kpis" data-testid="v2-webhooks-outbound-summary">
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': outboundStatusFilter === '' }" @click="outboundStatusFilter = ''">
+      <div class="g2-kpis g2-kpis--filters" data-testid="v2-webhooks-outbound-summary">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(outboundStatusFilter === '')" :class="{ 'g2-kpi--active': outboundStatusFilter === '' }" @click="outboundStatusFilter = ''">
           <span class="g2-kpi__label" x-text="t('webhooks.kpiSubscriptions', 'Subscriptions')"></span>
           <span class="g2-kpi__value" x-text="summary.subscriptions_total ?? '—'"></span>
         </button>
-        <button type="button" class="g2-kpi" :class="{ 'g2-kpi--active': outboundStatusFilter === 'enabled' }" @click="outboundStatusFilter = 'enabled'">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(outboundStatusFilter === 'enabled')" :class="{ 'g2-kpi--active': outboundStatusFilter === 'enabled' }" @click="outboundStatusFilter = 'enabled'">
           <span class="g2-kpi__label" x-text="t('common.enabled', 'Enabled')"></span>
           <span class="g2-kpi__value" x-text="summary.subscriptions_enabled ?? '—'"></span>
         </button>

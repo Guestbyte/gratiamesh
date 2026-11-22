@@ -25,23 +25,23 @@ export const prerender = true;
 
     <!-- Summary KPIs (click filters the table) -->
     <div class="g2-kpis g2-kpis--filters" data-testid="v2-agents-kpis">
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': !typeFilter && !statusFilter && !hasBudgetFilter && !knowledgeFilter && !toolFilter }" @click="typeFilter=''; statusFilter=''; hasBudgetFilter=''; knowledgeFilter=''; toolFilter=''" data-testid="v2-agents-kpi-all">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(!typeFilter && !statusFilter && !hasBudgetFilter && !knowledgeFilter && !toolFilter)" :class="{ 'g2-kpi--active': !typeFilter && !statusFilter && !hasBudgetFilter && !knowledgeFilter && !toolFilter }" @click="typeFilter=''; statusFilter=''; hasBudgetFilter=''; knowledgeFilter=''; toolFilter=''" data-testid="v2-agents-kpi-all">
         <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
         <span class="g2-kpi__value" x-text="agents.length"></span>
       </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter==='enabled' }" @click="statusFilter = statusFilter==='enabled' ? '' : 'enabled'" data-testid="v2-agents-kpi-enabled">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter==='enabled')" :class="{ 'g2-kpi--active': statusFilter==='enabled' }" @click="statusFilter = statusFilter==='enabled' ? '' : 'enabled'" data-testid="v2-agents-kpi-enabled">
         <span class="g2-kpi__label" x-text="t('common.active', 'Active')"></span>
         <span class="g2-kpi__value" x-text="countEnabled"></span>
       </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': typeFilter==='leaf' }" @click="typeFilter = typeFilter==='leaf' ? '' : 'leaf'" data-testid="v2-agents-kpi-leaf">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(typeFilter==='leaf')" :class="{ 'g2-kpi--active': typeFilter==='leaf' }" @click="typeFilter = typeFilter==='leaf' ? '' : 'leaf'" data-testid="v2-agents-kpi-leaf">
         <span class="g2-kpi__label" x-text="t('common.leaf', 'Leaf')"></span>
         <span class="g2-kpi__value" x-text="countType('leaf')"></span>
       </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': typeFilter==='supervisor' }" @click="typeFilter = typeFilter==='supervisor' ? '' : 'supervisor'" data-testid="v2-agents-kpi-supervisor">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(typeFilter==='supervisor')" :class="{ 'g2-kpi--active': typeFilter==='supervisor' }" @click="typeFilter = typeFilter==='supervisor' ? '' : 'supervisor'" data-testid="v2-agents-kpi-supervisor">
         <span class="g2-kpi__label" x-text="t('common.supervisor', 'Supervisor')"></span>
         <span class="g2-kpi__value" x-text="countType('supervisor')"></span>
       </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': hasBudgetFilter==='yes' }" @click="hasBudgetFilter = hasBudgetFilter==='yes' ? '' : 'yes'" data-testid="v2-agents-kpi-budget">
+      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(hasBudgetFilter==='yes')" :class="{ 'g2-kpi--active': hasBudgetFilter==='yes' }" @click="hasBudgetFilter = hasBudgetFilter==='yes' ? '' : 'yes'" data-testid="v2-agents-kpi-budget">
         <span class="g2-kpi__label" x-text="t('common.withBudget', 'With budget')"></span>
         <span class="g2-kpi__value" x-text="countHasBudget()"></span>
       </button>

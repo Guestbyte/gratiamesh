@@ -2,7 +2,7 @@
 
 > Status: **P0/P1 implemented** (shell, tokens, rail collapse, Home/KPI classes).  
 > **Punto 1 (agent editor):** shipped — Try drawer + sticky TOC ([`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md)).  
-> **Parked for later:** list KPI→filter migration (§15). **#2 overviews hero + #3 Metrics dedupe shipped.**  
+> **Parked for later:** token debt / multi-project (§15). **#2–#4 shipped** (overviews, Metrics, list filter stats).  
 > Scope: Gratia Console `/admin/*` (`AdminLayout`, overviews, KPIs, shell, theme).  
 > Related: [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) · [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) · [`ui-components.md`](ui-components.md) · [`PRODUCT_MAP.md`](PRODUCT_MAP.md)
 
@@ -354,18 +354,18 @@ Complexity / change / risk (no calendar estimates).
 
 ## 14. Summary
 
-IA stays Foundry-like. P0/P1 shell+tokens+rail+Home shipped. **Puntos 1–3 shipped** (editor Try/TOC, overview heroes, Metrics = usage/FinOps not Home clone). Remaining: list KPI→filter (#4).
+IA stays Foundry-like. P0/P1 + puntos **1–4 shipped** (editor, overview heroes, Metrics usage, list `g2-kpi--filter` / `g2-filter-stat`). Remaining opportunistic: token debt, multi-project.
 
 ---
 
-## 15. Parked backlog (después del punto 3)
+## 15. Parked backlog (después del punto 4)
 
 | # | Item | Functional UX (what the user feels) | When to pick up |
 |---|------|--------------------------------------|-----------------|
 | **2** | Section overviews hero | Shared hero + Attention/Pulse or corpus heroes; letter marks | ✅ shipped |
 | **3** | Metrics vs Home | Live 5m hero + 24h/7d + UI/API mix + by-source + tops %; no health/inventory | ✅ shipped |
-| **4** | List KPI → filter migrate | Agents/Knowledge clickable counts still look like platform KPIs; filters don’t read as filters | After CSS pattern is reused on 2+ lists |
+| **4** | List KPI → filter migrate | Compact dashed filter chips + `aria-pressed` on Agents/Knowledge/Jobs/Models/… | ✅ shipped |
 | — | Token debt (gm vs g2 merge) | Docs only until a chrome pass needs one token file | Opportunistic |
 | — | Multi-project / Playground-in-banner / Eval rail collapse | Product asks only | Explicit request |
 
-Point-by-point order with the user: **1 ✅ → 2 ✅ → 3 ✅ → then 4**.
+Point-by-point order with the user: **1 ✅ → 2 ✅ → 3 ✅ → 4 ✅**.
