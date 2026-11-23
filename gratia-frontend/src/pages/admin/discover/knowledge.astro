@@ -965,7 +965,7 @@ export const prerender = true;
             </summary>
             <div class="g2-findings__body" x-show="catalogOpen">
               <div class="g2-toolbar">
-                <div class="g2-cell-muted" x-text="t('knowledge.catalogSub', 'Certified data assets (gold). Quality status, ontology shape gate, certify and lineage. Agents use lookup_definition / list_certified_objects when bound.')"></div>
+                <div class="g2-cell-muted" x-text="t('knowledge.catalogSub', 'Gold catalog + typed records. Edit attribute schema before certify; link materialize-on-reindex; agents get list/get/upsert/delete_record when bound.')"></div>
                 <button type="button" class="g2-btn g2-btn--ghost" @click="loadCatalog()" :disabled="!!catalogLoading" data-testid="v2-knowledge-catalog-refresh" x-text="t('common.refresh', 'Refresh')"></button>
               </div>
               <div x-show="catalogLoading" class="g2-empty" x-text="t('knowledge.catalogLoading', 'Loading catalog…')"></div>
@@ -976,14 +976,60 @@ export const prerender = true;
                     <span class="g2-badge" :class="dpStatusClass(dp.status)" x-text="dp.status || ''"></span>
                     <span class="g2-badge" :class="validationBadgeClass(dp.validation_status)" x-text="(dp.validation_status || 'unknown') + (dp.last_checked_at ? ' · ' + fmtAge(dp.last_checked_at) : '')" data-testid="v2-knowledge-catalog-validation"></span>
                     <span class="g2-badge g2-badge--neutral" x-text="dp.kind || ''"></span>
+                    <span class="g2-badge g2-badge--neutral" x-show="dp.records_relation" x-text="dp.records_relation" data-testid="v2-knowledge-catalog-relation"></span>
+                    <span class="g2-badge" :class="dp.materialize_on_reindex ? 'g2-badge--success' : 'g2-badge--neutral'" x-text="dp.materialize_on_reindex ? 'materialize:on' : 'materialize:off'" data-testid="v2-knowledge-catalog-materialize-flag"></span>
                   </div>
                   <div class="g2-finding-card__title" x-text="dp.display_name || dp.name"></div>
-                  <div class="g2-cell-muted" x-text="dp.owner_function || '— owner'"></div>
+                  <div class="g2-cell-muted" x-text="(dp.owner_function || '— owner') + ' · fields ' + ((dp.attribute_schema && dp.attribute_schema.fields && dp.attribute_schema.fields.length) || 0)"></div>
                   <div class="g2-finding-card__actions">
                     <div class="g2-finding-card__actions-inner">
+                      <button type="button" class="g2-btn" @click="openSchemaEditor(dp)" data-testid="v2-knowledge-catalog-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
                       <button type="button" class="g2-btn g2-btn--primary" @click="certifyDp(dp)" :disabled="!!saving" data-testid="v2-knowledge-catalog-certify" x-text="t('knowledge.certify', 'Certify')"></button>
+                      <button type="button" class="g2-btn" @click="toggleMaterialize(dp)" :disabled="!!saving" data-testid="v2-knowledge-catalog-mat-toggle" x-text="dp.materialize_on_reindex ? t('knowledge.matOff', 'Mat. off') : t('knowledge.matOn', 'Mat. on')"></button>
+                      <button type="button" class="g2-btn" @click="materializeNow(dp)" :disabled="!!saving || !dp.records_relation" data-testid="v2-knowledge-catalog-mat-now" x-text="t('knowledge.materializeNow', 'Materialize')"></button>
+                      <button type="button" class="g2-btn" @click="openRecords(dp)" :disabled="!dp.records_relation" data-testid="v2-knowledge-catalog-records" x-text="t('knowledge.records', 'Records')"></button>
                       <button type="button" class="g2-btn" @click="openLineage(dp)" data-testid="v2-knowledge-catalog-lineage" x-text="t('knowledge.lineage', 'Lineage')"></button>
                     </div>
+                  </div>
+                  <div x-show="schemaEditDpId === dp.id && schemaDraft" class="g2-gate" data-testid="v2-knowledge-catalog-schema-editor">
+                    <label class="g2-field">
+                      <span class="g2-field__label" x-text="t('knowledge.recordsEnabled', 'Records enabled')"></span>
+                      <input type="checkbox" x-model="schemaDraft.records_enabled" data-testid="v2-knowledge-schema-records-enabled" />
+                    </label>
+                    <template x-for="(field, idx) in schemaDraft.fields" :key="idx">
+                      <div class="g2-toolbar" style="gap:0.5rem;flex-wrap:wrap;margin:0.35rem 0;">
+                        <input class="g2-input" style="max-width:9rem" x-model="field.name" :placeholder="t('knowledge.fieldName', 'name')" :data-testid="'v2-knowledge-schema-field-name-' + idx" />
+                        <select class="g2-input g2-input--select" style="max-width:8rem" x-model="field.type" @change="onSchemaTypeChange(field)" :data-testid="'v2-knowledge-schema-field-type-' + idx">
+                          <option value="text">text</option>
+                          <option value="boolean">boolean</option>
+                          <option value="int">int</option>
+                          <option value="bigint">bigint</option>
+                          <option value="numeric">numeric</option>
+                          <option value="float">float</option>
+                          <option value="timestamptz">timestamptz</option>
+                          <option value="date">date</option>
+                          <option value="uuid">uuid</option>
+                          <option value="jsonb">jsonb</option>
+                        </select>
+                        <input class="g2-input" style="flex:1;min-width:10rem" x-model="field.description" :placeholder="t('knowledge.fieldDesc', 'description')" />
+                        <button type="button" class="g2-btn g2-btn--danger" @click="removeSchemaField(idx)" x-text="t('common.remove', 'Remove')"></button>
+                      </div>
+                    </template>
+                    <div class="g2-finding-card__actions-inner">
+                      <button type="button" class="g2-btn" @click="addSchemaField()" data-testid="v2-knowledge-schema-add" x-text="t('knowledge.addField', 'Add field')"></button>
+                      <button type="button" class="g2-btn g2-btn--primary" @click="saveSchema(dp)" :disabled="!!saving" data-testid="v2-knowledge-schema-save" x-text="t('common.save', 'Save')"></button>
+                      <button type="button" class="g2-btn g2-btn--ghost" @click="schemaEditDpId=''; schemaDraft=null" x-text="t('common.cancel', 'Cancel')"></button>
+                    </div>
+                  </div>
+                  <div x-show="recordsDpId === dp.id" class="g2-gate" data-testid="v2-knowledge-catalog-records-panel">
+                    <div x-show="recordsLoading" class="g2-cell-muted" x-text="t('knowledge.recordsLoading', 'Loading records…')"></div>
+                    <div x-show="!recordsLoading && !records.length" class="g2-cell-muted" x-text="t('knowledge.recordsEmpty', 'No records yet.')"></div>
+                    <template x-for="rec in records" :key="rec.id || rec.external_key">
+                      <div class="g2-gate__item">
+                        <span class="g2-badge g2-badge--neutral" x-text="rec.external_key || rec.id"></span>
+                        <span class="g2-cell-muted" x-text="(rec.source || '') + (rec.source_missing ? ' · source_missing' : '')"></span>
+                      </div>
+                    </template>
                   </div>
                   <!-- gate result -->
                   <div x-show="gateResult && gateForDpId === dp.id" class="g2-gate" data-testid="v2-knowledge-catalog-gate">
@@ -1010,6 +1056,21 @@ export const prerender = true;
                         <span class="g2-cell-muted" x-text="ln.transform || ''"></span>
                       </div>
                     </template>
+                  </div>
+                </div>
+              </template>
+              <div class="g2-sec__title-row" style="margin-top:1rem" x-show="catalogGlossary.length">
+                <h4 class="g2-section-title" x-text="t('knowledge.glossaryTitle', 'Glossary')"></h4>
+              </div>
+              <template x-for="g in catalogGlossary" :key="g.id">
+                <div class="g2-finding-card" data-testid="v2-knowledge-glossary-item">
+                  <div class="g2-finding-card__head">
+                    <span class="g2-badge" :class="dpStatusClass(g.status)" x-text="g.status || ''"></span>
+                  </div>
+                  <div class="g2-finding-card__title" x-text="g.term"></div>
+                  <div class="g2-cell-muted" x-text="g.definition || ''"></div>
+                  <div class="g2-finding-card__actions" x-show="g.status === 'in_review'">
+                    <button type="button" class="g2-btn g2-btn--primary" @click="publishGlossary(g)" :disabled="!!saving" data-testid="v2-knowledge-glossary-publish" x-text="t('knowledge.glossaryPublish', 'Publish')"></button>
                   </div>
                 </div>
               </template>

@@ -1,0 +1,375 @@
+package dataproducts
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// RecordStore reads/writes typed rows in gratia_records.<relation>.
+type RecordStore struct {
+	Pool     *pgxpool.Pool
+	Relation string
+	Schema   AttributeSchema
+}
+
+func (s RecordStore) table() (string, error) {
+	rel, err := quoteIdent(s.Relation)
+	if err != nil {
+		return "", err
+	}
+	return "gratia_records." + rel, nil
+}
+
+func (s RecordStore) userColNames() []string {
+	out := make([]string, 0, len(s.Schema.Fields))
+	for _, f := range UserFieldsExcludingSystem(s.Schema) {
+		out = append(out, strings.ToLower(f.Name))
+	}
+	return out
+}
+
+// ExternalKeyFromValues builds upsert key per plan: natural_key hash or document:index.
+func ExternalKeyFromValues(schema AttributeSchema, values map[string]any, documentID string, index int) string {
+	if len(schema.NaturalKey) > 0 {
+		parts := make([]string, 0, len(schema.NaturalKey))
+		for _, k := range schema.NaturalKey {
+			v := values[strings.ToLower(k)]
+			parts = append(parts, fmt.Sprintf("%v", v))
+		}
+		sum := sha256.Sum256([]byte(strings.Join(parts, "|")))
+		return "nk_" + hex.EncodeToString(sum[:16])
+	}
+	if documentID != "" {
+		return fmt.Sprintf("%s:%d", documentID, index)
+	}
+	return uuid.NewString()
+}
+
+// ListRecords returns rows (excludes soft-deleted unless includeDeleted).
+func (s RecordStore) ListRecords(ctx context.Context, limit, offset int, includeDeleted bool, filters map[string]string) ([]map[string]any, error) {
+	tbl, err := s.table()
+	if err != nil {
+		return nil, err
+	}
+	if limit <= 0 || limit > 500 {
+		limit = 50
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	userCols := s.userColNames()
+	selectCols := []string{"id", "external_key", "document_id", "source", "source_missing", "override_fields", "deleted_at", "created_at", "updated_at", "created_by"}
+	selectCols = append(selectCols, userCols...)
+
+	args := []any{}
+	where := []string{}
+	if !includeDeleted {
+		where = append(where, "deleted_at IS NULL")
+	}
+	argN := 1
+	for k, v := range filters {
+		kn := strings.ToLower(k)
+		allowed := kn == "external_key" || kn == "source" || kn == "document_id"
+		for _, c := range userCols {
+			if c == kn {
+				allowed = true
+				break
+			}
+		}
+		if !allowed || !isPGIdent(kn) {
+			continue
+		}
+		qi, _ := quoteIdent(kn)
+		where = append(where, fmt.Sprintf("%s::text = $%d", qi, argN))
+		args = append(args, v)
+		argN++
+	}
+	sql := fmt.Sprintf(`SELECT %s FROM %s`, joinQuoted(selectCols), tbl)
+	if len(where) > 0 {
+		sql += " WHERE " + strings.Join(where, " AND ")
+	}
+	sql += fmt.Sprintf(` ORDER BY updated_at DESC LIMIT $%d OFFSET $%d`, argN, argN+1)
+	args = append(args, limit, offset)
+
+	rows, err := s.Pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list records: %w", err)
+	}
+	defer rows.Close()
+	return scanRecordMaps(rows, selectCols)
+}
+
+// GetRecord by id or external_key.
+func (s RecordStore) GetRecord(ctx context.Context, idOrKey string, includeDeleted bool) (map[string]any, error) {
+	tbl, err := s.table()
+	if err != nil {
+		return nil, err
+	}
+	userCols := s.userColNames()
+	selectCols := []string{"id", "external_key", "document_id", "source", "source_missing", "override_fields", "deleted_at", "created_at", "updated_at", "created_by"}
+	selectCols = append(selectCols, userCols...)
+	where := "id::text = $1 OR external_key = $1"
+	if !includeDeleted {
+		where = "(" + where + ") AND deleted_at IS NULL"
+	}
+	sql := fmt.Sprintf(`SELECT %s FROM %s WHERE %s LIMIT 1`, joinQuoted(selectCols), tbl, where)
+	rows, err := s.Pool.Query(ctx, sql, idOrKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list, err := scanRecordMaps(rows, selectCols)
+	if err != nil {
+		return nil, err
+	}
+	if len(list) == 0 {
+		return nil, pgx.ErrNoRows
+	}
+	return list[0], nil
+}
+
+// UpsertRecord inserts or updates. writer=api|agent|ingest.
+// Ingest skips columns listed in existing override_fields.
+func (s RecordStore) UpsertRecord(ctx context.Context, externalKey string, values map[string]any, writer string, documentID *uuid.UUID, createdBy *uuid.UUID) (map[string]any, error) {
+	tbl, err := s.table()
+	if err != nil {
+		return nil, err
+	}
+	if externalKey == "" {
+		return nil, fmt.Errorf("external_key required")
+	}
+	existing, err := s.GetRecord(ctx, externalKey, true)
+	if err != nil && err != pgx.ErrNoRows {
+		return nil, err
+	}
+	userCols := s.userColNames()
+	overrides := map[string]struct{}{}
+	if existing != nil {
+		if arr, ok := existing["override_fields"].([]string); ok {
+			for _, o := range arr {
+				overrides[o] = struct{}{}
+			}
+		} else if arr, ok := existing["override_fields"].([]any); ok {
+			for _, o := range arr {
+				if str, ok := o.(string); ok {
+					overrides[str] = struct{}{}
+				}
+			}
+		}
+	}
+
+	if existing == nil {
+		cols := []string{"external_key", "source", "created_by", "document_id"}
+		args := []any{externalKey, writer, createdBy, documentID}
+		for _, c := range userCols {
+			cols = append(cols, c)
+			args = append(args, values[c])
+		}
+		placeholders := make([]string, len(args))
+		for i := range args {
+			placeholders[i] = fmt.Sprintf("$%d", i+1)
+		}
+		sql := fmt.Sprintf(
+			`INSERT INTO %s (%s) VALUES (%s) RETURNING id::text`,
+			tbl, joinQuoted(cols), strings.Join(placeholders, ","),
+		)
+		var id string
+		if err := s.Pool.QueryRow(ctx, sql, args...).Scan(&id); err != nil {
+			return nil, fmt.Errorf("insert record: %w", err)
+		}
+		return s.GetRecord(ctx, id, true)
+	}
+
+	// Update
+	setParts := []string{`updated_at = now()`, `source = $1`}
+	args := []any{writer}
+	argN := 2
+	newOverrides := overrides
+	if writer == "api" || writer == "agent" {
+		newOverrides = map[string]struct{}{}
+		for k := range overrides {
+			newOverrides[k] = struct{}{}
+		}
+		for _, c := range userCols {
+			if _, has := values[c]; has {
+				newOverrides[c] = struct{}{}
+			}
+		}
+	}
+	for _, c := range userCols {
+		v, has := values[c]
+		if !has {
+			continue
+		}
+		if writer == "ingest" {
+			if _, locked := overrides[c]; locked {
+				continue
+			}
+		}
+		qi, _ := quoteIdent(c)
+		setParts = append(setParts, fmt.Sprintf("%s = $%d", qi, argN))
+		args = append(args, v)
+		argN++
+	}
+	if documentID != nil && writer == "ingest" {
+		setParts = append(setParts, fmt.Sprintf("document_id = $%d", argN))
+		args = append(args, *documentID)
+		argN++
+		setParts = append(setParts, "source_missing = false")
+	}
+	ov := make([]string, 0, len(newOverrides))
+	for k := range newOverrides {
+		ov = append(ov, k)
+	}
+	setParts = append(setParts, fmt.Sprintf("override_fields = $%d", argN))
+	args = append(args, ov)
+	argN++
+	setParts = append(setParts, "deleted_at = NULL")
+	args = append(args, externalKey)
+	sql := fmt.Sprintf(`UPDATE %s SET %s WHERE external_key = $%d RETURNING id::text`, tbl, strings.Join(setParts, ", "), argN)
+	var id string
+	if err := s.Pool.QueryRow(ctx, sql, args...).Scan(&id); err != nil {
+		return nil, fmt.Errorf("update record: %w", err)
+	}
+	return s.GetRecord(ctx, id, true)
+}
+
+// SoftDelete sets deleted_at.
+func (s RecordStore) SoftDelete(ctx context.Context, idOrKey string) error {
+	tbl, err := s.table()
+	if err != nil {
+		return err
+	}
+	tag, err := s.Pool.Exec(ctx,
+		fmt.Sprintf(`UPDATE %s SET deleted_at = now(), updated_at = now() WHERE (id::text = $1 OR external_key = $1) AND deleted_at IS NULL`, tbl),
+		idOrKey,
+	)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
+}
+
+// ClearOverrides removes override locks (optionally for specific fields).
+func (s RecordStore) ClearOverrides(ctx context.Context, idOrKey string, fields []string) error {
+	row, err := s.GetRecord(ctx, idOrKey, true)
+	if err != nil {
+		return err
+	}
+	tbl, err := s.table()
+	if err != nil {
+		return err
+	}
+	var next []string
+	if len(fields) == 0 {
+		next = []string{}
+	} else {
+		remove := map[string]struct{}{}
+		for _, f := range fields {
+			remove[strings.ToLower(f)] = struct{}{}
+		}
+		cur, _ := row["override_fields"].([]string)
+		if cur == nil {
+			if arr, ok := row["override_fields"].([]any); ok {
+				for _, o := range arr {
+					if str, ok := o.(string); ok {
+						cur = append(cur, str)
+					}
+				}
+			}
+		}
+		for _, o := range cur {
+			if _, drop := remove[o]; !drop {
+				next = append(next, o)
+			}
+		}
+	}
+	_, err = s.Pool.Exec(ctx,
+		fmt.Sprintf(`UPDATE %s SET override_fields = $1, updated_at = now() WHERE id::text = $2 OR external_key = $2`, tbl),
+		next, idOrKey,
+	)
+	return err
+}
+
+// MarkSourceMissing for document delete soft-orphan.
+func (s RecordStore) MarkSourceMissing(ctx context.Context, documentID uuid.UUID) (int64, error) {
+	tbl, err := s.table()
+	if err != nil {
+		return 0, err
+	}
+	tag, err := s.Pool.Exec(ctx,
+		fmt.Sprintf(`UPDATE %s SET source_missing = true, updated_at = now() WHERE document_id = $1 AND deleted_at IS NULL`, tbl),
+		documentID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+func joinQuoted(cols []string) string {
+	parts := make([]string, len(cols))
+	for i, c := range cols {
+		qi, err := quoteIdent(c)
+		if err != nil {
+			parts[i] = c
+			continue
+		}
+		parts[i] = qi
+	}
+	return strings.Join(parts, ", ")
+}
+
+func scanRecordMaps(rows pgx.Rows, cols []string) ([]map[string]any, error) {
+	out := []map[string]any{}
+	for rows.Next() {
+		vals, err := rows.Values()
+		if err != nil {
+			return nil, err
+		}
+		m := map[string]any{}
+		for i, c := range cols {
+			if i >= len(vals) {
+				break
+			}
+			m[c] = normalizeValue(vals[i])
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func normalizeValue(v any) any {
+	switch t := v.(type) {
+	case time.Time:
+		return t.UTC().Format(time.RFC3339Nano)
+	case [16]byte:
+		id, err := uuid.FromBytes(t[:])
+		if err == nil {
+			return id.String()
+		}
+		return t
+	case uuid.UUID:
+		return t.String()
+	case []byte:
+		var js any
+		if json.Unmarshal(t, &js) == nil {
+			return js
+		}
+		return string(t)
+	default:
+		return v
+	}
+}

@@ -1,0 +1,604 @@
+package handlers
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"gratia/internal/audit"
+	"gratia/internal/auth"
+	"gratia/internal/dataproducts"
+	"gratia/internal/db"
+	"gratia/internal/httpx"
+	"gratia/internal/metrics"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func recordStoreFor(dp db.GratiaDataProduct) (dataproducts.RecordStore, error) {
+	if !dp.RecordsRelation.Valid || dp.RecordsRelation.String == "" {
+		return dataproducts.RecordStore{}, fmt.Errorf("data product has no records relation; certify with records_enabled first")
+	}
+	rel := dp.RecordsRelation.String
+	if i := strings.LastIndex(rel, "."); i >= 0 {
+		rel = rel[i+1:]
+	}
+	schema, err := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+	if err != nil {
+		return dataproducts.RecordStore{}, err
+	}
+	return dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema}, nil
+}
+
+// PutDataProductAttributeSchema PUT /api/v1/knowledge/catalog/products/{pid}/attribute-schema
+func PutDataProductAttributeSchema(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "pid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	dp, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var req struct {
+		AttributeSchema json.RawMessage `json:"attribute_schema"`
+		RecordsEnabled  *bool           `json:"records_enabled,omitempty"`
+		ConfirmDestructive bool         `json:"confirm_destructive,omitempty"`
+		DropFields      []string        `json:"drop_fields,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	newSchema, err := dataproducts.ParseAttributeSchema(req.AttributeSchema)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := dataproducts.ValidateAttributeSchema(newSchema); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	oldSchema, _ := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+	oldNames := map[string]dataproducts.AttributeField{}
+	for _, f := range dataproducts.UserFieldsExcludingSystem(oldSchema) {
+		oldNames[strings.ToLower(f.Name)] = f
+	}
+	newNames := map[string]dataproducts.AttributeField{}
+	for _, f := range dataproducts.UserFieldsExcludingSystem(newSchema) {
+		newNames[strings.ToLower(f.Name)] = f
+	}
+
+	version := dp.Version
+	isProd := dataproducts.IsProductionStatus(dp.Status)
+
+	if isProd && dp.RecordsRelation.Valid {
+		rel := relationLeaf(dp.RecordsRelation.String)
+		// ADD
+		for name, f := range newNames {
+			if _, ok := oldNames[name]; !ok {
+				if err := dataproducts.AddColumn(ctx, db.Pool, rel, name, f.Type); err != nil {
+					httpx.WriteInternalError(w, "handlers/attr-schema-add", err)
+					return
+				}
+				version = bumpSemver(version, false)
+			}
+		}
+		// DROP
+		var toDrop []string
+		for name := range oldNames {
+			if _, ok := newNames[name]; !ok {
+				toDrop = append(toDrop, name)
+			}
+		}
+		for _, name := range req.DropFields {
+			toDrop = append(toDrop, strings.ToLower(name))
+		}
+		if len(toDrop) > 0 {
+			if !req.ConfirmDestructive {
+				httpx.WriteError(w, http.StatusBadRequest, "confirm_destructive required to drop fields")
+				return
+			}
+			seen := map[string]struct{}{}
+			for _, name := range toDrop {
+				if _, ok := seen[name]; ok {
+					continue
+				}
+				seen[name] = struct{}{}
+				if _, still := newNames[name]; still {
+					continue
+				}
+				if err := dataproducts.DropColumn(ctx, db.Pool, rel, name); err != nil {
+					httpx.WriteInternalError(w, "handlers/attr-schema-drop", err)
+					return
+				}
+				version = bumpSemver(version, true)
+			}
+		}
+		// Forbid in-place type change
+		for name, nf := range newNames {
+			if of, ok := oldNames[name]; ok {
+				oc, _, _ := dataproducts.NormalizeType(of.Type)
+				nc, _, _ := dataproducts.NormalizeType(nf.Type)
+				if oc != nc {
+					httpx.WriteError(w, http.StatusConflict, "cannot change type of field "+name+" in place; add a new field and drop the old one")
+					return
+				}
+			}
+		}
+	} else if isProd && len(oldNames) > 0 {
+		// production without relation yet — only allow if still drafting schema before first table
+	}
+
+	raw, err := dataproducts.MarshalAttributeSchema(newSchema)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/attr-schema", err)
+		return
+	}
+	re := pgtype.Bool{Valid: false}
+	if req.RecordsEnabled != nil {
+		re = pgtype.Bool{Bool: *req.RecordsEnabled, Valid: true}
+	}
+	up, err := q.UpdateDataProductAttributeSchema(ctx, db.UpdateDataProductAttributeSchemaParams{
+		ID:              id,
+		AttributeSchema: raw,
+		RecordsEnabled:  re,
+		Version:         pgtype.Text{String: version, Valid: true},
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/attr-schema", err)
+		return
+	}
+	audit.Record(ctx, q, audit.Event{
+		Action: "data_product.attribute_schema.update", ResourceType: "data_product",
+		ResourceID: id.String(), Summary: "updated attribute schema",
+		Detail: map[string]any{"version": version},
+	})
+	httpx.WriteJSON(w, http.StatusOK, dataProductToMap(up))
+}
+
+// ListDataProductRecords GET /api/v1/data-products/{id}/records
+func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	dp, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	store, err := recordStoreFor(dp)
+	if err != nil {
+		httpx.WriteError(w, http.StatusConflict, err.Error())
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	includeDeleted := r.URL.Query().Get("include_deleted") == "true"
+	filters := map[string]string{}
+	for k, vs := range r.URL.Query() {
+		if k == "limit" || k == "offset" || k == "include_deleted" {
+			continue
+		}
+		if len(vs) > 0 {
+			filters[k] = vs[0]
+		}
+	}
+	rows, err := store.ListRecords(ctx, limit, offset, includeDeleted, filters)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/records-list", err)
+		return
+	}
+	metrics.IncDataProductRecordsRead()
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": rows, "count": len(rows)})
+}
+
+// GetDataProductRecord GET /api/v1/data-products/{id}/records/{rid}
+func GetDataProductRecord(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	dp, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	store, err := recordStoreFor(dp)
+	if err != nil {
+		httpx.WriteError(w, http.StatusConflict, err.Error())
+		return
+	}
+	row, err := store.GetRecord(ctx, chi.URLParam(r, "rid"), r.URL.Query().Get("include_deleted") == "true")
+	if err == pgx.ErrNoRows {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/records-get", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, row)
+}
+
+// UpsertDataProductRecord POST /api/v1/data-products/{id}/records
+func UpsertDataProductRecord(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	dp, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !dataproducts.IsProductionStatus(dp.Status) {
+		httpx.WriteError(w, http.StatusConflict, "data product not in production")
+		return
+	}
+	store, err := recordStoreFor(dp)
+	if err != nil {
+		httpx.WriteError(w, http.StatusConflict, err.Error())
+		return
+	}
+	var req struct {
+		ExternalKey string         `json:"external_key"`
+		DocumentID  *uuid.UUID     `json:"document_id"`
+		Values      map[string]any `json:"values"`
+		Fields      map[string]any `json:"fields"` // alias
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	values := req.Values
+	if values == nil {
+		values = req.Fields
+	}
+	if values == nil {
+		values = map[string]any{}
+	}
+	norm := map[string]any{}
+	for k, v := range values {
+		norm[strings.ToLower(k)] = v
+	}
+	ek := strings.TrimSpace(req.ExternalKey)
+	if ek == "" {
+		doc := ""
+		if req.DocumentID != nil {
+			doc = req.DocumentID.String()
+		}
+		ek = dataproducts.ExternalKeyFromValues(store.Schema, norm, doc, 0)
+	}
+	var uid *uuid.UUID
+	if us, err := auth.CurrentUserID(ctx); err == nil {
+		if u, perr := uuid.Parse(us); perr == nil {
+			uid = &u
+		}
+	}
+	row, err := store.UpsertRecord(ctx, ek, norm, "api", req.DocumentID, uid)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/records-upsert", err)
+		return
+	}
+	metrics.IncDataProductRecordsWrite("api")
+	audit.Record(ctx, q, audit.Event{
+		Action: "data_product.record.upsert", ResourceType: "data_product",
+		ResourceID: id.String(), Summary: "upsert record",
+		Detail: map[string]any{"external_key": ek},
+	})
+	httpx.WriteJSON(w, http.StatusOK, row)
+}
+
+// PatchDataProductRecord PATCH /api/v1/data-products/{id}/records/{rid}
+func PatchDataProductRecord(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	dp, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	store, err := recordStoreFor(dp)
+	if err != nil {
+		httpx.WriteError(w, http.StatusConflict, err.Error())
+		return
+	}
+	rid := chi.URLParam(r, "rid")
+	existing, err := store.GetRecord(ctx, rid, true)
+	if err == pgx.ErrNoRows {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/records-patch", err)
+		return
+	}
+	var req struct {
+		Values         map[string]any `json:"values"`
+		ClearOverrides bool           `json:"clear_overrides"`
+		ClearFields    []string       `json:"clear_override_fields"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	if req.ClearOverrides || len(req.ClearFields) > 0 {
+		fields := req.ClearFields
+		if req.ClearOverrides {
+			fields = nil
+		}
+		if err := store.ClearOverrides(ctx, rid, fields); err != nil {
+			httpx.WriteInternalError(w, "handlers/records-clear-ov", err)
+			return
+		}
+	}
+	ek, _ := existing["external_key"].(string)
+	norm := map[string]any{}
+	for k, v := range req.Values {
+		norm[strings.ToLower(k)] = v
+	}
+	var uid *uuid.UUID
+	if us, err := auth.CurrentUserID(ctx); err == nil {
+		if u, perr := uuid.Parse(us); perr == nil {
+			uid = &u
+		}
+	}
+	row, err := store.UpsertRecord(ctx, ek, norm, "api", nil, uid)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/records-patch", err)
+		return
+	}
+	metrics.IncDataProductRecordsWrite("api")
+	httpx.WriteJSON(w, http.StatusOK, row)
+}
+
+// DeleteDataProductRecord DELETE soft
+func DeleteDataProductRecord(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	dp, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	store, err := recordStoreFor(dp)
+	if err != nil {
+		httpx.WriteError(w, http.StatusConflict, err.Error())
+		return
+	}
+	if err := store.SoftDelete(ctx, chi.URLParam(r, "rid")); err == pgx.ErrNoRows {
+		http.NotFound(w, r)
+		return
+	} else if err != nil {
+		httpx.WriteInternalError(w, "handlers/records-del", err)
+		return
+	}
+	metrics.IncDataProductRecordsWrite("delete")
+	audit.Record(ctx, q, audit.Event{
+		Action: "data_product.record.delete", ResourceType: "data_product",
+		ResourceID: id.String(), Summary: "soft-delete record",
+		Detail: map[string]any{"rid": chi.URLParam(r, "rid")},
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// UpsertKnowledgeDataProductLink PUT /api/v1/knowledge/{id}/data-products/{pid}
+func UpsertKnowledgeDataProductLink(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	kid, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid knowledge id")
+		return
+	}
+	pid, err := uuid.Parse(chi.URLParam(r, "pid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid product id")
+		return
+	}
+	var req struct {
+		MaterializeOnReindex bool `json:"materialize_on_reindex"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	row, err := q.UpsertKnowledgeDataProductLink(ctx, db.UpsertKnowledgeDataProductLinkParams{
+		KnowledgeID:          kid,
+		DataProductID:        pid,
+		MaterializeOnReindex: req.MaterializeOnReindex,
+	})
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/kdp-link", err)
+		return
+	}
+	audit.Record(ctx, q, audit.Event{
+		Action: "knowledge.data_product.link", ResourceType: "knowledge",
+		ResourceID: kid.String(), Summary: "linked data product",
+		Detail: map[string]any{"data_product_id": pid, "materialize_on_reindex": req.MaterializeOnReindex},
+	})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"knowledge_id":           row.KnowledgeID,
+		"data_product_id":        row.DataProductID,
+		"materialize_on_reindex": row.MaterializeOnReindex,
+		"created_at":             pgJSONTime(row.CreatedAt),
+	})
+}
+
+// DeleteKnowledgeDataProductLink DELETE
+func DeleteKnowledgeDataProductLink(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	kid, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid knowledge id")
+		return
+	}
+	pid, err := uuid.Parse(chi.URLParam(r, "pid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid product id")
+		return
+	}
+	if err := q.DeleteKnowledgeDataProductLink(ctx, db.DeleteKnowledgeDataProductLinkParams{
+		KnowledgeID: kid, DataProductID: pid,
+	}); err != nil {
+		httpx.WriteInternalError(w, "handlers/kdp-unlink", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ListKnowledgeDataProductLinks GET
+func ListKnowledgeDataProductLinks(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	kid, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid knowledge id")
+		return
+	}
+	rows, err := q.ListKnowledgeDataProductLinks(ctx, kid)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/kdp-list", err)
+		return
+	}
+	items := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, map[string]any{
+			"knowledge_id":           row.KnowledgeID,
+			"data_product_id":        row.DataProductID,
+			"materialize_on_reindex": row.MaterializeOnReindex,
+			"created_at":             pgJSONTime(row.CreatedAt),
+		})
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// MaterializeDataProductNow POST /api/v1/data-products/{id}/materialize
+func MaterializeDataProductNow(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var req struct {
+		KnowledgeID *uuid.UUID `json:"knowledge_id"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	jobID, err := enqueueMaterializeRecords(ctx, q, id, req.KnowledgeID)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{"job_id": jobID})
+}
+
+// PublishGlossary POST /api/v1/knowledge/catalog/glossary/{gid}/publish
+func PublishGlossary(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	gid, err := uuid.Parse(chi.URLParam(r, "gid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	var req struct {
+		Definition    *string  `json:"definition"`
+		Synonyms      []string `json:"synonyms"`
+		OwnerFunction *string  `json:"owner_function"`
+		Context       *string  `json:"context"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	params := db.UpdateGlossaryPublishParams{
+		ID:     gid,
+		Status: "production",
+	}
+	if req.Definition != nil {
+		params.Definition = pgtype.Text{String: *req.Definition, Valid: true}
+	}
+	if req.Synonyms != nil {
+		params.Synonyms = req.Synonyms
+	}
+	if req.OwnerFunction != nil {
+		params.OwnerFunction = pgtype.Text{String: *req.OwnerFunction, Valid: true}
+	}
+	if req.Context != nil {
+		params.Context = pgtype.Text{String: *req.Context, Valid: true}
+	}
+	if us, err := auth.CurrentUserID(ctx); err == nil {
+		if uid, perr := uuid.Parse(us); perr == nil {
+			params.ApprovedBy = uuid.NullUUID{UUID: uid, Valid: true}
+			params.ApprovedAt = pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
+		}
+	}
+	row, err := q.UpdateGlossaryPublish(ctx, params)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/glossary-publish", err)
+		return
+	}
+	audit.Record(ctx, q, audit.Event{
+		Action: "glossary.publish", ResourceType: "glossary",
+		ResourceID: gid.String(), Summary: "published glossary term",
+	})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"id": row.ID, "term": row.Term, "definition": row.Definition,
+		"status": row.Status, "synonyms": row.Synonyms,
+		"owner_function": pgJSONText(row.OwnerFunction),
+	})
+}
+
+func relationLeaf(rel string) string {
+	if i := strings.LastIndex(rel, "."); i >= 0 {
+		return rel[i+1:]
+	}
+	return rel
+}
+
+func bumpSemver(v string, major bool) string {
+	parts := strings.Split(strings.TrimPrefix(v, "v"), ".")
+	for len(parts) < 3 {
+		parts = append(parts, "0")
+	}
+	maj, _ := strconv.Atoi(parts[0])
+	min, _ := strconv.Atoi(parts[1])
+	pat, _ := strconv.Atoi(parts[2])
+	if major {
+		maj++
+		min, pat = 0, 0
+	} else {
+		min++
+		pat = 0
+	}
+	return strconv.Itoa(maj) + "." + strconv.Itoa(min) + "." + strconv.Itoa(pat)
+}
+

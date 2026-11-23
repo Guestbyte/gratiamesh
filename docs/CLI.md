@@ -65,6 +65,8 @@ gratiamesh health --deep --watch
 
 `get agent-channels <agent>` lists API/`web_embed` channels for the agent (no secrets). CRUD/rotate: `gratiamesh api`.
 
+Data product **records** (typed rows): use `gratiamesh api` — e.g. `GET /api/v1/data-products/{id}/records`, `POST …/records`, `PUT /api/v1/knowledge/catalog/products/{id}/attribute-schema`, `POST …/materialize`.
+
 ## CRUD + apply
 
 ```bash

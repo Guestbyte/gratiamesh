@@ -294,7 +294,7 @@ func ListKnowledgeCatalog(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/catalog", err)
 		return
 	}
-	gloss, err := q.ListProductionGlossaryByKnowledge(ctx, kid)
+	gloss, err := q.ListGlossaryByKnowledgeAnyStatus(ctx, kid)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/catalog", err)
 		return
@@ -304,9 +304,22 @@ func ListKnowledgeCatalog(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/catalog", err)
 		return
 	}
+	links, _ := q.ListKnowledgeDataProductLinks(ctx, knowledgeID)
+	linkByDP := map[string]db.GratiaKnowledgeDataProduct{}
+	for _, l := range links {
+		linkByDP[l.DataProductID.String()] = l
+	}
 	dpItems := make([]map[string]any, 0, len(dps))
 	for _, dp := range dps {
-		dpItems = append(dpItems, dataProductToMap(dp))
+		m := dataProductToMap(dp)
+		if l, ok := linkByDP[dp.ID.String()]; ok {
+			m["materialize_on_reindex"] = l.MaterializeOnReindex
+			m["linked"] = true
+		} else {
+			m["materialize_on_reindex"] = false
+			m["linked"] = dp.KnowledgeID.Valid && dp.KnowledgeID.UUID == knowledgeID
+		}
+		dpItems = append(dpItems, m)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"data_products": dpItems,
@@ -337,6 +350,7 @@ func dataProductToMap(row db.GratiaDataProduct) map[string]any {
 	if anchors == nil {
 		anchors = make([]any, 0, 0)
 	}
+	attr, _ := dataproducts.ParseAttributeSchema(row.AttributeSchema)
 	m := map[string]any{
 		"id":                row.ID,
 		"name":              row.Name,
@@ -356,6 +370,9 @@ func dataProductToMap(row db.GratiaDataProduct) map[string]any {
 		"quality_rules":     qualityRules,
 		"last_checked_at":   pgJSONTime(row.LastCheckedAt),
 		"validation_status": row.ValidationStatus,
+		"attribute_schema":  attr,
+		"records_enabled":   row.RecordsEnabled,
+		"records_relation":  pgJSONText(row.RecordsRelation),
 		"created_at":        pgJSONTime(row.CreatedAt),
 		"updated_at":        pgJSONTime(row.UpdatedAt),
 	}
@@ -457,6 +474,7 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 	if len(dp.Anchors) > 0 {
 		_ = json.Unmarshal(dp.Anchors, &anchors)
 	}
+	attrSchema, _ := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
 	gate := dataproducts.CertifyGate(dataproducts.CertifyInput{
 		Kind:                    dp.Kind,
 		Formula:                 pgTextOrEmpty(dp.Formula),
@@ -469,6 +487,9 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 		RequireOntologyShape:    true,
 		Anchors:                 anchors,
 		EntityLabel:             dp.Kind,
+		RecordsEnabled:          dp.RecordsEnabled,
+		AttributeSchema:         attrSchema,
+		RequireAttrSchema:       dp.RecordsEnabled,
 	})
 
 	status := "in_review"
@@ -484,6 +505,35 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 	if uerr != nil {
 		httpx.WriteInternalError(w, "handlers/certify", uerr)
 		return
+	}
+	if gate.Passed && dp.RecordsEnabled {
+		relName := dataproducts.SanitizeRelationName(dp.Name)
+		if dp.RecordsRelation.Valid && dp.RecordsRelation.String != "" {
+			relName = relationLeaf(dp.RecordsRelation.String)
+		} else if ok, _ := dataproducts.RelationExists(ctx, db.Pool, relName); ok {
+			relName = dataproducts.SanitizeRelationName(dp.Name + "_" + dp.ID.String()[:8])
+		}
+		if err := dataproducts.CreateRecordsTable(ctx, db.Pool, relName, attrSchema); err != nil {
+			httpx.WriteInternalError(w, "handlers/certify-ddl", err)
+			return
+		}
+		fullRel := "gratia_records." + relName
+		up, uerr = q.UpdateDataProductRecordsRelation(ctx, db.UpdateDataProductRecordsRelationParams{
+			ID:              dp.ID,
+			RecordsRelation: pgtype.Text{String: fullRel, Valid: true},
+			Status:          pgtype.Text{String: "production", Valid: true},
+		})
+		if uerr != nil {
+			httpx.WriteInternalError(w, "handlers/certify-rel", uerr)
+			return
+		}
+		if dp.KnowledgeID.Valid {
+			_, _ = q.UpsertKnowledgeDataProductLink(ctx, db.UpsertKnowledgeDataProductLinkParams{
+				KnowledgeID:          dp.KnowledgeID.UUID,
+				DataProductID:        dp.ID,
+				MaterializeOnReindex: false,
+			})
+		}
 	}
 	if gate.Passed && dp.KnowledgeID.Valid {
 		_ = discovery.MaybeMaterializeGraphEntity(ctx, q, dp.KnowledgeID.UUID, dp.Kind, dp.DisplayName, dp.Name)

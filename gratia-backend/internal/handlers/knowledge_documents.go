@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 
+	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
@@ -193,6 +194,8 @@ func DeleteKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	if storageKey.Valid && storageKey.String != "" {
 		_ = storage.Default().Delete(ctx, storageKey.String)
 	}
+	// Soft-orphan DP records that pointed at this document (plan: source_missing).
+	markRecordsSourceMissing(ctx, knowledgeID, docID)
 	// Rebuild chunks/embeddings on the worker (same path as "Reindex all").
 	// Document row is already gone; ignore ErrIndexInProgress (another job holds the lock).
 	reindexQueued := true
@@ -308,3 +311,25 @@ func ListKnowledgeDocuments(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(docs)
 }
+
+func markRecordsSourceMissing(ctx context.Context, knowledgeID, docID uuid.UUID) {
+	q := db.New(db.Pool)
+	links, err := q.ListKnowledgeDataProductLinks(ctx, knowledgeID)
+	if err != nil {
+		return
+	}
+	for _, link := range links {
+		dp, err := q.GetDataProductByID(ctx, link.DataProductID)
+		if err != nil || !dp.RecordsRelation.Valid {
+			continue
+		}
+		store, err := recordStoreFor(dp)
+		if err != nil {
+			continue
+		}
+		_, _ = store.MarkSourceMissing(ctx, docID)
+	}
+}
+
+// silence unused import guard if recordStoreFor moves
+var _ = dataproducts.MaxUserFields
