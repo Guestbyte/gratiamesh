@@ -58,6 +58,8 @@ type CertifyInput struct {
 	RecordsEnabled    bool
 	AttributeSchema   AttributeSchema
 	RequireAttrSchema bool
+	// Metric harden (PLAN_HARDEN_METRIC_DP): production glossary link + anchors.
+	HasGlossaryLink bool
 }
 
 // CertifyGate runs the checklist and returns the outcome. It never throws:
@@ -67,7 +69,7 @@ func CertifyGate(in CertifyInput) GateOutcome {
 	items := make([]ContractItem, 0, 8)
 	hard := 0
 
-	if in.Kind == "metric" {
+	if strings.EqualFold(strings.TrimSpace(in.Kind), "metric") {
 		if strings.TrimSpace(in.Formula) == "" {
 			hard++
 			items = append(items, ContractItem{
@@ -91,6 +93,46 @@ func CertifyGate(in CertifyInput) GateOutcome {
 		} else {
 			items = append(items, ContractItem{
 				Key: "metric_grain", Label: "Metric grain",
+				Passed: true, Severity: "ok",
+			})
+		}
+		if countAnchors(in.Anchors) < 1 {
+			hard++
+			items = append(items, ContractItem{
+				Key: "metric_anchors", Label: "Metric anchors",
+				Passed: false, Severity: "error",
+				Detail: "Metric requires ≥1 entity/event anchor so agents know entry points.",
+			})
+		} else {
+			items = append(items, ContractItem{
+				Key: "metric_anchors", Label: "Metric anchors",
+				Passed: true, Severity: "ok",
+				Detail: fmt.Sprintf("%d anchor(s) declared.", countAnchors(in.Anchors)),
+			})
+		}
+		if !in.HasGlossaryLink {
+			hard++
+			items = append(items, ContractItem{
+				Key: "metric_glossary_link", Label: "Glossary link",
+				Passed: false, Severity: "error",
+				Detail: "Link at least one production glossary term (data_product_id) before certifying a metric.",
+			})
+		} else {
+			items = append(items, ContractItem{
+				Key: "metric_glossary_link", Label: "Glossary link",
+				Passed: true, Severity: "ok",
+			})
+		}
+		if in.RecordsEnabled {
+			hard++
+			items = append(items, ContractItem{
+				Key: "metric_no_records", Label: "Metric is definition-only",
+				Passed: false, Severity: "error",
+				Detail: "kind=metric must have records_enabled=false (definition-only; no typed records table).",
+			})
+		} else {
+			items = append(items, ContractItem{
+				Key: "metric_no_records", Label: "Metric is definition-only",
 				Passed: true, Severity: "ok",
 			})
 		}
@@ -238,20 +280,8 @@ func ontologyShapeItems(in CertifyInput) []ContractItem {
 			Detail: "Relationship requires a named rel_type plus source and target (or ≥2 anchors). Do not leave it as an invisible FK.",
 		}}
 	case "metric":
-		n := countAnchors(in.Anchors)
-		if n == 0 {
-			// Soft signal: do not block certification of legacy metrics.
-			return []ContractItem{{
-				Key: "ontology_shape", Label: "Ontology shape (metric anchors)",
-				Passed: true, Severity: "ok",
-				Detail: "No anchors declared — prefer entity/event anchors so agents know entry points.",
-			}}
-		}
-		return []ContractItem{{
-			Key: "ontology_shape", Label: "Ontology shape (metric anchors)",
-			Passed: true, Severity: "ok",
-			Detail: fmt.Sprintf("%d anchor(s) declared.", n),
-		}}
+		// Anchors are enforced as hard metric_anchors in CertifyGate; skip duplicate shape item.
+		return nil
 	default:
 		return []ContractItem{{
 			Key: "ontology_shape", Label: "Ontology shape",
@@ -270,9 +300,32 @@ func countAnchors(raw any) int {
 		return len(v)
 	case []map[string]any:
 		return len(v)
+	case []string:
+		return len(v)
+	case json.RawMessage:
+		if len(v) == 0 {
+			return 0
+		}
+		var decoded any
+		if err := json.Unmarshal(v, &decoded); err != nil {
+			return 0
+		}
+		return countAnchors(decoded)
 	default:
 		return 0
 	}
+}
+
+// ErrBlindProduction is returned when code would set production/published
+// without running CertifyGate (PLAN_HARDEN_METRIC_DP P2).
+var ErrBlindProduction = fmt.Errorf("blind production status forbidden: use CertifyGate")
+
+// RefuseBlindProduction rejects production/published status writes that bypass the gate.
+func RefuseBlindProduction(newStatus string) error {
+	if IsProductionStatus(strings.TrimSpace(newStatus)) {
+		return ErrBlindProduction
+	}
+	return nil
 }
 
 type qualityRuleCounts struct {

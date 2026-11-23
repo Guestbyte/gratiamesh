@@ -37,7 +37,8 @@ func lookupDefinitionTool(deps CatalogToolDeps) agents.Tool {
 	return agents.Tool{
 		Name: "lookup_definition",
 		Description: "Look up a certified glossary term (production only). " +
-			"Returns found=false when the term is not modeled — declare the gap, do not invent a definition.",
+			"Returns found=false when the term is not modeled — declare the gap, do not invent a definition. " +
+			"When linked to a production metric data product, includes formula, grain, and anchors.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -86,7 +87,7 @@ func lookupDefinitionTool(deps CatalogToolDeps) agents.Tool {
 				return string(out), nil
 			}
 			g := rows[0]
-			out, _ := json.Marshal(map[string]any{
+			payload := map[string]any{
 				"found":           true,
 				"id":              g.ID,
 				"term":            g.Term,
@@ -96,7 +97,15 @@ func lookupDefinitionTool(deps CatalogToolDeps) agents.Tool {
 				"owner_function":  pgTextOrEmpty(g.OwnerFunction),
 				"status":          g.Status,
 				"data_product_id": nullUUIDString(g.DataProductID),
-			})
+			}
+			if g.DataProductID.Valid {
+				if dp, err := deps.Queries.GetDataProductByID(ctx, g.DataProductID.UUID); err == nil {
+					if m := metricContractMap(dp); m != nil {
+						payload["metric"] = m
+					}
+				}
+			}
+			out, _ := json.Marshal(payload)
 			return string(out), nil
 		},
 	}
@@ -106,7 +115,8 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 	return agents.Tool{
 		Name: "list_certified_objects",
 		Description: "List certified (production) data products and/or glossary terms bound to this agent. " +
-			"Optional kind filter: entity|event|metric|relationship|rule|glossary.",
+			"Optional kind filter: entity|event|metric|relationship|rule|glossary. " +
+			"Metric data products include formula, grain, and anchors.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -142,7 +152,7 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 					if kind != "" && kind != "glossary" && !strings.EqualFold(dp.Kind, kind) {
 						continue
 					}
-					items = append(items, map[string]any{
+					item := map[string]any{
 						"type":              "data_product",
 						"id":                dp.ID,
 						"name":              dp.Name,
@@ -152,7 +162,14 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 						"owner_function":    pgTextOrEmpty(dp.OwnerFunction),
 						"validation_status": dp.ValidationStatus,
 						"description":       pgTextOrEmpty(dp.Description),
-					})
+						"formula":           pgTextOrEmpty(dp.Formula),
+						"grain":             pgTextOrEmpty(dp.Grain),
+						"anchors":           decodeAnchors(dp.Anchors),
+					}
+					if m := metricContractMap(dp); m != nil {
+						item["metric"] = m
+					}
+					items = append(items, item)
 				}
 			}
 
@@ -163,13 +180,14 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 				}
 				for _, g := range gloss {
 					items = append(items, map[string]any{
-						"type":           "glossary",
-						"id":             g.ID,
-						"term":           g.Term,
-						"definition":     g.Definition,
-						"synonyms":       g.Synonyms,
-						"owner_function": pgTextOrEmpty(g.OwnerFunction),
-						"status":         g.Status,
+						"type":            "glossary",
+						"id":              g.ID,
+						"term":            g.Term,
+						"definition":      g.Definition,
+						"synonyms":        g.Synonyms,
+						"owner_function":  pgTextOrEmpty(g.OwnerFunction),
+						"status":          g.Status,
+						"data_product_id": nullUUIDString(g.DataProductID),
 					})
 				}
 			}
@@ -181,6 +199,31 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 			return string(out), nil
 		},
 	}
+}
+
+func metricContractMap(dp db.GratiaDataProduct) map[string]any {
+	if !strings.EqualFold(dp.Kind, "metric") || !dataproducts.IsProductionStatus(dp.Status) {
+		return nil
+	}
+	return map[string]any{
+		"name":           dp.Name,
+		"display_name":   dp.DisplayName,
+		"formula":        pgTextOrEmpty(dp.Formula),
+		"grain":          pgTextOrEmpty(dp.Grain),
+		"anchors":        decodeAnchors(dp.Anchors),
+		"owner_function": pgTextOrEmpty(dp.OwnerFunction),
+	}
+}
+
+func decodeAnchors(raw []byte) any {
+	if len(raw) == 0 {
+		return []any{}
+	}
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil || v == nil {
+		return []any{}
+	}
+	return v
 }
 
 func pgTextOrEmpty(t pgtype.Text) string {

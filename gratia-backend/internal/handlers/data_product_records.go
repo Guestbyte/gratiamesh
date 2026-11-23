@@ -533,10 +533,11 @@ func PublishGlossary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Definition    *string  `json:"definition"`
+		Definition    *string `json:"definition"`
 		Synonyms      []string `json:"synonyms"`
-		OwnerFunction *string  `json:"owner_function"`
-		Context       *string  `json:"context"`
+		OwnerFunction *string `json:"owner_function"`
+		Context       *string `json:"context"`
+		DataProductID *string `json:"data_product_id"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	params := db.UpdateGlossaryPublishParams{
@@ -555,6 +556,17 @@ func PublishGlossary(w http.ResponseWriter, r *http.Request) {
 	if req.Context != nil {
 		params.Context = pgtype.Text{String: *req.Context, Valid: true}
 	}
+	if req.DataProductID != nil {
+		raw := strings.TrimSpace(*req.DataProductID)
+		if raw == "" {
+			params.DataProductID = uuid.NullUUID{}
+		} else if dpID, perr := uuid.Parse(raw); perr == nil {
+			params.DataProductID = uuid.NullUUID{UUID: dpID, Valid: true}
+		} else {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_id")
+			return
+		}
+	}
 	if us, err := auth.CurrentUserID(ctx); err == nil {
 		if uid, perr := uuid.Parse(us); perr == nil {
 			params.ApprovedBy = uuid.NullUUID{UUID: uid, Valid: true}
@@ -570,11 +582,15 @@ func PublishGlossary(w http.ResponseWriter, r *http.Request) {
 		Action: "glossary.publish", ResourceType: "glossary",
 		ResourceID: gid.String(), Summary: "published glossary term",
 	})
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+	out := map[string]any{
 		"id": row.ID, "term": row.Term, "definition": row.Definition,
 		"status": row.Status, "synonyms": row.Synonyms,
 		"owner_function": pgJSONText(row.OwnerFunction),
-	})
+	}
+	if row.DataProductID.Valid {
+		out["data_product_id"] = row.DataProductID.UUID.String()
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func relationLeaf(rel string) string {

@@ -1,6 +1,6 @@
 # Plan — Harden metric data products (Gold)
 
-> **Status:** proposed (not implemented).  
+> **Status:** **implemented** (P0–P2 on main).  
 > **Parent:** Gold catalog (`gratia.data_products` / `gratia.glossary`, CertifyGate).  
 > **Related:** [`OWL.md`](OWL.md) §10.1–10.3 · [`PLAN_DATA_PRODUCT_RECORDS.md`](PLAN_DATA_PRODUCT_RECORDS.md) (`kind=metric` definition-only) · Vu Trinh semantic-layer thesis (consumption ≠ modeling).  
 > **Non-goals:** Cube/LookML/MetricFlow compiler · warehouse joins engine · OLAP materialization of metric values · new ontology store next to Gold.
@@ -85,7 +85,15 @@ Humans and agents share the same catalog rows (OWL principle 8).
 - Audit `certify` / metric-contract patch (`audit.Record`).
 - Reject or gate-wrap any future use of `UpdateDataProductStatus` → `production` without CertifyGate.
 - Docs: one paragraph in `STATUS.md` + pointer from `OWL.md` §10.1 (metric = Gold DP, not Cube).
-- Feature surface checklist: Prom/Grafana N/A (no new traffic path); CLI via existing `gratiamesh api` escape OK until a shortcut is recurring; assistant `gm_*` N/A unless platform assistant must edit metrics.
+- Feature surface checklist (shipped):
+  - **API** done (`metric-contract`, certify gate fields, glossary `data_product_id` on publish)
+  - **Audit** done (`data_product.certify`, `data_product.metric_contract`; glossary.publish already)
+  - **Dashboard KPIs** N/A — no new inventory count worth a Home tile
+  - **Prometheus / Grafana** N/A — no new ops traffic path
+  - **Assistant `gm_*`** deferred — use Console / `gratiamesh api`; promote if admins edit metrics from chat
+  - **CLI** escape: `gratiamesh api PATCH /api/v1/knowledge/catalog/products/{id}/metric-contract`
+  - **Usage attribution** N/A
+  - **Docs** STATUS + this plan
 
 ---
 

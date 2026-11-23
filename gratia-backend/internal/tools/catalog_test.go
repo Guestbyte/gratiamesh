@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"testing"
 
+	"gratia/internal/db"
+
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func TestCatalogToolsNilWithoutBindings(t *testing.T) {
@@ -54,5 +57,32 @@ func TestLookupDefinitionNoGlossaryBound(t *testing.T) {
 	}
 	if m["reason"] != "no_glossary_bound" {
 		t.Fatalf("reason=%v", m["reason"])
+	}
+}
+
+func TestMetricContractMapAndAnchors(t *testing.T) {
+	dp := db.GratiaDataProduct{
+		Name:   "gmv_paid_q1",
+		Kind:   "metric",
+		Status: "production",
+		Formula: pgtype.Text{String: "SUM(line_amount_eur) WHERE status=paid", Valid: true},
+		Grain:   pgtype.Text{String: "one row per quarter", Valid: true},
+		Anchors: []byte(`["entity_order","entity_customer"]`),
+		OwnerFunction: pgtype.Text{String: "Finance", Valid: true},
+	}
+	m := metricContractMap(dp)
+	if m == nil {
+		t.Fatal("expected metric contract map")
+	}
+	if m["formula"] != dp.Formula.String || m["grain"] != dp.Grain.String {
+		t.Fatalf("contract=%v", m)
+	}
+	anchors, ok := m["anchors"].([]any)
+	if !ok || len(anchors) != 2 {
+		t.Fatalf("anchors=%v", m["anchors"])
+	}
+	dp.Status = "in_review"
+	if metricContractMap(dp) != nil {
+		t.Fatal("non-production metric must not expose contract")
 	}
 }

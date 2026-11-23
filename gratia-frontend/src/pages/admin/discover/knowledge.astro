@@ -975,6 +975,44 @@ export const prerender = true;
               </div>
 
               <!-- Schema drawer (one DP at a time) -->
+              <div x-show="metricEditDpId && metricDraft" class="g2-gate" style="margin-bottom:1rem" data-testid="v2-knowledge-catalog-metric-editor">
+                <div class="g2-sec__title-row">
+                  <h4 class="g2-section-title" x-text="t('knowledge.metricEditorTitle', 'Metric contract · {name}', { name: metricEditName })"></h4>
+                  <button type="button" class="g2-btn g2-btn--ghost" @click="closeMetricEditor()" x-text="t('common.close', 'Close')"></button>
+                </div>
+                <p class="g2-field__hint" x-text="t('knowledge.metricEditorHint', 'Formula, grain and anchors are required before certify. Link a glossary term (publish with this data product) so agents can resolve the name.')"></p>
+                <div class="g2-form-grid">
+                  <label class="g2-field">
+                    <span class="g2-field__label" x-text="t('knowledge.metricFormula', 'Formula')"></span>
+                    <textarea class="g2-input g2-cell-mono" rows="2" x-model="metricDraft.formula" data-testid="v2-knowledge-metric-formula"></textarea>
+                  </label>
+                  <label class="g2-field">
+                    <span class="g2-field__label" x-text="t('knowledge.metricGrain', 'Grain')"></span>
+                    <input class="g2-input" x-model="metricDraft.grain" placeholder="one row per quarter" data-testid="v2-knowledge-metric-grain" />
+                  </label>
+                  <label class="g2-field">
+                    <span class="g2-field__label" x-text="t('knowledge.metricOwner', 'Owner function')"></span>
+                    <input class="g2-input" x-model="metricDraft.owner_function" placeholder="Finance" data-testid="v2-knowledge-metric-owner" />
+                  </label>
+                  <label class="g2-field g2-field--span">
+                    <span class="g2-field__label" x-text="t('knowledge.metricAnchors', 'Anchors (comma-separated)')"></span>
+                    <input class="g2-input g2-cell-mono" x-model="metricDraft.anchors_text" placeholder="entity_order, entity_customer" data-testid="v2-knowledge-metric-anchors" />
+                  </label>
+                  <label class="g2-field g2-field--span">
+                    <span class="g2-field__label" x-text="t('knowledge.metricLinkGlossary', 'Link glossary term on publish')"></span>
+                    <select class="g2-input g2-input--select" x-model="metricDraft.glossary_id" data-testid="v2-knowledge-metric-glossary">
+                      <option value="" x-text="t('knowledge.metricLinkNone', '— none —')"></option>
+                      <template x-for="g in catalogGlossary" :key="g.id">
+                        <option :value="g.id" x-text="g.term + ' (' + (g.status || '') + ')'"></option>
+                      </template>
+                    </select>
+                  </label>
+                </div>
+                <div class="g2-actions" style="margin-top:0.75rem">
+                  <button type="button" class="g2-btn g2-btn--primary" @click="saveMetricContract()" :disabled="!!saving" data-testid="v2-knowledge-metric-save" x-text="t('common.save', 'Save')"></button>
+                  <button type="button" class="g2-btn" x-show="metricDraft.glossary_id" @click="linkAndPublishGlossary()" :disabled="!!saving" data-testid="v2-knowledge-metric-link-publish" x-text="t('knowledge.metricLinkPublish', 'Link + publish glossary')"></button>
+                </div>
+              </div>
               <div x-show="schemaEditDpId && schemaDraft" class="g2-gate" style="margin-bottom:1rem" data-testid="v2-knowledge-catalog-schema-editor">
                 <div class="g2-gate__head">
                   <strong x-text="t('knowledge.schemaEditorTitle', 'Attribute schema')"></strong>
@@ -1088,9 +1126,10 @@ export const prerender = true;
                   <div class="g2-cell-muted" x-text="(dp.owner_function || '— owner') + ' · fields ' + ((dp.attribute_schema && dp.attribute_schema.fields && dp.attribute_schema.fields.length) || 0)"></div>
                   <div class="g2-finding-card__actions">
                     <div class="g2-finding-card__actions-inner">
-                      <button type="button" class="g2-btn" @click="openSchemaEditor(dp)" data-testid="v2-knowledge-catalog-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
+                      <button type="button" class="g2-btn" x-show="dp.kind !== 'metric'" @click="openSchemaEditor(dp)" data-testid="v2-knowledge-catalog-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
+                      <button type="button" class="g2-btn" x-show="dp.kind === 'metric'" @click="openMetricEditor(dp)" data-testid="v2-knowledge-catalog-metric" x-text="t('knowledge.metricEdit', 'Metric')"></button>
                       <button type="button" class="g2-btn g2-btn--primary" @click="certifyDp(dp)" :disabled="!!saving" data-testid="v2-knowledge-catalog-certify" x-text="t('knowledge.certify', 'Certify')"></button>
-                      <button type="button" class="g2-btn" @click="openRecords(dp)" data-testid="v2-knowledge-catalog-records" x-text="t('knowledge.records', 'Records')"></button>
+                      <button type="button" class="g2-btn" x-show="dp.kind !== 'metric'" @click="openRecords(dp)" data-testid="v2-knowledge-catalog-records" x-text="t('knowledge.records', 'Records')"></button>
                       <div class="g2-menu" @click.outside="catalogMenu = (catalogMenu === dp.id ? '' : catalogMenu)">
                         <button
                           type="button"

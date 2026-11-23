@@ -59,6 +59,7 @@ SET status = $2,
     synonyms = COALESCE(sqlc.narg('synonyms'), synonyms),
     owner_function = COALESCE(sqlc.narg('owner_function'), owner_function),
     context = COALESCE(sqlc.narg('context'), context),
+    data_product_id = COALESCE(sqlc.narg('data_product_id'), data_product_id),
     approved_by = COALESCE(sqlc.narg('approved_by'), approved_by),
     approved_at = COALESCE(sqlc.narg('approved_at'), approved_at),
     updated_at = now()

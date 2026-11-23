@@ -101,6 +101,9 @@ func TestCertifyGateMetricRequiresFormulaAndGrain(t *testing.T) {
 	if !findingItem(out, "metric_formula") || !findingItem(out, "metric_grain") {
 		t.Fatalf("expected metric formula+grain items, got %+v", out.Items)
 	}
+	if !findingItem(out, "metric_anchors") || !findingItem(out, "metric_glossary_link") {
+		t.Fatalf("expected metric anchors+glossary items, got %+v", out.Items)
+	}
 
 	out2 := CertifyGate(CertifyInput{
 		Kind:                "metric",
@@ -109,9 +112,37 @@ func TestCertifyGateMetricRequiresFormulaAndGrain(t *testing.T) {
 		OwnerFunction:       "data-team",
 		QualityRules:        freeQualityRules("freshness"),
 		RequireQualityRules: true,
+		Anchors:             []any{"entity_order", "entity_customer"},
+		HasGlossaryLink:     true,
 	})
 	if !out2.Passed {
-		t.Fatalf("expected metric with formula+grain to pass, got %+v", out2)
+		t.Fatalf("expected complete metric to pass, got %+v", out2)
+	}
+}
+
+func TestCertifyGateMetricRejectsRecordsEnabled(t *testing.T) {
+	out := CertifyGate(CertifyInput{
+		Kind:                "metric",
+		Formula:             "SUM(x)",
+		Grain:               "daily",
+		OwnerFunction:       "Finance",
+		QualityRules:        freeQualityRules("freshness"),
+		RequireQualityRules: true,
+		Anchors:             []string{"entity_order"},
+		HasGlossaryLink:     true,
+		RecordsEnabled:      true,
+	})
+	if out.Passed || !findingItem(out, "metric_no_records") {
+		t.Fatalf("expected metric_no_records fail, got %+v", out)
+	}
+}
+
+func TestRefuseBlindProduction(t *testing.T) {
+	if err := RefuseBlindProduction("production"); err == nil {
+		t.Fatal("expected error for production")
+	}
+	if err := RefuseBlindProduction("in_review"); err != nil {
+		t.Fatalf("in_review should be allowed: %v", err)
 	}
 }
 
