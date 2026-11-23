@@ -428,6 +428,8 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [ ] UAT-008 outbound Actions menu: confirm open/clip/@click.outside on prod
 - [ ] UAT-008 toast + `res.ok` on Test / toggle / delete outbound
 - [ ] UAT-008 optional: chevron + `data-testid` parity with inbound Actions
+- [ ] UAT-009 Blue Agent + Red Agent: scope, tools, knowledge, guardrails, seed vs template
+- [ ] UAT-009 Red: ethics/scope (own infra only) + run_budget / tool_policy hardening
 
 ---
 
@@ -647,6 +649,56 @@ Backend PATCH/list/create de subscriptions en `webhooks_subscriptions_admin.go` 
 
 ---
 
+## UAT-009 — Necesidad: crear Blue Agent + Red Agent (security pair)
+
+| | |
+|--|--|
+| **Estado** | `discuss` / need |
+| **Superficie** | Agents (seed / templates / demo) · prompts · tools · knowledge · run_budget |
+| **Tipo** | Product need (no bug): dos agentes de seguridad complementarios |
+
+### Apunte (usuario)
+
+> Añadir a UAT una necesidad de crear los agentes de abajo  
+> **Blue Agent** — Investiga detecciones, reconstruye el ataque, busca root cause y ayuda con forensics y respuesta.  
+> **Red Agent** — Hace lo contrario: ataca continuamente tu propia infraestructura utilizando capacidades de IA actuales para encontrar los caminos que podría utilizar un atacante.  
+> Ref: [How to Def… — YouTube](https://www.youtube.com/watch?v=PbD9pVXxsYM)  
+> Idea clave: *Lo que ayer era seguro puede dejar de serlo simplemente porque hoy existe un modelo mejor.*
+
+### Intención (para discusión)
+
+| Agente | Rol | Orientación |
+|--------|-----|-------------|
+| **Blue** | Defense / IR | Detecciones → reconstrucción de ataque → root cause → forensics + respuesta |
+| **Red** | Offense continuo (own infra) | Adversarial loop contra **nuestra** infra con modelos actuales; surface paths que un atacante usaría |
+
+Tesis de producto: la superficie de ataque **deriva con el tiempo del modelo** (mejor LLM ⇒ nuevos caminos). Red no es “pentest one-shot”; es presión continua. Blue consume hallazgos / detecciones y cierra el loop.
+
+### Qué documentar al diseñar (no implementar aún)
+
+| Tema | Preguntas |
+|------|-----------|
+| Scope | ¿Templates en seed / catalog / solo docs? ¿Nombres fijos `Blue Agent` / `Red Agent`? |
+| Tools | Blue: knowledge + graph + (¿logs/SIEM tools?) · Red: ¿sandbox-only / MCP allowlist / webhooks outbound? |
+| Guardrails | Red: **solo own infra**, confirm destructive, `run_budget` bajo + tool_policy estricto, audit on |
+| Knowledge | Playbooks IR / threat models / inventory; ¿shared KB o packs separados? |
+| Coupling | ¿Red emite eventos → Blue? (webhooks outbound / agent channels) |
+| Copy | System prompts EN (platform) + descripción ES/EN en UI; citar tesis “mejor modelo ⇒ obsolescencia de controles” |
+| Ethics | Red nunca contra terceros; disclaimer en ficha agente |
+
+### Dirección de entrega (cuando se apruebe)
+
+1. Spec prompts + tool allowlists + budgets (ponytail: 2 agentes + 2 system prompts; no framework nuevo).  
+2. Opcional: fixture seed / `make seed` demo.  
+3. Docs: PRODUCT_MAP / GTM one-liner (Blue/Red pair).  
+4. Feature surface checklist si se añade API/ops surface nueva (skill `gratiamesh-feature-surface`).
+
+### Complejidad
+
+`M–L` / ~200–600 (prompts + agent JSON/seed + tool wiring; más si hay loop Red→Blue) / risk **medium–high** (Red misuse) / `agents`, seed, docs / verify: Blue Try on sample detection; Red dry-run against lab target only; audit trail.
+
+---
+
 ## Changelog del doc
 
 | Fecha (Europe/Madrid) | Cambio |
@@ -657,3 +709,4 @@ Backend PATCH/list/create de subscriptions en `webhooks_subscriptions_admin.go` 
 | 2026-11-23 | Alta UAT-006 (Trace 0 ms bug, accordions, Try activity/citations, link Knowledge); nota tools Trace OK |
 | 2026-11-23 | Alta UAT-007 (max tool rounds vs 76 tools: semántica round≠call + mensaje genérico) |
 | 2026-11-23 | Alta UAT-008 (outbound Acciones / control: clip+outside+silent Test/toggle) |
+| 2026-11-23 | Alta UAT-009 (need: Blue Agent + Red Agent security pair; tesis modelo→obsolescencia) |
