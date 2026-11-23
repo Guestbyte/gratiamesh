@@ -117,10 +117,10 @@ func TestKeyBelongsToLLM(t *testing.T) {
 		displayName = "my-embedder"
 	)
 	tests := []struct {
-		name                       string
-		keyID, keyName, llmIDArg   string
-		displayNameArg             string
-		want                       bool
+		name                     string
+		keyID, keyName, llmIDArg string
+		displayNameArg           string
+		want                     bool
 	}{
 		{"match by id field", llmID, "anything", llmID, displayName, true},
 		{"match by name == id (current convention)", "internal-bifrost-id", llmID, llmID, displayName, true},

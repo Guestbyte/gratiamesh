@@ -179,19 +179,19 @@ func actionPrometheusQuery(ctx context.Context, _ *db.Queries, args json.RawMess
 	var prom any
 	if err := json.Unmarshal(body, &prom); err != nil {
 		return encodeJSON(map[string]any{
-			"ok":      false,
-			"error":   "prometheus_bad_json",
-			"body":    truncateRunes(string(body), 800),
-			"preset":  presetUsed,
-			"query":   expr,
+			"ok":     false,
+			"error":  "prometheus_bad_json",
+			"body":   truncateRunes(string(body), 800),
+			"preset": presetUsed,
+			"query":  expr,
 		})
 	}
 	return encodeJSON(map[string]any{
-		"ok":         true,
-		"preset":     presetUsed,
-		"query":      expr,
-		"query_kind": kind,
-		"result":     prom,
+		"ok":          true,
+		"preset":      presetUsed,
+		"query":       expr,
+		"query_kind":  kind,
+		"result":      prom,
 		"grafana_url": strings.TrimSpace(os.Getenv("GRATIA_GRAFANA_PUBLIC_URL")),
 	})
 }

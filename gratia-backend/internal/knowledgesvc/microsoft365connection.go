@@ -14,15 +14,15 @@ import (
 
 // Microsoft365Connection holds resolved credentials for Graph API calls.
 type Microsoft365Connection struct {
-	TenantID     string
-	ClientID     string
-	ClientSecret string
-	SiteHostname string
-	SitePath     string
-	FolderPath   string
-	FilePattern  string
-	Recursive    bool
-	DatasourceID uuid.UUID
+	TenantID      string
+	ClientID      string
+	ClientSecret  string
+	SiteHostname  string
+	SitePath      string
+	FolderPath    string
+	FilePattern   string
+	Recursive     bool
+	DatasourceID  uuid.UUID
 	InlineScopeID uuid.UUID
 }
 

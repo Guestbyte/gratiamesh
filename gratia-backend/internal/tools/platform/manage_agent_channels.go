@@ -80,14 +80,14 @@ func actionGetAgentChannel(ctx context.Context, queries *db.Queries, args json.R
 
 func actionCreateAgentChannelTool(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
 	var params struct {
-		AgentID         string   `json:"agent_id"`
-		AgentIndicator  string   `json:"agent_indicator"`
-		AgentName       string   `json:"agent_name"`
-		Kind            string   `json:"kind"`
-		Name            string   `json:"name"`
-		AllowedOrigins  []string `json:"allowed_origins"`
-		WelcomeMessage  string   `json:"welcome_message"`
-		Confirm         bool     `json:"confirm"`
+		AgentID        string   `json:"agent_id"`
+		AgentIndicator string   `json:"agent_indicator"`
+		AgentName      string   `json:"agent_name"`
+		Kind           string   `json:"kind"`
+		Name           string   `json:"name"`
+		AllowedOrigins []string `json:"allowed_origins"`
+		WelcomeMessage string   `json:"welcome_message"`
+		Confirm        bool     `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err

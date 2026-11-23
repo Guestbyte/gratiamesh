@@ -18,12 +18,12 @@ import (
 // SetMaxOpenConns(8) cap is part of the same struct because the two
 // layers must agree.
 type Hardening struct {
-	EnableExternalAccess  bool
-	LockConfiguration     bool
-	MemoryLimitMB         int
-	MaxExpressionDepth    int
-	Threads               int
-	MaxOpenConns          int
+	EnableExternalAccess bool
+	LockConfiguration    bool
+	MemoryLimitMB        int
+	MaxExpressionDepth   int
+	Threads              int
+	MaxOpenConns         int
 }
 
 // DefaultHardening returns a safe, dev-friendly value that always

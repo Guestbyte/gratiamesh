@@ -162,10 +162,10 @@ func writeToolHTTPInvokeError(w http.ResponseWriter, err error) {
 }
 
 type toolHTTPPutReq struct {
-	Enabled            *bool    `json:"enabled"`
-	RateLimitPerMinute *int32   `json:"rate_limit_per_minute"`
-	MaxBodyBytes       *int32   `json:"max_body_bytes"`
-	TimeoutMs          *int32   `json:"timeout_ms"`
+	Enabled            *bool     `json:"enabled"`
+	RateLimitPerMinute *int32    `json:"rate_limit_per_minute"`
+	MaxBodyBytes       *int32    `json:"max_body_bytes"`
+	TimeoutMs          *int32    `json:"timeout_ms"`
 	IPAllowlist        *[]string `json:"ip_allowlist"`
 }
 

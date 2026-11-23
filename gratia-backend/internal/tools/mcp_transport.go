@@ -15,11 +15,11 @@ import (
 )
 
 const (
-	mcpAcceptHeader       = "application/json, text/event-stream"
-	headerMCPSessionID    = "Mcp-Session-Id"
-	mcpProtocolVersion    = "2025-03-26"
-	mcpAuthTypeBearer     = "bearer"
-	mcpAuthTypeNone       = "none"
+	mcpAcceptHeader    = "application/json, text/event-stream"
+	headerMCPSessionID = "Mcp-Session-Id"
+	mcpProtocolVersion = "2025-03-26"
+	mcpAuthTypeBearer  = "bearer"
+	mcpAuthTypeNone    = "none"
 )
 
 type mcpServerAuth struct {

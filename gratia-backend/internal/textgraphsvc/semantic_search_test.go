@@ -37,9 +37,9 @@ func (s *stubEmbedder) Embed(_ context.Context, text string) ([]float32, error) 
 func TestCosineTopK_OrdersByDescendingScore(t *testing.T) {
 	query := []float32{1, 0, 0}
 	rows := []SearchInput{
-		{NodeID: "n1", Name: "exact", Embedding: []float32{1, 0, 0}}, // cosine = 1
+		{NodeID: "n1", Name: "exact", Embedding: []float32{1, 0, 0}},  // cosine = 1
 		{NodeID: "n2", Name: "orth", Embedding: []float32{0, 1, 0}},   // cosine = 0
-		{NodeID: "n3", Name: "opp", Embedding: []float32{-1, 0, 0}},  // cosine = -1
+		{NodeID: "n3", Name: "opp", Embedding: []float32{-1, 0, 0}},   // cosine = -1
 		{NodeID: "n4", Name: "half", Embedding: []float32{0.5, 0, 0}}, // cosine = 1
 	}
 	out := CosineTopK(query, rows, 10)
@@ -113,12 +113,12 @@ func TestCosineTopK_DropsDimMismatchedRows(t *testing.T) {
 // exact scores are predictable.
 func TestRRFMerge_BothBranchesContribute(t *testing.T) {
 	sem := []SearchResult{
-		{NodeID: "both", Rank: 1, Score: 0.9},   // appears in both
+		{NodeID: "both", Rank: 1, Score: 0.9}, // appears in both
 		{NodeID: "sem_only", Rank: 2, Score: 0.7},
 		{NodeID: "low_sem", Rank: 3, Score: 0.3}, // appears in both, lower
 	}
 	lex := []SearchResult{
-		{NodeID: "both", Rank: 1, Score: 0.8},   // top lexical too
+		{NodeID: "both", Rank: 1, Score: 0.8},    // top lexical too
 		{NodeID: "low_sem", Rank: 2, Score: 0.5}, // also appears lexically
 		{NodeID: "lex_only", Rank: 3, Score: 0.4},
 	}

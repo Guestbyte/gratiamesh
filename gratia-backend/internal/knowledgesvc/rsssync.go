@@ -226,8 +226,8 @@ func parseRSS2Entries(body []byte) []rssEntry {
 func parseAtomEntries(body []byte) []rssEntry {
 	var doc struct {
 		Entries []struct {
-			Title   string `xml:"title"`
-			Links   []struct {
+			Title string `xml:"title"`
+			Links []struct {
 				Href string `xml:"href,attr"`
 				Rel  string `xml:"rel,attr"`
 			} `xml:"link"`
@@ -359,9 +359,9 @@ type SyncRSSJobArgs struct {
 
 // RSSProbeResult is the outcome of probing an RSS feed.
 type RSSProbeResult struct {
-	OK        bool     `json:"ok"`
-	Message   string   `json:"message,omitempty"`
-	Sample    *rssSample `json:"sample,omitempty"`
+	OK      bool       `json:"ok"`
+	Message string     `json:"message,omitempty"`
+	Sample  *rssSample `json:"sample,omitempty"`
 }
 
 type rssSample struct {

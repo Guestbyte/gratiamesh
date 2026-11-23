@@ -35,11 +35,11 @@ func NewMicrosoft365Client(conn *Microsoft365Connection) *Microsoft365Client {
 
 // Microsoft365DriveItem is a file or folder row from Graph.
 type Microsoft365DriveItem struct {
-	ID   string
-	Name string
-	ETag string
-	Size int64
-	Mime string
+	ID       string
+	Name     string
+	ETag     string
+	Size     int64
+	Mime     string
 	IsFolder bool
 }
 

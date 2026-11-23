@@ -10,11 +10,11 @@ import (
 // "ready" / "loading" / "empty". The HTTP code is 200 for ready, 503
 // otherwise. The body is always JSON so probes and humans can read it.
 type HealthStatus struct {
-	Status     string `json:"status"`
-	Agents     int    `json:"agents"`
-	Hardening  bool   `json:"hardeningApplied"`
-	BootedAt   string `json:"bootedAt,omitempty"`
-	LastError  string `json:"lastError,omitempty"`
+	Status    string `json:"status"`
+	Agents    int    `json:"agents"`
+	Hardening bool   `json:"hardeningApplied"`
+	BootedAt  string `json:"bootedAt,omitempty"`
+	LastError string `json:"lastError,omitempty"`
 }
 
 // Healthz returns an http.HandlerFunc suitable to mount at /healthz
@@ -25,8 +25,8 @@ func Healthz(r *Registry) http.HandlerFunc {
 	return func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		status := HealthStatus{
-			Agents:    r.Len(),
-			BootedAt:  r.BootedAt().Format(time.RFC3339),
+			Agents:   r.Len(),
+			BootedAt: r.BootedAt().Format(time.RFC3339),
 		}
 		if !r.IsBooted() {
 			status.Status = "loading"

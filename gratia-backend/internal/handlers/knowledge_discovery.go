@@ -574,9 +574,9 @@ func UpdateDataProductQualityRules(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	up, uerr := q.UpdateDataProductQuality(ctx, db.UpdateDataProductQualityParams{
-		ID:            id,
-		QualityRules:  qrRaw,
-		LastCheckedAt: pgtype.Timestamptz{Valid: false},
+		ID:               id,
+		QualityRules:     qrRaw,
+		LastCheckedAt:    pgtype.Timestamptz{Valid: false},
 		ValidationStatus: pgtype.Text{Valid: false},
 	})
 	if uerr != nil {
@@ -648,12 +648,12 @@ func ListDataLineageByKnowledge(w http.ResponseWriter, r *http.Request) {
 
 func dataLineageToMap(row db.GratiaDataLineage) map[string]any {
 	m := map[string]any{
-		"id":               row.ID,
-		"data_product_id":  row.DataProductID,
-		"source_type":      row.SourceType,
-		"source_name":      pgJSONText(row.SourceName),
-		"transform":        pgJSONText(row.Transform),
-		"created_at":       pgJSONTime(row.CreatedAt),
+		"id":              row.ID,
+		"data_product_id": row.DataProductID,
+		"source_type":     row.SourceType,
+		"source_name":     pgJSONText(row.SourceName),
+		"transform":       pgJSONText(row.Transform),
+		"created_at":      pgJSONTime(row.CreatedAt),
 	}
 	if row.SourceID.Valid {
 		m["source_id"] = row.SourceID.UUID

@@ -213,11 +213,11 @@ func actionSetToolGroup(ctx context.Context, queries *db.Queries, args json.RawM
 		return "", err
 	}
 	var params struct {
-		ToolID      string `json:"tool_id"`
-		ToolName    string `json:"tool_name"`
-		GroupID     string `json:"group_id"`
-		GroupSlug   string `json:"group_slug"`
-		Confirm     bool   `json:"confirm"`
+		ToolID    string `json:"tool_id"`
+		ToolName  string `json:"tool_name"`
+		GroupID   string `json:"group_id"`
+		GroupSlug string `json:"group_slug"`
+		Confirm   bool   `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err

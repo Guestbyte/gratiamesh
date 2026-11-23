@@ -14,17 +14,17 @@ import (
 // datasourceResponse serializes datasources with config as a JSON object
 // (not base64 []byte) and with secrets redacted for API clients.
 type datasourceResponse struct {
-	ID             uuid.UUID          `json:"id"`
-	Name           string             `json:"name"`
-	Slug           string             `json:"slug"`
-	Kind           string             `json:"kind"`
-	Config         json.RawMessage    `json:"config"`
-	Status         string             `json:"status"`
-	LastProbedAt   pgtype.Timestamptz `json:"lastProbedAt"`
-	LastProbeError    pgtype.Text        `json:"lastProbeError"`
-	CreatedAt         pgtype.Timestamptz `json:"createdAt"`
-	UpdatedAt         pgtype.Timestamptz `json:"updatedAt"`
-	SecretsEncrypted  bool               `json:"secrets_encrypted"`
+	ID               uuid.UUID          `json:"id"`
+	Name             string             `json:"name"`
+	Slug             string             `json:"slug"`
+	Kind             string             `json:"kind"`
+	Config           json.RawMessage    `json:"config"`
+	Status           string             `json:"status"`
+	LastProbedAt     pgtype.Timestamptz `json:"lastProbedAt"`
+	LastProbeError   pgtype.Text        `json:"lastProbeError"`
+	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
+	UpdatedAt        pgtype.Timestamptz `json:"updatedAt"`
+	SecretsEncrypted bool               `json:"secrets_encrypted"`
 }
 
 func newDatasourceResponse(ds db.GratiaDatasource) datasourceResponse {
@@ -33,13 +33,13 @@ func newDatasourceResponse(ds db.GratiaDatasource) datasourceResponse {
 		cfg = json.RawMessage(`{}`)
 	}
 	return datasourceResponse{
-		ID:             ds.ID,
-		Name:           ds.Name,
-		Slug:           ds.Slug,
-		Kind:           ds.Kind,
-		Config:         json.RawMessage(cfg),
-		Status:         ds.Status,
-		LastProbedAt:   ds.LastProbedAt,
+		ID:               ds.ID,
+		Name:             ds.Name,
+		Slug:             ds.Slug,
+		Kind:             ds.Kind,
+		Config:           json.RawMessage(cfg),
+		Status:           ds.Status,
+		LastProbedAt:     ds.LastProbedAt,
 		LastProbeError:   ds.LastProbeError,
 		CreatedAt:        ds.CreatedAt,
 		UpdatedAt:        ds.UpdatedAt,

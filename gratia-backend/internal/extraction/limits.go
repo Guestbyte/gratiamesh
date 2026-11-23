@@ -7,8 +7,8 @@ import (
 // ExtractionMaxBytes bounds and defaults. Bounded to keep admins from
 // accidentally disabling uploads (Min) or exhausting worker memory (Max).
 const (
-	MinMaxBytes     int64 = 1 << 20  // 1 MiB
-	DefaultMaxBytes int64 = 50 << 20 // 50 MiB
+	MinMaxBytes     int64 = 1 << 20   // 1 MiB
+	DefaultMaxBytes int64 = 50 << 20  // 50 MiB
 	MaxMaxBytes     int64 = 500 << 20 // 500 MiB
 )
 

@@ -36,14 +36,14 @@ func ListBuckets(ctx context.Context, store Store) ([]BucketInfo, error) {
 
 // PrefixStatsResult summarizes objects under a bucket prefix.
 type PrefixStatsResult struct {
-	Bucket       string
-	Prefix       string
-	ObjectCount  int64
-	TotalBytes   int64
-	Truncated    bool
-	ScannedMax   int
-	Largest      []ObjectMeta // up to a few heaviest keys seen
-	TopPrefixes  []PrefixCount
+	Bucket      string
+	Prefix      string
+	ObjectCount int64
+	TotalBytes  int64
+	Truncated   bool
+	ScannedMax  int
+	Largest     []ObjectMeta // up to a few heaviest keys seen
+	TopPrefixes []PrefixCount
 }
 
 // PrefixCount aggregates bytes/count by first path segment under the scan prefix.

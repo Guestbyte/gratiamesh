@@ -7,10 +7,10 @@ import (
 )
 
 const (
-	AzureSearchModeIndex          = "index"
-	AzureSearchModeKnowledgeBase  = "knowledge_base"
-	AzureSearchAuthAPIKey         = "api_key"
-	AzureSearchAuthEntraClient    = "entra_client"
+	AzureSearchModeIndex           = "index"
+	AzureSearchModeKnowledgeBase   = "knowledge_base"
+	AzureSearchAuthAPIKey          = "api_key"
+	AzureSearchAuthEntraClient     = "entra_client"
 	AzureSearchAuthManagedIdentity = "managed_identity"
 )
 

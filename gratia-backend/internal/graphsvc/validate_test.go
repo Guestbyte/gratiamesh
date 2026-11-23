@@ -28,10 +28,10 @@ func TestValidateOps_batchTooLarge(t *testing.T) {
 func TestValidateOps_relTypeDenied(t *testing.T) {
 	cfg := Config{AllowedRelTypes: []string{"knows"}}
 	ops := []graphrepo.GraphOp{{
-		Op:           graphrepo.OpAddEdge,
-		RelType:      "works_at",
-		SourceName:   "a",
-		TargetName:   "b",
+		Op:         graphrepo.OpAddEdge,
+		RelType:    "works_at",
+		SourceName: "a",
+		TargetName: "b",
 	}}
 	if err := ValidateOps(ops, cfg); err == nil {
 		t.Fatal("expected rel type denial")

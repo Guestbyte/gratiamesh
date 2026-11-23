@@ -11,8 +11,8 @@ import (
 
 // Discover tool names recognized for mid-run Tool RAG expand.
 const (
-	DiscoverToolsName     = "gm_discover_tools"
-	DiscoverToolsAlias    = "discover_tools"
+	DiscoverToolsName  = "gm_discover_tools"
+	DiscoverToolsAlias = "discover_tools"
 	// Headroom above a fat tool_core (~28) + top_k so discover/recovery can still inject.
 	DefaultMaxActiveTools = 48
 )

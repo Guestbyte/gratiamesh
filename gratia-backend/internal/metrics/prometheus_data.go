@@ -74,11 +74,11 @@ var (
 	sftpArchived  atomic.Uint64
 	syncTombstone = map[string]uint64{}
 
-	probeMu      sync.Mutex
-	probeOK      = map[string]uint64{}
-	probeFail    = map[string]uint64{}
-	probeLatSum  = map[string]float64{}
-	probeLatCnt  = map[string]uint64{}
+	probeMu     sync.Mutex
+	probeOK     = map[string]uint64{}
+	probeFail   = map[string]uint64{}
+	probeLatSum = map[string]float64{}
+	probeLatCnt = map[string]uint64{}
 )
 
 // StartDataMetricsRefresher periodically refreshes PG inventory + S3 size gauges.

@@ -405,28 +405,28 @@ func persistInvocation(agentID, userID uuid.UUID, question string, res dataagent
 	}
 	started := time.Now()
 	_, _ = q.CreateDataAgentInvocation(ctx, db.CreateDataAgentInvocationParams{
-		DataAgentID:  agentID,
-		UserID:       uuid.NullUUID{UUID: userID, Valid: userID != uuid.Nil},
-		Question:     question,
-		GeneratedSQL: pgtype.Text{String: res.GeneratedSQL, Valid: res.GeneratedSQL != ""},
-		SQLValid:     res.SQLValid,
-		SQLError:     pgtype.Text{String: res.SQLError, Valid: res.SQLError != ""},
-		ResultRows:   pgtype.Int4{Int32: rowCount, Valid: true},
+		DataAgentID:   agentID,
+		UserID:        uuid.NullUUID{UUID: userID, Valid: userID != uuid.Nil},
+		Question:      question,
+		GeneratedSQL:  pgtype.Text{String: res.GeneratedSQL, Valid: res.GeneratedSQL != ""},
+		SQLValid:      res.SQLValid,
+		SQLError:      pgtype.Text{String: res.SQLError, Valid: res.SQLError != ""},
+		ResultRows:    pgtype.Int4{Int32: rowCount, Valid: true},
 		ResultColumns: cols,
-		DurationMs:   int32(res.DurationMs),
-		Error:        pgtype.Text{String: res.Error, Valid: res.Error != ""},
-		StartedAt:    pgtype.Timestamptz{Time: started, Valid: true},
-		FinishedAt:   pgtype.Timestamptz{Time: started.Add(time.Duration(res.DurationMs) * time.Millisecond), Valid: true},
+		DurationMs:    int32(res.DurationMs),
+		Error:         pgtype.Text{String: res.Error, Valid: res.Error != ""},
+		StartedAt:     pgtype.Timestamptz{Time: started, Valid: true},
+		FinishedAt:    pgtype.Timestamptz{Time: started.Add(time.Duration(res.DurationMs) * time.Millisecond), Valid: true},
 	})
 }
 
 func invocationToResponse(row db.GratiaDataAgentInvocation) DataAgentInvocationResponse {
 	out := DataAgentInvocationResponse{
-		ID:           row.ID.String(),
-		Question:     row.Question,
-		SQLValid:     row.SQLValid,
-		DurationMs:   row.DurationMs,
-		StartedAt:    row.StartedAt.Time,
+		ID:            row.ID.String(),
+		Question:      row.Question,
+		SQLValid:      row.SQLValid,
+		DurationMs:    row.DurationMs,
+		StartedAt:     row.StartedAt.Time,
 		ResultColumns: row.ResultColumns,
 	}
 	if row.GeneratedSQL.Valid {

@@ -54,11 +54,11 @@ type Agent struct {
 // AgentConfig is the runtime view of a gratia.data_agents row. It is
 // built by the loader (see Loader) from the db.GratiaDataAgent type.
 type AgentConfig struct {
-	ID             string
-	Indicator      string
-	SourceType     string
-	SourceConfig   SourceConfig
-	Validator      ValidatorConfig
+	ID           string
+	Indicator    string
+	SourceType   string
+	SourceConfig SourceConfig
+	Validator    ValidatorConfig
 }
 
 // SourceConfig is the unserialised form of data_agents.source_config.
@@ -131,22 +131,22 @@ func (a *Agent) Answer(ctx context.Context, question string) (AnswerResult, erro
 	safe, err := Validate(sql, a.cfg.Validator)
 	if err != nil {
 		return AnswerResult{
-			Question:    question,
+			Question:     question,
 			GeneratedSQL: sql,
-			SQLValid:    false,
-			SQLError:    err.Error(),
-			DurationMs:  int(time.Since(started) / time.Millisecond),
+			SQLValid:     false,
+			SQLError:     err.Error(),
+			DurationMs:   int(time.Since(started) / time.Millisecond),
 		}, nil
 	}
 
 	rows, err := a.backend.Query(ctx, safe)
 	if err != nil {
 		return AnswerResult{
-			Question:    question,
+			Question:     question,
 			GeneratedSQL: safe,
-			SQLValid:    true,
-			Error:       err.Error(),
-			DurationMs:  int(time.Since(started) / time.Millisecond),
+			SQLValid:     true,
+			Error:        err.Error(),
+			DurationMs:   int(time.Since(started) / time.Millisecond),
 		}, nil
 	}
 	defer rows.Close()
@@ -160,22 +160,22 @@ func (a *Agent) Answer(ctx context.Context, question string) (AnswerResult, erro
 		row, err := rows.Scan()
 		if err != nil {
 			return AnswerResult{
-				Question:    question,
+				Question:     question,
 				GeneratedSQL: safe,
-				SQLValid:    true,
-				Error:       err.Error(),
-				DurationMs:  int(time.Since(started) / time.Millisecond),
+				SQLValid:     true,
+				Error:        err.Error(),
+				DurationMs:   int(time.Since(started) / time.Millisecond),
 			}, nil
 		}
 		out = append(out, row)
 	}
 	if err := rows.Err(); err != nil {
 		return AnswerResult{
-			Question:    question,
+			Question:     question,
 			GeneratedSQL: safe,
-			SQLValid:    true,
-			Error:       err.Error(),
-			DurationMs:  int(time.Since(started) / time.Millisecond),
+			SQLValid:     true,
+			Error:        err.Error(),
+			DurationMs:   int(time.Since(started) / time.Millisecond),
 		}, nil
 	}
 

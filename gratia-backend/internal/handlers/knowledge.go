@@ -56,33 +56,33 @@ type CreateKnowledgeRequest struct {
 // change to a non-inherit value is surfaced via ReextractRequired so the
 // UI can prompt the user to enqueue a re-extraction.
 type UpdateKnowledgeRequest struct {
-	Name               string          `json:"name"`
-	Slug               string          `json:"slug,omitempty"`
-	Description        string          `json:"description,omitempty"`
-	EmbeddingLLMID     string          `json:"embedding_llm_id,omitempty"`
-	SyncSchedule       *string         `json:"sync_schedule,omitempty"`
-	S3Prefix           *string         `json:"s3_prefix,omitempty"`
-	S3Bucket           *string         `json:"s3_bucket,omitempty"`
-	S3InlineConfig     json.RawMessage `json:"s3_inline_config,omitempty"`
-	DriveInlineConfig  json.RawMessage `json:"drive_inline_config,omitempty"`
-	DriveFolderID      *string         `json:"drive_folder_id,omitempty"`
-	GitInlineConfig    json.RawMessage `json:"git_inline_config,omitempty"`
-	GitPathPrefix      *string         `json:"git_path_prefix,omitempty"`
-	GitBranch          *string         `json:"git_branch,omitempty"`
-	WebInlineConfig    json.RawMessage `json:"web_inline_config,omitempty"`
-	GraphWriteEnabled  *bool           `json:"graph_write_enabled,omitempty"`
-	GraphConfig        json.RawMessage `json:"graph_config,omitempty"`
-	ExtractionMode     *string         `json:"extraction_mode,omitempty"`
-	ExtractionOCRMode  *string         `json:"extraction_ocr_mode,omitempty"`
-	DiscoveryProfile         *string         `json:"discovery_profile,omitempty"`
-	ContainsPII              *bool           `json:"contains_pii,omitempty"`
-	DataClassification       *string         `json:"data_classification,omitempty"`
-	AzureBlobConnectionMode  *string         `json:"azure_blob_connection_mode,omitempty"`
-	AzureBlobInlineConfig    json.RawMessage `json:"azure_blob_inline_config,omitempty"`
-	AzureBlobPrefix          *string         `json:"azure_blob_prefix,omitempty"`
-	AzureBlobFilePattern     *string         `json:"azure_blob_file_pattern,omitempty"`
-	DatasourceID             *string         `json:"datasource_id,omitempty"`
-	SFTPInlineConfig         json.RawMessage `json:"sftp_inline_config,omitempty"`
+	Name                    string          `json:"name"`
+	Slug                    string          `json:"slug,omitempty"`
+	Description             string          `json:"description,omitempty"`
+	EmbeddingLLMID          string          `json:"embedding_llm_id,omitempty"`
+	SyncSchedule            *string         `json:"sync_schedule,omitempty"`
+	S3Prefix                *string         `json:"s3_prefix,omitempty"`
+	S3Bucket                *string         `json:"s3_bucket,omitempty"`
+	S3InlineConfig          json.RawMessage `json:"s3_inline_config,omitempty"`
+	DriveInlineConfig       json.RawMessage `json:"drive_inline_config,omitempty"`
+	DriveFolderID           *string         `json:"drive_folder_id,omitempty"`
+	GitInlineConfig         json.RawMessage `json:"git_inline_config,omitempty"`
+	GitPathPrefix           *string         `json:"git_path_prefix,omitempty"`
+	GitBranch               *string         `json:"git_branch,omitempty"`
+	WebInlineConfig         json.RawMessage `json:"web_inline_config,omitempty"`
+	GraphWriteEnabled       *bool           `json:"graph_write_enabled,omitempty"`
+	GraphConfig             json.RawMessage `json:"graph_config,omitempty"`
+	ExtractionMode          *string         `json:"extraction_mode,omitempty"`
+	ExtractionOCRMode       *string         `json:"extraction_ocr_mode,omitempty"`
+	DiscoveryProfile        *string         `json:"discovery_profile,omitempty"`
+	ContainsPII             *bool           `json:"contains_pii,omitempty"`
+	DataClassification      *string         `json:"data_classification,omitempty"`
+	AzureBlobConnectionMode *string         `json:"azure_blob_connection_mode,omitempty"`
+	AzureBlobInlineConfig   json.RawMessage `json:"azure_blob_inline_config,omitempty"`
+	AzureBlobPrefix         *string         `json:"azure_blob_prefix,omitempty"`
+	AzureBlobFilePattern    *string         `json:"azure_blob_file_pattern,omitempty"`
+	DatasourceID            *string         `json:"datasource_id,omitempty"`
+	SFTPInlineConfig        json.RawMessage `json:"sftp_inline_config,omitempty"`
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.

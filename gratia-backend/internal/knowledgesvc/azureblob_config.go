@@ -8,10 +8,10 @@ import (
 )
 
 const (
-	AzureBlobAuthAccountKey       = "account_key"
-	AzureBlobAuthSAS              = "sas"
-	AzureBlobAuthClientSecret     = "client_secret"
-	AzureBlobAuthManagedIdentity  = "managed_identity"
+	AzureBlobAuthAccountKey      = "account_key"
+	AzureBlobAuthSAS             = "sas"
+	AzureBlobAuthClientSecret    = "client_secret"
+	AzureBlobAuthManagedIdentity = "managed_identity"
 )
 
 // AzureBlobInlineConfig holds Azure Blob storage connection settings.

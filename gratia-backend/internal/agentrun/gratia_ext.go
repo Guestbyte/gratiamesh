@@ -7,7 +7,7 @@ import (
 
 // GratiaExtension is the top-level `gratia` block on OpenAI-compatible agent responses.
 type GratiaExtension struct {
-	Citations   []GratiaCitation       `json:"citations,omitempty"`
+	Citations   []GratiaCitation        `json:"citations,omitempty"`
 	QuoteClaims []guardrails.QuoteClaim `json:"quote_claims,omitempty"`
 }
 

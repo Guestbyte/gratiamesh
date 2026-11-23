@@ -25,7 +25,7 @@ func TestComputeKnowledgeDisplayStatus(t *testing.T) {
 		},
 		{
 			name: "processing index active",
-			in: KnowledgeStatusInput{Total: 3, Ready: 3, IndexActive: true, SourceType: "s3"},
+			in:   KnowledgeStatusInput{Total: 3, Ready: 3, IndexActive: true, SourceType: "s3"},
 			want: "processing",
 		},
 		{

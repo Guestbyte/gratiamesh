@@ -138,9 +138,9 @@ func flattenInputForEstimate(input json.RawMessage) []string {
 	out := make([]string, 0, len(blocks))
 	for _, blk := range blocks {
 		var typed struct {
-			Type  string `json:"type"`
-			Text  string `json:"text"`
-			Output string `json:"output"`
+			Type     string `json:"type"`
+			Text     string `json:"text"`
+			Output   string `json:"output"`
 			ImageURL *struct {
 				URL string `json:"url"`
 			} `json:"image_url"`

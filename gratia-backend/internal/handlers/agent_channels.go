@@ -218,10 +218,10 @@ func CreateAgentChannel(w http.ResponseWriter, r *http.Request) {
 }
 
 type patchAgentChannelRequest struct {
-	Name           *string  `json:"name"`
-	Enabled        *bool    `json:"enabled"`
+	Name           *string   `json:"name"`
+	Enabled        *bool     `json:"enabled"`
 	AllowedOrigins *[]string `json:"allowed_origins"`
-	WelcomeMessage *string  `json:"welcome_message"`
+	WelcomeMessage *string   `json:"welcome_message"`
 }
 
 // UpdateAgentChannel PATCH /api/v1/agents/{id}/channels/{channelID}

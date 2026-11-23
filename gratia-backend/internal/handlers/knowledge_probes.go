@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
+	"gratia/internal/azuresearch"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
-	"gratia/internal/azuresearch"
 	"gratia/internal/knowledgesvc"
 
 	"github.com/go-chi/chi/v5"
@@ -293,11 +293,11 @@ func SyncKnowledgeMicrosoft365(w http.ResponseWriter, r *http.Request) {
 func ProbeKnowledgeMicrosoft365(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Microsoft365ConnectionMode string          `json:"microsoft365_connection_mode"`
-		DatasourceID             string          `json:"datasource_id,omitempty"`
-		Microsoft365InlineConfig json.RawMessage `json:"microsoft365_inline_config,omitempty"`
-		Microsoft365FolderPath   string          `json:"microsoft365_folder_path,omitempty"`
-		Microsoft365FilePattern  string          `json:"microsoft365_file_pattern,omitempty"`
-		Microsoft365Recursive    *bool           `json:"microsoft365_recursive,omitempty"`
+		DatasourceID               string          `json:"datasource_id,omitempty"`
+		Microsoft365InlineConfig   json.RawMessage `json:"microsoft365_inline_config,omitempty"`
+		Microsoft365FolderPath     string          `json:"microsoft365_folder_path,omitempty"`
+		Microsoft365FilePattern    string          `json:"microsoft365_file_pattern,omitempty"`
+		Microsoft365Recursive      *bool           `json:"microsoft365_recursive,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid body")

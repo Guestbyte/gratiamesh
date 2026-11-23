@@ -31,8 +31,8 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 	}
 	if !cfg.Enabled {
 		_, _ = q.UpdateAgentMemoryProvision(ctx, db.UpdateAgentMemoryProvisionParams{
-			ID:     memoryID,
-			Status: "failed",
+			ID:        memoryID,
+			Status:    "failed",
 			LastError: pgtype.Text{String: "memory.enabled is false", Valid: true},
 		})
 		metrics.IncMemorySync("disabled")
@@ -51,10 +51,10 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 	prov, err := NewProvisioner(cfg)
 	if err != nil {
 		_, _ = q.UpdateAgentMemoryProvision(ctx, db.UpdateAgentMemoryProvisionParams{
-			ID:            memoryID,
-			Status:        "failed",
+			ID:             memoryID,
+			Status:         "failed",
 			BackendProject: pgtype.Text{String: project, Valid: true},
-			LastError:     pgtype.Text{String: err.Error(), Valid: true},
+			LastError:      pgtype.Text{String: err.Error(), Valid: true},
 		})
 		metrics.IncMemorySync("failed")
 		return err
@@ -62,10 +62,10 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 
 	if err := prov.EnsureMemoryProject(ctx, workspace, project); err != nil {
 		_, _ = q.UpdateAgentMemoryProvision(ctx, db.UpdateAgentMemoryProvisionParams{
-			ID:            memoryID,
-			Status:        "failed",
+			ID:             memoryID,
+			Status:         "failed",
 			BackendProject: pgtype.Text{String: project, Valid: true},
-			LastError:     pgtype.Text{String: err.Error(), Valid: true},
+			LastError:      pgtype.Text{String: err.Error(), Valid: true},
 		})
 		metrics.IncMemorySync("failed")
 		return err
@@ -95,12 +95,12 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 			return err
 		}
 		_, err = q.UpsertAgentMemoryCredential(ctx, db.UpsertAgentMemoryCredentialParams{
-			AgentID:    m.AgentID,
-			Principal:  principal,
-			APIKeyEnc:  enc,
-			Status:     "ready",
-			LastError:  pgtype.Text{},
-			RotatedAt:  pgtype.Timestamptz{},
+			AgentID:   m.AgentID,
+			Principal: principal,
+			APIKeyEnc: enc,
+			Status:    "ready",
+			LastError: pgtype.Text{},
+			RotatedAt: pgtype.Timestamptz{},
 		})
 		if err != nil {
 			return err
@@ -114,10 +114,10 @@ func SyncMemory(ctx context.Context, q *db.Queries, memoryID uuid.UUID) error {
 		lastErr = pgtype.Text{String: syncErr.Error(), Valid: true}
 	}
 	_, err = q.UpdateAgentMemoryProvision(ctx, db.UpdateAgentMemoryProvisionParams{
-		ID:              memoryID,
-		Status:          status,
-		BackendProject:  pgtype.Text{String: project, Valid: true},
-		LastError:       lastErr,
+		ID:             memoryID,
+		Status:         status,
+		BackendProject: pgtype.Text{String: project, Valid: true},
+		LastError:      lastErr,
 	})
 	if err != nil {
 		return err

@@ -37,16 +37,16 @@ var (
 // Snapshot captures the versionable agent config (plan §3.1: editable
 // config + quotas; avatar/indicator/agent_type/eval_suite_id excluded).
 type Snapshot struct {
-	Name                string          `json:"name"`
-	Description         *string         `json:"description,omitempty"`
-	SystemPrompt        *string         `json:"system_prompt,omitempty"`
-	LLMID               *uuid.UUID      `json:"llm_id,omitempty"`
-	Temperature         *float64        `json:"temperature,omitempty"`
-	Enabled             *bool           `json:"enabled,omitempty"`
-	KnowledgeIDs        []uuid.UUID     `json:"knowledge_ids,omitempty"`
-	ChatMemoryLimit     int             `json:"chat_memory_limit"`
-	TokenQuota          json.RawMessage `json:"token_quota,omitempty"`
-	RunBudget           json.RawMessage `json:"run_budget,omitempty"`
+	Name                 string          `json:"name"`
+	Description          *string         `json:"description,omitempty"`
+	SystemPrompt         *string         `json:"system_prompt,omitempty"`
+	LLMID                *uuid.UUID      `json:"llm_id,omitempty"`
+	Temperature          *float64        `json:"temperature,omitempty"`
+	Enabled              *bool           `json:"enabled,omitempty"`
+	KnowledgeIDs         []uuid.UUID     `json:"knowledge_ids,omitempty"`
+	ChatMemoryLimit      int             `json:"chat_memory_limit"`
+	TokenQuota           json.RawMessage `json:"token_quota,omitempty"`
+	RunBudget            json.RawMessage `json:"run_budget,omitempty"`
 	RequireRagCitation   *bool           `json:"require_rag_citation,omitempty"`
 	RequireLiteralQuotes *bool           `json:"require_literal_quotes,omitempty"`
 	ReasoningEffort      *string         `json:"reasoning_effort,omitempty"`
@@ -93,15 +93,15 @@ func rawJSON(raw []byte) json.RawMessage {
 // SnapshotFromAgent builds the snapshot of an agent's current live config.
 func SnapshotFromAgent(a db.GratiaAgent) Snapshot {
 	snap := Snapshot{
-		Name:                a.Name,
-		Description:         textPtr(a.Description),
-		SystemPrompt:        textPtr(a.SystemPrompt),
-		Temperature:         floatPtr(a.Temperature),
-		Enabled:             boolPtr(a.Enabled),
-		KnowledgeIDs:        a.KnowledgeIds,
-		ChatMemoryLimit:     int(a.ChatMemoryLimit),
-		TokenQuota:          rawJSON(a.TokenQuota),
-		RunBudget:           rawJSON(a.RunBudget),
+		Name:                 a.Name,
+		Description:          textPtr(a.Description),
+		SystemPrompt:         textPtr(a.SystemPrompt),
+		Temperature:          floatPtr(a.Temperature),
+		Enabled:              boolPtr(a.Enabled),
+		KnowledgeIDs:         a.KnowledgeIds,
+		ChatMemoryLimit:      int(a.ChatMemoryLimit),
+		TokenQuota:           rawJSON(a.TokenQuota),
+		RunBudget:            rawJSON(a.RunBudget),
 		RequireRagCitation:   boolPtr(a.RequireRagCitation),
 		RequireLiteralQuotes: boolPtr(a.RequireLiteralQuotes),
 		ReasoningEffort:      textPtr(a.ReasoningEffort),
@@ -142,16 +142,16 @@ func Marshal(s Snapshot) []byte {
 // UPDATE — it only sets the versionable columns.
 func liveParamsFromSnapshot(agentID uuid.UUID, snap Snapshot) db.UpdateAgentLiveConfigParams {
 	p := db.UpdateAgentLiveConfigParams{
-		ID:                  agentID,
-		Name:                snap.Name,
-		Description:         stringFrom(snap.Description),
-		SystemPrompt:        stringFrom(snap.SystemPrompt),
-		Temperature:         pgFloat8(snap.Temperature),
-		Enabled:             boolFrom(snap.Enabled),
-		KnowledgeIds:        uuidSlice(snap.KnowledgeIDs),
-		ChatMemoryLimit:     int32From(snap.ChatMemoryLimit),
-		TokenQuota:          jsonBytes(snap.TokenQuota),
-		RunBudget:           jsonBytes(snap.RunBudget),
+		ID:                   agentID,
+		Name:                 snap.Name,
+		Description:          stringFrom(snap.Description),
+		SystemPrompt:         stringFrom(snap.SystemPrompt),
+		Temperature:          pgFloat8(snap.Temperature),
+		Enabled:              boolFrom(snap.Enabled),
+		KnowledgeIds:         uuidSlice(snap.KnowledgeIDs),
+		ChatMemoryLimit:      int32From(snap.ChatMemoryLimit),
+		TokenQuota:           jsonBytes(snap.TokenQuota),
+		RunBudget:            jsonBytes(snap.RunBudget),
 		RequireRagCitation:   boolFrom(snap.RequireRagCitation),
 		RequireLiteralQuotes: boolFrom(snap.RequireLiteralQuotes),
 		ReasoningEffort:      pgText(snap.ReasoningEffort),

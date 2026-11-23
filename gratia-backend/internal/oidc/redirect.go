@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	loginAdmin  = "/admin/login"
-	loginApp = "/app/login"
+	loginAdmin = "/admin/login"
+	loginApp   = "/app/login"
 )
 
 // SafeNext allowlists post-login paths under /admin/ and /app/.

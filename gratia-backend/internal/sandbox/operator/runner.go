@@ -50,11 +50,11 @@ func RunnerFor(lang string) RunnerSpec {
 			// Prebuilt runner binary in the image (see Dockerfile in this package).
 			// Override with GRATIA_MCP_GO_IMAGE. Still needs the golang toolchain image
 			// so per-command Execute() sources can `go build` into /tmp/gratia-cmd-cache.
-			Image:      goMCPImage(),
-			Entrypoint: "main.go", // kept in ConfigMap for audit; not executed at runtime
-			Command:    []string{"/usr/local/bin/gratia-mcp-runner"},
-			CPURequest: "100m",
-			CPULimit:   "1",
+			Image:         goMCPImage(),
+			Entrypoint:    "main.go", // kept in ConfigMap for audit; not executed at runtime
+			Command:       []string{"/usr/local/bin/gratia-mcp-runner"},
+			CPURequest:    "100m",
+			CPULimit:      "1",
 			MemoryRequest: "256Mi",
 			MemoryLimit:   "1Gi",
 		}

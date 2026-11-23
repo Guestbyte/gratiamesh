@@ -15,5 +15,5 @@ func TestApplyGlobalBudgets(t *testing.T) {
 	}
 }
 
-func intPtr(v int) *int { return &v }
+func intPtr(v int) *int           { return &v }
 func floatPtr(v float64) *float64 { return &v }

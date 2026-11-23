@@ -27,7 +27,7 @@ type RuntimeStats struct {
 func (o *k8sOperator) RuntimeStats(ctx context.Context, k8sName string) (RuntimeStats, error) {
 	out := RuntimeStats{K8sName: k8sName}
 	if k8sName == "" {
-	 return out, nil
+		return out, nil
 	}
 
 	pods, err := o.clientset.CoreV1().Pods(o.namespace).List(ctx, metav1.ListOptions{

@@ -18,7 +18,7 @@ type Config struct {
 	Enabled                   bool          `json:"enabled"`
 	DryRun                    bool          `json:"dry_run"`
 	PollIntervalSec           int           `json:"poll_interval_sec"`
-	CooldownSec                 int           `json:"cooldown_sec"`
+	CooldownSec               int           `json:"cooldown_sec"`
 	ScaleDownStabilizationSec int           `json:"scale_down_stabilization_sec"`
 	ScaleUpStep               int32         `json:"scale_up_step"`
 	ScaleDownStep             int32         `json:"scale_down_step"`
@@ -29,17 +29,17 @@ type Config struct {
 
 // APIPolicy configures API Deployment scaling from HTTP load signals.
 type APIPolicy struct {
-	Enabled              bool    `json:"enabled"`
-	MinReplicas          int32   `json:"min_replicas"`
-	MaxReplicas          int32   `json:"max_replicas"`
-	TargetP95LatencyMs   float64 `json:"target_p95_latency_ms"`
+	Enabled               bool    `json:"enabled"`
+	MinReplicas           int32   `json:"min_replicas"`
+	MaxReplicas           int32   `json:"max_replicas"`
+	TargetP95LatencyMs    float64 `json:"target_p95_latency_ms"`
 	MinRPSForLatencyScale float64 `json:"min_rps_for_latency_scale"`
-	ScaleUp5xxRate       float64 `json:"scale_up_5xx_rate"`
-	ScaleUpCPUPercent    float64 `json:"scale_up_cpu_percent"`
-	ScaleDownCPUPercent  float64 `json:"scale_down_cpu_percent"`
-	WindowSec            int     `json:"window_sec"`
-	SignalStaleSec       int     `json:"signal_stale_sec"`
-	DeploymentName       string  `json:"deployment_name"`
+	ScaleUp5xxRate        float64 `json:"scale_up_5xx_rate"`
+	ScaleUpCPUPercent     float64 `json:"scale_up_cpu_percent"`
+	ScaleDownCPUPercent   float64 `json:"scale_down_cpu_percent"`
+	WindowSec             int     `json:"window_sec"`
+	SignalStaleSec        int     `json:"signal_stale_sec"`
+	DeploymentName        string  `json:"deployment_name"`
 }
 
 // DefaultAPIPolicy returns safe API defaults (opt-in, never scale-to-zero).
@@ -75,7 +75,7 @@ func DefaultConfig() Config {
 		Enabled:                   false,
 		DryRun:                    true,
 		PollIntervalSec:           30,
-		CooldownSec:                 120,
+		CooldownSec:               120,
 		ScaleDownStabilizationSec: 300,
 		ScaleUpStep:               1,
 		ScaleDownStep:             1,

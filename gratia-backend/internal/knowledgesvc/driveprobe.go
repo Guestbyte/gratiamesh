@@ -10,10 +10,10 @@ import (
 
 // DriveProbeSample is returned by connection probe endpoints.
 type DriveProbeSample struct {
-	FolderID   string   `json:"folder_id,omitempty"`
-	FileCount  int      `json:"file_count_sample"`
-	Truncated  bool     `json:"truncated"`
-	FileNames  []string `json:"file_names"`
+	FolderID  string   `json:"folder_id,omitempty"`
+	FileCount int      `json:"file_count_sample"`
+	Truncated bool     `json:"truncated"`
+	FileNames []string `json:"file_names"`
 }
 
 // DriveProbeResult is the probe API response.

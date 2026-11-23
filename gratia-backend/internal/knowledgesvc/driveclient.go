@@ -20,18 +20,18 @@ var driveGoogleExport = map[string]struct {
 	exportMIME string
 	suffix     string
 }{
-	"application/vnd.google-apps.document":     {"text/plain", ".txt"},
+	"application/vnd.google-apps.document":    {"text/plain", ".txt"},
 	"application/vnd.google-apps.spreadsheet": {"text/csv", ".csv"},
 }
 
 var driveSyncableMIMEs = map[string]bool{
-	"application/pdf":                           true,
-	"text/plain":                                true,
-	"application/json":                          true,
-	"text/markdown":                             true,
-	"text/x-markdown":                           true,
-	"application/vnd.google-apps.document":      true,
-	"application/vnd.google-apps.spreadsheet":   true,
+	"application/pdf":                         true,
+	"text/plain":                              true,
+	"application/json":                        true,
+	"text/markdown":                           true,
+	"text/x-markdown":                         true,
+	"application/vnd.google-apps.document":    true,
+	"application/vnd.google-apps.spreadsheet": true,
 }
 
 // DriveFileMeta is a lightweight listing row from Google Drive.

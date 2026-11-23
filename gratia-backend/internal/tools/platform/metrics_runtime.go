@@ -22,17 +22,17 @@ func actionRuntimeSnapshot(ctx context.Context, queries *db.Queries, _ json.RawM
 	runtime.ReadMemStats(&mem)
 
 	out := map[string]any{
-		"checked_at":              time.Now().UTC().Format(time.RFC3339),
-		"uptime_seconds":          int64(time.Since(processStart).Seconds()),
-		"goroutines":              runtime.NumGoroutine(),
-		"memory_alloc_bytes":      mem.Alloc,
-		"heap_inuse_bytes":        mem.HeapInuse,
-		"heap_sys_bytes":          mem.HeapSys,
-		"gc_cycles_total":         mem.NumGC,
-		"grafana_url":               strings.TrimSpace(os.Getenv("GRATIA_GRAFANA_PUBLIC_URL")),
-		"prometheus_configured":     strings.TrimSpace(os.Getenv("GRATIA_PROMETHEUS_URL")) != "",
-		"official_dashboards":       []string{"overview", "ciso", "finops", "education", "data-engineer", "agent"},
-		"official_dashboards_hint":  "Grafana folder Official: Overview, Security & Audit (ciso), FinOps, Education, Data Engineer, Agent(+PublicOps)",
+		"checked_at":               time.Now().UTC().Format(time.RFC3339),
+		"uptime_seconds":           int64(time.Since(processStart).Seconds()),
+		"goroutines":               runtime.NumGoroutine(),
+		"memory_alloc_bytes":       mem.Alloc,
+		"heap_inuse_bytes":         mem.HeapInuse,
+		"heap_sys_bytes":           mem.HeapSys,
+		"gc_cycles_total":          mem.NumGC,
+		"grafana_url":              strings.TrimSpace(os.Getenv("GRATIA_GRAFANA_PUBLIC_URL")),
+		"prometheus_configured":    strings.TrimSpace(os.Getenv("GRATIA_PROMETHEUS_URL")) != "",
+		"official_dashboards":      []string{"overview", "ciso", "finops", "education", "data-engineer", "agent"},
+		"official_dashboards_hint": "Grafana folder Official: Overview, Security & Audit (ciso), FinOps, Education, Data Engineer, Agent(+PublicOps)",
 	}
 
 	dbpool := map[string]any{"connected": false}
@@ -45,19 +45,19 @@ func actionRuntimeSnapshot(ctx context.Context, queries *db.Queries, _ json.RawM
 			util = float64(acquired) / float64(max)
 		}
 		dbpool = map[string]any{
-			"connected":               true,
-			"total_conns":             s.TotalConns(),
-			"idle_conns":              s.IdleConns(),
-			"acquired_conns":          acquired,
-			"max_conns":               max,
-			"acquired_ratio":          util,
-			"acquire_count_total":     s.AcquireCount(),
-			"empty_acquire_total":     s.EmptyAcquireCount(),
-			"canceled_acquire_total":  s.CanceledAcquireCount(),
-			"acquire_seconds_total":   s.AcquireDuration().Seconds(),
-			"new_conns_total":         s.NewConnsCount(),
-			"max_lifetime_destroy":    s.MaxLifetimeDestroyCount(),
-			"max_idle_destroy":        s.MaxIdleDestroyCount(),
+			"connected":              true,
+			"total_conns":            s.TotalConns(),
+			"idle_conns":             s.IdleConns(),
+			"acquired_conns":         acquired,
+			"max_conns":              max,
+			"acquired_ratio":         util,
+			"acquire_count_total":    s.AcquireCount(),
+			"empty_acquire_total":    s.EmptyAcquireCount(),
+			"canceled_acquire_total": s.CanceledAcquireCount(),
+			"acquire_seconds_total":  s.AcquireDuration().Seconds(),
+			"new_conns_total":        s.NewConnsCount(),
+			"max_lifetime_destroy":   s.MaxLifetimeDestroyCount(),
+			"max_idle_destroy":       s.MaxIdleDestroyCount(),
 		}
 	}
 	out["dbpool"] = dbpool

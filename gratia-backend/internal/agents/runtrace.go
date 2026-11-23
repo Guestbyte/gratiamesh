@@ -38,14 +38,14 @@ type KnowledgeHit struct {
 
 // CitationHit is one retrieved passage kept for verifiable UI citations.
 type CitationHit struct {
-	ChunkID      string
-	KnowledgeID  string
-	Score        float64
-	Snippet      string
-	DocumentID   string
-	FileName     string
-	SourceURI    string
-	Via          string
+	ChunkID     string
+	KnowledgeID string
+	Score       float64
+	Snippet     string
+	DocumentID  string
+	FileName    string
+	SourceURI   string
+	Via         string
 }
 
 // ToolExecutionHit records one tool invocation during an agent run.

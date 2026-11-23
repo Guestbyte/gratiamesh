@@ -10,26 +10,26 @@ import (
 
 // S3 sync limit bounds for validation and clamping.
 const (
-	S3MaxObjectsMin     int32 = 0
-	S3MaxObjectsMax     int32 = 1_000_000
-	S3MaxEnqueueMin     int32 = 1
-	S3MaxEnqueueMax     int32 = 100_000
-	S3EnqueueBatchMin   int32 = 1
-	S3EnqueueBatchMax   int32 = 1000
-	S3MaxPendingMin     int32 = 1
-	S3MaxPendingMax     int32 = 10_000
-	DefaultS3MaxObjects int32 = 0
-	DefaultS3MaxEnqueue int32 = 5000
+	S3MaxObjectsMin       int32 = 0
+	S3MaxObjectsMax       int32 = 1_000_000
+	S3MaxEnqueueMin       int32 = 1
+	S3MaxEnqueueMax       int32 = 100_000
+	S3EnqueueBatchMin     int32 = 1
+	S3EnqueueBatchMax     int32 = 1000
+	S3MaxPendingMin       int32 = 1
+	S3MaxPendingMax       int32 = 10_000
+	DefaultS3MaxObjects   int32 = 0
+	DefaultS3MaxEnqueue   int32 = 5000
 	DefaultS3EnqueueBatch int32 = 100
-	DefaultS3MaxPending int32 = 500
+	DefaultS3MaxPending   int32 = 500
 )
 
 // S3SyncLimits holds resolved operational caps for knowledge S3 sync.
 type S3SyncLimits struct {
-	MaxObjects     int
-	MaxEnqueue     int
-	EnqueueBatch   int
-	MaxPending     int64
+	MaxObjects   int
+	MaxEnqueue   int
+	EnqueueBatch int
+	MaxPending   int64
 }
 
 // ResolveS3SyncLimits reads app_settings with env fallbacks.

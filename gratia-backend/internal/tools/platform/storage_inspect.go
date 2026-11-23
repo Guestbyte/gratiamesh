@@ -41,10 +41,10 @@ func actionListBuckets(ctx context.Context, _ *db.Queries, _ json.RawMessage) (s
 		items = append(items, item)
 	}
 	return encodeJSON(map[string]interface{}{
-		"endpoint":     cfg.Endpoint,
+		"endpoint":      cfg.Endpoint,
 		"defaultBucket": cfg.Bucket,
-		"count":        len(items),
-		"buckets":      items,
+		"count":         len(items),
+		"buckets":       items,
 	})
 }
 
@@ -84,19 +84,19 @@ func actionListBucketObjects(ctx context.Context, _ *db.Queries, args json.RawMe
 	for _, o := range objs {
 		pageBytes += o.Size
 		items = append(items, map[string]interface{}{
-			"key":        o.Key,
-			"size":       o.Size,
-			"sizeHuman":  storage.FormatBytes(o.Size),
+			"key":       o.Key,
+			"size":      o.Size,
+			"sizeHuman": storage.FormatBytes(o.Size),
 		})
 	}
 	out := map[string]interface{}{
-		"bucket":    bucket,
-		"prefix":    prefix,
-		"count":     len(items),
-		"pageBytes": pageBytes,
+		"bucket":         bucket,
+		"prefix":         prefix,
+		"count":          len(items),
+		"pageBytes":      pageBytes,
 		"pageBytesHuman": storage.FormatBytes(pageBytes),
-		"truncated": next != "",
-		"objects":   items,
+		"truncated":      next != "",
+		"objects":        items,
 	}
 	if next != "" {
 		out["continuationToken"] = next

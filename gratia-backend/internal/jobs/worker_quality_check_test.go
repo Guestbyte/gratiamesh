@@ -15,11 +15,11 @@ import (
 // does not hit the database (asOf = now).
 func newEvalDP(qualityRules string) db.GratiaDataProduct {
 	return db.GratiaDataProduct{
-		ID:          uuid.New(),
-		Name:        "test-dp",
-		DisplayName: "Test DP",
-		Status:      "production",
-		Kind:        "dataset",
+		ID:           uuid.New(),
+		Name:         "test-dp",
+		DisplayName:  "Test DP",
+		Status:       "production",
+		Kind:         "dataset",
 		QualityRules: []byte(qualityRules),
 	}
 }

@@ -29,20 +29,20 @@ type sandboxResponse struct {
 }
 
 type sandboxCommandResponse struct {
-	ID                    uuid.UUID          `json:"id"`
-	SandboxID             uuid.UUID          `json:"sandboxId"`
-	Name                  string             `json:"name"`
-	Description           pgtype.Text        `json:"description"`
-	InputSchema           json.RawMessage    `json:"inputSchema"`
-	OutputSchema          json.RawMessage    `json:"outputSchema"`
-	SourceCode            string             `json:"sourceCode"`
-	SourceLanguage        string             `json:"sourceLanguage"`
-	Version               int32              `json:"version"`
-	Enabled               bool               `json:"enabled"`
-	ExecutionTimeoutSec   int32              `json:"executionTimeoutSec"`
-	SourceVersions        json.RawMessage    `json:"sourceVersions"`
-	CreatedAt             pgtype.Timestamptz `json:"createdAt"`
-	UpdatedAt             pgtype.Timestamptz `json:"updatedAt"`
+	ID                  uuid.UUID          `json:"id"`
+	SandboxID           uuid.UUID          `json:"sandboxId"`
+	Name                string             `json:"name"`
+	Description         pgtype.Text        `json:"description"`
+	InputSchema         json.RawMessage    `json:"inputSchema"`
+	OutputSchema        json.RawMessage    `json:"outputSchema"`
+	SourceCode          string             `json:"sourceCode"`
+	SourceLanguage      string             `json:"sourceLanguage"`
+	Version             int32              `json:"version"`
+	Enabled             bool               `json:"enabled"`
+	ExecutionTimeoutSec int32              `json:"executionTimeoutSec"`
+	SourceVersions      json.RawMessage    `json:"sourceVersions"`
+	CreatedAt           pgtype.Timestamptz `json:"createdAt"`
+	UpdatedAt           pgtype.Timestamptz `json:"updatedAt"`
 }
 
 func newSandboxResponse(s db.GratiaSandbox) sandboxResponse {

@@ -86,8 +86,8 @@ func TestRegistry_MarksFailedAgent(t *testing.T) {
 
 type bootFailingBackend struct{}
 
-func (bootFailingBackend) Name() string                            { return "failing" }
-func (bootFailingBackend) Close() error                            { return nil }
+func (bootFailingBackend) Name() string { return "failing" }
+func (bootFailingBackend) Close() error { return nil }
 func (bootFailingBackend) Query(ctx context.Context, sql string) (Rows, error) {
 	return nil, errBoot
 }

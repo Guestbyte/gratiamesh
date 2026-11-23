@@ -41,17 +41,17 @@ func TestValidateToolArguments_listLLMsSchema(t *testing.T) {
 		},
 	}
 	cases := map[string]bool{
-		`{}`:                 true,
-		`{"limit":30}`:       true,
-		`{"limit":30.0}`:     true,
-		`{"limit":"30"}`:     true,
-		`{"query":"llms"}`:   true,
-		`null`:               false,
-		`{"limit":null}`:     false,
-		`{"foo":1}`:          true,
-		`[]`:                 false,
-		`{"limit":0}`:        false,
-		`{"limit":51}`:       false,
+		`{}`:               true,
+		`{"limit":30}`:     true,
+		`{"limit":30.0}`:   true,
+		`{"limit":"30"}`:   true,
+		`{"query":"llms"}`: true,
+		`null`:             false,
+		`{"limit":null}`:   false,
+		`{"foo":1}`:        true,
+		`[]`:               false,
+		`{"limit":0}`:      false,
+		`{"limit":51}`:     false,
 	}
 	for args, wantOK := range cases {
 		err := ValidateToolArguments(params, args)

@@ -14,11 +14,11 @@ import (
 
 func TestParseIntDefault(t *testing.T) {
 	cases := []struct {
-		in     string
-		def    int
-		min    int
-		max    int
-		want   int
+		in   string
+		def  int
+		min  int
+		max  int
+		want int
 	}{
 		{"", 10, 1, 100, 10},
 		{"5", 10, 1, 100, 5},

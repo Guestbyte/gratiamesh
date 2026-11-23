@@ -16,8 +16,8 @@ import (
 	"gratia/internal/jobqueue"
 	"gratia/internal/jobs"
 	"gratia/internal/metrics"
-	"gratia/internal/sandbox/sbconfig"
 	sandboxruntime "gratia/internal/sandbox/runtime"
+	"gratia/internal/sandbox/sbconfig"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"

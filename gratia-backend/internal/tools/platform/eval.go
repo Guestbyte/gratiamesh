@@ -254,13 +254,13 @@ func actionGetEvalSuite(ctx context.Context, queries *db.Queries, args json.RawM
 	}
 	if latest, err := queries.GetLatestCompletedEvalRunForSuite(ctx, suite.ID); err == nil {
 		out["latest_completed_run"] = map[string]any{
-			"id":            latest.ID.String(),
-			"status":        latest.Status,
-			"summary":       rawOrEmpty(latest.Summary),
-			"comparison":    rawOrEmpty(latest.Comparison),
-			"total_tokens":  latest.TotalTokens,
+			"id":             latest.ID.String(),
+			"status":         latest.Status,
+			"summary":        rawOrEmpty(latest.Summary),
+			"comparison":     rawOrEmpty(latest.Comparison),
+			"total_tokens":   latest.TotalTokens,
 			"total_cost_usd": numericString(latest.TotalCostUsd),
-			"finished_at":   timeOrEmpty(latest.FinishedAt),
+			"finished_at":    timeOrEmpty(latest.FinishedAt),
 		}
 	}
 	return encodeJSON(out)

@@ -197,8 +197,8 @@ func (m *emptyFirstTurnMockModel) Generate(_ context.Context, _ []*schema.Messag
 		return &schema.Message{
 			Role: schema.Assistant,
 			ToolCalls: []schema.ToolCall{{
-				ID:   "call_add",
-				Type: "function",
+				ID:       "call_add",
+				Type:     "function",
 				Function: schema.FunctionCall{Name: "add", Arguments: `{"a":1,"b":1}`},
 			}},
 		}, nil

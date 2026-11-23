@@ -143,7 +143,7 @@ func (w *qualityCheckWorker) evaluate(ctx context.Context, dp db.GratiaDataProdu
 			age := time.Since(asOf)
 			limit := time.Duration(int(maxAgeHours)) * time.Hour
 			if maxAgeHours > float64(int(maxAgeHours)) {
-				limit = limit + time.Duration(int((maxAgeHours - float64(int(maxAgeHours)))*60)) * time.Minute
+				limit = limit + time.Duration(int((maxAgeHours-float64(int(maxAgeHours)))*60))*time.Minute
 			}
 			if age > limit {
 				onViolation := "warn"

@@ -15,11 +15,11 @@ type fakeLLMClient struct {
 	gotReq          CompletionRequest
 	gotCallCount    int
 	respContent     string
-	respTokensIn   int
-	respTokensOut  int
+	respTokensIn    int
+	respTokensOut   int
 	respTruncated   bool
 	respErr         error // if set, returns this and ignores respContent
-	permanentOnFail bool // marks a returned error as ErrPermanent-wrapped
+	permanentOnFail bool  // marks a returned error as ErrPermanent-wrapped
 }
 
 func (f *fakeLLMClient) Complete(_ context.Context, req CompletionRequest) (CompletionResponse, error) {
@@ -33,10 +33,10 @@ func (f *fakeLLMClient) Complete(_ context.Context, req CompletionRequest) (Comp
 		return CompletionResponse{}, err
 	}
 	return CompletionResponse{
-		Content:    f.respContent,
-		TokensIn:   f.respTokensIn,
-		TokensOut:  f.respTokensOut,
-		Truncated:  f.respTruncated,
+		Content:   f.respContent,
+		TokensIn:  f.respTokensIn,
+		TokensOut: f.respTokensOut,
+		Truncated: f.respTruncated,
 	}, nil
 }
 

@@ -28,11 +28,11 @@ const tokenUseEmbed = "embed"
 
 // Claims representa los claims utilizados en los tokens de acceso y refresh.
 type Claims struct {
-	Email           string `json:"email"`
-	Role            string `json:"role"`
-	Use             string `json:"use,omitempty"` // "access" | "refresh" | "embed"
-	EmbedChannelID  string `json:"emb,omitempty"`
-	EmbedAgentID    string `json:"aid,omitempty"`
+	Email          string `json:"email"`
+	Role           string `json:"role"`
+	Use            string `json:"use,omitempty"` // "access" | "refresh" | "embed"
+	EmbedChannelID string `json:"emb,omitempty"`
+	EmbedAgentID   string `json:"aid,omitempty"`
 	jwt.RegisteredClaims
 }
 

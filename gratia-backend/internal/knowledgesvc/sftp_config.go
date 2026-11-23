@@ -15,22 +15,22 @@ const (
 
 // SFTPInlineConfig is stored on knowledge.sftp_inline_config (+ sealed secrets).
 type SFTPInlineConfig struct {
-	Host                string `json:"host"`
-	Port                int    `json:"port,omitempty"`
-	Username            string `json:"username"`
-	Password            string `json:"password,omitempty"`
-	PrivateKey          string `json:"private_key,omitempty"`
-	Passphrase          string `json:"passphrase,omitempty"`
-	HostKeyPolicy       string `json:"host_key_policy,omitempty"` // accept_new | pin
-	HostKeyFingerprint  string `json:"host_key_fingerprint,omitempty"`
-	RemotePath          string `json:"remote_path"`
-	FilePattern         string `json:"file_pattern,omitempty"`
-	BlobMode            string `json:"blob_mode"` // remote | mirror
-	Ack                 string `json:"ack,omitempty"`
-	RemoteDonePath      string `json:"remote_done_path,omitempty"`
-	ArchiveAfterDays    int    `json:"archive_after_days,omitempty"`
-	ArchiveMaxBytes     int64  `json:"archive_max_bytes,omitempty"`
-	ArchiveAction       string `json:"archive_action,omitempty"` // delete | prefix
+	Host               string `json:"host"`
+	Port               int    `json:"port,omitempty"`
+	Username           string `json:"username"`
+	Password           string `json:"password,omitempty"`
+	PrivateKey         string `json:"private_key,omitempty"`
+	Passphrase         string `json:"passphrase,omitempty"`
+	HostKeyPolicy      string `json:"host_key_policy,omitempty"` // accept_new | pin
+	HostKeyFingerprint string `json:"host_key_fingerprint,omitempty"`
+	RemotePath         string `json:"remote_path"`
+	FilePattern        string `json:"file_pattern,omitempty"`
+	BlobMode           string `json:"blob_mode"` // remote | mirror
+	Ack                string `json:"ack,omitempty"`
+	RemoteDonePath     string `json:"remote_done_path,omitempty"`
+	ArchiveAfterDays   int    `json:"archive_after_days,omitempty"`
+	ArchiveMaxBytes    int64  `json:"archive_max_bytes,omitempty"`
+	ArchiveAction      string `json:"archive_action,omitempty"` // delete | prefix
 }
 
 // ParseSFTPInlineConfig unmarshals and validates.

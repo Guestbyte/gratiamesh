@@ -7,12 +7,12 @@ import (
 	"strconv"
 	"strings"
 
+	"gratia/internal/azuresearch"
 	"gratia/internal/db"
 	"gratia/internal/discovery"
 	"gratia/internal/embedding"
 	"gratia/internal/graphsvc"
 	"gratia/internal/httpx"
-	"gratia/internal/azuresearch"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/slugutil"
 	"gratia/internal/storage"
@@ -376,48 +376,48 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	embNull := uuid.NullUUID{UUID: embeddingLLMID, Valid: sourceType != "graph" && sourceType != "azure_ai_search"}
 
 	k, err := queries.CreateKnowledgeCollection(ctx, db.CreateKnowledgeCollectionParams{
-		Name:                       req.Name,
-		Slug:                       slug,
-		Description:                pgtype.Text{String: req.Description, Valid: req.Description != ""},
-		SourceType:                 sourceType,
-		S3Prefix:                   pgtype.Text{String: strings.Trim(s3Prefix, "/"), Valid: s3Prefix != ""},
-		S3Bucket:                   s3Bucket,
-		EmbeddingLLMID:             embNull,
-		S3ConnectionMode:           connMode,
-		DatasourceID:               datasourceID,
-		S3InlineConfig:             inlineConfig,
-		S3InlineSecretEnc:          s3Secret,
-		DriveConnectionMode:        driveConnMode,
-		DriveInlineConfig:          driveInline,
-		DriveInlineSecretEnc:       driveSecret,
-		DriveFolderID:              driveFolder,
-		GitConnectionMode:          gitConnMode,
-		GitInlineConfig:            gitInline,
-		GitInlineSecretEnc:         gitSecret,
-		GitPathPrefix:              gitPathPrefix,
-		GitBranch:                  gitBranch,
-		WebInlineConfig:            webInline,
-		WebInlineSecretEnc:         webSecret,
-		Microsoft365ConnectionMode: m365ConnMode,
-		Microsoft365InlineConfig:   m365Inline,
+		Name:                        req.Name,
+		Slug:                        slug,
+		Description:                 pgtype.Text{String: req.Description, Valid: req.Description != ""},
+		SourceType:                  sourceType,
+		S3Prefix:                    pgtype.Text{String: strings.Trim(s3Prefix, "/"), Valid: s3Prefix != ""},
+		S3Bucket:                    s3Bucket,
+		EmbeddingLLMID:              embNull,
+		S3ConnectionMode:            connMode,
+		DatasourceID:                datasourceID,
+		S3InlineConfig:              inlineConfig,
+		S3InlineSecretEnc:           s3Secret,
+		DriveConnectionMode:         driveConnMode,
+		DriveInlineConfig:           driveInline,
+		DriveInlineSecretEnc:        driveSecret,
+		DriveFolderID:               driveFolder,
+		GitConnectionMode:           gitConnMode,
+		GitInlineConfig:             gitInline,
+		GitInlineSecretEnc:          gitSecret,
+		GitPathPrefix:               gitPathPrefix,
+		GitBranch:                   gitBranch,
+		WebInlineConfig:             webInline,
+		WebInlineSecretEnc:          webSecret,
+		Microsoft365ConnectionMode:  m365ConnMode,
+		Microsoft365InlineConfig:    m365Inline,
 		Microsoft365InlineSecretEnc: m365Secret,
-		Microsoft365FolderPath:     m365Folder,
-		Microsoft365FilePattern:    m365Pattern,
-		Microsoft365Recursive:      m365Recursive,
-		AzureBlobConnectionMode:    azureBlobConnMode,
-		AzureBlobInlineConfig:      azureBlobInline,
-		AzureBlobPrefix:            azureBlobPrefix,
-		AzureBlobFilePattern:       azureBlobPattern,
-		AzureBlobInlineSecretEnc:   azureBlobSecret,
-		AzureSearchConnectionMode:  azureSearchConnMode,
-		AzureSearchInlineConfig:    azureSearchInline,
-		AzureSearchInlineSecretEnc: azureSearchSecret,
-		SftpInlineConfig:           sftpInline,
-		SftpInlineSecretEnc:        sftpSecret,
-		SyncSchedule:               pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
-		NextSyncAt:                 nextSync,
-		ExtractionMode:             extractionMode,
-		DiscoveryProfile:           discoveryProfile,
+		Microsoft365FolderPath:      m365Folder,
+		Microsoft365FilePattern:     m365Pattern,
+		Microsoft365Recursive:       m365Recursive,
+		AzureBlobConnectionMode:     azureBlobConnMode,
+		AzureBlobInlineConfig:       azureBlobInline,
+		AzureBlobPrefix:             azureBlobPrefix,
+		AzureBlobFilePattern:        azureBlobPattern,
+		AzureBlobInlineSecretEnc:    azureBlobSecret,
+		AzureSearchConnectionMode:   azureSearchConnMode,
+		AzureSearchInlineConfig:     azureSearchInline,
+		AzureSearchInlineSecretEnc:  azureSearchSecret,
+		SftpInlineConfig:            sftpInline,
+		SftpInlineSecretEnc:         sftpSecret,
+		SyncSchedule:                pgtype.Text{String: strings.TrimSpace(req.SyncSchedule), Valid: strings.TrimSpace(req.SyncSchedule) != ""},
+		NextSyncAt:                  nextSync,
+		ExtractionMode:              extractionMode,
+		DiscoveryProfile:            discoveryProfile,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)

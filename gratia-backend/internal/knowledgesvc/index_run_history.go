@@ -22,19 +22,19 @@ const (
 	IndexRunStatusFailed         = "failed"
 	IndexRunStatusSkippedOverlap = "skipped_overlap"
 
-	IndexTriggerS3Sync      = "s3_sync"
-	IndexTriggerDriveSync   = "drive_sync"
-	IndexTriggerGitSync     = "git_sync"
+	IndexTriggerS3Sync           = "s3_sync"
+	IndexTriggerDriveSync        = "drive_sync"
+	IndexTriggerGitSync          = "git_sync"
 	IndexTriggerWebSync          = "web_sync"
 	IndexTriggerMicrosoft365Sync = "microsoft365_sync"
 	IndexTriggerAzureBlobSync    = "azure_blob_sync"
 	IndexTriggerSFTPSync         = "sftp_sync"
 	IndexTriggerManualSync       = "manual_sync"
-	IndexTriggerScheduled   = "scheduled_sync"
-	IndexTriggerInitialSync = "initial_sync"
-	IndexTriggerReindex     = "reindex"
-	IndexTriggerIngest      = "ingest"
-	IndexTriggerRetry       = "retry"
+	IndexTriggerScheduled        = "scheduled_sync"
+	IndexTriggerInitialSync      = "initial_sync"
+	IndexTriggerReindex          = "reindex"
+	IndexTriggerIngest           = "ingest"
+	IndexTriggerRetry            = "retry"
 )
 
 // IndexRunFinish carries completion metadata for knowledge_index_runs.

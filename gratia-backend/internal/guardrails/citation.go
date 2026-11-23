@@ -4,10 +4,10 @@ import "fmt"
 
 // CitationCheckInput is the post-response payload for require_rag_citation.
 type CitationCheckInput struct {
-	Require   bool
-	HitCount  int
+	Require    bool
+	HitCount   int
 	MinSources int
-	Message   string
+	Message    string
 }
 
 // CheckRequireRAGCitation blocks when citations are required and hits are below min.

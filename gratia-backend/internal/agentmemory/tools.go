@@ -15,9 +15,9 @@ import (
 )
 
 var allowedToolNames = map[string]struct{}{
-	"memory_query":       {},
-	"memory_write_page":  {},
-	"memory_recent":      {},
+	"memory_query":        {},
+	"memory_write_page":   {},
+	"memory_recent":       {},
 	"memory_message_send": {},
 	"memory_message_pop":  {},
 }
@@ -129,8 +129,8 @@ func memoryToolSchema(memoryID, slug string) map[string]interface{} {
 		"type": "object",
 		"properties": map[string]interface{}{
 			"memory_id": map[string]interface{}{
-				"type": "string",
-				"enum": []string{memoryID},
+				"type":        "string",
+				"enum":        []string{memoryID},
 				"description": "Bound memory (server-enforced)",
 			},
 			"query":   map[string]interface{}{"type": "string"},

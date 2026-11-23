@@ -63,9 +63,9 @@ func scanGraphNode(graphKnowledgeID string, n GraphNodeInput) []Candidate {
 		},
 		Evidence: map[string]any{
 			"source":             "graph",
-			"graph_knowledge_id":   graphKnowledgeID,
-			"graph_node_id":        n.ID,
-			"entity_label":         label,
+			"graph_knowledge_id": graphKnowledgeID,
+			"graph_node_id":      n.ID,
+			"entity_label":       label,
 		},
 		Confidence:  conf,
 		DetectedBy:  DetectedGraph,
@@ -82,7 +82,7 @@ func scanGraphNode(graphKnowledgeID string, n GraphNodeInput) []Candidate {
 				"entity": name,
 			},
 			Evidence: map[string]any{
-				"source":           "graph",
+				"source":             "graph",
 				"graph_knowledge_id": graphKnowledgeID,
 				"graph_node_id":      n.ID,
 			},

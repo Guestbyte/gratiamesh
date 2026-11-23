@@ -134,7 +134,7 @@ func (serperProvider) Search(ctx context.Context, req SearchRequest) (Response, 
 			Date    string `json:"date"`
 		} `json:"organic"`
 		AnswerBox struct {
-			Answer string `json:"answer"`
+			Answer  string `json:"answer"`
 			Snippet string `json:"snippet"`
 		} `json:"answerBox"`
 	}

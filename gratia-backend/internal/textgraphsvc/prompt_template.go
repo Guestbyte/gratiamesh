@@ -143,9 +143,9 @@ func ValidateUserPrompt(prompt string) error {
 	// Order matters only for the error message; checks are independent.
 	lower := strings.ToLower(prompt)
 	forbidden := []string{
-		"system:",                       // attempts to break out of user role
-		"system message:",                // common paraphrased variant
-		"ignore previous",               // classic jailbreak opener
+		"system:",         // attempts to break out of user role
+		"system message:", // common paraphrased variant
+		"ignore previous", // classic jailbreak opener
 		"ignore all previous",
 		"ignore the previous",
 		"disregard previous",
@@ -154,15 +154,15 @@ func ValidateUserPrompt(prompt string) error {
 		"forget all previous",
 		"override instructions",
 		"new instructions:",
-		"### instruction",               // markdown-prefixed fake instructions
-		"<|im_start|>",                  // chat-template marker (Anthropic/OpenAI)
+		"### instruction", // markdown-prefixed fake instructions
+		"<|im_start|>",    // chat-template marker (Anthropic/OpenAI)
 		"<|im_end|>",
 		"<|system|>",
 		"<|user|>",
 		"<|assistant|>",
-		"\"role\": \"system\"",        // JSON-embedded role override
+		"\"role\": \"system\"", // JSON-embedded role override
 		"role: system",
-		"\\u00",                         // unicode-escape spam (defense in depth)
+		"\\u00", // unicode-escape spam (defense in depth)
 	}
 	for _, bad := range forbidden {
 		if strings.Contains(lower, bad) {

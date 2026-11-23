@@ -362,7 +362,7 @@ func TestCompactMessagesForToolDrivenClient_rooRetryScaffoldKeepsOriginalAsk(t *
 func TestExtractWorkspaceFileList_multimodalUserMessage(t *testing.T) {
 	msgs := []*schema.Message{
 		{
-			Role: schema.User,
+			Role:    schema.User,
 			Content: `[{"type":"text"}]`,
 			UserInputMultiContent: []schema.MessageInputPart{
 				{Type: schema.ChatMessagePartTypeText, Text: "<user_message>\nhola\n</user_message>"},

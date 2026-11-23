@@ -18,9 +18,9 @@ type captureGateway struct {
 	lastReq llmgateway.ChatRequest
 }
 
-func (g *captureGateway) ListModels(context.Context) ([]llmgateway.Model, error) { return nil, nil }
+func (g *captureGateway) ListModels(context.Context) ([]llmgateway.Model, error)        { return nil, nil }
 func (g *captureGateway) EnsureProvider(context.Context, llmgateway.ProviderSpec) error { return nil }
-func (g *captureGateway) DeleteProvider(context.Context, string) error { return nil }
+func (g *captureGateway) DeleteProvider(context.Context, string) error                  { return nil }
 func (g *captureGateway) ChatCompletions(_ context.Context, req llmgateway.ChatRequest) (io.ReadCloser, error) {
 	g.lastReq = req
 	return io.NopCloser(strings.NewReader(`{"choices":[{"message":{"role":"assistant","content":"ok"}}]}`)), nil

@@ -296,8 +296,8 @@ func buildDeployment(in DeployInput, namespace, cmName string, replicas int32) *
 	}
 }
 
-func boolPtr(v bool) *bool       { return &v }
-func int64Ptr(v int64) *int64   { return &v }
+func boolPtr(v bool) *bool    { return &v }
+func int64Ptr(v int64) *int64 { return &v }
 
 func publishKeyEnv(in DeployInput) corev1.EnvVar {
 	secretName := strings.TrimSpace(in.PublishKeySecretName)
@@ -341,10 +341,10 @@ func buildService(in DeployInput, namespace string) *corev1.Service {
 
 func mcpLabels(k8sName, sandboxName string) map[string]string {
 	return map[string]string{
-		"app.kubernetes.io/name":       k8sName,
-		"app.kubernetes.io/component":  "mcp-runner",
-		"gratiamesh.io/mcp-sandbox":    "true",
-		"gratiamesh.io/sandbox-name":   sandboxName,
+		"app.kubernetes.io/name":      k8sName,
+		"app.kubernetes.io/component": "mcp-runner",
+		"gratiamesh.io/mcp-sandbox":   "true",
+		"gratiamesh.io/sandbox-name":  sandboxName,
 	}
 }
 

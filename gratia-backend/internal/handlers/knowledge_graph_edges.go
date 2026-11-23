@@ -40,7 +40,7 @@ func ListGraphEdges(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/knowledge_graph", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK,  rows)
+	httpx.WriteJSON(w, http.StatusOK, rows)
 }
 
 type createGraphEdgeRequest struct {
@@ -211,5 +211,5 @@ func TraverseGraph(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/knowledge_graph", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK,  walk)
+	httpx.WriteJSON(w, http.StatusOK, walk)
 }

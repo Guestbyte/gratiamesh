@@ -51,10 +51,10 @@ func PutDataProductAttributeSchema(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		AttributeSchema json.RawMessage `json:"attribute_schema"`
-		RecordsEnabled  *bool           `json:"records_enabled,omitempty"`
-		ConfirmDestructive bool         `json:"confirm_destructive,omitempty"`
-		DropFields      []string        `json:"drop_fields,omitempty"`
+		AttributeSchema    json.RawMessage `json:"attribute_schema"`
+		RecordsEnabled     *bool           `json:"records_enabled,omitempty"`
+		ConfirmDestructive bool            `json:"confirm_destructive,omitempty"`
+		DropFields         []string        `json:"drop_fields,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
@@ -601,4 +601,3 @@ func bumpSemver(v string, major bool) string {
 	}
 	return strconv.Itoa(maj) + "." + strconv.Itoa(min) + "." + strconv.Itoa(pat)
 }
-

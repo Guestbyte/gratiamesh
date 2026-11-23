@@ -140,7 +140,7 @@ func enrichEntry(m llmgateway.UpstreamModel, registered map[string]db.GratiaLLM)
 		Description:     m.Description,
 		ContextLength:   m.ContextLength,
 		Pricing:         m.Pricing,
-		Capabilities: InferCapabilities(m.SupportedParams, m.InputModalities, m.ArchitectureModality),
+		Capabilities:    InferCapabilities(m.SupportedParams, m.InputModalities, m.ArchitectureModality),
 	}
 	key := overlayKey(m.Provider, m.ModelName)
 	if llm, ok := registered[key]; ok {

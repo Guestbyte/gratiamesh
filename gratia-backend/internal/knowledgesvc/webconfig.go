@@ -16,17 +16,17 @@ const (
 
 // WebCrawlConfig is stored in gratia.knowledge.web_inline_config.
 type WebCrawlConfig struct {
-	SeedURLs        []string `json:"seed_urls"`
-	SitemapURL      string   `json:"sitemap_url,omitempty"`
-	AllowedDomains  []string `json:"allowed_domains,omitempty"`
-	MaxDepth        int      `json:"max_depth,omitempty"`
-	MaxPages        int      `json:"max_pages,omitempty"`
-	RespectRobots   *bool    `json:"respect_robots,omitempty"`
-	IncludePatterns []string `json:"include_patterns,omitempty"`
-	ExcludePatterns []string `json:"exclude_patterns,omitempty"`
-	UserAgent       string   `json:"user_agent,omitempty"`
-	RateLimitRPS    float64  `json:"rate_limit_rps,omitempty"`
-	FollowSubdomains bool    `json:"follow_subdomains,omitempty"`
+	SeedURLs         []string `json:"seed_urls"`
+	SitemapURL       string   `json:"sitemap_url,omitempty"`
+	AllowedDomains   []string `json:"allowed_domains,omitempty"`
+	MaxDepth         int      `json:"max_depth,omitempty"`
+	MaxPages         int      `json:"max_pages,omitempty"`
+	RespectRobots    *bool    `json:"respect_robots,omitempty"`
+	IncludePatterns  []string `json:"include_patterns,omitempty"`
+	ExcludePatterns  []string `json:"exclude_patterns,omitempty"`
+	UserAgent        string   `json:"user_agent,omitempty"`
+	RateLimitRPS     float64  `json:"rate_limit_rps,omitempty"`
+	FollowSubdomains bool     `json:"follow_subdomains,omitempty"`
 }
 
 func ParseWebCrawlConfig(raw []byte) (WebCrawlConfig, error) {

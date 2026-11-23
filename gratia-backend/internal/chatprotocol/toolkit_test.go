@@ -139,7 +139,7 @@ func TestNormalizeToolDeclaringCompletion_fillsEmptyArgs(t *testing.T) {
 	raw, _ := json.Marshal(map[string]interface{}{
 		"choices": []map[string]interface{}{{
 			"message": map[string]interface{}{
-				"role": "assistant",
+				"role":    "assistant",
 				"content": "Hola, soy Code Assistant",
 				"tool_calls": []map[string]interface{}{{
 					"id":   "c1",

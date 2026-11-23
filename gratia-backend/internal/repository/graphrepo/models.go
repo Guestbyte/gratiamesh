@@ -51,17 +51,17 @@ const (
 
 // GraphOp is one mutation step in a batch.
 type GraphOp struct {
-	Op              OpKind            `json:"op"`
-	Name            string            `json:"name,omitempty"`
-	Label           string            `json:"label,omitempty"`
-	NodeID          string            `json:"node_id,omitempty"`
-	SourceName      string            `json:"source_name,omitempty"`
-	TargetName      string            `json:"target_name,omitempty"`
-	SourceNodeID    string            `json:"source_node_id,omitempty"`
-	TargetNodeID    string            `json:"target_node_id,omitempty"`
-	RelType         string            `json:"rel_type,omitempty"`
-	EdgeID          string            `json:"edge_id,omitempty"`
-	Properties      map[string]any    `json:"properties,omitempty"`
-	Weight          float32           `json:"weight,omitempty"`
-	ExpectedVersion int32             `json:"expected_version,omitempty"`
+	Op              OpKind         `json:"op"`
+	Name            string         `json:"name,omitempty"`
+	Label           string         `json:"label,omitempty"`
+	NodeID          string         `json:"node_id,omitempty"`
+	SourceName      string         `json:"source_name,omitempty"`
+	TargetName      string         `json:"target_name,omitempty"`
+	SourceNodeID    string         `json:"source_node_id,omitempty"`
+	TargetNodeID    string         `json:"target_node_id,omitempty"`
+	RelType         string         `json:"rel_type,omitempty"`
+	EdgeID          string         `json:"edge_id,omitempty"`
+	Properties      map[string]any `json:"properties,omitempty"`
+	Weight          float32        `json:"weight,omitempty"`
+	ExpectedVersion int32          `json:"expected_version,omitempty"`
 }

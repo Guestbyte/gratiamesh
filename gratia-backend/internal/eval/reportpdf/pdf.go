@@ -10,12 +10,12 @@ import (
 )
 
 const (
-	pageW   = 612.0 // US Letter
-	pageH   = 792.0
-	marginL = 48.0
-	marginT = 48.0
+	pageW    = 612.0 // US Letter
+	pageH    = 792.0
+	marginL  = 48.0
+	marginT  = 48.0
 	fontSize = 10.0
-	lineH   = 13.0
+	lineH    = 13.0
 	maxLines = 52
 )
 

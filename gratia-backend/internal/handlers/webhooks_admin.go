@@ -191,7 +191,6 @@ func GetWebhookTrigger(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, webhookTriggerPublic(row))
 }
 
-
 // WebhooksSummary handles GET /api/v1/webhooks/summary.
 func WebhooksSummary(w http.ResponseWriter, r *http.Request) {
 	q := db.New(db.Pool)
@@ -219,18 +218,18 @@ func WebhooksSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"triggers_total":   counts.Total,
-		"triggers_enabled": counts.Enabled,
-		"deliveries_24h":   del.Total,
-		"failed_24h":       del.Failed,
-		"accepted_24h":     del.Accepted,
-		"succeeded_24h":    del.Succeeded,
-		"rejected_24h":     del.Rejected,
-		"subscriptions_total":   subCounts.Total,
+		"triggers_total":          counts.Total,
+		"triggers_enabled":        counts.Enabled,
+		"deliveries_24h":          del.Total,
+		"failed_24h":              del.Failed,
+		"accepted_24h":            del.Accepted,
+		"succeeded_24h":           del.Succeeded,
+		"rejected_24h":            del.Rejected,
+		"subscriptions_total":     subCounts.Total,
 		"subscriptions_enabled":   subCounts.Enabled,
 		"outbound_deliveries_24h": outDel.Total,
 		"outbound_failed_24h":     outDel.Failed,
-		"outbound_succeeded_24h": outDel.Succeeded,
-		"outbound_pending_24h":   outDel.Pending,
+		"outbound_succeeded_24h":  outDel.Succeeded,
+		"outbound_pending_24h":    outDel.Pending,
 	})
 }

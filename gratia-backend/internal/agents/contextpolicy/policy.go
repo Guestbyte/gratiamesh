@@ -21,15 +21,15 @@ const (
 
 // Policy is stored in agents.context_policy JSONB.
 type Policy struct {
-	MaxToolResultChars         int      `json:"max_tool_result_chars,omitempty"`
-	PruneToolResultsAfterRounds int     `json:"prune_tool_results_after_rounds,omitempty"`
-	SummarizeWhenMessagesGt    int      `json:"summarize_when_messages_gt,omitempty"`
-	KeepRecentMessages         int      `json:"keep_recent_messages,omitempty"`
-	MaxRAGChars                int      `json:"max_rag_chars,omitempty"`
-	ToolRetrieval              string   `json:"tool_retrieval,omitempty"` // off|core_only|semantic
-	ToolCore                   []string `json:"tool_core,omitempty"`
-	ToolTopK                   int      `json:"tool_top_k,omitempty"`
-	SummarizeMode              string   `json:"summarize_mode,omitempty"` // extractive|llm
+	MaxToolResultChars          int      `json:"max_tool_result_chars,omitempty"`
+	PruneToolResultsAfterRounds int      `json:"prune_tool_results_after_rounds,omitempty"`
+	SummarizeWhenMessagesGt     int      `json:"summarize_when_messages_gt,omitempty"`
+	KeepRecentMessages          int      `json:"keep_recent_messages,omitempty"`
+	MaxRAGChars                 int      `json:"max_rag_chars,omitempty"`
+	ToolRetrieval               string   `json:"tool_retrieval,omitempty"` // off|core_only|semantic
+	ToolCore                    []string `json:"tool_core,omitempty"`
+	ToolTopK                    int      `json:"tool_top_k,omitempty"`
+	SummarizeMode               string   `json:"summarize_mode,omitempty"` // extractive|llm
 }
 
 // Parse decodes JSONB. Empty/null → defaults with retrieval off.
@@ -393,18 +393,18 @@ func tokenize(s string) []string {
 // queryAliases expands common ES/operator terms to English tool vocabulary
 // when embeddings are unavailable (keyword Tool RAG fallback).
 var queryAliases = map[string][]string{
-	"fallidos":   {"failed", "fail", "error"},
-	"fallido":    {"failed", "fail", "error"},
-	"canales":    {"channel", "channels"},
-	"canal":      {"channel", "channels"},
-	"alertas":    {"alert", "alerts"},
-	"alerta":     {"alert", "alerts"},
-	"registros":  {"logs", "log"},
-	"trabajos":   {"jobs", "job"},
-	"almacen":    {"storage", "bucket", "buckets"},
+	"fallidos":       {"failed", "fail", "error"},
+	"fallido":        {"failed", "fail", "error"},
+	"canales":        {"channel", "channels"},
+	"canal":          {"channel", "channels"},
+	"alertas":        {"alert", "alerts"},
+	"alerta":         {"alert", "alerts"},
+	"registros":      {"logs", "log"},
+	"trabajos":       {"jobs", "job"},
+	"almacen":        {"storage", "bucket", "buckets"},
 	"almacenamiento": {"storage", "bucket", "buckets"},
-	"cubos":      {"buckets", "bucket", "storage"},
-	"resumen":    {"summary", "kpi"},
+	"cubos":          {"buckets", "bucket", "storage"},
+	"resumen":        {"summary", "kpi"},
 }
 
 // stopWords filters common ES/EN filler tokens from tool-retrieval queries so
