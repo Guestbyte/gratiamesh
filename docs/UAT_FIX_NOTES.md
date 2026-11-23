@@ -6,7 +6,7 @@ Apuntes de pruebas manuales en GratiaMesh (p. ej. [https://gratiamesh.com](https
 Estado: `open` · `discuss` · `deferred` · `done`  
 Fecha de arranque: 2026-11-23 (Europe/Madrid).
 
-Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md), [`FLOWS.md`](FLOWS.md) (tools/datasources), [`PRODUCT_MAP.md`](PRODUCT_MAP.md), [`MODEL_CATALOG.md`](MODEL_CATALOG.md).
+Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md), [`PLAN_AGENT_CHANNELS.md`](PLAN_AGENT_CHANNELS.md), [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md), [`FLOWS.md`](FLOWS.md), [`PRODUCT_MAP.md`](PRODUCT_MAP.md), [`MODEL_CATALOG.md`](MODEL_CATALOG.md).
 
 ---
 
@@ -300,6 +300,119 @@ Test path fix `M` / ~100–200 · Discovery D2 `M` / ~200 · Direct URL field `S
 
 ---
 
+## UAT-005 — Agents list + editor Try / Channels / channel curl
+
+| | |
+|--|--|
+| **Estado** | `discuss` |
+| **Superficie** | Build → Agents · `/admin/build/agents/` · edit `/admin/build/agents/edit` |
+| **Prod** | [Agents](https://gratiamesh.com/admin/build/agents/) |
+
+### Apunte (usuario)
+
+> Falta el btn de Try como en Models, no solamente dentro de un agente. El nombre del agente al clicar entre en la edición. Dentro de un agente, el Try también falta el reasoning/loading, como Models. ¿Se puede ajustar la anchura del bloque Try? En Try, hablé con un agente que llamó una tool y no aparece en Details Trace. Hay dos btn de Save — dejar el de arriba. En los bloques de Try, info sale como `45725 ms` → poner en segs. No me gusta la UI de API y web Embed: acordeón interno a Channels, como Tools. Dejar acordeón Channels cerrada por defecto. Cuando creo un token para el agente no me funciona el curl… (curl con `ch_*` + `model: sommelier-do`).
+
+### Listado Agents
+
+| Pedido | Hoy | Fix lean |
+|--------|-----|----------|
+| Try en listado | Solo ⧉ / ✏️ / 🗑 — **no** Try | Botón Try → `gotoEdit(a)` con `?try=1` (ya soportado en `agent-edit-main.js`) o drawer list-level |
+| Clic en nombre → edit | Nombre es `<span class="g2-cell-name">`, no link | `button/link` `@click="gotoEdit(a)"` como Models/Knowledge |
+
+### Editor: dos Save
+
+Header (`g2-aedit__actions`) + footer del form (~L711) ambos submit. Pedido: **dejar solo el de arriba**.
+
+### Try drawer — loading / reasoning
+
+Hay `x-show="tryBusy && tryStreaming"` → “Waiting for response”, **pero**:
+
+```go
+// agent_run.go
+tokenStream := req.Stream && agent.StreamResponses
+stepStream := req.Stream && agent.ShowExecutionSteps && !req.Async
+sse := tokenStream || stepStream
+```
+
+Si el agente tiene `stream_responses=false` **y** `show_execution_steps=false`, el client manda `stream=1` y el server responde **JSON**: `tryBusy=true` y `tryStreaming` nunca true → **cero** indicador en el hilo (solo “Sending…” en el botón). Mismo hueco que Models.
+
+Reasoning en vivo: no hay UI de thinking tokens en el drawer; solo strip post-hoc + panel Details.
+
+### Try — ancho redimensionable
+
+Ancho fijo CSS: `width: min(420px, 100vw)` + `padding-right` igual. **No** hay drag handle / CSS variable. Pedido: resize (drag edge o presets 420 / 560 / 720) persistido en `localStorage`.
+
+### Try — tool en Details Trace vacío
+
+Flujo:
+
+1. SSE `event: step` → `applyActivityStep` guarda en `msg.steps` (live).
+2. Tras stream: `reloadTryMessages()` reemplaza el array con `GET .../messages` (enhanced).
+3. Details usa `gmRunTrace.detailFromMessage` → `tools` desde `m.tools` / `m.trace.tools` (metadata `tools_executed`), **no** desde `m.steps`.
+
+Hipótesis (orden de probabilidad):
+
+| # | Hipótesis | Notas |
+|---|-----------|--------|
+| H1 | Race reload vs `UpdateChatMessageTelemetry` | Reload al cerrar SSE; tools se escriben en metadata **después** → Details sin tools |
+| H2 | `show_execution_steps` off | No hay steps live; si H1, tampoco persistidos a tiempo |
+| H3 | Tools solo en timeline `execution_steps` | Dialog Tools lee `trace.tools`; steps tool_end no rellenan esa lista |
+
+Verificación al fix: instrumentar timing persist vs reload; merge live `steps`/`tools` si reload viene vacío; o delay/poll telemetry.
+
+Empty copy en UI: “No tool calls recorded.” (`RunTraceDialog.astro`).
+
+### Strip latency `45725 ms` → segundos
+
+`run-trace.js` `compactStrip`: `parts.push(ms + ' ms')`. Pedido: formatear human (`45.7 s` si ≥1000 ms; ms si corto). Afecta Agents Try, Models Try (si usa strip), Operate Runs.
+
+### Channels UI
+
+Hoy:
+
+- `<details ... open>` en Channels → **abierta por defecto**.
+- Dentro: grid de **cards** API + Web embed (no nested accordion).
+- Tools section: fold cerrado + grupos colapsables.
+
+Pedido: Channels **cerrada** por defecto; API y Embed como sub-acordeones internos (mismo patrón Tools). Callout IM bridge puede vivir dentro o arriba del fold.
+
+### Channel curl — validación (2026-11-23 Europe/Madrid)
+
+Curl aportado (key `ch_-Tns…`, model `sommelier-do`) ejecutado contra prod:
+
+| Check | Resultado |
+|-------|-----------|
+| `POST https://gratiamesh.com/v1/responses` | **HTTP 200** |
+| Body | `status: completed`, `model: agent:sommelier-do`, respuesta del sommelier DO |
+| Latencia observada | ~15 s |
+
+**El token + curl del snippet funcionan ahora.** Posibles causas del fallo UAT previo (a confirmar si se reproduce):
+
+- Key copiada mal / truncada (solo se revela una vez al crear).
+- Agente deshabilitado o sin LLM en ese momento.
+- Expectativa de formato distinto (Responses API vs chat/completions).
+- Timeout client-side si la respuesta tarda mucho.
+
+Snippet UI (`agent-edit-channels.js`): `Authorization: Bearer ch_*` + `model: <indicator>` + `POST /v1/responses` — alineado con lo que funciona.
+
+Acción doc: no tratar como bug auth confirmado; añadir smoke “create key → copy curl → 200” al aplicar Channels UX. Si vuelve a fallar: capturar status + body exacto.
+
+### Dirección de fix (propuesta)
+
+1. List: name → edit; Try → `edit?id=&try=1`.
+2. Quitar Save inferior.
+3. Pending: `tryBusy && !tryStreaming` también muestra waiting; opcional forzar step stream en Try admin.
+4. Resize drawer + CSS var.
+5. Trace: no clobber live tools on reload; format latency in s.
+6. Channels fold closed; API/Embed nested `<details>`.
+7. Curl: checklist smoke; mejorar copy “key shown once”.
+
+### Complejidad
+
+`M` / ~400–700 LOC UI (+ posible race fix backend telemetry) / risk medium (Try SSE + channels E2E) / `agents.astro`, `agents/edit.astro`, `agent-edit-try.js`, `run-trace.js`, channels markup / verify manual Try+tool + curl smoke.
+
+---
+
 ## Backlog de discusión (acumulado)
 
 - [ ] UAT-001 naming Knowledge vs Collection (A/B/C)
@@ -314,6 +427,11 @@ Test path fix `M` / ~100–200 · Discovery D2 `M` / ~200 · Direct URL field `S
 - [ ] UAT-004 Test provider: feedback inline + probe direct-aware
 - [ ] UAT-004 Discovery: D1 / D2 / D3
 - [ ] UAT-004 Direct: campo `base_url` visible/editable en Providers
+- [ ] UAT-005 Try listado vs deep-link `?try=1`
+- [ ] UAT-005 resize drawer: drag vs presets
+- [ ] UAT-005 trace tools: race reload vs merge live steps
+- [ ] UAT-005 Channels nested accordion + closed default
+- [ ] UAT-005 curl: ¿reproducir fallo o solo smoke on create?
 
 ---
 
@@ -323,3 +441,4 @@ Test path fix `M` / ~100–200 · Discovery D2 `M` / ~200 · Direct URL field `S
 |-----------------------|--------|
 | 2026-11-23 | Alta UAT-001 (Knowledge unify + docs preview/size + naming) y UAT-002 (Datasources/Retrievers + source_type) |
 | 2026-11-23 | Alta UAT-003 (Models Try UX + bug embed Try) y UAT-004 (Providers Test, Discovery, Direct URL) |
+| 2026-11-23 | Alta UAT-005 (Agents list/Try/Channels/Save/latency; curl ch_* validado 200 en prod) |
