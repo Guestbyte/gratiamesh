@@ -6,7 +6,7 @@ Apuntes de pruebas manuales en GratiaMesh (p. ej. [https://gratiamesh.com](https
 Estado: `open` · `discuss` · `deferred` · `done`  
 Fecha de arranque: 2026-11-23 (Europe/Madrid).
 
-Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`FLOWS.md`](FLOWS.md) (tools/datasources), [`PRODUCT_MAP.md`](PRODUCT_MAP.md).
+Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md), [`FLOWS.md`](FLOWS.md) (tools/datasources), [`PRODUCT_MAP.md`](PRODUCT_MAP.md), [`MODEL_CATALOG.md`](MODEL_CATALOG.md).
 
 ---
 
@@ -183,7 +183,124 @@ Depende de opción: S1 `S`/~50 copy · S3 `M`/~300 · S2/S4 `L`/~500+ (handlers,
 
 ---
 
-## Backlog de discusión (esta tanda)
+## UAT-003 — Models Try drawer (loading, attach, Esc, persist, embeddings)
+
+| | |
+|--|--|
+| **Estado** | `discuss` |
+| **Superficie** | Build → Models · `/admin/build/models/` · drawer Try |
+| **Prod** | [Models](https://gratiamesh.com/admin/build/models/) |
+
+### Apunte (usuario)
+
+> El try de un modelo, después que envío un mensaje no aparece nada que esté pensando, el reasoning, como un loading. El icon de adjuntar un fichero al Try está feo. Si tengo foco en el Try y doy a Esc debe cerrar el Try. Si cierro el Try y lo abro con el mismo modelo ¿se puede preservar la conversación anterior? Modelos de embed no pueden tener Try disponible.
+
+### Hallazgos
+
+| Pedido | Hoy | Causa |
+|--------|-----|--------|
+| Loading / “thinking” tras Send | Solo el botón pasa a **Sending…**. No hay burbuja pending en el hilo | `trySend` es request/response (no SSE). Tras push del mensaje user, `tryBusy=true` pero el thread no muestra fila assistant. Agents Try sí tiene `tryBusy && tryStreaming` → “Waiting for response” (`agents/edit.astro`); Models **no** |
+| Reasoning visible | No | Playground run no expone reasoning stream en este drawer; strip post-hoc (`tryStrip`) solo tras `reloadTryMessages` |
+| Icon attach feo | Emoji `📎` en `g2-icon-btn` | Mismo patrón que Agents Try; sin SVG del design system |
+| Esc cierra Try | **No** | En `models.astro`, Esc solo cierra help (`helpSec && closeHelp()`). `closeTry()` solo vía × |
+| Preservar conversación al reabrir mismo modelo | **No** | `openTry` siempre resetea `trySessionId` / `tryMessages` y crea sesión nueva (`POST /api/v1/playground/sessions`) |
+| Embed sin Try | **Bug: Try aparece en embeddings** | `canTryModel` mira `m.type`/`m.Type` (casi siempre vacío en API). El badge Embedding sale de `extra.gm.type` vía `type(m)` en `models-main.js`. Con `type===''` el guard no dispara → Try en embeddings |
+
+Código clave:
+
+```js
+// models-try.js — bug
+canTryModel(m) {
+  const type = String(m.type || m.Type || '').toLowerCase();
+  if (type && type !== 'llm' && type !== 'chat') return false; // '' → allow
+  return m.enabled !== false;
+}
+// models-main.js — source of truth for badge
+type(m) { return parseExtra(m)?.gm?.type === 'embeddings' ? 'embeddings' : 'llm'; }
+```
+
+### Dirección de fix (propuesta)
+
+1. `canTryModel` → usar `this.type(m) === 'llm'` (o `llmutil.IsEmbedding` equivalente).
+2. Pending row en thread mientras `tryBusy` (copiar Agents: “Waiting for response” + spinner CSS, no emoji). Opcional: SSE más adelante.
+3. Esc: `@keydown.escape.window="tryOpen && closeTry()"` (prioridad vs help si ambos abiertos).
+4. Persist: cache en memoria `Map<llmId, { sessionId, messages }>` al `closeTry` sin destruir; al reabrir mismo id restaurar. “New chat” ya resetea. ¿Persistir también en `sessionStorage`? Discutir.
+5. Attach: sustituir 📎 por icono SVG coherente con Console (mismo fix útil en Agents Try).
+
+### Complejidad
+
+`S–M` / ~150–300 LOC UI (+ opcional stream) / risk low–medium (playground sessions) / `models-try.js` + `models.astro` (+ Agents Try icon) / verify manual Try + E2E models si existe.
+
+---
+
+## UAT-004 — Providers Test, Discovery tab, Direct URL
+
+| | |
+|--|--|
+| **Estado** | `discuss` |
+| **Superficie** | Models → tabs **Providers** · **Discovery** |
+| **Prod** | mismo `/admin/build/models/` |
+
+### Apunte (usuario)
+
+> En Providers, el Test no me da feedback. En Discovery, no me acuerdo el propósito de esa página, analizar, a ver si la quitamos si no aporta; creo que era para buscar en internet nuevos modelos que no están registrados internamente; si es eso no funciona. Tengo en provider direct, pero no veo la URL configurada ni cómo editarla; si no está pasando por Bifrost tengo que poder configurar el provider.
+
+### Providers — Test sin feedback
+
+Código UI (`testGratiaProvider`): spinner en el botón + `gmToast` success/warn/error. Toast **sí** está montado en `AdminLayout`.
+
+Por qué puede “no verse” feedback útil:
+
+1. Respuesta `200` con `success: false` → toast **warn** (fácil de no notar / corto).
+2. Casos frecuentes del handler `TestLLMProviderConnection`:
+   - sin key → “provider has no shared credential…”
+   - **sin LLM chat registrado** para ese provider → “no registered chat model…; create a model or pass model_name”
+   - falla probe → FriendlyProbeError
+3. **Bug de ruta:** el handler construye siempre `NewBifrostClient(BifrostHTTPBase())` y llama `ProbeLLM` con ese client. En providers `upstream=direct` el test **no usa** el gateway direct de `ResolveLLMUpstreamRoute` → feedback engañoso o fallo aunque el chat directo funcione.
+4. No hay resultado inline en la fila (solo toast). Si toast falla/z-index, cero UX.
+
+Dirección: (a) toast más visible + mensaje en fila; (b) probe vía `ResolveLLMUpstreamRoute` / mismo path que chat; (c) si no hay modelo, ofrecer probe con `model_name` o mensaje accionable en UI.
+
+### Discovery — propósito real
+
+**No es “buscar en internet” modelos desconocidos.** Es:
+
+> Listar modelos **upstream del provider ya configurado** (vía Bifrost `ListUpstreamModels` / catalog API) + enrichment del JSON embebido `model_catalog.json`, marcar Registered vs Available, y **Register model** prefill del create.
+
+| Expectativa UAT | Realidad |
+|-----------------|----------|
+| Buscar modelos nuevos en la web | No |
+| Ver catálogo del proveedor con keys (OpenRouter etc.) vía gateway | Sí — `GET /api/v1/llm/catalog` → `llmcatalog.Service.List` → Bifrost client |
+| Funciona en install **solo direct** (sin Bifrost) | Débil / vacío / error: el listado upstream pasa por cliente Bifrost |
+
+Opciones:
+
+| Opción | Idea |
+|--------|------|
+| **D1** | Mejorar copy: “Register from provider catalog” + empty state si no hay Bifrost/keys |
+| **D2** | En `upstream=direct`, listar vía `GET {base}/v1/models` del transport direct (OpenRouter ya tiene) |
+| **D3** | Quitar tab si product prefiere solo create manual + docs MODEL_CATALOG | UX más simple; pierde register asistido |
+
+Lean debate: **D2** si direct es first-class; si no aporta en prod actual → **D3** o hide tab cuando no hay providers con catalog API.
+
+### Direct — URL no visible / no editable
+
+| Hecho | Detalle |
+|-------|---------|
+| Default OpenRouter | Hardcoded `https://openrouter.ai/api/v1` en `openRouterDirectBase` |
+| Override existe en backend | `config.base_url` en `llm_providers.config` **sí** se lee |
+| UI | Campo endpoint **solo** si `kind === 'azure'` (`azureEndpoint`). Para `direct` + openrouter **no hay** campo URL en el form |
+| Modelo | `form.baseUrl` en create LLM es otro nivel (Bifrost network), no sustituye provider direct base |
+
+Pedido UAT alineado con código: en form Providers, si `upstream=direct`, mostrar URL efectiva (default + editable → `config.base_url`) y hint “calls bypass Bifrost”. Extender más kinds direct = trabajo aparte (plan ya documenta gap openai/anthropic).
+
+### Complejidad
+
+Test path fix `M` / ~100–200 · Discovery D2 `M` / ~200 · Direct URL field `S` / ~50 UI+save · D3 remove tab `S` copy+nav.
+
+---
+
+## Backlog de discusión (acumulado)
 
 - [ ] UAT-001 naming Knowledge vs Collection (A/B/C)
 - [ ] UAT-001 layout: ¿página `edit` Agents-like + TOC, o tabs por `source_type`?
@@ -191,6 +308,12 @@ Depende de opción: S1 `S`/~50 copy · S3 `M`/~300 · S2/S4 `L`/~500+ (handlers,
 - [ ] UAT-001 Data Intelligence vs Graph nodes: ¿hide DI on graph? ¿glossary ≠ graph entities?
 - [ ] UAT-002 simplificación Datasources/Retrievers (S1–S5)
 - [ ] UAT-002 ¿Data Agents siguen siendo el “porqué” de datasources SQL?
+- [ ] UAT-003 pending indicator vs SSE reasoning en Try
+- [ ] UAT-003 persist conversación: memoria vs sessionStorage vs siempre new
+- [ ] UAT-003 Esc + icon attach (¿también Agents Try?)
+- [ ] UAT-004 Test provider: feedback inline + probe direct-aware
+- [ ] UAT-004 Discovery: D1 / D2 / D3
+- [ ] UAT-004 Direct: campo `base_url` visible/editable en Providers
 
 ---
 
@@ -199,3 +322,4 @@ Depende de opción: S1 `S`/~50 copy · S3 `M`/~300 · S2/S4 `L`/~500+ (handlers,
 | Fecha (Europe/Madrid) | Cambio |
 |-----------------------|--------|
 | 2026-11-23 | Alta UAT-001 (Knowledge unify + docs preview/size + naming) y UAT-002 (Datasources/Retrievers + source_type) |
+| 2026-11-23 | Alta UAT-003 (Models Try UX + bug embed Try) y UAT-004 (Providers Test, Discovery, Direct URL) |
