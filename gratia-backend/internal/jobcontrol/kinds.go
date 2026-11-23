@@ -24,6 +24,7 @@ var KnownKinds = []KindMeta{
 	{Kind: "ExtractEntitiesJob", Description: "LLM entity extraction from one chunk"},
 	{Kind: "ReembedGraphEntitiesJob", Description: "Re-embed all graph nodes for a collection"},
 	{Kind: "DiscoverKnowledgeJob", Description: "Data Intelligence L0+L1 scan (PII, glossary, DP candidates)"},
+	{Kind: "MaterializeRecordsJob", Description: "Extract/upsert data product records from knowledge documents"},
 	{Kind: "AutoscaleReconcileJob", Description: "Internal autoscaler: analyze queue/resources and scale Deployments"},
 	{Kind: "ExportConfigJob", Description: "Build config definition bundle and store under exports/ prefix"},
 	{Kind: "WebhookDeliveryJob", Description: "Signed outbound webhook HTTP delivery"},

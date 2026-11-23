@@ -12,6 +12,7 @@
         snapshotsOpen: false,
 
         catalog: [],
+        catalogGlossary: [],
         catalogLoading: false,
         catalogOpen: true,
         gateResult: null,
@@ -20,6 +21,11 @@
         lineageLoading: false,
         lineageOpen: false,
         lineageForDpId: '',
+        schemaEditDpId: '',
+        schemaDraft: null,
+        recordsDpId: '',
+        records: [],
+        recordsLoading: false,
 
         // Data contract UI (PLAN_DATA_CONTRACTS.md §5 UI admin).
         async loadCatalog() {
@@ -33,6 +39,7 @@
             }
             const data = await res.json();
             this.catalog = data?.data_products || [];
+            this.catalogGlossary = data?.glossary || [];
           } catch (e) {
             this.detailError = e.message || 'Could not load catalog.';
           } finally {
@@ -109,6 +116,182 @@
           }
         },
 
+        openSchemaEditor(dp) {
+          this.schemaEditDpId = dp.id;
+          const schema = dp.attribute_schema || { version: 1, fields: [] };
+          this.schemaDraft = JSON.parse(JSON.stringify({
+            version: schema.version || 1,
+            primary_key: schema.primary_key || ['external_key'],
+            natural_key: schema.natural_key || [],
+            fields: Array.isArray(schema.fields) ? schema.fields : [],
+            records_enabled: !!dp.records_enabled,
+          }));
+        },
+        addSchemaField() {
+          if (!this.schemaDraft) return;
+          this.schemaDraft.fields.push({ name: '', type: 'text', description: '', required: false });
+        },
+        removeSchemaField(idx) {
+          if (!this.schemaDraft) return;
+          this.schemaDraft.fields.splice(idx, 1);
+        },
+        onSchemaTypeChange(field) {
+          if (field?.type === 'float' && window.gmToast) {
+            window.gmToast({ message: this.t('knowledge.floatWarn', 'Prefer numeric for money; float is approximate.'), type: 'warn' });
+          }
+        },
+        async saveSchema(dp) {
+          if (!dp?.id || !this.schemaDraft) return;
+          const dropFields = [];
+          const oldNames = new Set((dp.attribute_schema?.fields || []).map((f) => String(f.name || '').toLowerCase()));
+          const newNames = new Set((this.schemaDraft.fields || []).map((f) => String(f.name || '').toLowerCase()));
+          for (const n of oldNames) {
+            if (n && !newNames.has(n)) dropFields.push(n);
+          }
+          let confirmDestructive = false;
+          if (dropFields.length) {
+            const ok = await window.gmConfirm({
+              title: this.t('knowledge.dropFieldTitle', 'Drop fields'),
+              message: this.t('knowledge.dropFieldMsg', 'Permanently delete column data for: {fields}', { fields: dropFields.join(', ') }),
+              confirmText: this.t('common.delete', 'Delete'),
+              danger: true,
+            });
+            if (!ok) return;
+            confirmDestructive = true;
+          }
+          this.saving = true;
+          try {
+            const body = {
+              attribute_schema: {
+                version: this.schemaDraft.version || 1,
+                primary_key: this.schemaDraft.primary_key || [],
+                natural_key: this.schemaDraft.natural_key || [],
+                fields: this.schemaDraft.fields || [],
+              },
+              records_enabled: !!this.schemaDraft.records_enabled,
+              confirm_destructive: confirmDestructive,
+              drop_fields: dropFields,
+            };
+            const res = await fetch(`/api/v1/knowledge/catalog/products/${dp.id}/attribute-schema`, {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Schema save failed.';
+              return;
+            }
+            this.schemaEditDpId = '';
+            this.schemaDraft = null;
+            if (window.gmToast) window.gmToast({ message: this.t('knowledge.schemaSaved', 'Attribute schema saved'), type: 'success' });
+            await this.loadCatalog();
+          } catch (e) {
+            this.detailError = e.message || 'Schema save failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async toggleMaterialize(dp) {
+          if (!dp?.id || !this.detail?.id) return;
+          const next = !dp.materialize_on_reindex;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/data-products/${dp.id}`, {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ materialize_on_reindex: next }),
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              this.detailError = data.error || 'Link update failed.';
+              return;
+            }
+            await this.loadCatalog();
+          } catch (e) {
+            this.detailError = e.message || 'Link update failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async materializeNow(dp) {
+          if (!dp?.id) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.materializeTitle', 'Materialize records'),
+            message: this.t('knowledge.materializeConfirm', 'Enqueue extract→upsert for this data product from the current knowledge?'),
+            confirmText: this.t('knowledge.materializeRun', 'Materialize'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/data-products/${dp.id}/materialize`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ knowledge_id: this.detail.id }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Materialize failed.';
+              return;
+            }
+            if (window.gmToast) window.gmToast({ message: this.t('knowledge.materializeQueued', 'Materialize job queued'), type: 'success' });
+          } catch (e) {
+            this.detailError = e.message || 'Materialize failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async openRecords(dp) {
+          if (!dp?.id) return;
+          this.recordsDpId = dp.id;
+          this.recordsLoading = true;
+          try {
+            const res = await fetch(`/api/v1/data-products/${dp.id}/records?limit=50`, { credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Could not load records.';
+              this.records = [];
+              return;
+            }
+            this.records = data.items || [];
+          } catch (e) {
+            this.records = [];
+            this.detailError = e.message || 'Could not load records.';
+          } finally {
+            this.recordsLoading = false;
+          }
+        },
+        async publishGlossary(g) {
+          if (!g?.id) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.glossaryPublishTitle', 'Publish glossary term'),
+            message: this.t('knowledge.glossaryPublishConfirm', 'Publish "{term}" to production for agent lookup?', { term: g.term }),
+            confirmText: this.t('knowledge.glossaryPublish', 'Publish'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/catalog/glossary/${g.id}/publish`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({}),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Publish failed.';
+              return;
+            }
+            await this.loadCatalog();
+          } catch (e) {
+            this.detailError = e.message || 'Publish failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
 
         findingSummary(f) {
           const p = f?.payload || {};

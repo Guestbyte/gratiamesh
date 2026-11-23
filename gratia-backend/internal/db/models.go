@@ -569,7 +569,10 @@ type GratiaDataProduct struct {
 	// Timestamp of the last QualityCheckJob evaluation for this data product.
 	LastCheckedAt pgtype.Timestamptz `db:"last_checked_at" json:"lastCheckedAt"`
 	// Outcome of the last quality evaluation: unknown (never checked), passed, failed (contract violated), degraded (warn-only rule violated).
-	ValidationStatus string `db:"validation_status" json:"validationStatus"`
+	ValidationStatus string      `db:"validation_status" json:"validationStatus"`
+	AttributeSchema  []byte      `db:"attribute_schema" json:"attributeSchema"`
+	RecordsEnabled   bool        `db:"records_enabled" json:"recordsEnabled"`
+	RecordsRelation  pgtype.Text `db:"records_relation" json:"recordsRelation"`
 }
 
 type GratiaDataProductReconciliation struct {
@@ -954,6 +957,13 @@ type GratiaKnowledgeChunk struct {
 	DocumentID   uuid.NullUUID `db:"document_id" json:"documentId"`
 }
 
+type GratiaKnowledgeDataProduct struct {
+	KnowledgeID          uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	DataProductID        uuid.UUID          `db:"data_product_id" json:"dataProductId"`
+	MaterializeOnReindex bool               `db:"materialize_on_reindex" json:"materializeOnReindex"`
+	CreatedAt            pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaKnowledgeDocument struct {
 	ID            uuid.UUID   `db:"id" json:"id"`
 	KnowledgeID   uuid.UUID   `db:"knowledge_id" json:"knowledgeId"`
@@ -1090,6 +1100,13 @@ type GratiaMCPServer struct {
 	Config    []byte             `db:"config" json:"config"`
 	CreatedAt pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaMetricsDataProductRecord struct {
+	DpsWithRelation   int64 `db:"dps_with_relation" json:"dpsWithRelation"`
+	DpsRecordsEnabled int64 `db:"dps_records_enabled" json:"dpsRecordsEnabled"`
+	KnowledgeDpLinks  int64 `db:"knowledge_dp_links" json:"knowledgeDpLinks"`
+	MaterializeLinks  int64 `db:"materialize_links" json:"materializeLinks"`
 }
 
 // Agent API/embed channels inventory for Grafana (no key hashes).

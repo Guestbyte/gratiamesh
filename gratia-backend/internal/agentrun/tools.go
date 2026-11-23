@@ -113,11 +113,13 @@ func BuildToolset(
 	}
 
 	if len(primary.DataProductIds) > 0 || len(primary.GlossaryIds) > 0 {
-		toolList = append(toolList, tools.CatalogTools(tools.CatalogToolDeps{
+		catDeps := tools.CatalogToolDeps{
 			Queries:        queries,
 			DataProductIDs: primary.DataProductIds,
 			GlossaryIDs:    primary.GlossaryIds,
-		})...)
+		}
+		toolList = append(toolList, tools.CatalogTools(catDeps)...)
+		toolList = append(toolList, tools.RecordTools(catDeps)...)
 	}
 
 	if queries != nil {

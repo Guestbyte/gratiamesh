@@ -54,6 +54,10 @@ type CertifyInput struct {
 	RelType              string
 	RelSource            string
 	RelTarget            string
+	// Records contract (PLAN_DATA_PRODUCT_RECORDS).
+	RecordsEnabled   bool
+	AttributeSchema  AttributeSchema
+	RequireAttrSchema bool
 }
 
 // CertifyGate runs the checklist and returns the outcome. It never throws:
@@ -163,6 +167,30 @@ func CertifyGate(in CertifyInput) GateOutcome {
 			}
 		}
 		items = append(items, shapeItems...)
+	}
+
+	if in.RecordsEnabled || in.RequireAttrSchema {
+		if len(in.AttributeSchema.Fields) == 0 {
+			hard++
+			items = append(items, ContractItem{
+				Key: "attribute_schema_present", Label: "Attribute schema",
+				Passed: false, Severity: "error",
+				Detail: "Record-bearing data products require an attribute_schema before production.",
+			})
+		} else if err := ValidateAttributeSchema(in.AttributeSchema); err != nil {
+			hard++
+			items = append(items, ContractItem{
+				Key: "attribute_schema_valid", Label: "Attribute schema valid",
+				Passed: false, Severity: "error",
+				Detail: err.Error(),
+			})
+		} else {
+			items = append(items, ContractItem{
+				Key: "attribute_schema_valid", Label: "Attribute schema",
+				Passed: true, Severity: "ok",
+				Detail: fmt.Sprintf("%d field(s) declared.", len(in.AttributeSchema.Fields)),
+			})
+		}
 	}
 
 	return GateOutcome{

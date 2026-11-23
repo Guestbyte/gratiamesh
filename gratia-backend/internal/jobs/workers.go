@@ -55,6 +55,7 @@ const (
 	KindKnowledgeEmbeddingSnapshot = "KnowledgeEmbeddingSnapshotJob"
 	KindKnowledgeEmbeddingRestore  = "KnowledgeEmbeddingRestoreJob"
 	KindSandboxHelperInvoke        = "SandboxHelperInvokeJob"
+	KindMaterializeRecords         = "MaterializeRecordsJob"
 )
 
 // ErrPermanent marks an error as non-retryable. Wrap with %w so callers can

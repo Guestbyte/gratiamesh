@@ -1,0 +1,170 @@
+package dataproducts
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func isPGIdent(name string) bool {
+	n := strings.ToLower(strings.TrimSpace(name))
+	if n == "" || len(n) > 63 {
+		return false
+	}
+	for i, r := range n {
+		ok := (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_'
+		if i == 0 && (r < 'a' || r > 'z') {
+			return false
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func quoteIdent(name string) (string, error) {
+	n := strings.ToLower(strings.TrimSpace(name))
+	if !isPGIdent(n) {
+		return "", fmt.Errorf("invalid identifier %q", name)
+	}
+	return `"` + n + `"`, nil
+}
+
+func quoteConstraint(name string) string {
+	n := strings.ToLower(name)
+	var b strings.Builder
+	for _, r := range n {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	out := b.String()
+	if len(out) > 60 {
+		out = out[:60]
+	}
+	if out == "" {
+		out = "c"
+	}
+	return `"` + out + `"`
+}
+
+// CreateRecordsTable creates gratia_records.<rel> for a certified DP.
+func CreateRecordsTable(ctx context.Context, pool *pgxpool.Pool, relation string, schema AttributeSchema) error {
+	if pool == nil {
+		return fmt.Errorf("ddl: nil pool")
+	}
+	rel, err := quoteIdent(relation)
+	if err != nil {
+		return err
+	}
+	cols := []string{
+		`id UUID PRIMARY KEY DEFAULT gen_random_uuid()`,
+		`external_key TEXT NOT NULL`,
+		`document_id UUID`,
+		`source TEXT NOT NULL DEFAULT 'api'`,
+		`source_missing BOOLEAN NOT NULL DEFAULT false`,
+		`override_fields TEXT[] NOT NULL DEFAULT '{}'`,
+		`deleted_at TIMESTAMPTZ`,
+		`created_at TIMESTAMPTZ NOT NULL DEFAULT now()`,
+		`updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`,
+		`created_by UUID`,
+	}
+	for _, f := range UserFieldsExcludingSystem(schema) {
+		_, pgType, err := NormalizeType(f.Type)
+		if err != nil {
+			return err
+		}
+		cname, err := quoteIdent(strings.ToLower(f.Name))
+		if err != nil {
+			return err
+		}
+		cols = append(cols, fmt.Sprintf("%s %s", cname, pgType))
+	}
+	sql := fmt.Sprintf(
+		`CREATE TABLE IF NOT EXISTS gratia_records.%s (%s, CONSTRAINT %s UNIQUE (external_key))`,
+		rel, strings.Join(cols, ", "), quoteConstraint(relation+"_external_key_key"),
+	)
+	if _, err := pool.Exec(ctx, sql); err != nil {
+		return fmt.Errorf("create records table: %w", err)
+	}
+	idxSQL := []string{
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (document_id) WHERE document_id IS NOT NULL`, quoteConstraint(relation+"_document_id_idx"), rel),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (updated_at)`, quoteConstraint(relation+"_updated_at_idx"), rel),
+		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (external_key) WHERE deleted_at IS NULL`, quoteConstraint(relation+"_alive_ek_idx"), rel),
+	}
+	for _, f := range UserFieldsExcludingSystem(schema) {
+		if strings.EqualFold(f.Index, "btree") || f.Unique {
+			cname, err := quoteIdent(strings.ToLower(f.Name))
+			if err != nil {
+				return err
+			}
+			idxSQL = append(idxSQL, fmt.Sprintf(
+				`CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (%s) WHERE deleted_at IS NULL`,
+				quoteConstraint(relation+"_"+strings.ToLower(f.Name)+"_idx"), rel, cname,
+			))
+		}
+	}
+	for _, q := range idxSQL {
+		if _, err := pool.Exec(ctx, q); err != nil {
+			return fmt.Errorf("create index: %w", err)
+		}
+	}
+	return nil
+}
+
+// AddColumn ALTER ADD for schema evolution.
+func AddColumn(ctx context.Context, pool *pgxpool.Pool, relation, fieldName, fieldType string) error {
+	rel, err := quoteIdent(relation)
+	if err != nil {
+		return err
+	}
+	cname, err := quoteIdent(strings.ToLower(fieldName))
+	if err != nil {
+		return err
+	}
+	_, pgType, err := NormalizeType(fieldType)
+	if err != nil {
+		return err
+	}
+	sql := fmt.Sprintf(`ALTER TABLE gratia_records.%s ADD COLUMN IF NOT EXISTS %s %s`, rel, cname, pgType)
+	if _, err := pool.Exec(ctx, sql); err != nil {
+		return fmt.Errorf("add column: %w", err)
+	}
+	return nil
+}
+
+// DropColumn ALTER DROP — destructive.
+func DropColumn(ctx context.Context, pool *pgxpool.Pool, relation, fieldName string) error {
+	rel, err := quoteIdent(relation)
+	if err != nil {
+		return err
+	}
+	cname, err := quoteIdent(strings.ToLower(fieldName))
+	if err != nil {
+		return err
+	}
+	if _, sys := reservedSystemCols[strings.ToLower(fieldName)]; sys {
+		return fmt.Errorf("cannot drop system column %q", fieldName)
+	}
+	sql := fmt.Sprintf(`ALTER TABLE gratia_records.%s DROP COLUMN IF EXISTS %s`, rel, cname)
+	if _, err := pool.Exec(ctx, sql); err != nil {
+		return fmt.Errorf("drop column: %w", err)
+	}
+	return nil
+}
+
+// RelationExists reports whether gratia_records.<relation> exists.
+func RelationExists(ctx context.Context, pool *pgxpool.Pool, relation string) (bool, error) {
+	var ok bool
+	err := pool.QueryRow(ctx,
+		`SELECT EXISTS (
+			SELECT 1 FROM information_schema.tables
+			WHERE table_schema = 'gratia_records' AND table_name = $1
+		)`, relation).Scan(&ok)
+	return ok, err
+}

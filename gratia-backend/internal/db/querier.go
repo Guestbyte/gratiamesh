@@ -216,6 +216,7 @@ type Querier interface {
 	DeleteGraphNode(ctx context.Context, arg DeleteGraphNodeParams) error
 	DeleteKnowledge(ctx context.Context, id uuid.UUID) (pgtype.Text, error)
 	DeleteKnowledgeByOwner(ctx context.Context, arg DeleteKnowledgeByOwnerParams) (pgtype.Text, error)
+	DeleteKnowledgeDataProductLink(ctx context.Context, arg DeleteKnowledgeDataProductLinkParams) error
 	DeleteKnowledgeDocument(ctx context.Context, id uuid.UUID) (pgtype.Text, error)
 	DeleteLLM(ctx context.Context, id uuid.UUID) error
 	DeleteLLMProvider(ctx context.Context, id uuid.UUID) error
@@ -427,6 +428,7 @@ type Querier interface {
 	ListDataAgents(ctx context.Context, arg ListDataAgentsParams) ([]GratiaDataAgent, error)
 	ListDataLineageByDataProduct(ctx context.Context, dataProductID uuid.UUID) ([]GratiaDataLineage, error)
 	ListDataLineageByKnowledge(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaDataLineage, error)
+	ListDataProductKnowledgeLinks(ctx context.Context, dataProductID uuid.UUID) ([]GratiaKnowledgeDataProduct, error)
 	ListDataProductsByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaDataProduct, error)
 	ListDataProductsByKnowledge(ctx context.Context, arg ListDataProductsByKnowledgeParams) ([]GratiaDataProduct, error)
 	ListDataRetrievers(ctx context.Context) ([]GratiaDataRetriever, error)
@@ -465,6 +467,7 @@ type Querier interface {
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
 	ListFeedbackByUserAndMessageIDs(ctx context.Context, arg ListFeedbackByUserAndMessageIDsParams) ([]GratiaFeedback, error)
 	ListGlossaryByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaGlossary, error)
+	ListGlossaryByKnowledgeAnyStatus(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaGlossary, error)
 	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
 	ListGraphEdgesForRender(ctx context.Context, knowledgeID uuid.UUID) ([]ListGraphEdgesForRenderRow, error)
 	ListGraphKnowledgeIDsLinkedTo(ctx context.Context, sourceID uuid.UUID) ([]uuid.UUID, error)
@@ -477,6 +480,7 @@ type Querier interface {
 	ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([]GratiaKnowledge, error)
 	ListKnowledgeByOwner(ctx context.Context, arg ListKnowledgeByOwnerParams) ([]GratiaKnowledge, error)
 	ListKnowledgeChunkStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeChunkStorageStatsRow, error)
+	ListKnowledgeDataProductLinks(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDataProduct, error)
 	ListKnowledgeDocumentStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeDocumentStorageStatsRow, error)
 	ListKnowledgeDocuments(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDocument, error)
 	ListKnowledgeDocumentsWithSourceURI(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDocument, error)
@@ -498,6 +502,7 @@ type Querier interface {
 	ListLLMProvidersWithPlainAPIKey(ctx context.Context, limit int32) ([]ListLLMProvidersWithPlainAPIKeyRow, error)
 	ListLLMs(ctx context.Context) ([]GratiaLLM, error)
 	ListMCPServers(ctx context.Context) ([]GratiaMCPServer, error)
+	ListMaterializeLinksForKnowledge(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDataProduct, error)
 	ListMemoriesForAgent(ctx context.Context, agentID uuid.UUID) ([]ListMemoriesForAgentRow, error)
 	ListOIDCGroupMaps(ctx context.Context, providerID uuid.UUID) ([]GratiaOIDCGroupMap, error)
 	ListOIDCProviders(ctx context.Context) ([]GratiaOIDCProvider, error)
@@ -648,8 +653,10 @@ type Querier interface {
 	UpdateConfigImportFailed(ctx context.Context, arg UpdateConfigImportFailedParams) (GratiaConfigImport, error)
 	UpdateDataAgent(ctx context.Context, arg UpdateDataAgentParams) (GratiaDataAgent, error)
 	UpdateDataAgentStatus(ctx context.Context, arg UpdateDataAgentStatusParams) (GratiaDataAgent, error)
+	UpdateDataProductAttributeSchema(ctx context.Context, arg UpdateDataProductAttributeSchemaParams) (GratiaDataProduct, error)
 	UpdateDataProductCertify(ctx context.Context, arg UpdateDataProductCertifyParams) (GratiaDataProduct, error)
 	UpdateDataProductQuality(ctx context.Context, arg UpdateDataProductQualityParams) (GratiaDataProduct, error)
+	UpdateDataProductRecordsRelation(ctx context.Context, arg UpdateDataProductRecordsRelationParams) (GratiaDataProduct, error)
 	UpdateDataProductStatus(ctx context.Context, arg UpdateDataProductStatusParams) (GratiaDataProduct, error)
 	UpdateDataRetention(ctx context.Context, arg UpdateDataRetentionParams) (GratiaDataRetention, error)
 	UpdateDataRetriever(ctx context.Context, arg UpdateDataRetrieverParams) (GratiaDataRetriever, error)
@@ -669,6 +676,7 @@ type Querier interface {
 	UpdateEvalSuiteNextRun(ctx context.Context, arg UpdateEvalSuiteNextRunParams) (GratiaEvalSuite, error)
 	UpdateEvalSuiteSchedule(ctx context.Context, arg UpdateEvalSuiteScheduleParams) (GratiaEvalSuite, error)
 	UpdateEvalSuiteTargetOverrides(ctx context.Context, arg UpdateEvalSuiteTargetOverridesParams) (GratiaEvalSuite, error)
+	UpdateGlossaryPublish(ctx context.Context, arg UpdateGlossaryPublishParams) (GratiaGlossary, error)
 	UpdateGraphKnowledgeSettings(ctx context.Context, arg UpdateGraphKnowledgeSettingsParams) (GratiaKnowledge, error)
 	UpdateGraphMutationStatus(ctx context.Context, arg UpdateGraphMutationStatusParams) error
 	UpdateGraphNode(ctx context.Context, arg UpdateGraphNodeParams) (GratiaKnowledgeGraphNode, error)
@@ -724,6 +732,7 @@ type Querier interface {
 	// Idempotent add for GraphRAG extraction (parallel chunks share entity names).
 	// On conflict keep the existing row; touch updated_at so RETURNING always yields a row.
 	UpsertGraphNode(ctx context.Context, arg UpsertGraphNodeParams) (GratiaKnowledgeGraphNode, error)
+	UpsertKnowledgeDataProductLink(ctx context.Context, arg UpsertKnowledgeDataProductLinkParams) (GratiaKnowledgeDataProduct, error)
 	UpsertMessageFeedback(ctx context.Context, arg UpsertMessageFeedbackParams) (GratiaFeedback, error)
 	UpsertToolHTTPEndpoint(ctx context.Context, arg UpsertToolHTTPEndpointParams) (GratiaToolHTTPEndpoint, error)
 	// Inserts a fresh cache row. On key conflict: reclaim if expired; otherwise

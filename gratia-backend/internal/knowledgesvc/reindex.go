@@ -145,6 +145,7 @@ func reindexKnowledgeUnlockedLocked(ctx context.Context, q *db.Queries, knowledg
 
 	_ = RefreshKnowledgeStatus(ctx, q, knowledgeID)
 	MaybeEnqueueDiscoverKnowledge(ctx, q, knowledgeID, "reindex")
+	MaybeEnqueueMaterializeRecords(ctx, q, knowledgeID)
 	if k, e := q.GetKnowledgeByID(ctx, knowledgeID); e == nil {
 		res.Status = k.Status
 	}

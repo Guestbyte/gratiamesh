@@ -471,6 +471,8 @@ func (r *Runner) workerFor(kind string) func(context.Context, *Job) error {
 		return (&KnowledgeEmbeddingSnapshotWorker{Queries: r.Queries}).Work
 	case KindKnowledgeEmbeddingRestore:
 		return (&KnowledgeEmbeddingRestoreWorker{Queries: r.Queries}).Work
+	case KindMaterializeRecords:
+		return (&materializeRecordsWorker{q: r.Queries}).Work
 	case KindSandboxHelperInvoke:
 		return (&SandboxHelperInvokeWorker{Queries: r.Queries}).Work
 	default:

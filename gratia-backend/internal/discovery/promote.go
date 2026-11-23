@@ -120,13 +120,15 @@ func promoteGlossary(ctx context.Context, q *db.Queries, finding db.GratiaDiscov
 		KnowledgeID:   uuid.NullUUID{UUID: finding.KnowledgeID, Valid: true},
 		DataProductID: uuid.NullUUID{},
 		OwnerFunction: owner,
-		Status:        "production",
-		ApprovedBy:    approvedBy,
-		ApprovedAt:    now,
+		Status:        "in_review",
+		ApprovedBy:    uuid.NullUUID{},
+		ApprovedAt:    pgtype.Timestamptz{},
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("upsert glossary: %w", err)
 	}
+	_ = approvedBy
+	_ = now
 	return row.ID, nil
 }
 
@@ -182,6 +184,14 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 
 	// Insert as in_review (not a blind production claim). The CertifyGate
 	// below decides whether this row may be promoted in the same call.
+	var evidence map[string]any
+	if len(finding.Evidence) > 0 {
+		_ = json.Unmarshal(finding.Evidence, &evidence)
+	}
+	draft := dataproducts.SuggestedSchemaFromEvidence(evidence, payload)
+	schemaRaw, _ := dataproducts.MarshalAttributeSchema(draft)
+	recordsEnabled := kind == "entity" || kind == "event" || kind == "tabular" || kind == "document"
+
 	row, err := q.InsertDataProduct(ctx, db.InsertDataProductParams{
 		Name:          uniqueDPName(name, finding.ID),
 		DisplayName:   display,
@@ -199,6 +209,19 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("insert data_product: %w", err)
 	}
+	if len(draft.Fields) > 0 || recordsEnabled {
+		_, _ = q.UpdateDataProductAttributeSchema(ctx, db.UpdateDataProductAttributeSchemaParams{
+			ID:              row.ID,
+			AttributeSchema: schemaRaw,
+			RecordsEnabled:  pgtype.Bool{Bool: recordsEnabled, Valid: true},
+		})
+		row, _ = q.GetDataProductByID(ctx, row.ID)
+	}
+	_, _ = q.UpsertKnowledgeDataProductLink(ctx, db.UpsertKnowledgeDataProductLinkParams{
+		KnowledgeID:          finding.KnowledgeID,
+		DataProductID:        row.ID,
+		MaterializeOnReindex: false,
+	})
 
 	// Record lineage: the DP is derived from this discovery finding.
 	_, lerr := q.InsertDataLineage(ctx, db.InsertDataLineageParams{
@@ -215,6 +238,7 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 	// Run the CertifyGate. For metric candidates with missing formula/grain
 	// or no owner, the row stays in_review and the finding keeps
 	// promoted_to unset so the admin can re-certify after fixing payload.
+	attrForGate, _ := dataproducts.ParseAttributeSchema(row.AttributeSchema)
 	gate := dataproducts.CertifyGate(dataproducts.CertifyInput{
 		Kind:                    kind,
 		Formula:                 stringField(payload, "formula"),
@@ -230,6 +254,9 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 		RelType:                 firstNonEmpty(stringField(payload, "rel_type"), stringField(payload, "relation")),
 		RelSource:               firstNonEmpty(stringField(payload, "source"), stringField(payload, "from")),
 		RelTarget:               firstNonEmpty(stringField(payload, "target"), stringField(payload, "to")),
+		RecordsEnabled:          row.RecordsEnabled,
+		AttributeSchema:         attrForGate,
+		RequireAttrSchema:       row.RecordsEnabled,
 	})
 	if gate.Passed {
 		_, uerr := q.UpdateDataProductCertify(ctx, db.UpdateDataProductCertifyParams{
@@ -240,6 +267,18 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 		})
 		if uerr != nil {
 			return uuid.Nil, fmt.Errorf("certify data_product: %w", uerr)
+		}
+		if row.RecordsEnabled {
+			attr, _ := dataproducts.ParseAttributeSchema(row.AttributeSchema)
+			relName := dataproducts.SanitizeRelationName(row.Name)
+			if err := dataproducts.CreateRecordsTable(ctx, db.Pool, relName, attr); err != nil {
+				return uuid.Nil, fmt.Errorf("create records table: %w", err)
+			}
+			_, _ = q.UpdateDataProductRecordsRelation(ctx, db.UpdateDataProductRecordsRelationParams{
+				ID:              row.ID,
+				RecordsRelation: pgtype.Text{String: "gratia_records." + relName, Valid: true},
+				Status:          pgtype.Text{String: "production", Valid: true},
+			})
 		}
 		_ = MaybeMaterializeGraphEntity(ctx, q, finding.KnowledgeID, kind, display, row.Name)
 	}
