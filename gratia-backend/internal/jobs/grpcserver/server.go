@@ -19,6 +19,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"sync"
 	"time"
 
 	"google.golang.org/grpc"
@@ -39,6 +40,7 @@ type Enqueuer interface {
 // health and reflection so workers can be probed on the gRPC port.
 type Server struct {
 	grpc    *grpc.Server
+	mu      sync.RWMutex
 	address string
 	enq     Enqueuer
 }
@@ -58,17 +60,27 @@ func New(address string, enq Enqueuer) *Server {
 
 // Addr returns the bound address. Only meaningful after Serve has run
 // and resolved the listener.
-func (s *Server) Addr() string { return s.address }
+func (s *Server) Addr() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.address
+}
 
 // Serve binds and blocks until the gRPC server exits. The returned
 // error is non-nil only when the listener fails to bind.
 func (s *Server) Serve() error {
-	lis, err := net.Listen("tcp", s.address)
+	s.mu.RLock()
+	bind := s.address
+	s.mu.RUnlock()
+	lis, err := net.Listen("tcp", bind)
 	if err != nil {
-		return fmt.Errorf("grpcserver: listen %s: %w", s.address, err)
+		return fmt.Errorf("grpcserver: listen %s: %w", bind, err)
 	}
+	s.mu.Lock()
 	s.address = lis.Addr().String()
-	log.Printf("[grpcserver] listening on %s", s.address)
+	addr := s.address
+	s.mu.Unlock()
+	log.Printf("[grpcserver] listening on %s", addr)
 	return s.grpc.Serve(lis)
 }
 

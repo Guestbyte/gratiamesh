@@ -64,13 +64,11 @@ func TestListenNotifyLoop_WakesOnNotify(t *testing.T) {
 
 	conn, err := openNotifyConn(ctx)
 	require.NoError(t, err)
-	t.Cleanup(func() {
-		cancel()
-		_ = conn.Close(context.Background())
-	})
 
 	woke := make(chan struct{}, 1)
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		_ = listenNotifyLoop(ctx, conn, func() {
 			select {
 			case woke <- struct{}{}:
@@ -88,4 +86,13 @@ func TestListenNotifyLoop_WakesOnNotify(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("timeout waiting for LISTEN notification")
 	}
+
+	// Cancel first so WaitForNotification returns before Close (avoids pgx race).
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timeout waiting for listenNotifyLoop exit")
+	}
+	require.NoError(t, conn.Close(context.Background()))
 }
