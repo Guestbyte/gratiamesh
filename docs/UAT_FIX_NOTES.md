@@ -425,6 +425,9 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [ ] UAT-006 Knowledge chip → open ficha (`?id=` deep link)
 - [ ] UAT-007 copy/UX: round ≠ tool call; error names which cap; optional `max_tool_calls`
 - [ ] UAT-007 verify live `run_budget` JSON on agent that hit the stop (saved vs form)
+- [ ] UAT-008 outbound Actions menu: confirm open/clip/@click.outside on prod
+- [ ] UAT-008 toast + `res.ok` on Test / toggle / delete outbound
+- [ ] UAT-008 optional: chevron + `data-testid` parity with inbound Actions
 
 ---
 
@@ -579,6 +582,71 @@ UI: “Max tool rounds” **sin** hint (doom-loop sí tiene hint de identical to
 
 ---
 
+## UAT-008 — Outbound webhooks: no se puede “controlar”; Actions no funciona
+
+| | |
+|--|--|
+| **Estado** | `discuss` (repro UI pendiente — stack local down + computerUse blocked en esta sesión) |
+| **Superficie** | Operate → Webhooks → **Salientes** · `webhooks.astro` + `public/lib/admin/webhooks.js` |
+| **Síntoma** | “No puedo controlar los webhooks outbound, el action no funciona.” |
+
+### Apunte (usuario)
+
+> no puedo controlar los webhooks outbound , el action no funciona
+
+Interpretación más probable: columna **Acciones** del tab Outbound (Deliveries / Test / Edit / Rotate / Delete) y/o el switch Enabled — no el `action_type` de inbound (`agent_prompt` / `tool_invoke`).
+
+### Qué hay hoy
+
+| Control | UI | API | Feedback |
+|---------|----|-----|----------|
+| Acciones ▾ | `outboundActionMenu` + panel | — | Panel CSS `display:none` + `--open` |
+| Deliveries | `openOutboundDetail` | `GET …/subscriptions/{id}/deliveries` | Modal |
+| Test | `testOutbound` | `POST …/subscriptions/{id}/test` | **Silencio** si detail cerrado; sin toast error |
+| Edit | `openOutboundEdit` | form → `PATCH` | Modal |
+| Rotate | `rotateOutboundSecret` | `POST …/rotate-secret` | Confirm + secret modal |
+| Delete | `deleteOutbound` | `DELETE` | Confirm; **ignora** `!res.ok` |
+| Enabled switch | `toggleOutboundEnabled` | `PATCH {enabled}` | **Ignora** `!res.ok`; sin toast |
+
+Backend PATCH/list/create de subscriptions en `webhooks_subscriptions_admin.go` **existe** y es coherente (partial `enabled` OK). No hay evidencia de “API ausente”.
+
+### Hipótesis (orden)
+
+1. **Menú Acciones parece muerto (clip / outside)**  
+   - `PageStyles.astro`: `.g2-table-wrap--menus .g2-menu__panel { top:auto; bottom: calc(100% + 4px) }` → menú abre **hacia arriba**. Primeras filas / cerca del header pueden quedar **recortadas** (`g2-main` usa `overflow-x: clip`).  
+   - Cada fila: `@click.outside="outboundActionMenu = ''"` (clear incondicional). Knowledge ya usa el patrón seguro `catalogMenu === id ? '' : catalogMenu`. Race multi-fila puede cerrar el menú al abrir.  
+   - Inbound usa el mismo patrón — si inbound Acciones sí abre y outbound no, priorizar clip (posición tab / filas) o falta de chevron/feedback visual.
+
+2. **“Controlar” = Test / toggle sin feedback**  
+   Usuario pulsa Test o el switch → nada visible → “no funciona”. Código confirma: `testOutbound` no llama `gmToast`; toggle no chequea `res.ok`.
+
+3. **Edit/save falla por validación** (menos probable si “action” = menú)  
+   `ValidateTargetURL` / events / filter UUIDs — error solo en `outboundFormError` dentro del modal.
+
+4. **Confusión inbound `action_type`**  
+   Outbound no tiene Action type; solo events + filters. Si el usuario buscaba “action” en outbound form → gap de copy/producto, no bug de runtime.
+
+### Dirección de fix (propuesta)
+
+| P | Cambio |
+|---|--------|
+| P0 | Repro en prod: Acciones abre ¿sí/no? ¿clipped? Comparar inbound. |
+| P0 | `@click.outside` como Knowledge: solo clear si `outboundActionMenu === row.id` (y mismo en inbound). |
+| P0 | Menú: `overflow: visible` en cadena + abrir abajo si no hay espacio arriba (o portal). |
+| P1 | `gmToast` success/error en Test / toggle / delete / rotate; `if (!res.ok)` + mensaje. |
+| P1 | Outbound Acciones: chevron + `data-testid` parity inbound; E2E click Edit. |
+| P2 | Copy: hint de que outbound se controla por Enabled + events (no “action type”). |
+
+### Complejidad
+
+`S` / ~40–120 (outside fix + toast + optional menu placement) / risk low / `webhooks.astro`, `webhooks.js`, `PageStyles` / verify: E2E outbound Acciones → Edit modal; toggle 403 shows toast; Test toast.
+
+### Verificación pendiente
+
+- Live click Acciones en prod/staging (esta sesión no pudo: `bare-compose-up` falló por `AI_MEMORY_ROOT_TOKEN`; computerUse spend limit).
+
+---
+
 ## Changelog del doc
 
 | Fecha (Europe/Madrid) | Cambio |
@@ -588,3 +656,4 @@ UI: “Max tool rounds” **sin** hint (doom-loop sí tiene hint de identical to
 | 2026-11-23 | Alta UAT-005 (Agents list/Try/Channels/Save/latency; curl ch_* validado 200 en prod) |
 | 2026-11-23 | Alta UAT-006 (Trace 0 ms bug, accordions, Try activity/citations, link Knowledge); nota tools Trace OK |
 | 2026-11-23 | Alta UAT-007 (max tool rounds vs 76 tools: semántica round≠call + mensaje genérico) |
+| 2026-11-23 | Alta UAT-008 (outbound Acciones / control: clip+outside+silent Test/toggle) |
