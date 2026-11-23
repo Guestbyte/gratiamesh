@@ -107,10 +107,10 @@ func getGraphNodeTool(deps GraphToolDeps) agents.Tool {
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"knowledge_id":  map[string]interface{}{"type": "string"},
-				"node_id":       map[string]interface{}{"type": "string"},
-				"name":          map[string]interface{}{"type": "string"},
-				"label":         map[string]interface{}{"type": "string", "description": "Optional entity type filter when resolving by name"},
+				"knowledge_id": map[string]interface{}{"type": "string"},
+				"node_id":      map[string]interface{}{"type": "string"},
+				"name":         map[string]interface{}{"type": "string"},
+				"label":        map[string]interface{}{"type": "string", "description": "Optional entity type filter when resolving by name"},
 			},
 			"required": []string{"knowledge_id"},
 		},
@@ -158,13 +158,13 @@ func getGraphNodeTool(deps GraphToolDeps) agents.Tool {
 				props = map[string]any{}
 			}
 			out, _ := json.Marshal(map[string]any{
-				"found":         true,
-				"node_id":       n.ID,
-				"knowledge_id":  n.KnowledgeID,
-				"label":         n.Label,
-				"name":          n.Name,
-				"properties":    props,
-				"version":       n.Version,
+				"found":        true,
+				"node_id":      n.ID,
+				"knowledge_id": n.KnowledgeID,
+				"label":        n.Label,
+				"name":         n.Name,
+				"properties":   props,
+				"version":      n.Version,
 			})
 			return string(out), nil
 		},
@@ -233,8 +233,8 @@ func traverseGraphTool(deps GraphToolDeps) agents.Tool {
 				walk = walk[:30]
 			}
 			b, _ := json.Marshal(map[string]any{
-				"nodes": walk,
-				"count": len(walk),
+				"nodes":  walk,
+				"count":  len(walk),
 				"capped": len(walk) >= 30,
 			})
 			return string(b), nil
@@ -249,9 +249,9 @@ func describeGraphEdgesTool(deps GraphToolDeps) agents.Tool {
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"knowledge_id":  map[string]interface{}{"type": "string"},
-				"node_id":       map[string]interface{}{"type": "string"},
-				"name":          map[string]interface{}{"type": "string"},
+				"knowledge_id": map[string]interface{}{"type": "string"},
+				"node_id":      map[string]interface{}{"type": "string"},
+				"name":         map[string]interface{}{"type": "string"},
 			},
 			"required": []string{"knowledge_id"},
 		},
@@ -281,8 +281,8 @@ func describeGraphEdgesTool(deps GraphToolDeps) agents.Tool {
 			}
 			available, _ := deps.Repo.ListDistinctRelTypes(ctx, kid)
 			out, _ := json.Marshal(map[string]any{
-				"node_id":            startID,
-				"edge_types":         edges,
+				"node_id":             startID,
+				"edge_types":          edges,
 				"available_rel_types": available,
 			})
 			return string(out), nil

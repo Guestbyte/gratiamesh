@@ -8,10 +8,10 @@ import (
 )
 
 type RateLimiter struct {
-	requests   map[string][]time.Time
-	mu         sync.RWMutex
-	limit      int
-	window     time.Duration
+	requests map[string][]time.Time
+	mu       sync.RWMutex
+	limit    int
+	window   time.Duration
 	// maxTracked bounds how many distinct buckets the limiter will hold before
 	// opportunistically sweeping expired ones (see allow).
 	maxTracked int

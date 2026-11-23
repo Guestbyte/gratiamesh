@@ -120,7 +120,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Parameters:  openapi3.Parameters{knowledgeIDParam},
 		Responses: map[int]docs.Response{
-			http.StatusAccepted:      {Description: "Jobs encolados", Value: docs.GenericObject()},
+			http.StatusAccepted:     {Description: "Jobs encolados", Value: docs.GenericObject()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 			http.StatusForbidden:    docs.AdminRequired(),
 		},

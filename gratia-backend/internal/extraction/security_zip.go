@@ -13,7 +13,7 @@ const (
 	MaxZipEntries          = 10_000
 	MaxZipUncompressed     = 200 << 20 // 200 MiB total uncompressed
 	MaxZipSingleEntry      = 50 << 20  // 50 MiB per entry
-	MaxZipCompressionRatio = 100      // uncompressed/compressed per entry
+	MaxZipCompressionRatio = 100       // uncompressed/compressed per entry
 )
 
 // openZipLimited validates a ZIP payload against bomb limits and returns a reader.

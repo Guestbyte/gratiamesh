@@ -3,10 +3,6 @@ package operator
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
-	"strconv"
-	"strings"
 	"github.com/docker/docker/api/types/container"
 	"github.com/docker/docker/api/types/filters"
 	dockerimage "github.com/docker/docker/api/types/image"
@@ -14,13 +10,17 @@ import (
 	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/client"
 	"github.com/docker/go-connections/nat"
+	"io"
+	"os"
+	"strconv"
+	"strings"
 )
 
 const (
-	labelSandbox     = "gratiamesh.sandbox"
-	labelSandboxName = "gratiamesh.sandbox.name"
-	envDockerNetInternal = "GRATIA_MCP_DOCKER_NETWORK_INTERNAL"
-	envDockerNetWeb      = "GRATIA_MCP_DOCKER_NETWORK_WEB"
+	labelSandbox             = "gratiamesh.sandbox"
+	labelSandboxName         = "gratiamesh.sandbox.name"
+	envDockerNetInternal     = "GRATIA_MCP_DOCKER_NETWORK_INTERNAL"
+	envDockerNetWeb          = "GRATIA_MCP_DOCKER_NETWORK_WEB"
 	defaultDockerNetInternal = "gratiamesh_mcp_isolated"
 	defaultDockerNetWeb      = "gratiamesh_mcp_web"
 )
@@ -147,11 +147,11 @@ func (o *dockerOperator) Deploy(ctx context.Context, in DeployInput) (DeployResu
 			{Type: mount.TypeTmpfs, Target: "/tmp"},
 		},
 		Resources: container.Resources{
-			NanoCPUs: nanoCPU,
-			Memory:   memBytes,
+			NanoCPUs:  nanoCPU,
+			Memory:    memBytes,
 			PidsLimit: dockerInt64Ptr(256),
 		},
-		SecurityOpt: []string{"no-new-privileges:true"},
+		SecurityOpt:   []string{"no-new-privileges:true"},
 		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyUnlessStopped},
 	}
 	if nanoCPU > 0 {

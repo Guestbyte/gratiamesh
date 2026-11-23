@@ -31,13 +31,13 @@ func init() {
 
 func actionGetSandboxCommand(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
 	var params struct {
-		SandboxID      string `json:"sandbox_id"`
-		SandboxName    string `json:"sandbox_name"`
-		ID             string `json:"id"`
-		Name           string `json:"name"`
-		CommandID      string `json:"command_id"`
-		CommandName    string `json:"command_name"`
-		IncludeSource  *bool  `json:"include_source"`
+		SandboxID     string `json:"sandbox_id"`
+		SandboxName   string `json:"sandbox_name"`
+		ID            string `json:"id"`
+		Name          string `json:"name"`
+		CommandID     string `json:"command_id"`
+		CommandName   string `json:"command_name"`
+		IncludeSource *bool  `json:"include_source"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -55,7 +55,7 @@ func actionGetSandboxCommand(ctx context.Context, queries *db.Queries, args json
 		includeSource = *params.IncludeSource
 	}
 	return encodeJSON(map[string]interface{}{
-		"command": sandboxCommandDetail(cmd, includeSource),
+		"command":     sandboxCommandDetail(cmd, includeSource),
 		"sandboxId":   sandbox.ID.String(),
 		"sandboxName": sandbox.Name,
 	})
@@ -131,8 +131,8 @@ func actionCreateSandboxCommand(ctx context.Context, queries *db.Queries, args j
 		Summary: fmt.Sprintf("created sandbox command on %s via platform assistant", sandbox.Name),
 	})
 	return encodeJSON(map[string]interface{}{
-		"created": true,
-		"command": sandboxCommandDetail(item, false),
+		"created":   true,
+		"command":   sandboxCommandDetail(item, false),
 		"sandboxId": sandbox.ID.String(), "sandboxName": sandbox.Name,
 	})
 }
@@ -228,8 +228,8 @@ func actionUpdateSandboxCommand(ctx context.Context, queries *db.Queries, args j
 	}
 	synced, syncErr := syncPlatformMCPToolsForCommand(ctx, queries, sandbox, item)
 	out := map[string]interface{}{
-		"updated": true,
-		"command": sandboxCommandDetail(item, false),
+		"updated":   true,
+		"command":   sandboxCommandDetail(item, false),
 		"sandboxId": sandbox.ID.String(), "sandboxName": sandbox.Name,
 		"mcpToolsSynced": synced,
 	}
@@ -279,7 +279,7 @@ func actionDeleteSandboxCommand(ctx context.Context, queries *db.Queries, args j
 	})
 	return encodeJSON(map[string]interface{}{
 		"deleted": true,
-		"id": cmd.ID.String(), "name": cmd.Name,
+		"id":      cmd.ID.String(), "name": cmd.Name,
 		"sandboxId": sandbox.ID.String(), "sandboxName": sandbox.Name,
 	})
 }
@@ -616,7 +616,7 @@ func syncPlatformMCPToolsForCommand(
 		_, err = q.UpdateTool(ctx, db.UpdateToolParams{
 			ID: tool.ID, Name: tool.Name, ToolType: tool.ToolType,
 			Description: pgtype.Text{String: desc, Valid: desc != ""},
-			Config: newCfg, Enabled: tool.Enabled,
+			Config:      newCfg, Enabled: tool.Enabled,
 		})
 		if err != nil {
 			return synced, fmt.Errorf("update tool %s: %w", tool.Name, err)

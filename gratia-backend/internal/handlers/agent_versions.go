@@ -21,12 +21,12 @@ import (
 // agentVersionJSON is the API shape for a version row (snapshot excluded in
 // list; included in detail).
 type agentVersionJSON struct {
-	ID            uuid.UUID  `json:"id"`
-	VersionNumber int32      `json:"versionNumber"`
-	Source        string     `json:"source"`
-	Notes         string     `json:"notes,omitempty"`
-	CreatedBy     string     `json:"createdBy,omitempty"`
-	CreatedAt     string     `json:"createdAt"`
+	ID            uuid.UUID `json:"id"`
+	VersionNumber int32     `json:"versionNumber"`
+	Source        string    `json:"source"`
+	Notes         string    `json:"notes,omitempty"`
+	CreatedBy     string    `json:"createdBy,omitempty"`
+	CreatedAt     string    `json:"createdAt"`
 	// Present only on GET detail.
 	ConfigSnapshot *map[string]any `json:"configSnapshot,omitempty"`
 	// Eval aggregates (F3): runs targeting this version.
@@ -35,11 +35,11 @@ type agentVersionJSON struct {
 }
 
 type agentVersionListResponse struct {
-	AgentID            uuid.UUID         `json:"agentId"`
-	LiveVersionNumber  int32             `json:"liveVersionNumber"`
-	HasPendingDraft    bool              `json:"hasPendingDraft"`
-	DraftSavedAt       string            `json:"draftSavedAt,omitempty"`
-	CurrentLiveVersion agentVersionJSON  `json:"currentLiveVersion"`
+	AgentID            uuid.UUID          `json:"agentId"`
+	LiveVersionNumber  int32              `json:"liveVersionNumber"`
+	HasPendingDraft    bool               `json:"hasPendingDraft"`
+	DraftSavedAt       string             `json:"draftSavedAt,omitempty"`
+	CurrentLiveVersion agentVersionJSON   `json:"currentLiveVersion"`
 	Versions           []agentVersionJSON `json:"versions"`
 }
 
@@ -298,10 +298,10 @@ func writeAgentVersionError(w http.ResponseWriter, err error) {
 
 func publishRestoreResponse(res agentversions.Result, action string) map[string]any {
 	return map[string]any{
-		"agentId":          res.Agent.ID,
-		"liveVersion":      res.Version.VersionNumber,
-		"previousVersion":  res.Version.VersionNumber - 1,
-		"source":           res.Version.Source,
-		"action":           action,
+		"agentId":         res.Agent.ID,
+		"liveVersion":     res.Version.VersionNumber,
+		"previousVersion": res.Version.VersionNumber - 1,
+		"source":          res.Version.Source,
+		"action":          action,
 	}
 }

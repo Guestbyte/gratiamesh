@@ -209,7 +209,6 @@ func resolveProviderKeyForSync(ctx context.Context, q *db.Queries, llm db.Gratia
 	return resolved.Value, nil
 }
 
-
 // enrichAzureLLMFromProvider fills BaseURL / azure_deployments from the shared
 // provider credential config when the LLM row omitted them.
 func enrichAzureLLMFromProvider(ctx context.Context, q *db.Queries, llm db.GratiaLLM) db.GratiaLLM {

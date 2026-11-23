@@ -152,11 +152,11 @@ func UploadMyKnowledge(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"knowledge_id":     k.ID,
-		"document_id":      doc.ID,
-		"status":           "pending",
-		"document_status":  "pending",
-		"queued":           true,
+		"knowledge_id":    k.ID,
+		"document_id":     doc.ID,
+		"status":          "pending",
+		"document_status": "pending",
+		"queued":          true,
 	})
 }
 

@@ -30,12 +30,12 @@ type AzureSearchHit struct {
 
 // AzureSearchProbeResult is returned by TestQuery / probe handlers.
 type AzureSearchProbeResult struct {
-	OK       bool              `json:"ok"`
-	Mode     string            `json:"mode"`
-	Hits     int               `json:"hits"`
-	Sample   []AzureSearchHit  `json:"sample,omitempty"`
-	Error    string            `json:"error,omitempty"`
-	Endpoint string            `json:"endpoint,omitempty"`
+	OK       bool             `json:"ok"`
+	Mode     string           `json:"mode"`
+	Hits     int              `json:"hits"`
+	Sample   []AzureSearchHit `json:"sample,omitempty"`
+	Error    string           `json:"error,omitempty"`
+	Endpoint string           `json:"endpoint,omitempty"`
 }
 
 // AzureSearchClient calls Azure AI Search index search or KB retrieve.
@@ -168,11 +168,11 @@ func (c *AzureSearchClient) retrieveKnowledgeBase(ctx context.Context, query str
 				},
 			},
 		},
-		"outputMode":                 "extractiveData",
-		"retrievalReasoningEffort":  map[string]string{"kind": "minimal"},
-		"includeActivity":           true,
-		"maxRuntimeInSeconds":        30,
-		"maxOutputDocuments":         top,
+		"outputMode":               "extractiveData",
+		"retrievalReasoningEffort": map[string]string{"kind": "minimal"},
+		"includeActivity":          true,
+		"maxRuntimeInSeconds":      30,
+		"maxOutputDocuments":       top,
 	}
 	raw, err := c.postJSON(ctx, path, body)
 	if err != nil {

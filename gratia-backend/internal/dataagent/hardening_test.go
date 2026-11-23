@@ -54,8 +54,8 @@ func TestHardening_StatementsContainAllFlags(t *testing.T) {
 }
 
 func TestHardening_NewFromEnv(t *testing.T) {
-	t.Setenv("K8S_POD_MEMORY_LIMIT_BYTES", "536870912")   // 512Mi
-	t.Setenv("K8S_POD_CPU_LIMIT_MILLICORES", "1000")      // 1 core
+	t.Setenv("K8S_POD_MEMORY_LIMIT_BYTES", "536870912") // 512Mi
+	t.Setenv("K8S_POD_CPU_LIMIT_MILLICORES", "1000")    // 1 core
 	h := NewHardening()
 	wantMB := int64(536870912) * 80 / 100 / (1024 * 1024)
 	if int64(h.MemoryLimitMB) != wantMB {

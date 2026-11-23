@@ -125,7 +125,7 @@ func ParseUsageFromResponseBody(body []byte) (in, out int32) {
 // ParseUsageFromStreamEvent extracts usage from response.completed SSE JSON.
 func ParseUsageFromStreamEvent(data []byte) (in, out int32) {
 	var evt struct {
-		Type     string     `json:"type"`
+		Type     string `json:"type"`
 		Response struct {
 			Usage UsageBlock `json:"usage"`
 		} `json:"response"`

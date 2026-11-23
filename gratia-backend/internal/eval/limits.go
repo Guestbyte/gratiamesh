@@ -13,12 +13,12 @@ import (
 
 // Dataset row / import limits (PLAN_AGENT_EVALUATION §9.1).
 const (
-	MaxRowsPerVersion   = 5000
-	RecommendedRows     = 500
-	MaxRowJSONBytes     = 64 * 1024
-	MaxImportFileBytes  = 10 * 1024 * 1024
-	MaxDatasetNameLen   = 128
-	MaxDescriptionLen   = 4000
+	MaxRowsPerVersion  = 5000
+	RecommendedRows    = 500
+	MaxRowJSONBytes    = 64 * 1024
+	MaxImportFileBytes = 10 * 1024 * 1024
+	MaxDatasetNameLen  = 128
+	MaxDescriptionLen  = 4000
 )
 
 // ValidStages for published dataset versions.
@@ -37,12 +37,12 @@ var (
 
 // Case is one evaluation example before persistence.
 type Case struct {
-	Query             string         `json:"query"`
-	ExpectedAnswer    string         `json:"expected_answer,omitempty"`
-	ExpectedBehavior  string         `json:"expected_behavior,omitempty"`
-	Input             map[string]any `json:"input,omitempty"`
-	Expected          map[string]any `json:"expected,omitempty"`
-	Metadata          map[string]any `json:"metadata,omitempty"`
+	Query            string         `json:"query"`
+	ExpectedAnswer   string         `json:"expected_answer,omitempty"`
+	ExpectedBehavior string         `json:"expected_behavior,omitempty"`
+	Input            map[string]any `json:"input,omitempty"`
+	Expected         map[string]any `json:"expected,omitempty"`
+	Metadata         map[string]any `json:"metadata,omitempty"`
 }
 
 // NormalizedRow is the JSONB shape stored in eval_dataset_rows.

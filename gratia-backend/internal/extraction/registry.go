@@ -131,8 +131,10 @@ type TextExtractor struct {
 	name string
 }
 
-func (t *TextExtractor) Name() string         { return t.name }
-func (t *TextExtractor) ContentTypes() []string { return append([]string(nil), TextShortCircuitContentTypes...) }
+func (t *TextExtractor) Name() string { return t.name }
+func (t *TextExtractor) ContentTypes() []string {
+	return append([]string(nil), TextShortCircuitContentTypes...)
+}
 
 func (t *TextExtractor) Extract(ctx context.Context, r io.Reader, opts ExtractOptions) (*ExtractionResult, error) {
 	if err := ctx.Err(); err != nil {

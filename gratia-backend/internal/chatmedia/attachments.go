@@ -226,14 +226,14 @@ func ResolveKnowledgeRefs(ctx context.Context, queries *db.Queries, ids []string
 
 // CitationInput is one retrieved passage persisted on assistant message metadata.
 type CitationInput struct {
-	ChunkID      string
-	KnowledgeID  string
-	Score        float64
-	Snippet      string
-	DocumentID   string
-	FileName     string
-	SourceURI    string
-	Via          string
+	ChunkID     string
+	KnowledgeID string
+	Score       float64
+	Snippet     string
+	DocumentID  string
+	FileName    string
+	SourceURI   string
+	Via         string
 }
 
 // ResolveCitations turns run citations into metadata maps (adds knowledge name when possible).

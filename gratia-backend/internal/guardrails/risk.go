@@ -15,26 +15,26 @@ const (
 )
 
 const (
-	ApproverSponsor      = "sponsor"
-	ApproverNamed        = "named"
-	ApproverAnyWithPerm  = "any_with_perm"
-	DefaultApproverPerm  = "hitl.decide"
-	DefaultHITLTTLHours  = 24
-	MaxHITLTTLHours      = 168 // 7d
+	ApproverSponsor     = "sponsor"
+	ApproverNamed       = "named"
+	ApproverAnyWithPerm = "any_with_perm"
+	DefaultApproverPerm = "hitl.decide"
+	DefaultHITLTTLHours = 24
+	MaxHITLTTLHours     = 168 // 7d
 )
 
 // ToolHITL is the per-agent pause policy. Flags default false so existing
 // agents do not block unattended runs (including gratia-assistant).
 type ToolHITL struct {
-	Mutating       bool     `json:"mutating"`
-	Dangerous      bool     `json:"dangerous"`
-	Tools          []string `json:"tools,omitempty"`
-	TTLHours       int      `json:"ttl_hours,omitempty"`
-	ApproverPolicy string   `json:"approver_policy,omitempty"`
+	Mutating        bool     `json:"mutating"`
+	Dangerous       bool     `json:"dangerous"`
+	Tools           []string `json:"tools,omitempty"`
+	TTLHours        int      `json:"ttl_hours,omitempty"`
+	ApproverPolicy  string   `json:"approver_policy,omitempty"`
 	ApproverUserIDs []string `json:"approver_user_ids,omitempty"`
-	ApproverPerm   string   `json:"approver_perm,omitempty"`
-	WebhookURL     string   `json:"webhook_url,omitempty"`
-	WebhookSecret  string   `json:"webhook_secret,omitempty"`
+	ApproverPerm    string   `json:"approver_perm,omitempty"`
+	WebhookURL      string   `json:"webhook_url,omitempty"`
+	WebhookSecret   string   `json:"webhook_secret,omitempty"`
 }
 
 // ParseToolHITL reads agents.tool_hitl. Empty or invalid JSON is opt-out.

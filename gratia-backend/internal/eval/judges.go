@@ -10,13 +10,13 @@ import (
 
 // JudgeScore is one judge outcome for a case.
 type JudgeScore struct {
-	Kind    string  `json:"kind"`
-	Name    string  `json:"name"`
-	Score   float64 `json:"score"`
-	Passed  bool    `json:"passed"`
-	Reason  string  `json:"reason,omitempty"`
-	Primary bool    `json:"primary,omitempty"`
-	Required bool   `json:"required,omitempty"`
+	Kind     string  `json:"kind"`
+	Name     string  `json:"name"`
+	Score    float64 `json:"score"`
+	Passed   bool    `json:"passed"`
+	Reason   string  `json:"reason,omitempty"`
+	Primary  bool    `json:"primary,omitempty"`
+	Required bool    `json:"required,omitempty"`
 }
 
 // CaseJudgement aggregates all judge scores for one case.
@@ -27,11 +27,11 @@ type CaseJudgement struct {
 
 // JudgeCaseInput is the material every judge sees.
 type JudgeCaseInput struct {
-	Query             string
-	ExpectedAnswer    string
-	ExpectedBehavior  string
-	Response          string
-	AdherenceMin      float64
+	Query            string
+	ExpectedAnswer   string
+	ExpectedBehavior string
+	Response         string
+	AdherenceMin     float64
 }
 
 var nonWord = regexp.MustCompile(`[^\p{L}\p{N}]+`)

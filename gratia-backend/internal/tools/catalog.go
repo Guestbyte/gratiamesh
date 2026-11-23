@@ -87,14 +87,14 @@ func lookupDefinitionTool(deps CatalogToolDeps) agents.Tool {
 			}
 			g := rows[0]
 			out, _ := json.Marshal(map[string]any{
-				"found":          true,
-				"id":             g.ID,
-				"term":           g.Term,
-				"definition":     g.Definition,
-				"synonyms":       g.Synonyms,
-				"context":        pgTextOrEmpty(g.Context),
-				"owner_function": pgTextOrEmpty(g.OwnerFunction),
-				"status":         g.Status,
+				"found":           true,
+				"id":              g.ID,
+				"term":            g.Term,
+				"definition":      g.Definition,
+				"synonyms":        g.Synonyms,
+				"context":         pgTextOrEmpty(g.Context),
+				"owner_function":  pgTextOrEmpty(g.OwnerFunction),
+				"status":          g.Status,
 				"data_product_id": nullUUIDString(g.DataProductID),
 			})
 			return string(out), nil

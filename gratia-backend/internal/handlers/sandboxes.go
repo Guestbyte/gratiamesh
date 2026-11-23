@@ -48,7 +48,6 @@ func sandboxConfigNeedsSecurity(cfg []byte) bool {
 	return false
 }
 
-
 type SandboxCommandRequest struct {
 	Name                string          `json:"name"`
 	Description         string          `json:"description,omitempty"`
@@ -69,10 +68,10 @@ type sandboxCommandSnapshot struct {
 }
 
 type sandboxPublishedSnapshot struct {
-	Name            string                     `json:"name"`
-	RuntimeLanguage string                     `json:"runtime_language"`
-	Commands        []sandboxCommandSnapshot   `json:"commands"`
-	Runtime         sbconfig.Allowlist         `json:"runtime,omitempty"`
+	Name            string                   `json:"name"`
+	RuntimeLanguage string                   `json:"runtime_language"`
+	Commands        []sandboxCommandSnapshot `json:"commands"`
+	Runtime         sbconfig.Allowlist       `json:"runtime,omitempty"`
 }
 
 func MCPInternalKeyMiddleware(next http.Handler) http.Handler {

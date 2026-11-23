@@ -11,11 +11,11 @@ import (
 
 func TestStaticAssetExists(t *testing.T) {
 	fsys := fstest.MapFS{
-		"index.html":              &fstest.MapFile{Data: []byte("home")},
+		"index.html":                    &fstest.MapFile{Data: []byte("home")},
 		"admin/index.html":              &fstest.MapFile{Data: []byte("console")},
 		"admin/build/agents/index.html": &fstest.MapFile{Data: []byte("agents")},
-		"404.html":                &fstest.MapFile{Data: []byte("missing")},
-		"favicon.ico":             &fstest.MapFile{Data: []byte("ico")},
+		"404.html":                      &fstest.MapFile{Data: []byte("missing")},
+		"favicon.ico":                   &fstest.MapFile{Data: []byte("ico")},
 	}
 	cases := []struct {
 		path string
@@ -40,8 +40,8 @@ func TestStaticAssetExists(t *testing.T) {
 func TestSpaIndexFallback(t *testing.T) {
 	cases := map[string]string{
 		"/app/c/4cfcf015-7713-4d15-b372-17d9a780217c": "app/index.html",
-		"/app/":                                       "",
-		"/admin/build/playground/":                    "",
+		"/app/":                    "",
+		"/admin/build/playground/": "",
 	}
 	for path, want := range cases {
 		if got := spaIndexFallback(path); got != want {

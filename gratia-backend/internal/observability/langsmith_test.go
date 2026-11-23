@@ -39,10 +39,10 @@ func TestLangsmithOTLPConfigDisabled(t *testing.T) {
 
 func TestLangsmithTracesURL(t *testing.T) {
 	cases := map[string]string{
-		"https://api.smith.langchain.com":          "https://api.smith.langchain.com/otel/v1/traces",
-		"https://api.smith.langchain.com/otel":     "https://api.smith.langchain.com/otel/v1/traces",
-		"https://eu.api.smith.langchain.com":       "https://eu.api.smith.langchain.com/otel/v1/traces",
-		"https://company.example/api/v1":           "https://company.example/api/v1/otel/v1/traces",
+		"https://api.smith.langchain.com":                "https://api.smith.langchain.com/otel/v1/traces",
+		"https://api.smith.langchain.com/otel":           "https://api.smith.langchain.com/otel/v1/traces",
+		"https://eu.api.smith.langchain.com":             "https://eu.api.smith.langchain.com/otel/v1/traces",
+		"https://company.example/api/v1":                 "https://company.example/api/v1/otel/v1/traces",
 		"https://api.smith.langchain.com/otel/v1/traces": "https://api.smith.langchain.com/otel/v1/traces",
 	}
 	for in, want := range cases {

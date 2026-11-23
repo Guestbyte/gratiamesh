@@ -112,8 +112,8 @@ func StartEvalPromptImprove(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		MaxCycles         int    `json:"max_cycles"`
-		ResearcherLLMID   string `json:"researcher_llm_id"`
+		MaxCycles       int    `json:"max_cycles"`
+		ResearcherLLMID string `json:"researcher_llm_id"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	maxCycles := promptimprove.ClampMaxCycles(body.MaxCycles)

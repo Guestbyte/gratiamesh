@@ -6,9 +6,9 @@ import (
 	"os"
 	"strings"
 
+	"gratia/internal/azuresearch"
 	"gratia/internal/db"
 	"gratia/internal/embedding"
-	"gratia/internal/azuresearch"
 	"gratia/internal/graphsvc"
 	"gratia/internal/llmgateway"
 	"gratia/internal/repository/vectorrepo"

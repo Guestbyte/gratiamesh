@@ -111,16 +111,16 @@ func DecideWorker(sig WorkerSignal, pol WorkerPolicy, upStep, downStep int32) De
 
 // SandboxSignal is the observed load for one MCP sandbox Deployment.
 type SandboxSignal struct {
-	CurrentReplicas   int32   `json:"current_replicas"`
-	ReadyPods         int32   `json:"ready_pods"`
-	InvokesInWindow   int64   `json:"invokes_in_window"`
-	InvokesInIdle     int64   `json:"invokes_in_idle_window"`
-	WindowSec         int     `json:"window_sec"`
-	P95LatencyMs      float64 `json:"p95_latency_ms"`
-	ErrorRate         float64 `json:"error_rate"`
-	CPUPercent        float64 `json:"cpu_percent,omitempty"`
-	MemoryPercent     float64 `json:"memory_percent,omitempty"`
-	MetricsAvailable  bool    `json:"metrics_available"`
+	CurrentReplicas  int32   `json:"current_replicas"`
+	ReadyPods        int32   `json:"ready_pods"`
+	InvokesInWindow  int64   `json:"invokes_in_window"`
+	InvokesInIdle    int64   `json:"invokes_in_idle_window"`
+	WindowSec        int     `json:"window_sec"`
+	P95LatencyMs     float64 `json:"p95_latency_ms"`
+	ErrorRate        float64 `json:"error_rate"`
+	CPUPercent       float64 `json:"cpu_percent,omitempty"`
+	MemoryPercent    float64 `json:"memory_percent,omitempty"`
+	MetricsAvailable bool    `json:"metrics_available"`
 }
 
 // DecideSandbox computes desired replicas from invocation + optional CPU/RAM signals.

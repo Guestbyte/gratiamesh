@@ -40,4 +40,3 @@ func numericFromFloat(v float64) pgtype.Numeric {
 	_ = n.Scan(fmt.Sprintf("%.6f", v))
 	return n
 }
-

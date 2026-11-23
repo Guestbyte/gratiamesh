@@ -71,13 +71,13 @@ func GetAlertsRules(w http.ResponseWriter, r *http.Request) {
 	for _, def := range alerts.SystemRules {
 		cfg := alerts.ResolveRuleConfig(row.AlertRules, def.Kind, &def)
 		rules = append(rules, map[string]any{
-			"kind":        def.Kind,
-			"label_key":   def.LabelKey,
-			"desc_key":    def.DescKey,
-			"enabled":     cfg.Enabled,
-			"window_min":  cfg.WindowMin,
-			"threshold":   cfg.Threshold,
-			"severity":    cfg.Severity,
+			"kind":       def.Kind,
+			"label_key":  def.LabelKey,
+			"desc_key":   def.DescKey,
+			"enabled":    cfg.Enabled,
+			"window_min": cfg.WindowMin,
+			"threshold":  cfg.Threshold,
+			"severity":   cfg.Severity,
 			"defaults": map[string]any{
 				"enabled":    false,
 				"window_min": def.WindowMin,
@@ -117,7 +117,7 @@ func GetAlertsStatus(w http.ResponseWriter, r *http.Request) {
 		total += c.N
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"smtp_configured": alerts.SMTPConfigured(row.SmtpHost, row.SmtpFrom),
+		"smtp_configured":   alerts.SMTPConfigured(row.SmtpHost, row.SmtpFrom),
 		"has_smtp_password": len(row.SmtpPasswordEnc) > 0,
 		"token_quota_warn_percent": func() int32 {
 			if row.TokenQuotaWarnPercent > 0 {

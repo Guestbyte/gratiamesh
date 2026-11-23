@@ -66,11 +66,11 @@ func ParseLevel(s string) Level {
 
 // Logger is the structured logger type.
 type Logger struct {
-	level    Level
-	fields   map[string]string
-	reqID    string
-	jsonOut  bool
-	mu       sync.Mutex
+	level   Level
+	fields  map[string]string
+	reqID   string
+	jsonOut bool
+	mu      sync.Mutex
 }
 
 var (
@@ -215,8 +215,8 @@ func (l *Logger) Fatalf(format string, args ...interface{}) {
 func Debugf(format string, args ...interface{}) { Default().Debugf(format, args...) }
 func Infof(format string, args ...interface{})  { Default().Infof(format, args...) }
 func Warnf(format string, args ...interface{})  { Default().Warnf(format, args...) }
-func Errorf(format string, args ...interface{})  { Default().Errorf(format, args...) }
-func Fatalf(format string, args ...interface{})  { Default().Fatalf(format, args...) }
+func Errorf(format string, args ...interface{}) { Default().Errorf(format, args...) }
+func Fatalf(format string, args ...interface{}) { Default().Fatalf(format, args...) }
 
 // WithField returns a child logger of Default.
 func WithField(key, value string) *Logger { return Default().WithField(key, value) }

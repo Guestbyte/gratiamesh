@@ -28,4 +28,3 @@ func finishFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, cause err
 	alerts.MaybeEvalRunFailed(ctx, q, runID, suiteID, cause.Error())
 	return fmt.Errorf("%w: %v", ErrPermanent, cause)
 }
-

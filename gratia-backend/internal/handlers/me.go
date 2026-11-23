@@ -46,11 +46,11 @@ func currentUser(w http.ResponseWriter, r *http.Request, queries *db.Queries) (d
 // allowedPreferenceKeys are the only keys permitted in users.preferences.
 // Any other key is rejected to avoid arbitrary blobs growing the row.
 var allowedPreferenceKeys = map[string]bool{
-	"theme":               true,
-	"locale":              true,
-	"default_agent_id":    true,
-	"favorite_agent_ids":  true,
-	"favorite_llm_ids":    true,
+	"theme":              true,
+	"locale":             true,
+	"default_agent_id":   true,
+	"favorite_agent_ids": true,
+	"favorite_llm_ids":   true,
 }
 
 const maxFavoriteIDs = 20

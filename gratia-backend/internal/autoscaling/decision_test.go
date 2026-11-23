@@ -71,7 +71,7 @@ func TestDecideSandboxInvokesScaleUp(t *testing.T) {
 	pol := SandboxPolicy{
 		MinReplicas: 1, MaxReplicas: 5,
 		TargetInvocationsPerReplicaPerMin: 10,
-		WindowSec: 60,
+		WindowSec:                         60,
 	}
 	// 25 invokes in 60s → 25/min → ceil(25/10)=3, capped +1 from current 1 → 2
 	d := DecideSandbox(SandboxSignal{
@@ -96,8 +96,8 @@ func TestDecideSandboxScaleToZero(t *testing.T) {
 	pol := SandboxPolicy{
 		MinReplicas: 0, MaxReplicas: 3,
 		TargetInvocationsPerReplicaPerMin: 20,
-		IdleWindowSec: 600,
-		ScaleDownCPUPercent: 100, // allow down even without metrics
+		IdleWindowSec:                     600,
+		ScaleDownCPUPercent:               100, // allow down even without metrics
 	}
 	d := DecideSandbox(SandboxSignal{
 		CurrentReplicas: 1, InvokesInWindow: 0, InvokesInIdle: 0, WindowSec: 60,
@@ -111,7 +111,7 @@ func TestDecideSandboxP95Bump(t *testing.T) {
 	pol := SandboxPolicy{
 		MinReplicas: 1, MaxReplicas: 5,
 		TargetInvocationsPerReplicaPerMin: 1000,
-		TargetP95LatencyMs: 500,
+		TargetP95LatencyMs:                500,
 	}
 	d := DecideSandbox(SandboxSignal{
 		CurrentReplicas: 1, ReadyPods: 1, InvokesInWindow: 2, P95LatencyMs: 900, WindowSec: 60,
@@ -125,7 +125,7 @@ func TestDecideSandboxCPUNeedsInvokes(t *testing.T) {
 	pol := SandboxPolicy{
 		MinReplicas: 1, MaxReplicas: 5,
 		TargetInvocationsPerReplicaPerMin: 1000,
-		ScaleUpCPUPercent: 70,
+		ScaleUpCPUPercent:                 70,
 	}
 	d := DecideSandbox(SandboxSignal{
 		CurrentReplicas: 1, InvokesInWindow: 0, CPUPercent: 95, MetricsAvailable: true, WindowSec: 60,

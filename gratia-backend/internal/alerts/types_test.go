@@ -5,10 +5,10 @@ import "testing"
 func TestShouldWarnQuota(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		name string
+		name                  string
 		used, reserved, limit int64
-		pct  int32
-		want bool
+		pct                   int32
+		want                  bool
 	}{
 		{"below", 70, 0, 100, 80, false},
 		{"at_warn", 80, 0, 100, 80, true},

@@ -14,11 +14,11 @@ import (
 
 // GitConnection holds resolved repo credentials for a collection.
 type GitConnection struct {
-	Config         GitRepoConfig
-	PathPrefix     string
-	Branch         string
-	DatasourceID   uuid.UUID
-	InlineScopeID  uuid.UUID
+	Config        GitRepoConfig
+	PathPrefix    string
+	Branch        string
+	DatasourceID  uuid.UUID
+	InlineScopeID uuid.UUID
 }
 
 // ResolveGitConnection returns credentials for a git knowledge row.

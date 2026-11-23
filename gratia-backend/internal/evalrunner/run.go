@@ -153,18 +153,18 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 	}
 
 	var (
-		mu           sync.Mutex
-		totalTokens  int64
-		totalCost    float64
-		passedCount  int64
-		infraErrors  int64
-		scoredCount  int64
-		skippedCount int64
-		cancelReason string
-		judgeAcc       = eval.NewJudgeAccumulator()
-		latencyAcc     eval.LatencyAccumulator
-		pricedCases    int64
-		unpricedCases  int64
+		mu            sync.Mutex
+		totalTokens   int64
+		totalCost     float64
+		passedCount   int64
+		infraErrors   int64
+		scoredCount   int64
+		skippedCount  int64
+		cancelReason  string
+		judgeAcc      = eval.NewJudgeAccumulator()
+		latencyAcc    eval.LatencyAccumulator
+		pricedCases   int64
+		unpricedCases int64
 	)
 
 	g, gctx := errgroup.WithContext(ctx)
@@ -351,4 +351,3 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 	}
 	return nil
 }
-

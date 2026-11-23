@@ -15,11 +15,11 @@ const maxNameLen = 256
 const maxPropsBytes = 4096
 
 var (
-	ErrInvalidOp       = errors.New("invalid graph op")
-	ErrBatchTooLarge   = errors.New("graph mutation batch too large")
-	ErrRelTypeDenied   = errors.New("rel_type not allowed")
-	ErrInvalidName     = errors.New("invalid node or rel name")
-	ErrPermanent       = errors.New("permanent graph error")
+	ErrInvalidOp     = errors.New("invalid graph op")
+	ErrBatchTooLarge = errors.New("graph mutation batch too large")
+	ErrRelTypeDenied = errors.New("rel_type not allowed")
+	ErrInvalidName   = errors.New("invalid node or rel name")
+	ErrPermanent     = errors.New("permanent graph error")
 )
 
 // IsPermanent reports whether err is non-retryable.

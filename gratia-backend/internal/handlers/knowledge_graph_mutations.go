@@ -46,10 +46,10 @@ func ListGraphMutations(w http.ResponseWriter, r *http.Request) {
 				filtered = append(filtered, row)
 			}
 		}
-		httpx.WriteJSON(w, http.StatusOK,  filtered)
+		httpx.WriteJSON(w, http.StatusOK, filtered)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK,  rows)
+	httpx.WriteJSON(w, http.StatusOK, rows)
 }
 
 // RetryGraphMutation POST /api/v1/knowledge/{id}/graph/mutations/{mid}/retry
@@ -104,5 +104,5 @@ func RetryGraphMutation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	httpx.WriteJSON(w, http.StatusOK,  map[string]string{"status": "queued", "mutation_id": m.ID.String()})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "queued", "mutation_id": m.ID.String()})
 }

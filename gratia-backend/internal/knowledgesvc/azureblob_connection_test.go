@@ -7,11 +7,11 @@ import (
 
 func TestParseAzureBlobInlineConfig_accountKey(t *testing.T) {
 	raw, err := json.Marshal(map[string]string{
-		"account_url":  "https://acct.blob.core.windows.net",
-		"container":    "docs",
-		"auth_type":    "account_key",
-		"account_key":  "ZmFrZQ==",
-		"path_prefix":  "inbound/",
+		"account_url": "https://acct.blob.core.windows.net",
+		"container":   "docs",
+		"auth_type":   "account_key",
+		"account_key": "ZmFrZQ==",
+		"path_prefix": "inbound/",
 	})
 	if err != nil {
 		t.Fatal(err)

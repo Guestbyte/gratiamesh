@@ -20,7 +20,7 @@ type MemoryBackend struct {
 func NewMemoryBackend() *MemoryBackend { return &MemoryBackend{} }
 
 func (m *MemoryBackend) Name() string { return "memory" }
-func (m *MemoryBackend) Close() error  { return nil }
+func (m *MemoryBackend) Close() error { return nil }
 
 // dataTable is the entire dataset served by the V1 stub. Three rows,
 // three columns. Keep it tiny: every Answer call hits this slice.

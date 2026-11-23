@@ -12,11 +12,11 @@ const (
 
 // Strategy IDs for the researcher catalog.
 const (
-	StrategyClarifyToolUse       = "clarify_tool_use"
-	StrategyTightenRAGCite       = "tighten_rag_cite"
-	StrategyReduceHallucination  = "reduce_hallucination"
-	StrategyFormatContract       = "format_contract"
-	StrategyRoleScope            = "role_scope"
+	StrategyClarifyToolUse        = "clarify_tool_use"
+	StrategyTightenRAGCite        = "tighten_rag_cite"
+	StrategyReduceHallucination   = "reduce_hallucination"
+	StrategyFormatContract        = "format_contract"
+	StrategyRoleScope             = "role_scope"
 	StrategyRecoverFromRegression = "recover_from_regression"
 )
 
@@ -34,26 +34,26 @@ func Strategies() []string {
 
 // CycleRecord is one research → eval → accept/reject step.
 type CycleRecord struct {
-	Index            int      `json:"index"`
-	Strategy         string   `json:"strategy"`
-	Hypothesis       string   `json:"hypothesis,omitempty"`
-	ProposedPrompt   string   `json:"proposed_prompt"`
-	EvalRunID        string   `json:"eval_run_id,omitempty"`
-	PassRate         float64        `json:"pass_rate"`
-	JudgeSummary     map[string]any `json:"judge_summary,omitempty"`
-	Accepted         bool           `json:"accepted"`
-	Regression       bool     `json:"regression"`
-	Reason           string   `json:"reason,omitempty"`
-	Risks            []string `json:"risks,omitempty"`
+	Index          int            `json:"index"`
+	Strategy       string         `json:"strategy"`
+	Hypothesis     string         `json:"hypothesis,omitempty"`
+	ProposedPrompt string         `json:"proposed_prompt"`
+	EvalRunID      string         `json:"eval_run_id,omitempty"`
+	PassRate       float64        `json:"pass_rate"`
+	JudgeSummary   map[string]any `json:"judge_summary,omitempty"`
+	Accepted       bool           `json:"accepted"`
+	Regression     bool           `json:"regression"`
+	Reason         string         `json:"reason,omitempty"`
+	Risks          []string       `json:"risks,omitempty"`
 }
 
 // ResearchProposal is the structured researcher output.
 type ResearchProposal struct {
-	Strategy              string   `json:"strategy"`
-	Hypothesis            string   `json:"hypothesis"`
-	ProposedSystemPrompt  string   `json:"proposed_system_prompt"`
-	Risks                 []string `json:"risks,omitempty"`
-	FocusCaseIDs          []string `json:"focus_case_ids,omitempty"`
+	Strategy             string   `json:"strategy"`
+	Hypothesis           string   `json:"hypothesis"`
+	ProposedSystemPrompt string   `json:"proposed_system_prompt"`
+	Risks                []string `json:"risks,omitempty"`
+	FocusCaseIDs         []string `json:"focus_case_ids,omitempty"`
 }
 
 // Decision is the accept/reject outcome vs best so far.

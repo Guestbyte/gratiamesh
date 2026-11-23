@@ -40,13 +40,13 @@ func CloneGitRepo(ctx context.Context, cfg GitRepoConfig, branch, destDir string
 		Password: cfg.UserPAT,
 	}
 	opts := &git.CloneOptions{
-		URL:           cloneURL,
-		Auth:          auth,
-		Depth:         1,
-		SingleBranch:  true,
-		Progress:      nil,
-		Tags:          git.NoTags,
-		RemoteName:    "origin",
+		URL:          cloneURL,
+		Auth:         auth,
+		Depth:        1,
+		SingleBranch: true,
+		Progress:     nil,
+		Tags:         git.NoTags,
+		RemoteName:   "origin",
 	}
 	branch = strings.TrimSpace(branch)
 	if branch != "" {

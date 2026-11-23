@@ -5,7 +5,8 @@
 // it via BIFROST_BASE_URL and get deterministic JSON responses back.
 //
 // Scope: chat/completions (non-streaming + SSE streaming), /v1/models,
-//       /api/usage, /api/providers (CRUD). NOT a general OpenAI mock.
+//
+//	/api/usage, /api/providers (CRUD). NOT a general OpenAI mock.
 //
 // Usage in a test:
 //
@@ -56,23 +57,23 @@ func (s *Scripted) Next() string {
 // stubs. It also exposes the in-flight request log for assertions.
 type Server struct {
 	*httptest.Server
-	scripted  *Scripted
-	fixed     string
-	usage     atomic.Int64
-	usageTok  atomic.Int64
-	mu        sync.Mutex
-	requests  []RecordedRequest
+	scripted *Scripted
+	fixed    string
+	usage    atomic.Int64
+	usageTok atomic.Int64
+	mu       sync.Mutex
+	requests []RecordedRequest
 }
 
 // RecordedRequest captures the high-level fields tests usually assert on.
 type RecordedRequest struct {
-	API         string      `json:"api,omitempty"`
-	Model       string      `json:"model"`
-	UserMessage string      `json:"user_message,omitempty"`
-	Input       string      `json:"input,omitempty"`
-	Stream      bool        `json:"stream"`
-	At          time.Time   `json:"at"`
-	Raw         ChatRequest `json:"raw,omitempty"`
+	API          string           `json:"api,omitempty"`
+	Model        string           `json:"model"`
+	UserMessage  string           `json:"user_message,omitempty"`
+	Input        string           `json:"input,omitempty"`
+	Stream       bool             `json:"stream"`
+	At           time.Time        `json:"at"`
+	Raw          ChatRequest      `json:"raw,omitempty"`
 	ResponsesRaw ResponsesRequest `json:"responses_raw,omitempty"`
 }
 
@@ -311,11 +312,11 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 	_ = json.Unmarshal(body, &req)
 	inputText := responsesInputString(req.Input)
 	rec := RecordedRequest{
-		API:    "responses",
-		Model:  req.Model,
-		Input:  inputText,
-		Stream: req.Stream,
-		At:     time.Now(),
+		API:          "responses",
+		Model:        req.Model,
+		Input:        inputText,
+		Stream:       req.Stream,
+		At:           time.Now(),
 		ResponsesRaw: req,
 	}
 	s.mu.Lock()
@@ -399,7 +400,7 @@ func (s *Server) streamResponses(w http.ResponseWriter, model, respID, content, 
 	w.Header().Set("Cache-Control", "no-cache")
 	flusher, _ := w.(http.Flusher)
 	created := map[string]any{
-		"type": "response.created",
+		"type":     "response.created",
 		"response": map[string]any{"id": respID, "object": "response", "status": "in_progress", "model": model},
 	}
 	b, _ := json.Marshal(created)

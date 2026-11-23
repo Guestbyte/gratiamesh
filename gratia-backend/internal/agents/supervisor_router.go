@@ -74,6 +74,7 @@ func subAgentSummary(subAgents map[string]*SubAgent) string {
 	}
 	return strings.Join(parts, "; ")
 }
+
 // handleToolCalls executes one tool batch and, when local tools ran, one follow-up
 // Generate (supervisor routing path). Leaf ReAct uses executeToolRound + invokeLeaf loop.
 func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Message, baseHistory []*schema.Message, budget *guardrails.RunBudget, llmCalls, toolRounds int) (*SupervisorOutput, error) {

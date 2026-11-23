@@ -91,14 +91,14 @@ func TestCreateAgent(t *testing.T) {
 	temp := 0.3
 	effort := "high"
 	body, _ := json.Marshal(map[string]any{
-		"name":             "Created Agent",
-		"agent_type":       "leaf",
-		"llm_id":           llm.ID.String(),
-		"description":      "Test agent for QA",
-		"system_prompt":    "You help with testing.",
-		"temperature":      temp,
-		"reasoning_effort": effort,
-		"enabled":          true,
+		"name":              "Created Agent",
+		"agent_type":        "leaf",
+		"llm_id":            llm.ID.String(),
+		"description":       "Test agent for QA",
+		"system_prompt":     "You help with testing.",
+		"temperature":       temp,
+		"reasoning_effort":  effort,
+		"enabled":           true,
 		"chat_memory_limit": 20,
 	})
 
@@ -311,13 +311,13 @@ func TestAgentResponseOrchestrationJSON(t *testing.T) {
 	cleanupAgent(t, queries, child.ID)
 
 	supervisor, err := queries.CreateAgent(context.Background(), db.CreateAgentParams{
-		Indicator:       "sup-" + uuid.New().String()[:8],
-		Name:            "Supervisor",
-		AgentType:       "supervisor",
-		LLMID:           uuid.NullUUID{UUID: llm.ID, Valid: true},
-		SystemPrompt:    pgtype.Text{String: "supervise", Valid: true},
-		Enabled:         true,
-		ChatMemoryLimit: 10,
+		Indicator:           "sup-" + uuid.New().String()[:8],
+		Name:                "Supervisor",
+		AgentType:           "supervisor",
+		LLMID:               uuid.NullUUID{UUID: llm.ID, Valid: true},
+		SystemPrompt:        pgtype.Text{String: "supervise", Valid: true},
+		Enabled:             true,
+		ChatMemoryLimit:     10,
 		OrchestrationConfig: []byte(`{"children":["` + child.ID.String() + `"]}`),
 	})
 	if err != nil {

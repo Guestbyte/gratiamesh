@@ -11,11 +11,11 @@ import (
 
 // SidecarHealth is returned by GET /admin/memory/health and after PATCH settings.
 type SidecarHealth struct {
-	Reachable      bool   `json:"sidecar_reachable"`
-	AdminOK        bool   `json:"sidecar_admin_ok"`
-	RuntimeState   string `json:"sidecar_runtime_state,omitempty"`
-	StartError     string `json:"sidecar_start_error,omitempty"`
-	ProbeError     string `json:"sidecar_probe_error,omitempty"`
+	Reachable    bool   `json:"sidecar_reachable"`
+	AdminOK      bool   `json:"sidecar_admin_ok"`
+	RuntimeState string `json:"sidecar_runtime_state,omitempty"`
+	StartError   string `json:"sidecar_start_error,omitempty"`
+	ProbeError   string `json:"sidecar_probe_error,omitempty"`
 }
 
 // ProbeSidecar checks HTTP reachability and optional /admin/status with root token.

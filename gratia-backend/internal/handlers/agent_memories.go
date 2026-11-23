@@ -311,19 +311,19 @@ func writeMemoryHealth(ctx context.Context, w http.ResponseWriter, q *db.Queries
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"enabled":                    cfg.Enabled,
-		"backend_url":                base,
-		"mcp_url":                    agentmemory.MCPURL(cfg.BackendURL),
-		"docker_container":           cfg.DockerContainer,
-		"provision_mode":             cfg.ProvisionMode,
-		"provision_mode_effective":   agentmemory.ResolveProvisionMode(cfg),
-		"has_root_token":             cfg.HasRootToken,
-		"memory_status":              statusCounts,
-		"sidecar_reachable":          sidecar.Reachable,
-		"sidecar_admin_ok":           sidecar.AdminOK,
-		"sidecar_runtime_state":      sidecar.RuntimeState,
-		"sidecar_start_error":        sidecar.StartError,
-		"sidecar_probe_error":        sidecar.ProbeError,
+		"enabled":                  cfg.Enabled,
+		"backend_url":              base,
+		"mcp_url":                  agentmemory.MCPURL(cfg.BackendURL),
+		"docker_container":         cfg.DockerContainer,
+		"provision_mode":           cfg.ProvisionMode,
+		"provision_mode_effective": agentmemory.ResolveProvisionMode(cfg),
+		"has_root_token":           cfg.HasRootToken,
+		"memory_status":            statusCounts,
+		"sidecar_reachable":        sidecar.Reachable,
+		"sidecar_admin_ok":         sidecar.AdminOK,
+		"sidecar_runtime_state":    sidecar.RuntimeState,
+		"sidecar_start_error":      sidecar.StartError,
+		"sidecar_probe_error":      sidecar.ProbeError,
 	})
 }
 

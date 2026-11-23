@@ -51,7 +51,7 @@ func WebSearchTool(queries *db.Queries, row db.GratiaTool) (agents.Tool, error) 
 		Name:        row.Name,
 		Description: description,
 		Parameters:  params,
-		RiskTier:   "read",
+		RiskTier:    "read",
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 			ctx = agents.WithToolExecMeta(ctx, agents.ToolExecMeta{Backend: "web_search", ToolType: "web_search"})
 			ctx = agents.WithToolInvocationTool(ctx, toolID, toolName)

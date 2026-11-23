@@ -21,15 +21,15 @@ var (
 	agentRunsCompleted atomic.Uint64
 	agentRunsFailed    atomic.Uint64
 
-	llmTokMu   sync.Mutex
-	llmTokens  = map[string]*atomic.Uint64{} // key: direction|model
-	chatMsgMu  sync.Mutex
-	chatMsgs   = map[string]*atomic.Uint64{} // key: role
+	llmTokMu    sync.Mutex
+	llmTokens   = map[string]*atomic.Uint64{} // key: direction|model
+	chatMsgMu   sync.Mutex
+	chatMsgs    = map[string]*atomic.Uint64{} // key: role
 	failedJobMu sync.Mutex
-	failedJobs = map[string]*atomic.Uint64{} // key: kind|error_kind
+	failedJobs  = map[string]*atomic.Uint64{} // key: kind|error_kind
 
-	channelMu      sync.Mutex
-	channelEvents  = map[string]*atomic.Uint64{} // key: event|kind
+	channelMu     sync.Mutex
+	channelEvents = map[string]*atomic.Uint64{} // key: event|kind
 
 	tikaErrors     atomic.Uint64
 	tikaDurSumNs   atomic.Uint64

@@ -7,16 +7,16 @@ import (
 
 // SandboxPolicy is the effective policy for one sandbox (defaults ⊕ config override).
 type SandboxPolicy struct {
-	Enabled                         bool    `json:"enabled"`
-	MinReplicas                     int32   `json:"min_replicas"`
-	MaxReplicas                     int32   `json:"max_replicas"`
+	Enabled                           bool    `json:"enabled"`
+	MinReplicas                       int32   `json:"min_replicas"`
+	MaxReplicas                       int32   `json:"max_replicas"`
 	TargetInvocationsPerReplicaPerMin float64 `json:"target_invocations_per_replica_per_min"`
-	TargetP95LatencyMs              float64 `json:"target_p95_latency_ms"`
-	ScaleUpCPUPercent               float64 `json:"scale_up_cpu_percent"`
-	ScaleDownCPUPercent             float64 `json:"scale_down_cpu_percent"`
-	ScaleUpMemoryPercent            float64 `json:"scale_up_memory_percent"`
-	IdleWindowSec                   int     `json:"idle_window_sec"`
-	WindowSec                       int     `json:"window_sec"` // primary signal window (default 60)
+	TargetP95LatencyMs                float64 `json:"target_p95_latency_ms"`
+	ScaleUpCPUPercent                 float64 `json:"scale_up_cpu_percent"`
+	ScaleDownCPUPercent               float64 `json:"scale_down_cpu_percent"`
+	ScaleUpMemoryPercent              float64 `json:"scale_up_memory_percent"`
+	IdleWindowSec                     int     `json:"idle_window_sec"`
+	WindowSec                         int     `json:"window_sec"` // primary signal window (default 60)
 }
 
 // DefaultSandboxPolicy returns global defaults (opt-in per sandbox via config).

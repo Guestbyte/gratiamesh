@@ -31,16 +31,16 @@ const binCacheDir = "/tmp/gratia-cmd-cache"
 const mcpKeyHeader = "X-Gratia-MCP-Key"
 
 var (
-	seedFile    = envOr("GRATIA_MCP_SEED_FILE", "/app/seed.json")
-	sandboxName = envOr("GRATIA_MCP_SANDBOX", "poc-go")
-	snapshotURL = strings.TrimSpace(os.Getenv("GRATIA_SNAPSHOT_URL"))
-	snapshotKey = envOr("GRATIA_MCP_PUBLISH_KEY", "dev-mcp-key")
-	snapshotTTL = envInt("GRATIA_SNAPSHOT_TTL_SEC", 30)
+	seedFile        = envOr("GRATIA_MCP_SEED_FILE", "/app/seed.json")
+	sandboxName     = envOr("GRATIA_MCP_SANDBOX", "poc-go")
+	snapshotURL     = strings.TrimSpace(os.Getenv("GRATIA_SNAPSHOT_URL"))
+	snapshotKey     = envOr("GRATIA_MCP_PUBLISH_KEY", "dev-mcp-key")
+	snapshotTTL     = envInt("GRATIA_SNAPSHOT_TTL_SEC", 30)
 	buildTimeoutSec = envInt("GRATIA_GO_BUILD_TIMEOUT_SEC", defaultBuildTimeoutSec)
-	registryMu  sync.Mutex
-	registry    *commandRegistry
-	registryAt  time.Time
-	registryFP  string
+	registryMu      sync.Mutex
+	registry        *commandRegistry
+	registryAt      time.Time
+	registryFP      string
 
 	// Per-source-hash build locks so concurrent tools/call share one compile.
 	binBuildMu    sync.Mutex

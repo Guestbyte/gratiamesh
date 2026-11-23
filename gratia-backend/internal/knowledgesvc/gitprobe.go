@@ -15,9 +15,9 @@ import (
 
 // GitProbeResult is returned by git-probe API.
 type GitProbeResult struct {
-	OK      bool              `json:"ok"`
-	Message string            `json:"message,omitempty"`
-	Sample  *GitProbeSample   `json:"sample,omitempty"`
+	OK      bool            `json:"ok"`
+	Message string          `json:"message,omitempty"`
+	Sample  *GitProbeSample `json:"sample,omitempty"`
 }
 
 type GitProbeSample struct {

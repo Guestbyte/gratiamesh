@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	webSearchMu   sync.Mutex
+	webSearchMu    sync.Mutex
 	webSearchByKey = map[string]*atomic.Uint64{}
 )
 

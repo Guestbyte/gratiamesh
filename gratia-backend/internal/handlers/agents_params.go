@@ -25,67 +25,67 @@ type OrchestrationConfigRequest struct {
 
 // CreateAgentRequest is the JSON body for POST /api/v1/agents.
 type CreateAgentRequest struct {
-	Indicator           string                      `json:"indicator,omitempty"`
-	Name                string                      `json:"name"`
-	AgentType           string                      `json:"agent_type"`
-	LLMID               string                      `json:"llm_id,omitempty"`
-	Description         string                      `json:"description,omitempty"`
-	SystemPrompt        string                      `json:"system_prompt,omitempty"`
-	Temperature         *float64                    `json:"temperature,omitempty"`
-	ReasoningEffort     *string                     `json:"reasoning_effort,omitempty"`
-	Enabled             bool                        `json:"enabled"`
-	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
-	ToolIDs             []string                    `json:"tool_ids,omitempty"`
-	ToolGroupIDs        []string                    `json:"tool_group_ids,omitempty"`
-	DataProductIDs      *[]string                   `json:"data_product_ids,omitempty"`
-	GlossaryIDs         *[]string                   `json:"glossary_ids,omitempty"`
-	ChatMemoryLimit     int32                       `json:"chat_memory_limit"`
-	OrchestrationConfig *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
-	TokenQuota          OptionalQuota               `json:"token_quota"`
-	RunBudget           OptionalRunBudget           `json:"run_budget"`
-	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
-	RequireRAGCitation     OptionalBool      `json:"require_rag_citation"`
-	RequireCitation        OptionalBool      `json:"require_citation"` // preferred alias of require_rag_citation
-	RequireLiteralQuotes   OptionalBool      `json:"require_literal_quotes"`
-	StreamResponses        OptionalBool      `json:"stream_responses"`
-	ShowExecutionSteps     OptionalBool      `json:"show_execution_steps"`
-	OutputSchema           OptionalRunBudget `json:"output_schema"`
-	SponsorID              string            `json:"sponsor_id,omitempty"`
+	Indicator            string                      `json:"indicator,omitempty"`
+	Name                 string                      `json:"name"`
+	AgentType            string                      `json:"agent_type"`
+	LLMID                string                      `json:"llm_id,omitempty"`
+	Description          string                      `json:"description,omitempty"`
+	SystemPrompt         string                      `json:"system_prompt,omitempty"`
+	Temperature          *float64                    `json:"temperature,omitempty"`
+	ReasoningEffort      *string                     `json:"reasoning_effort,omitempty"`
+	Enabled              bool                        `json:"enabled"`
+	KnowledgeIDs         []string                    `json:"knowledge_ids,omitempty"`
+	ToolIDs              []string                    `json:"tool_ids,omitempty"`
+	ToolGroupIDs         []string                    `json:"tool_group_ids,omitempty"`
+	DataProductIDs       *[]string                   `json:"data_product_ids,omitempty"`
+	GlossaryIDs          *[]string                   `json:"glossary_ids,omitempty"`
+	ChatMemoryLimit      int32                       `json:"chat_memory_limit"`
+	OrchestrationConfig  *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
+	TokenQuota           OptionalQuota               `json:"token_quota"`
+	RunBudget            OptionalRunBudget           `json:"run_budget"`
+	ContextPolicy        OptionalRunBudget           `json:"context_policy"`
+	RequireRAGCitation   OptionalBool                `json:"require_rag_citation"`
+	RequireCitation      OptionalBool                `json:"require_citation"` // preferred alias of require_rag_citation
+	RequireLiteralQuotes OptionalBool                `json:"require_literal_quotes"`
+	StreamResponses      OptionalBool                `json:"stream_responses"`
+	ShowExecutionSteps   OptionalBool                `json:"show_execution_steps"`
+	OutputSchema         OptionalRunBudget           `json:"output_schema"`
+	SponsorID            string                      `json:"sponsor_id,omitempty"`
 }
 
 // UpdateAgentRequest is the JSON body for PATCH /api/v1/agents/{id}.
 // Identical to CreateAgentRequest minus Indicator (which is immutable
 // once the agent exists).
 type UpdateAgentRequest struct {
-	Name                string                      `json:"name"`
-	AgentType           string                      `json:"agent_type"`
-	LLMID               string                      `json:"llm_id,omitempty"`
-	Description         string                      `json:"description,omitempty"`
-	SystemPrompt        string                      `json:"system_prompt,omitempty"`
-	Temperature         *float64                    `json:"temperature,omitempty"`
-	ReasoningEffort     *string                     `json:"reasoning_effort,omitempty"`
-	Enabled             bool                        `json:"enabled"`
-	KnowledgeIDs        []string                    `json:"knowledge_ids,omitempty"`
-	ToolIDs             []string                    `json:"tool_ids,omitempty"`
-	ToolGroupIDs        []string                    `json:"tool_group_ids,omitempty"`
-	DataProductIDs      *[]string                   `json:"data_product_ids,omitempty"`
-	GlossaryIDs         *[]string                   `json:"glossary_ids,omitempty"`
-	ChatMemoryLimit     int32                       `json:"chat_memory_limit"`
-	OrchestrationConfig *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
-	TokenQuota          OptionalQuota               `json:"token_quota"`
-	RunBudget           OptionalRunBudget           `json:"run_budget"`
-	ContextPolicy       OptionalRunBudget           `json:"context_policy"`
-	RequireRAGCitation   OptionalBool      `json:"require_rag_citation"`
-	RequireCitation      OptionalBool      `json:"require_citation"` // preferred alias of require_rag_citation
-	RequireLiteralQuotes OptionalBool      `json:"require_literal_quotes"`
-	StreamResponses      OptionalBool      `json:"stream_responses"`
-	ShowExecutionSteps   OptionalBool      `json:"show_execution_steps"`
-	OutputSchema         OptionalRunBudget `json:"output_schema"`
-	ToolHITLMutating     *bool             `json:"tool_hitl_mutating,omitempty"`
-	ToolHITL             json.RawMessage   `json:"tool_hitl,omitempty"` // full policy replace when set
-	PIIPolicy            *string           `json:"pii_policy,omitempty"`
-	ToolPolicyAllow      *[]string         `json:"tool_policy_allow,omitempty"`
-	ToolPolicyDeny       *[]string         `json:"tool_policy_deny,omitempty"`
+	Name                 string                      `json:"name"`
+	AgentType            string                      `json:"agent_type"`
+	LLMID                string                      `json:"llm_id,omitempty"`
+	Description          string                      `json:"description,omitempty"`
+	SystemPrompt         string                      `json:"system_prompt,omitempty"`
+	Temperature          *float64                    `json:"temperature,omitempty"`
+	ReasoningEffort      *string                     `json:"reasoning_effort,omitempty"`
+	Enabled              bool                        `json:"enabled"`
+	KnowledgeIDs         []string                    `json:"knowledge_ids,omitempty"`
+	ToolIDs              []string                    `json:"tool_ids,omitempty"`
+	ToolGroupIDs         []string                    `json:"tool_group_ids,omitempty"`
+	DataProductIDs       *[]string                   `json:"data_product_ids,omitempty"`
+	GlossaryIDs          *[]string                   `json:"glossary_ids,omitempty"`
+	ChatMemoryLimit      int32                       `json:"chat_memory_limit"`
+	OrchestrationConfig  *OrchestrationConfigRequest `json:"orchestration_config,omitempty"`
+	TokenQuota           OptionalQuota               `json:"token_quota"`
+	RunBudget            OptionalRunBudget           `json:"run_budget"`
+	ContextPolicy        OptionalRunBudget           `json:"context_policy"`
+	RequireRAGCitation   OptionalBool                `json:"require_rag_citation"`
+	RequireCitation      OptionalBool                `json:"require_citation"` // preferred alias of require_rag_citation
+	RequireLiteralQuotes OptionalBool                `json:"require_literal_quotes"`
+	StreamResponses      OptionalBool                `json:"stream_responses"`
+	ShowExecutionSteps   OptionalBool                `json:"show_execution_steps"`
+	OutputSchema         OptionalRunBudget           `json:"output_schema"`
+	ToolHITLMutating     *bool                       `json:"tool_hitl_mutating,omitempty"`
+	ToolHITL             json.RawMessage             `json:"tool_hitl,omitempty"` // full policy replace when set
+	PIIPolicy            *string                     `json:"pii_policy,omitempty"`
+	ToolPolicyAllow      *[]string                   `json:"tool_policy_allow,omitempty"`
+	ToolPolicyDeny       *[]string                   `json:"tool_policy_deny,omitempty"`
 }
 
 // ErrInvalidLLMID and ErrInvalidKnowledgeID are returned by the

@@ -12,11 +12,11 @@ type JudgeAccumulator struct {
 }
 
 type judgeAcc struct {
-	kind        string
-	name        string
-	sumScore    float64
-	passed      int64
-	cases       int64
+	kind     string
+	name     string
+	sumScore float64
+	passed   int64
+	cases    int64
 }
 
 // NewJudgeAccumulator creates an empty accumulator.
@@ -71,11 +71,11 @@ func (a *JudgeAccumulator) JudgesSummaryMap() map[string]any {
 			passRate = float64(acc.passed) / float64(acc.cases)
 		}
 		entry := map[string]any{
-			"kind":       acc.kind,
-			"avg_score":  round3(avg),
-			"pass_rate":  round3(passRate),
-			"cases":      acc.cases,
-			"passed":     acc.passed,
+			"kind":      acc.kind,
+			"avg_score": round3(avg),
+			"pass_rate": round3(passRate),
+			"cases":     acc.cases,
+			"passed":    acc.passed,
 		}
 		if acc.name != "" && acc.name != acc.kind {
 			entry["name"] = acc.name

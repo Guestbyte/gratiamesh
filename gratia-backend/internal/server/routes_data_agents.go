@@ -11,13 +11,13 @@ import (
 
 // registerDataAgentRoutes wires the V1 data agent REST API.
 //
-//   GET    /api/v1/data-agents
-//   POST   /api/v1/data-agents
-//   GET    /api/v1/data-agents/{id}
-//   PUT    /api/v1/data-agents/{id}
-//   DELETE /api/v1/data-agents/{id}
-//   POST   /api/v1/data-agents/{id}/ask
-//   GET    /api/v1/data-agents/{id}/invocations
+//	GET    /api/v1/data-agents
+//	POST   /api/v1/data-agents
+//	GET    /api/v1/data-agents/{id}
+//	PUT    /api/v1/data-agents/{id}
+//	DELETE /api/v1/data-agents/{id}
+//	POST   /api/v1/data-agents/{id}/ask
+//	GET    /api/v1/data-agents/{id}/invocations
 //
 // CRUD goes through the gratia.data_agents table. The /ask handler
 // reads from the in-memory registry (handlers.DataAgentRegistry)
@@ -102,10 +102,10 @@ func (s *Server) registerDataAgentRoutes(deps routeDeps) {
 		Parameters:  openapi3.Parameters{idParam},
 		RequestBody: &docs.RequestBody{Description: "Pregunta", Required: true, Value: &handlers.AskDataAgentRequest{}},
 		Responses: map[int]docs.Response{
-			http.StatusOK:              {Description: "Respuesta con SQL + filas", Value: docs.GenericObject()},
-			http.StatusNotFound:        {Description: "Data agent no cargado en este pod", Value: docs.ErrorSchema()},
+			http.StatusOK:                 {Description: "Respuesta con SQL + filas", Value: docs.GenericObject()},
+			http.StatusNotFound:           {Description: "Data agent no cargado en este pod", Value: docs.ErrorSchema()},
 			http.StatusServiceUnavailable: {Description: "Registry no disponible en este pod", Value: docs.ErrorSchema()},
-			http.StatusUnauthorized:    docs.AuthRequired(),
+			http.StatusUnauthorized:       docs.AuthRequired(),
 		},
 	})
 

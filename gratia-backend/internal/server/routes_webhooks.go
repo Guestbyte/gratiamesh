@@ -139,12 +139,12 @@ func (s *Server) registerWebhookRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodGet, "/api/v1/webhooks/subscriptions", deps.withPerm("webhooks.read")(http.HandlerFunc(handlers.ListWebhookSubscriptions)), &docs.Route{
 		Summary: "Listar subscriptions outbound", OperationID: "listWebhookSubscriptions", Tags: []string{"Webhooks"},
-		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Security:  []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{http.StatusOK: {Description: "Lista", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
 	})
 	s.registerRoute(http.MethodPost, "/api/v1/webhooks/subscriptions", deps.withPerm("webhooks.manage")(http.HandlerFunc(handlers.CreateWebhookSubscription)), &docs.Route{
 		Summary: "Crear subscription outbound", OperationID: "createWebhookSubscription", Tags: []string{"Webhooks"},
-		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Security:  []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{http.StatusCreated: {Description: "Subscription + secret", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
 	})
 	s.registerRoute(http.MethodGet, "/api/v1/webhooks/subscriptions/{id}", deps.withPerm("webhooks.read")(http.HandlerFunc(handlers.GetWebhookSubscription)), &docs.Route{

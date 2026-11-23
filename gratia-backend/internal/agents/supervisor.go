@@ -7,11 +7,11 @@ import (
 	"log"
 	"strings"
 
+	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/agents/memory"
 	"gratia/internal/guardrails"
 	"gratia/internal/metrics"
 	"gratia/internal/observability"
-	"gratia/internal/agents/contextpolicy"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/components/retriever"

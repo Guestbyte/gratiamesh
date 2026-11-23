@@ -30,10 +30,10 @@ type OutputSchemaCheckInput struct {
 
 // OutputSchemaDecision is the result of CheckOutputSchema.
 type OutputSchemaDecision struct {
-	Allow         bool
-	Message       string // safe public message (no instance values)
-	SchemaOK      bool
-	SchemaError   string // safe short error for ops (paths only when possible)
+	Allow       bool
+	Message     string // safe public message (no instance values)
+	SchemaOK    bool
+	SchemaError string // safe short error for ops (paths only when possible)
 }
 
 // CheckOutputSchema validates the assistant content against an optional JSON Schema.

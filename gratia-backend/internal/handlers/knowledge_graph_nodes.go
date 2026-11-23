@@ -40,7 +40,7 @@ func ListGraphNodes(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteInternalError(w, "handlers/knowledge_graph", err)
 			return
 		}
-		httpx.WriteJSON(w, http.StatusOK,  nodes)
+		httpx.WriteJSON(w, http.StatusOK, nodes)
 		return
 	}
 
@@ -53,7 +53,7 @@ func ListGraphNodes(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/knowledge_graph", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK,  rows)
+	httpx.WriteJSON(w, http.StatusOK, rows)
 }
 
 type createGraphNodeRequest struct {
@@ -182,7 +182,7 @@ func UpdateGraphNode(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/knowledge_graph", err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK,  node)
+	httpx.WriteJSON(w, http.StatusOK, node)
 }
 
 // DeleteGraphNode DELETE /api/v1/knowledge/{id}/graph/nodes/{node_id}

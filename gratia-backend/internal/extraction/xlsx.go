@@ -48,9 +48,9 @@ func (x *XLSXExtractor) Extract(ctx context.Context, r io.Reader, opts ExtractOp
 
 func extractXLSX(raw []byte) (string, error) {
 	f, err := excelize.OpenReader(bytes.NewReader(raw), excelize.Options{
-		UnzipSizeLimit:      MaxZipUncompressed,
-		UnzipXMLSizeLimit:   MaxZipSingleEntry,
-		ShortDatePattern:    "yyyy-mm-dd",
+		UnzipSizeLimit:    MaxZipUncompressed,
+		UnzipXMLSizeLimit: MaxZipSingleEntry,
+		ShortDatePattern:  "yyyy-mm-dd",
 	})
 	if err != nil {
 		return "", fmt.Errorf("open xlsx: %w", err)

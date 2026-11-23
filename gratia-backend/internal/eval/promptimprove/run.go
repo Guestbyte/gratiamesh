@@ -170,7 +170,7 @@ func (e *RunExecutor) Execute(ctx context.Context, improveID uuid.UUID) error {
 			Index: i, Strategy: prop.Strategy, Hypothesis: prop.Hypothesis,
 			ProposedPrompt: candidate, EvalRunID: run.ID.String(), PassRate: rate,
 			JudgeSummary: eval.JudgesFromSummary(run.Summary),
-			Accepted: dec.Accepted, Regression: dec.Regression, Reason: dec.Reason, Risks: prop.Risks,
+			Accepted:     dec.Accepted, Regression: dec.Regression, Reason: dec.Reason, Risks: prop.Risks,
 		}
 		if dec.Accepted {
 			bestPrompt = candidate
@@ -195,12 +195,12 @@ func (e *RunExecutor) Execute(ctx context.Context, improveID uuid.UUID) error {
 		"note":            "best_prompt is advisory; agent was not modified",
 	})
 	params := db.UpdateEvalPromptImproveFinishedParams{
-		ID:     improveID,
-		Status: "completed",
-		BestPrompt: pgtype.Text{String: bestPrompt, Valid: true},
+		ID:           improveID,
+		Status:       "completed",
+		BestPrompt:   pgtype.Text{String: bestPrompt, Valid: true},
 		BestPassRate: pgtype.Float8{Float64: bestPass, Valid: true},
-		Cycles: MarshalCycles(cycles),
-		Report: report,
+		Cycles:       MarshalCycles(cycles),
+		Report:       report,
 	}
 	if bestRunID.Valid {
 		params.BestRunID = bestRunID

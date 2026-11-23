@@ -16,23 +16,23 @@ import (
 )
 
 type evalSuiteRequest struct {
-	Name                    string          `json:"name"`
-	Description             string          `json:"description"`
-	DatasetID               string          `json:"dataset_id"`
-	PinnedDatasetVersionID  string          `json:"pinned_dataset_version_id"`
-	UseLatestDatasetVersion bool            `json:"use_latest_dataset_version"`
-	TargetKind              string          `json:"target_kind"`
-	TargetAgentID           string          `json:"target_agent_id"`
-	TargetLLMID             string          `json:"target_llm_id"`
-	TargetOverrides         json.RawMessage `json:"target_overrides"`
-	JudgeLLMID              string          `json:"judge_llm_id"`
-	Judges                  []eval.JudgeSpec `json:"judges"`
-	Budgets                 *eval.BudgetsSpec `json:"budgets"`
+	Name                    string               `json:"name"`
+	Description             string               `json:"description"`
+	DatasetID               string               `json:"dataset_id"`
+	PinnedDatasetVersionID  string               `json:"pinned_dataset_version_id"`
+	UseLatestDatasetVersion bool                 `json:"use_latest_dataset_version"`
+	TargetKind              string               `json:"target_kind"`
+	TargetAgentID           string               `json:"target_agent_id"`
+	TargetLLMID             string               `json:"target_llm_id"`
+	TargetOverrides         json.RawMessage      `json:"target_overrides"`
+	JudgeLLMID              string               `json:"judge_llm_id"`
+	Judges                  []eval.JudgeSpec     `json:"judges"`
+	Budgets                 *eval.BudgetsSpec    `json:"budgets"`
 	Thresholds              *eval.ThresholdsSpec `json:"thresholds"`
-	CompareBaseline         string          `json:"compare_baseline"`
-	ScheduleCron            string          `json:"schedule_cron"`
-	ScheduleEnabled         bool            `json:"schedule_enabled"`
-	Notify                  json.RawMessage `json:"notify"`
+	CompareBaseline         string               `json:"compare_baseline"`
+	ScheduleCron            string               `json:"schedule_cron"`
+	ScheduleEnabled         bool                 `json:"schedule_enabled"`
+	Notify                  json.RawMessage      `json:"notify"`
 }
 
 type evalSuiteResponse struct {
@@ -290,4 +290,3 @@ func DeleteEvalSuite(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
-

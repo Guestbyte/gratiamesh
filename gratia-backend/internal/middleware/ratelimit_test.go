@@ -74,7 +74,7 @@ func TestAllowManyIdleKeysStaysBounded(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 
 	for i := 0; i < 500; i++ {
-		if !rl.allow(fmtKey(i, "/a"), now.Add(time.Duration(i) * time.Millisecond)) {
+		if !rl.allow(fmtKey(i, "/a"), now.Add(time.Duration(i)*time.Millisecond)) {
 			t.Fatal("unique keys should pass")
 		}
 	}
@@ -86,7 +86,7 @@ func TestAllowManyIdleKeysStaysBounded(t *testing.T) {
 
 	// After the window fully passes, all remaining buckets are stale; a new
 	// hit must rotate and sweep them, leaving a single live bucket.
-	after := now.Add(2*time.Minute)
+	after := now.Add(2 * time.Minute)
 	if !rl.allow(fmtKey(999, "/a"), after) {
 		t.Fatal("post-window hit should pass")
 	}

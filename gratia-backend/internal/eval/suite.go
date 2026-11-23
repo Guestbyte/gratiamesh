@@ -24,13 +24,13 @@ const (
 
 // Budget / threshold defaults (grill §9.10 / §9.12).
 const (
-	DefaultConcurrency        = 3
-	MaxConcurrency            = 10
-	DefaultMaxCostUSD         = 10.0
-	DefaultTimeoutPerCaseSec  = 120
-	MaxTimeoutPerCaseSec      = 300
-	DefaultAdherenceMin       = 4.0
-	DefaultRegressionDeltaPP  = 5.0
+	DefaultConcurrency       = 3
+	MaxConcurrency           = 10
+	DefaultMaxCostUSD        = 10.0
+	DefaultTimeoutPerCaseSec = 120
+	MaxTimeoutPerCaseSec     = 300
+	DefaultAdherenceMin      = 4.0
+	DefaultRegressionDeltaPP = 5.0
 )
 
 // JudgeSpec is one entry in suite.judges JSON.
@@ -44,10 +44,10 @@ type JudgeSpec struct {
 
 // BudgetsSpec is suite.budgets JSON.
 type BudgetsSpec struct {
-	Concurrency        int      `json:"concurrency"`
-	MaxCostUSD         float64  `json:"max_cost_usd"`
-	MaxTokens          *int64   `json:"max_tokens,omitempty"`
-	TimeoutPerCaseSec  int      `json:"timeout_per_case_sec"`
+	Concurrency       int     `json:"concurrency"`
+	MaxCostUSD        float64 `json:"max_cost_usd"`
+	MaxTokens         *int64  `json:"max_tokens,omitempty"`
+	TimeoutPerCaseSec int     `json:"timeout_per_case_sec"`
 }
 
 // ThresholdsSpec is suite.thresholds JSON.
@@ -59,22 +59,22 @@ type ThresholdsSpec struct {
 
 // SuiteInput is the validated create/update payload (before DB).
 type SuiteInput struct {
-	Name                     string
-	Description              string
-	DatasetID                string
-	PinnedDatasetVersionID   string
-	UseLatestDatasetVersion  bool
-	TargetKind               string
-	TargetAgentID            string
-	TargetLLMID              string
-	TargetOverrides          json.RawMessage
-	JudgeLLMID               string
-	Judges                   []JudgeSpec
-	Budgets                  BudgetsSpec
-	Thresholds               ThresholdsSpec
-	CompareBaseline          string
-	ScheduleCron             string
-	ScheduleEnabled          bool
+	Name                    string
+	Description             string
+	DatasetID               string
+	PinnedDatasetVersionID  string
+	UseLatestDatasetVersion bool
+	TargetKind              string
+	TargetAgentID           string
+	TargetLLMID             string
+	TargetOverrides         json.RawMessage
+	JudgeLLMID              string
+	Judges                  []JudgeSpec
+	Budgets                 BudgetsSpec
+	Thresholds              ThresholdsSpec
+	CompareBaseline         string
+	ScheduleCron            string
+	ScheduleEnabled         bool
 }
 
 // DefaultJudges returns MVP judge set with llm_adherence as primary.

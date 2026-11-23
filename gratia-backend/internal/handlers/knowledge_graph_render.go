@@ -73,11 +73,11 @@ func GetGraphRender(w http.ResponseWriter, r *http.Request) {
 		Properties map[string]any `json:"properties,omitempty"`
 	}
 	type cytoscapeEdge struct {
-		ID       string  `json:"id"`
-		Source   string  `json:"source"`
-		Target   string  `json:"target"`
-		RelType  string  `json:"rel_type"`
-		Weight   float32 `json:"weight"`
+		ID      string  `json:"id"`
+		Source  string  `json:"source"`
+		Target  string  `json:"target"`
+		RelType string  `json:"rel_type"`
+		Weight  float32 `json:"weight"`
 	}
 	nodesOut := make([]cytoscapeNode, len(rows))
 	for i, n := range rows {
@@ -106,7 +106,7 @@ func GetGraphRender(w http.ResponseWriter, r *http.Request) {
 	if len(rows) == maxNodes {
 		truncated = true
 	}
-	httpx.WriteJSON(w, http.StatusOK,  map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"nodes":     nodesOut,
 		"edges":     edgesOut,
 		"center":    center,

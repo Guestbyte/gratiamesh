@@ -9,10 +9,10 @@ import (
 )
 
 const (
-	FindingPII                 = "pii"
-	FindingGlossaryTerm          = "glossary_term"
-	FindingDataProductCandidate  = "data_product_candidate"
-	FindingRelationship          = "relationship"
+	FindingPII                  = "pii"
+	FindingGlossaryTerm         = "glossary_term"
+	FindingDataProductCandidate = "data_product_candidate"
+	FindingRelationship         = "relationship"
 
 	DetectedRegex     = "regex"
 	DetectedHeuristic = "heuristic"
@@ -48,9 +48,9 @@ func EvidenceJSON(c Candidate) []byte {
 
 // DocumentInput is the minimal doc view the scanner needs.
 type DocumentInput struct {
-	ID           string
-	FileName     string
-	ContentType  string
+	ID            string
+	FileName      string
+	ContentType   string
 	ExtractedText string
 }
 

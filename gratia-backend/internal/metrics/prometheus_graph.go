@@ -10,13 +10,13 @@ import (
 var (
 	graphMutationsAppliedTotal atomic.Uint64
 	graphMutationsFailedTotal  atomic.Uint64
-	graphTraversalCount         atomic.Uint64
-	graphTraversalDurationNs    atomic.Uint64
+	graphTraversalCount        atomic.Uint64
+	graphTraversalDurationNs   atomic.Uint64
 	// Fase 4 extraction counters
 	graphExtractionOk             atomic.Uint64
 	graphExtractionInvalidJSON    atomic.Uint64
 	graphExtractionTransient      atomic.Uint64
-	graphExtractionTokensInTotal atomic.Uint64
+	graphExtractionTokensInTotal  atomic.Uint64
 	graphExtractionTokensOutTotal atomic.Uint64
 )
 

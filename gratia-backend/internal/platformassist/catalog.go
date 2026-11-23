@@ -15,10 +15,10 @@ type catalogToolConfig struct {
 }
 
 type catalogTool struct {
-	Name        string             `json:"name"`
-	Description string             `json:"description"`
-	Enabled     bool               `json:"enabled"`
-	Config      catalogToolConfig  `json:"config"`
+	Name        string            `json:"name"`
+	Description string            `json:"description"`
+	Enabled     bool              `json:"enabled"`
+	Config      catalogToolConfig `json:"config"`
 }
 
 type catalogAgent struct {

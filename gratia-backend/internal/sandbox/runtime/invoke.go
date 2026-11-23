@@ -35,22 +35,22 @@ const (
 
 // Request is the sandbox-runtime invoke payload.
 type Request struct {
-	Kind      string          `json:"kind"`
-	Name      string          `json:"name"`
-	Input     json.RawMessage `json:"input,omitempty"`
-	Depth     int             `json:"depth,omitempty"`
-	Background bool           `json:"background,omitempty"`
+	Kind       string          `json:"kind"`
+	Name       string          `json:"name"`
+	Input      json.RawMessage `json:"input,omitempty"`
+	Depth      int             `json:"depth,omitempty"`
+	Background bool            `json:"background,omitempty"`
 }
 
 // Result is returned to the host/SDK.
 type Result struct {
-	OK       bool            `json:"ok"`
-	Kind     string          `json:"kind"`
-	Name     string          `json:"name"`
-	Result   json.RawMessage `json:"result,omitempty"`
-	Error    string          `json:"error,omitempty"`
-	JobID    int64           `json:"job_id,omitempty"`
-	LatencyMS int64          `json:"latency_ms,omitempty"`
+	OK        bool            `json:"ok"`
+	Kind      string          `json:"kind"`
+	Name      string          `json:"name"`
+	Result    json.RawMessage `json:"result,omitempty"`
+	Error     string          `json:"error,omitempty"`
+	JobID     int64           `json:"job_id,omitempty"`
+	LatencyMS int64           `json:"latency_ms,omitempty"`
 }
 
 // Invoke runs one helper synchronously (caller enforces allowlist + depth).
@@ -128,8 +128,8 @@ func invokeAgent(ctx context.Context, q *db.Queries, name string, input json.Raw
 		content = result.Message.Content
 	}
 	return json.Marshal(map[string]any{
-		"content":  content,
-		"agent_id": agent.ID.String(),
+		"content":   content,
+		"agent_id":  agent.ID.String(),
 		"indicator": agent.Indicator,
 	})
 }
@@ -186,7 +186,7 @@ func invokeTool(ctx context.Context, q *db.Queries, name string, input json.RawM
 	}
 	ctx = tools.WithHTTPInvokeScope(ctx, uuid.Nil, row.ID, row.Name)
 	var (
-		out string
+		out    string
 		invErr error
 	)
 	switch row.ToolType {

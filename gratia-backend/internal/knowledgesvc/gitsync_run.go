@@ -153,7 +153,7 @@ func RunKnowledgeGitSync(ctx context.Context, q *db.Queries, args SyncGitJobArgs
 		args.CloneDir = cloneDir
 		args.CommitSHA = sha
 		_ = q.UpdateKnowledgeGitLastCommit(ctx, db.UpdateKnowledgeGitLastCommitParams{
-			ID:                k.ID,
+			ID:               k.ID,
 			GitLastCommitSha: pgtype.Text{String: sha, Valid: sha != ""},
 		})
 	}

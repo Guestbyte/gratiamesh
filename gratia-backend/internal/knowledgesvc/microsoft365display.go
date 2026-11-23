@@ -10,13 +10,13 @@ import (
 
 // Microsoft365DisplayLocation is connection summary for UI (no credentials).
 type Microsoft365DisplayLocation struct {
-	Mode       string `json:"mode"`
-	FolderPath string `json:"folder_path,omitempty"`
-	FilePattern string `json:"file_pattern,omitempty"`
-	Recursive  bool   `json:"recursive"`
+	Mode         string `json:"mode"`
+	FolderPath   string `json:"folder_path,omitempty"`
+	FilePattern  string `json:"file_pattern,omitempty"`
+	Recursive    bool   `json:"recursive"`
 	SiteHostname string `json:"site_hostname,omitempty"`
-	SitePath   string `json:"site_path,omitempty"`
-	Datasource string `json:"datasource_name,omitempty"`
+	SitePath     string `json:"site_path,omitempty"`
+	Datasource   string `json:"datasource_name,omitempty"`
 }
 
 // Microsoft365DisplayLocationFor returns resolved settings for list/detail UI.

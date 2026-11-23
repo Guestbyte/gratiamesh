@@ -23,8 +23,8 @@ const DefaultMaxToolRounds = 10
 
 // Default refusal / stop messages (English; presets may override via JSON message fields).
 const (
-	DefaultSpendCapMessage = "This agent reached the token ceiling for this run. Reformulate the question or contact your platform admin."
-	DefaultMaxRetriesMessage = "This agent reached the maximum number of steps for this run. Reduce task complexity or raise the agent run budget."
+	DefaultSpendCapMessage        = "This agent reached the token ceiling for this run. Reformulate the question or contact your platform admin."
+	DefaultMaxRetriesMessage      = "This agent reached the maximum number of steps for this run. Reduce task complexity or raise the agent run budget."
 	DefaultCitationMissingMessage = "No verified knowledge sources were retrieved for this answer. I cannot respond without a citable source."
 )
 

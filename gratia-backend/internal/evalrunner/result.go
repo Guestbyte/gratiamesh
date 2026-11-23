@@ -98,4 +98,3 @@ func persistResult(
 func insertSkippedResult(ctx context.Context, q *db.Queries, runID, rowID uuid.UUID, reason string) error {
 	return persistResult(ctx, q, runID, rowID, nil, []byte("[]"), false, 0, 0, 0, reason)
 }
-

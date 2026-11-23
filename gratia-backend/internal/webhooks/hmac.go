@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	HeaderSignature     = "X-Gratia-Signature"
-	HeaderTimestamp     = "X-Gratia-Timestamp"
+	HeaderSignature      = "X-Gratia-Signature"
+	HeaderTimestamp      = "X-Gratia-Timestamp"
 	HeaderIdempotencyKey = "X-Gratia-Idempotency-Key"
 
 	signaturePrefix = "sha256="

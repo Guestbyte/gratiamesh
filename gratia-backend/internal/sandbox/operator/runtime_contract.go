@@ -18,27 +18,27 @@ const (
 
 // RuntimeControls is returned to the Console for conditional sandboxes UI.
 type RuntimeControls struct {
-	RuntimeLanguage ControlState           `json:"runtimeLanguage"`
-	ScriptPolicy    ControlState           `json:"scriptPolicy"`
-	Commands        ControlState           `json:"commands"`
-	Publish         ControlState           `json:"publish"`
-	Egress          *EgressControl         `json:"egress,omitempty"`
-	Replicas        *FixedIntControl       `json:"replicas,omitempty"`
-	RemoteURL       ControlState           `json:"remoteUrl"`
-	K8sName         ControlState           `json:"k8sName"`
-	Image           ControlState           `json:"image"`
-	NetworkPolicy   ControlState           `json:"networkPolicy"`
-	CPURequest      ControlState           `json:"cpuRequest"`
-	MemoryRequest   ControlState           `json:"memoryRequest"`
-	CPULimit        ControlState           `json:"cpuLimit"`
-	MemoryLimit     ControlState           `json:"memoryLimit"`
-	Autoscale       ControlState           `json:"autoscale"`
-	SnapshotTTL     ControlState           `json:"snapshotTtl"`
-	Logs            ControlState           `json:"logs"`
-	RuntimeStats    ControlState           `json:"runtimeStats"`
-	Deploy          ControlState           `json:"deploy"`
-	Stop            ControlState           `json:"stop"`
-	Restart         ControlState           `json:"restart"`
+	RuntimeLanguage ControlState     `json:"runtimeLanguage"`
+	ScriptPolicy    ControlState     `json:"scriptPolicy"`
+	Commands        ControlState     `json:"commands"`
+	Publish         ControlState     `json:"publish"`
+	Egress          *EgressControl   `json:"egress,omitempty"`
+	Replicas        *FixedIntControl `json:"replicas,omitempty"`
+	RemoteURL       ControlState     `json:"remoteUrl"`
+	K8sName         ControlState     `json:"k8sName"`
+	Image           ControlState     `json:"image"`
+	NetworkPolicy   ControlState     `json:"networkPolicy"`
+	CPURequest      ControlState     `json:"cpuRequest"`
+	MemoryRequest   ControlState     `json:"memoryRequest"`
+	CPULimit        ControlState     `json:"cpuLimit"`
+	MemoryLimit     ControlState     `json:"memoryLimit"`
+	Autoscale       ControlState     `json:"autoscale"`
+	SnapshotTTL     ControlState     `json:"snapshotTtl"`
+	Logs            ControlState     `json:"logs"`
+	RuntimeStats    ControlState     `json:"runtimeStats"`
+	Deploy          ControlState     `json:"deploy"`
+	Stop            ControlState     `json:"stop"`
+	Restart         ControlState     `json:"restart"`
 }
 
 type EgressControl struct {

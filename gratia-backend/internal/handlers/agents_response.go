@@ -23,48 +23,48 @@ type agentOrchestrationJSON struct {
 
 // agentResponse serializes agents with orchestration_config as JSON object (not base64 []byte).
 type agentResponse struct {
-	ID                  uuid.UUID              `json:"id"`
-	Indicator           string                 `json:"indicator"`
-	Name                string                 `json:"name"`
-	AgentType           string                 `json:"agentType"`
-	LLMProviderID       uuid.NullUUID          `json:"llmProviderId"`
-	SystemPrompt        pgtype.Text            `json:"systemPrompt"`
-	Enabled             bool                   `json:"enabled"`
-	AvatarURL           pgtype.Text            `json:"avatarUrl"`
-	KnowledgeIds        []uuid.UUID            `json:"knowledgeIds"`
-	DataProductIds      []uuid.UUID            `json:"dataProductIds"`
-	GlossaryIds         []uuid.UUID            `json:"glossaryIds"`
-	ChatMemoryLimit     int32                  `json:"chatMemoryLimit"`
-	CreatedAt           pgtype.Timestamptz     `json:"createdAt"`
-	UpdatedAt           pgtype.Timestamptz     `json:"updatedAt"`
-	LLMID               uuid.NullUUID          `json:"llmId"`
-	LlmDisplayName      string                 `json:"llmDisplayName,omitempty"`
-	Description         pgtype.Text            `json:"description"`
-	Temperature         pgtype.Float8          `json:"temperature"`
-	ReasoningEffort     pgtype.Text            `json:"reasoningEffort"`
-	AvatarStorageKey    pgtype.Text            `json:"avatarStorageKey"`
-	OrchestrationConfig agentOrchestrationJSON `json:"orchestrationConfig"`
-	TokenQuota          any                    `json:"tokenQuota,omitempty"`
-	RunBudget           any                    `json:"runBudget,omitempty"`
-	ContextPolicy       any                    `json:"contextPolicy,omitempty"`
-	RequireRAGCitation   bool `json:"requireRagCitation"`
-	RequireCitation      bool `json:"requireCitation"` // same DB flag; preferred API name
-	RequireLiteralQuotes bool `json:"requireLiteralQuotes"`
-	StreamResponses      bool `json:"streamResponses"`
-	ShowExecutionSteps   bool `json:"showExecutionSteps"`
-	OutputSchema         any  `json:"outputSchema,omitempty"`
-	ToolHITL            any                    `json:"toolHitl,omitempty"`
-	ToolPolicy          any                    `json:"toolPolicy,omitempty"`
-	PIIPolicy           string                 `json:"piiPolicy"`
-	SponsorID           uuid.UUID              `json:"sponsorId"`
-	SponsorInferred     bool                   `json:"sponsorInferred"`
-	SponsorOrphaned     bool                   `json:"sponsorOrphaned"`
-	EvalSuiteID         uuid.NullUUID          `json:"evalSuiteId"`
-	EvalWarning         *eval.EvalWarning      `json:"evalWarning,omitempty"`
-	DataContractWarning string                 `json:"dataContractWarning,omitempty"`
-	ToolIDs             []uuid.UUID            `json:"toolIds,omitempty"`
-	ToolGroupIDs        []uuid.UUID            `json:"toolGroupIds,omitempty"`
-	EffectiveToolIDs    []uuid.UUID            `json:"effectiveToolIds,omitempty"`
+	ID                   uuid.UUID              `json:"id"`
+	Indicator            string                 `json:"indicator"`
+	Name                 string                 `json:"name"`
+	AgentType            string                 `json:"agentType"`
+	LLMProviderID        uuid.NullUUID          `json:"llmProviderId"`
+	SystemPrompt         pgtype.Text            `json:"systemPrompt"`
+	Enabled              bool                   `json:"enabled"`
+	AvatarURL            pgtype.Text            `json:"avatarUrl"`
+	KnowledgeIds         []uuid.UUID            `json:"knowledgeIds"`
+	DataProductIds       []uuid.UUID            `json:"dataProductIds"`
+	GlossaryIds          []uuid.UUID            `json:"glossaryIds"`
+	ChatMemoryLimit      int32                  `json:"chatMemoryLimit"`
+	CreatedAt            pgtype.Timestamptz     `json:"createdAt"`
+	UpdatedAt            pgtype.Timestamptz     `json:"updatedAt"`
+	LLMID                uuid.NullUUID          `json:"llmId"`
+	LlmDisplayName       string                 `json:"llmDisplayName,omitempty"`
+	Description          pgtype.Text            `json:"description"`
+	Temperature          pgtype.Float8          `json:"temperature"`
+	ReasoningEffort      pgtype.Text            `json:"reasoningEffort"`
+	AvatarStorageKey     pgtype.Text            `json:"avatarStorageKey"`
+	OrchestrationConfig  agentOrchestrationJSON `json:"orchestrationConfig"`
+	TokenQuota           any                    `json:"tokenQuota,omitempty"`
+	RunBudget            any                    `json:"runBudget,omitempty"`
+	ContextPolicy        any                    `json:"contextPolicy,omitempty"`
+	RequireRAGCitation   bool                   `json:"requireRagCitation"`
+	RequireCitation      bool                   `json:"requireCitation"` // same DB flag; preferred API name
+	RequireLiteralQuotes bool                   `json:"requireLiteralQuotes"`
+	StreamResponses      bool                   `json:"streamResponses"`
+	ShowExecutionSteps   bool                   `json:"showExecutionSteps"`
+	OutputSchema         any                    `json:"outputSchema,omitempty"`
+	ToolHITL             any                    `json:"toolHitl,omitempty"`
+	ToolPolicy           any                    `json:"toolPolicy,omitempty"`
+	PIIPolicy            string                 `json:"piiPolicy"`
+	SponsorID            uuid.UUID              `json:"sponsorId"`
+	SponsorInferred      bool                   `json:"sponsorInferred"`
+	SponsorOrphaned      bool                   `json:"sponsorOrphaned"`
+	EvalSuiteID          uuid.NullUUID          `json:"evalSuiteId"`
+	EvalWarning          *eval.EvalWarning      `json:"evalWarning,omitempty"`
+	DataContractWarning  string                 `json:"dataContractWarning,omitempty"`
+	ToolIDs              []uuid.UUID            `json:"toolIds,omitempty"`
+	ToolGroupIDs         []uuid.UUID            `json:"toolGroupIds,omitempty"`
+	EffectiveToolIDs     []uuid.UUID            `json:"effectiveToolIds,omitempty"`
 }
 
 func orchestrationConfigForAPI(raw []byte) agentOrchestrationJSON {
@@ -81,45 +81,45 @@ func orchestrationConfigForAPI(raw []byte) agentOrchestrationJSON {
 
 func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs []uuid.UUID) agentResponse {
 	return agentResponse{
-		ID:                  a.ID,
-		Indicator:           a.Indicator,
-		Name:                a.Name,
-		AgentType:           a.AgentType,
-		LLMProviderID:       a.LLMProviderID,
-		SystemPrompt:        a.SystemPrompt,
-		Enabled:             a.Enabled,
-		AvatarURL:           a.AvatarURL,
-		KnowledgeIds:        a.KnowledgeIds,
-		DataProductIds:      a.DataProductIds,
-		GlossaryIds:         a.GlossaryIds,
-		ChatMemoryLimit:     a.ChatMemoryLimit,
-		CreatedAt:           a.CreatedAt,
-		UpdatedAt:           a.UpdatedAt,
-		LLMID:               a.LLMID,
-		Description:         a.Description,
-		Temperature:         a.Temperature,
-		ReasoningEffort:     a.ReasoningEffort,
-		AvatarStorageKey:    a.AvatarStorageKey,
-		OrchestrationConfig: orchestrationConfigForAPI(a.OrchestrationConfig),
-		TokenQuota:          tokenQuotaAPI(a.TokenQuota),
-		RunBudget:           tokenQuotaAPI(a.RunBudget),
-		ContextPolicy:       tokenQuotaAPI(a.ContextPolicy),
+		ID:                   a.ID,
+		Indicator:            a.Indicator,
+		Name:                 a.Name,
+		AgentType:            a.AgentType,
+		LLMProviderID:        a.LLMProviderID,
+		SystemPrompt:         a.SystemPrompt,
+		Enabled:              a.Enabled,
+		AvatarURL:            a.AvatarURL,
+		KnowledgeIds:         a.KnowledgeIds,
+		DataProductIds:       a.DataProductIds,
+		GlossaryIds:          a.GlossaryIds,
+		ChatMemoryLimit:      a.ChatMemoryLimit,
+		CreatedAt:            a.CreatedAt,
+		UpdatedAt:            a.UpdatedAt,
+		LLMID:                a.LLMID,
+		Description:          a.Description,
+		Temperature:          a.Temperature,
+		ReasoningEffort:      a.ReasoningEffort,
+		AvatarStorageKey:     a.AvatarStorageKey,
+		OrchestrationConfig:  orchestrationConfigForAPI(a.OrchestrationConfig),
+		TokenQuota:           tokenQuotaAPI(a.TokenQuota),
+		RunBudget:            tokenQuotaAPI(a.RunBudget),
+		ContextPolicy:        tokenQuotaAPI(a.ContextPolicy),
 		RequireRAGCitation:   a.RequireRagCitation,
 		RequireCitation:      a.RequireRagCitation,
 		RequireLiteralQuotes: a.RequireLiteralQuotes && a.RequireRagCitation,
 		StreamResponses:      a.StreamResponses,
 		ShowExecutionSteps:   a.ShowExecutionSteps,
-		OutputSchema:        tokenQuotaAPI(a.OutputSchema),
-		ToolHITL:            tokenQuotaAPI(a.ToolHitl),
-		ToolPolicy:          tokenQuotaAPI(a.ToolPolicy),
-		PIIPolicy:           a.PiiPolicy,
-		SponsorID:           a.SponsorID,
-		SponsorInferred:     a.SponsorInferred,
-		SponsorOrphaned:     a.SponsorOrphaned,
-		EvalSuiteID:         a.EvalSuiteID,
-		ToolIDs:             toolIDs,
-		ToolGroupIDs:        toolGroupIDs,
-		EffectiveToolIDs:    effectiveToolIDs,
+		OutputSchema:         tokenQuotaAPI(a.OutputSchema),
+		ToolHITL:             tokenQuotaAPI(a.ToolHitl),
+		ToolPolicy:           tokenQuotaAPI(a.ToolPolicy),
+		PIIPolicy:            a.PiiPolicy,
+		SponsorID:            a.SponsorID,
+		SponsorInferred:      a.SponsorInferred,
+		SponsorOrphaned:      a.SponsorOrphaned,
+		EvalSuiteID:          a.EvalSuiteID,
+		ToolIDs:              toolIDs,
+		ToolGroupIDs:         toolGroupIDs,
+		EffectiveToolIDs:     effectiveToolIDs,
 	}
 }
 

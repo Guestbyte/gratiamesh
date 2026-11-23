@@ -30,8 +30,8 @@ type UseCaseRow struct {
 }
 
 type catalogFile struct {
-	Models         []OverlayEntry `json:"models"`
-	UseCaseMatrix  []UseCaseRow   `json:"use_case_matrix"`
+	Models        []OverlayEntry `json:"models"`
+	UseCaseMatrix []UseCaseRow   `json:"use_case_matrix"`
 }
 
 var (

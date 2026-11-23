@@ -4,10 +4,10 @@ import (
 	"context"
 	"encoding/json"
 
-	"gratia/internal/agents"
-	"gratia/internal/db"
 	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
+	"gratia/internal/agents"
+	"gratia/internal/db"
 )
 
 func DefaultSearchTool(queries *db.Queries, vectors retriever.Retriever) agents.Tool {

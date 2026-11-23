@@ -11,14 +11,14 @@ import (
 // dashboard. All access is via the package-level helpers below so
 // callers don't touch the atomics directly.
 type ragMetrics struct {
-	retrievalRequests    atomic.Uint64
-	retrievalErrors      atomic.Uint64
-	rerankerRequests     atomic.Uint64
-	rerankerErrors       atomic.Uint64
-	rerankerDegraded     atomic.Uint64 // count of times the fallback path ran
-	retrievedDocsTotal   atomic.Uint64
-	retrievedDocsKept    atomic.Uint64 // sum of len(docs) returned to the LLM
-	candidatePoolTotal   atomic.Uint64 // sum of pre-rerank candidate counts
+	retrievalRequests  atomic.Uint64
+	retrievalErrors    atomic.Uint64
+	rerankerRequests   atomic.Uint64
+	rerankerErrors     atomic.Uint64
+	rerankerDegraded   atomic.Uint64 // count of times the fallback path ran
+	retrievedDocsTotal atomic.Uint64
+	retrievedDocsKept  atomic.Uint64 // sum of len(docs) returned to the LLM
+	candidatePoolTotal atomic.Uint64 // sum of pre-rerank candidate counts
 }
 
 var rag = ragMetrics{}

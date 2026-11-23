@@ -9,10 +9,10 @@ import (
 func TestSlugifyAgentName(t *testing.T) {
 	cases := map[string]string{
 		"Asistente Ventas": "asistente-ventas",
-		"  RAG Bot  ":       "rag-bot",
-		"___":               "agent",
-		"":                  "agent",
-		"Agent007":          "agent007",
+		"  RAG Bot  ":      "rag-bot",
+		"___":              "agent",
+		"":                 "agent",
+		"Agent007":         "agent007",
 	}
 	for in, want := range cases {
 		if got := slugifyAgentName(in); got != want {
@@ -42,11 +42,11 @@ func TestResolveUniqueIndicator(t *testing.T) {
 	cleanupLLM(t, queries, llm.ID)
 
 	agent, err := queries.CreateAgent(t.Context(), db.CreateAgentParams{
-		Indicator:       ind,
-		Name:            "My Test Agent",
-		AgentType:       "leaf",
-		Enabled:         true,
-		ChatMemoryLimit: 10,
+		Indicator:           ind,
+		Name:                "My Test Agent",
+		AgentType:           "leaf",
+		Enabled:             true,
+		ChatMemoryLimit:     10,
 		OrchestrationConfig: []byte("{}"),
 	})
 	if err != nil {

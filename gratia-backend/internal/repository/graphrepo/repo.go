@@ -123,10 +123,10 @@ func (r *Repo) GetNode(ctx context.Context, knowledgeID, nodeID uuid.UUID) (*Nod
 
 // EdgeTypeCount is one row of describe_edges: named rel_type with fan-out.
 type EdgeTypeCount struct {
-	RelType  string `json:"rel_type"`
+	RelType   string `json:"rel_type"`
 	Direction string `json:"direction"` // out | in
-	Count    int64  `json:"count"`
-	Derived  int64  `json:"derived_count"`
+	Count     int64  `json:"count"`
+	Derived   int64  `json:"derived_count"`
 }
 
 // DescribeEdges lists distinct edge types reachable from a node (out + in),

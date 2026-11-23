@@ -55,8 +55,8 @@ type CertifyInput struct {
 	RelSource            string
 	RelTarget            string
 	// Records contract (PLAN_DATA_PRODUCT_RECORDS).
-	RecordsEnabled   bool
-	AttributeSchema  AttributeSchema
+	RecordsEnabled    bool
+	AttributeSchema   AttributeSchema
 	RequireAttrSchema bool
 }
 

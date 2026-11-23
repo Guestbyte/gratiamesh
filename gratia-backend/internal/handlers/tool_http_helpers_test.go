@@ -19,8 +19,8 @@ import (
 func TestParseToolInvokeActionConfig(t *testing.T) {
 	id := uuid.MustParse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")
 	cfg, _ := json.Marshal(map[string]any{
-		"tool_id":     id.String(),
-		"fixed_args":  map[string]any{"a": 1},
+		"tool_id":    id.String(),
+		"fixed_args": map[string]any{"a": 1},
 	})
 	got, fixed, err := parseToolInvokeActionConfig(cfg)
 	if err != nil {
@@ -142,8 +142,8 @@ func TestToolHTTPPublic(t *testing.T) {
 
 func TestRespondWebhookIdempotentToolInvoke(t *testing.T) {
 	d := db.GratiaWebhookDelivery{
-		ID:     uuid.New(),
-		Status: "succeeded",
+		ID:         uuid.New(),
+		Status:     "succeeded",
 		ResultText: pgtype.Text{String: `{"ok":true}`, Valid: true},
 	}
 	rr := httptest.NewRecorder()
