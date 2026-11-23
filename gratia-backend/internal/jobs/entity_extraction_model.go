@@ -12,10 +12,11 @@ import (
 )
 
 // resolveEntityExtractionModel picks the Bifrost chat model id for graph
-// entity extraction. Precedence:
+// entity extraction and data-product materialize. Precedence:
 //  1. per-collection graph_config.extraction_llm_id (UUID string)
 //  2. app_settings.entity_extraction_llm_id
-//  3. textgraphsvc.DefaultEntityExtractionModel
+//  3. first enabled non-embedding LLM in catalog
+//  4. textgraphsvc.DefaultEntityExtractionModel
 func resolveEntityExtractionModel(ctx context.Context, q *db.Queries, collectionLLMID string) string {
 	if q == nil {
 		return textgraphsvc.DefaultEntityExtractionModel
@@ -29,7 +30,34 @@ func resolveEntityExtractionModel(ctx context.Context, q *db.Queries, collection
 			return mid
 		}
 	}
+	if mid := firstEnabledChatBifrostID(ctx, q); mid != "" {
+		return mid
+	}
 	return textgraphsvc.DefaultEntityExtractionModel
+}
+
+func firstEnabledChatBifrostID(ctx context.Context, q *db.Queries) string {
+	llms, err := q.ListLLMs(ctx)
+	if err != nil {
+		return ""
+	}
+	for _, llm := range llms {
+		if !llm.Enabled {
+			continue
+		}
+		mn := strings.ToLower(llm.ModelName + " " + llm.Name)
+		if strings.Contains(mn, "embed") {
+			continue
+		}
+		extra := strings.ToLower(string(llm.Extra))
+		if strings.Contains(extra, `"type":"embeddings"`) || strings.Contains(extra, `"type": "embeddings"`) {
+			continue
+		}
+		if mid := bifrostIDFromLLMUUID(ctx, q, llm.ID.String()); mid != "" {
+			return mid
+		}
+	}
+	return ""
 }
 
 func bifrostIDFromLLMUUID(ctx context.Context, q *db.Queries, raw string) string {
