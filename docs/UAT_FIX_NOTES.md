@@ -432,6 +432,8 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [ ] UAT-009 Red: ethics/scope (own infra only) + run_budget / tool_policy hardening
 - [ ] UAT-010 investigate model-router (fallback, smart routing) vs Bifrost vs Gratia UI
 - [ ] UAT-010 investigate agent-router (supervisor / multi-agent) surface & UX
+- [ ] UAT-011 investigate agent scheduled loop (cron + prompt) inside agent editor
+- [ ] UAT-011 reuse vs new: jobs ticker / eval suite schedule / knowledge sync_schedule
 
 ---
 
@@ -769,6 +771,74 @@ Prototipo B (fallback chain en agent): `M` / ~200–400 / risk medium / `llmgate
 
 ---
 
+## UAT-011 — Necesidad: investigar loop programado dentro de un agente (cron + prompt)
+
+| | |
+|--|--|
+| **Estado** | `discuss` / investigate |
+| **Superficie** | Agent edit · `background_jobs` / worker ticker · Runs / Trace · (opcional) Channels |
+| **Tipo** | Product opportunity: controlar **dentro del agente** un loop que se ejecute en cada tick de cron con un prompt fijo (o plantilla) |
+
+### Apunte (usuario)
+
+> Añadir en UAT oportunidad de investigar posibilidad de controlar dentro de un agente un **loop programado con un prompt**, para que se ejecute a cada cron.
+
+### Intención
+
+Operador configura en la ficha del agente algo como:
+
+- **Cron** (o preset): p.ej. `*/15 * * * *` / cada hora  
+- **Prompt** (user message o system overlay del tick)  
+- **Enabled** on/off  
+
+En cada tick el worker encola un **agent run** (mismo runtime que Try / channel) con ese prompt — sin humano en el loop. Casos: Red Agent continuo (UAT-009), health probes, digest, re-evaluación periódica.
+
+### Baseline hoy
+
+| Mecanismo | Cron / schedule | Dispara agente con prompt libre? |
+|-----------|-----------------|----------------------------------|
+| Knowledge `sync_schedule` | Sí (sync fuentes) | No — ingest/reindex |
+| Eval suite `schedule_cron` | Presets día (`1d`…`30d`) | Eval run, no chat loop genérico |
+| Webhooks inbound | Event-driven | Sí, pero no cron nativo del agente |
+| Agent editor | — | **No** hay schedule/loop UI en el agente |
+| `background_jobs` + worker | SKIP LOCKED + tickers | Infra lista para un job tipo `RunAgentScheduled` |
+
+### Preguntas de diseño (investigación)
+
+| Tema | Pregunta |
+|------|----------|
+| Modelo de datos | ¿`agents.schedule` JSONB (`cron`, `prompt`, `enabled`, `timezone`) o tabla `agent_schedules` (N loops/agente)? |
+| Prompt | ¿User message fijo, template con `{{now}}` / last_run, o override de system? |
+| Sesión | ¿Nueva session cada tick, sticky session, o sin historial? |
+| Concurrencia | Si el tick anterior aún corre → skip / queue / cancel |
+| Budget | Heredar `run_budget` + tope `max_scheduled_runs_per_day` |
+| Observability | Runs list + `trigger=schedule`; audit; Prom counter |
+| UX | Sección “Scheduled loop” en agent edit (como run_budget), no página aparte |
+| Safety | Confirm al enable; Red Agent: solo own-infra; kill switch global |
+
+### Direcciones (ponytail)
+
+| Opción | Idea |
+|--------|------|
+| **A. Thin** | Un schedule por agente (`cron` + `prompt` + `enabled`); job `AgentScheduledRun`; ticker reusa patrón eval/knowledge |
+| **B. Multi-loop** | N schedules nombrados por agente | YAGNI hasta A |
+| **C. External only** | Documentar cron → webhook inbound al agent | Cero schema; peor DX “dentro del agente” |
+
+Preferir **A** si se construye; investigación primero valida overlap con webhooks + eval schedule.
+
+### Acoples
+
+- UAT-009 Red: “ataca continuamente” ≈ este loop.  
+- UAT-010: scheduled runs pueden usar model-router/fallback.  
+- Feature surface si hay API/mutate nueva (audit, KPI, Prom, gm_*, CLI).
+
+### Complejidad
+
+Investigación: `S`.  
+Prototipo A: `M` / ~300–500 (migration JSONB o tabla + enqueue job + worker + agent edit UI) / risk medium (cost runaway, stuck runs) / `agents`, `jobs`, edit.astro / verify: enable cron 1 min → Run aparece en Operate; disable → no nuevos; Trace muestra prompt del tick.
+
+---
+
 ## Changelog del doc
 
 | Fecha (Europe/Madrid) | Cambio |
@@ -781,3 +851,4 @@ Prototipo B (fallback chain en agent): `M` / ~200–400 / risk medium / `llmgate
 | 2026-11-23 | Alta UAT-008 (outbound Acciones / control: clip+outside+silent Test/toggle) |
 | 2026-11-23 | Alta UAT-009 (need: Blue Agent + Red Agent security pair; tesis modelo→obsolescencia) |
 | 2026-11-23 | Alta UAT-010 (investigate model-router + fallback/smart routing; maybe agent-router) |
+| 2026-11-23 | Alta UAT-011 (investigate agent scheduled loop: cron + prompt inside agent) |
