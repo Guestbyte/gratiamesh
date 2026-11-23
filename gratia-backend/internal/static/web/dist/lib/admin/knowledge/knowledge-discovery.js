@@ -15,6 +15,7 @@
         catalogGlossary: [],
         catalogLoading: false,
         catalogOpen: true,
+        catalogMenu: '',
         gateResult: null,
         gateForDpId: '',
         lineage: [],
@@ -22,10 +23,15 @@
         lineageOpen: false,
         lineageForDpId: '',
         schemaEditDpId: '',
+        schemaEditName: '',
         schemaDraft: null,
         recordsDpId: '',
+        recordsDpName: '',
+        recordsRelationHint: '',
+        recordsColumns: [],
         records: [],
         recordsLoading: false,
+        recordDraft: null,
 
         // Data contract UI (PLAN_DATA_CONTRACTS.md §5 UI admin).
         async loadCatalog() {
@@ -117,7 +123,10 @@
         },
 
         openSchemaEditor(dp) {
+          this.closeRecords();
+          this.catalogMenu = '';
           this.schemaEditDpId = dp.id;
+          this.schemaEditName = dp.display_name || dp.name || '';
           const schema = dp.attribute_schema || { version: 1, fields: [] };
           this.schemaDraft = JSON.parse(JSON.stringify({
             version: schema.version || 1,
@@ -126,6 +135,11 @@
             fields: Array.isArray(schema.fields) ? schema.fields : [],
             records_enabled: !!dp.records_enabled,
           }));
+        },
+        closeSchemaEditor() {
+          this.schemaEditDpId = '';
+          this.schemaEditName = '';
+          this.schemaDraft = null;
         },
         addSchemaField() {
           if (!this.schemaDraft) return;
@@ -139,6 +153,11 @@
           if (field?.type === 'float' && window.gmToast) {
             window.gmToast({ message: this.t('knowledge.floatWarn', 'Prefer numeric for money; float is approximate.'), type: 'warn' });
           }
+        },
+        async saveSchemaById(dpId) {
+          const dp = (this.catalog || []).find((d) => d.id === dpId);
+          if (!dp) return;
+          await this.saveSchema(dp);
         },
         async saveSchema(dp) {
           if (!dp?.id || !this.schemaDraft) return;
@@ -183,8 +202,7 @@
               this.detailError = data.error || 'Schema save failed.';
               return;
             }
-            this.schemaEditDpId = '';
-            this.schemaDraft = null;
+            this.closeSchemaEditor();
             if (window.gmToast) window.gmToast({ message: this.t('knowledge.schemaSaved', 'Attribute schema saved'), type: 'success' });
             await this.loadCatalog();
           } catch (e) {
@@ -244,12 +262,39 @@
             this.saving = false;
           }
         },
+        recordsColsFromDp(dp) {
+          const fields = dp?.attribute_schema?.fields || [];
+          return fields
+            .map((f) => String(f.name || '').toLowerCase())
+            .filter((n) => n && n !== 'external_key' && n !== 'id');
+        },
         async openRecords(dp) {
           if (!dp?.id) return;
+          this.closeSchemaEditor();
+          this.catalogMenu = '';
           this.recordsDpId = dp.id;
+          this.recordsDpName = dp.display_name || dp.name || '';
+          this.recordsRelationHint = dp.records_relation || '';
+          this.recordsColumns = this.recordsColsFromDp(dp);
+          this.recordDraft = null;
+          await this.reloadRecords();
+        },
+        closeRecords() {
+          this.recordsDpId = '';
+          this.recordsDpName = '';
+          this.recordsRelationHint = '';
+          this.recordsColumns = [];
+          this.records = [];
+          this.recordDraft = null;
+        },
+        async reloadRecords() {
+          if (!this.recordsDpId || !this.recordsRelationHint) {
+            this.records = [];
+            return;
+          }
           this.recordsLoading = true;
           try {
-            const res = await fetch(`/api/v1/data-products/${dp.id}/records?limit=50`, { credentials: 'include' });
+            const res = await fetch(`/api/v1/data-products/${this.recordsDpId}/records?limit=50`, { credentials: 'include' });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               this.detailError = data.error || 'Could not load records.';
@@ -262,6 +307,95 @@
             this.detailError = e.message || 'Could not load records.';
           } finally {
             this.recordsLoading = false;
+          }
+        },
+        startNewRecord() {
+          const values = {};
+          for (const c of this.recordsColumns) values[c] = '';
+          this.recordDraft = { id: null, external_key: '', values };
+        },
+        editRecord(rec) {
+          if (!rec) return;
+          const values = {};
+          for (const c of this.recordsColumns) {
+            values[c] = rec[c] == null ? '' : String(rec[c]);
+          }
+          this.recordDraft = {
+            id: rec.id || null,
+            external_key: rec.external_key || '',
+            values,
+          };
+        },
+        async saveRecordDraft() {
+          if (!this.recordDraft || !this.recordsDpId) return;
+          const ek = String(this.recordDraft.external_key || '').trim();
+          if (!ek) {
+            this.detailError = 'external_key is required';
+            return;
+          }
+          const values = {};
+          for (const [k, v] of Object.entries(this.recordDraft.values || {})) {
+            if (v === '' || v == null) continue;
+            values[k] = v;
+          }
+          this.saving = true;
+          try {
+            let res;
+            if (this.recordDraft.id) {
+              res = await fetch(`/api/v1/data-products/${this.recordsDpId}/records/${this.recordDraft.id}`, {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ values }),
+              });
+            } else {
+              res = await fetch(`/api/v1/data-products/${this.recordsDpId}/records`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ external_key: ek, values }),
+              });
+            }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Record save failed.';
+              return;
+            }
+            this.recordDraft = null;
+            if (window.gmToast) window.gmToast({ message: this.t('knowledge.recordSaved', 'Record saved'), type: 'success' });
+            await this.reloadRecords();
+          } catch (e) {
+            this.detailError = e.message || 'Record save failed.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async deleteRecord(rec) {
+          if (!rec?.id || !this.recordsDpId) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.recordDeleteTitle', 'Delete record'),
+            message: this.t('knowledge.recordDeleteConfirm', 'Soft-delete record "{key}"?', { key: rec.external_key || rec.id }),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/data-products/${this.recordsDpId}/records/${rec.id}`, {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok && res.status !== 204) {
+              const data = await res.json().catch(() => ({}));
+              this.detailError = data.error || 'Delete failed.';
+              return;
+            }
+            if (window.gmToast) window.gmToast({ message: this.t('knowledge.recordDeleted', 'Record deleted'), type: 'success' });
+            await this.reloadRecords();
+          } catch (e) {
+            this.detailError = e.message || 'Delete failed.';
+          } finally {
+            this.saving = false;
           }
         },
         async publishGlossary(g) {
