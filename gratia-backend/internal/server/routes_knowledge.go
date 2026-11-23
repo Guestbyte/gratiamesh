@@ -53,6 +53,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products/{pid}", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDataProduct)), nil)
 	s.registerRoute(http.MethodPut, "/api/v1/knowledge/catalog/products/{pid}/attribute-schema", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.PutDataProductAttributeSchema)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/catalog/products/{pid}/certify", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.CertifyDataProduct)), nil)
+	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/catalog/products/{pid}/metric-contract", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.PatchDataProductMetricContract)), nil)
 	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/catalog/products/{pid}/quality", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.UpdateDataProductQualityRules)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products/{pid}/lineage", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListDataLineage)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/catalog/glossary/{gid}/publish", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.PublishGlossary)), nil)

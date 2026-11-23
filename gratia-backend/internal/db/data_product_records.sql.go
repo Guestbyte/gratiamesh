@@ -291,8 +291,9 @@ SET status = $2,
     synonyms = COALESCE($4, synonyms),
     owner_function = COALESCE($5, owner_function),
     context = COALESCE($6, context),
-    approved_by = COALESCE($7, approved_by),
-    approved_at = COALESCE($8, approved_at),
+    data_product_id = COALESCE($7, data_product_id),
+    approved_by = COALESCE($8, approved_by),
+    approved_at = COALESCE($9, approved_at),
     updated_at = now()
 WHERE id = $1
 RETURNING id, term, definition, synonyms, context, knowledge_id, data_product_id, owner_function, status, approved_by, approved_at, created_at, updated_at
@@ -305,6 +306,7 @@ type UpdateGlossaryPublishParams struct {
 	Synonyms      []string           `db:"synonyms" json:"synonyms"`
 	OwnerFunction pgtype.Text        `db:"owner_function" json:"ownerFunction"`
 	Context       pgtype.Text        `db:"context" json:"context"`
+	DataProductID uuid.NullUUID      `db:"data_product_id" json:"dataProductId"`
 	ApprovedBy    uuid.NullUUID      `db:"approved_by" json:"approvedBy"`
 	ApprovedAt    pgtype.Timestamptz `db:"approved_at" json:"approvedAt"`
 }
@@ -317,6 +319,7 @@ func (q *Queries) UpdateGlossaryPublish(ctx context.Context, arg UpdateGlossaryP
 		arg.Synonyms,
 		arg.OwnerFunction,
 		arg.Context,
+		arg.DataProductID,
 		arg.ApprovedBy,
 		arg.ApprovedAt,
 	)

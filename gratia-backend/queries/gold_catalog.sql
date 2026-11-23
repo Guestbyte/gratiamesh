@@ -127,11 +127,29 @@ WHERE id = sqlc.arg('id')
 RETURNING *;
 
 -- name: UpdateDataProductStatus :one
+-- Do NOT use this to move to production/published — that path must run
+-- CertifyGate (handlers.CertifyDataProduct). See RefuseBlindProduction.
 UPDATE gratia.data_products
 SET status = $2,
     updated_at = now()
 WHERE id = $1
 RETURNING *;
+
+-- name: UpdateDataProductMetricContract :one
+UPDATE gratia.data_products
+SET formula = COALESCE(sqlc.narg('formula'), formula),
+    grain = COALESCE(sqlc.narg('grain'), grain),
+    anchors = COALESCE(sqlc.narg('anchors')::jsonb, anchors),
+    owner_function = COALESCE(sqlc.narg('owner_function'), owner_function),
+    records_enabled = CASE WHEN kind = 'metric' THEN false ELSE records_enabled END,
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: CountProductionGlossaryByDataProduct :one
+SELECT count(*)::bigint AS count
+FROM gratia.glossary
+WHERE data_product_id = $1 AND status = 'production';
 
 -- name: UpdateDataProductCertify :one
 UPDATE gratia.data_products

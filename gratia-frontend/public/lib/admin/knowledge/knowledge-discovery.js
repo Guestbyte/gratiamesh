@@ -25,6 +25,9 @@
         schemaEditDpId: '',
         schemaEditName: '',
         schemaDraft: null,
+        metricEditDpId: '',
+        metricEditName: '',
+        metricDraft: null,
         recordsDpId: '',
         recordsDpName: '',
         recordsRelationHint: '',
@@ -73,6 +76,86 @@
           if (ms < 3600000) return this.t('knowledge.ageMin', '{n}m ago', { n: Math.max(1, Math.floor(ms / 60000)) });
           if (ms < 86400000) return this.t('knowledge.ageHour', '{n}h ago', { n: Math.floor(ms / 3600000) });
           return this.t('knowledge.ageDay', '{n}d ago', { n: Math.floor(ms / 86400000) });
+        },
+        openMetricEditor(dp) {
+          if (!dp?.id) return;
+          this.schemaEditDpId = '';
+          this.schemaDraft = null;
+          this.metricEditDpId = dp.id;
+          this.metricEditName = dp.display_name || dp.name || dp.id;
+          const anchors = Array.isArray(dp.anchors) ? dp.anchors : [];
+          const linked = (this.catalogGlossary || []).find((g) => {
+            const link = g.data_product_id || g.dataProductId;
+            const id = link && (link.UUID || link.uuid || link);
+            return id && String(id) === String(dp.id);
+          });
+          this.metricDraft = {
+            formula: dp.formula || '',
+            grain: dp.grain || '',
+            owner_function: dp.owner_function || '',
+            anchors_text: anchors.map((a) => (typeof a === 'string' ? a : (a?.name || a?.id || JSON.stringify(a)))).join(', '),
+            glossary_id: linked ? String(linked.id) : '',
+          };
+        },
+        closeMetricEditor() {
+          this.metricEditDpId = '';
+          this.metricEditName = '';
+          this.metricDraft = null;
+        },
+        async saveMetricContract() {
+          if (!this.metricEditDpId || !this.metricDraft) return;
+          const anchors = String(this.metricDraft.anchors_text || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/catalog/products/${this.metricEditDpId}/metric-contract`, {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                formula: this.metricDraft.formula,
+                grain: this.metricDraft.grain,
+                owner_function: this.metricDraft.owner_function,
+                anchors,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Could not save metric contract.';
+              return;
+            }
+            if (window.gmToast) window.gmToast({ message: this.t('knowledge.metricSaved', 'Metric contract saved'), type: 'success' });
+            await this.loadCatalog();
+          } catch (e) {
+            this.detailError = e.message || 'Could not save metric contract.';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async linkAndPublishGlossary() {
+          if (!this.metricEditDpId || !this.metricDraft?.glossary_id) return;
+          this.saving = true;
+          try {
+            const res = await fetch(`/api/v1/knowledge/catalog/glossary/${this.metricDraft.glossary_id}/publish`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ data_product_id: this.metricEditDpId }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.detailError = data.error || 'Glossary link/publish failed.';
+              return;
+            }
+            if (window.gmToast) window.gmToast({ message: this.t('knowledge.metricLinked', 'Glossary linked and published'), type: 'success' });
+            await this.loadCatalog();
+          } catch (e) {
+            this.detailError = e.message || 'Glossary link/publish failed.';
+          } finally {
+            this.saving = false;
+          }
         },
         async certifyDp(dp) {
           if (!dp?.id) return;

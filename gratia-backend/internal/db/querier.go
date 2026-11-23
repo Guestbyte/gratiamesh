@@ -123,6 +123,7 @@ type Querier interface {
 	CountPendingReindexJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountPendingSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
 	CountPendingSyncJobsForKnowledgeKindPhase(ctx context.Context, arg CountPendingSyncJobsForKnowledgeKindPhaseParams) (int64, error)
+	CountProductionGlossaryByDataProduct(ctx context.Context, dataProductID uuid.NullUUID) (int64, error)
 	CountResourceACL(ctx context.Context, arg CountResourceACLParams) (int64, error)
 	CountRunningIngestJobsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountRunningSyncJobsForKnowledge(ctx context.Context, kid uuid.UUID) (int64, error)
@@ -655,8 +656,11 @@ type Querier interface {
 	UpdateDataAgentStatus(ctx context.Context, arg UpdateDataAgentStatusParams) (GratiaDataAgent, error)
 	UpdateDataProductAttributeSchema(ctx context.Context, arg UpdateDataProductAttributeSchemaParams) (GratiaDataProduct, error)
 	UpdateDataProductCertify(ctx context.Context, arg UpdateDataProductCertifyParams) (GratiaDataProduct, error)
+	UpdateDataProductMetricContract(ctx context.Context, arg UpdateDataProductMetricContractParams) (GratiaDataProduct, error)
 	UpdateDataProductQuality(ctx context.Context, arg UpdateDataProductQualityParams) (GratiaDataProduct, error)
 	UpdateDataProductRecordsRelation(ctx context.Context, arg UpdateDataProductRecordsRelationParams) (GratiaDataProduct, error)
+	// Do NOT use this to move to production/published — that path must run
+	// CertifyGate (handlers.CertifyDataProduct). See RefuseBlindProduction.
 	UpdateDataProductStatus(ctx context.Context, arg UpdateDataProductStatusParams) (GratiaDataProduct, error)
 	UpdateDataRetention(ctx context.Context, arg UpdateDataRetentionParams) (GratiaDataRetention, error)
 	UpdateDataRetriever(ctx context.Context, arg UpdateDataRetrieverParams) (GratiaDataRetriever, error)

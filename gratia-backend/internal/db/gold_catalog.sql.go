@@ -12,6 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countProductionGlossaryByDataProduct = `-- name: CountProductionGlossaryByDataProduct :one
+SELECT count(*)::bigint AS count
+FROM gratia.glossary
+WHERE data_product_id = $1 AND status = 'production'
+`
+
+func (q *Queries) CountProductionGlossaryByDataProduct(ctx context.Context, dataProductID uuid.NullUUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countProductionGlossaryByDataProduct, dataProductID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const getDataProductByID = `-- name: GetDataProductByID :one
 SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation FROM gratia.data_products WHERE id = $1
 `
@@ -798,6 +811,64 @@ func (q *Queries) UpdateDataProductCertify(ctx context.Context, arg UpdateDataPr
 	return i, err
 }
 
+const updateDataProductMetricContract = `-- name: UpdateDataProductMetricContract :one
+UPDATE gratia.data_products
+SET formula = COALESCE($1, formula),
+    grain = COALESCE($2, grain),
+    anchors = COALESCE($3::jsonb, anchors),
+    owner_function = COALESCE($4, owner_function),
+    records_enabled = CASE WHEN kind = 'metric' THEN false ELSE records_enabled END,
+    updated_at = now()
+WHERE id = $5
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation
+`
+
+type UpdateDataProductMetricContractParams struct {
+	Formula       pgtype.Text `db:"formula" json:"formula"`
+	Grain         pgtype.Text `db:"grain" json:"grain"`
+	Anchors       []byte      `db:"anchors" json:"anchors"`
+	OwnerFunction pgtype.Text `db:"owner_function" json:"ownerFunction"`
+	ID            uuid.UUID   `db:"id" json:"id"`
+}
+
+func (q *Queries) UpdateDataProductMetricContract(ctx context.Context, arg UpdateDataProductMetricContractParams) (GratiaDataProduct, error) {
+	row := q.db.QueryRow(ctx, updateDataProductMetricContract,
+		arg.Formula,
+		arg.Grain,
+		arg.Anchors,
+		arg.OwnerFunction,
+		arg.ID,
+	)
+	var i GratiaDataProduct
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Version,
+		&i.Status,
+		&i.Kind,
+		&i.OwnerFunction,
+		&i.OwnerUserID,
+		&i.Formula,
+		&i.Grain,
+		&i.Anchors,
+		&i.SourceType,
+		&i.SourceConfig,
+		&i.KnowledgeID,
+		&i.PiiHandling,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.QualityRules,
+		&i.LastCheckedAt,
+		&i.ValidationStatus,
+		&i.AttributeSchema,
+		&i.RecordsEnabled,
+		&i.RecordsRelation,
+	)
+	return i, err
+}
+
 const updateDataProductQuality = `-- name: UpdateDataProductQuality :one
 UPDATE gratia.data_products
 SET quality_rules = COALESCE($1::jsonb, quality_rules),
@@ -865,6 +936,8 @@ type UpdateDataProductStatusParams struct {
 	Status string    `db:"status" json:"status"`
 }
 
+// Do NOT use this to move to production/published — that path must run
+// CertifyGate (handlers.CertifyDataProduct). See RefuseBlindProduction.
 func (q *Queries) UpdateDataProductStatus(ctx context.Context, arg UpdateDataProductStatusParams) (GratiaDataProduct, error) {
 	row := q.db.QueryRow(ctx, updateDataProductStatus, arg.ID, arg.Status)
 	var i GratiaDataProduct

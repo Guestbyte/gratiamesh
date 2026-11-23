@@ -235,21 +235,51 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 		return uuid.Nil, fmt.Errorf("insert data_lineage: %w", lerr)
 	}
 
+	// Persist metric contract fields from the finding so later CertifyGate
+	// (admin UI) sees formula/grain/anchors on the row, not only in payload.
+	if kind == "metric" {
+		mc := db.UpdateDataProductMetricContractParams{ID: row.ID}
+		if f := stringField(payload, "formula"); f != "" {
+			mc.Formula = pgtype.Text{String: f, Valid: true}
+		}
+		if g := stringField(payload, "grain"); g != "" {
+			mc.Grain = pgtype.Text{String: g, Valid: true}
+		}
+		if owner.Valid {
+			mc.OwnerFunction = owner
+		}
+		if payload["anchors"] != nil {
+			if raw, merr := json.Marshal(payload["anchors"]); merr == nil {
+				mc.Anchors = raw
+			}
+		}
+		if updated, uerr := q.UpdateDataProductMetricContract(ctx, mc); uerr == nil {
+			row = updated
+		}
+	}
+
 	// Run the CertifyGate. For metric candidates with missing formula/grain
-	// or no owner, the row stays in_review and the finding keeps
-	// promoted_to unset so the admin can re-certify after fixing payload.
+	// / anchors / glossary link, the row stays in_review so the admin can
+	// complete the contract and re-certify.
 	attrForGate, _ := dataproducts.ParseAttributeSchema(row.AttributeSchema)
+	var anchors any
+	if len(row.Anchors) > 0 {
+		_ = json.Unmarshal(row.Anchors, &anchors)
+	} else {
+		anchors = payload["anchors"]
+	}
+	glossCount, _ := q.CountProductionGlossaryByDataProduct(ctx, uuid.NullUUID{UUID: row.ID, Valid: true})
 	gate := dataproducts.CertifyGate(dataproducts.CertifyInput{
 		Kind:                    kind,
-		Formula:                 stringField(payload, "formula"),
-		Grain:                   stringField(payload, "grain"),
+		Formula:                 firstNonEmpty(pgTextOrEmpty(row.Formula), stringField(payload, "formula")),
+		Grain:                   firstNonEmpty(pgTextOrEmpty(row.Grain), stringField(payload, "grain")),
 		OwnerFunction:           gateOwnerFunction(owner),
 		QualityRules:            qrules,
 		HasLinkedPii:            false,
 		RequireQualityRules:     true,
 		RequireReconciliationOk: false,
 		RequireOntologyShape:    true,
-		Anchors:                 payload["anchors"],
+		Anchors:                 anchors,
 		EntityLabel:             firstNonEmpty(stringField(payload, "label"), stringField(payload, "entity_label"), kind),
 		RelType:                 firstNonEmpty(stringField(payload, "rel_type"), stringField(payload, "relation")),
 		RelSource:               firstNonEmpty(stringField(payload, "source"), stringField(payload, "from")),
@@ -257,6 +287,7 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 		RecordsEnabled:          row.RecordsEnabled,
 		AttributeSchema:         attrForGate,
 		RequireAttrSchema:       row.RecordsEnabled,
+		HasGlossaryLink:         glossCount > 0,
 	})
 	if gate.Passed {
 		_, uerr := q.UpdateDataProductCertify(ctx, db.UpdateDataProductCertifyParams{
@@ -299,6 +330,13 @@ func firstNonEmpty(vals ...string) string {
 func gateOwnerFunction(owner pgtype.Text) string {
 	if owner.Valid {
 		return owner.String
+	}
+	return ""
+}
+
+func pgTextOrEmpty(t pgtype.Text) string {
+	if t.Valid {
+		return t.String
 	}
 	return ""
 }

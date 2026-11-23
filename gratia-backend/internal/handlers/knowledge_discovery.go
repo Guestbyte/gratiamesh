@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
@@ -321,11 +322,42 @@ func ListKnowledgeCatalog(w http.ResponseWriter, r *http.Request) {
 		}
 		dpItems = append(dpItems, m)
 	}
+	glossItems := make([]map[string]any, 0, len(gloss))
+	for _, g := range gloss {
+		glossItems = append(glossItems, glossaryToMap(g))
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"data_products": dpItems,
-		"glossary":      gloss,
+		"glossary":      glossItems,
 		"pii_registry":  piis,
 	})
+}
+
+func glossaryToMap(g db.GratiaGlossary) map[string]any {
+	m := map[string]any{
+		"id":             g.ID,
+		"term":           g.Term,
+		"definition":     g.Definition,
+		"synonyms":       g.Synonyms,
+		"context":        pgJSONText(g.Context),
+		"owner_function": pgJSONText(g.OwnerFunction),
+		"status":         g.Status,
+		"created_at":     pgJSONTime(g.CreatedAt),
+		"updated_at":     pgJSONTime(g.UpdatedAt),
+	}
+	if g.KnowledgeID.Valid {
+		m["knowledge_id"] = g.KnowledgeID.UUID.String()
+	}
+	if g.DataProductID.Valid {
+		m["data_product_id"] = g.DataProductID.UUID.String()
+	}
+	if g.ApprovedBy.Valid {
+		m["approved_by"] = g.ApprovedBy.UUID.String()
+	}
+	if g.ApprovedAt.Valid {
+		m["approved_at"] = pgJSONTime(g.ApprovedAt)
+	}
+	return m
 }
 
 // dataProductToMap serializes a data product row with the raw JSONB columns
@@ -475,6 +507,7 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(dp.Anchors, &anchors)
 	}
 	attrSchema, _ := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+	glossCount, _ := q.CountProductionGlossaryByDataProduct(ctx, uuid.NullUUID{UUID: dp.ID, Valid: true})
 	gate := dataproducts.CertifyGate(dataproducts.CertifyInput{
 		Kind:                    dp.Kind,
 		Formula:                 pgTextOrEmpty(dp.Formula),
@@ -490,6 +523,7 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 		RecordsEnabled:          dp.RecordsEnabled,
 		AttributeSchema:         attrSchema,
 		RequireAttrSchema:       dp.RecordsEnabled,
+		HasGlossaryLink:         glossCount > 0,
 	})
 
 	status := "in_review"
@@ -506,6 +540,17 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/certify", uerr)
 		return
 	}
+	audit.Record(ctx, q, audit.Event{
+		Action: "data_product.certify", ResourceType: "data_product",
+		ResourceID: dp.ID.String(), ResourceName: dp.Name,
+		Summary: "certify gate " + map[bool]string{true: "passed", false: "failed"}[gate.Passed],
+		Detail: map[string]any{
+			"passed":        gate.Passed,
+			"hard_failures": gate.HardFailures,
+			"status":        status,
+			"kind":          dp.Kind,
+		},
+	})
 	if gate.Passed && dp.RecordsEnabled {
 		relName := dataproducts.SanitizeRelationName(dp.Name)
 		if dp.RecordsRelation.Valid && dp.RecordsRelation.String != "" {
@@ -541,6 +586,73 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"data_product": dataProductToMap(up),
 		"gate":         gate,
+	})
+}
+
+// PatchDataProductMetricContract PATCH /api/v1/knowledge/catalog/products/{pid}/metric-contract
+// Updates formula/grain/anchors/owner on a certifiable data product (metric harden P1).
+func PatchDataProductMetricContract(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "pid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	dp, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !dataproducts.StatusIsCertifiable(dp.Status) {
+		httpx.WriteError(w, http.StatusConflict, "data product status cannot be edited")
+		return
+	}
+	var req struct {
+		Formula       *string `json:"formula"`
+		Grain         *string `json:"grain"`
+		Anchors       any     `json:"anchors"`
+		OwnerFunction *string `json:"owner_function"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	params := db.UpdateDataProductMetricContractParams{ID: id}
+	if req.Formula != nil {
+		params.Formula = pgtype.Text{String: strings.TrimSpace(*req.Formula), Valid: true}
+	}
+	if req.Grain != nil {
+		params.Grain = pgtype.Text{String: strings.TrimSpace(*req.Grain), Valid: true}
+	}
+	if req.OwnerFunction != nil {
+		params.OwnerFunction = pgtype.Text{String: strings.TrimSpace(*req.OwnerFunction), Valid: true}
+	}
+	if req.Anchors != nil {
+		raw, merr := json.Marshal(req.Anchors)
+		if merr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "anchors must be JSON")
+			return
+		}
+		params.Anchors = raw
+	}
+	up, uerr := q.UpdateDataProductMetricContract(ctx, params)
+	if uerr != nil {
+		httpx.WriteInternalError(w, "handlers/metric-contract", uerr)
+		return
+	}
+	audit.Record(ctx, q, audit.Event{
+		Action: "data_product.metric_contract", ResourceType: "data_product",
+		ResourceID: id.String(), ResourceName: up.Name,
+		Summary: "updated metric contract fields",
+		Detail: map[string]any{
+			"kind":    up.Kind,
+			"formula": pgTextOrEmpty(up.Formula),
+			"grain":   pgTextOrEmpty(up.Grain),
+		},
+	})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"data_product": dataProductToMap(up),
 	})
 }
 
