@@ -430,6 +430,8 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [ ] UAT-008 optional: chevron + `data-testid` parity with inbound Actions
 - [ ] UAT-009 Blue Agent + Red Agent: scope, tools, knowledge, guardrails, seed vs template
 - [ ] UAT-009 Red: ethics/scope (own infra only) + run_budget / tool_policy hardening
+- [ ] UAT-010 investigate model-router (fallback, smart routing) vs Bifrost vs Gratia UI
+- [ ] UAT-010 investigate agent-router (supervisor / multi-agent) surface & UX
 
 ---
 
@@ -699,6 +701,74 @@ Tesis de producto: la superficie de ataque **deriva con el tiempo del modelo** (
 
 ---
 
+## UAT-010 — Necesidad: investigar model-router (+ fallback / smart routing) y agent-router
+
+| | |
+|--|--|
+| **Estado** | `discuss` / investigate |
+| **Superficie** | Models / LLMs · Bifrost gateway · Agents (supervisor) · Console UX · FinOps |
+| **Tipo** | Product need: ¿gestión nativa en Gratia de routing de modelos (y quizá de agentes)? |
+
+### Apunte (usuario)
+
+> Añadir a UAT necesidad de investigar tener en Gratia una gestión de **model-router** y capacidades relacionadas: **fallback**, **smart routing**, … y **agent-router** tal vez.
+
+### Qué hay hoy (baseline para la investigación)
+
+| Capa | Hoy | Gap respecto a “model-router” |
+|------|-----|-------------------------------|
+| **LLM binding** | Agente apunta a **un** LLM (CRUD Models + Bifrost sync) | Sin primary/secondary, sin pool, sin policy por tarea |
+| **Bifrost** | Gateway multi-provider, keys, deployments | Routing avanzado vive **en Bifrost** (o proveedor), no como ficha de 1ª clase en Console |
+| **Fallback LLM** | Fallos → mensajes/HTTP (empty completion, upstream) | No hay failover automático a otro modelo configurado en Gratia |
+| **Smart routing** | — | No hay router por coste / latencia / capability (vision, tools, context) / calidad |
+| **Agent router** | `SupervisorGraph` routing decision (leaf vs tools / multi-agent path) | Router **interno** de grafo; no hay “Agent Router” gestionable (reglas, weights, A/B, escalation) en UI |
+
+### Capacidades a investigar (checklist)
+
+**Model-router**
+
+| Capacidad | Pregunta |
+|-----------|----------|
+| Fallback chain | LLM A → B → C ante 429 / 5xx / timeout / empty |
+| Smart routing | Por intent, tamaño contexto, modality, tool-need, SLA, coste |
+| Affinity / sticky | Misma conversación → mismo modelo (o familia) |
+| Load split | % tráfico entre modelos (canary / shadow) |
+| Capability tags | `vision`, `tools`, `long-context`, `cheap` → matching |
+| Observability | Qué modelo sirvió el turn; métricas fallback_hit / route_reason |
+| Ownership | ¿Config en Gratia (JSONB + UI) o solo documentar Bifrost / OpenRouter? |
+
+**Agent-router** (tal vez)
+
+| Capacidad | Pregunta |
+|-----------|----------|
+| Entry router | Request → Blue vs Red vs general (rules / classifier LLM) |
+| Escalation | Cheap leaf → specialist agent si confidence baja |
+| vs Supervisor | ¿UI sobre el supervisor actual, o producto aparte? |
+| Coupling | Model-router *dentro* de cada agente vs router *antes* del agente |
+
+### Direcciones (para decidir después de investigar)
+
+| Opción | Idea | Ponytail |
+|--------|------|----------|
+| **A. Bifrost-first** | Documentar + deep-link a Bifrost routing; Gratia solo muestra modelo efectivo | Más lazy; sin schema nuevo |
+| **B. Thin Gratia policy** | `agents.model_policy` / `llms.router`: `{ primary, fallbacks[], rules[] }` aplicado en `llmgateway` / `agentrun` | Pequeño, auditable en Console |
+| **C. Full router entity** | CRUD “Routers” + KPIs + gm_* + CLI | YAGNI hasta B demuestre demanda |
+| **D. Agent-router** | Reglas/classifier → `agent_id`; reusar channels/webhooks | Solo si hay multi-agent demos reales (p.ej. Blue/Red UAT-009) |
+
+### Dependencias / riesgos
+
+- No duplicar lo que Bifrost ya hace bien (keys, providers).  
+- FinOps: routing por coste necesita usage attribution clara por modelo efectivo.  
+- Seguridad: Red/Blue (UAT-009) se benefician de router + budgets distintos.  
+- Feature surface: si nace entidad/API nueva → checklist `gratiamesh-feature-surface`.
+
+### Complejidad (investigación → prototipo)
+
+Investigación: `S` / ~docs + spike.  
+Prototipo B (fallback chain en agent): `M` / ~200–400 / risk medium / `llmgateway`, `agentrun`, agent edit UI / verify: kill primary → turn completa en fallback; Trace muestra `route_reason` + model id.
+
+---
+
 ## Changelog del doc
 
 | Fecha (Europe/Madrid) | Cambio |
@@ -710,3 +780,4 @@ Tesis de producto: la superficie de ataque **deriva con el tiempo del modelo** (
 | 2026-11-23 | Alta UAT-007 (max tool rounds vs 76 tools: semántica round≠call + mensaje genérico) |
 | 2026-11-23 | Alta UAT-008 (outbound Acciones / control: clip+outside+silent Test/toggle) |
 | 2026-11-23 | Alta UAT-009 (need: Blue Agent + Red Agent security pair; tesis modelo→obsolescencia) |
+| 2026-11-23 | Alta UAT-010 (investigate model-router + fallback/smart routing; maybe agent-router) |
