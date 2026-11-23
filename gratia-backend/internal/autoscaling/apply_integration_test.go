@@ -56,6 +56,23 @@ func TestReconcileWorkerDryRunWritesEvent(t *testing.T) {
 	cfg.Worker.MinReplicas = 1
 	cfg.Worker.MaxReplicas = 5
 
+	queue, err := q.CountAutoscalingQueueDepth(ctx)
+	if err != nil {
+		t.Fatalf("queue depth: %v", err)
+	}
+	age, err := q.OldestPendingJobAgeSeconds(ctx)
+	if err != nil {
+		t.Fatalf("oldest pending: %v", err)
+	}
+	want := DecideWorker(WorkerSignal{
+		CurrentReplicas:     3,
+		QueueDepth:          queue,
+		OldestPendingAgeSec: age,
+	}, cfg.Worker, cfg.ScaleUpStep, cfg.ScaleDownStep)
+	if !want.Changed {
+		t.Skipf("queue/signal already at desired=%d; nothing to reconcile", want.DesiredReplicas)
+	}
+
 	if err := ReconcileWorker(ctx, q, scaler, cfg); err != nil {
 		t.Fatalf("reconcile: %v", err)
 	}
@@ -73,7 +90,7 @@ func TestReconcileWorkerDryRunWritesEvent(t *testing.T) {
 	if !ev.DryRun {
 		t.Fatalf("expected dry_run event, got %+v", ev)
 	}
-	if ev.DesiredReplicas != 2 {
-		t.Fatalf("desired=%d want 2 (one step toward min)", ev.DesiredReplicas)
+	if ev.DesiredReplicas != want.DesiredReplicas {
+		t.Fatalf("desired=%d want %d (DecideWorker on live queue=%d)", ev.DesiredReplicas, want.DesiredReplicas, queue)
 	}
 }

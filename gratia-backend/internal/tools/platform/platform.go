@@ -213,6 +213,11 @@ func actionRequiredPerm(action string) string {
 			return rbac.PermEvalRead
 		}
 		return rbac.PermEvalManage
+	case strings.HasPrefix(action, "data_products.records."):
+		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") {
+			return "data_products.records_read"
+		}
+		return "data_products.records_write"
 	case strings.HasPrefix(action, "settings."):
 		if action == "settings.get" {
 			return "settings.read"
