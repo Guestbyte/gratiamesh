@@ -434,6 +434,8 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [ ] UAT-010 investigate agent-router (supervisor / multi-agent) surface & UX
 - [ ] UAT-011 investigate agent scheduled loop (cron + prompt) inside agent editor
 - [ ] UAT-011 reuse vs new: jobs ticker / eval suite schedule / knowledge sync_schedule
+- [ ] UAT-011 flow control: no overlap between scheduled loops (skip / queue / cancel policy)
+- [ ] UAT-011 product framing: “El verdadero agente es proactivo”
 
 ---
 
@@ -771,17 +773,24 @@ Prototipo B (fallback chain en agent): `M` / ~200–400 / risk medium / `llmgate
 
 ---
 
-## UAT-011 — Necesidad: investigar loop programado dentro de un agente (cron + prompt)
+## UAT-011 — Necesidad: loop programado en el agente (cron + prompt) + control de flujo anti-solape → agente proactivo
 
 | | |
 |--|--|
 | **Estado** | `discuss` / investigate |
 | **Superficie** | Agent edit · `background_jobs` / worker ticker · Runs / Trace · (opcional) Channels |
-| **Tipo** | Product opportunity: controlar **dentro del agente** un loop que se ejecute en cada tick de cron con un prompt fijo (o plantilla) |
+| **Tipo** | Product opportunity: agente **proactivo** — loop cron + prompt **y** control de flujo para **no solapar** procesos entre ticks |
 
 ### Apunte (usuario)
 
-> Añadir en UAT oportunidad de investigar posibilidad de controlar dentro de un agente un **loop programado con un prompt**, para que se ejecute a cada cron.
+> Añadir en UAT oportunidad de investigar posibilidad de controlar dentro de un agente un **loop programado con un prompt**, para que se ejecute a cada cron.  
+> **También** el **control de flujo** para no solapar procesos entre loops — para volver: *“El verdadero agente es proactivo”*.
+
+### Tesis de producto
+
+> **El verdadero agente es proactivo.**
+
+No espera solo al humano / webhook: inicia trabajo solo (schedule) y lo hace de forma **disciplinada** (un loop a la vez, sin pilas de runs solapados que queman tokens y confunden Trace).
 
 ### Intención
 
@@ -790,52 +799,73 @@ Operador configura en la ficha del agente algo como:
 - **Cron** (o preset): p.ej. `*/15 * * * *` / cada hora  
 - **Prompt** (user message o system overlay del tick)  
 - **Enabled** on/off  
+- **Overlap policy** (control de flujo): qué hacer si el tick anterior aún corre  
 
 En cada tick el worker encola un **agent run** (mismo runtime que Try / channel) con ese prompt — sin humano en el loop. Casos: Red Agent continuo (UAT-009), health probes, digest, re-evaluación periódica.
 
+### Control de flujo — no solapar loops (parte del need)
+
+Sin esto, un cron agresivo + run largo = N procesos concurrentes del mismo agente → coste, race en tools/side-effects, Trace ilegible. **Investigar políticas:**
+
+| Policy | Comportamiento al llegar un tick con run/job previo activo | Cuándo |
+|--------|------------------------------------------------------------|--------|
+| **`skip_if_running`** (default lean) | No encola; marca tick como skipped; métrica `scheduled_skip_overlap` | Default seguro |
+| **`queue_one`** | Como máximo **1** run pendiente detrás del actual; ticks extra se descartan o coalescen | Backlog acotado |
+| **`cancel_previous`** | Cancela/abort el run en curso y arranca el nuevo (HITL/park consciente) | Solo si el tick nuevo invalida el viejo |
+| **`allow_parallel`** | N concurrentes (cap `max_parallel`) | YAGNI salvo demos explícitos |
+
+**Mecanismo técnico a investigar (reutilizar, no inventar):**
+
+- Lock por `agent_id` (+ `schedule_id` si multi-loop): fila `agent_schedule_leases` / advisory lock / “running job id” en JSONB.  
+- Jobs: `SKIP LOCKED` ya existe; añadir **dedupe key** o “single-flight” antes de `Enqueue`.  
+- UI: badge en Runs (`running` / `skipped_overlap`) + setting en Scheduled loop.  
+- Safety: timeout de lease si el worker muere mid-run (reaper ya hay en jobs — alinear).
+
 ### Baseline hoy
 
-| Mecanismo | Cron / schedule | Dispara agente con prompt libre? |
-|-----------|-----------------|----------------------------------|
-| Knowledge `sync_schedule` | Sí (sync fuentes) | No — ingest/reindex |
-| Eval suite `schedule_cron` | Presets día (`1d`…`30d`) | Eval run, no chat loop genérico |
-| Webhooks inbound | Event-driven | Sí, pero no cron nativo del agente |
-| Agent editor | — | **No** hay schedule/loop UI en el agente |
-| `background_jobs` + worker | SKIP LOCKED + tickers | Infra lista para un job tipo `RunAgentScheduled` |
+| Mecanismo | Cron / schedule | Dispara agente con prompt libre? | Anti-solape |
+|-----------|-----------------|----------------------------------|-------------|
+| Knowledge `sync_schedule` | Sí (sync fuentes) | No — ingest/reindex | Por colección / job kind (parcial) |
+| Eval suite `schedule_cron` | Presets día (`1d`…`30d`) | Eval run, no chat loop genérico | Suite-level next_run |
+| Webhooks inbound | Event-driven | Sí, pero no cron nativo del agente | Rate limit; no “single flight” de agente |
+| Agent editor | — | **No** schedule/loop UI | — |
+| `background_jobs` + worker | SKIP LOCKED + tickers | Infra lista para `RunAgentScheduled` | Genérico; **no** policy por agente |
 
 ### Preguntas de diseño (investigación)
 
 | Tema | Pregunta |
 |------|----------|
-| Modelo de datos | ¿`agents.schedule` JSONB (`cron`, `prompt`, `enabled`, `timezone`) o tabla `agent_schedules` (N loops/agente)? |
+| Modelo de datos | ¿`agents.schedule` JSONB (`cron`, `prompt`, `enabled`, `timezone`, `overlap_policy`) o tabla `agent_schedules`? |
 | Prompt | ¿User message fijo, template con `{{now}}` / last_run, o override de system? |
 | Sesión | ¿Nueva session cada tick, sticky session, o sin historial? |
-| Concurrencia | Si el tick anterior aún corre → skip / queue / cancel |
-| Budget | Heredar `run_budget` + tope `max_scheduled_runs_per_day` |
-| Observability | Runs list + `trigger=schedule`; audit; Prom counter |
-| UX | Sección “Scheduled loop” en agent edit (como run_budget), no página aparte |
-| Safety | Confirm al enable; Red Agent: solo own-infra; kill switch global |
+| **Flujo / overlap** | Default `skip_if_running`; ¿exponer las 4 policies en UI o solo skip + queue_one? |
+| Lease / stuck | ¿TTL lease = `run_budget` wall / job timeout; reaper libera? |
+| Budget | Heredar `run_budget` + tope `max_scheduled_runs_per_day` (skipped no cuentan o sí — decidir) |
+| Observability | Runs `trigger=schedule` + `schedule_outcome=ran\|skipped_overlap\|cancelled_prev`; Prom counters |
+| UX | Sección “Scheduled loop” + overlap select; copy: proactivo ≠ spam concurrente |
+| Safety | Confirm al enable; Red: own-infra; kill switch global pausa todos los schedules |
 
 ### Direcciones (ponytail)
 
 | Opción | Idea |
 |--------|------|
-| **A. Thin** | Un schedule por agente (`cron` + `prompt` + `enabled`); job `AgentScheduledRun`; ticker reusa patrón eval/knowledge |
-| **B. Multi-loop** | N schedules nombrados por agente | YAGNI hasta A |
-| **C. External only** | Documentar cron → webhook inbound al agent | Cero schema; peor DX “dentro del agente” |
+| **A. Thin** | Un schedule/agente: `cron` + `prompt` + `enabled` + **`overlap_policy=skip_if_running`**; job `AgentScheduledRun`; single-flight por `agent_id` |
+| **B. Multi-loop** | N schedules + lock por `(agent_id, schedule_id)` | YAGNI hasta A |
+| **C. External only** | Cron OS → webhook | Sin control de flujo nativo en ficha |
 
-Preferir **A** si se construye; investigación primero valida overlap con webhooks + eval schedule.
+Preferir **A** (+ skip_if_running obligatorio en v1). Investigación valida overlap con webhooks + eval schedule + leases de jobs.
 
 ### Acoples
 
-- UAT-009 Red: “ataca continuamente” ≈ este loop.  
+- UAT-009 Red: “ataca continuamente” **exige** anti-solape (si no, N red-runs en paralelo).  
 - UAT-010: scheduled runs pueden usar model-router/fallback.  
-- Feature surface si hay API/mutate nueva (audit, KPI, Prom, gm_*, CLI).
+- Feature surface si hay API/mutate nueva (audit, KPI, Prom, gm_*, CLI).  
+- Framing GTM/docs: *proactivo* = schedule + flow control, no solo cron ciego.
 
 ### Complejidad
 
 Investigación: `S`.  
-Prototipo A: `M` / ~300–500 (migration JSONB o tabla + enqueue job + worker + agent edit UI) / risk medium (cost runaway, stuck runs) / `agents`, `jobs`, edit.astro / verify: enable cron 1 min → Run aparece en Operate; disable → no nuevos; Trace muestra prompt del tick.
+Prototipo A: `M` / ~350–550 (JSONB + enqueue + **lease/single-flight** + worker + agent edit UI) / risk medium (cost runaway, stuck leases) / `agents`, `jobs`, edit.astro / verify: cron 1 min + run artificial lento → segundo tick **skipped**; Trace/Runs muestran outcome; disable → no nuevos; kill mid-run → lease liberada por reaper.
 
 ---
 
@@ -852,3 +882,4 @@ Prototipo A: `M` / ~300–500 (migration JSONB o tabla + enqueue job + worker + 
 | 2026-11-23 | Alta UAT-009 (need: Blue Agent + Red Agent security pair; tesis modelo→obsolescencia) |
 | 2026-11-23 | Alta UAT-010 (investigate model-router + fallback/smart routing; maybe agent-router) |
 | 2026-11-23 | Alta UAT-011 (investigate agent scheduled loop: cron + prompt inside agent) |
+| 2026-11-23 | UAT-011+: control de flujo anti-solape + tesis “El verdadero agente es proactivo” |
