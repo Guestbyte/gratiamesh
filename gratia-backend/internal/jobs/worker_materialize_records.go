@@ -6,12 +6,19 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"unicode/utf8"
 
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 	"gratia/internal/metrics"
+	"gratia/internal/textgraphsvc"
 
 	"github.com/google/uuid"
+)
+
+const (
+	materializeLLMTextMaxRunes = 12000
+	materializeLLMMaxRecords   = 50
 )
 
 // MaterializeRecordsJobArgs is the background_jobs payload.
@@ -21,7 +28,15 @@ type MaterializeRecordsJobArgs struct {
 }
 
 type materializeRecordsWorker struct {
-	q *db.Queries
+	q   *db.Queries
+	llm func() textgraphsvc.LLMClient
+}
+
+func newMaterializeRecordsWorker(q *db.Queries) *materializeRecordsWorker {
+	return &materializeRecordsWorker{
+		q:   q,
+		llm: defaultExtractLLMClient,
+	}
 }
 
 func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
@@ -59,6 +74,9 @@ func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
 		return fmt.Errorf("list docs: %w", err)
 	}
 
+	llmClient := w.llmClient()
+	modelID := resolveEntityExtractionModel(ctx, w.q, "")
+
 	upserted := 0
 	for _, doc := range docs {
 		if doc.Status != "ready" {
@@ -72,9 +90,12 @@ func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
 			continue
 		}
 		records := extractRecordsFromDoc(doc, schema, text)
-		if len(records) > 50 {
-			log.Printf("[MaterializeRecordsJob] truncate doc=%s records=%d→50", doc.ID, len(records))
-			records = records[:50]
+		if records == nil && needsLLMExtract(doc.FileName) {
+			records = extractRecordsViaLLM(ctx, llmClient, modelID, schema, doc.FileName, text)
+		}
+		if len(records) > materializeLLMMaxRecords {
+			log.Printf("[MaterializeRecordsJob] truncate doc=%s records=%d→%d", doc.ID, len(records), materializeLLMMaxRecords)
+			records = records[:materializeLLMMaxRecords]
 		}
 		docID := doc.ID
 		for i, vals := range records {
@@ -92,6 +113,21 @@ func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
 	return nil
 }
 
+func (w *materializeRecordsWorker) llmClient() textgraphsvc.LLMClient {
+	if w.llm != nil {
+		return w.llm()
+	}
+	return defaultExtractLLMClient()
+}
+
+func needsLLMExtract(fileName string) bool {
+	name := strings.ToLower(fileName)
+	if strings.HasSuffix(name, ".csv") || strings.HasSuffix(name, ".json") {
+		return false
+	}
+	return true
+}
+
 func extractRecordsFromDoc(doc db.GratiaKnowledgeDocument, schema dataproducts.AttributeSchema, text string) []map[string]any {
 	name := strings.ToLower(doc.FileName)
 	if strings.HasSuffix(name, ".csv") {
@@ -100,8 +136,154 @@ func extractRecordsFromDoc(doc db.GratiaKnowledgeDocument, schema dataproducts.A
 	if strings.HasSuffix(name, ".json") {
 		return extractJSONRecords(text, schema)
 	}
-	// Prose/PDF: LLM structured extract lands with D1 L2/L3; v1 skips inventing values.
 	return nil
+}
+
+func extractRecordsViaLLM(
+	ctx context.Context,
+	client textgraphsvc.LLMClient,
+	modelID string,
+	schema dataproducts.AttributeSchema,
+	fileName, text string,
+) []map[string]any {
+	if client == nil {
+		log.Printf("[MaterializeRecordsJob] skip LLM extract file=%s: nil client", fileName)
+		return nil
+	}
+	fields := dataproducts.UserFieldsExcludingSystem(schema)
+	if len(fields) == 0 {
+		return nil
+	}
+	trimmed := truncateRunes(text, materializeLLMTextMaxRunes)
+	sys, user := buildMaterializeExtractPrompts(schema, fileName, trimmed)
+	resp, err := client.Complete(ctx, textgraphsvc.CompletionRequest{
+		SystemPrompt: sys,
+		UserPrompt:   user,
+		Model:        modelID,
+		JSONMode:     true,
+		Temperature:  0,
+	})
+	if err != nil {
+		log.Printf("[MaterializeRecordsJob] LLM extract file=%s: %v", fileName, err)
+		return nil
+	}
+	rows, perr := parseMaterializeLLMRecords(resp.Content, schema)
+	if perr != nil {
+		log.Printf("[MaterializeRecordsJob] LLM parse file=%s: %v", fileName, perr)
+		return nil
+	}
+	return rows
+}
+
+func buildMaterializeExtractPrompts(schema dataproducts.AttributeSchema, fileName, text string) (system, user string) {
+	type fieldSpec struct {
+		Name        string `json:"name"`
+		Type        string `json:"type"`
+		Description string `json:"description,omitempty"`
+		ExtractHint string `json:"extract_hint,omitempty"`
+		Required    bool   `json:"required,omitempty"`
+	}
+	specs := make([]fieldSpec, 0, len(schema.Fields))
+	for _, f := range dataproducts.UserFieldsExcludingSystem(schema) {
+		specs = append(specs, fieldSpec{
+			Name:        strings.ToLower(f.Name),
+			Type:        f.Type,
+			Description: f.Description,
+			ExtractHint: f.ExtractHint,
+			Required:    f.Required,
+		})
+	}
+	schemaJSON, _ := json.Marshal(specs)
+	system = `You extract structured records from a document for a certified data product.
+Return ONLY JSON: {"records":[ {...}, ... ]} with at most 50 objects.
+Each object may ONLY use the field names from the schema. Omit unknown keys.
+Do not invent values; skip a field if not present in the text. Use null only when required and truly unknown.`
+	user = fmt.Sprintf("File: %s\nSchema fields:\n%s\n\nDocument text:\n%s", fileName, string(schemaJSON), text)
+	return system, user
+}
+
+func parseMaterializeLLMRecords(raw string, schema dataproducts.AttributeSchema) ([]map[string]any, error) {
+	stripped := stripMaterializeJSON(raw)
+	var parsed struct {
+		Records []map[string]any `json:"records"`
+	}
+	if err := json.Unmarshal([]byte(stripped), &parsed); err != nil {
+		// Tolerate a bare array.
+		var arr []map[string]any
+		if err2 := json.Unmarshal([]byte(stripped), &arr); err2 != nil {
+			return nil, fmt.Errorf("json: %w", err)
+		}
+		parsed.Records = arr
+	}
+	allowed := map[string]struct{}{}
+	for _, f := range dataproducts.UserFieldsExcludingSystem(schema) {
+		allowed[strings.ToLower(f.Name)] = struct{}{}
+	}
+	var out []map[string]any
+	for _, row := range parsed.Records {
+		clean := map[string]any{}
+		for k, v := range row {
+			kn := strings.ToLower(strings.TrimSpace(k))
+			if _, ok := allowed[kn]; !ok {
+				continue
+			}
+			if v == nil {
+				continue
+			}
+			if s, ok := v.(string); ok && strings.TrimSpace(s) == "" {
+				continue
+			}
+			clean[kn] = v
+		}
+		if len(clean) > 0 {
+			out = append(out, clean)
+		}
+		if len(out) >= materializeLLMMaxRecords {
+			break
+		}
+	}
+	return out, nil
+}
+
+func stripMaterializeJSON(raw string) string {
+	s := strings.TrimSpace(raw)
+	if strings.HasPrefix(s, "```") {
+		s = strings.TrimPrefix(s, "```json")
+		s = strings.TrimPrefix(s, "```JSON")
+		s = strings.TrimPrefix(s, "```")
+		if i := strings.LastIndex(s, "```"); i >= 0 {
+			s = s[:i]
+		}
+		s = strings.TrimSpace(s)
+	}
+	start := strings.IndexAny(s, "{[")
+	endObj := strings.LastIndex(s, "}")
+	endArr := strings.LastIndex(s, "]")
+	end := endObj
+	if endArr > end {
+		end = endArr
+	}
+	if start >= 0 && end > start {
+		return s[start : end+1]
+	}
+	return s
+}
+
+func truncateRunes(s string, max int) string {
+	if max <= 0 || utf8.RuneCountInString(s) <= max {
+		return s
+	}
+	var b strings.Builder
+	n := 0
+	for _, r := range s {
+		if n >= max {
+			break
+		}
+		b.WriteRune(r)
+		n++
+	}
+	b.WriteString("\n…[truncated]")
+	return b.String()
 }
 
 func extractCSVRecords(text string, schema dataproducts.AttributeSchema) []map[string]any {
@@ -137,7 +319,7 @@ func extractCSVRecords(text string, schema dataproducts.AttributeSchema) []map[s
 		if len(row) > 0 {
 			out = append(out, row)
 		}
-		if len(out) >= 50 {
+		if len(out) >= materializeLLMMaxRecords {
 			break
 		}
 	}
@@ -174,7 +356,7 @@ func extractJSONRecords(text string, schema dataproducts.AttributeSchema) []map[
 		if len(row) > 0 {
 			out = append(out, row)
 		}
-		if len(out) >= 50 {
+		if len(out) >= materializeLLMMaxRecords {
 			break
 		}
 	}
