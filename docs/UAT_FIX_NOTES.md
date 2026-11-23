@@ -423,6 +423,8 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [ ] UAT-006 Try activity steps (EN labels) like `/app`
 - [ ] UAT-006 Try citations chips
 - [ ] UAT-006 Knowledge chip → open ficha (`?id=` deep link)
+- [ ] UAT-007 copy/UX: round ≠ tool call; error names which cap; optional `max_tool_calls`
+- [ ] UAT-007 verify live `run_budget` JSON on agent that hit the stop (saved vs form)
 
 ---
 
@@ -500,6 +502,83 @@ Pedido: chips citations bajo respuesta assistant en Try (reusar patrón app, com
 
 ---
 
+## UAT-007 — Run stop “maximum number of steps” con Max tool rounds=20 y 76 tools
+
+| | |
+|--|--|
+| **Estado** | `discuss` |
+| **Superficie** | Agent Try / run budget · guardrails |
+| **Síntoma** | Pregunta “dime sobre Cherry y Crianza” → *“This agent reached the maximum number of steps for this run…”* + strip `76 tools · 1 kb · ~97s` · Timeline con muchas `search graph nodes` / `search knowledge` |
+
+### Apunte (usuario)
+
+> Max tool rounds está a 20 y Doom loop a 3… (pero el run para con ese mensaje y 76 tools).
+
+### Veredicto (investigación código)
+
+**No es un bug de “ignoró el 20”.** Desajuste de **semántica + mensaje genérico**:
+
+| Concepto UI | Qué cuenta realmente | En este run |
+|-------------|----------------------|-------------|
+| **Max tool rounds** (`run_budget.max_tool_rounds`) | **Rondas** = cada batch de tools de un turn LLM (`toolRounds++` una vez por `executeToolRound` en `supervisor_leaf.go`) | Hasta **20 rondas** |
+| Strip / Trace **“76 tools”** | Invocaciones individuales (`tools_executed`) | Varias tools **por** ronda (paralelo / multi-call) |
+| **Doom-loop = 3** | N veces **seguidas** mismo tool+args → resultado sintético `[gratia:doom_loop]` (**nudge**, no hard stop) | No corta el run con ese mensaje |
+
+Cálculo plausible: ~20 rondas × ~3–4 tools/ronda ≈ **76 tools** → el cap de rounds **sí** puede haber actuado.
+
+Mensaje exacto (`guardrails.DefaultMaxRetriesMessage`):
+
+> This agent reached the maximum number of steps for this run. Reduce task complexity or raise the agent run budget.
+
+Se usa para **dos** caps distintos en `run_budget.go`:
+
+- `CheckMaxToolRounds` (tool rounds)
+- `CheckMaxLLMCalls` (LLM generate calls)
+
+Copy dice “steps” / “run budget” — **no dice** si fue `max_tool_rounds` o `max_llm_calls`. Opaco para el operador. `Decision` ya lleva `Used`/`Limit` pero no se reflejan en el texto.
+
+### Flujo relevante
+
+```
+leaf loop (supervisor_leaf.go):
+  generateChecked  → CheckMaxLLMCalls(llmCalls)
+  CheckMaxToolRounds(toolRounds)   // before next batch
+  executeToolRound(resp.ToolCalls…)  // N tools in one round
+  toolRounds++
+```
+
+Defaults: si `max_tool_rounds` **no** está en JSON → `EffectiveMaxToolRounds` = **10** (no unlimited). Doom default = 0 (off) si omitido.
+
+UI: “Max tool rounds” **sin** hint (doom-loop sí tiene hint de identical tool+args).
+
+### Por qué confunde
+
+1. Label “Max tool rounds” sin explicar **1 round ≠ 1 tool**.
+2. Mismo message string para LLM calls y tool rounds.
+3. Trace/strip enfatizan **tool count** (76), no **round count** (p.ej. 20/20).
+4. Doom-loop=3 no evita 76 llamadas si args/nodos cambian (search graph con queries distintas).
+5. Try usa **config guardada** (“Save before testing edits”) — form 20 vs live puede diferir. **Verificar** `GET /api/v1/agents/{id}` → `run_budget`.
+
+### Timeline corta
+
+`runstep.maxSteps = 80` solo limita eventos SSE emitidos; no es el stop del agente. Labels `tool_end … completada` = locale ES en steps.
+
+### Dirección de fix (propuesta)
+
+| Prioridad | Cambio |
+|-----------|--------|
+| P0 copy | Mensaje distinto: *“Reached max tool rounds (20). This run executed 76 tool calls across 20 rounds.”* / *“…max LLM calls (N).”* Incluir `used`/`limit` del `Decision`. |
+| P0 UI hint | Bajo “Max tool rounds”: *One round = one model turn that may call several tools.* |
+| P1 Trace/strip | Mostrar `rounds` además de `tools` cuando exista en metadata. |
+| P2 product | ¿Cap `max_tool_calls` (invocations) aparte de rounds? Solo si se pide; YAGNI hasta entonces. |
+| Ops | En este agente: subir rounds **o** endurecer tool_policy / prompt para no multi-search; doom-loop no sustituye un cap de tools. |
+
+### Complejidad
+
+`S–M` / ~80–200 (messages + Decision wiring + hint i18n; opcional metadata rounds) / risk low / `guardrails`, agent Try strip, `edit.astro` hint / verify: unit `CheckMaxToolRounds` message; manual run con rounds=2 y 3 tools/round → stop a 2 rounds, mensaje nombra tool rounds, strip tools≥2.
+
+---
+
 ## Changelog del doc
 
 | Fecha (Europe/Madrid) | Cambio |
@@ -508,3 +587,4 @@ Pedido: chips citations bajo respuesta assistant en Try (reusar patrón app, com
 | 2026-11-23 | Alta UAT-003 (Models Try UX + bug embed Try) y UAT-004 (Providers Test, Discovery, Direct URL) |
 | 2026-11-23 | Alta UAT-005 (Agents list/Try/Channels/Save/latency; curl ch_* validado 200 en prod) |
 | 2026-11-23 | Alta UAT-006 (Trace 0 ms bug, accordions, Try activity/citations, link Knowledge); nota tools Trace OK |
+| 2026-11-23 | Alta UAT-007 (max tool rounds vs 76 tools: semántica round≠call + mensaje genérico) |
