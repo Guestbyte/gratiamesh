@@ -342,25 +342,11 @@ Reasoning en vivo: no hay UI de thinking tokens en el drawer; solo strip post-ho
 
 Ancho fijo CSS: `width: min(420px, 100vw)` + `padding-right` igual. **No** hay drag handle / CSS variable. Pedido: resize (drag edge o presets 420 / 560 / 720) persistido en `localStorage`.
 
-### Try — tool en Details Trace vacío
+### Try — tool en Details Trace
 
-Flujo:
+**Update (UAT-006):** el usuario confirma que la tool call **sí aparece** en Trace. Hipótesis “tools vacíos” de H1 queda bajada de prioridad (puede ser intermitente). Queda el bug **`0 ms`** documentado en UAT-006.
 
-1. SSE `event: step` → `applyActivityStep` guarda en `msg.steps` (live).
-2. Tras stream: `reloadTryMessages()` reemplaza el array con `GET .../messages` (enhanced).
-3. Details usa `gmRunTrace.detailFromMessage` → `tools` desde `m.tools` / `m.trace.tools` (metadata `tools_executed`), **no** desde `m.steps`.
-
-Hipótesis (orden de probabilidad):
-
-| # | Hipótesis | Notas |
-|---|-----------|--------|
-| H1 | Race reload vs `UpdateChatMessageTelemetry` | Reload al cerrar SSE; tools se escriben en metadata **después** → Details sin tools |
-| H2 | `show_execution_steps` off | No hay steps live; si H1, tampoco persistidos a tiempo |
-| H3 | Tools solo en timeline `execution_steps` | Dialog Tools lee `trace.tools`; steps tool_end no rellenan esa lista |
-
-Verificación al fix: instrumentar timing persist vs reload; merge live `steps`/`tools` si reload viene vacío; o delay/poll telemetry.
-
-Empty copy en UI: “No tool calls recorded.” (`RunTraceDialog.astro`).
+Flujo de referencia: SSE steps live → `reloadTryMessages` → Details desde `m.tools` (`tools_executed`). Empty copy si no hay tools: “No tool calls recorded.”
 
 ### Strip latency `45725 ms` → segundos
 
@@ -429,9 +415,88 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [ ] UAT-004 Direct: campo `base_url` visible/editable en Providers
 - [ ] UAT-005 Try listado vs deep-link `?try=1`
 - [ ] UAT-005 resize drawer: drag vs presets
-- [ ] UAT-005 trace tools: race reload vs merge live steps
+- [ ] UAT-005 trace tools: ~~race reload~~ — tools OK en Trace (UAT-006); latency 0 ms es bug real
 - [ ] UAT-005 Channels nested accordion + closed default
 - [ ] UAT-005 curl: ¿reproducir fallo o solo smoke on create?
+- [ ] UAT-006 Trace accordion Tool/Graph/Knowledge + nested items
+- [ ] UAT-006 tool `latency_ms` persist + API field
+- [ ] UAT-006 Try activity steps (EN labels) like `/app`
+- [ ] UAT-006 Try citations chips
+- [ ] UAT-006 Knowledge chip → open ficha (`?id=` deep link)
+
+---
+
+## UAT-006 — Try Trace UX (0 ms, accordions), activity labels, citations, link Knowledge
+
+| | |
+|--|--|
+| **Estado** | `discuss` |
+| **Superficie** | Agent edit → Try · Details Trace · Knowledge & data |
+| **Corrige** | UAT-005: tools **sí** se ven en Trace (reproducido por usuario); el problema restante es latency + layout + activity/citations en el hilo |
+
+### Apunte (usuario)
+
+> En el Try de un agente, el trace sí que pude ver la tool call; siempre sale a `0 ms` — no sé si está bien. En el Trace poner acordeón en Tool Calls, Graph y Knowledge, y dentro cada bloque también para las cosas individuales. En Knowledge & data, aparte de seleccionar el knowledge, añadir icon para ir hasta la ficha del knowledge. En Try tampoco aparece qué está haciendo el agente (`Searching…` / `Calling the tool…` / `Thinking…`, texto en inglés). En Try, las citations no aparecen aunque las active en Behavior.
+
+### Trace — `0 ms` en tool calls (**no está bien**)
+
+UI: `RunTraceDialog.astro` → `(tool.latency_ms || 0) + ' ms'`.
+
+Cadena rota (doble drop):
+
+1. Runtime sí mide: `supervisor_leaf.go` pasa `LatencyMS: time.Since(toolStarted).Milliseconds()` a `RecordToolExecution`.
+2. Persist a metadata chat: `chatmedia.ToolExecutionInput` **no tiene** campo latency; `ResolveToolExecutions` escribe solo name/args/result/backend/… → **`latency_ms` nunca entra en `tools_executed`**.
+3. Read path: `ToolCallInfo` en `chat_messages_enhanced.go` **tampoco** tiene `latency_ms`; `parseMetadataExtra` no lo mapea.
+
+Consecuencia: Trace siempre muestra **0 ms** aunque el run midiera latencia. El `latency_ms` de mensaje (strip overview) es otra cosa (duración total del turn) y puede ser >0.
+
+Fix lean: añadir `LatencyMS` a `ToolExecutionInput` + map `"latency_ms"` + campo en `ToolCallInfo` + parse; UI formatear s (UAT-005).
+
+### Trace — acordeones
+
+Hoy secciones planas siempre abiertas (`g2-run-trace__sec`): Tool calls / Graph / Knowledge (+ citations list) / Reasoning. Cards tool muestran args+result sin colapsar.
+
+Pedido:
+
+| Nivel | Secciones |
+|-------|-----------|
+| Outer `<details>` | Tool calls · Graph · Knowledge (citations dentro o sub) · Reasoning |
+| Inner | cada tool call · cada graph agg · cada knowledge hit / citation |
+
+Ponytail: `<details>` nativo, cerrados por defecto excepto Overview; o abrir Tools si `tools.length`.
+
+### Knowledge & data → ficha
+
+Chips actuales: checkbox + nombre (`agents/edit.astro`). Sin link.
+
+Pedido: icono (↗ / open) → ficha Knowledge. Hoy Knowledge no tiene ruta `edit?id=`; ficha = modal `openDetail` en `/admin/discover/knowledge/`. Hace falta deep link p.ej. `?id=<uuid>` (o `?open=`) + handler en `knowledge-main.js` al `load()`. Hasta unificar página (UAT-001), link a listado + auto-open detail.
+
+### Try — activity (“Running search_knowledge…”)
+
+Backend ya emite steps EN vía `runstep.Label` (`Running {tool}…`, `Finished {tool}`, …) cuando `show_execution_steps` + stream.
+
+| Superficie | ¿Pinta activity? |
+|------------|------------------|
+| `/app` chat | Sí — `app-activity` + `s.label` |
+| Agent Try drawer | **No** — solo `m.content` + strip; ignora `m.steps` / `executionSteps` aunque SSE `applyActivityStep` los rellene |
+
+Pedido: portar patrón `/app` al Try (EN). Incluir estado idle “Thinking…” mientras `tryBusy && !steps` / antes del primer token. Texto EN fijo en Try admin OK (user pedía inglés).
+
+### Try — citations aunque Behavior “Require citation”
+
+`requireRag` / `require_rag_citation` obliga grounding en el run; enhanced messages traen `citations[]`.
+
+| Superficie | Citations UI |
+|------------|--------------|
+| `/app` | chips + toggle snippet (`app-cite`) |
+| Try thread | **nada** |
+| Trace Details → Knowledge | lista citations si vienen en metadata |
+
+Pedido: chips citations bajo respuesta assistant en Try (reusar patrón app, compacto). Verificar también que metadata citations se persisten cuando require citation ON (si Trace tampoco las lista → persist path).
+
+### Complejidad
+
+`M` / ~250–400 (latency field + Try activity/citations + Trace details accordion + knowledge deep link) / risk low–medium / `chatmedia`, `chat_messages_enhanced`, `RunTraceDialog`, `agent-edit-try` + `edit.astro`, knowledge open-from-query / verify: Try tool latency ≠ 0, activity labels live, citation chip, open knowledge from chip.
 
 ---
 
@@ -442,3 +507,4 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 | 2026-11-23 | Alta UAT-001 (Knowledge unify + docs preview/size + naming) y UAT-002 (Datasources/Retrievers + source_type) |
 | 2026-11-23 | Alta UAT-003 (Models Try UX + bug embed Try) y UAT-004 (Providers Test, Discovery, Direct URL) |
 | 2026-11-23 | Alta UAT-005 (Agents list/Try/Channels/Save/latency; curl ch_* validado 200 en prod) |
+| 2026-11-23 | Alta UAT-006 (Trace 0 ms bug, accordions, Try activity/citations, link Knowledge); nota tools Trace OK |
