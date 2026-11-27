@@ -324,8 +324,7 @@
         },
         jumpToSection(id) {
           if (!id) return;
-          if (id === 'settings') this.settingsOpen = true;
-          if (id === 'documents') this.docsOpen = true;
+          // WordPress folds: open native <details>; Settings/Documents/Graph are always-open sections.
           if (id === 'intelligence') {
             this.findingsOpen = true;
             if (!this.findings?.length && this.loadFindings) this.loadFindings();
@@ -349,6 +348,10 @@
             this.tocSection = id;
             const y = el.getBoundingClientRect().top + window.scrollY - 110;
             window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+            const focusable = el.querySelector('input, textarea, select, button, summary');
+            if (focusable && typeof focusable.focus === 'function') {
+              try { focusable.focus({ preventScroll: true }); } catch (_e) { /* ignore */ }
+            }
           });
         },
         jumpToSettings() {

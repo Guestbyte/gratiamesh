@@ -115,8 +115,9 @@ test.describe('v2 discover knowledge', () => {
     expect((await createPromise).ok()).toBeTruthy();
     await waitEditWorkspace(page);
 
-    // Certified catalog panel (data contracts) is present for any detail.
+    // Certified catalog is a closed WordPress fold — open via TOC.
     await expect(page.getByTestId('v2-knowledge-catalog-panel')).toBeVisible();
+    await page.getByTestId('v2-knowledge-toc-catalog').click();
     await expect(page.getByTestId('v2-knowledge-catalog-empty')).toBeVisible();
     await expect(page.getByTestId('v2-knowledge-catalog-empty')).toContainText(/data product|discovery|schema|certify/i);
 
@@ -184,6 +185,7 @@ VALUES ('${term}', 'E2E glossary', '${kid}'::uuid, 'e2e-ops', 'in_review', '{}')
     await page.getByTestId('v2-knowledge-search').fill(name);
     await page.getByTestId('v2-knowledge-name').filter({ hasText: name }).first().click();
     await waitEditWorkspace(page);
+    await page.getByTestId('v2-knowledge-toc-catalog').click();
     await expect(page.getByTestId('v2-knowledge-catalog-item')).toBeVisible({ timeout: 15000 });
 
     // Schema drawer

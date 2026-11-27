@@ -354,6 +354,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.5] - 2026-11-27
+
+### Fixes
+
+- fix(ui): Knowledge editor WordPress two-column shell (Agents `g2-aedit` parity)
+
 ## [0.18.4] - 2026-11-27
 
 ### Fixes

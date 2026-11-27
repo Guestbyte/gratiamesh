@@ -17,7 +17,7 @@ Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_AGENT_EDIT
 
 | # | En una frase |
 |---|--------------|
-| **001** | Knowledge: página `/edit` estilo Agents (TOC, docs primero, Settings plegado); tamaño + preview; Knowledge / collection; sin DI en graph. |
+| **001** | Knowledge: página `/edit` estilo Agents WordPress (`g2-aedit` 2 cols, Settings/Docs abiertos, DI/Catalog pliegues, acciones en side); tamaño + preview; Knowledge / collection; sin DI en graph. |
 | **004** | Providers: Test con feedback claro (+ modelo fallback); URL editable en *direct*; pestaña Catalog (no “buscar en internet”). |
 | **003** | Probar un modelo: se ve que espera respuesta, Esc cierra, se recuerda el chat al reabrir, embeddings sin botón Probar, icono de adjunto mejor. |
 | **005** | Lista de agentes: clic en nombre + Probar. En el editor: un solo Guardar arriba, Channels cerrado por defecto (API/Embed dentro), panel Probar más ancho (S/M/L), tiempos en segundos. |
@@ -52,7 +52,7 @@ Orden razonable si se sigue: implementación de **002** (Connections / ocultar R
 
 | | |
 |--|--|
-| **Estado** | `done` — edit page + Agents-like TOC/docs-first/`v0.18.3`; docs size+preview; naming A; DI hidden on graph |
+| **Estado** | `done` — WordPress `g2-aedit` shell (`v0.18.5`); TOC/docs-first; docs size+preview; naming A; DI hidden on graph |
 | **Superficie** | Discover → Knowledge · `/admin/discover/knowledge/` |
 | **Prod** | [Knowledge](https://gratiamesh.com/admin/discover/knowledge/) |
 
@@ -916,3 +916,4 @@ Prototipo A: `M` / ~350–550 (JSONB + enqueue + **lease/single-flight** + worke
 | 2026-11-27 | UAT-001 done (`v0.18.0`); UAT-002 → investigación (Connections + Knowledge; Retrievers fuera/SQL real) |
 | 2026-11-27 | UAT-004 done (`v0.18.1`): provider Test feedback + direct base_url + Catalog copy |
 | 2026-11-27 | UAT-001 polish (`v0.18.3`): Agents-like TOC, docs-first, DI hidden on graph |
+| 2026-11-27 | UAT-001 WordPress shell (`v0.18.5`): `g2-aedit` 2-col, side actions, open Settings/Docs |
