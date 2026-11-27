@@ -69,5 +69,7 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | Document | Description |
 |----------|-------------|
 | [`../SECURITY.md`](../SECURITY.md) | Vulnerability reporting |
+| [`CRYPTO_POLICY.md`](CRYPTO_POLICY.md) | Seal-at-rest (WSE1/WSE2) |
+| [`PLAN_SECRETS_KMS_MCP.md`](PLAN_SECRETS_KMS_MCP.md) | Vault KV + Go CDK KMS + MCP sandbox secrets (design) |
 | [`ETHICAL_USE.md`](ETHICAL_USE.md) | Responsible use |
 | [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Guardrails schema |
