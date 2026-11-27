@@ -2,8 +2,6 @@
 
 How GratiaMesh seals secrets at rest. Complements [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md) and [`PLAN_ENCRYPTION_AT_REST.md`](PLAN_ENCRYPTION_AT_REST.md).
 
-**Next (design):** product Vault KV + Go CDK KEK/KMS + MCP sandbox consumption (no plaintext in Execute) — [`PLAN_SECRETS_KMS_MCP.md`](PLAN_SECRETS_KMS_MCP.md).
-
 ## What is sealed
 
 AES-256-GCM in the application process, key outside PostgreSQL:
