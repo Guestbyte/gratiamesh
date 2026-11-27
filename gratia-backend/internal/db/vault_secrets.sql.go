@@ -498,13 +498,17 @@ func (q *Queries) ListVaultSecrets(ctx context.Context) ([]GratiaVaultSecret, er
 }
 
 const listVaultSecretsVisible = `-- name: ListVaultSecretsVisible :many
-SELECT DISTINCT s.id, s.name, s.display_name, s.credential_type, s.auth_config, s.storage, s.status, s.created_by, s.created_at, s.updated_at, s.disabled_at, s.disabled_by, s.last_used_at
+SELECT s.id, s.name, s.display_name, s.credential_type, s.auth_config, s.storage, s.status, s.created_by, s.created_at, s.updated_at, s.disabled_at, s.disabled_by, s.last_used_at
 FROM gratia.vault_secrets s
-LEFT JOIN gratia.vault_secret_grants g ON g.secret_id = s.id
 WHERE
     $1::bool
     OR s.created_by = $2
-    OR (g.grantee_kind = 'user' AND g.grantee_id = $2)
+    OR EXISTS (
+        SELECT 1 FROM gratia.vault_secret_grants g
+        WHERE g.secret_id = s.id
+          AND g.grantee_kind = 'user'
+          AND g.grantee_id = $2
+    )
 ORDER BY lower(s.name)
 `
 
