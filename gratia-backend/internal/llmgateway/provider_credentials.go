@@ -37,7 +37,7 @@ func ResolveLLMAPIKey(ctx context.Context, q *db.Queries, llm db.GratiaLLM) (Res
 	if !p.Enabled {
 		return ResolvedAPIKey{}, fmt.Errorf("llm %s: provider %q is disabled", llm.Name, providerName)
 	}
-	plain, err := OpenAPIKey(p)
+	plain, err := OpenAPIKey(ctx, p)
 	if err != nil {
 		return ResolvedAPIKey{}, fmt.Errorf("llm %s: provider %q credential cannot be opened: %w", llm.Name, providerName, err)
 	}

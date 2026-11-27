@@ -37,7 +37,8 @@ type LLMProviderRequest struct {
 	Upstream    string                 `json:"upstream,omitempty"`
 	Config      map[string]interface{} `json:"config,omitempty"`
 	Enabled     *bool                  `json:"enabled,omitempty"`
-	APIKey      string                 `json:"api_key,omitempty"`
+	APIKey        string `json:"api_key,omitempty"`
+	VaultSecretID string `json:"vault_secret_id,omitempty"`
 }
 
 type llmProviderResponse struct {
@@ -119,14 +120,20 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid config")
 		return
 	}
-	if strings.TrimSpace(req.APIKey) == "" {
-		httpx.WriteError(w, http.StatusBadRequest, "api_key is required for shared provider credentials")
+	vaultID := strings.TrimSpace(req.VaultSecretID)
+	if vaultID == "" && strings.TrimSpace(req.APIKey) == "" {
+		httpx.WriteError(w, http.StatusBadRequest, "api_key or vault_secret_id is required for shared provider credentials")
 		return
 	}
-	apiKey, apiKeyEnc, sealErr := llmgateway.SealAPIKey(req.APIKey)
-	if sealErr != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "cannot seal api_key")
-		return
+	var apiKey pgtype.Text
+	var apiKeyEnc []byte
+	if vaultID == "" {
+		var sealErr error
+		apiKey, apiKeyEnc, sealErr = llmgateway.SealAPIKey(req.APIKey)
+		if sealErr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "cannot seal api_key")
+			return
+		}
 	}
 
 	ctx := r.Context()
@@ -147,6 +154,20 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		}
 		httpx.WriteInternalError(w, "handlers/llm_provider", err)
 		return
+	}
+	if vaultID != "" {
+		vid, perr := uuid.Parse(vaultID)
+		if perr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid vault_secret_id")
+			return
+		}
+		if err := queries.SetLLMProviderVaultSecret(ctx, db.SetLLMProviderVaultSecretParams{
+			ID: row.ID, VaultSecretID: uuid.NullUUID{UUID: vid, Valid: true},
+		}); err != nil {
+			httpx.WriteInternalError(w, "handlers/llm_provider", err)
+			return
+		}
+		row, _ = queries.GetLLMProviderByID(ctx, row.ID)
 	}
 	audit.Record(ctx, queries, audit.Event{
 		Action: "create", ResourceType: "llm_provider",

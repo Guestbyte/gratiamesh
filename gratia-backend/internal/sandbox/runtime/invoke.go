@@ -28,9 +28,10 @@ var platformToolRunner PlatformToolRunner
 
 // Kind identifies helper type.
 const (
-	KindAgent = "agent"
-	KindTool  = "tool"
-	KindModel = "model"
+	KindAgent    = "agent"
+	KindTool     = "tool"
+	KindModel    = "model"
+	KindCallHTTP = "call_http"
 )
 
 // Request is the sandbox-runtime invoke payload.
@@ -62,7 +63,7 @@ func Invoke(ctx context.Context, q *db.Queries, sandbox db.GratiaSandbox, req Re
 	if allow.Empty() {
 		return Result{OK: false, Kind: kind, Name: name, Error: "helpers disabled (empty allowlist)"}, nil
 	}
-	if name == "" {
+	if name == "" && kind != KindCallHTTP {
 		return Result{OK: false, Kind: kind, Error: "name is required"}, nil
 	}
 
@@ -86,8 +87,11 @@ func Invoke(ctx context.Context, q *db.Queries, sandbox db.GratiaSandbox, req Re
 			return Result{OK: false, Kind: kind, Name: name, Error: "llm not allowlisted"}, nil
 		}
 		out, err = invokeModel(ctx, q, name, req.Input)
+	case KindCallHTTP:
+		// Binding + destination policy authorize this path (not helper name allowlist).
+		out, err = invokeCallHTTP(ctx, q, sandbox, req.Input)
 	default:
-		return Result{OK: false, Kind: kind, Name: name, Error: "kind must be agent|tool|model"}, nil
+		return Result{OK: false, Kind: kind, Name: name, Error: "kind must be agent|tool|model|call_http"}, nil
 	}
 	res := Result{Kind: kind, Name: name, LatencyMS: time.Since(start).Milliseconds()}
 	if err != nil {

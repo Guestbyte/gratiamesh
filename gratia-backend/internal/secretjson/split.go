@@ -77,8 +77,13 @@ func Open(public, enc []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return OpenPlain(public, []byte(plain))
+}
+
+// OpenPlain merges an already-opened secret JSON document onto public JSON.
+func OpenPlain(public, secretJSON []byte) ([]byte, error) {
 	var secrets map[string]any
-	if err := json.Unmarshal([]byte(plain), &secrets); err != nil {
+	if err := json.Unmarshal(secretJSON, &secrets); err != nil {
 		return nil, err
 	}
 	var doc map[string]any

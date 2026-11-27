@@ -6,10 +6,12 @@ How GratiaMesh seals secrets at rest. Complements [`PLAN_DATA_LAYER_STORAGE.md`]
 
 AES-256-GCM in the application process, key outside PostgreSQL:
 
-- `llm_providers.api_key_enc`
-- `datasources.config_secret_enc` (password, tokens, cloud secret keys)
+- `llm_providers.api_key_enc` (legacy; prefer `vault_secret_id` → product Vault)
+- `datasources.config_secret_enc` (legacy; prefer `vault_secret_id`)
 - knowledge `*_inline_secret_enc` (S3, Drive, Git, web, Microsoft 365)
-- webhook secrets, SMTP password, OIDC client secrets, agent-memory root token
+- webhook secrets, SMTP password (legacy; prefer Vault refs), OIDC client secrets, agent-memory root token
+
+**Product Vault (WSE3):** named secrets in `gratia.vault_secrets` / `vault_secret_versions`, DEK wrapped with an independent Go CDK KEK (`GRATIA_VAULT_KEK_DIR`). Console: Manage → Vault. When a consumer `*_vault_secret_id` is set, Vault is the sole source (fail closed).
 
 Public connection fields stay in JSON: host, port, bucket, tenant, site hostname. API responses and config export in `omit` mode never include the ciphertext or the opened secret.
 

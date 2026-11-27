@@ -1,6 +1,7 @@
 package websearch
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 )
@@ -18,7 +19,7 @@ func TestPrepareStoreSealsKey(t *testing.T) {
 	if cfg.APIKeyEnc == "" || cfg.APIKeyEnc == "secret-key" {
 		t.Fatalf("expected sealed key, got %q", cfg.APIKeyEnc)
 	}
-	plain, err := cfg.OpenAPIKey()
+	plain, err := cfg.OpenAPIKey(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +50,7 @@ func TestPrepareStoreKeepsExistingKey(t *testing.T) {
 	if cfg.DailyCap != 50 {
 		t.Fatalf("cap=%d", cfg.DailyCap)
 	}
-	plain, err := cfg.OpenAPIKey()
+	plain, err := cfg.OpenAPIKey(context.Background())
 	if err != nil || plain != "k1" {
 		t.Fatalf("key=%q err=%v", plain, err)
 	}

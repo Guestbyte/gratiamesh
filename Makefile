@@ -244,6 +244,11 @@ sqlc-generate:
 	cd $(BACK) && find internal/db -maxdepth 1 -name '*.sql.go' -delete && find internal/db -maxdepth 1 -name 'db.go' -delete && find internal/db -maxdepth 1 -name 'models.go' -delete && find internal/db -maxdepth 1 -name 'querier.go' -delete && sqlc generate
 	@echo "[sqlc-generate] Done. Verify $(BACK)/internal/db/"
 
+# Local secret files: DB passwords, GRATIA_DATA_KEY, independent Vault KEK.
+secrets-init:
+	@chmod +x $(ROOT)/scripts/secrets-init.sh
+	@$(ROOT)/scripts/secrets-init.sh
+
 postgres-clean:
 	@echo "[postgres-clean] Este target no existe en bare/compose. Para resetear la BD:"
 	@echo "  - k3s-dev:  make dev-clean (borra PVCs y namespace gratiamesh)"

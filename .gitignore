@@ -32,7 +32,9 @@ data/
 .docker-volumes/
 .secrets/*.txt
 .secrets/vps-ovh-test.env
+.secrets/vault_kek/
 !.secrets/*.example
+!.secrets/vault.env.example
 .env
 deploy/bare/.env
 deploy/bare/run/

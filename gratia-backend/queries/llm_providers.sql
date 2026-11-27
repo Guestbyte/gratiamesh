@@ -29,6 +29,14 @@ UPDATE gratia.llm_providers
 SET api_key = NULL, api_key_enc = $2, updated_at = now()
 WHERE id = $1;
 
+-- name: SetLLMProviderVaultSecret :exec
+UPDATE gratia.llm_providers
+SET vault_secret_id = $2,
+    api_key = NULL,
+    api_key_enc = NULL,
+    updated_at = now()
+WHERE id = $1;
+
 -- name: DeleteLLMProvider :exec
 DELETE FROM gratia.llm_providers WHERE id = $1;
 
