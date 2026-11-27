@@ -354,6 +354,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-11-27
+
+### Features
+
+- feat(vault): Secrets Vault (WSE3 + local KEK) with Console, CLI, and `gm_vault_*`
+- feat(vault): consumer refs (LLM/datasource/settings/webhooks) + sandbox `call_http` injection
+- feat(vault): secrets-init + VPS compose KEK mount
+
+### Fixes
+
+- fix(vault): visible secrets list query (no DISTINCT/ORDER BY mismatch)
+- fix(deploy): mount Vault KEK on VPS compose api
+
+
 ## [0.8.5] - 2026-11-16
 
 ### Fixes

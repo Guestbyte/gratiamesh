@@ -8,12 +8,14 @@ The `.github/workflows/docker-publish.yml` workflow runs when `Dockerfile`, `gra
 
 | Commit | Bump | Example |
 |--------|------|---------|
-| `feat:` or `feat(scope):` | minor | `0.2.0` → `0.3.0` |
-| `fix:` or `fix(scope):` | patch | `0.2.0` → `0.2.1` |
-| `type!:` or body `BREAKING CHANGE:` | major | `0.2.1` → `1.0.0` |
+| `feat:` or `feat(scope):` | minor (evolutivo) | `0.16.17` → `0.17.0` |
+| `fix:` or `fix(scope):` | patch (bugfix) | `0.17.0` → `0.17.1` |
+| `type!:` or body `BREAKING CHANGE:` | major | see **v1 gate** below |
 | `docs`, `chore`, `refactor`, `perf`, `test`, `ci` | none | no new tag |
 
 If both `feat` and `fix` appear in the same range, minor wins. Major wins over both.
+
+**v1 gate:** do not publish `1.0.0` (or any `≥1.0.0`) without explicit maintainer permission. `scripts/next-semver.sh` refuses `0.x → 1.0.0` unless `FORCE_V1=1`. Agents must stop and ask; never assume. Agent rule: `.cursor/rules/version-bump.mdc`.
 
 With no `vX.Y.Z` tag in the repo, the first build publishes the current `VERSION` file contents (today `0.2.0`) and creates `v0.2.0`. It does not walk full history: doing so would bump the first release from old commits.
 
