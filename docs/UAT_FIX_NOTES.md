@@ -30,13 +30,13 @@ Pendiente de **probar en prod** tras desplegar `v0.18.0` (Compose VPS).
 
 | # | Prioridad sugerida | En una frase | Tipo |
 |---|--------------------|--------------|------|
-| **002** | Media | Datasources y Data Retrievers confunden: ¿para qué sirven junto a Knowledge? Simplificar o explicar mejor (o quitar Retrievers si no aportan). | Producto / copy |
-| **004** | Media | Models → Providers: el Test a veces no se entiende; pestaña Discovery no es “buscar en internet”; en provider *direct* falta ver/editar la URL. | Bug UX + copy |
-| **009** | Necesidad nueva | Quieres un par Blue/Red (defensa / ataque controlado) listos para usar — hay que definir alcance, herramientas y límites. | Feature nueva |
-| **010** | Necesidad nueva | Quieres “router de modelos” (fallback / elegir modelo) y “router de agentes” — primero hay que ver qué existe ya en la plataforma y qué falta en la UI. | Investigación → feature |
-| **011** | Necesidad nueva | Quieres que un agente se ejecute solo con horario + prompt, sin solaparse, como agente “proactivo”. | Investigación → feature |
+| **002** | Media | Datasources / Retrievers: investigación de modelo mental; propuesta Connections + Knowledge; Retrievers fuera o solo SQL→RAG real. | Investigación (producto) |
+| **004** | Media | Providers: Test engañoso en *direct*; sin URL editable; Discovery confunde (no es “buscar en internet”). | Bug + UX / copy |
+| **009** | Necesidad nueva | Par Blue/Red listo para usar — definir alcance. | Feature nueva |
+| **010** | Necesidad nueva | Router de modelos / agentes — ver qué hay ya. | Investigación → feature |
+| **011** | Necesidad nueva | Agente proactivo (cron + prompt, sin solape). | Investigación → feature |
 
-Orden razonable si se sigue: **004** (Providers/Direct) → **002** (simplificar Discover) → luego **009 / 010 / 011** según prioridad de negocio.
+Orden razonable si se sigue: **004** (bugs Providers) → luego **009 / 010 / 011** / implementación de **002** según prioridad.
 
 ---
 
@@ -144,9 +144,9 @@ Recomendación provisional para el debate: **A** con copy unificado (“Knowledg
 
 | | |
 |--|--|
-| **Estado** | `discuss` |
+| **Estado** | `discuss` — **investigación** (no bug). Dirección acordada 2026-11-27: Connections + Knowledge; Retrievers fuera del menú o solo SQL→RAG real (A+B; C después). |
 | **Superficie** | Discover → Datasources · Data Retrievers |
-| **Pregunta extra** | ¿Ya no hay `source_type` en knowledges? |
+| **Pregunta extra** | ¿Ya no hay `source_type` en knowledges? → sí existe; al edit está disabled. |
 
 ### Apunte (usuario)
 
@@ -913,3 +913,4 @@ Prototipo A: `M` / ~350–550 (JSONB + enqueue + **lease/single-flight** + worke
 | 2026-11-23 | Alta UAT-010 (investigate model-router + fallback/smart routing; maybe agent-router) |
 | 2026-11-23 | Alta UAT-011 (investigate agent scheduled loop: cron + prompt inside agent) |
 | 2026-11-23 | UAT-011+: control de flujo anti-solape + tesis “El verdadero agente es proactivo” |
+| 2026-11-27 | UAT-001 done (`v0.18.0`); UAT-002 → investigación (Connections + Knowledge; Retrievers fuera/SQL real) |
