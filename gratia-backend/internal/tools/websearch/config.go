@@ -1,12 +1,16 @@
 package websearch
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"strings"
 
 	"gratia/internal/cryptoenvelope"
+	"gratia/internal/vaultresolve"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -23,7 +27,8 @@ const (
 // Config is stored in gratia.tools.config for tool_type=web_search.
 type Config struct {
 	Provider     string   `json:"provider"`
-	APIKeyEnc    string   `json:"api_key_enc,omitempty"` // base64 of sealed blob
+	APIKeyEnc      string `json:"api_key_enc,omitempty"`      // base64 of sealed blob (legacy)
+	VaultSecretID  string `json:"vault_secret_id,omitempty"` // UUID; when set, Vault is sole source
 	DailyCap     int      `json:"daily_cap"`
 	MaxResults   int      `json:"max_results"`
 	TimeoutMS    int      `json:"timeout_ms"`
@@ -83,7 +88,7 @@ func (c Config) Validate(requireKey bool) error {
 	default:
 		return fmt.Errorf("web_search provider must be tavily|brave|serper")
 	}
-	if requireKey && strings.TrimSpace(c.APIKeyEnc) == "" {
+	if requireKey && strings.TrimSpace(c.APIKeyEnc) == "" && strings.TrimSpace(c.VaultSecretID) == "" {
 		return fmt.Errorf("web_search api_key is required")
 	}
 	return nil
@@ -92,7 +97,7 @@ func (c Config) Validate(requireKey bool) error {
 func (c Config) Public(usedToday int) PublicConfig {
 	return PublicConfig{
 		Provider:     c.Provider,
-		HasAPIKey:    strings.TrimSpace(c.APIKeyEnc) != "",
+		HasAPIKey:    strings.TrimSpace(c.APIKeyEnc) != "" || strings.TrimSpace(c.VaultSecretID) != "",
 		DailyCap:     c.DailyCap,
 		MaxResults:   c.MaxResults,
 		TimeoutMS:    c.TimeoutMS,
@@ -102,7 +107,18 @@ func (c Config) Public(usedToday int) PublicConfig {
 	}
 }
 
-func (c Config) OpenAPIKey() (string, error) {
+func (c Config) OpenAPIKey(ctx context.Context) (string, error) {
+	if id := strings.TrimSpace(c.VaultSecretID); id != "" {
+		uid, err := uuid.Parse(id)
+		if err != nil {
+			return "", fmt.Errorf("vault_secret_id: %w", err)
+		}
+		plain, _, err := vaultresolve.OpenRef(ctx, vaultresolve.Pool(), uuid.NullUUID{UUID: uid, Valid: true})
+		if err != nil {
+			return "", err
+		}
+		return strings.TrimSpace(plain), nil
+	}
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(c.APIKeyEnc))
 	if err != nil {
 		return "", fmt.Errorf("decode api_key_enc: %w", err)
@@ -162,7 +178,21 @@ func PrepareStore(raw json.RawMessage, existing []byte) ([]byte, error) {
 	if arr, ok := asStringSlice(req["deny_domains"]); ok {
 		cfg.DenyDomains = arr
 	}
+	if vid, ok := req["vault_secret_id"].(string); ok {
+		vid = strings.TrimSpace(vid)
+		if vid == "" {
+			cfg.VaultSecretID = ""
+		} else if _, err := uuid.Parse(vid); err != nil {
+			return nil, fmt.Errorf("vault_secret_id: %w", err)
+		} else {
+			cfg.VaultSecretID = vid
+			cfg.APIKeyEnc = "" // ref-first: drop legacy copy on cutover
+		}
+	}
 	if key, ok := req["api_key"].(string); ok && strings.TrimSpace(key) != "" {
+		if cfg.VaultSecretID != "" {
+			return nil, fmt.Errorf("provide either vault_secret_id or api_key, not both")
+		}
 		sealed, err := SealAPIKey(key)
 		if err != nil {
 			return nil, err

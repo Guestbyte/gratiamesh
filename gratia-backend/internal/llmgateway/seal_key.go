@@ -1,10 +1,12 @@
 package llmgateway
 
 import (
+	"context"
 	"strings"
 
 	"gratia/internal/cryptoenvelope"
 	"gratia/internal/db"
+	"gratia/internal/vaultresolve"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -22,9 +24,13 @@ func SealAPIKey(plain string) (pgtype.Text, []byte, error) {
 	return pgtype.Text{}, enc, nil
 }
 
-// OpenAPIKey returns the upstream key from the sealed column, or the legacy
-// plaintext column when the row has not been backfilled yet.
-func OpenAPIKey(p db.GratiaLLMProvider) (string, error) {
+// OpenAPIKey returns the upstream key. When vault_secret_id is set, Vault is
+// the sole source (fail closed). Otherwise the sealed/legacy columns are used.
+func OpenAPIKey(ctx context.Context, p db.GratiaLLMProvider) (string, error) {
+	if vaultresolve.HasRef(p.VaultSecretID) {
+		plain, _, err := vaultresolve.OpenRef(ctx, vaultresolve.Pool(), p.VaultSecretID)
+		return plain, err
+	}
 	if len(p.APIKeyEnc) > 0 {
 		return cryptoenvelope.Decrypt(p.APIKeyEnc)
 	}
@@ -34,8 +40,11 @@ func OpenAPIKey(p db.GratiaLLMProvider) (string, error) {
 	return "", nil
 }
 
-// ProviderHasAPIKey reports a sealed or legacy credential without revealing it.
+// ProviderHasAPIKey reports a vault ref, sealed, or legacy credential without revealing it.
 func ProviderHasAPIKey(p db.GratiaLLMProvider) bool {
+	if vaultresolve.HasRef(p.VaultSecretID) {
+		return true
+	}
 	if len(p.APIKeyEnc) > 0 {
 		return true
 	}

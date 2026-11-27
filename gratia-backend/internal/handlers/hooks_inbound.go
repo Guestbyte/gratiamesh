@@ -74,7 +74,7 @@ func InboundWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	plain, err := webhooks.DecryptSecret(trigger.SecretEnc)
+	plain, err := openWebhookTriggerSecret(r.Context(), trigger)
 	if err != nil {
 		slog.Error("webhook decrypt secret", "trigger_id", trigger.ID, "err", err)
 		httpx.WriteError(w, http.StatusInternalServerError, "internal error")

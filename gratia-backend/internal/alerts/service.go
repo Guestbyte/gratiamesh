@@ -17,6 +17,7 @@ import (
 
 	"gratia/internal/audit"
 	"gratia/internal/db"
+	"gratia/internal/vaultresolve"
 )
 
 // Service fires and delivers platform alerts.
@@ -84,7 +85,15 @@ func (s Service) ResolveEmails(ctx context.Context, r Recipients) ([]string, err
 
 // SMTPFromSettings builds SMTPConfig from app_settings row.
 func SMTPFromSettings(row db.GratiaAppSetting) (SMTPConfig, error) {
-	pass, err := DecryptSMTPPassword(row.SmtpPasswordEnc)
+	var (
+		pass string
+		err  error
+	)
+	if vaultresolve.HasRef(row.SmtpPasswordVaultID) {
+		pass, _, err = vaultresolve.OpenRef(context.Background(), vaultresolve.Pool(), row.SmtpPasswordVaultID)
+	} else {
+		pass, err = DecryptSMTPPassword(row.SmtpPasswordEnc)
+	}
 	if err != nil {
 		return SMTPConfig{}, err
 	}

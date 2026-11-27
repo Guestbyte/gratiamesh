@@ -222,6 +222,25 @@ func (q *Queries) SealLLMProviderAPIKey(ctx context.Context, arg SealLLMProvider
 	return err
 }
 
+const setLLMProviderVaultSecret = `-- name: SetLLMProviderVaultSecret :exec
+UPDATE gratia.llm_providers
+SET vault_secret_id = $2,
+    api_key = NULL,
+    api_key_enc = NULL,
+    updated_at = now()
+WHERE id = $1
+`
+
+type SetLLMProviderVaultSecretParams struct {
+	ID            uuid.UUID     `db:"id" json:"id"`
+	VaultSecretID uuid.NullUUID `db:"vault_secret_id" json:"vaultSecretId"`
+}
+
+func (q *Queries) SetLLMProviderVaultSecret(ctx context.Context, arg SetLLMProviderVaultSecretParams) error {
+	_, err := q.db.Exec(ctx, setLLMProviderVaultSecret, arg.ID, arg.VaultSecretID)
+	return err
+}
+
 const updateLLMProvider = `-- name: UpdateLLMProvider :one
 UPDATE gratia.llm_providers
 SET name = $2, kind = $3, config = $4, enabled = $5, api_key = $6, api_key_enc = $7, upstream = $8, updated_at = now()

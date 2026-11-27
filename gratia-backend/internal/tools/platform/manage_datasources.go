@@ -129,7 +129,7 @@ func actionUpdateDatasource(ctx context.Context, queries *db.Queries, args json.
 	cfg := existing.Config
 	secretEnc := existing.ConfigSecretEnc
 	if len(params.Config) > 0 && string(params.Config) != "null" {
-		opened, oerr := datasources.OpenStoredConfig(existing.Config, existing.ConfigSecretEnc)
+		opened, oerr := datasources.OpenStoredConfigRef(ctx, existing.Config, existing.ConfigSecretEnc, existing.VaultSecretID)
 		if oerr != nil {
 			return "", fmt.Errorf("cannot open stored credentials")
 		}
@@ -211,7 +211,7 @@ func actionProbeDatasource(ctx context.Context, queries *db.Queries, args json.R
 	if err != nil {
 		return "", err
 	}
-	probeCfg, oerr := datasources.OpenStoredConfig(existing.Config, existing.ConfigSecretEnc)
+	probeCfg, oerr := datasources.OpenStoredConfigRef(ctx, existing.Config, existing.ConfigSecretEnc, existing.VaultSecretID)
 	if oerr != nil {
 		return "", fmt.Errorf("cannot open stored credentials")
 	}

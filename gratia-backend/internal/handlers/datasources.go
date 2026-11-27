@@ -112,7 +112,7 @@ func UpdateDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	existingFull, oerr := datasources.OpenStoredConfig(existing.Config, existing.ConfigSecretEnc)
+	existingFull, oerr := datasources.OpenStoredConfigRef(r.Context(), existing.Config, existing.ConfigSecretEnc, existing.VaultSecretID)
 	if oerr != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "cannot open stored credentials")
 		return
@@ -189,7 +189,7 @@ func ProbeDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	start := time.Now()
-	probeCfg, oerr := datasources.OpenStoredConfig(ds.Config, ds.ConfigSecretEnc)
+	probeCfg, oerr := datasources.OpenStoredConfigRef(r.Context(), ds.Config, ds.ConfigSecretEnc, ds.VaultSecretID)
 	if oerr != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "cannot open stored credentials")
 		return

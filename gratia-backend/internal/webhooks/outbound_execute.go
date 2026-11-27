@@ -51,7 +51,7 @@ func ExecuteDelivery(ctx context.Context, q *db.Queries, deliveryID uuid.UUID) e
 		return fmt.Errorf("%w: max attempts exceeded", ErrPermanentDelivery)
 	}
 
-	plain, err := DecryptSecret(sub.SecretEnc)
+	plain, err := openSubscriptionSecret(ctx, sub)
 	if err != nil {
 		return fmt.Errorf("%w: decrypt secret: %v", ErrPermanentDelivery, err)
 	}

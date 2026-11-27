@@ -12,6 +12,10 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"gratia/internal/vaultresolve"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -23,8 +27,9 @@ const (
 )
 
 type mcpServerAuth struct {
-	authType     string
-	bearerSecret string
+	authType      string
+	bearerSecret  string
+	authSecretRef string // vault UUID; when set, sole source at request time
 }
 
 func parseMCPServerAuth(raw []byte) mcpServerAuth {
@@ -33,20 +38,40 @@ func parseMCPServerAuth(raw []byte) mcpServerAuth {
 		return out
 	}
 	var cfg struct {
-		AuthSecret string `json:"auth_secret"`
+		AuthSecret    string `json:"auth_secret"`
+		AuthSecretRef string `json:"auth_secret_ref"`
 	}
 	_ = json.Unmarshal(raw, &cfg)
 	out.bearerSecret = strings.TrimSpace(cfg.AuthSecret)
+	out.authSecretRef = strings.TrimSpace(cfg.AuthSecretRef)
 	return out
+}
+
+func (a mcpServerAuth) resolveBearer(ctx context.Context) (string, error) {
+	if a.authSecretRef != "" {
+		uid, err := uuid.Parse(a.authSecretRef)
+		if err != nil {
+			return "", fmt.Errorf("auth_secret_ref: %w", err)
+		}
+		plain, _, err := vaultresolve.OpenRef(ctx, vaultresolve.Pool(), uuid.NullUUID{UUID: uid, Valid: true})
+		return strings.TrimSpace(plain), err
+	}
+	return a.bearerSecret, nil
 }
 
 func mcpCredentialFingerprint(auth mcpServerAuth, sendPlatformKey bool) string {
 	if sendPlatformKey {
 		return "platform-key"
 	}
-	if auth.authType == mcpAuthTypeBearer && auth.bearerSecret != "" {
-		sum := sha256.Sum256([]byte(auth.bearerSecret))
-		return "bearer:" + hex.EncodeToString(sum[:8])
+	if auth.authType == mcpAuthTypeBearer {
+		if auth.authSecretRef != "" {
+			sum := sha256.Sum256([]byte("ref:" + auth.authSecretRef))
+			return "bearer-ref:" + hex.EncodeToString(sum[:8])
+		}
+		if auth.bearerSecret != "" {
+			sum := sha256.Sum256([]byte(auth.bearerSecret))
+			return "bearer:" + hex.EncodeToString(sum[:8])
+		}
 	}
 	return "none"
 }
@@ -89,8 +114,14 @@ func applyMCPAuthHeaders(req *http.Request, auth mcpServerAuth, sendPlatformKey 
 		req.Header.Set(HeaderMCPKey, key)
 		return nil
 	}
-	if auth.authType == mcpAuthTypeBearer && auth.bearerSecret != "" {
-		req.Header.Set("Authorization", "Bearer "+auth.bearerSecret)
+	if auth.authType == mcpAuthTypeBearer {
+		tok, err := auth.resolveBearer(req.Context())
+		if err != nil {
+			return fmt.Errorf("mcp bearer: %w", err)
+		}
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
 	}
 	return nil
 }

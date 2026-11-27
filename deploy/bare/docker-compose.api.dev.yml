@@ -44,11 +44,15 @@ services:
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       GRATIA_MCP_PUBLISH_KEY: ${GRATIA_MCP_PUBLISH_KEY:-dev-mcp-key}
       GRATIA_MCP_ALLOWED_PRIVATE_HOSTS: ${GRATIA_MCP_ALLOWED_PRIVATE_HOSTS:-}
+      GRATIA_DATA_KEY: ${GRATIA_DATA_KEY:-}
+      GRATIA_VAULT_KEK_DIR: /secrets/vault_kek
+      GRATIA_VAULT_KEK_CURRENT_ID: ${GRATIA_VAULT_KEK_CURRENT_ID:-local-v1}
     ports:
       - "8080:8080"
     volumes:
       - ../../gratia-backend:/app
       - ./scripts/air-entrypoint.sh:/entrypoint/air-entrypoint.sh:ro
+      - ../../.secrets/vault_kek:/secrets/vault_kek:ro
       - bare_gomod:/go/pkg/mod
       - bare_gobuild_api:/root/.cache/go-build
     healthcheck:
@@ -97,11 +101,15 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GRATIA_DATA_KEY: ${GRATIA_DATA_KEY:-}
+      GRATIA_VAULT_KEK_DIR: /secrets/vault_kek
+      GRATIA_VAULT_KEK_CURRENT_ID: ${GRATIA_VAULT_KEK_CURRENT_ID:-local-v1}
     ports:
       - "9091:9091"
     volumes:
       - ../../gratia-backend:/app
       - ./scripts/air-entrypoint.sh:/entrypoint/air-entrypoint.sh:ro
+      - ../../.secrets/vault_kek:/secrets/vault_kek:ro
       - bare_gomod:/go/pkg/mod
       - bare_gobuild_worker:/root/.cache/go-build
     extra_hosts:

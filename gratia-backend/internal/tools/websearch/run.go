@@ -34,7 +34,7 @@ func Run(ctx context.Context, toolID uuid.UUID, cfg Config, query string, maxRes
 		}
 		return Response{}, err
 	}
-	key, err := cfg.OpenAPIKey()
+	key, err := cfg.OpenAPIKey(ctx)
 	if err != nil {
 		metrics.IncWebSearch(cfg.Provider, "error")
 		return Response{}, err

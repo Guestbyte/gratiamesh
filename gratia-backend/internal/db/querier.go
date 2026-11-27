@@ -628,6 +628,7 @@ type Querier interface {
 	SetEvalRunTargetAgentVersion(ctx context.Context, arg SetEvalRunTargetAgentVersionParams) (GratiaEvalRun, error)
 	SetLLMAvatarStorageKey(ctx context.Context, arg SetLLMAvatarStorageKeyParams) (GratiaLLM, error)
 	SetLLMEnabled(ctx context.Context, arg SetLLMEnabledParams) (GratiaLLM, error)
+	SetLLMProviderVaultSecret(ctx context.Context, arg SetLLMProviderVaultSecretParams) error
 	SetSandboxRuntimeKey(ctx context.Context, arg SetSandboxRuntimeKeyParams) (GratiaSandbox, error)
 	SetVaultSecretStatus(ctx context.Context, arg SetVaultSecretStatusParams) (GratiaVaultSecret, error)
 	SumUsageTokensChatSince(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error)
