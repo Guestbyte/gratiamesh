@@ -1,6 +1,20 @@
 import { test, expect } from '@playwright/test';
 import { ensureLocaleEn } from './_helpers';
 
+async function openNewCollection(page: import('@playwright/test').Page) {
+  await page.getByTestId('v2-knowledge-new').click();
+  await expect(page).toHaveURL(/\/admin\/discover\/knowledge\/edit\?id=new/);
+  await expect(page.getByTestId('v2-knowledge-edit-page')).toBeVisible();
+  await expect(page.getByTestId('v2-knowledge-form-name')).toBeVisible();
+}
+
+async function waitEditWorkspace(page: import('@playwright/test').Page) {
+  await expect(page).toHaveURL(/\/admin\/discover\/knowledge\/edit\?id=/);
+  await expect(page.getByTestId('v2-knowledge-edit-page')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible({ timeout: 15000 });
+}
+
+
 test.describe('v2 discover knowledge', () => {
   test.use({ storageState: 'e2e/.auth/user.json' });
 
@@ -15,9 +29,8 @@ test.describe('v2 discover knowledge', () => {
     await expect(page.getByTestId('v2-knowledge-search')).toBeVisible();
   });
 
-  test('opens the new collection modal', async ({ page }) => {
-    await page.getByTestId('v2-knowledge-new').click();
-    await expect(page.getByTestId('v2-knowledge-form-name')).toBeVisible();
+  test('opens the new collection edit page', async ({ page }) => {
+    await openNewCollection(page);
     await expect(page.getByTestId('v2-knowledge-form-slug')).toBeVisible();
     await expect(page.getByTestId('v2-knowledge-form-source')).toBeVisible();
     await page.getByTestId('v2-knowledge-form-name').fill('My Collection');
@@ -26,7 +39,7 @@ test.describe('v2 discover knowledge', () => {
 
   test('creates a graph collection and cancels delete via gmConfirm', async ({ page }) => {
     const name = `e2e-kn-${Date.now()}`;
-    await page.getByTestId('v2-knowledge-new').click();
+    await openNewCollection(page);
     await page.getByTestId('v2-knowledge-form-name').fill(name);
     // graph skips embedding_llm (files filter misses extra.gm.type embeddings in this env).
     await page.getByTestId('v2-knowledge-form-source').selectOption('graph');
@@ -37,8 +50,7 @@ test.describe('v2 discover knowledge', () => {
     await page.getByTestId('v2-knowledge-form-save').click();
     const createResp = await createPromise;
     expect(createResp.ok()).toBeTruthy();
-    // Create opens the detail overlay — delete from there (or close first).
-    await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible({ timeout: 15000 });
+    await waitEditWorkspace(page);
     await page.getByTestId('v2-knowledge-detail-delete').click();
     await expect(page.locator('#app-confirm-dialog')).toBeVisible();
     await page.locator('#app-confirm-cancel').click();
@@ -53,12 +65,13 @@ test.describe('v2 discover knowledge', () => {
     await page.locator('#app-confirm-ok').click();
     const delResp = await delPromise;
     expect(delResp.ok() || delResp.status() === 204).toBeTruthy();
-    await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeHidden();
+    await expect(page).toHaveURL(/\/admin\/discover\/knowledge\/?$/);
+    await expect(page.getByTestId('v2-knowledge-page')).toBeVisible();
     await expect(page.getByTestId('v2-knowledge-name').filter({ hasText: name })).toHaveCount(0, { timeout: 15000 });
   });
 
   test('graph collection detail shows graph panel tabs', async ({ page }) => {    const name = `e2e-kn-graph-${Date.now()}`;
-    await page.getByTestId('v2-knowledge-new').click();
+    await openNewCollection(page);
     await page.getByTestId('v2-knowledge-form-name').fill(name);
     await page.getByTestId('v2-knowledge-form-source').selectOption('graph');
     const createPromise = page.waitForResponse(
@@ -66,7 +79,7 @@ test.describe('v2 discover knowledge', () => {
     );
     await page.getByTestId('v2-knowledge-form-save').click();
     expect((await createPromise).ok()).toBeTruthy();
-    await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible({ timeout: 15000 });
+    await waitEditWorkspace(page);
     await expect(page.getByTestId('v2-knowledge-graph-panel')).toBeVisible();
     await expect(page.getByTestId('v2-knowledge-graph-tab-nodes')).toBeVisible();
     await page.getByTestId('v2-knowledge-graph-tab-edges').click();
@@ -92,7 +105,7 @@ test.describe('v2 discover knowledge', () => {
 
   test('catalog panel renders on detail with empty state', async ({ page }) => {
     const name = `e2e-kn-cat-${Date.now()}`;
-    await page.getByTestId('v2-knowledge-new').click();
+    await openNewCollection(page);
     await page.getByTestId('v2-knowledge-form-name').fill(name);
     await page.getByTestId('v2-knowledge-form-source').selectOption('graph');
     const createPromise = page.waitForResponse(
@@ -100,7 +113,7 @@ test.describe('v2 discover knowledge', () => {
     );
     await page.getByTestId('v2-knowledge-form-save').click();
     expect((await createPromise).ok()).toBeTruthy();
-    await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible({ timeout: 15000 });
+    await waitEditWorkspace(page);
 
     // Certified catalog panel (data contracts) is present for any detail.
     await expect(page.getByTestId('v2-knowledge-catalog-panel')).toBeVisible();
@@ -170,7 +183,7 @@ VALUES ('${term}', 'E2E glossary', '${kid}'::uuid, 'e2e-ops', 'in_review', '{}')
     await ensureLocaleEn(page);
     await page.getByTestId('v2-knowledge-search').fill(name);
     await page.getByTestId('v2-knowledge-name').filter({ hasText: name }).first().click();
-    await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible({ timeout: 15000 });
+    await waitEditWorkspace(page);
     await expect(page.getByTestId('v2-knowledge-catalog-item')).toBeVisible({ timeout: 15000 });
 
     // Schema drawer
@@ -263,7 +276,7 @@ VALUES ('${term}', 'E2E glossary', '${kid}'::uuid, 'e2e-ops', 'in_review', '{}')
 
   test('adds a graph node and persists extraction settings', async ({ page }) => {
     const name = `e2e-kn-node-${Date.now()}`;
-    await page.getByTestId('v2-knowledge-new').click();
+    await openNewCollection(page);
     await page.getByTestId('v2-knowledge-form-name').fill(name);
     await page.getByTestId('v2-knowledge-form-source').selectOption('graph');
     const createPromise = page.waitForResponse(
@@ -271,7 +284,7 @@ VALUES ('${term}', 'E2E glossary', '${kid}'::uuid, 'e2e-ops', 'in_review', '{}')
     );
     await page.getByTestId('v2-knowledge-form-save').click();
     expect((await createPromise).ok()).toBeTruthy();
-    await expect(page.getByTestId('v2-knowledge-detail-modal')).toBeVisible({ timeout: 15000 });
+    await waitEditWorkspace(page);
 
     await page.getByTestId('v2-knowledge-graph-add-node').click();
     await expect(page.getByTestId('v2-knowledge-graph-add-node-form')).toBeVisible();
