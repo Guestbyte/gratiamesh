@@ -565,11 +565,14 @@ const docTitleKey = i18nKeyOf(title);
           <span class="g2-cmdk__icon">🔍</span>
           <input
             x-model="cmdQuery"
-            type="text"
+            type="search"
+            name="cmdk-query"
+            id="g2-cmdk-query"
             placeholder="Search pages, actions…"
             data-i18n-placeholder="banner.searchPages"
             class="g2-cmdk__input"
             data-testid="v2-cmdk-input"
+            autocomplete="off"
           />
           <kbd class="g2-cmdk__esc" @click="cmdOpen = false">esc</kbd>
         </div>
@@ -836,6 +839,8 @@ const docTitleKey = i18nKeyOf(title);
           <div class="g2-aw__composer-row">
             <input
               type="file"
+              name="assistant-attachments"
+              id="g2-assistant-attachments"
               class="g2-aw__file-input"
               accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
               multiple

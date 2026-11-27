@@ -974,8 +974,9 @@ export const prerender = true;
                 <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('knowledge.catalogEmptyHint', 'Run discovery, validate a data_product_candidate, then edit schema and certify.')"></div>
               </div>
 
-              <!-- Schema drawer (one DP at a time) -->
-              <div x-show="metricEditDpId && metricDraft" class="g2-gate" style="margin-bottom:1rem" data-testid="v2-knowledge-catalog-metric-editor">
+              <!-- Schema/metric drawers: x-if so Alpine does not eval x-model on null drafts -->
+              <template x-if="metricEditDpId && metricDraft">
+              <div class="g2-gate" style="margin-bottom:1rem" data-testid="v2-knowledge-catalog-metric-editor">
                 <div class="g2-sec__title-row">
                   <h4 class="g2-section-title" x-text="t('knowledge.metricEditorTitle', 'Metric contract · {name}', { name: metricEditName })"></h4>
                   <button type="button" class="g2-btn g2-btn--ghost" @click="closeMetricEditor()" x-text="t('common.close', 'Close')"></button>
@@ -1013,7 +1014,9 @@ export const prerender = true;
                   <button type="button" class="g2-btn" x-show="metricDraft.glossary_id" @click="linkAndPublishGlossary()" :disabled="!!saving" data-testid="v2-knowledge-metric-link-publish" x-text="t('knowledge.metricLinkPublish', 'Link + publish glossary')"></button>
                 </div>
               </div>
-              <div x-show="schemaEditDpId && schemaDraft" class="g2-gate" style="margin-bottom:1rem" data-testid="v2-knowledge-catalog-schema-editor">
+              </template>
+              <template x-if="schemaEditDpId && schemaDraft">
+              <div class="g2-gate" style="margin-bottom:1rem" data-testid="v2-knowledge-catalog-schema-editor">
                 <div class="g2-gate__head">
                   <strong x-text="t('knowledge.schemaEditorTitle', 'Attribute schema')"></strong>
                   <span class="g2-cell-muted" x-text="schemaEditName || ''"></span>
@@ -1048,6 +1051,7 @@ export const prerender = true;
                   <button type="button" class="g2-btn g2-btn--ghost" @click="closeSchemaEditor()" data-testid="v2-knowledge-schema-cancel" x-text="t('common.cancel', 'Cancel')"></button>
                 </div>
               </div>
+              </template>
 
               <!-- Records drawer -->
               <div x-show="recordsDpId" class="g2-gate" style="margin-bottom:1rem" data-testid="v2-knowledge-catalog-records-panel">
@@ -1063,7 +1067,8 @@ export const prerender = true;
                       <button type="button" class="g2-btn g2-btn--primary" @click="startNewRecord()" data-testid="v2-knowledge-records-new" x-text="t('knowledge.recordsNew', 'New record')"></button>
                       <button type="button" class="g2-btn g2-btn--ghost" @click="reloadRecords()" :disabled="!!recordsLoading" data-testid="v2-knowledge-records-refresh" x-text="t('common.refresh', 'Refresh')"></button>
                     </div>
-                    <div x-show="recordDraft" class="g2-gate" data-testid="v2-knowledge-records-form">
+                    <template x-if="recordDraft">
+                    <div class="g2-gate" data-testid="v2-knowledge-records-form">
                       <label class="g2-field">
                         <span class="g2-field__label">external_key</span>
                         <input class="g2-input" x-model="recordDraft.external_key" data-testid="v2-knowledge-records-ek" />
@@ -1079,6 +1084,7 @@ export const prerender = true;
                         <button type="button" class="g2-btn g2-btn--ghost" @click="recordDraft=null" x-text="t('common.cancel', 'Cancel')"></button>
                       </div>
                     </div>
+                    </template>
                     <div x-show="recordsLoading" class="g2-cell-muted" x-text="t('knowledge.recordsLoading', 'Loading records…')"></div>
                     <div x-show="!recordsLoading && !records.length" class="g2-empty" data-testid="v2-knowledge-records-empty" x-text="t('knowledge.recordsEmpty', 'No records yet. Add one or enable materialize-on-reindex for CSV/JSON docs.')"></div>
                     <div class="g2-table-wrap" x-show="!recordsLoading && records.length">

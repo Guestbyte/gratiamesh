@@ -47,8 +47,10 @@ export const prerender = true;
         :aria-selected="tab === 'firings'"
         @click="setTab('firings')"
         data-testid="v2-alerts-tab-firings"
-        x-text="t('alerts.tabFirings', 'Firings')"
-      ><span x-show="firingCount > 0" class="g2-tab__count" x-text="firingCount"></span></button>
+      >
+        <span x-text="t('alerts.tabFirings', 'Firings')"></span>
+        <span x-show="(summary.firings_24h || 0) > 0" class="g2-tab__count" x-text="summary.firings_24h || 0"></span>
+      </button>
     </div>
 
     <!-- ============ TAB: RULES (config de packs fijos) ============ -->
@@ -336,11 +338,11 @@ export const prerender = true;
       <p x-show="!loading && !loaded" class="g2-empty" x-text="t('alerts.unavailable', 'Alerts data unavailable right now.')"></p>
     </div>
 
-    <!-- ============ Detail panel (firings) ============ -->
+    <!-- Detail panel — x-if so Alpine does not eval selected.* while null -->
+    <template x-if="selected">
     <div
-      x-show="selected"
-      x-cloak
       class="g2-overlay"
+      x-cloak
       @click.self="selected = null"
       @keydown.escape.window="selected && (selected = null)"
       data-testid="v2-alerts-detail"
@@ -353,7 +355,7 @@ export const prerender = true;
           </div>
           <button type="button" class="g2-icon-btn" @click="selected = null" data-i18n-aria="common.close" aria-label="Close">✕</button>
         </header>
-        <div class="g2-dialog__body" x-show="selected">
+        <div class="g2-dialog__body">
           <div class="g2-kpis g2-kpis--compact" style="margin-bottom:0.75rem">
             <div class="g2-kpi g2-kpi--static">
               <span class="g2-kpi__label" x-text="t('common.severity', 'Severity')"></span>
@@ -389,6 +391,7 @@ export const prerender = true;
         </footer>
       </div>
     </div>
+    </template>
 
     <!-- ============ Shared help modal ============ -->
     <div
@@ -519,8 +522,6 @@ export const prerender = true;
           if (this.tab === 'firings') this.loadFirings();
           else this.loadRules();
         },
-
-        get firingCount() { return this.summary.firings_24h || 0; },
 
         // ================= RULES =================
         get countEnabled() { return Object.values(this.form).filter((v) => v.enabled).length; },
