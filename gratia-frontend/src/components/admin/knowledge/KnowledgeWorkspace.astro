@@ -15,7 +15,6 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             <button type="button" class="g2-btn" x-show="detail && isSyncable(sourceType(detail))" @click="syncOne(detail)" :disabled="!!saving" data-testid="v2-knowledge-sync" x-text="t('common.sync', 'Sync')"></button>
             <button type="button" class="g2-btn" x-show="detail && sourceType(detail) !== 'graph' && sourceType(detail) !== 'azure_ai_search'" @click="reindex(detail)" :disabled="!!saving" data-testid="v2-knowledge-detail-reindex" x-text="t('common.reindex', 'Reindex')"></button>
             <button type="button" class="g2-btn g2-btn--primary" x-show="detail && isRemoteSearch(sourceType(detail))" @click="testAzureSearch(detail)" :disabled="!!saving" data-testid="v2-knowledge-azure-search-test" x-text="t('knowledge.testQuery', 'Test query')"></button>
-            <button type="button" class="g2-btn" @click="jumpToSettings()" data-testid="v2-knowledge-detail-edit" x-text="t('common.settings', 'Settings')"></button>
             <button type="button" class="g2-btn g2-btn--danger" @click="deleteOne(detail, true)" :disabled="!!saving" data-testid="v2-knowledge-detail-delete" x-text="t('common.delete', 'Delete')"></button>
           </div>
           <div x-show="detail && isRemoteSearch(sourceType(detail))" class="g2-source-block" data-testid="v2-knowledge-azure-search-panel">
@@ -28,8 +27,58 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
           </div>
           <p x-show="detailError" x-cloak class="g2-error" x-text="detailError"></p>
 
-          <!-- Graph explorer -->
-          <div x-show="detail && sourceType(detail) === 'graph'" x-cloak class="g2-graph-panel" data-testid="v2-knowledge-graph-panel">
+          <!-- Documents first (primary task for file/sync collections) -->
+          <section x-show="detail && sourceType(detail) !== 'graph'" data-kedit-sec="documents" data-testid="v2-knowledge-docs-section">
+            <div class="g2-sec__title-row">
+              <h3 class="g2-section-title" x-text="t('common.documents', 'Documents')"></h3>
+              <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('documents')" data-testid="v2-knowledge-documents-help" :aria-label="helpTitle('documents')" :title="helpTitle('documents')">ℹ</button>
+            </div>
+            <div class="g2-toolbar">
+              <div class="g2-toolbar__search">
+                <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+                <input x-model="docQ" @input="docPage = 1" type="search" :placeholder="t('knowledge.filterDocs', 'Filter documents…')" class="g2-input" data-testid="v2-knowledge-docs-search" />
+              </div>
+              <span class="g2-toolbar__count" x-text="t('knowledge.docsCount', '{n} docs', { n: filteredDocs.length })"></span>
+            </div>
+            <div class="g2-table-wrap">
+              <div x-show="docsLoading" class="g2-empty" x-text="t('knowledge.loadingDocs', 'Loading documents…')"></div>
+              <table x-show="!docsLoading && pagedDocs.length" class="g2-table" data-testid="v2-knowledge-docs-table">
+                <thead>
+                  <tr>
+                    <th x-text="t('common.name', 'Name')"></th>
+                    <th x-text="t('knowledge.docSize', 'Size')"></th>
+                    <th x-text="t('common.status', 'Status')"></th>
+                    <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="d in pagedDocs" :key="d.id">
+                    <tr>
+                      <td>
+                        <span class="g2-cell-mono" x-text="docName(d)"></span>
+                        <span class="g2-cell-muted g2-cell-sub" x-show="docContentType(d)" x-text="docContentType(d)"></span>
+                      </td>
+                      <td class="g2-cell-muted" x-text="docSizeLabel(d)" data-testid="v2-knowledge-doc-size"></td>
+                      <td><span class="g2-status" :class="statusClass(pgText(d.status) || 'pending')" x-text="pgText(d.status) || '—'"></span></td>
+                      <td class="g2-table__td-actions">
+                        <button type="button" class="g2-icon-btn" :title="t('knowledge.preview', 'Preview')" @click="openDocPreview(d)" data-testid="v2-knowledge-doc-preview">👁</button>
+                        <button type="button" class="g2-icon-btn" :title="t('common.retry', 'Retry')" @click="retryDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-retry">⟳</button>
+                        <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-delete">🗑</button>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p x-show="!docsLoading && !filteredDocs.length" class="g2-empty" x-text="t('knowledge.noDocuments', 'No documents yet.')"></p>
+              <div class="g2-pager" x-show="!docsLoading && filteredDocs.length > docLimit" data-testid="v2-knowledge-docs-pager">
+                <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = Math.max(1, docPage - 1)" :disabled="!!(docPage <= 1)" data-testid="v2-knowledge-docs-prev" x-text="t('common.prev', 'Prev')"></button>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = docPage + 1" :disabled="!!(docPage * docLimit >= filteredDocs.length)" data-testid="v2-knowledge-docs-next" x-text="t('common.next', 'Next')"></button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Graph explorer (primary for source_type=graph; DI findings hidden to avoid entity duplication) -->
+          <div x-show="detail && sourceType(detail) === 'graph'" x-cloak class="g2-graph-panel" data-kedit-sec="graph" data-testid="v2-knowledge-graph-panel">
             <div class="g2-graph-meta">
               <span class="g2-cell-muted" x-text="graphCountsLabel()" data-testid="v2-knowledge-graph-counts"></span>
             </div>
@@ -256,11 +305,12 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             </div>
           </div>
 
-          <!-- Findings / Data Intelligence -->
+          <!-- Findings / Data Intelligence — not on graph collections (nodes own that mental model) -->
           <details
-            x-show="detail && discoveryProfile(detail) !== 'off'"
+            x-show="detail && sourceType(detail) !== 'graph' && discoveryProfile(detail) !== 'off'"
             x-cloak
             class="g2-findings"
+            data-kedit-sec="intelligence"
             :open="findingsOpen"
             data-testid="v2-knowledge-findings-panel"
           >
@@ -315,6 +365,7 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             x-show="detail"
             x-cloak
             class="g2-findings"
+            data-kedit-sec="catalog"
             :open="catalogOpen"
             data-testid="v2-knowledge-catalog-panel"
           >
@@ -566,6 +617,7 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             x-show="detail && sourceType(detail) !== 'graph'"
             x-cloak
             class="g2-findings"
+            data-kedit-sec="snapshots"
             :open="snapshotsOpen"
             data-testid="v2-knowledge-snapshots-panel"
           >
@@ -593,58 +645,10 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             </div>
           </details>
 
-          <!-- Documents (hidden for graph) -->
-          <div x-show="detail && sourceType(detail) !== 'graph'" data-testid="v2-knowledge-docs-section">
-            <div class="g2-sec__title-row">
-              <h3 class="g2-section-title" x-text="t('common.documents', 'Documents')"></h3>
-              <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('documents')" data-testid="v2-knowledge-documents-help" :aria-label="helpTitle('documents')" :title="helpTitle('documents')">ℹ</button>
-            </div>
-            <div class="g2-toolbar">
-              <div class="g2-toolbar__search">
-                <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-                <input x-model="docQ" @input="docPage = 1" type="search" :placeholder="t('knowledge.filterDocs', 'Filter documents…')" class="g2-input" data-testid="v2-knowledge-docs-search" />
-              </div>
-              <span class="g2-toolbar__count" x-text="t('knowledge.docsCount', '{n} docs', { n: filteredDocs.length })"></span>
-            </div>
-            <div class="g2-table-wrap">
-              <div x-show="docsLoading" class="g2-empty" x-text="t('knowledge.loadingDocs', 'Loading documents…')"></div>
-              <table x-show="!docsLoading && pagedDocs.length" class="g2-table" data-testid="v2-knowledge-docs-table">
-                <thead>
-                  <tr>
-                    <th x-text="t('common.name', 'Name')"></th>
-                    <th x-text="t('knowledge.docSize', 'Size')"></th>
-                    <th x-text="t('common.status', 'Status')"></th>
-                    <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <template x-for="d in pagedDocs" :key="d.id">
-                    <tr>
-                      <td>
-                        <span class="g2-cell-mono" x-text="docName(d)"></span>
-                        <span class="g2-cell-muted g2-cell-sub" x-show="docContentType(d)" x-text="docContentType(d)"></span>
-                      </td>
-                      <td class="g2-cell-muted" x-text="docSizeLabel(d)" data-testid="v2-knowledge-doc-size"></td>
-                      <td><span class="g2-status" :class="statusClass(pgText(d.status) || 'pending')" x-text="pgText(d.status) || '—'"></span></td>
-                      <td class="g2-table__td-actions">
-                        <button type="button" class="g2-icon-btn" :title="t('knowledge.preview', 'Preview')" @click="openDocPreview(d)" data-testid="v2-knowledge-doc-preview">👁</button>
-                        <button type="button" class="g2-icon-btn" :title="t('common.retry', 'Retry')" @click="retryDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-retry">⟳</button>
-                        <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-delete">🗑</button>
-                      </td>
-                    </tr>
-                  </template>
-                </tbody>
-              </table>
-              <p x-show="!docsLoading && !filteredDocs.length" class="g2-empty" x-text="t('knowledge.noDocuments', 'No documents yet.')"></p>
-              <div class="g2-pager" x-show="!docsLoading && filteredDocs.length > docLimit" data-testid="v2-knowledge-docs-pager">
-                <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = Math.max(1, docPage - 1)" :disabled="!!(docPage <= 1)" data-testid="v2-knowledge-docs-prev" x-text="t('common.prev', 'Prev')"></button>
-                <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = docPage + 1" :disabled="!!(docPage * docLimit >= filteredDocs.length)" data-testid="v2-knowledge-docs-next" x-text="t('common.next', 'Next')"></button>
-              </div>
-            </div>
-          </div>
-
           <!-- Related alert rules (only for non-graph collections) -->
-          <AlertRulesForResource resourceType="knowledge" x-show="detail && sourceType(detail) !== 'graph'" />
+          <div data-kedit-sec="alerts" x-show="detail && sourceType(detail) !== 'graph'">
+            <AlertRulesForResource resourceType="knowledge" />
+          </div>
 
           <!-- Document preview -->
           <div x-show="docPreviewOpen" x-cloak class="g2-overlay" @click.self="closeDocPreview()" data-testid="v2-knowledge-doc-preview-modal" style="z-index:60">

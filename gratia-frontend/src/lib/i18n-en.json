@@ -709,7 +709,10 @@
     "helpExtractionTitle": "Entity extraction",
     "helpExtractionIntro": "Extract entities and relationships from documents into graph memory to power more grounded answers.",
     "helpDocumentsTitle": "Documents",
-    "helpDocumentsIntro": "Files indexed in the collection. Upload, reindex or remove them individually."
+    "helpDocumentsIntro": "Files indexed in the collection. Upload, reindex or remove them individually.",
+    "onThisPage": "On this page",
+    "graph": "Graph",
+    "editSubtitleNew": "Create a knowledge collection, then add documents or configure sync."
   },
   "datasources": {
     "title": "Datasources",

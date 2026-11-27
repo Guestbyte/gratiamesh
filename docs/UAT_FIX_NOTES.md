@@ -17,7 +17,7 @@ Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_AGENT_EDIT
 
 | # | En una frase |
 |---|--------------|
-| **001** | Knowledge: una sola página de colección (`/edit`); tamaño + preview de docs; se llama Knowledge / collection. |
+| **001** | Knowledge: página `/edit` estilo Agents (TOC, docs primero, Settings plegado); tamaño + preview; Knowledge / collection; sin DI en graph. |
 | **004** | Providers: Test con feedback claro (+ modelo fallback); URL editable en *direct*; pestaña Catalog (no “buscar en internet”). |
 | **003** | Probar un modelo: se ve que espera respuesta, Esc cierra, se recuerda el chat al reabrir, embeddings sin botón Probar, icono de adjunto mejor. |
 | **005** | Lista de agentes: clic en nombre + Probar. En el editor: un solo Guardar arriba, Channels cerrado por defecto (API/Embed dentro), panel Probar más ancho (S/M/L), tiempos en segundos. |
@@ -52,7 +52,7 @@ Orden razonable si se sigue: implementación de **002** (Connections / ocultar R
 
 | | |
 |--|--|
-| **Estado** | `done` — edit page `/edit?id=`; docs size+preview; naming A (Knowledge / collection); `v0.18.0` |
+| **Estado** | `done` — edit page + Agents-like TOC/docs-first/`v0.18.3`; docs size+preview; naming A; DI hidden on graph |
 | **Superficie** | Discover → Knowledge · `/admin/discover/knowledge/` |
 | **Prod** | [Knowledge](https://gratiamesh.com/admin/discover/knowledge/) |
 
@@ -434,7 +434,7 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [x] UAT-001 naming Knowledge vs Collection (A/B/C)
 - [x] UAT-001 layout: ¿página `edit` Agents-like + TOC, o tabs por `source_type`?
 - [x] UAT-001 preview docs: ¿solo `extracted_text`, o también PDF/imagen?
-- [ ] UAT-001 Data Intelligence vs Graph nodes: ¿hide DI on graph? ¿glossary ≠ graph entities? (deferred: same sections as before, graph vs DI still by source_type)
+- [x] UAT-001 Data Intelligence vs Graph nodes: hide DI on `source_type=graph`; TOC separates Graph vs Intelligence (`v0.18.3`)
 - [ ] UAT-002 simplificación Datasources/Retrievers (S1–S5)
 - [ ] UAT-002 ¿Data Agents siguen siendo el “porqué” de datasources SQL?
 - [x] UAT-003 pending indicator vs SSE reasoning en Try
@@ -915,3 +915,4 @@ Prototipo A: `M` / ~350–550 (JSONB + enqueue + **lease/single-flight** + worke
 | 2026-11-23 | UAT-011+: control de flujo anti-solape + tesis “El verdadero agente es proactivo” |
 | 2026-11-27 | UAT-001 done (`v0.18.0`); UAT-002 → investigación (Connections + Knowledge; Retrievers fuera/SQL real) |
 | 2026-11-27 | UAT-004 done (`v0.18.1`): provider Test feedback + direct base_url + Catalog copy |
+| 2026-11-27 | UAT-001 polish (`v0.18.3`): Agents-like TOC, docs-first, DI hidden on graph |
