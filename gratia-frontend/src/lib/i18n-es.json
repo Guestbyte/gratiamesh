@@ -712,7 +712,9 @@
     "helpDocumentsIntro": "Archivos indexados en la colección. Sube, reindexa o elimínalos individualmente.",
     "onThisPage": "En esta página",
     "graph": "Grafo",
-    "editSubtitleNew": "Crea una colección de knowledge; luego añade documentos o configura el sync."
+    "editSubtitleNew": "Crea una colección de knowledge; luego añade documentos o configura el sync.",
+    "findingsShowing": "Mostrando {n} de {total}",
+    "findingsLoadMore": "Cargar más"
   },
   "datasources": {
     "title": "Fuentes de datos",

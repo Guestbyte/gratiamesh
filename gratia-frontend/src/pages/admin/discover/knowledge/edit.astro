@@ -74,23 +74,23 @@ export const prerender = true;
     </nav>
 
     <div x-show="!loading && !notFound" class="g2-kedit__layout">
-      <!-- Workspace first when editing (primary job); settings fold like Agents Channels -->
-      <div x-show="editing && detail" x-cloak class="g2-kedit__workspace" data-testid="v2-knowledge-detail-modal">
-        <KnowledgeWorkspace />
-      </div>
-
-      <details class="g2-sec g2-aedit__fold" data-testid="v2-knowledge-settings" data-kedit-sec="settings"
+      <!-- Order: Settings → Documents/Graph → DI → … (all folds closed when editing) -->
+      <details class="g2-sec g2-kedit__fold" data-testid="v2-knowledge-settings" data-kedit-sec="settings"
         x-bind:open="!editing || settingsOpen" id="knowledge-settings">
-        <summary class="g2-sec__head g2-aedit__fold-sum">
+        <summary class="g2-sec__head g2-kedit__fold-sum" @click.prevent="settingsOpen = !settingsOpen; if (!editing) settingsOpen = true">
           <div>
             <h2 class="g2-sec__title" x-text="t('common.settings', 'Settings')"></h2>
             <p class="g2-sec__desc" x-text="t('knowledge.settingsDesc', 'Name, source, embedding and sync for this collection.')"></p>
           </div>
         </summary>
-        <div class="g2-sec__body">
+        <div class="g2-sec__body" x-show="!editing || settingsOpen">
           <KnowledgeForm />
         </div>
       </details>
+
+      <div x-show="editing && detail" x-cloak class="g2-kedit__workspace" data-testid="v2-knowledge-detail-modal">
+        <KnowledgeWorkspace />
+      </div>
     </div>
 
     <!-- Shared help modal -->
@@ -248,28 +248,48 @@ export const prerender = true;
     .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
   </style>
   <style>
-    .g2-kedit__layout { display: flex; flex-direction: column; gap: 1rem; }
+    .g2-kedit__layout { display: flex; flex-direction: column; gap: 0.55rem; max-width: 56rem; }
     .g2-kedit__form-foot { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
     .g2-aedit__header { align-items: flex-start; }
     .g2-aedit__back { font-size: 0.8rem; color: var(--g2-brand-link, var(--g2-brand)); text-decoration: none; display: inline-block; margin-bottom: 0.35rem; }
     .g2-aedit__back:hover { text-decoration: underline; }
     .g2-aedit__actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
-    .g2-aedit__fold { border: 1px solid var(--g2-border); border-radius: 8px; background: var(--g2-surface); }
-    .g2-aedit__fold-sum { list-style: none; cursor: pointer; padding: 0.85rem 1rem; }
-    .g2-aedit__fold-sum::-webkit-details-marker { display: none; }
-    .g2-aedit__fold .g2-sec__body { padding: 0 1rem 1rem; }
-    .g2-kedit__workspace { border: 1px solid var(--g2-border); border-radius: 8px; padding: 1rem; background: var(--g2-surface); }
+    .g2-kedit__fold, .g2-kedit__workspace .g2-findings, .g2-kedit__workspace .g2-kedit__fold {
+      border: 1px solid var(--g2-border); border-radius: 8px; background: var(--g2-surface); margin: 0;
+    }
+    .g2-kedit__fold-sum, .g2-kedit__workspace .g2-findings__summary {
+      list-style: none; cursor: pointer; padding: 0.7rem 0.9rem;
+      display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+    }
+    .g2-kedit__fold-sum::-webkit-details-marker,
+    .g2-kedit__workspace .g2-findings__summary::-webkit-details-marker { display: none; }
+    .g2-kedit__fold .g2-sec__body,
+    .g2-kedit__workspace .g2-findings__body { padding: 0 0.9rem 0.9rem; }
+    .g2-kedit__fold .g2-sec__desc { margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--g2-text-3); }
+    .g2-kedit__workspace { display: flex; flex-direction: column; gap: 0.55rem; border: 0; padding: 0; background: transparent; }
+    .g2-kedit__workspace .g2-detail-actions { margin: 0 0 0.35rem; }
+    .g2-kedit__workspace .g2-section-title { margin: 0; }
+    .g2-finding-card { padding: 0.5rem 0.65rem; margin-bottom: 0.4rem; }
+    .g2-finding-card__title {
+      font-size: 0.88rem; font-weight: 500; margin: 0.15rem 0;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+    }
+    .g2-finding-card__ev {
+      font-size: 0.75rem; color: var(--g2-text-3);
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .g2-findings__list { max-height: 28rem; overflow: auto; margin-top: 0.5rem; }
     .g2-aedit__toc {
       position: sticky; top: 0; z-index: 20;
-      display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
-      padding: 0.55rem 0; margin: 0 0 0.85rem;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem;
+      padding: 0.45rem 0; margin: 0 0 0.65rem;
       background: color-mix(in srgb, var(--g2-bg) 92%, transparent);
       backdrop-filter: blur(6px);
       border-bottom: 1px solid var(--g2-border);
     }
     .g2-aedit__toc-label { font-size: 0.72rem; font-weight: 600; color: var(--g2-text-3); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0.25rem; }
     .g2-aedit__toc-link {
-      font-size: 0.8rem; padding: 0.25rem 0.55rem; border-radius: 999px; border: 0;
+      font-size: 0.8rem; padding: 0.2rem 0.5rem; border-radius: 999px; border: 0;
       background: transparent; color: var(--g2-text-2); cursor: pointer; font: inherit;
     }
     .g2-aedit__toc-link:hover { background: var(--g2-surface-2); color: var(--g2-text-1); }

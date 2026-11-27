@@ -325,9 +325,19 @@
         jumpToSection(id) {
           if (!id) return;
           if (id === 'settings') this.settingsOpen = true;
-          if (id === 'intelligence') this.findingsOpen = true;
-          if (id === 'catalog') this.catalogOpen = true;
-          if (id === 'snapshots') this.snapshotsOpen = true;
+          if (id === 'documents') this.docsOpen = true;
+          if (id === 'intelligence') {
+            this.findingsOpen = true;
+            if (!this.findings?.length && this.loadFindings) this.loadFindings();
+          }
+          if (id === 'catalog') {
+            this.catalogOpen = true;
+            if (!this.catalog?.length && this.loadCatalog) this.loadCatalog();
+          }
+          if (id === 'snapshots') {
+            this.snapshotsOpen = true;
+            if (this.loadSnapshots) this.loadSnapshots();
+          }
           this.$nextTick(() => {
             const root =
               (this.$el && this.$el.closest && this.$el.closest('.g2-page')) ||
@@ -908,11 +918,14 @@
           this.extractionTestText = '';
           this.findingsStatus = '';
           this.findingsType = '';
-          this.findingsOpen = true;
-          this.snapshotsOpen = true;
+          this.findingsOpen = false;
+          this.findingsOffset = 0;
+          this.docsOpen = false;
+          this.catalogOpen = false;
+          this.snapshotsOpen = false;
+          this.settingsOpen = false;
           this.initGraphSettingsFromDetail(k);
           await this.refreshDetail(k.id);
-          if (this.loadSnapshots) await this.loadSnapshots();
         },
         closeDetail() {
           this.destroyGraphCy();

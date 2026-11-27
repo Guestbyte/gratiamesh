@@ -354,6 +354,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.4] - 2026-11-27
+
+### Fixes
+
+- fix(ui): Knowledge editor fold order Settings→Documents→DI, closed by default, compact paginated findings
+
 ## [0.18.3] - 2026-11-27
 
 ### Fixes

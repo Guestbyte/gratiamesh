@@ -79,13 +79,16 @@
               this.docs = [];
               await this.switchGraphTab(this.graphTab || 'nodes');
             }
-            if (this.discoveryProfile(this.detail) !== 'off') {
-              await this.loadFindings();
-            } else {
+            // Lazy: findings/catalog load when their accordion is opened.
+            if (this.discoveryProfile(this.detail) === 'off') {
               this.findings = [];
               this.findingsTotal = 0;
+            } else if (this.findingsOpen && this.loadFindings) {
+              await this.loadFindings();
             }
-            await this.loadCatalog();
+            if (this.catalogOpen && this.loadCatalog) {
+              await this.loadCatalog();
+            }
           } catch (_e) {
             this.docs = [];
           } finally {

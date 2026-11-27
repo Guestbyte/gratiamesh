@@ -27,55 +27,65 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
           </div>
           <p x-show="detailError" x-cloak class="g2-error" x-text="detailError"></p>
 
-          <!-- Documents first (primary task for file/sync collections) -->
-          <section x-show="detail && sourceType(detail) !== 'graph'" data-kedit-sec="documents" data-testid="v2-knowledge-docs-section">
-            <div class="g2-sec__title-row">
-              <h3 class="g2-section-title" x-text="t('common.documents', 'Documents')"></h3>
-              <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('documents')" data-testid="v2-knowledge-documents-help" :aria-label="helpTitle('documents')" :title="helpTitle('documents')">ℹ</button>
-            </div>
-            <div class="g2-toolbar">
-              <div class="g2-toolbar__search">
-                <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-                <input x-model="docQ" @input="docPage = 1" type="search" :placeholder="t('knowledge.filterDocs', 'Filter documents…')" class="g2-input" data-testid="v2-knowledge-docs-search" />
+          <!-- Documents (file/sync collections) — accordion, closed by default -->
+          <details
+            x-show="detail && sourceType(detail) !== 'graph'"
+            x-cloak
+            class="g2-findings g2-kedit__fold"
+            data-kedit-sec="documents"
+            :open="docsOpen"
+            data-testid="v2-knowledge-docs-section"
+          >
+            <summary class="g2-findings__summary" @click.prevent="docsOpen = !docsOpen">
+              <span x-text="t('common.documents', 'Documents')"></span>
+              <span class="g2-cell-muted" x-text="filteredDocs.length ? '(' + filteredDocs.length + ')' : ''"></span>
+              <button type="button" class="g2-icon-btn g2-help-btn" @click.stop="openHelp('documents')" data-testid="v2-knowledge-documents-help" :aria-label="helpTitle('documents')" :title="helpTitle('documents')">ℹ</button>
+            </summary>
+            <div class="g2-findings__body" x-show="docsOpen">
+              <div class="g2-toolbar">
+                <div class="g2-toolbar__search">
+                  <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+                  <input x-model="docQ" @input="docPage = 1" type="search" :placeholder="t('knowledge.filterDocs', 'Filter documents…')" class="g2-input" data-testid="v2-knowledge-docs-search" />
+                </div>
+                <span class="g2-toolbar__count" x-text="t('knowledge.docsCount', '{n} docs', { n: filteredDocs.length })"></span>
               </div>
-              <span class="g2-toolbar__count" x-text="t('knowledge.docsCount', '{n} docs', { n: filteredDocs.length })"></span>
-            </div>
-            <div class="g2-table-wrap">
-              <div x-show="docsLoading" class="g2-empty" x-text="t('knowledge.loadingDocs', 'Loading documents…')"></div>
-              <table x-show="!docsLoading && pagedDocs.length" class="g2-table" data-testid="v2-knowledge-docs-table">
-                <thead>
-                  <tr>
-                    <th x-text="t('common.name', 'Name')"></th>
-                    <th x-text="t('knowledge.docSize', 'Size')"></th>
-                    <th x-text="t('common.status', 'Status')"></th>
-                    <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <template x-for="d in pagedDocs" :key="d.id">
+              <div class="g2-table-wrap">
+                <div x-show="docsLoading" class="g2-empty" x-text="t('knowledge.loadingDocs', 'Loading documents…')"></div>
+                <table x-show="!docsLoading && pagedDocs.length" class="g2-table" data-testid="v2-knowledge-docs-table">
+                  <thead>
                     <tr>
-                      <td>
-                        <span class="g2-cell-mono" x-text="docName(d)"></span>
-                        <span class="g2-cell-muted g2-cell-sub" x-show="docContentType(d)" x-text="docContentType(d)"></span>
-                      </td>
-                      <td class="g2-cell-muted" x-text="docSizeLabel(d)" data-testid="v2-knowledge-doc-size"></td>
-                      <td><span class="g2-status" :class="statusClass(pgText(d.status) || 'pending')" x-text="pgText(d.status) || '—'"></span></td>
-                      <td class="g2-table__td-actions">
-                        <button type="button" class="g2-icon-btn" :title="t('knowledge.preview', 'Preview')" @click="openDocPreview(d)" data-testid="v2-knowledge-doc-preview">👁</button>
-                        <button type="button" class="g2-icon-btn" :title="t('common.retry', 'Retry')" @click="retryDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-retry">⟳</button>
-                        <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-delete">🗑</button>
-                      </td>
+                      <th x-text="t('common.name', 'Name')"></th>
+                      <th x-text="t('knowledge.docSize', 'Size')"></th>
+                      <th x-text="t('common.status', 'Status')"></th>
+                      <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
                     </tr>
-                  </template>
-                </tbody>
-              </table>
-              <p x-show="!docsLoading && !filteredDocs.length" class="g2-empty" x-text="t('knowledge.noDocuments', 'No documents yet.')"></p>
-              <div class="g2-pager" x-show="!docsLoading && filteredDocs.length > docLimit" data-testid="v2-knowledge-docs-pager">
-                <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = Math.max(1, docPage - 1)" :disabled="!!(docPage <= 1)" data-testid="v2-knowledge-docs-prev" x-text="t('common.prev', 'Prev')"></button>
-                <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = docPage + 1" :disabled="!!(docPage * docLimit >= filteredDocs.length)" data-testid="v2-knowledge-docs-next" x-text="t('common.next', 'Next')"></button>
+                  </thead>
+                  <tbody>
+                    <template x-for="d in pagedDocs" :key="d.id">
+                      <tr>
+                        <td>
+                          <span class="g2-cell-mono" x-text="docName(d)"></span>
+                          <span class="g2-cell-muted g2-cell-sub" x-show="docContentType(d)" x-text="docContentType(d)"></span>
+                        </td>
+                        <td class="g2-cell-muted" x-text="docSizeLabel(d)" data-testid="v2-knowledge-doc-size"></td>
+                        <td><span class="g2-status" :class="statusClass(pgText(d.status) || 'pending')" x-text="pgText(d.status) || '—'"></span></td>
+                        <td class="g2-table__td-actions">
+                          <button type="button" class="g2-icon-btn" :title="t('knowledge.preview', 'Preview')" @click="openDocPreview(d)" data-testid="v2-knowledge-doc-preview">👁</button>
+                          <button type="button" class="g2-icon-btn" :title="t('common.retry', 'Retry')" @click="retryDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-retry">⟳</button>
+                          <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-delete">🗑</button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+                <p x-show="!docsLoading && !filteredDocs.length" class="g2-empty" x-text="t('knowledge.noDocuments', 'No documents yet.')"></p>
+                <div class="g2-pager" x-show="!docsLoading && filteredDocs.length > docLimit" data-testid="v2-knowledge-docs-pager">
+                  <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = Math.max(1, docPage - 1)" :disabled="!!(docPage <= 1)" data-testid="v2-knowledge-docs-prev" x-text="t('common.prev', 'Prev')"></button>
+                  <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = docPage + 1" :disabled="!!(docPage * docLimit >= filteredDocs.length)" data-testid="v2-knowledge-docs-next" x-text="t('common.next', 'Next')"></button>
+                </div>
               </div>
             </div>
-          </section>
+          </details>
 
           <!-- Graph explorer (primary for source_type=graph; DI findings hidden to avoid entity duplication) -->
           <div x-show="detail && sourceType(detail) === 'graph'" x-cloak class="g2-graph-panel" data-kedit-sec="graph" data-testid="v2-knowledge-graph-panel">
@@ -314,20 +324,20 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             :open="findingsOpen"
             data-testid="v2-knowledge-findings-panel"
           >
-            <summary class="g2-findings__summary" @click.prevent="findingsOpen = !findingsOpen">
+            <summary class="g2-findings__summary" @click.prevent="toggleFindings()">
               <span x-text="t('knowledge.findingsTitle', 'Data Intelligence')"></span>
               <span class="g2-cell-muted" x-text="findingsTotal ? '(' + findingsTotal + ')' : ''" data-testid="v2-knowledge-findings-count"></span>
             </summary>
             <div class="g2-findings__body" x-show="findingsOpen">
               <div class="g2-toolbar">
-                <select x-model="findingsStatus" @change="loadFindings()" class="g2-input g2-input--select" data-testid="v2-knowledge-findings-status">
+                <select x-model="findingsStatus" @change="findingsOffset = 0; loadFindings()" class="g2-input g2-input--select" data-testid="v2-knowledge-findings-status">
                   <option value="" x-text="t('knowledge.findingsAllStatuses', 'All statuses')"></option>
                   <option value="suggested">suggested</option>
                   <option value="in_review">in_review</option>
                   <option value="validated">validated</option>
                   <option value="rejected">rejected</option>
                 </select>
-                <select x-model="findingsType" @change="loadFindings()" class="g2-input g2-input--select" data-testid="v2-knowledge-findings-type">
+                <select x-model="findingsType" @change="findingsOffset = 0; loadFindings()" class="g2-input g2-input--select" data-testid="v2-knowledge-findings-type">
                   <option value="" x-text="t('knowledge.findingsAllTypes', 'All types')"></option>
                   <option value="pii">pii</option>
                   <option value="glossary_term">glossary_term</option>
@@ -336,27 +346,36 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                 <button type="button" class="g2-btn g2-btn--primary" @click="runDiscoveryScan()" :disabled="!!saving" data-testid="v2-knowledge-findings-scan" x-text="t('knowledge.findingsRunScan', 'Run discovery scan')"></button>
                 <button type="button" class="g2-btn g2-btn--ghost" @click="loadFindings()" :disabled="!!findingsLoading" data-testid="v2-knowledge-findings-refresh" x-text="t('common.refresh', 'Refresh')"></button>
               </div>
+              <p class="g2-cell-muted" style="margin:0.35rem 0 0;font-size:0.78rem"
+                x-show="!findingsLoading && findingsTotal"
+                x-text="t('knowledge.findingsShowing', 'Showing {n} of {total}', { n: findings.length, total: findingsTotal })"></p>
               <div x-show="findingsLoading" class="g2-empty" x-text="t('knowledge.findingsLoading', 'Loading findings…')"></div>
               <div x-show="!findingsLoading && !findings.length" class="g2-empty" x-text="t('knowledge.findingsEmpty', 'No findings yet. Run a scan after documents are ready.')" data-testid="v2-knowledge-findings-empty"></div>
-              <template x-for="f in findings" :key="f.id">
-                <div class="g2-finding-card" :data-finding-id="f.id" data-testid="v2-knowledge-findings-item">
-                  <div class="g2-finding-card__head">
-                    <span class="g2-badge" :class="findingStatusClass(f.status)" x-text="f.status || 'suggested'"></span>
-                    <span class="g2-badge g2-badge--neutral" x-text="f.finding_type || f.findingType || ''"></span>
-                    <span class="g2-cell-muted" x-text="findingMetaLine(f)"></span>
-                  </div>
-                  <div class="g2-finding-card__title" x-text="findingSummary(f)"></div>
-                  <div class="g2-cell-muted" x-text="findingEvidence(f)"></div>
-                  <div class="g2-finding-card__actions">
-                    <div class="g2-finding-card__actions-inner" x-show="!isFindingTerminal(f)">
-                      <button type="button" class="g2-btn g2-btn--primary" @click="patchFinding(f, 'validated')" :disabled="!!saving" data-testid="v2-knowledge-findings-validate" x-text="t('knowledge.findingsValidate', 'Validate')"></button>
-                      <button type="button" class="g2-btn" @click="patchFinding(f, 'in_review')" :disabled="!!saving" data-testid="v2-knowledge-findings-review" x-text="t('knowledge.findingsReview', 'Review')"></button>
-                      <button type="button" class="g2-btn g2-btn--danger" @click="patchFinding(f, 'rejected')" :disabled="!!saving" data-testid="v2-knowledge-findings-reject" x-text="t('knowledge.findingsReject', 'Reject')"></button>
+              <div class="g2-findings__list" x-show="!findingsLoading && findings.length">
+                <template x-for="f in findings" :key="f.id">
+                  <div class="g2-finding-card" :data-finding-id="f.id" data-testid="v2-knowledge-findings-item">
+                    <div class="g2-finding-card__head">
+                      <span class="g2-badge" :class="findingStatusClass(f.status)" x-text="f.status || 'suggested'"></span>
+                      <span class="g2-badge g2-badge--neutral" x-text="findingTypeLabel(f)"></span>
+                      <span class="g2-cell-muted" x-text="findingMetaLine(f)"></span>
                     </div>
-                    <button type="button" class="g2-btn" x-show="isFindingTerminal(f)" @click="patchFinding(f, 'in_review')" :disabled="!!saving" data-testid="v2-knowledge-findings-reopen" x-text="t('knowledge.findingsReopen', 'Reopen')"></button>
+                    <div class="g2-finding-card__title" :title="findingSummary(f)" x-text="findingSummary(f)"></div>
+                    <div class="g2-finding-card__ev" :title="findingEvidence(f)" x-text="findingEvidence(f)"></div>
+                    <div class="g2-finding-card__actions">
+                      <div class="g2-finding-card__actions-inner" x-show="!isFindingTerminal(f)">
+                        <button type="button" class="g2-btn g2-btn--sm g2-btn--primary" @click="patchFinding(f, 'validated')" :disabled="!!saving" data-testid="v2-knowledge-findings-validate" x-text="t('knowledge.findingsValidate', 'Validate')"></button>
+                        <button type="button" class="g2-btn g2-btn--sm" @click="patchFinding(f, 'in_review')" :disabled="!!saving" data-testid="v2-knowledge-findings-review" x-text="t('knowledge.findingsReview', 'Review')"></button>
+                        <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="patchFinding(f, 'rejected')" :disabled="!!saving" data-testid="v2-knowledge-findings-reject" x-text="t('knowledge.findingsReject', 'Reject')"></button>
+                      </div>
+                      <button type="button" class="g2-btn g2-btn--sm" x-show="isFindingTerminal(f)" @click="patchFinding(f, 'in_review')" :disabled="!!saving" data-testid="v2-knowledge-findings-reopen" x-text="t('knowledge.findingsReopen', 'Reopen')"></button>
+                    </div>
                   </div>
-                </div>
-              </template>
+                </template>
+              </div>
+              <div class="g2-pager" x-show="!findingsLoading && findingsTotal > findings.length" style="margin-top:0.5rem">
+                <button type="button" class="g2-btn g2-btn--ghost" @click="loadMoreFindings()" :disabled="!!findingsLoading" data-testid="v2-knowledge-findings-more"
+                  x-text="t('knowledge.findingsLoadMore', 'Load more')"></button>
+              </div>
             </div>
           </details>
 
@@ -369,7 +388,7 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             :open="catalogOpen"
             data-testid="v2-knowledge-catalog-panel"
           >
-            <summary class="g2-findings__summary" @click.prevent="catalogOpen = !catalogOpen">
+            <summary class="g2-findings__summary" @click.prevent="toggleCatalog()">
               <span x-text="t('knowledge.catalogTitle', 'Certified catalog')"></span>
               <span class="g2-cell-muted" x-text="catalog.length ? '(' + catalog.length + ')' : ''" data-testid="v2-knowledge-catalog-count"></span>
               <span class="g2-icon-btn g2-help-btn" @click.stop="openHelp('page')" :title="helpTitle('page')">ℹ</span>
