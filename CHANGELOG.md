@@ -354,6 +354,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.2] - 2026-11-27
+
+### Fixes
+
+- fix(ui): login Sign in button uses pointer (not blocked) until submit is in flight
+
 ## [0.18.1] - 2026-11-27
 
 ### Fixes

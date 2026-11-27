@@ -56,7 +56,7 @@ export const prerender = true;
             <input x-model="password" type="password" class="app-field__input" placeholder="Password" autocomplete="current-password" required data-testid="app-login-password" />
           </label>
           <p x-show="error" x-cloak class="app-login__error" role="alert" data-testid="app-login-error" x-text="error"></p>
-          <button type="submit" class="app-login__submit" :disabled="loading || !email || !password" data-testid="app-login-submit">
+          <button type="submit" class="app-login__submit" :disabled="loading" data-testid="app-login-submit">
             <span x-show="!loading">Sign in</span>
             <span x-show="loading" class="app-login__spinner" aria-hidden="true"></span>
           </button>
@@ -207,7 +207,7 @@ export const prerender = true;
       }
       .app-login__submit:hover:not(:disabled) { background: var(--accent-hover); }
       .app-login__submit:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
-      .app-login__submit:disabled { opacity: 0.6; cursor: not-allowed; }
+      .app-login__submit:disabled { opacity: 0.6; cursor: wait; }
       .app-login__spinner { width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: appSpin 0.7s linear infinite; }
       @keyframes appSpin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .app-login__spinner { animation-duration: 1.4s; } }
