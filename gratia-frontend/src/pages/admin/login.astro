@@ -126,7 +126,7 @@ window.__i18nData = {
         <button
           type="submit"
           class="g2-login__submit"
-          :disabled="loading || !email || !password"
+          :disabled="loading"
           data-testid="v2-login-submit"
         >
           <span x-show="!loading" data-i18n="login.submit"><span data-i18n="login.submit">Sign in</span></span>
@@ -469,7 +469,7 @@ window.__i18nData = {
         gap: 0.5rem;
       }
       .g2-login__submit:hover:not(:disabled) { background: var(--g2-brand-hover); }
-      .g2-login__submit:disabled { opacity: 0.6; cursor: not-allowed; }
+      .g2-login__submit:disabled { opacity: 0.6; cursor: wait; }
       .g2-login__sso { display: flex; flex-direction: column; gap: 0.5rem; }
       .g2-login__sso-btn {
         border: 1px solid var(--g2-border);
