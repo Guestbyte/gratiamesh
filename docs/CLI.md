@@ -92,6 +92,22 @@ Manifest `gratia/v1` (object or array):
 Kinds: `Agent`, `LLM`, `Knowledge`, `Tool`, `MCPServer`, `Sandbox`, `User`.  
 If name exists → PUT; otherwise → POST.
 
+## Vault
+
+Store credentials without printing values. Create/rotate take **exactly one** of `--value-file PATH` (or `-` non-TTY stdin), `--value-env VAR`, or `--prompt`. There is **no** `--value` argv flag.
+
+```bash
+gratiamesh vault list
+gratiamesh vault get NAME|ID
+gratiamesh vault create --name stripe/prod --type bearer --value-file ./secret.txt
+gratiamesh vault rotate NAME --value-env STRIPE_TOKEN
+gratiamesh vault bind NAME --consumer-kind sandbox --consumer-id UUID --purpose http_outbound \
+  --alias stripe --origin https://api.stripe.com:443 --method POST --path-prefix /v1/
+gratiamesh vault unbind BINDING_ID
+gratiamesh vault disable|enable NAME
+gratiamesh vault delete NAME --yes   # must be disabled and unbound
+```
+
 ## Sandboxes / knowledge / jobs / eval
 
 ```bash

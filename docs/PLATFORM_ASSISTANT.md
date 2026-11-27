@@ -179,6 +179,18 @@ REST/UI + assistant tools ✅. Detail in [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) 
 
 Writes / emit / test / rotate / retry: admin + `confirm=true`.
 
+### Vault (secrets)
+
+Manage → Vault stores credentials without revealing values. Assistant tools are **metadata-only** (no create/rotate with `value`). Instruct operators to use the Console or `gratiamesh vault create|rotate --value-file …`.
+
+| Tool | Action | What it does |
+|------|--------|--------------|
+| `gm_list_vault_secrets` | `secrets.list` | Authorized names, types, status, binding counts |
+| `gm_get_vault_secret` | `secrets.get` | Metadata + bindings |
+| `gm_bind_vault_secret` / `gm_unbind_vault_secret` | `secrets.bind` / `.unbind` | Bindings (`confirm=true`) |
+| `gm_disable_vault_secret` / `gm_enable_vault_secret` | `secrets.disable` / `.enable` | Emergency state (`confirm=true`) |
+| `gm_delete_vault_secret` | `secrets.delete` | Delete when disabled + unbound (`confirm=true`) |
+
 ### Audit
 
 Table `gratia.audit_events` (migration `00051`). Best-effort inserts (`internal/audit.Record`).

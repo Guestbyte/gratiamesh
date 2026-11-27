@@ -198,6 +198,15 @@ func actionRequiredPerm(action string) string {
 			return "users.read"
 		}
 		return "users.manage"
+	case strings.HasPrefix(action, "secrets."):
+		switch action {
+		case "secrets.list", "secrets.get":
+			return "secrets.read"
+		case "secrets.bind", "secrets.unbind":
+			return "secrets.own"
+		default:
+			return "secrets.manage"
+		}
 	case strings.HasPrefix(action, "jobs."):
 		if action == "jobs.list" {
 			return "jobs.read"
