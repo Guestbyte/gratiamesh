@@ -712,7 +712,9 @@
     "helpDocumentsIntro": "Files indexed in the collection. Upload, reindex or remove them individually.",
     "onThisPage": "On this page",
     "graph": "Graph",
-    "editSubtitleNew": "Create a knowledge collection, then add documents or configure sync."
+    "editSubtitleNew": "Create a knowledge collection, then add documents or configure sync.",
+    "findingsShowing": "Showing {n} of {total}",
+    "findingsLoadMore": "Load more"
   },
   "datasources": {
     "title": "Datasources",

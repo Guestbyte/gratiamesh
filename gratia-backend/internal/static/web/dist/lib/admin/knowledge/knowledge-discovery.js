@@ -7,14 +7,17 @@
         findingsLoading: false,
         findingsStatus: '',
         findingsType: '',
-        findingsOpen: true,
+        findingsOpen: false,
+        findingsLimit: 25,
+        findingsOffset: 0,
         snapshots: [],
         snapshotsOpen: false,
+        docsOpen: false,
 
         catalog: [],
         catalogGlossary: [],
         catalogLoading: false,
-        catalogOpen: true,
+        catalogOpen: false,
         catalogMenu: '',
         gateResult: null,
         gateForDpId: '',
@@ -510,15 +513,25 @@
           }
         },
 
+        findingTypeLabel(f) {
+          const type = String(f?.finding_type || f?.findingType || '').replace(/_/g, ' ');
+          return type || 'finding';
+        },
         findingSummary(f) {
           const p = f?.payload || {};
           const type = f?.finding_type || f?.findingType || '';
+          let s = '';
           if (type === 'pii') {
-            return `${p.pii_type || 'pii'}${p.column_name ? ' · ' + p.column_name : ''}${p.field ? ' · ' + p.field : ''}${p.sample ? ' · ' + p.sample : ''}`;
+            s = `${p.pii_type || 'pii'}${p.column_name ? ' · ' + p.column_name : ''}${p.field ? ' · ' + p.field : ''}${p.sample ? ' · ' + p.sample : ''}`;
+          } else if (type === 'glossary_term') {
+            s = String(p.term || 'term').replace(/_/g, ' ');
+          } else if (type === 'data_product_candidate') {
+            s = `${p.kind || 'dp'}: ${p.name || '—'}`;
+          } else {
+            s = type || 'finding';
           }
-          if (type === 'glossary_term') return p.term || 'term';
-          if (type === 'data_product_candidate') return `${p.kind || 'dp'}: ${p.name || '—'}`;
-          return type || 'finding';
+          s = String(s).replace(/\s+/g, ' ').trim();
+          return s.length > 96 ? s.slice(0, 93) + '…' : s;
         },
         findingEvidence(f) {
           const ev = f?.evidence || {};
@@ -526,12 +539,29 @@
           if (ev.file_name) parts.push(ev.file_name);
           if (ev.column_name) parts.push('col ' + ev.column_name);
           if (ev.source) parts.push(ev.source);
-          return parts.join(' · ') || '—';
+          const s = parts.join(' · ') || '—';
+          return s.length > 72 ? s.slice(0, 69) + '…' : s;
         },
         findingMetaLine(f) {
           const conf = typeof f?.confidence === 'number' ? f.confidence.toFixed(2) : '—';
           const by = f?.detected_by || f?.detectedBy || '';
           return `conf ${conf}${by ? ' · ' + by : ''}`;
+        },
+        toggleFindings() {
+          this.findingsOpen = !this.findingsOpen;
+          if (this.findingsOpen && !this.findings.length && !this.findingsLoading) {
+            this.findingsOffset = 0;
+            this.loadFindings();
+          }
+        },
+        toggleCatalog() {
+          this.catalogOpen = !this.catalogOpen;
+          if (this.catalogOpen && !this.catalog.length && !this.catalogLoading && this.loadCatalog) {
+            this.loadCatalog();
+          }
+        },
+        async loadMoreFindings() {
+          await this.loadFindings({ append: true });
         },
         findingStatusClass(status) {
           const s = String(status || '').toLowerCase();
@@ -544,33 +574,42 @@
           const s = String(f?.status || '').toLowerCase();
           return s === 'validated' || s === 'rejected';
         },
-        async loadFindings() {
+        async loadFindings(opts = {}) {
           if (!this.detail?.id) return;
           if (this.discoveryProfile(this.detail) === 'off') {
             this.findings = [];
             this.findingsTotal = 0;
             return;
           }
+          const append = !!opts.append;
           this.findingsLoading = true;
           try {
-            const qs = new URLSearchParams({ limit: '100' });
+            const limit = this.findingsLimit || 25;
+            const offset = append ? (this.findings?.length || 0) : 0;
+            const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
             if (this.findingsStatus) qs.set('status', this.findingsStatus);
             if (this.findingsType) qs.set('finding_type', this.findingsType);
             const res = await fetch(`/api/v1/knowledge/${this.detail.id}/findings?${qs}`, {
               credentials: 'include',
             });
             if (!res.ok) {
-              this.findings = [];
-              this.findingsTotal = 0;
+              if (!append) {
+                this.findings = [];
+                this.findingsTotal = 0;
+              }
               this.detailError = `Could not load findings (${res.status}).`;
               return;
             }
             const data = await res.json();
-            this.findings = data?.items || [];
+            const items = data?.items || [];
+            this.findings = append ? [...(this.findings || []), ...items] : items;
             this.findingsTotal = data?.total ?? this.findings.length;
+            this.findingsOffset = offset;
           } catch (e) {
-            this.findings = [];
-            this.findingsTotal = 0;
+            if (!append) {
+              this.findings = [];
+              this.findingsTotal = 0;
+            }
             this.detailError = e.message || 'Could not load findings.';
           } finally {
             this.findingsLoading = false;
