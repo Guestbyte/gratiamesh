@@ -195,6 +195,37 @@
         docName(d) {
           return this.pgText(d.filename || d.fileName || d.name || d.sourceUri || d.source_uri) || d.id;
         },
+        docContentType(d) {
+          return this.pgText(d.contentType || d.content_type || '');
+        },
+        docFileSize(d) {
+          const n = Number(d.fileSize ?? d.file_size ?? 0);
+          return Number.isFinite(n) ? n : 0;
+        },
+        docSizeLabel(d) {
+          const n = this.docFileSize(d);
+          if (n <= 0) return '—';
+          if (n < 1024) return n + ' B';
+          return (n / 1024).toFixed(n >= 10240 ? 0 : 1) + ' KB';
+        },
+        docExtractedText(d) {
+          return this.pgText(d.extractedText || d.extracted_text || '');
+        },
+        openDocPreview(d) {
+          if (!d) return;
+          const raw = this.docExtractedText(d);
+          this.docPreview = {
+            name: this.docName(d),
+            contentType: this.docContentType(d),
+            sizeLabel: this.docSizeLabel(d),
+            text: raw ? (raw.length > 60000 ? raw.slice(0, 60000) + '\n…' : raw) : '',
+          };
+          this.docPreviewOpen = true;
+        },
+        closeDocPreview() {
+          this.docPreviewOpen = false;
+          this.docPreview = null;
+        },
         detailMeta(k) {
           if (!k) return '';
           const parts = [];
@@ -271,6 +302,68 @@
           this.selectedIds = checked ? this.pagedRows.map((k) => k.id) : [];
         },
 
+        notFound: false,
+        settingsOpen: true,
+        docPreviewOpen: false,
+        docPreview: null,
+        editorMode: false,
+
+        editPath(id) {
+          return '/admin/discover/knowledge/edit?id=' + encodeURIComponent(id || 'new');
+        },
+        gotoCreate() {
+          window.location.href = this.editPath('new');
+        },
+        gotoEdit(k) {
+          if (!k?.id) return;
+          window.location.href = this.editPath(k.id);
+        },
+        backToList() {
+          window.location.href = '/admin/discover/knowledge/';
+        },
+        jumpToSettings() {
+          this.settingsOpen = true;
+          this.$nextTick(() => {
+            const el = document.getElementById('knowledge-settings');
+            if (el) {
+              el.open = true;
+              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          });
+        },
+
+        async initList() {
+          this.editorMode = false;
+          await this.load();
+          // Legacy deep-link /knowledge/?id= → edit page
+          try {
+            const id = new URLSearchParams(window.location.search).get('id');
+            if (id) {
+              window.location.replace(this.editPath(id));
+            }
+          } catch (_e) { /* ignore */ }
+        },
+
+        async initEditor() {
+          this.editorMode = true;
+          this.notFound = false;
+          const params = new URLSearchParams(window.location.search);
+          const id = params.get('id') || 'new';
+          await this.load();
+          if (id === 'new') {
+            this.openCreate();
+            return;
+          }
+          const row = (this.rows || []).find((r) => String(r.id) === String(id));
+          if (!row) {
+            this.notFound = true;
+            return;
+          }
+          this.openEdit(row);
+          await this.openDetail(row);
+          this.settingsOpen = false;
+        },
+
         async load() {
           this.loading = true;
           try {
@@ -295,16 +388,6 @@
           } finally {
             this.loading = false;
           }
-          this.openDetailFromQuery();
-        },
-
-        openDetailFromQuery() {
-          try {
-            const id = new URLSearchParams(window.location.search).get('id');
-            if (!id || !this.rows || !this.rows.length) return;
-            const row = this.rows.find((r) => String(r.id) === String(id));
-            if (row && typeof this.openDetail === 'function') this.openDetail(row);
-          } catch (_e) { /* ignore */ }
         },
 
         openCreate() {
@@ -315,6 +398,9 @@
           this.error = '';
           this.probeMsg = '';
           this.modalOpen = true;
+          this.detail = null;
+          this.detailOpen = false;
+          this.settingsOpen = true;
         },
         openEdit(k) {
           if (!k?.id) return;
@@ -352,6 +438,10 @@
           this.modalOpen = true;
         },
         closeModal() {
+          if (this.editorMode) {
+            this.backToList();
+            return;
+          }
           this.modalOpen = false;
           this.error = '';
           this.probeMsg = '';
@@ -707,10 +797,13 @@
               this.error = data.error || 'Could not create collection.';
               return;
             }
-            this.closeModal();
             await this.load();
             const created = data?.id ? data : null;
-            if (created?.id) await this.openDetail(created);
+            if (created?.id) {
+              window.location.href = this.editPath(created.id);
+              return;
+            }
+            this.backToList();
           } catch (_e) {
             this.error = 'An error occurred. Try again.';
           } finally {
@@ -770,10 +863,14 @@
               this.error = aclData.error || 'Saved the collection, but not who can use it.';
               return;
             }
-            this.closeModal();
             await this.load();
-            if (this.detail?.id === this.editingId) {
-              this.detail = this.rows.find((x) => x.id === this.editingId) || this.detail;
+            const updated = this.rows.find((x) => x.id === this.editingId);
+            if (updated) {
+              this.detail = updated;
+              this.openEdit(updated);
+            }
+            if (window.gmToast) {
+              window.gmToast({ message: this.t('knowledge.saved', 'Collection saved'), type: 'success' });
             }
           } catch (_e) {
             this.error = 'An error occurred. Try again.';

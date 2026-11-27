@@ -354,6 +354,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-11-27
+
+### Features
+
+- feat(knowledge): unify collection edit + detail on `/admin/discover/knowledge/edit` (Agents-like)
+- feat(knowledge): document size (KB) + extracted-text preview in the collection workspace
+
+### Fixes
+
+- fix(ui): Knowledge list name/edit/docs all open the same editor page; naming option A (Knowledge product, collection item)
+
 ## [0.17.3] - 2026-11-27
 
 ### Fixes

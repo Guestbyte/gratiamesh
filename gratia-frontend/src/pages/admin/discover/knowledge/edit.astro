@@ -1,0 +1,219 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+import KnowledgeForm from '@components/admin/knowledge/KnowledgeForm.astro';
+import KnowledgeWorkspace from '@components/admin/knowledge/KnowledgeWorkspace.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Knowledge" activeSection="Discover" activeRail="Knowledge">
+  <PageStyles />
+  <div class="g2-page g2-kedit" x-data="g2Knowledge()" x-init="initEditor()" data-testid="v2-knowledge-edit-page">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <button type="button" class="g2-btn g2-btn--ghost g2-btn--sm" @click="backToList()" data-testid="v2-knowledge-edit-back" x-text="t('common.back', 'Back')"></button>
+          <h1 class="g2-page__title" x-show="!editing" x-text="t('common.newKnowledge', 'New collection')"></h1>
+          <h1 class="g2-page__title" x-show="editing" x-text="(detail && detail.name) || (form && form.name) || t('knowledge.collection', 'Collection')"></h1>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp(editing ? 'detail' : 'form')" data-testid="v2-knowledge-edit-help">ℹ</button>
+        </div>
+        <p class="g2-page__sub" x-show="editing && detail">
+          <span class="g2-badge g2-badge--neutral" x-text="sourceType(detail)"></span>
+          <span class="g2-status" :class="statusClass(statusOf(detail))" x-text="statusOf(detail)"></span>
+          <span class="g2-cell-mono g2-cell-muted" x-show="slugOf(detail)" x-text="'slug: ' + slugOf(detail)" data-testid="v2-knowledge-detail-slug"></span>
+        </p>
+        <p class="g2-page__sub" x-show="!editing" x-text="t('knowledge.editSubtitleNew', 'Create a knowledge collection, then add documents or configure sync.')"></p>
+      </div>
+      <div class="g2-header-actions">
+        <button type="button" class="g2-btn g2-btn--primary" :disabled="!!saving" @click="save()" data-testid="v2-knowledge-edit-save"
+          x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))"></button>
+      </div>
+    </header>
+
+    <p x-show="notFound" class="g2-error" x-text="t('knowledge.notFound', 'Collection not found.')" data-testid="v2-knowledge-edit-not-found"></p>
+    <p x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></p>
+
+    <div x-show="!loading && !notFound" class="g2-kedit__layout">
+      <details class="g2-sec g2-aedit__fold" data-testid="v2-knowledge-settings" x-bind:open="!editing || settingsOpen" id="knowledge-settings">
+        <summary class="g2-sec__head g2-aedit__fold-sum">
+          <div>
+            <h2 class="g2-sec__title" x-text="t('common.settings', 'Settings')"></h2>
+            <p class="g2-sec__desc" x-text="t('knowledge.settingsDesc', 'Name, source, embedding and sync for this collection.')"></p>
+          </div>
+        </summary>
+        <div class="g2-sec__body">
+          <KnowledgeForm />
+        </div>
+      </details>
+
+      <div x-show="editing && detail" x-cloak class="g2-kedit__workspace" data-testid="v2-knowledge-detail-modal">
+        <KnowledgeWorkspace />
+      </div>
+    </div>
+
+    <!-- Shared help modal -->
+    <div
+      x-show="helpSec"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closeHelp()"
+      @keydown.escape.window="helpSec && closeHelp()"
+      data-testid="v2-knowledge-help-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="knowledge-help-title">
+        <header class="g2-dialog__header">
+          <h2 id="knowledge-help-title" class="g2-dialog__title" x-text="helpTitle()"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeHelp()" data-i18n-aria="common.close" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="helpMeta()">
+          <template x-for="(para, pi) in (helpMeta()?.intros || [])" :key="'i'+pi">
+            <p class="g2-dialog__text" x-text="t(para.key, para.fallback || '')"></p>
+          </template>
+          <ul class="g2-help-list">
+            <template x-for="(f, fi) in (helpMeta()?.fields || [])" :key="'f'+fi">
+              <li>
+                <strong x-text="t(f.labelKey, f.label || '')"></strong>
+                <span> — </span>
+                <span x-text="t(f.textKey, f.fallback || '')"></span>
+              </li>
+            </template>
+          </ul>
+          <p class="g2-dialog__text g2-cell-muted" x-show="helpMeta()?.noteKey" x-text="t(helpMeta()?.noteKey, helpMeta()?.noteFallback || '')"></p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn g2-btn--primary" @click="closeHelp()" data-testid="v2-knowledge-help-close" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+
+  </div>
+
+  <script src="/lib/admin/common.js" is:inline></script>
+  <script src="/lib/admin/slug.js" is:inline></script>
+  <script src="/lib/admin/knowledge/knowledge-help.js" is:inline></script>
+  <script src="/lib/admin/knowledge/knowledge-main.js" is:inline></script>
+  <script src="/lib/admin/knowledge/knowledge-discovery.js" is:inline></script>
+  <script src="/lib/admin/knowledge/knowledge-graph.js" is:inline></script>
+  <script src="/lib/admin/knowledge.js" is:inline></script>
+
+  <style>
+    .g2-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .g2-field--span { grid-column: 1 / -1; }
+    .g2-source-block { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--g2-border); }
+    .g2-probe-row { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+    .g2-detail-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .g2-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    .g2-section-title { font-size: 0.85rem; font-weight: 600; margin: 0.5rem 0 0.75rem; color: var(--g2-muted, var(--text-muted)); }
+    .g2-link-btn {
+      background: none; border: 0; padding: 0; margin: 0;
+      font: inherit; color: var(--g2-brand, var(--brand, #2563eb));
+      cursor: pointer; text-align: left;
+    }
+    .g2-link-btn:hover { text-decoration: underline; }
+    .g2-cell-sub { display: block; font-size: 0.75rem; margin-top: 0.15rem; }
+    .g2-tabs {
+      display: flex; gap: 0.15rem; margin: 0.5rem 0 0.75rem;
+      border-bottom: 1px solid var(--g2-border); flex-wrap: wrap;
+    }
+    .g2-tab {
+      background: transparent; border: 0; border-bottom: 2px solid transparent;
+      color: var(--g2-text-3); font: inherit; font-size: 0.875rem; font-weight: 500;
+      padding: 0.55rem 0.9rem; cursor: pointer; margin-bottom: -1px;
+    }
+    .g2-tab:hover { color: var(--g2-text-1); }
+    .g2-tab--active { color: var(--g2-brand); border-bottom-color: var(--g2-brand); }
+    .g2-btn--sm { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
+    .g2-graph-panel { margin-bottom: 1.25rem; }
+    .g2-graph-meta { margin-bottom: 0.35rem; }
+    .g2-graph-canvas {
+      height: 420px; border: 1px solid var(--g2-border); border-radius: 8px;
+      background: var(--g2-surface-1, transparent);
+    }
+    .g2-check { display: flex; align-items: center; gap: 0.5rem; }
+    .g2-findings {
+      margin: 0 0 1.25rem; border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0 0.85rem 0.85rem;
+    }
+    .g2-findings__summary {
+      cursor: pointer; list-style: none; display: flex; align-items: center; gap: 0.5rem;
+      font-size: 0.9rem; font-weight: 600; padding: 0.75rem 0;
+    }
+    .g2-findings__summary::-webkit-details-marker { display: none; }
+    .g2-finding-card {
+      border: 1px solid var(--g2-border); border-radius: 8px; padding: 0.65rem 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .g2-finding-card__head { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.35rem; }
+    .g2-finding-card__title { font-size: 0.9rem; font-weight: 500; margin-bottom: 0.2rem; }
+    .g2-finding-card__actions { margin-top: 0.5rem; }
+    .g2-finding-card__actions-inner { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .g2-gate {
+      margin-top: 0.6rem; border: 1px solid var(--g2-border); border-radius: 8px;
+      padding: 0.55rem 0.7rem; background: color-mix(in srgb, var(--g2-bg) 60%, transparent);
+    }
+    .g2-gate__head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; flex-wrap: wrap; }
+    .g2-gate__item { display: flex; align-items: center; gap: 0.5rem; }
+    .g2-gate__label { font-size: 0.85rem; font-weight: 500; }
+    .g2-menu { position: relative; display: inline-block; }
+    .g2-menu__trigger {
+      display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.55rem;
+      border: 1px solid var(--g2-border); border-radius: 6px; background: var(--g2-surface);
+      font-size: 0.8rem; cursor: pointer; color: var(--g2-text-1);
+    }
+    .g2-menu__trigger:hover { background: var(--g2-surface-2); }
+    .g2-menu__trigger--open { border-color: var(--g2-brand); background: var(--g2-surface-2); }
+    .g2-menu__chev { flex-shrink: 0; opacity: 0.7; transition: transform 0.15s ease; }
+    .g2-menu__trigger--open .g2-menu__chev { transform: rotate(180deg); opacity: 1; }
+    .g2-menu__panel {
+      display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 40;
+      min-width: 14rem; flex-direction: column; padding: 0.35rem;
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px; box-shadow: var(--g2-shadow-16);
+    }
+    .g2-menu__panel--open { display: flex !important; }
+    .g2-menu__item {
+      display: block; width: 100%; text-align: left; padding: 0.45rem 0.55rem; border: 0; border-radius: 5px;
+      background: transparent; font: inherit; font-size: 0.82rem; color: var(--g2-text-1); cursor: pointer;
+    }
+    .g2-menu__item:hover { background: var(--g2-surface-2); }
+    .g2-menu__item:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+  <style is:global>
+    .g2-page__head-main { min-width: 0; }
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-dialog__title-row { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+    .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+    .g2-sec__title-row h3 { margin: 0; }
+    .g2-help-btn {
+      width: 1.45rem; height: 1.45rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      flex-shrink: 0; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      color: var(--g2-brand);
+      border: 1px solid color-mix(in srgb, var(--g2-brand) 45%, var(--g2-border));
+      background: color-mix(in srgb, var(--g2-brand) 12%, transparent);
+    }
+    .g2-help-btn:hover {
+      color: var(--g2-brand);
+      background: color-mix(in srgb, var(--g2-brand) 22%, transparent);
+      border-color: var(--g2-brand);
+    }
+    .g2-help-list {
+      margin: 0.75rem 0 0; padding-left: 1.1rem;
+      display: flex; flex-direction: column; gap: 0.55rem;
+      font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
+    }
+    .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+  </style>
+  <style>
+    .g2-kedit__layout { display: flex; flex-direction: column; gap: 1rem; }
+    .g2-kedit__form-foot { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
+    .g2-aedit__fold { border: 1px solid var(--g2-border); border-radius: 8px; background: var(--g2-surface); }
+    .g2-aedit__fold-sum { list-style: none; cursor: pointer; padding: 0.85rem 1rem; }
+    .g2-aedit__fold-sum::-webkit-details-marker { display: none; }
+    .g2-aedit__fold .g2-sec__body { padding: 0 1rem 1rem; }
+    .g2-kedit__workspace { border: 1px solid var(--g2-border); border-radius: 8px; padding: 1rem; background: var(--g2-surface); }
+  </style>
+
+</AdminLayout>

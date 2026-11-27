@@ -13,10 +13,11 @@ Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_AGENT_EDIT
 
 ## Resumen (sin jerga)
 
-### Ya hecho (UAT-003, 005, 006, 007, 008)
+### Ya hecho (UAT-001, 003, 005, 006, 007, 008)
 
 | # | En una frase |
 |---|--------------|
+| **001** | Knowledge: una sola página de colección (`/edit`); tamaño + preview de docs; se llama Knowledge / collection. |
 | **003** | Probar un modelo: se ve que espera respuesta, Esc cierra, se recuerda el chat al reabrir, embeddings sin botón Probar, icono de adjunto mejor. |
 | **005** | Lista de agentes: clic en nombre + Probar. En el editor: un solo Guardar arriba, Channels cerrado por defecto (API/Embed dentro), panel Probar más ancho (S/M/L), tiempos en segundos. |
 | **006** | En el detalle del run, el tiempo de cada herramienta ya no sale siempre a 0; secciones plegables; en Probar se ve la actividad y las citas; enlace a abrir una knowledge. |
@@ -52,7 +53,7 @@ Orden razonable si se sigue: **001** (Knowledge unificado) → **004** (Provider
 
 | | |
 |--|--|
-| **Estado** | `discuss` |
+| **Estado** | `done` — edit page `/edit?id=`; docs size+preview; naming A (Knowledge / collection); `v0.18.0` |
 | **Superficie** | Discover → Knowledge · `/admin/discover/knowledge/` |
 | **Prod** | [Knowledge](https://gratiamesh.com/admin/discover/knowledge/) |
 
@@ -431,10 +432,10 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 
 ## Backlog de discusión (acumulado)
 
-- [ ] UAT-001 naming Knowledge vs Collection (A/B/C)
-- [ ] UAT-001 layout: ¿página `edit` Agents-like + TOC, o tabs por `source_type`?
-- [ ] UAT-001 preview docs: ¿solo `extracted_text`, o también PDF/imagen?
-- [ ] UAT-001 Data Intelligence vs Graph nodes: ¿hide DI on graph? ¿glossary ≠ graph entities?
+- [x] UAT-001 naming Knowledge vs Collection (A/B/C)
+- [x] UAT-001 layout: ¿página `edit` Agents-like + TOC, o tabs por `source_type`?
+- [x] UAT-001 preview docs: ¿solo `extracted_text`, o también PDF/imagen?
+- [ ] UAT-001 Data Intelligence vs Graph nodes: ¿hide DI on graph? ¿glossary ≠ graph entities? (deferred: same sections as before, graph vs DI still by source_type)
 - [ ] UAT-002 simplificación Datasources/Retrievers (S1–S5)
 - [ ] UAT-002 ¿Data Agents siguen siendo el “porqué” de datasources SQL?
 - [x] UAT-003 pending indicator vs SSE reasoning en Try

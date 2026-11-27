@@ -787,6 +787,10 @@
           this.saving = true;
           try {
             await fetch('/api/v1/knowledge/' + k.id, { method: 'DELETE', credentials: 'include' });
+            if (this.editorMode) {
+              this.backToList();
+              return;
+            }
             if (fromDetail) this.closeDetail();
             this.selectedIds = this.selectedIds.filter((id) => id !== k.id);
             await this.load();
