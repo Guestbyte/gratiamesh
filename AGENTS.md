@@ -291,6 +291,7 @@ DATABASE_URL='postgres://gratiamesh:gratiamesh@localhost:5432/gratiamesh?sslmode
 - DCO required: `git commit -s` adds `Signed-off-by:`.
 - **No pull requests.** The agent commits and pushes **directly to `main`**. See `.cursor/rules/git-main-direct.mdc`. A PR only if the user explicitly asks in that message.
 - Communication (issues and comments) may be in Spanish; code, identifiers, and commit messages in **English**.
+- **Product `VERSION`:** `fix:` → patch · `feat:` (evolutivo) → minor · breaking → major. **Never** bump to `≥1.0.0` without explicit maintainer permission. Ship bump + `CHANGELOG` with the delivery (not a silent same-tag rebuild). Rule: `.cursor/rules/version-bump.mdc` · skill: `.cursor/skills/sofia-light-release/SKILL.md` · script: `scripts/next-semver.sh`.
 
 ### Cursor — Ponytail (token savings / YAGNI)
 - Always-on rule: `.cursor/rules/ponytail.mdc` (**ultra** mode by default).

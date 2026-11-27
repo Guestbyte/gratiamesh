@@ -73,7 +73,7 @@ highest_bump() {
 }
 
 next_version() {
-  local current="$1" bump="$2" major minor patch
+  local current="$1" bump="$2" major minor patch next
   if [[ ! "${current}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
     echo "next-semver: current version is not X.Y.Z: ${current}" >&2
     return 1
@@ -82,11 +82,17 @@ next_version() {
   minor="${BASH_REMATCH[2]}"
   patch="${BASH_REMATCH[3]}"
   case "${bump}" in
-    major) echo "$((major + 1)).0.0" ;;
-    minor) echo "${major}.$((minor + 1)).0" ;;
-    patch) echo "${major}.${minor}.$((patch + 1))" ;;
-    *) echo "${current}" ;;
+    major) next="$((major + 1)).0.0" ;;
+    minor) next="${major}.$((minor + 1)).0" ;;
+    patch) next="${major}.${minor}.$((patch + 1))" ;;
+    *) next="${current}" ;;
   esac
+  # Hard gate: never auto-promote 0.x → 1.0.0 without maintainer override.
+  if [[ "${bump}" == "major" && "${major}" -eq 0 && "${FORCE_V1:-}" != "1" ]]; then
+    echo "next-semver: refusing ${current} → ${next} (v1 requires explicit permission; set FORCE_V1=1)" >&2
+    return 1
+  fi
+  echo "${next}"
 }
 
 repo_root() {
