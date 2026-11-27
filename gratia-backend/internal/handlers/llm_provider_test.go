@@ -19,6 +19,12 @@ func TestIsValidLLMProviderKind(t *testing.T) {
 	require.False(t, isValidLLMProviderKind("unknown-vendor"))
 }
 
+func TestDefaultProviderProbeModel(t *testing.T) {
+	require.Equal(t, "openai/gpt-4o-mini", defaultProviderProbeModel(db.GratiaLLMProvider{Kind: "openrouter"}))
+	require.Equal(t, "gpt-4o-mini", defaultProviderProbeModel(db.GratiaLLMProvider{Kind: "openai"}))
+	require.Equal(t, "", defaultProviderProbeModel(db.GratiaLLMProvider{Kind: "anthropic"}))
+}
+
 func TestPickLLMsForProviderProbe_prefersCatalogModelOverE2EPlaceholder(t *testing.T) {
 	junk := db.GratiaLLM{
 		ID:        uuid.New(),

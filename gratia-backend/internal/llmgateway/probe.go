@@ -155,9 +155,9 @@ func FriendlyProbeError(err error, embedding bool) string {
 		}
 		return "Model not found (404). Verify provider and model name."
 	case strings.Contains(s, "embeddings:"):
-		return "Embedding probe failed via Bifrost: " + raw
+		return "Embedding probe failed: " + raw
 	case strings.Contains(s, "chat completions:"):
-		return "Chat probe failed via Bifrost: " + raw
+		return "Chat probe failed: " + raw
 	default:
 		if embedding {
 			return "Embedding probe failed: " + raw

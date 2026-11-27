@@ -10,9 +10,10 @@
     gratiaProviderEditing: false,
     gratiaProviderEditingId: '',
     gratiaProviderTestingId: '',
-    gratiaProviderForm: { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true },
+    gratiaProviderForm: { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true, azureEndpoint: '', azureAliasesJson: '' },
     gratiaProviderKeyMask: '••••••••••••',
     gratiaProviderFormError: '',
+    gratiaProviderTestMsg: {},
     providersLoading: false,
 
     async loadGratiaProviders() {
@@ -84,6 +85,21 @@
       return k !== 'openrouter' && k !== '';
     },
 
+    providerKindIsAzure() {
+      return String(this.gratiaProviderForm.kind || this.gratiaProviderForm.name || '').toLowerCase() === 'azure';
+    },
+
+    showProviderEndpointFields() {
+      return this.providerKindIsAzure() || (this.gratiaProviderForm.upstream || '').trim() === 'direct';
+    },
+
+    providerDefaultBaseUrl() {
+      const kind = String(this.gratiaProviderForm.kind || this.gratiaProviderForm.name || '').toLowerCase();
+      if (kind === 'openrouter') return 'https://openrouter.ai/api/v1';
+      if (kind === 'openai') return 'https://api.openai.com/v1';
+      return '';
+    },
+
     providerLabel(p) {
       return (p && (p.display_name || p.name)) || '';
     },
@@ -113,22 +129,34 @@
       };
       const apiKey = (this.gratiaProviderForm.apiKey || '').trim();
       if (apiKey && apiKey !== this.gratiaProviderKeyMask) body.api_key = apiKey;
-      if (String(kind || name).toLowerCase() === 'azure') {
-        const cfg = {};
+      const isAzure = String(kind || name).toLowerCase() === 'azure';
+      const isDirect = (this.gratiaProviderForm.upstream || '').trim() === 'direct';
+      if (isAzure || isDirect) {
+        let cfg = {};
+        if (this.gratiaProviderEditing) {
+          const existing = (this.gratiaProviders || []).find((x) => x.id === this.gratiaProviderEditingId);
+          try {
+            cfg = typeof existing?.config === 'string' ? JSON.parse(existing.config || '{}') : (existing?.config || {});
+            if (!cfg || typeof cfg !== 'object') cfg = {};
+          } catch (_e) { cfg = {}; }
+        }
         const ep = String(this.gratiaProviderForm.azureEndpoint || '').trim();
         if (ep) cfg.base_url = ep.replace(/\/+$/, '');
-        const rawAliases = String(this.gratiaProviderForm.azureAliasesJson || '').trim();
-        if (rawAliases) {
-          try {
-            const parsed = JSON.parse(rawAliases);
-            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        else delete cfg.base_url;
+        if (isAzure) {
+          const rawAliases = String(this.gratiaProviderForm.azureAliasesJson || '').trim();
+          if (rawAliases) {
+            try {
+              const parsed = JSON.parse(rawAliases);
+              if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                this.gratiaProviderFormError = this.t('models.azureAliasesInvalid', 'Deployment aliases must be a JSON object.');
+                return;
+              }
+              cfg.azure_deployments = parsed;
+            } catch (_e) {
               this.gratiaProviderFormError = this.t('models.azureAliasesInvalid', 'Deployment aliases must be a JSON object.');
               return;
             }
-            cfg.azure_deployments = parsed;
-          } catch (_e) {
-            this.gratiaProviderFormError = this.t('models.azureAliasesInvalid', 'Deployment aliases must be a JSON object.');
-            return;
           }
         }
         body.config = cfg;
@@ -170,6 +198,7 @@
     async testGratiaProvider(p) {
       if (!p || !p.id || this.gratiaProviderTestingId) return;
       this.gratiaProviderTestingId = p.id;
+      if (!this.gratiaProviderTestMsg) this.gratiaProviderTestMsg = {};
       try {
         const res = await fetch('/api/v1/llm/providers/' + encodeURIComponent(p.id) + '/test', {
           method: 'POST',
@@ -177,27 +206,23 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          if (window.gmToast) {
-            window.gmToast({
-              message: data.error || this.t('models.providerTestFailed', 'Connection test failed.'),
-              type: 'error',
-            });
-          }
+          const msg = data.error || this.t('models.providerTestFailed', 'Connection test failed.');
+          this.gratiaProviderTestMsg[p.id] = { ok: false, text: msg };
+          if (window.gmToast) window.gmToast({ message: msg, type: 'error', duration: 8000 });
           return;
         }
+        const ok = !!data.success;
+        const msg = ok
+          ? this.t('models.providerTestOk', 'Connection OK — credential is valid.')
+          : this.t('models.providerTestInvalid', 'Connection failed: {detail}', { detail: data.error || 'unknown error' });
+        this.gratiaProviderTestMsg[p.id] = { ok, text: msg };
         if (window.gmToast) {
-          const ok = !!data.success;
-          window.gmToast({
-            message: ok
-              ? this.t('models.providerTestOk', 'Connection OK — credential is valid.')
-              : this.t('models.providerTestInvalid', 'Connection failed: {detail}', { detail: data.error || 'unknown error' }),
-            type: ok ? 'success' : 'warn',
-          });
+          window.gmToast({ message: msg, type: ok ? 'success' : 'error', duration: ok ? 4000 : 8000 });
         }
       } catch (_e) {
-        if (window.gmToast) {
-          window.gmToast({ message: this.t('models.providerTestFailed', 'Connection test failed.'), type: 'error' });
-        }
+        const msg = this.t('models.providerTestFailed', 'Connection test failed.');
+        this.gratiaProviderTestMsg[p.id] = { ok: false, text: msg };
+        if (window.gmToast) window.gmToast({ message: msg, type: 'error', duration: 8000 });
       } finally {
         this.gratiaProviderTestingId = '';
       }

@@ -249,8 +249,8 @@ export const prerender = true;
 
     <!-- Discover upstream catalog -->
     <div x-show="activeTab === 'discover'" x-cloak data-testid="v2-discover-panel">
-      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-show="bifrostMirrorRequired" x-text="t('models.discoverSubtitle', 'Upstream models from configured providers (via Bifrost). GratiaMesh is the source of truth — register models here, not in Bifrost directly.')"></p>
-      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-show="!bifrostMirrorRequired" x-cloak x-text="t('models.discoverSubtitleDirect', 'Upstream models from your configured providers. GratiaMesh is the source of truth — register models here.')"></p>
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-show="bifrostMirrorRequired" x-text="t('models.discoverSubtitle', 'Register models from your provider catalog (not a web search). Lists upstream ids via Bifrost; GratiaMesh stays the source of truth.')"></p>
+      <p class="g2-page__sub" style="margin-bottom:0.85rem" x-show="!bifrostMirrorRequired" x-cloak x-text="t('models.discoverSubtitleDirect', 'Register models from your provider catalog (not a web search). Lists upstream ids from configured providers; GratiaMesh stays the source of truth.')"></p>
       <p class="g2-callout" x-show="!gratiaProviders.length" x-text="t('models.discoverProviderHint', 'Tip: add a shared API key on the Providers tab so new models can be registered without pasting the key each time.')"></p>
       <div class="g2-toolbar">
         <div class="g2-toolbar__search">
@@ -338,6 +338,15 @@ export const prerender = true;
                 <td>
                   <span class="g2-cell-name" x-text="providerLabel(p)"></span>
                   <span class="g2-cell-muted" x-show="p.display_name && p.display_name !== p.name" x-text="p.name"></span>
+                  <p
+                    class="g2-field__hint"
+                    style="margin:0.25rem 0 0"
+                    x-show="gratiaProviderTestMsg[p.id]"
+                    x-cloak
+                    :class="gratiaProviderTestMsg[p.id]?.ok ? '' : 'g2-error'"
+                    data-testid="v2-providers-test-msg"
+                    x-text="gratiaProviderTestMsg[p.id]?.text || ''"
+                  ></p>
                 </td>
                 <td x-text="p.upstream || 'bifrost'"></td>
                 <td x-text="p.kind"></td>
@@ -685,12 +694,23 @@ export const prerender = true;
             <span class="g2-field__label" x-text="t('models.providersColKind', 'Kind')"></span>
             <input x-model="gratiaProviderForm.kind" type="text" class="g2-input" :placeholder="t('models.providerKindPlaceholder', 'openrouter, openai, gemini…')" data-testid="v2-providers-form-kind" />
           </label>
-          <div class="g2-form-grid" style="grid-column:1/-1" x-show="String(gratiaProviderForm.kind || gratiaProviderForm.name || '').toLowerCase() === 'azure'" x-cloak data-testid="v2-providers-azure-fields">
+          <div class="g2-form-grid" style="grid-column:1/-1" x-show="showProviderEndpointFields()" x-cloak data-testid="v2-providers-endpoint-fields">
             <label class="g2-field g2-field--span">
-              <span class="g2-field__label" x-text="t('models.azureEndpoint', 'Azure / Foundry endpoint')"></span>
-              <input x-model="gratiaProviderForm.azureEndpoint" type="url" class="g2-input g2-cell-mono" placeholder="https://….openai.azure.com" data-testid="v2-providers-form-azure-endpoint" />
+              <span class="g2-field__label" x-text="providerKindIsAzure() ? t('models.azureEndpoint', 'Azure / Foundry endpoint') : t('models.directBaseUrl', 'API base URL')"></span>
+              <input
+                x-model="gratiaProviderForm.azureEndpoint"
+                type="url"
+                class="g2-input g2-cell-mono"
+                :placeholder="providerKindIsAzure() ? 'https://….openai.azure.com' : (providerDefaultBaseUrl() || 'https://…/v1')"
+                data-testid="v2-providers-form-azure-endpoint"
+              />
+              <p
+                class="g2-field__hint"
+                x-show="!providerKindIsAzure() && (gratiaProviderForm.upstream || '') === 'direct'"
+                x-text="t('models.directBaseUrlHint', 'Calls bypass Bifrost. Leave empty to use the default for this provider kind.')"
+              ></p>
             </label>
-            <label class="g2-field g2-field--span">
+            <label class="g2-field g2-field--span" x-show="providerKindIsAzure()" x-cloak>
               <span class="g2-field__label" x-text="t('models.azureDeployments', 'Deployment aliases (JSON)')"></span>
               <textarea x-model="gratiaProviderForm.azureAliasesJson" rows="3" class="g2-input g2-cell-mono" placeholder='{"gpt-4o":"my-gpt4o-deployment"}' data-testid="v2-providers-form-azure-aliases"></textarea>
               <p class="g2-field__hint" x-text="t('models.azureDeploymentsHint', 'Map model names used in Gratia to Azure deployment names. Stored on the provider and synced to Bifrost.')"></p>

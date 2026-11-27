@@ -13,30 +13,30 @@ Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_AGENT_EDIT
 
 ## Resumen (sin jerga)
 
-### Ya hecho (UAT-001, 003, 005, 006, 007, 008)
+### Ya hecho (UAT-001, 003, 004, 005, 006, 007, 008)
 
 | # | En una frase |
 |---|--------------|
 | **001** | Knowledge: una sola página de colección (`/edit`); tamaño + preview de docs; se llama Knowledge / collection. |
+| **004** | Providers: Test con feedback claro (+ modelo fallback); URL editable en *direct*; pestaña Catalog (no “buscar en internet”). |
 | **003** | Probar un modelo: se ve que espera respuesta, Esc cierra, se recuerda el chat al reabrir, embeddings sin botón Probar, icono de adjunto mejor. |
 | **005** | Lista de agentes: clic en nombre + Probar. En el editor: un solo Guardar arriba, Channels cerrado por defecto (API/Embed dentro), panel Probar más ancho (S/M/L), tiempos en segundos. |
 | **006** | En el detalle del run, el tiempo de cada herramienta ya no sale siempre a 0; secciones plegables; en Probar se ve la actividad y las citas; enlace a abrir una knowledge. |
 | **007** | Si el agente para por límite, el mensaje dice si fue “rondas de herramientas” o “llamadas al modelo”, no un “pasos” genérico. Hint bajo el campo. |
 | **008** | Webhooks salientes: el menú Acciones se abre bien; Test / activar / borrar / rotar avisan con toast si van bien o mal. |
 
-Pendiente de **probar en prod** tras desplegar `v0.18.0` (Compose VPS).
+Pendiente de **probar en prod** tras desplegar `v0.18.1` (Compose VPS).
 
 ### Qué queda (discutir / decidir / construir)
 
 | # | Prioridad sugerida | En una frase | Tipo |
 |---|--------------------|--------------|------|
 | **002** | Media | Datasources / Retrievers: investigación de modelo mental; propuesta Connections + Knowledge; Retrievers fuera o solo SQL→RAG real. | Investigación (producto) |
-| **004** | Media | Providers: Test engañoso en *direct*; sin URL editable; Discovery confunde (no es “buscar en internet”). | Bug + UX / copy |
 | **009** | Necesidad nueva | Par Blue/Red listo para usar — definir alcance. | Feature nueva |
 | **010** | Necesidad nueva | Router de modelos / agentes — ver qué hay ya. | Investigación → feature |
 | **011** | Necesidad nueva | Agente proactivo (cron + prompt, sin solape). | Investigación → feature |
 
-Orden razonable si se sigue: **004** (bugs Providers) → luego **009 / 010 / 011** / implementación de **002** según prioridad.
+Orden razonable si se sigue: implementación de **002** (Connections / ocultar Retrievers) → **009 / 010 / 011** según prioridad.
 
 ---
 
@@ -267,8 +267,8 @@ type(m) { return parseExtra(m)?.gm?.type === 'embeddings' ? 'embeddings' : 'llm'
 
 | | |
 |--|--|
-| **Estado** | `discuss` |
-| **Superficie** | Models → tabs **Providers** · **Discovery** |
+| **Estado** | `done` — Test toast+inline + fallback model; Direct `base_url` editable; Catalog copy (not web search); `v0.18.1` |
+| **Superficie** | Models → tabs **Providers** · **Catalog** (antes Discover) |
 | **Prod** | mismo `/admin/build/models/` |
 
 ### Apunte (usuario)
@@ -440,9 +440,9 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [x] UAT-003 pending indicator vs SSE reasoning en Try
 - [x] UAT-003 persist conversación: memoria vs sessionStorage vs siempre new
 - [x] UAT-003 Esc + icon attach (¿también Agents Try?)
-- [ ] UAT-004 Test provider: feedback inline + probe direct-aware
-- [ ] UAT-004 Discovery: D1 / D2 / D3
-- [ ] UAT-004 Direct: campo `base_url` visible/editable en Providers
+- [x] UAT-004 Test provider: feedback inline + toast error + fallback model (ProbeLLM already route-aware)
+- [x] UAT-004 Discovery: D1 copy → tab “Catalog” (D2/D3 deferred)
+- [x] UAT-004 Direct: campo `base_url` visible/editable en Providers
 - [x] UAT-005 Try listado vs deep-link `?try=1`
 - [x] UAT-005 resize drawer: drag vs presets
 - [x] UAT-005 / UAT-006 trace tools + latency_ms (tools OK; latency persistido en `v0.17.3`)
@@ -914,3 +914,4 @@ Prototipo A: `M` / ~350–550 (JSONB + enqueue + **lease/single-flight** + worke
 | 2026-11-23 | Alta UAT-011 (investigate agent scheduled loop: cron + prompt inside agent) |
 | 2026-11-23 | UAT-011+: control de flujo anti-solape + tesis “El verdadero agente es proactivo” |
 | 2026-11-27 | UAT-001 done (`v0.18.0`); UAT-002 → investigación (Connections + Knowledge; Retrievers fuera/SQL real) |
+| 2026-11-27 | UAT-004 done (`v0.18.1`): provider Test feedback + direct base_url + Catalog copy |

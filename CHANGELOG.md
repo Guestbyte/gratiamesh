@@ -354,6 +354,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-11-27
+
+### Fixes
+
+- fix(providers): Test feedback (toast error + inline) and fallback probe model when none registered
+- fix(providers): show/edit API base URL for `upstream=direct` (stored as `config.base_url`)
+- fix(ui): Models Catalog tab copy clarifies provider catalog, not web search
+
 ## [0.18.0] - 2026-11-27
 
 ### Features
