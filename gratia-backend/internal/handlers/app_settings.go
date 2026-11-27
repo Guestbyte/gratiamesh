@@ -18,6 +18,7 @@ import (
 	"gratia/internal/llmgateway"
 	"gratia/internal/rbac"
 	"gratia/internal/retention"
+	"gratia/internal/secretskek"
 
 	"github.com/google/uuid"
 )
@@ -39,6 +40,9 @@ type AppSettingsResponse struct {
 	ExportRetentionDays       int32  `json:"export_retention_days"`
 	DataSealActive            bool   `json:"data_seal_active"`
 	DataSealMode              string `json:"data_seal_mode"`
+	VaultKEKActive            bool   `json:"vault_kek_active"`
+	VaultKEKMode              string `json:"vault_kek_mode"`
+	VaultKEKCurrentID         string `json:"vault_kek_current_id,omitempty"`
 	DefaultChunkSize          int32  `json:"default_chunk_size"`
 	DefaultChunkOverlap       int32  `json:"default_chunk_overlap"`
 	RateLimitEnabled          bool   `json:"rate_limit_enabled"`
@@ -347,6 +351,10 @@ func decorateAppSettings(ctx context.Context, queries *db.Queries, resp AppSetti
 	st := cryptoenvelope.CurrentStatus()
 	resp.DataSealActive = st.Active
 	resp.DataSealMode = st.Mode
+	vk := secretskek.CurrentStatus()
+	resp.VaultKEKActive = vk.Active
+	resp.VaultKEKMode = vk.Mode
+	resp.VaultKEKCurrentID = vk.CurrentID
 	if row, err := queries.GetDataRetention(ctx); err == nil {
 		resp.ChatRetentionDays = row.ChatDays
 		resp.UsageRetentionDays = row.UsageDays

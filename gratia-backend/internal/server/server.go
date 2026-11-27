@@ -157,6 +157,7 @@ func (s *Server) setupRoutes() {
 	s.registerAdminRoutes(deps)
 	s.registerEvalRoutes(deps)
 	s.registerWebhookRoutes(deps)
+	s.registerVaultRoutes(deps)
 }
 
 // Router returns the underlying chi.Mux. Useful for tests and integration
