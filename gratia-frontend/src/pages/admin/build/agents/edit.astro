@@ -11,7 +11,8 @@ export const prerender = true;
   <PageStyles />
   <!-- Agent edit page — WordPress-style two-column editor.
        URL contract: /admin/build/agents/edit?id=<uuid> · ?id=new · ?id=new&from=<uuid> (duplicate). -->
-  <div class="g2-page" :class="{ 'g2-page--try-open': tryOpen }" x-data="g2AgentEdit()" x-init="init()">
+  <div class="g2-page" :class="{ 'g2-page--try-open': tryOpen }" x-data="g2AgentEdit()" x-init="init()"
+    @keydown.escape.window="tryOpen && !traceDetail ? closeTry() : (traceDetail && closeTraceDetail())">
 
     <!-- ── Header: breadcrumb handled by shell; back link + title + actions ── -->
     <header class="g2-page__header g2-aedit__header">
@@ -300,10 +301,23 @@ export const prerender = true;
               <div class="g2-chipbox">
                 <template x-if="knowledge.length">
                   <template x-for="k in knowledge" :key="k.id">
-                    <label class="g2-chip">
-                      <input type="checkbox" class="g2-checkbox" :checked="form.knowledgeIds.includes(normUUID(k.id))" @change="toggleFormKnowledge(normUUID(k.id))" />
-                      <span x-text="k.name || k.title || k.id"></span>
-                    </label>
+                    <span class="g2-chip g2-chip--with-link">
+                      <label class="g2-chip__label">
+                        <input type="checkbox" class="g2-checkbox" :checked="form.knowledgeIds.includes(normUUID(k.id))" @change="toggleFormKnowledge(normUUID(k.id))" />
+                        <span x-text="k.name || k.title || k.id"></span>
+                      </label>
+                      <a
+                        class="g2-icon-btn g2-chip__open"
+                        :href="'/admin/discover/knowledge/?id=' + encodeURIComponent(k.id)"
+                        target="_blank"
+                        rel="noopener"
+                        :title="t('agents.openKnowledge', 'Open knowledge')"
+                        :aria-label="t('agents.openKnowledge', 'Open knowledge')"
+                        data-testid="v2-agent-edit-knowledge-open"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                      </a>
+                    </span>
                   </template>
                 </template>
                 <span x-show="!knowledge.length" class="g2-field__hint" x-text="t('agents.noKnowledge', 'No knowledge collections available.')"></span>
@@ -367,8 +381,8 @@ export const prerender = true;
           </div>
         </details>
 
-        <!-- Channels: expose agent outside Console -->
-        <details class="g2-sec g2-aedit__fold" open data-aedit-sec="channels" data-testid="v2-agent-edit-channels" x-show="editing">
+        <!-- Channels: expose agent outside Console (closed by default; API/Embed nested) -->
+        <details class="g2-sec g2-aedit__fold" data-aedit-sec="channels" data-testid="v2-agent-edit-channels" x-show="editing">
           <summary class="g2-sec__head g2-aedit__fold-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('agentChannels.title', 'Channels')"></h2>
@@ -390,18 +404,19 @@ export const prerender = true;
               </div>
             </div>
 
-            <div class="g2-achan__grid">
+            <div class="g2-achan__nested">
               <!-- API pack -->
-              <article class="g2-achan__card" data-testid="v2-agent-channel-api-pack">
-                <header class="g2-achan__card-head">
+              <details class="g2-achan__subfold" data-testid="v2-agent-channel-api-pack">
+                <summary class="g2-achan__subfold-sum">
                   <div>
                     <h3 class="g2-achan__card-title" x-text="t('agentChannels.apiTitle', 'API')"></h3>
                     <p class="g2-achan__card-sub" x-text="t('agentChannels.apiSub', 'Your backend calls Gratia with a key scoped to this agent.')"></p>
                   </div>
                   <button type="button" class="g2-btn g2-btn--primary g2-btn--sm" :disabled="channelBusy"
-                    @click="createChannel('api')" data-testid="v2-agent-channel-api-create"
+                    @click.stop="createChannel('api')" data-testid="v2-agent-channel-api-create"
                     x-text="t('agentChannels.createApi', 'Create API key')"></button>
-                </header>
+                </summary>
+                <div class="g2-achan__subfold-body">
                 <div class="g2-achan__meta">
                   <div class="g2-field">
                     <span class="g2-field__label">POST</span>
@@ -431,19 +446,21 @@ export const prerender = true;
                 </template>
                 <p class="g2-field__hint" x-show="!channels.some(c => c.kind === 'api')"
                   x-text="t('agentChannels.apiEmpty', 'No scoped keys yet. Create one to get a ch_* secret (shown once).')"></p>
-              </article>
+                </div>
+              </details>
 
               <!-- Web embed -->
-              <article class="g2-achan__card" data-testid="v2-agent-channel-embed-pack">
-                <header class="g2-achan__card-head">
+              <details class="g2-achan__subfold" data-testid="v2-agent-channel-embed-pack">
+                <summary class="g2-achan__subfold-sum">
                   <div>
                     <h3 class="g2-achan__card-title" x-text="t('agentChannels.embedTitle', 'Web embed')"></h3>
                     <p class="g2-achan__card-sub" x-text="t('agentChannels.embedSub', 'Paste an iframe on your site. Visitors chat with this agent only.')"></p>
                   </div>
                   <button type="button" class="g2-btn g2-btn--primary g2-btn--sm" :disabled="channelBusy"
-                    @click="openEmbedCreate()" data-testid="v2-agent-channel-embed-create"
+                    @click.stop="openEmbedCreate()" data-testid="v2-agent-channel-embed-create"
                     x-text="t('agentChannels.createEmbed', 'Create embed')"></button>
-                </header>
+                </summary>
+                <div class="g2-achan__subfold-body">
                 <div class="g2-achan__embed-form" x-show="embedDraftOpen" x-cloak>
                   <div class="g2-field">
                     <span class="g2-field__label" x-text="t('common.name', 'Name')"></span>
@@ -481,7 +498,8 @@ export const prerender = true;
                 </template>
                 <p class="g2-field__hint" x-show="!channels.some(c => c.kind === 'web_embed')"
                   x-text="t('agentChannels.embedEmpty', 'No embeds yet. Create one to get an iframe snippet.')"></p>
-              </article>
+                </div>
+              </details>
             </div>
 
             <!-- Show-once secret modal -->
@@ -602,6 +620,7 @@ export const prerender = true;
                 <label class="g2-field">
                   <span class="g2-field__label" x-text="t('agents.maxToolRounds', 'Max tool rounds')"></span>
                   <input x-model.number="form.maxToolRounds" type="number" min="0" :placeholder="t('agents.egToolRounds', 'e.g. 8 (10 default)')" class="g2-input" @input="checkDirty()" />
+                  <span class="g2-field__hint" x-text="t('agents.maxToolRoundsHint', 'One round = one model turn that may call several tools.')"></span>
                 </label>
                 <label class="g2-field">
                   <span class="g2-field__label" x-text="t('agents.doomLoopThreshold', 'Doom-loop threshold')"></span>
@@ -708,7 +727,6 @@ export const prerender = true;
             <p class="g2-field__hint" x-show="dirty" x-cloak x-text="t('agentEdit.unsavedHint', 'You have unsaved changes — Save to keep them.')"></p>
             <div class="g2-aedit__side-btns">
               <button type="button" class="g2-btn g2-btn--sm" x-show="dirty" @click="discardChanges()" x-text="t('common.cancel', 'Cancel')"></button>
-              <button type="submit" class="g2-btn g2-btn--primary" :disabled="saving || loading" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))"></button>
             </div>
           </div>
         </div>
@@ -861,6 +879,11 @@ export const prerender = true;
         <div>
           <h2 class="g2-aedit__try-title" x-text="t('agentEdit.tryTitle', 'Try agent')"></h2>
           <p class="g2-aedit__try-sub" x-text="t('agentEdit.trySub', 'Runs the last saved config. Save before testing edits.')"></p>
+          <div class="g2-aedit__try-widths" x-show="tryOpen">
+            <button type="button" class="g2-btn g2-btn--sm" :class="{ 'is-active': tryWidth === 420 }" @click="setTryWidth(420)">S</button>
+            <button type="button" class="g2-btn g2-btn--sm" :class="{ 'is-active': tryWidth === 560 }" @click="setTryWidth(560)">M</button>
+            <button type="button" class="g2-btn g2-btn--sm" :class="{ 'is-active': tryWidth === 720 }" @click="setTryWidth(720)">L</button>
+          </div>
         </div>
         <div class="g2-aedit__try-head-actions">
           <button type="button" class="g2-btn g2-btn--sm" :disabled="tryBusy" @click="resetTry()"
@@ -878,12 +901,27 @@ export const prerender = true;
           <div class="g2-aedit__try-msg" :data-role="m.role">
             <span class="g2-aedit__try-role"
               x-text="m.role === 'user' ? t('playground.you', 'You') : t('common.agent', 'Agent')"></span>
+            <div class="g2-try-activity" x-show="m.role === 'assistant' && tryActivitySteps(m).length" x-cloak>
+              <div class="g2-try-activity__title">Activity</div>
+              <template x-for="s in tryActivitySteps(m)" :key="s.id || s.seq">
+                <div class="g2-try-activity__item" :class="{ 'g2-try-activity__item--running': s.status === 'running' }"
+                  data-testid="v2-agent-edit-try-activity" x-text="s.label"></div>
+              </template>
+            </div>
             <div class="g2-aedit__try-content" x-text="m.content || ''"></div>
             <div class="g2-aedit__try-atts" x-show="tryMsgAttachments(m).length">
               <template x-for="att in tryMsgAttachments(m)" :key="att.id || att.file_name">
                 <a :href="tryAttachmentURL(att)" target="_blank" rel="noopener" class="g2-aedit__try-att">
                   <img x-show="tryIsImageAtt(att)" :src="tryAttachmentURL(att)" :alt="att.file_name || att.name || 'image'" loading="lazy" />
                 </a>
+              </template>
+            </div>
+            <div class="g2-try-cites" x-show="m.role === 'assistant' && tryCitations(m).length" data-testid="v2-agent-edit-try-citations">
+              <template x-for="(c, ci) in tryCitations(m)" :key="c.chunk_id || ci">
+                <span class="g2-try-cite" :title="c.snippet || ''">
+                  <span class="g2-badge" x-text="(c.via || c.Via) === 'web' ? 'Web' : 'Knowledge'"></span>
+                  <span class="g2-try-cite__name" x-text="c.file_name || c.name || c.chunk_id || 'Source'"></span>
+                </span>
               </template>
             </div>
             <div class="g2-try-strip" x-show="m.role === 'assistant' && tryStrip(m)" data-testid="v2-agent-edit-try-strip">
@@ -893,8 +931,8 @@ export const prerender = true;
             </div>
           </div>
         </template>
-        <p x-show="tryBusy && tryStreaming" class="g2-aedit__try-pending"
-          x-text="t('playground.waitingReply', 'Waiting for response')"></p>
+        <p x-show="tryBusy" class="g2-aedit__try-pending"
+          x-text="tryStreaming ? t('playground.waitingReply', 'Waiting for response') : 'Thinking…'"></p>
       </div>
       <p x-show="tryError" x-cloak class="g2-error g2-aedit__try-error" x-text="tryError"
         data-testid="v2-agent-edit-try-error"></p>
@@ -913,7 +951,9 @@ export const prerender = true;
           data-testid="v2-agent-edit-try-attach"
           :title="t('playground.attachImage', 'Attach image')"
           :aria-label="t('playground.attachImage', 'Attach image')"
-          @click="$el.previousElementSibling.click()">📎</button>
+          @click="$el.previousElementSibling.click()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
         <textarea
           class="g2-input g2-aedit__try-input"
           rows="2"
@@ -1064,7 +1104,7 @@ export const prerender = true;
     }
 
     /* Try drawer (Foundry-style right panel) */
-    .g2-page--try-open { padding-right: min(420px, 100vw); }
+    .g2-page--try-open { padding-right: min(var(--g2-try-w, 420px), 100vw); }
     .g2-aedit__try {
       position: fixed;
       top: 48px; /* below .g2-banner */
@@ -1072,7 +1112,7 @@ export const prerender = true;
       z-index: 40;
       display: flex;
       flex-direction: column;
-      width: min(420px, 100vw);
+      width: min(var(--g2-try-w, 420px), 100vw);
       height: calc(100vh - 48px);
       height: calc(100dvh - 48px);
       background: var(--g2-surface);
@@ -1094,7 +1134,17 @@ export const prerender = true;
     }
     .g2-aedit__try-title { margin: 0; font-size: 1rem; font-weight: 700; }
     .g2-aedit__try-sub { margin: 0.25rem 0 0; font-size: 0.75rem; color: var(--g2-text-3); max-width: 16rem; }
+    .g2-aedit__try-widths { display: flex; gap: 0.25rem; margin-top: 0.35rem; }
+    .g2-aedit__try-widths .g2-btn.is-active { border-color: var(--g2-accent, var(--g2-brand)); }
     .g2-aedit__try-head-actions { display: flex; align-items: center; gap: 0.35rem; flex-shrink: 0; }
+    .g2-achan__nested { display: flex; flex-direction: column; gap: 0.65rem; }
+    .g2-achan__subfold { border: 1px solid var(--g2-border); border-radius: 8px; background: var(--g2-surface); padding: 0.35rem 0.75rem 0.55rem; }
+    .g2-achan__subfold-sum { display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start; cursor: pointer; list-style: none; padding: 0.35rem 0; }
+    .g2-achan__subfold-sum::-webkit-details-marker { display: none; }
+    .g2-achan__subfold-body { padding-top: 0.35rem; }
+    .g2-chip--with-link { display: inline-flex; align-items: center; gap: 0.15rem; }
+    .g2-chip__label { display: inline-flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+    .g2-chip__open { width: 22px; height: 22px; padding: 0; flex-shrink: 0; }
     .g2-aedit__try-thread {
       flex: 1;
       overflow: auto;

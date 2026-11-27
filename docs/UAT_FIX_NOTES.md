@@ -187,7 +187,7 @@ Depende de opción: S1 `S`/~50 copy · S3 `M`/~300 · S2/S4 `L`/~500+ (handlers,
 
 | | |
 |--|--|
-| **Estado** | `discuss` |
+| **Estado** | `done` — Models Try: waiting row, Esc, persist session, embed hide Try, SVG attach |
 | **Superficie** | Build → Models · `/admin/build/models/` · drawer Try |
 | **Prod** | [Models](https://gratiamesh.com/admin/build/models/) |
 
@@ -304,7 +304,7 @@ Test path fix `M` / ~100–200 · Discovery D2 `M` / ~200 · Direct URL field `S
 
 | | |
 |--|--|
-| **Estado** | `discuss` |
+| **Estado** | `done` — Agents list Try+name; editor Save top-only; Channels closed+nested; Try waiting/resize/latency s |
 | **Superficie** | Build → Agents · `/admin/build/agents/` · edit `/admin/build/agents/edit` |
 | **Prod** | [Agents](https://gratiamesh.com/admin/build/agents/) |
 
@@ -407,27 +407,27 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [ ] UAT-001 Data Intelligence vs Graph nodes: ¿hide DI on graph? ¿glossary ≠ graph entities?
 - [ ] UAT-002 simplificación Datasources/Retrievers (S1–S5)
 - [ ] UAT-002 ¿Data Agents siguen siendo el “porqué” de datasources SQL?
-- [ ] UAT-003 pending indicator vs SSE reasoning en Try
-- [ ] UAT-003 persist conversación: memoria vs sessionStorage vs siempre new
-- [ ] UAT-003 Esc + icon attach (¿también Agents Try?)
+- [x] UAT-003 pending indicator vs SSE reasoning en Try
+- [x] UAT-003 persist conversación: memoria vs sessionStorage vs siempre new
+- [x] UAT-003 Esc + icon attach (¿también Agents Try?)
 - [ ] UAT-004 Test provider: feedback inline + probe direct-aware
 - [ ] UAT-004 Discovery: D1 / D2 / D3
 - [ ] UAT-004 Direct: campo `base_url` visible/editable en Providers
-- [ ] UAT-005 Try listado vs deep-link `?try=1`
-- [ ] UAT-005 resize drawer: drag vs presets
+- [x] UAT-005 Try listado vs deep-link `?try=1`
+- [x] UAT-005 resize drawer: drag vs presets
 - [ ] UAT-005 trace tools: ~~race reload~~ — tools OK en Trace (UAT-006); latency 0 ms es bug real
-- [ ] UAT-005 Channels nested accordion + closed default
+- [x] UAT-005 Channels nested accordion + closed default
 - [ ] UAT-005 curl: ¿reproducir fallo o solo smoke on create?
-- [ ] UAT-006 Trace accordion Tool/Graph/Knowledge + nested items
-- [ ] UAT-006 tool `latency_ms` persist + API field
-- [ ] UAT-006 Try activity steps (EN labels) like `/app`
-- [ ] UAT-006 Try citations chips
-- [ ] UAT-006 Knowledge chip → open ficha (`?id=` deep link)
-- [ ] UAT-007 copy/UX: round ≠ tool call; error names which cap; optional `max_tool_calls`
+- [x] UAT-006 Trace accordion Tool/Graph/Knowledge + nested items
+- [x] UAT-006 tool `latency_ms` persist + API field
+- [x] UAT-006 Try activity steps (EN labels) like `/app`
+- [x] UAT-006 Try citations chips
+- [x] UAT-006 Knowledge chip → open ficha (`?id=` deep link)
+- [x] UAT-007 copy/UX: round ≠ tool call; error names which cap; optional `max_tool_calls`
 - [ ] UAT-007 verify live `run_budget` JSON on agent that hit the stop (saved vs form)
-- [ ] UAT-008 outbound Actions menu: confirm open/clip/@click.outside on prod
-- [ ] UAT-008 toast + `res.ok` on Test / toggle / delete outbound
-- [ ] UAT-008 optional: chevron + `data-testid` parity with inbound Actions
+- [x] UAT-008 outbound Actions menu: confirm open/clip/@click.outside on prod
+- [x] UAT-008 toast + `res.ok` on Test / toggle / delete outbound
+- [x] UAT-008 optional: chevron + `data-testid` parity with inbound Actions
 - [ ] UAT-009 Blue Agent + Red Agent: scope, tools, knowledge, guardrails, seed vs template
 - [ ] UAT-009 Red: ethics/scope (own infra only) + run_budget / tool_policy hardening
 - [ ] UAT-010 investigate model-router (fallback, smart routing) vs Bifrost vs Gratia UI
@@ -443,7 +443,7 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 
 | | |
 |--|--|
-| **Estado** | `discuss` |
+| **Estado** | `done` — tool latency_ms persist+API; Trace accordions; Try activity+citations; knowledge ?id= open |
 | **Superficie** | Agent edit → Try · Details Trace · Knowledge & data |
 | **Corrige** | UAT-005: tools **sí** se ven en Trace (reproducido por usuario); el problema restante es latency + layout + activity/citations en el hilo |
 
@@ -517,7 +517,7 @@ Pedido: chips citations bajo respuesta assistant en Try (reusar patrón app, com
 
 | | |
 |--|--|
-| **Estado** | `discuss` |
+| **Estado** | `done` — distinct max tool rounds / LLM calls messages + UI hint |
 | **Superficie** | Agent Try / run budget · guardrails |
 | **Síntoma** | Pregunta “dime sobre Cherry y Crianza” → *“This agent reached the maximum number of steps for this run…”* + strip `76 tools · 1 kb · ~97s` · Timeline con muchas `search graph nodes` / `search knowledge` |
 
@@ -594,7 +594,7 @@ UI: “Max tool rounds” **sin** hint (doom-loop sí tiene hint de identical to
 
 | | |
 |--|--|
-| **Estado** | `discuss` (repro UI pendiente — stack local down + computerUse blocked en esta sesión) |
+| **Estado** | `done` — outbound Actions outside+chevron+testid; gmToast+res.ok on Test/toggle/delete/rotate |
 | **Superficie** | Operate → Webhooks → **Salientes** · `webhooks.astro` + `public/lib/admin/webhooks.js` |
 | **Síntoma** | “No puedo controlar los webhooks outbound, el action no funciona.” |
 

@@ -15,10 +15,13 @@
       sandboxes: [],
       sandboxLogsText: '',
 
+      tryWidth: 420,
+
       toggleTry() {
         if (!this.editing || !this.editingId) return;
         this.tryOpen = !this.tryOpen;
         if (this.tryOpen) {
+          this.initTryWidth();
           this.tryError = '';
           this._tryUnsavedHint(4500);
           if (!this.trySessionId) this.ensureTrySession();
@@ -172,7 +175,7 @@
         try {
           const res = await fetch('/api/v1/agents/' + this.editingId + '/run?stream=1', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'Accept-Language': 'en' },
             credentials: 'include',
             body: JSON.stringify({
               session_id: this.trySessionId,
@@ -263,6 +266,31 @@
 
       tryStrip(m) {
         return window.gmRunTrace ? window.gmRunTrace.compactStrip(m) : '';
+      },
+      formatToolLatency(ms) {
+        return window.gmRunTrace ? window.gmRunTrace.formatLatencyMs(ms) : (ms ? ms + ' ms' : '—');
+      },
+      tryActivitySteps(m) {
+        return window.gmAgentRunSSE ? window.gmAgentRunSSE.activitySteps(m) : (m && (m.steps || m.executionSteps)) || [];
+      },
+      tryCitations(m) {
+        return window.gmRunTrace ? window.gmRunTrace.citationsOf(m) : (m && m.citations) || [];
+      },
+      setTryWidth(px) {
+        const n = Math.max(360, Math.min(800, Number(px) || 420));
+        this.tryWidth = n;
+        try { localStorage.setItem('gm.tryDrawerWidth', String(n)); } catch (_e) { /* ignore */ }
+        if (typeof document !== 'undefined' && document.documentElement) {
+          document.documentElement.style.setProperty('--g2-try-w', n + 'px');
+        }
+      },
+      initTryWidth() {
+        let n = 420;
+        try {
+          const raw = localStorage.getItem('gm.tryDrawerWidth');
+          if (raw) n = Number(raw) || 420;
+        } catch (_e) { /* ignore */ }
+        this.setTryWidth(n);
       },
       async openTryTrace(m) {
         if (!window.gmRunTrace) return;

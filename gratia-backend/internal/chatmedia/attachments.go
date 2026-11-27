@@ -286,6 +286,7 @@ type ToolExecutionInput struct {
 	ToolType   string
 	MCPServer  string
 	MCPCommand string
+	LatencyMS  int64
 }
 
 // ResolveToolExecutions turns run-time tool hits into metadata maps.
@@ -317,6 +318,9 @@ func ResolveToolExecutions(hits []ToolExecutionInput) []map[string]string {
 		}
 		if v := strings.TrimSpace(h.MCPCommand); v != "" {
 			m["mcp_command"] = v
+		}
+		if h.LatencyMS > 0 {
+			m["latency_ms"] = strconv.FormatInt(h.LatencyMS, 10)
 		}
 		out = append(out, m)
 	}

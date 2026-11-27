@@ -295,6 +295,16 @@
           } finally {
             this.loading = false;
           }
+          this.openDetailFromQuery();
+        },
+
+        openDetailFromQuery() {
+          try {
+            const id = new URLSearchParams(window.location.search).get('id');
+            if (!id || !this.rows || !this.rows.length) return;
+            const row = this.rows.find((r) => String(r.id) === String(id));
+            if (row && typeof this.openDetail === 'function') this.openDetail(row);
+          } catch (_e) { /* ignore */ }
         },
 
         openCreate() {

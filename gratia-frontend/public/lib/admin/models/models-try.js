@@ -11,30 +11,49 @@
       tryError: '',
       tryLoading: false,
       tryPendingAttachments: [],
+      _tryCache: {},
 
       canTryModel(m) {
         if (!m) return false;
-        const type = String(m.type || m.Type || '').toLowerCase();
+        const kind = typeof this.type === 'function' ? this.type(m) : '';
+        if (kind === 'embeddings') return false;
+        const type = String(m.type || m.Type || kind || '').toLowerCase();
         if (type && type !== 'llm' && type !== 'chat') return false;
         return m.enabled !== false;
       },
 
       openTry(m) {
         if (!this.canTryModel(m)) return;
+        const id = String(m.id);
+        const cached = this._tryCache[id];
         this.tryModel = m;
         this.tryOpen = true;
         this.tryError = '';
-        this.trySessionId = '';
-        this.tryMessages = [];
-        this.tryDraft = '';
         this.clearTryPending();
-        this.ensureTrySession();
+        if (cached && cached.sessionId) {
+          this.trySessionId = cached.sessionId;
+          this.tryMessages = cached.messages || [];
+          this.tryDraft = cached.draft || '';
+          this.scrollTryToEnd();
+        } else {
+          this.trySessionId = '';
+          this.tryMessages = [];
+          this.tryDraft = '';
+          this.ensureTrySession();
+        }
         if (typeof document !== 'undefined' && document.body) {
           document.body.classList.add('g2-try-open');
         }
       },
 
       closeTry() {
+        if (this.tryModel && this.tryModel.id) {
+          this._tryCache[String(this.tryModel.id)] = {
+            sessionId: this.trySessionId,
+            messages: this.tryMessages,
+            draft: this.tryDraft,
+          };
+        }
         this.tryOpen = false;
         this.tryModel = null;
         this.clearTryPending();
@@ -79,6 +98,7 @@
 
       async resetTry() {
         if (this.tryBusy) return;
+        if (this.tryModel && this.tryModel.id) delete this._tryCache[String(this.tryModel.id)];
         this.trySessionId = '';
         this.tryMessages = [];
         this.tryDraft = '';

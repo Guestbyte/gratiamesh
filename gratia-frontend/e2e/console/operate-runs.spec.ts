@@ -39,7 +39,7 @@ test.describe('v2 operate agent runs', () => {
     await page.getByTestId('v2-operate-runs-detail').click();
     await expect(page.getByTestId('v2-operate-runs-trace-dialog')).toBeVisible();
     await expect(page.getByTestId('v2-operate-runs-tool-name')).toHaveText('search_knowledge');
-    await expect(page.getByTestId('v2-operate-runs-tool-latency')).toHaveText('1200 ms');
+    await expect(page.getByTestId('v2-operate-runs-tool-latency')).toHaveText('1.2 s');
     await expect(page.getByTestId('v2-operate-runs-knowledge-hit')).toContainText('kb-1');
     await expect(page.getByTestId('v2-operate-runs-trace-error')).toHaveText('transient_timeout');
   });

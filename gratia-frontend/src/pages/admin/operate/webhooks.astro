@@ -120,7 +120,7 @@ export const prerender = true;
                 <button type="button" class="g2-btn g2-btn--sm" @click="copyText(hookURL(row))" x-text="t('common.copy', 'Copy')"></button>
               </td>
               <td class="g2-table__td-actions">
-                <div class="g2-menu" @click.outside="actionMenu = ''">
+                <div class="g2-menu" @click.outside="actionMenu = (actionMenu === row.id ? '' : actionMenu)">
                   <button
                     type="button"
                     class="g2-menu__trigger"
@@ -206,23 +206,26 @@ export const prerender = true;
                 <td class="g2-cell-mono"><span x-text="truncate(row.target_url, 48)"></span></td>
                 <td class="g2-cell-muted" x-text="(row.events || []).join(', ')"></td>
                 <td class="g2-table__td-actions">
-                  <div class="g2-menu" @click.outside="outboundActionMenu = ''">
+                  <div class="g2-menu" @click.outside="outboundActionMenu = (outboundActionMenu === row.id ? '' : outboundActionMenu)">
                     <button
                       type="button"
                       class="g2-menu__trigger"
                       :class="{ 'g2-menu__trigger--open': outboundActionMenu === row.id }"
                       @click="outboundActionMenu = outboundActionMenu === row.id ? '' : row.id"
-                      x-text="t('common.actions', 'Actions')"
-                    ></button>
+                      :data-testid="'v2-webhooks-outbound-actions-' + row.id"
+                    >
+                      <span x-text="t('common.actions', 'Actions')"></span>
+                      <svg class="g2-menu__chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </button>
                     <div
                       x-show="outboundActionMenu === row.id"
                       class="g2-menu__panel"
                       :class="{ 'g2-menu__panel--open': outboundActionMenu === row.id }"
                       role="menu"
                     >
-                      <button type="button" class="g2-menu__item" @click="openOutboundDetail(row); outboundActionMenu = ''" x-text="t('webhooks.deliveries', 'Deliveries')"></button>
-                      <button type="button" class="g2-menu__item" @click="testOutbound(row); outboundActionMenu = ''" x-text="t('webhooks.testSubscription', 'Test')"></button>
-                      <button type="button" class="g2-menu__item" @click="openOutboundEdit(row); outboundActionMenu = ''" x-text="t('common.edit', 'Edit')"></button>
+                      <button type="button" class="g2-menu__item" data-testid="v2-webhooks-outbound-deliveries" @click="openOutboundDetail(row); outboundActionMenu = ''" x-text="t('webhooks.deliveries', 'Deliveries')"></button>
+                      <button type="button" class="g2-menu__item" data-testid="v2-webhooks-outbound-test" @click="testOutbound(row); outboundActionMenu = ''" x-text="t('webhooks.testSubscription', 'Test')"></button>
+                      <button type="button" class="g2-menu__item" data-testid="v2-webhooks-outbound-edit" @click="openOutboundEdit(row); outboundActionMenu = ''" x-text="t('common.edit', 'Edit')"></button>
                       <button type="button" class="g2-menu__item" @click="rotateOutboundSecret(row); outboundActionMenu = ''" x-text="t('webhooks.rotate', 'Rotate secret')"></button>
                       <hr class="g2-menu__sep" />
                       <button type="button" class="g2-menu__item g2-menu__item--danger" @click="deleteOutbound(row); outboundActionMenu = ''" x-text="t('common.delete', 'Delete')"></button>

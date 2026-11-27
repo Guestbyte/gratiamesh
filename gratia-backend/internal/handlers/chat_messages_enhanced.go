@@ -33,6 +33,7 @@ type ToolCallInfo struct {
 	ToolType   string `json:"tool_type,omitempty"`
 	MCPServer  string `json:"mcp_server,omitempty"`
 	MCPCommand string `json:"mcp_command,omitempty"`
+	LatencyMS  int64  `json:"latency_ms,omitempty"`
 }
 
 type KnowledgeRef struct {
@@ -387,6 +388,20 @@ func parseMetadataExtra(metadata []byte) (reasoning string, knowledges []Knowled
 				if mcpCommand, ok := tm["mcp_command"].(string); ok {
 					ref.MCPCommand = mcpCommand
 				}
+				switch v := tm["latency_ms"].(type) {
+				case float64:
+					ref.LatencyMS = int64(v)
+				case int64:
+					ref.LatencyMS = v
+				case json.Number:
+					if n, err := v.Int64(); err == nil {
+						ref.LatencyMS = n
+					}
+				case string:
+					if n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil {
+						ref.LatencyMS = n
+					}
+				}
 				if ref.Name != "" {
 					tools = append(tools, ref)
 				}
@@ -429,6 +444,20 @@ func parseLegacyToolCalls(raw []byte) []ToolCallInfo {
 		}
 		if result, ok := item["result"].(string); ok {
 			ref.Result = result
+		}
+		switch v := item["latency_ms"].(type) {
+		case float64:
+			ref.LatencyMS = int64(v)
+		case int64:
+			ref.LatencyMS = v
+		case json.Number:
+			if n, err := v.Int64(); err == nil {
+				ref.LatencyMS = n
+			}
+		case string:
+			if n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil {
+				ref.LatencyMS = n
+			}
 		}
 		if ref.Name != "" {
 			out = append(out, ref)

@@ -352,6 +352,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(auth): harden OIDC redirects, issuers, and claims
 - fix(memory): provision project scope, settings RBAC, worker port cleanup
 
+## [Unreleased]
+
+## [0.17.3] - 2026-11-27
+
+### Fixes
+
+- fix(uat): outbound webhooks Actions menu, toast feedback, and res.ok handling
+- fix(guardrails): distinct max tool rounds vs LLM calls stop messages + editor hint
+- fix(trace): persist and show tool latency_ms; Trace accordions; strip latency in seconds
+- fix(ui): Agents/Models Try waiting, Esc, citations/activity, Channels fold, embed hide Try
+
+## [0.17.2] - 2026-11-27
+
+### Fixes
+
+- fix(ui): stop Alpine null-draft Expression Errors on Knowledge and detail overlays
+- fix(ui): keep Jobs/Operate overview/Sandboxes help modals inside x-data scope
+- fix(ui): name cmdk and assistant file inputs; restore Users form error state
+
 ## [0.17.1] - 2026-11-27
 
 ### Features
@@ -381,16 +400,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(ui): share Deep Mesh brand hex in brand.css
 - fix(i18n): Metrics subtitle matches usage dashboard
 
-## [0.17.2] - 2026-11-27
-
-### Fixes
-
-- fix(ui): stop Alpine null-draft Expression Errors on Knowledge and detail overlays
-- fix(ui): keep Jobs/Operate overview/Sandboxes help modals inside x-data scope
-- fix(ui): name cmdk and assistant file inputs; restore Users form error state
-
-## [Unreleased]
-
 ## [0.17.0] - 2026-11-27
 
 ### Features
@@ -403,7 +412,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(vault): visible secrets list query (no DISTINCT/ORDER BY mismatch)
 - fix(deploy): mount Vault KEK on VPS compose api
-
 
 ## [0.8.5] - 2026-11-16
 
