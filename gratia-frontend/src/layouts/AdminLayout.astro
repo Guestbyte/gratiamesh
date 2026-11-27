@@ -82,6 +82,7 @@ const railItems: Record<string, RailItem[]> = {
     { id: 'SSO', label: 'Sign-in', href: '/admin/manage/sso', available: true, perm: 'settings.manage', group: 'Access' },
     { id: 'Settings', label: 'Settings', href: '/admin/manage/settings', available: true, perm: 'settings.read', group: 'Platform' },
     { id: 'ImportExport', label: 'Import / Export', href: '/admin/manage/import-export', available: true, perm: 'import_export.manage', group: 'Platform' },
+    { id: 'Vault', label: 'Vault', href: '/admin/manage/vault', available: true, perm: ['secrets.read', 'secrets.read_all_metadata', 'secrets.own', 'secrets.bind_shared', 'secrets.manage'], group: 'Platform' },
     { id: 'Audit', label: 'Audit', href: '/admin/manage/audit', available: true, perm: 'audit.read', group: 'Platform' },
   ],
 };
@@ -140,6 +141,7 @@ const i18nKeyOf = (label) => {
     'Sign-in': 'common.sso',
     RBAC: 'common.rbac',
     ImportExport: 'importExport.title', 'Import / Export': 'importExport.title',
+    Vault: 'common.vault',
     Audit: 'common.audit',
     'API Docs': 'footer.apiDocs', 'OpenAPI': 'footer.openapi',
     'Log out': 'common.logOut', 'Projects': 'banner.projects', 'Search…': 'common.search',

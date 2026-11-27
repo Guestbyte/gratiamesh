@@ -1,0 +1,657 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Vault" activeSection="Manage" activeRail="Vault">
+  <PageStyles />
+  <div class="g2-page" x-data="g2Vault()" x-init="init()">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-i18n="vault.title"><span data-i18n="vault.title">Vault</span></h1>
+        </div>
+        <p class="g2-page__sub" data-i18n="vault.subtitle">
+          <span data-i18n="vault.subtitle">Store credentials once and grant their use without revealing their values.</span>
+        </p>
+      </div>
+      <button
+        type="button"
+        class="g2-btn g2-btn--primary"
+        x-show="canOwn"
+        x-cloak
+        @click="openCreate()"
+        data-testid="v2-vault-new"
+      >+ <span data-i18n="vault.newSecret">New secret</span></button>
+    </header>
+
+    <div class="g2-kpis g2-kpis--filters" data-testid="v2-vault-kpis">
+      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter === '' }" :aria-pressed="statusFilter === ''" @click="statusFilter = ''" data-testid="v2-vault-kpi-all">
+        <span class="g2-kpi__label" x-text="t('common.total', 'Total')"></span>
+        <span class="g2-kpi__value" x-text="secrets.length"></span>
+      </button>
+      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter === 'active' }" :aria-pressed="statusFilter === 'active'" @click="statusFilter = 'active'" data-testid="v2-vault-kpi-active">
+        <span class="g2-kpi__label" x-text="t('common.enabled', 'Active')"></span>
+        <span class="g2-kpi__value" x-text="countStatus('active')"></span>
+      </button>
+      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter === 'disabled' }" :aria-pressed="statusFilter === 'disabled'" @click="statusFilter = 'disabled'" data-testid="v2-vault-kpi-disabled">
+        <span class="g2-kpi__label" x-text="t('common.disabled', 'Disabled')"></span>
+        <span class="g2-kpi__value" x-text="countStatus('disabled')"></span>
+      </button>
+      <button type="button" class="g2-kpi g2-kpi--filter" :class="{ 'g2-kpi--active': statusFilter === 'unbound' }" :aria-pressed="statusFilter === 'unbound'" @click="statusFilter = 'unbound'" data-testid="v2-vault-kpi-unbound">
+        <span class="g2-kpi__label" x-text="t('vault.unbound', 'Unbound')"></span>
+        <span class="g2-kpi__value" x-text="countUnbound()"></span>
+      </button>
+    </div>
+
+    <div class="g2-toolbar">
+      <div class="g2-toolbar__search">
+        <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
+        <input type="search" class="g2-input" x-model="q" :placeholder="t('vault.searchPlaceholder', 'Filter by name…')" data-testid="v2-vault-search" />
+      </div>
+      <select x-model="typeFilter" class="g2-input g2-input--select" data-testid="v2-vault-type">
+        <option value="" x-text="t('vault.allTypes', 'All types')"></option>
+        <option value="bearer">bearer</option>
+        <option value="api_key_header">api_key_header</option>
+        <option value="basic_password">basic_password</option>
+        <option value="opaque">opaque</option>
+      </select>
+      <span class="g2-toolbar__count" x-text="t('common.countOf', '{n} of {m}', { n: filtered.length, m: secrets.length })"></span>
+    </div>
+
+    <div class="g2-table-wrap">
+      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+      <table x-show="!loading && filtered.length" class="g2-table" data-testid="v2-vault-table">
+        <thead>
+          <tr>
+            <th data-i18n="vault.colName">Name</th>
+            <th data-i18n="vault.colType">Type</th>
+            <th data-i18n="vault.colStatus">Status</th>
+            <th data-i18n="vault.colUsedBy">Used by</th>
+            <th data-i18n="vault.colLastUsed">Last used</th>
+            <th class="g2-table__th-actions" data-i18n="vault.colActions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <template x-for="s in filtered" :key="s.id">
+            <tr>
+              <td>
+                <strong class="g2-cell-name" x-text="s.name"></strong>
+                <div class="g2-cell-muted" x-text="s.display_name || s.displayName || ''"></div>
+              </td>
+              <td><span class="g2-badge g2-badge--neutral" x-text="s.credential_type || s.credentialType"></span></td>
+              <td>
+                <span class="g2-status" :class="(s.status === 'active') ? 'ok' : 'off'" x-text="s.status"></span>
+              </td>
+              <td x-text="s.binding_count ?? s.bindingCount ?? 0"></td>
+              <td class="g2-cell-muted" x-text="fmtRel(s.last_used_at || s.lastUsedAt)"></td>
+              <td class="g2-table__td-actions">
+                <button type="button" class="g2-icon-btn" title="Open" @click="openDetail(s)" data-testid="v2-vault-open">👁</button>
+                <button type="button" class="g2-icon-btn" title="Bind" x-show="canBind" x-cloak @click="openBind(s)" data-testid="v2-vault-bind">🔗</button>
+                <button type="button" class="g2-icon-btn" title="Rotate" x-show="canOwn" x-cloak @click="openRotate(s)" data-testid="v2-vault-rotate">↻</button>
+                <button type="button" class="g2-icon-btn" title="Disable" x-show="canManage && s.status === 'active'" x-cloak @click="disableSecret(s)" data-testid="v2-vault-disable">⏸</button>
+                <button type="button" class="g2-icon-btn" title="Enable" x-show="canManage && s.status === 'disabled'" x-cloak @click="enableSecret(s)" data-testid="v2-vault-enable">▶</button>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Delete" x-show="canManage" x-cloak @click="deleteSecret(s)" data-testid="v2-vault-delete">🗑</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <div x-show="!loading && !filtered.length" class="g2-empty" data-testid="v2-vault-empty">
+        <p data-i18n="vault.empty">No secrets yet. Create a secret, then bind it to a sandbox or tool.</p>
+        <button type="button" class="g2-btn g2-btn--primary" x-show="canOwn" x-cloak @click="openCreate()" data-testid="v2-vault-empty-new">+ New secret</button>
+      </div>
+    </div>
+
+    <!-- Create -->
+    <div x-show="createOpen" x-cloak class="g2-overlay" @click.self="closeCreate()" data-testid="v2-vault-create-modal">
+      <div class="g2-dialog" role="dialog" aria-modal="true" aria-label="New secret">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('vault.modalTitleNew', 'New secret')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeCreate()" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="createSecret()">
+          <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+            <label class="g2-field__label" for="vault-name">Name*</label>
+            <input id="vault-name" x-model="createForm.name" type="text" class="g2-input" required pattern="[a-z0-9][a-z0-9/_-]{0,127}" data-testid="v2-vault-form-name" />
+          </div>
+          <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+            <label class="g2-field__label" for="vault-display">Display name</label>
+            <input id="vault-display" x-model="createForm.display_name" type="text" class="g2-input" data-testid="v2-vault-form-display" />
+          </div>
+          <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+            <label class="g2-field__label" for="vault-type">Credential type*</label>
+            <select id="vault-type" x-model="createForm.credential_type" class="g2-input g2-input--select" data-testid="v2-vault-form-type">
+              <option value="bearer">Bearer token</option>
+              <option value="api_key_header">API key header</option>
+              <option value="basic_password">Basic password</option>
+              <option value="opaque">Opaque</option>
+            </select>
+          </div>
+          <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+            <label class="g2-field__label" for="vault-value">Value*</label>
+            <input
+              id="vault-value"
+              x-model="createForm.value"
+              type="password"
+              class="g2-input"
+              required
+              autocomplete="new-password"
+              spellcheck="false"
+              autocapitalize="none"
+              data-testid="v2-vault-form-value"
+            />
+            <p class="g2-field__hint" data-i18n="vault.valueOnceHint">You will not see this value again. Rotate to replace.</p>
+          </div>
+          <p class="g2-field__error" x-show="error" x-text="error" data-testid="v2-vault-form-error"></p>
+        </form>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="closeCreate()" x-text="t('common.cancel', 'Cancel')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" :disabled="saving" @click="createSecret()" data-testid="v2-vault-form-submit" x-text="saving ? t('common.saving', 'Saving…') : t('vault.createSecret', 'Create secret')"></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Ack after create -->
+    <div x-show="ackOpen" x-cloak class="g2-overlay" @click.self="ackOpen = false" data-testid="v2-vault-ack-modal">
+      <div class="g2-dialog" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('vault.ackTitle', 'Secret stored')"></h2>
+          <button type="button" class="g2-icon-btn" @click="ackOpen = false" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p data-i18n="vault.ackBody">Secret stored. It cannot be retrieved. Bind it to a consumer next.</p>
+        </div>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="ackOpen = false" data-testid="v2-vault-ack-done" x-text="t('common.close', 'Done')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" @click="ackBindNow()" data-testid="v2-vault-ack-bind" x-text="t('vault.bindNow', 'Bind now')"></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Detail -->
+    <div x-show="detailOpen" x-cloak class="g2-overlay" @click.self="detailOpen = false" data-testid="v2-vault-detail-modal">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="detail?.name || ''"></h2>
+          <button type="button" class="g2-icon-btn" @click="detailOpen = false" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" x-show="detail">
+          <p class="g2-cell-muted">
+            <span x-text="detail?.credential_type || detail?.credentialType"></span>
+            · <span x-text="detail?.status"></span>
+            · v<span x-text="detail?.version || '—'"></span>
+            · Last used <span x-text="fmtRel(detail?.last_used_at || detail?.lastUsedAt)"></span>
+          </p>
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.75rem 0">
+            <button type="button" class="g2-btn g2-btn--sm" x-show="canOwn" x-cloak @click="openRotate(detail)" data-testid="v2-vault-detail-rotate" x-text="t('vault.rotate', 'Replace credential value')"></button>
+            <button type="button" class="g2-btn g2-btn--sm" x-show="canBind" x-cloak @click="openBind(detail)" data-testid="v2-vault-detail-bind">Bind…</button>
+            <button type="button" class="g2-btn g2-btn--sm" x-show="canManage && detail?.status === 'active'" x-cloak @click="disableSecret(detail)" data-testid="v2-vault-detail-disable">Disable</button>
+            <button type="button" class="g2-btn g2-btn--sm" x-show="canManage && detail?.status === 'disabled'" x-cloak @click="enableSecret(detail)" data-testid="v2-vault-detail-enable">Enable</button>
+            <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" x-show="canManage" x-cloak @click="deleteSecret(detail)" data-testid="v2-vault-detail-delete">Delete</button>
+          </div>
+          <h3 style="font-size:0.9rem;margin:1rem 0 0.5rem" data-i18n="vault.bindings">Bindings</h3>
+          <table class="g2-table" x-show="(detailBindings || []).length" data-testid="v2-vault-bindings-table">
+            <thead>
+              <tr>
+                <th>Consumer</th>
+                <th>Purpose</th>
+                <th>Alias</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="b in detailBindings" :key="b.id">
+                <tr>
+                  <td><span x-text="b.consumer_kind || b.consumerKind"></span> <span class="g2-cell-mono" x-text="short((b.consumer_id || b.consumerId || ''))"></span></td>
+                  <td x-text="b.purpose"></td>
+                  <td x-text="b.alias || '—'"></td>
+                  <td>
+                    <button type="button" class="g2-icon-btn g2-icon-btn--danger" title="Unbind" x-show="canBind" x-cloak @click="unbind(b)" data-testid="v2-vault-unbind">✕</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <p class="g2-empty" x-show="!(detailBindings || []).length" data-testid="v2-vault-bindings-empty">No bindings.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rotate -->
+    <div x-show="rotateOpen" x-cloak class="g2-overlay" @click.self="closeRotate()" data-testid="v2-vault-rotate-modal">
+      <div class="g2-dialog" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('vault.rotate', 'Replace credential value')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeRotate()" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="rotateSecret()">
+          <p class="g2-field__hint" data-i18n="vault.rotateHint">Gratia stops using the previous value. Revoke it at the provider separately.</p>
+          <label class="g2-field__label" for="vault-rotate-value">New value*</label>
+          <input
+            id="vault-rotate-value"
+            x-model="rotateValue"
+            type="password"
+            class="g2-input"
+            required
+            autocomplete="new-password"
+            spellcheck="false"
+            autocapitalize="none"
+            data-testid="v2-vault-rotate-value"
+          />
+          <p class="g2-field__error" x-show="error" x-text="error"></p>
+        </form>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="closeRotate()" x-text="t('common.cancel', 'Cancel')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" :disabled="saving" @click="rotateSecret()" data-testid="v2-vault-rotate-submit" x-text="saving ? t('common.saving', 'Saving…') : t('vault.rotateSubmit', 'Replace value')"></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- Bind -->
+    <div x-show="bindOpen" x-cloak class="g2-overlay" @click.self="closeBind()" data-testid="v2-vault-bind-modal">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="t('vault.bindTitle', 'Bind secret')"></h2>
+          <button type="button" class="g2-icon-btn" @click="closeBind()" aria-label="Close">✕</button>
+        </header>
+        <form class="g2-dialog__body" @submit.prevent="bindSecret()">
+          <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+            <label class="g2-field__label">Consumer type*</label>
+            <select x-model="bindForm.consumer_kind" class="g2-input g2-input--select" data-testid="v2-vault-bind-kind">
+              <option value="sandbox">Sandbox</option>
+              <option value="tool">Tool</option>
+              <option value="datasource">Datasource</option>
+              <option value="agent">Agent</option>
+              <option value="knowledge">Knowledge</option>
+              <option value="webhook_trigger">Webhook trigger</option>
+              <option value="webhook_subscription">Webhook subscription</option>
+              <option value="llm_provider">LLM provider</option>
+              <option value="app_setting">App setting</option>
+            </select>
+          </div>
+          <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+            <label class="g2-field__label">Consumer ID*</label>
+            <input x-model="bindForm.consumer_id" type="text" class="g2-input" required placeholder="UUID" data-testid="v2-vault-bind-consumer" />
+          </div>
+          <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+            <label class="g2-field__label">Purpose*</label>
+            <select x-model="bindForm.purpose" class="g2-input g2-input--select" data-testid="v2-vault-bind-purpose">
+              <option value="http_outbound">http_outbound</option>
+              <option value="mcp_auth">mcp_auth</option>
+              <option value="tool_config">tool_config</option>
+              <option value="provider_key">provider_key</option>
+              <option value="connector">connector</option>
+              <option value="webhook_hmac">webhook_hmac</option>
+              <option value="smtp_password">smtp_password</option>
+              <option value="opaque">opaque</option>
+            </select>
+          </div>
+          <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+            <label class="g2-field__label">Alias</label>
+            <input x-model="bindForm.alias" type="text" class="g2-input" data-testid="v2-vault-bind-alias" />
+          </div>
+          <template x-if="bindForm.purpose === 'http_outbound'">
+            <div>
+              <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+                <label class="g2-field__label">Origins* (comma-separated https://host:port)</label>
+                <input x-model="bindForm.origins" type="text" class="g2-input" data-testid="v2-vault-bind-origins" placeholder="https://api.example.com:443" />
+              </div>
+              <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+                <label class="g2-field__label">Methods*</label>
+                <input x-model="bindForm.methods" type="text" class="g2-input" data-testid="v2-vault-bind-methods" placeholder="GET, POST" />
+              </div>
+              <div class="g2-row" style="display:block;margin-bottom:0.75rem">
+                <label class="g2-field__label">Path prefixes*</label>
+                <input x-model="bindForm.path_prefixes" type="text" class="g2-input" data-testid="v2-vault-bind-paths" placeholder="/v1/" />
+              </div>
+            </div>
+          </template>
+          <p class="g2-field__error" x-show="error" x-text="error"></p>
+        </form>
+        <footer class="g2-dialog__footer">
+          <button type="button" class="g2-btn" @click="closeBind()" x-text="t('common.cancel', 'Cancel')"></button>
+          <button type="button" class="g2-btn g2-btn--primary" :disabled="saving" @click="bindSecret()" data-testid="v2-vault-bind-submit" x-text="saving ? t('common.saving', 'Saving…') : t('vault.bind', 'Bind')"></button>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <style>
+    .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; }
+    .g2-field__label { display:block; font-size:0.85rem; font-weight:500; margin-bottom:0.35rem; }
+    .g2-field__hint { font-size:0.75rem; color: var(--g2-text-3); margin-top:0.35rem; }
+    .g2-field__error { color: var(--g2-danger, #b91c1c); font-size:0.85rem; margin-top:0.5rem; }
+  </style>
+
+  <script is:inline>
+    document.addEventListener('alpine:init', () => {
+      Alpine.data('g2Vault', () => ({
+        loading: true,
+        saving: false,
+        error: '',
+        secrets: [],
+        q: '',
+        statusFilter: '',
+        typeFilter: '',
+        canOwn: false,
+        canBind: false,
+        canManage: false,
+        createOpen: false,
+        ackOpen: false,
+        ackSecret: null,
+        detailOpen: false,
+        detail: null,
+        detailBindings: [],
+        rotateOpen: false,
+        rotateTarget: null,
+        rotateValue: '',
+        bindOpen: false,
+        bindTarget: null,
+        createForm: { name: '', display_name: '', credential_type: 'bearer', value: '' },
+        bindForm: {
+          consumer_kind: 'sandbox',
+          consumer_id: '',
+          purpose: 'http_outbound',
+          alias: '',
+          origins: '',
+          methods: 'GET, POST',
+          path_prefixes: '/',
+        },
+
+        t(key, fallback, params) {
+          return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        short(id) {
+          const s = String(id || '');
+          return s.length > 8 ? s.slice(0, 8) : s;
+        },
+        fmtRel(raw) {
+          if (!raw) return '—';
+          try {
+            const d = new Date(raw);
+            if (Number.isNaN(d.getTime())) return '—';
+            const sec = Math.round((Date.now() - d.getTime()) / 1000);
+            if (sec < 60) return 'just now';
+            if (sec < 3600) return Math.floor(sec / 60) + 'm ago';
+            if (sec < 86400) return Math.floor(sec / 3600) + 'h ago';
+            return Math.floor(sec / 86400) + 'd ago';
+          } catch (_e) {
+            return '—';
+          }
+        },
+        bindingCount(s) {
+          return Number(s?.binding_count ?? s?.bindingCount ?? 0);
+        },
+        countStatus(st) {
+          return this.secrets.filter((s) => s.status === st).length;
+        },
+        countUnbound() {
+          return this.secrets.filter((s) => this.bindingCount(s) === 0).length;
+        },
+        get filtered() {
+          const q = this.q.trim().toLowerCase();
+          return this.secrets.filter((s) => {
+            if (this.statusFilter === 'active' && s.status !== 'active') return false;
+            if (this.statusFilter === 'disabled' && s.status !== 'disabled') return false;
+            if (this.statusFilter === 'unbound' && this.bindingCount(s) !== 0) return false;
+            const typ = s.credential_type || s.credentialType || '';
+            if (this.typeFilter && typ !== this.typeFilter) return false;
+            if (!q) return true;
+            const hay = (s.name + ' ' + (s.display_name || s.displayName || '')).toLowerCase();
+            return hay.includes(q);
+          });
+        },
+        clearValueFields() {
+          this.createForm.value = '';
+          this.rotateValue = '';
+          const el = document.getElementById('vault-value');
+          if (el) el.value = '';
+          const el2 = document.getElementById('vault-rotate-value');
+          if (el2) el2.value = '';
+        },
+        async init() {
+          try {
+            const meRes = await fetch('/api/v1/auth/me', { credentials: 'include' });
+            if (meRes.ok) {
+              const me = await meRes.json();
+              const p = me.permissions || [];
+              this.canOwn = p.includes('secrets.own') || p.includes('secrets.manage');
+              this.canBind = p.includes('secrets.own') || p.includes('secrets.bind_shared') || p.includes('secrets.manage');
+              this.canManage = p.includes('secrets.manage');
+            }
+          } catch (_e) { /* ignore */ }
+          await this.load();
+          const id = new URLSearchParams(window.location.search).get('id');
+          if (id) {
+            const s = this.secrets.find((x) => x.id === id);
+            if (s) await this.openDetail(s);
+          }
+        },
+        async load() {
+          this.loading = true;
+          try {
+            const res = await fetch('/api/v1/vault/secrets', { credentials: 'include' });
+            if (!res.ok) throw new Error('list failed');
+            const data = await res.json();
+            this.secrets = Array.isArray(data) ? data : (data.items || data.secrets || []);
+          } catch (_e) {
+            this.secrets = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+        openCreate() {
+          this.error = '';
+          this.createForm = { name: '', display_name: '', credential_type: 'bearer', value: '' };
+          this.createOpen = true;
+        },
+        closeCreate() {
+          this.createOpen = false;
+          this.clearValueFields();
+          this.error = '';
+        },
+        async createSecret() {
+          this.saving = true;
+          this.error = '';
+          const value = this.createForm.value;
+          try {
+            const res = await fetch('/api/v1/vault/secrets', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                name: this.createForm.name.trim(),
+                display_name: this.createForm.display_name.trim(),
+                credential_type: this.createForm.credential_type,
+                value,
+              }),
+            });
+            this.clearValueFields();
+            if (!res.ok) {
+              const t = await res.text();
+              throw new Error(t || 'create failed');
+            }
+            const created = await res.json();
+            this.createOpen = false;
+            this.ackSecret = created;
+            this.ackOpen = true;
+            await this.load();
+            if (window.gmToast) window.gmToast({ message: this.t('vault.createdToast', 'Secret stored'), type: 'success' });
+          } catch (e) {
+            this.clearValueFields();
+            this.error = e.message || 'create failed';
+          } finally {
+            this.saving = false;
+          }
+        },
+        ackBindNow() {
+          this.ackOpen = false;
+          if (this.ackSecret) this.openBind(this.ackSecret);
+        },
+        async openDetail(s) {
+          this.detail = s;
+          this.detailBindings = [];
+          this.detailOpen = true;
+          try {
+            const res = await fetch('/api/v1/vault/secrets/' + s.id, { credentials: 'include' });
+            if (res.ok) {
+              const data = await res.json();
+              this.detail = data.secret || data;
+              this.detailBindings = data.bindings || [];
+            }
+          } catch (_e) { /* ignore */ }
+        },
+        openRotate(s) {
+          this.rotateTarget = s;
+          this.rotateValue = '';
+          this.error = '';
+          this.rotateOpen = true;
+        },
+        closeRotate() {
+          this.rotateOpen = false;
+          this.clearValueFields();
+          this.error = '';
+        },
+        async rotateSecret() {
+          if (!this.rotateTarget) return;
+          this.saving = true;
+          this.error = '';
+          const value = this.rotateValue;
+          try {
+            const res = await fetch('/api/v1/vault/secrets/' + this.rotateTarget.id + '/rotate', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ value }),
+            });
+            this.clearValueFields();
+            if (!res.ok) throw new Error(await res.text() || 'rotate failed');
+            this.rotateOpen = false;
+            await this.load();
+            if (window.gmToast) window.gmToast({ message: this.t('vault.rotatedToast', 'Credential replaced'), type: 'success' });
+          } catch (e) {
+            this.clearValueFields();
+            this.error = e.message || 'rotate failed';
+          } finally {
+            this.saving = false;
+          }
+        },
+        openBind(s) {
+          this.bindTarget = s;
+          this.error = '';
+          this.bindForm = {
+            consumer_kind: 'sandbox',
+            consumer_id: '',
+            purpose: 'http_outbound',
+            alias: '',
+            origins: '',
+            methods: 'GET, POST',
+            path_prefixes: '/',
+          };
+          this.bindOpen = true;
+          this.detailOpen = false;
+        },
+        closeBind() {
+          this.bindOpen = false;
+          this.error = '';
+        },
+        splitCSV(s) {
+          return String(s || '').split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+        },
+        async bindSecret() {
+          if (!this.bindTarget) return;
+          this.saving = true;
+          this.error = '';
+          try {
+            const body = {
+              consumer_kind: this.bindForm.consumer_kind,
+              consumer_id: this.bindForm.consumer_id.trim(),
+              purpose: this.bindForm.purpose,
+              alias: this.bindForm.alias.trim(),
+            };
+            if (this.bindForm.purpose === 'http_outbound') {
+              body.destination = {
+                origins: this.splitCSV(this.bindForm.origins),
+                methods: this.splitCSV(this.bindForm.methods).map((m) => m.toUpperCase()),
+                path_prefixes: this.splitCSV(this.bindForm.path_prefixes),
+              };
+            }
+            const res = await fetch('/api/v1/vault/secrets/' + this.bindTarget.id + '/bindings', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            if (!res.ok) throw new Error(await res.text() || 'bind failed');
+            this.bindOpen = false;
+            await this.load();
+            if (window.gmToast) window.gmToast({ message: this.t('vault.boundToast', 'Secret bound'), type: 'success' });
+          } catch (e) {
+            this.error = e.message || 'bind failed';
+          } finally {
+            this.saving = false;
+          }
+        },
+        async unbind(b) {
+          const ok = await window.gmConfirm({
+            message: this.t('vault.unbindConfirm', 'Remove this binding?'),
+            title: this.t('vault.unbindTitle', 'Unbind'),
+            confirmText: this.t('vault.unbind', 'Unbind'),
+            danger: true,
+          });
+          if (!ok) return;
+          const res = await fetch('/api/v1/vault/bindings/' + b.id, { method: 'DELETE', credentials: 'include' });
+          if (!res.ok && window.gmToast) window.gmToast({ message: 'Unbind failed', type: 'error' });
+          if (this.detail) await this.openDetail(this.detail);
+          await this.load();
+        },
+        async disableSecret(s) {
+          const ok = await window.gmConfirm({
+            message: this.t('vault.disableConfirm', 'Disable “{name}”? New calls will be blocked.', { name: s.name }),
+            title: this.t('vault.disableTitle', 'Disable secret'),
+            confirmText: this.t('common.disable', 'Disable'),
+            danger: true,
+          });
+          if (!ok) return;
+          const res = await fetch('/api/v1/vault/secrets/' + s.id + '/disable', { method: 'POST', credentials: 'include' });
+          if (!res.ok && window.gmToast) window.gmToast({ message: 'Disable failed', type: 'error' });
+          await this.load();
+          this.detailOpen = false;
+        },
+        async enableSecret(s) {
+          const ok = await window.gmConfirm({
+            message: this.t('vault.enableConfirm', 'Enable “{name}” again?', { name: s.name }),
+            title: this.t('vault.enableTitle', 'Enable secret'),
+            confirmText: this.t('common.enable', 'Enable'),
+          });
+          if (!ok) return;
+          const res = await fetch('/api/v1/vault/secrets/' + s.id + '/enable', { method: 'POST', credentials: 'include' });
+          if (!res.ok && window.gmToast) window.gmToast({ message: 'Enable failed', type: 'error' });
+          await this.load();
+          this.detailOpen = false;
+        },
+        async deleteSecret(s) {
+          const ok = await window.gmConfirm({
+            message: this.t('vault.deleteConfirm', 'Permanently delete “{name}”? Disable and unbind it first.', { name: s.name }),
+            title: this.t('vault.deleteTitle', 'Delete secret'),
+            confirmText: this.t('common.delete', 'Delete'),
+            danger: true,
+          });
+          if (!ok) return;
+          const res = await fetch('/api/v1/vault/secrets/' + s.id, { method: 'DELETE', credentials: 'include' });
+          if (!res.ok) {
+            const t = await res.text();
+            if (window.gmToast) window.gmToast({ message: t || 'Delete failed', type: 'error' });
+            return;
+          }
+          this.detailOpen = false;
+          await this.load();
+          if (window.gmToast) window.gmToast({ message: this.t('vault.deletedToast', 'Secret deleted'), type: 'success' });
+        },
+      }));
+    });
+  </script>
+</AdminLayout>

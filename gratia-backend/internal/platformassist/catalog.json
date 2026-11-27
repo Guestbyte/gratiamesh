@@ -356,6 +356,207 @@
       }
     },
     {
+      "name": "gm_list_vault_secrets",
+      "description": "List Vault secrets visible to the caller (name, type, status, binding_count). Never returns secret values. For create/rotate instruct the operator to use Manage → Vault or `gratiamesh vault create|rotate --value-file …`.",
+      "enabled": true,
+      "config": {
+        "action": "secrets.list",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "description": "Max rows to return (1-50, default 30)",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_get_vault_secret",
+      "description": "Get Vault secret metadata and bindings by id or name. Never returns secret values.",
+      "enabled": true,
+      "config": {
+        "action": "secrets.get",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Secret UUID"
+            },
+            "name": {
+              "type": "string",
+              "description": "Secret name slug"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_bind_vault_secret",
+      "description": "Bind a Vault secret to a consumer (sandbox/tool/…). For http_outbound require destination origins/methods/path_prefixes. Requires confirm=true. Never accepts a secret value.",
+      "enabled": true,
+      "config": {
+        "action": "secrets.bind",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "consumer_kind": {
+              "type": "string"
+            },
+            "consumer_id": {
+              "type": "string"
+            },
+            "alias": {
+              "type": "string"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "object",
+              "properties": {
+                "origins": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "methods": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "path_prefixes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "confirm",
+            "consumer_kind",
+            "consumer_id",
+            "purpose"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_unbind_vault_secret",
+      "description": "Remove a Vault secret binding by binding_id. Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "secrets.unbind",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "binding_id": {
+              "type": "string"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "binding_id",
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_disable_vault_secret",
+      "description": "Emergency-disable a Vault secret (new resolves fail). Requires confirm=true. Never returns values.",
+      "enabled": true,
+      "config": {
+        "action": "secrets.disable",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_enable_vault_secret",
+      "description": "Re-enable a disabled Vault secret. Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "secrets.enable",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_delete_vault_secret",
+      "description": "Delete a Vault secret. Must be disabled and unbound (API 409 otherwise). Requires confirm=true. Never returns values.",
+      "enabled": true,
+      "config": {
+        "action": "secrets.delete",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
       "name": "gm_list_datasources",
       "description": "List datasources (id, name, kind, status).",
       "enabled": true,
