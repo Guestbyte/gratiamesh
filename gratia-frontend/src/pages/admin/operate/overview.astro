@@ -98,9 +98,8 @@ export const prerender = true;
 
     <div x-show="loading" class="g2-empty" x-text="t('operateOverview.loading', 'Loading…')"></div>
     <p x-show="!loading && !loaded" class="g2-empty" x-text="t('operateOverview.unavailable', 'Operate data unavailable right now.')"></p>
-  </div>
 
-    <!-- Shared help modal -->
+    <!-- Shared help modal (must stay inside x-data root) -->
     <div
       x-show="helpSec"
       x-cloak

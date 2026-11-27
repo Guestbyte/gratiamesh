@@ -352,6 +352,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(auth): harden OIDC redirects, issuers, and claims
 - fix(memory): provision project scope, settings RBAC, worker port cleanup
 
+## [0.17.1] - 2026-11-27
+
+### Features
+
+- feat(vault): wire consumer refs, call_http, and secrets-init
+- feat(vault): add HTTP handlers, routes, and seal packages
+- feat(vault): add Console UI, CLI, and platform assistant tools
+- feat(gold): harden metric data products for agent catalog
+- feat(jobs): LLM extract for prose/PDF data product materialize
+- feat(ui): polish data product catalog UX and cover with tests
+- feat: ship data product typed records (schema, DDL, API, materialize)
+- feat(console): collapse Operate Eval rail into tabbed hub
+- feat(console): Try/Runs advanced traces with KB and sandbox
+- feat(console): retire playground; Try on agent and model
+- feat(console): list KPI chips as filter stats
+- feat(console): Metrics usage dashboard (dedupe vs Home)
+- feat(console): section overview heroes for Operate–Product
+- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
+- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
+- feat(console): Foundry-style Try drawer on agent editor
+
+### Fixes
+
+- fix(deploy): mount Vault KEK on VPS compose api
+- fix(vault): correct visible secrets list query ordering
+- fix: close go test and race failures from quality pass
+- fix(ui): share Deep Mesh brand hex in brand.css
+- fix(i18n): Metrics subtitle matches usage dashboard
+
+## [0.17.2] - 2026-11-27
+
+### Fixes
+
+- fix(ui): stop Alpine null-draft Expression Errors on Knowledge and detail overlays
+- fix(ui): keep Jobs/Operate overview/Sandboxes help modals inside x-data scope
+- fix(ui): name cmdk and assistant file inputs; restore Users form error state
+
 ## [Unreleased]
 
 ## [0.17.0] - 2026-11-27

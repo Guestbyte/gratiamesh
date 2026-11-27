@@ -236,8 +236,9 @@ export const prerender = true;
       </div>
     </div>
 
-    <!-- DIALOG: details -->
-    <div x-show="detailTarget" x-cloak class="g2-overlay" @click.self="detailTarget = null">
+    <!-- DIALOG: details — x-if so Alpine does not eval detailTarget.* while null -->
+    <template x-if="detailTarget">
+    <div class="g2-overlay" x-cloak @click.self="detailTarget = null">
       <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="t('jobs.detailsAria', 'Job details')">
         <header class="g2-dialog__header">
           <div class="g2-dialog__title-row">
@@ -246,7 +247,7 @@ export const prerender = true;
           </div>
           <button type="button" class="g2-icon-btn" @click="detailTarget = null" :aria-label="t('common.close', 'Close')">✕</button>
         </header>
-        <div class="g2-dialog__body" x-show="detailTarget">
+        <div class="g2-dialog__body">
           <div class="g2-badge-row">
             <span class="g2-badge" :class="badgeClass(detailTarget.status)" x-text="detailTarget.status"></span>
             <span class="g2-badge g2-badge--neutral" x-text="detailTarget.kind"></span>
@@ -277,9 +278,9 @@ export const prerender = true;
         </footer>
       </div>
     </div>
-  </div>
+    </template>
 
-    <!-- Shared help modal -->
+    <!-- Shared help modal (must stay inside x-data root) -->
     <div
       x-show="helpSec"
       x-cloak
