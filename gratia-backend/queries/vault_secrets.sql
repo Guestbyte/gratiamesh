@@ -16,13 +16,17 @@ SELECT * FROM gratia.vault_secrets
 ORDER BY lower(name);
 
 -- name: ListVaultSecretsVisible :many
-SELECT DISTINCT s.*
+SELECT s.*
 FROM gratia.vault_secrets s
-LEFT JOIN gratia.vault_secret_grants g ON g.secret_id = s.id
 WHERE
     sqlc.arg(manage_all)::bool
     OR s.created_by = sqlc.arg(actor_id)
-    OR (g.grantee_kind = 'user' AND g.grantee_id = sqlc.arg(actor_id))
+    OR EXISTS (
+        SELECT 1 FROM gratia.vault_secret_grants g
+        WHERE g.secret_id = s.id
+          AND g.grantee_kind = 'user'
+          AND g.grantee_id = sqlc.arg(actor_id)
+    )
 ORDER BY lower(s.name);
 
 -- name: UpdateVaultSecretMeta :one
