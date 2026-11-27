@@ -709,7 +709,10 @@
     "helpExtractionTitle": "Extracción de entidades",
     "helpExtractionIntro": "Extrae entidades y relaciones de los documentos a la memoria de grafo para respuestas más fundamentadas.",
     "helpDocumentsTitle": "Documentos",
-    "helpDocumentsIntro": "Archivos indexados en la colección. Sube, reindexa o elimínalos individualmente."
+    "helpDocumentsIntro": "Archivos indexados en la colección. Sube, reindexa o elimínalos individualmente.",
+    "onThisPage": "En esta página",
+    "graph": "Grafo",
+    "editSubtitleNew": "Crea una colección de knowledge; luego añade documentos o configura el sync."
   },
   "datasources": {
     "title": "Fuentes de datos",

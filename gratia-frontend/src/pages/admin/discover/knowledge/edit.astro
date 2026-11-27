@@ -10,32 +10,77 @@ export const prerender = true;
 <AdminLayout title="Knowledge" activeSection="Discover" activeRail="Knowledge">
   <PageStyles />
   <div class="g2-page g2-kedit" x-data="g2Knowledge()" x-init="initEditor()" data-testid="v2-knowledge-edit-page">
-    <header class="g2-page__header">
+    <header class="g2-page__header g2-aedit__header">
       <div class="g2-page__head-main">
+        <a class="g2-aedit__back" href="/admin/discover/knowledge/" data-testid="v2-knowledge-edit-back">
+          ← <span x-text="t('common.knowledge', 'Knowledge')"></span>
+        </a>
         <div class="g2-page__title-row">
-          <button type="button" class="g2-btn g2-btn--ghost g2-btn--sm" @click="backToList()" data-testid="v2-knowledge-edit-back" x-text="t('common.back', 'Back')"></button>
           <h1 class="g2-page__title" x-show="!editing" x-text="t('common.newKnowledge', 'New collection')"></h1>
           <h1 class="g2-page__title" x-show="editing" x-text="(detail && detail.name) || (form && form.name) || t('knowledge.collection', 'Collection')"></h1>
-          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp(editing ? 'detail' : 'form')" data-testid="v2-knowledge-edit-help">ℹ</button>
+          <span class="g2-badge g2-badge--neutral" x-show="editing && detail" x-text="sourceType(detail)"></span>
+          <span class="g2-status" x-show="editing && detail" :class="statusClass(statusOf(detail))" x-text="statusOf(detail)"></span>
         </div>
-        <p class="g2-page__sub" x-show="editing && detail">
-          <span class="g2-badge g2-badge--neutral" x-text="sourceType(detail)"></span>
-          <span class="g2-status" :class="statusClass(statusOf(detail))" x-text="statusOf(detail)"></span>
-          <span class="g2-cell-mono g2-cell-muted" x-show="slugOf(detail)" x-text="'slug: ' + slugOf(detail)" data-testid="v2-knowledge-detail-slug"></span>
+        <p class="g2-page__sub" x-show="editing && detail && slugOf(detail)">
+          <span class="g2-cell-mono g2-cell-muted" x-text="'slug: ' + slugOf(detail)" data-testid="v2-knowledge-detail-slug"></span>
         </p>
         <p class="g2-page__sub" x-show="!editing" x-text="t('knowledge.editSubtitleNew', 'Create a knowledge collection, then add documents or configure sync.')"></p>
       </div>
-      <div class="g2-header-actions">
+      <div class="g2-aedit__actions">
+        <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp(editing ? 'detail' : 'form')" data-testid="v2-knowledge-edit-help" :aria-label="t('common.help', 'Help')" :title="t('common.help', 'Help')">ℹ</button>
         <button type="button" class="g2-btn g2-btn--primary" :disabled="!!saving" @click="save()" data-testid="v2-knowledge-edit-save"
           x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))"></button>
       </div>
     </header>
 
-    <p x-show="notFound" class="g2-error" x-text="t('knowledge.notFound', 'Collection not found.')" data-testid="v2-knowledge-edit-not-found"></p>
+    <p x-show="notFound" x-cloak class="g2-empty g2-empty--action" data-testid="v2-knowledge-edit-not-found">
+      <span x-text="t('knowledge.notFound', 'Collection not found.')"></span>
+      <a class="g2-btn" href="/admin/discover/knowledge/" x-text="t('common.knowledge', 'Knowledge')"></a>
+    </p>
     <p x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></p>
 
+    <!-- Sticky in-page map (Agents pattern) -->
+    <nav class="g2-aedit__toc" x-show="!loading && !notFound" x-cloak data-testid="v2-knowledge-edit-toc"
+      :aria-label="t('knowledge.onThisPage', 'On this page')">
+      <span class="g2-aedit__toc-label" x-text="t('knowledge.onThisPage', 'On this page')"></span>
+      <button type="button" class="g2-aedit__toc-link" :class="{ 'is-active': tocSection === 'settings' }"
+        data-testid="v2-knowledge-toc-settings" @click="jumpToSection('settings')"
+        x-text="t('common.settings', 'Settings')"></button>
+      <button type="button" class="g2-aedit__toc-link" x-show="editing && detail && sourceType(detail) !== 'graph'"
+        :class="{ 'is-active': tocSection === 'documents' }"
+        data-testid="v2-knowledge-toc-documents" @click="jumpToSection('documents')"
+        x-text="t('common.documents', 'Documents')"></button>
+      <button type="button" class="g2-aedit__toc-link" x-show="editing && detail && sourceType(detail) === 'graph'"
+        :class="{ 'is-active': tocSection === 'graph' }"
+        data-testid="v2-knowledge-toc-graph" @click="jumpToSection('graph')"
+        x-text="t('knowledge.graph', 'Graph')"></button>
+      <button type="button" class="g2-aedit__toc-link"
+        x-show="editing && detail && sourceType(detail) !== 'graph' && discoveryProfile(detail) !== 'off'"
+        :class="{ 'is-active': tocSection === 'intelligence' }"
+        data-testid="v2-knowledge-toc-intelligence" @click="jumpToSection('intelligence')"
+        x-text="t('knowledge.findingsTitle', 'Data Intelligence')"></button>
+      <button type="button" class="g2-aedit__toc-link" x-show="editing && detail"
+        :class="{ 'is-active': tocSection === 'catalog' }"
+        data-testid="v2-knowledge-toc-catalog" @click="jumpToSection('catalog')"
+        x-text="t('knowledge.catalogTitle', 'Certified catalog')"></button>
+      <button type="button" class="g2-aedit__toc-link" x-show="editing && detail && sourceType(detail) !== 'graph'"
+        :class="{ 'is-active': tocSection === 'snapshots' }"
+        data-testid="v2-knowledge-toc-snapshots" @click="jumpToSection('snapshots')"
+        x-text="t('knowledge.snapshotsTitle', 'Snapshots')"></button>
+      <button type="button" class="g2-aedit__toc-link" x-show="editing && detail && sourceType(detail) !== 'graph'"
+        :class="{ 'is-active': tocSection === 'alerts' }"
+        data-testid="v2-knowledge-toc-alerts" @click="jumpToSection('alerts')"
+        x-text="t('common.alerts', 'Alerts')"></button>
+    </nav>
+
     <div x-show="!loading && !notFound" class="g2-kedit__layout">
-      <details class="g2-sec g2-aedit__fold" data-testid="v2-knowledge-settings" x-bind:open="!editing || settingsOpen" id="knowledge-settings">
+      <!-- Workspace first when editing (primary job); settings fold like Agents Channels -->
+      <div x-show="editing && detail" x-cloak class="g2-kedit__workspace" data-testid="v2-knowledge-detail-modal">
+        <KnowledgeWorkspace />
+      </div>
+
+      <details class="g2-sec g2-aedit__fold" data-testid="v2-knowledge-settings" data-kedit-sec="settings"
+        x-bind:open="!editing || settingsOpen" id="knowledge-settings">
         <summary class="g2-sec__head g2-aedit__fold-sum">
           <div>
             <h2 class="g2-sec__title" x-text="t('common.settings', 'Settings')"></h2>
@@ -46,10 +91,6 @@ export const prerender = true;
           <KnowledgeForm />
         </div>
       </details>
-
-      <div x-show="editing && detail" x-cloak class="g2-kedit__workspace" data-testid="v2-knowledge-detail-modal">
-        <KnowledgeWorkspace />
-      </div>
     </div>
 
     <!-- Shared help modal -->
@@ -209,11 +250,30 @@ export const prerender = true;
   <style>
     .g2-kedit__layout { display: flex; flex-direction: column; gap: 1rem; }
     .g2-kedit__form-foot { display: flex; gap: 0.5rem; justify-content: flex-end; margin-top: 1rem; }
+    .g2-aedit__header { align-items: flex-start; }
+    .g2-aedit__back { font-size: 0.8rem; color: var(--g2-brand-link, var(--g2-brand)); text-decoration: none; display: inline-block; margin-bottom: 0.35rem; }
+    .g2-aedit__back:hover { text-decoration: underline; }
+    .g2-aedit__actions { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
     .g2-aedit__fold { border: 1px solid var(--g2-border); border-radius: 8px; background: var(--g2-surface); }
     .g2-aedit__fold-sum { list-style: none; cursor: pointer; padding: 0.85rem 1rem; }
     .g2-aedit__fold-sum::-webkit-details-marker { display: none; }
     .g2-aedit__fold .g2-sec__body { padding: 0 1rem 1rem; }
     .g2-kedit__workspace { border: 1px solid var(--g2-border); border-radius: 8px; padding: 1rem; background: var(--g2-surface); }
+    .g2-aedit__toc {
+      position: sticky; top: 0; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+      padding: 0.55rem 0; margin: 0 0 0.85rem;
+      background: color-mix(in srgb, var(--g2-bg) 92%, transparent);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--g2-border);
+    }
+    .g2-aedit__toc-label { font-size: 0.72rem; font-weight: 600; color: var(--g2-text-3); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0.25rem; }
+    .g2-aedit__toc-link {
+      font-size: 0.8rem; padding: 0.25rem 0.55rem; border-radius: 999px; border: 0;
+      background: transparent; color: var(--g2-text-2); cursor: pointer; font: inherit;
+    }
+    .g2-aedit__toc-link:hover { background: var(--g2-surface-2); color: var(--g2-text-1); }
+    .g2-aedit__toc-link.is-active { background: color-mix(in srgb, var(--g2-brand) 14%, transparent); color: var(--g2-brand); font-weight: 600; }
   </style>
 
 </AdminLayout>

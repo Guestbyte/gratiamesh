@@ -304,6 +304,7 @@
 
         notFound: false,
         settingsOpen: true,
+        tocSection: '',
         docPreviewOpen: false,
         docPreview: null,
         editorMode: false,
@@ -321,15 +322,27 @@
         backToList() {
           window.location.href = '/admin/discover/knowledge/';
         },
-        jumpToSettings() {
-          this.settingsOpen = true;
+        jumpToSection(id) {
+          if (!id) return;
+          if (id === 'settings') this.settingsOpen = true;
+          if (id === 'intelligence') this.findingsOpen = true;
+          if (id === 'catalog') this.catalogOpen = true;
+          if (id === 'snapshots') this.snapshotsOpen = true;
           this.$nextTick(() => {
-            const el = document.getElementById('knowledge-settings');
-            if (el) {
-              el.open = true;
-              el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
+            const root =
+              (this.$el && this.$el.closest && this.$el.closest('.g2-page')) ||
+              document.querySelector('.g2-page');
+            if (!root) return;
+            const el = root.querySelector('[data-kedit-sec="' + id + '"]');
+            if (!el) return;
+            if (el.tagName === 'DETAILS') el.open = true;
+            this.tocSection = id;
+            const y = el.getBoundingClientRect().top + window.scrollY - 110;
+            window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
           });
+        },
+        jumpToSettings() {
+          this.jumpToSection('settings');
         },
 
         async initList() {

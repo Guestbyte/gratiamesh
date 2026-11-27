@@ -354,6 +354,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.18.3] - 2026-11-27
+
+### Fixes
+
+- fix(ui): Knowledge editor Agents-like TOC, docs-first layout, hide DI on graph
+
 ## [0.18.2] - 2026-11-27
 
 ### Fixes
