@@ -318,6 +318,7 @@ func toolExecutionsInput(hits []agents.ToolExecutionHit) []map[string]string {
 			ToolType:   h.ToolType,
 			MCPServer:  h.MCPServer,
 			MCPCommand: h.MCPCommand,
+			LatencyMS:  h.LatencyMS,
 		}
 	}
 	return chatmedia.ResolveToolExecutions(inputs)

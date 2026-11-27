@@ -36,8 +36,8 @@
         </p>
       </section>
 
-      <section class="g2-run-trace__sec" x-show="(traceDetail?.trace?.execution_steps || []).length" data-testid="v2-run-trace-timeline">
-        <h3 x-text="t('operate.timeline', 'Timeline')"></h3>
+      <details class="g2-run-trace__fold" x-show="(traceDetail?.trace?.execution_steps || []).length" data-testid="v2-run-trace-timeline" open>
+        <summary class="g2-run-trace__sum" x-text="t('operate.timeline', 'Timeline')"></summary>
         <ol class="g2-run-trace__steps">
           <template x-for="(s, i) in (traceDetail?.trace?.execution_steps || [])" :key="i">
             <li>
@@ -47,16 +47,16 @@
             </li>
           </template>
         </ol>
-      </section>
+      </details>
 
-      <section class="g2-run-trace__sec" data-testid="v2-run-trace-tools">
-        <h3 x-text="t('operate.toolCalls', 'Tool calls')"></h3>
+      <details class="g2-run-trace__fold" data-testid="v2-run-trace-tools" :open="(traceDetail?.trace?.tools || []).length > 0">
+        <summary class="g2-run-trace__sum" x-text="t('operate.toolCalls', 'Tool calls')"></summary>
         <template x-for="(tool, index) in (traceDetail?.trace?.tools || [])" :key="index">
-          <article class="g2-run-trace__card" data-testid="v2-operate-runs-tool">
-            <div class="g2-run-trace__card-head">
+          <details class="g2-run-trace__card g2-run-trace__card--fold" data-testid="v2-operate-runs-tool">
+            <summary class="g2-run-trace__card-head">
               <strong x-text="tool.name" data-testid="v2-operate-runs-tool-name"></strong>
-              <span class="g2-cell-mono" x-text="(tool.latency_ms || 0) + ' ms'" data-testid="v2-operate-runs-tool-latency"></span>
-            </div>
+              <span class="g2-cell-mono" x-text="formatToolLatency(tool.latency_ms)" data-testid="v2-operate-runs-tool-latency"></span>
+            </summary>
             <p class="g2-cell-muted" x-show="isMcpTool(tool)">
               MCP
               <code x-text="mcpServerOf(tool) || '—'"></code>
@@ -72,27 +72,28 @@
             </p>
             <p class="g2-cell-muted">Arguments</p><pre class="g2-pre" x-text="tool.args || '—'"></pre>
             <p class="g2-cell-muted">Result</p><pre class="g2-pre" x-text="tool.result || '—'"></pre>
-          </article>
+          </details>
         </template>
         <p x-show="!(traceDetail?.trace?.tools || []).length" class="g2-empty">No tool calls recorded.</p>
-      </section>
+      </details>
 
-      <section class="g2-run-trace__sec" x-show="graphToolsSummary(traceDetail).length" data-testid="v2-run-trace-graph">
-        <h3 x-text="t('operate.graph', 'Graph')"></h3>
+      <details class="g2-run-trace__fold" x-show="graphToolsSummary(traceDetail).length" data-testid="v2-run-trace-graph">
+        <summary class="g2-run-trace__sum" x-text="t('operate.graph', 'Graph')"></summary>
         <template x-for="g in graphToolsSummary(traceDetail)" :key="g.name">
-          <article class="g2-run-trace__card">
-            <strong x-text="g.name"></strong>
-            · <span x-text="g.count"></span>×
-            · <span class="g2-cell-mono" x-text="g.latency_ms + ' ms'"></span>
+          <details class="g2-run-trace__card g2-run-trace__card--fold">
+            <summary class="g2-run-trace__card-head">
+              <strong x-text="g.name"></strong>
+              <span class="g2-cell-mono"><span x-text="g.count"></span>× · <span x-text="formatToolLatency(g.latency_ms)"></span></span>
+            </summary>
             <template x-for="(s, si) in g.samples" :key="si">
               <pre class="g2-pre" x-text="(s.args || '') + '\n→ ' + (s.result || '')"></pre>
             </template>
-          </article>
+          </details>
         </template>
-      </section>
+      </details>
 
-      <section class="g2-run-trace__sec" data-testid="v2-run-trace-knowledge">
-        <h3 x-text="t('operate.knowledge', 'Knowledge')"></h3>
+      <details class="g2-run-trace__fold" data-testid="v2-run-trace-knowledge">
+        <summary class="g2-run-trace__sum" x-text="t('operate.knowledge', 'Knowledge')"></summary>
         <ul>
           <template x-for="(hit, index) in (traceDetail?.trace?.knowledge_hits || [])" :key="index">
             <li data-testid="v2-operate-runs-knowledge-hit">
@@ -101,6 +102,14 @@
               · <span x-text="hit.Chunks ?? hit.chunks"></span> chunks
               · <span x-text="hit.Via || hit.via"></span>
               <span x-show="(hit.BestScore ?? hit.best_score) != null"> · best <span class="g2-cell-mono" x-text="Number(hit.BestScore ?? hit.best_score).toFixed(3)"></span></span>
+              <a
+                class="g2-brand-link"
+                x-show="hit.id || hit.ID"
+                :href="'/admin/discover/knowledge/?id=' + encodeURIComponent(hit.id || hit.ID)"
+                target="_blank"
+                rel="noopener"
+                x-text="t('operate.openKnowledge', 'Open')"
+              ></a>
             </li>
           </template>
         </ul>
@@ -108,18 +117,20 @@
         <h4 x-show="(traceDetail?.trace?.citations || []).length" x-text="t('operate.citations', 'Citations')"></h4>
         <ul>
           <template x-for="(c, index) in (traceDetail?.trace?.citations || [])" :key="index">
-            <li data-testid="v2-operate-runs-citation">
-              <span class="g2-badge" x-text="(c.via || c.Via) === 'web' ? 'Web' : 'Knowledge'"></span>
-              <code x-text="c.chunk_id || c.ChunkID || '—'"></code>
-              · score <span class="g2-cell-mono" x-text="Number(c.score ?? c.Score ?? 0).toFixed(3)"></span>
+            <details class="g2-run-trace__card g2-run-trace__card--fold" data-testid="v2-operate-runs-citation">
+              <summary>
+                <span class="g2-badge" x-text="(c.via || c.Via) === 'web' ? 'Web' : 'Knowledge'"></span>
+                <code x-text="c.chunk_id || c.ChunkID || '—'"></code>
+                · score <span class="g2-cell-mono" x-text="Number(c.score ?? c.Score ?? 0).toFixed(3)"></span>
+              </summary>
               <p class="g2-run-trace__snippet" x-show="c.snippet || c.Snippet" x-text="c.snippet || c.Snippet"></p>
-            </li>
+            </details>
           </template>
         </ul>
-      </section>
+      </details>
 
-      <section class="g2-run-trace__sec" x-show="(traceDetail?.subagents || []).length || (traceDetail?.reasoning_content)" data-testid="v2-run-trace-reasoning">
-        <h3 x-text="t('operate.reasoning', 'Reasoning / subagents')"></h3>
+      <details class="g2-run-trace__fold" x-show="(traceDetail?.subagents || []).length || (traceDetail?.reasoning_content)" data-testid="v2-run-trace-reasoning">
+        <summary class="g2-run-trace__sum" x-text="t('operate.reasoning', 'Reasoning / subagents')"></summary>
         <p x-show="traceDetail?.reasoning_effort" class="g2-cell-muted" x-text="'effort: ' + traceDetail.reasoning_effort"></p>
         <pre class="g2-pre" x-show="traceDetail?.reasoning_content" x-text="traceDetail.reasoning_content"></pre>
         <ul>
@@ -127,7 +138,7 @@
             <li><span x-text="s.name || s.Name || s.id"></span></li>
           </template>
         </ul>
-      </section>
+      </details>
 
       <section class="g2-run-trace__sec" x-show="sandboxLogsText" data-testid="v2-run-trace-logs">
         <h3 x-text="t('operate.sandboxLogs', 'Sandbox logs')"></h3>
@@ -140,12 +151,20 @@
 <style is:global>
   .g2-run-trace__sec { margin-bottom: 1.1rem; }
   .g2-run-trace__sec h3 { margin: 0 0 0.45rem; font-size: 0.95rem; }
-  .g2-run-trace__sec h4 { margin: 0.75rem 0 0.35rem; font-size: 0.85rem; }
+  .g2-run-trace__sec h4,
+  .g2-run-trace__fold h4 { margin: 0.75rem 0 0.35rem; font-size: 0.85rem; }
+  .g2-run-trace__fold { margin-bottom: 0.85rem; border: 1px solid var(--g2-border); border-radius: 0.5rem; padding: 0.35rem 0.65rem 0.55rem; background: var(--g2-surface); }
+  .g2-run-trace__sum { cursor: pointer; font-size: 0.95rem; font-weight: 600; list-style: none; padding: 0.35rem 0; }
+  .g2-run-trace__sum::-webkit-details-marker { display: none; }
+  .g2-run-trace__sum::before { content: '▸'; display: inline-block; margin-right: 0.4rem; color: var(--g2-text-3); }
+  details[open] > .g2-run-trace__sum::before { content: '▾'; }
   .g2-run-trace__card {
     padding: 0.75rem; margin: 0.5rem 0;
-    border: 1px solid var(--g2-border); border-radius: 0.5rem; background: var(--g2-surface);
+    border: 1px solid var(--g2-border); border-radius: 0.5rem; background: var(--g2-surface-2, var(--g2-surface));
   }
-  .g2-run-trace__card-head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; }
+  .g2-run-trace__card--fold { padding: 0.35rem 0.65rem 0.55rem; }
+  .g2-run-trace__card-head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; cursor: pointer; list-style: none; }
+  .g2-run-trace__card-head::-webkit-details-marker { display: none; }
   .g2-run-trace__steps { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; }
   .g2-run-trace__snippet {
     margin: 0.35rem 0 0; padding: 0.45rem 0.55rem; font-size: 0.8rem;
@@ -157,4 +176,15 @@
     margin-top: 0.35rem; font-size: 0.72rem; color: var(--g2-text-3);
   }
   .g2-try-strip__meta { font-variant-numeric: tabular-nums; }
+  .g2-try-activity { margin: 0.35rem 0 0; display: flex; flex-direction: column; gap: 0.2rem; }
+  .g2-try-activity__title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--g2-text-3); }
+  .g2-try-activity__item { font-size: 0.78rem; color: var(--g2-text-2); }
+  .g2-try-activity__item--running { color: var(--g2-text-1); font-weight: 500; }
+  .g2-try-cites { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+  .g2-try-cite {
+    display: inline-flex; align-items: center; gap: 0.3rem; max-width: 100%;
+    padding: 0.2rem 0.45rem; border: 1px solid var(--g2-border); border-radius: 6px;
+    background: var(--g2-surface-2, var(--g2-surface)); font-size: 0.72rem; color: var(--g2-text-2);
+  }
+  .g2-try-cite__name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

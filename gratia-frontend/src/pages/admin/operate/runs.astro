@@ -107,6 +107,7 @@ export const prerender = true;
           URL.revokeObjectURL(url);
         },
         traceStrip(d) { return window.gmRunTrace ? window.gmRunTrace.compactStrip(d) : ''; },
+        formatToolLatency(ms) { return window.gmRunTrace ? window.gmRunTrace.formatLatencyMs(ms) : (ms ? ms + ' ms' : '—'); },
         isMcpTool(t) { return window.gmRunTrace ? window.gmRunTrace.isMcpTool(t) : false; },
         mcpServerOf(t) { return window.gmRunTrace ? window.gmRunTrace.mcpServerOf(t) : ''; },
         sandboxForTool(t) {

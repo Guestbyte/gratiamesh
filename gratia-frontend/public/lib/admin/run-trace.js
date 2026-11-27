@@ -31,6 +31,14 @@
     return num(msgOrDetail.latency_ms || msgOrDetail.latencyMs || 0);
   }
 
+  /** Human latency: ms under 1s, otherwise seconds (e.g. 1.2 s). */
+  function formatLatencyMs(ms) {
+    const n = num(ms);
+    if (n <= 0) return '—';
+    if (n < 1000) return Math.round(n) + ' ms';
+    return (n / 1000).toFixed(n >= 10000 ? 0 : 1) + ' s';
+  }
+
   function tokPerSec(msgOrDetail) {
     const t = tokensOf(msgOrDetail);
     const ms = latencyMsOf(msgOrDetail);
@@ -102,7 +110,7 @@
     const kb = knowledgeOf(msgOrDetail);
     const parts = [];
     if (t.total) parts.push(t.in + '↑/' + t.out + '↓ tok');
-    if (ms) parts.push(ms + ' ms');
+    if (ms) parts.push(formatLatencyMs(ms));
     if (tps != null) parts.push(tps.toFixed(1) + ' tok/s');
     if (tools.length) parts.push(tools.length + ' tools');
     if (kb.length) parts.push(kb.length + ' kb');
@@ -183,6 +191,7 @@
   window.gmRunTrace = {
     tokensOf,
     latencyMsOf,
+    formatLatencyMs,
     tokPerSec,
     toolsOf,
     knowledgeOf,

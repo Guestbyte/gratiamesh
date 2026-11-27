@@ -505,13 +505,29 @@
         async toggleOutboundEnabled(row) {
           if (!row || row._toggling) return;
           row._toggling = true;
+          const next = !row.enabled;
           try {
-            await fetch('/api/v1/webhooks/subscriptions/' + row.id, {
+            const res = await fetch('/api/v1/webhooks/subscriptions/' + row.id, {
               method: 'PATCH', credentials: 'include',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ enabled: !row.enabled }),
+              body: JSON.stringify({ enabled: next }),
             });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              if (window.gmToast) window.gmToast({ message: data.error || ('HTTP ' + res.status), type: 'error' });
+              return;
+            }
             await this.loadSubscriptions();
+            if (window.gmToast) {
+              window.gmToast({
+                message: next
+                  ? this.t('webhooks.outboundEnabled', 'Subscription enabled')
+                  : this.t('webhooks.outboundDisabled', 'Subscription disabled'),
+                type: 'success',
+              });
+            }
+          } catch (e) {
+            if (window.gmToast) window.gmToast({ message: String(e.message || e), type: 'error' });
           } finally { row._toggling = false; }
         },
 
@@ -525,7 +541,12 @@
           if (!ok) return;
           const res = await fetch('/api/v1/webhooks/subscriptions/' + row.id + '/rotate-secret', { method: 'POST', credentials: 'include' });
           const data = await res.json().catch(() => ({}));
-          if (res.ok && data.secret) { await this.loadSubscriptions(); this.showOutboundSecret(data); }
+          if (!res.ok) {
+            if (window.gmToast) window.gmToast({ message: data.error || ('HTTP ' + res.status), type: 'error' });
+            return;
+          }
+          if (data.secret) { await this.loadSubscriptions(); this.showOutboundSecret(data); }
+          if (window.gmToast) window.gmToast({ message: this.t('webhooks.secretRotated', 'Signing secret rotated'), type: 'success' });
         },
 
         async deleteOutbound(row) {
@@ -536,14 +557,30 @@
             danger: true,
           });
           if (!ok) return;
-          await fetch('/api/v1/webhooks/subscriptions/' + row.id, { method: 'DELETE', credentials: 'include' });
+          const res = await fetch('/api/v1/webhooks/subscriptions/' + row.id, { method: 'DELETE', credentials: 'include' });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            if (window.gmToast) window.gmToast({ message: data.error || ('HTTP ' + res.status), type: 'error' });
+            return;
+          }
           await this.refreshAll();
+          if (window.gmToast) window.gmToast({ message: this.t('webhooks.outboundDeleted', 'Subscription deleted'), type: 'success' });
         },
 
         async testOutbound(row) {
           if (!row) return;
-          const res = await fetch('/api/v1/webhooks/subscriptions/' + row.id + '/test', { method: 'POST', credentials: 'include' });
-          if (res.ok && this.outboundDetailOpen) await this.loadOutboundDeliveries();
+          try {
+            const res = await fetch('/api/v1/webhooks/subscriptions/' + row.id + '/test', { method: 'POST', credentials: 'include' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              if (window.gmToast) window.gmToast({ message: data.error || ('HTTP ' + res.status), type: 'error' });
+              return;
+            }
+            if (this.outboundDetailOpen) await this.loadOutboundDeliveries();
+            if (window.gmToast) window.gmToast({ message: this.t('webhooks.testQueued', 'Test delivery queued'), type: 'success' });
+          } catch (e) {
+            if (window.gmToast) window.gmToast({ message: String(e.message || e), type: 'error' });
+          }
         },
 
         async openOutboundDetail(row) {

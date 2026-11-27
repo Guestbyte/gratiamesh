@@ -79,9 +79,10 @@
 
   .g2-table-wrap { overflow-x: auto; }
   .g2-table-wrap--menus { overflow: visible; }
+  /* Open downward so first rows are not clipped by page header / overflow ancestors. */
   .g2-table-wrap--menus .g2-menu__panel {
-    top: auto;
-    bottom: calc(100% + 4px);
+    top: calc(100% + 4px);
+    bottom: auto;
   }
   .g2-table {
     width: 100%; border-collapse: collapse; font-size: 0.85rem;

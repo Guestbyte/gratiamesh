@@ -346,6 +346,10 @@ this.loading = false;
           }
           window.location.href = '/admin/build/agents/edit?id=' + encodeURIComponent(target.id);
         },
+        gotoTry(a) {
+          if (!a || !a.id) return;
+          window.location.href = '/admin/build/agents/edit?id=' + encodeURIComponent(a.id) + '&try=1';
+        },
         gotoDuplicate(a) {
           window.location.href = '/admin/build/agents/edit?id=new&from=' + encodeURIComponent(a.id);
         },

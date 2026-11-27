@@ -119,7 +119,7 @@ export const prerender = true;
                     <span class="g2-row-avatar g2-row-avatar--fallback" x-show="!agentAvatarUrl(a)"
                       x-text="(a.name || '?').slice(0,1).toUpperCase()"></span>
                     <div style="min-width:0">
-                      <span class="g2-cell-name" x-text="a.name"></span>
+                      <button type="button" class="g2-linkish g2-cell-name" @click="gotoEdit(a)" data-testid="v2-agents-name" x-text="a.name"></button>
                       <span class="g2-cell-muted g2-cell-sub" x-text="truncate(a.description, 44)"></span>
                     </div>
                   </div>
@@ -143,6 +143,7 @@ export const prerender = true;
                 <span class="g2-status" :class="a.enabled ? 'ok' : 'off'" x-text="a.enabled ? t('common.enabled', 'enabled') : t('common.disabled', 'disabled')"></span>
               </td>
               <td class="g2-table__td-actions">
+                <button type="button" class="g2-icon-btn" :title="t('agentEdit.tryTitle', 'Try agent')" @click="gotoTry(a)" data-testid="v2-agents-try">▶</button>
                 <button type="button" class="g2-icon-btn" :title="t('common.duplicate', 'Duplicate')" @click="gotoDuplicate(a)" data-testid="v2-agents-duplicate">⧉</button>
                 <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="gotoEdit(a)" data-testid="v2-agents-edit">✏️</button>
                 <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="openDelete(a)" data-testid="v2-agents-delete">🗑</button>

@@ -28,6 +28,23 @@ const (
 	DefaultCitationMissingMessage = "No verified knowledge sources were retrieved for this answer. I cannot respond without a citable source."
 )
 
+// FormatMaxLLMCallsMessage names the LLM-call cap (used/limit).
+func FormatMaxLLMCallsMessage(used, limit int64) string {
+	return fmt.Sprintf(
+		"This agent reached the maximum number of LLM calls (%d/%d). Reduce task complexity or raise max_llm_calls in the agent run budget.",
+		used, limit,
+	)
+}
+
+// FormatMaxToolRoundsMessage names the tool-round cap. One round = one model
+// turn that may invoke several tools in parallel.
+func FormatMaxToolRoundsMessage(used, limit int64) string {
+	return fmt.Sprintf(
+		"This agent reached the maximum number of tool rounds (%d/%d). One round is one model turn that may call several tools. Reduce task complexity or raise max_tool_rounds.",
+		used, limit,
+	)
+}
+
 // RunBudget is the JSON shape stored in agents.run_budget (G1.6).
 // Zero / omitted fields mean unlimited for that dimension (except tool rounds
 // which fall back to DefaultMaxToolRounds in the supervisor when unset).
@@ -184,16 +201,18 @@ func CheckMaxLLMCalls(b *RunBudget, llmCallsSoFar int) Decision {
 	if llmCallsSoFar < b.MaxLLMCalls {
 		return Decision{Allow: true, Subject: SubjectAgent, Used: int64(llmCallsSoFar), Limit: int64(b.MaxLLMCalls)}
 	}
+	used := int64(llmCallsSoFar)
+	limit := int64(b.MaxLLMCalls)
 	msg := b.MaxRetriesMessage
 	if msg == "" {
-		msg = DefaultMaxRetriesMessage
+		msg = FormatMaxLLMCallsMessage(used, limit)
 	}
 	return Decision{
 		Allow:   false,
 		Subject: SubjectAgent,
 		Message: msg,
-		Used:    int64(llmCallsSoFar),
-		Limit:   int64(b.MaxLLMCalls),
+		Used:    used,
+		Limit:   limit,
 	}
 }
 
@@ -207,7 +226,9 @@ func CheckMaxToolRounds(b *RunBudget, toolRoundsSoFar int) Decision {
 	if toolRoundsSoFar < max {
 		return Decision{Allow: true, Subject: SubjectAgent, Used: int64(toolRoundsSoFar), Limit: int64(max)}
 	}
-	msg := DefaultMaxRetriesMessage
+	used := int64(toolRoundsSoFar)
+	limit := int64(max)
+	msg := FormatMaxToolRoundsMessage(used, limit)
 	if b != nil && b.MaxRetriesMessage != "" {
 		msg = b.MaxRetriesMessage
 	}
@@ -215,7 +236,7 @@ func CheckMaxToolRounds(b *RunBudget, toolRoundsSoFar int) Decision {
 		Allow:   false,
 		Subject: SubjectAgent,
 		Message: msg,
-		Used:    int64(toolRoundsSoFar),
-		Limit:   int64(max),
+		Used:    used,
+		Limit:   limit,
 	}
 }
