@@ -1,12 +1,42 @@
 # UAT fix notes (living)
 
 Apuntes de pruebas manuales en GratiaMesh (p. ej. [https://gratiamesh.com](https://gratiamesh.com)).  
-**No son fixes aplicados**: inventario + investigación para discutir e implementar punto a punto.
+Inventario + investigación; al cerrar un punto se marca `done` (no se borra el apunte).
 
-Estado: `open` · `discuss` · `deferred` · `done`  
-Fecha de arranque: 2026-11-23 (Europe/Madrid).
+Estados: `discuss` · `deferred` · `done`  
+Arranque: 2026-11-23 (Europe/Madrid).  
+**P0/P1 en `main`:** commit `a56d0bd2` · producto `v0.17.3` (2026-11-27).
 
 Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md), [`PLAN_AGENT_CHANNELS.md`](PLAN_AGENT_CHANNELS.md), [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md), [`FLOWS.md`](FLOWS.md), [`PRODUCT_MAP.md`](PRODUCT_MAP.md), [`MODEL_CATALOG.md`](MODEL_CATALOG.md).
+
+---
+
+## Resumen (sin jerga)
+
+### Ya hecho (UAT-003, 005, 006, 007, 008)
+
+| # | En una frase |
+|---|--------------|
+| **003** | Probar un modelo: se ve que espera respuesta, Esc cierra, se recuerda el chat al reabrir, embeddings sin botón Probar, icono de adjunto mejor. |
+| **005** | Lista de agentes: clic en nombre + Probar. En el editor: un solo Guardar arriba, Channels cerrado por defecto (API/Embed dentro), panel Probar más ancho (S/M/L), tiempos en segundos. |
+| **006** | En el detalle del run, el tiempo de cada herramienta ya no sale siempre a 0; secciones plegables; en Probar se ve la actividad y las citas; enlace a abrir una knowledge. |
+| **007** | Si el agente para por límite, el mensaje dice si fue “rondas de herramientas” o “llamadas al modelo”, no un “pasos” genérico. Hint bajo el campo. |
+| **008** | Webhooks salientes: el menú Acciones se abre bien; Test / activar / borrar / rotar avisan con toast si van bien o mal. |
+
+Pendiente de **probar en prod** tras desplegar `v0.17.3` (Compose VPS).
+
+### Qué queda (discutir / decidir / construir)
+
+| # | Prioridad sugerida | En una frase | Tipo |
+|---|--------------------|--------------|------|
+| **001** | Alta (UX diario) | Knowledge: hoy hay “editar” y “ficha” separados; unificar en una página como Agentes; preview y tamaño de docs; acordar si se dice *knowledge* o *collection*. | Producto + UI grande |
+| **002** | Media | Datasources y Data Retrievers confunden: ¿para qué sirven junto a Knowledge? Simplificar o explicar mejor (o quitar Retrievers si no aportan). | Producto / copy |
+| **004** | Media | Models → Providers: el Test a veces no se entiende; pestaña Discovery no es “buscar en internet”; en provider *direct* falta ver/editar la URL. | Bug UX + copy |
+| **009** | Necesidad nueva | Quieres un par Blue/Red (defensa / ataque controlado) listos para usar — hay que definir alcance, herramientas y límites. | Feature nueva |
+| **010** | Necesidad nueva | Quieres “router de modelos” (fallback / elegir modelo) y “router de agentes” — primero hay que ver qué existe ya en la plataforma y qué falta en la UI. | Investigación → feature |
+| **011** | Necesidad nueva | Quieres que un agente se ejecute solo con horario + prompt, sin solaparse, como agente “proactivo”. | Investigación → feature |
+
+Orden razonable si se sigue: **001** (Knowledge unificado) → **004** (Providers/Direct) → **002** (simplificar Discover) → luego **009 / 010 / 011** según prioridad de negocio.
 
 ---
 
@@ -14,7 +44,7 @@ Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_AGENT_EDIT
 
 1. Cada bloque = un apunte de UAT + hallazgos de código.
 2. Al aplicar un fix: marcar `done`, link al commit, y no borrar el apunte (historial de decisión).
-3. Nuevos apuntes: añadir al final con `### UAT-NNN` incremental.
+3. Nuevos apuntes: añadir al final con `## UAT-NNN` incremental.
 
 ---
 
@@ -415,9 +445,9 @@ Acción doc: no tratar como bug auth confirmado; añadir smoke “create key →
 - [ ] UAT-004 Direct: campo `base_url` visible/editable en Providers
 - [x] UAT-005 Try listado vs deep-link `?try=1`
 - [x] UAT-005 resize drawer: drag vs presets
-- [ ] UAT-005 trace tools: ~~race reload~~ — tools OK en Trace (UAT-006); latency 0 ms es bug real
+- [x] UAT-005 / UAT-006 trace tools + latency_ms (tools OK; latency persistido en `v0.17.3`)
 - [x] UAT-005 Channels nested accordion + closed default
-- [ ] UAT-005 curl: ¿reproducir fallo o solo smoke on create?
+- [ ] UAT-005 curl: ¿reproducir fallo o solo smoke on create? (curl `ch_*` ya validó 200 en prod; smoke on create opcional)
 - [x] UAT-006 Trace accordion Tool/Graph/Knowledge + nested items
 - [x] UAT-006 tool `latency_ms` persist + API field
 - [x] UAT-006 Try activity steps (EN labels) like `/app`
