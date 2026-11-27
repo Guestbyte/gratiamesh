@@ -24,20 +24,19 @@ Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_AGENT_EDIT
 | **007** | Si el agente para por límite, el mensaje dice si fue “rondas de herramientas” o “llamadas al modelo”, no un “pasos” genérico. Hint bajo el campo. |
 | **008** | Webhooks salientes: el menú Acciones se abre bien; Test / activar / borrar / rotar avisan con toast si van bien o mal. |
 
-Pendiente de **probar en prod** tras desplegar `v0.17.3` (Compose VPS).
+Pendiente de **probar en prod** tras desplegar `v0.18.0` (Compose VPS).
 
 ### Qué queda (discutir / decidir / construir)
 
 | # | Prioridad sugerida | En una frase | Tipo |
 |---|--------------------|--------------|------|
-| **001** | Alta (UX diario) | Knowledge: hoy hay “editar” y “ficha” separados; unificar en una página como Agentes; preview y tamaño de docs; acordar si se dice *knowledge* o *collection*. | Producto + UI grande |
 | **002** | Media | Datasources y Data Retrievers confunden: ¿para qué sirven junto a Knowledge? Simplificar o explicar mejor (o quitar Retrievers si no aportan). | Producto / copy |
 | **004** | Media | Models → Providers: el Test a veces no se entiende; pestaña Discovery no es “buscar en internet”; en provider *direct* falta ver/editar la URL. | Bug UX + copy |
 | **009** | Necesidad nueva | Quieres un par Blue/Red (defensa / ataque controlado) listos para usar — hay que definir alcance, herramientas y límites. | Feature nueva |
 | **010** | Necesidad nueva | Quieres “router de modelos” (fallback / elegir modelo) y “router de agentes” — primero hay que ver qué existe ya en la plataforma y qué falta en la UI. | Investigación → feature |
 | **011** | Necesidad nueva | Quieres que un agente se ejecute solo con horario + prompt, sin solaparse, como agente “proactivo”. | Investigación → feature |
 
-Orden razonable si se sigue: **001** (Knowledge unificado) → **004** (Providers/Direct) → **002** (simplificar Discover) → luego **009 / 010 / 011** según prioridad de negocio.
+Orden razonable si se sigue: **004** (Providers/Direct) → **002** (simplificar Discover) → luego **009 / 010 / 011** según prioridad de negocio.
 
 ---
 
