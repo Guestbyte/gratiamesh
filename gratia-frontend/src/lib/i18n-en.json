@@ -1906,10 +1906,10 @@
     "providersDelete": "Delete provider",
     "providersDeleteConfirm": "Delete provider {name}?",
     "providersDeleteFailed": "Could not delete provider.",
-    "tabDiscover": "Discover",
+    "tabDiscover": "Catalog",
     "tabSync": "Sync status",
-    "discoverSubtitle": "Upstream models from configured providers (via Bifrost). GratiaMesh is the source of truth — register models here, not in Bifrost directly.",
-    "discoverSubtitleDirect": "Upstream models from your configured providers. GratiaMesh is the source of truth — register models here.",
+    "discoverSubtitle": "Register models from your provider catalog (not a web search). Lists upstream ids via Bifrost; GratiaMesh stays the source of truth.",
+    "discoverSubtitleDirect": "Register models from your provider catalog (not a web search). Lists upstream ids from configured providers; GratiaMesh stays the source of truth.",
     "catalogSearch": "Search upstream models…",
     "catalogProvider": "Provider (openrouter, openai…)",
     "catalogAnyCapability": "Any capability",
@@ -1941,7 +1941,7 @@
     "helpPageIntro": "LLM and embedding models routed through Bifrost, with providers, keys and discovery.",
     "helpModels": "configured chat/embedding models with provider, quotas and usage.",
     "helpProviders": "Bifrost providers and shared credentials (e.g. openrouter + API key).",
-    "helpDiscover": "search the model catalog and register models from providers.",
+    "helpDiscover": "lists the provider catalog and registers models — it does not search the public web.",
     "helpNote": "Embedding models are used by knowledge indexing; chat models by agents and the playground.",
     "helpProviderTitle": "Create Provider",
     "helpProviderIntro": "Register a provider in Bifrost. Providers are the upstreams models are routed through.",
@@ -1955,7 +1955,9 @@
     "helpCredentialTitle": "Provider credential",
     "helpCredentialIntro": "Shared credentials (no provider object needed) that LLM models can reuse for routing.",
     "helpDeleteTitle": "Delete model",
-    "helpDeleteIntro": "Removes the model. Models still used by agents or knowledge cannot be deleted until reassigned."
+    "helpDeleteIntro": "Removes the model. Models still used by agents or knowledge cannot be deleted until reassigned.",
+    "directBaseUrl": "API base URL",
+    "directBaseUrlHint": "Calls bypass Bifrost. Leave empty to use the default for this provider kind."
   },
   "providers": {
     "createTitle": "Create Provider in Bifrost",

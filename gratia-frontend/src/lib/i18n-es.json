@@ -1906,10 +1906,10 @@
     "providersDelete": "Eliminar proveedor",
     "providersDeleteConfirm": "¿Eliminar el proveedor {name}?",
     "providersDeleteFailed": "No se pudo eliminar el proveedor.",
-    "tabDiscover": "Descubrir",
+    "tabDiscover": "Catálogo",
     "tabSync": "Estado sync",
-    "discoverSubtitle": "Modelos upstream de los proveedores configurados (vía Bifrost). GratiaMesh es la fuente de verdad — registra modelos aquí, no en Bifrost directamente.",
-    "discoverSubtitleDirect": "Modelos upstream de tus proveedores configurados. GratiaMesh es la fuente de verdad — registra modelos aquí.",
+    "discoverSubtitle": "Registra modelos del catálogo del provider (no es una búsqueda en internet). Lista ids upstream vía Bifrost; GratiaMesh es la fuente de verdad.",
+    "discoverSubtitleDirect": "Registra modelos del catálogo del provider (no es una búsqueda en internet). Lista ids upstream de tus providers; GratiaMesh es la fuente de verdad.",
     "catalogSearch": "Buscar modelos upstream…",
     "catalogProvider": "Proveedor (openrouter, openai…)",
     "catalogAnyCapability": "Cualquier capacidad",
@@ -1941,7 +1941,7 @@
     "helpPageIntro": "Modelos LLM y de embeddings enrutados vía Bifrost, con proveedores, claves y descubrimiento.",
     "helpModels": "modelos de chat/embeddings configurados con proveedor, cuotas y uso.",
     "helpProviders": "proveedores Bifrost y credenciales compartidas (p. ej. openrouter + API key).",
-    "helpDiscover": "busca en el catálogo de modelos y registra modelos desde proveedores.",
+    "helpDiscover": "lista el catálogo del provider y registra modelos — no busca en la web pública.",
     "helpNote": "Los modelos de embeddings se usan para indexar conocimiento; los de chat, por agentes y el playground.",
     "helpProviderTitle": "Crear proveedor",
     "helpProviderIntro": "Registra un proveedor en Bifrost. Los proveedores son los upstreams por los que se enrutan los modelos.",
@@ -1955,7 +1955,9 @@
     "helpCredentialTitle": "Credencial de proveedor",
     "helpCredentialIntro": "Credenciales compartidas (sin objeto proveedor) que los modelos LLM pueden reutilizar para enrutar.",
     "helpDeleteTitle": "Eliminar modelo",
-    "helpDeleteIntro": "Elimina el modelo. Los modelos aún usados por agentes o conocimiento no pueden eliminarse hasta ser reasignados."
+    "helpDeleteIntro": "Elimina el modelo. Los modelos aún usados por agentes o conocimiento no pueden eliminarse hasta ser reasignados.",
+    "directBaseUrl": "URL base de la API",
+    "directBaseUrlHint": "Las llamadas no pasan por Bifrost. Vacío = default del tipo de provider."
   },
   "providers": {
     "createTitle": "Crear proveedor en Bifrost",

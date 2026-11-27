@@ -457,9 +457,10 @@ func writeLLMProvidersJSON(w http.ResponseWriter, rows []db.GratiaLLMProvider) {
 }
 
 // TestLLMProviderConnection probes a provider credential by running the
-// same LLM probe used by /llm/test-connection. Body: { "llm_id": "<uuid>" }
-// or { "model_name": "..." }; when omitted, the first registered LLM of
-// this provider is probed.
+// same LLM probe used by /llm/test-connection (ResolveLLMUpstreamRoute —
+// direct providers hit the provider API, bifrost goes through Bifrost).
+// Body: { "llm_id": "<uuid>" } or { "model_name": "..." }; when omitted,
+// registered chat models are tried, then a kind default model for a key check.
 func TestLLMProviderConnection(w http.ResponseWriter, r *http.Request) {
 	id, ok := parseLLMProviderID(w, r)
 	if !ok {
@@ -481,26 +482,29 @@ func TestLLMProviderConnection(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	req.Provider = provider.Name
 
-	client, ok := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()).(*llmgateway.BifrostClient)
-	if !ok || client == nil {
-		httpxWriteLLMTestConnection(w, http.StatusOK, false, "bifrost client not available")
+	// ProbeLLM resolves direct vs bifrost; Bifrost client is only required on bifrost route.
+	client, _ := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase()).(*llmgateway.BifrostClient)
+	if client == nil {
+		httpxWriteLLMTestConnection(w, http.StatusOK, false, "probe client not available")
 		return
 	}
 
-	// Explicit llm_id / model_name: single probe. Otherwise try enabled chat models
-	// for this provider (newest-first ListLLMs would pick E2E junk like gpt-4o-test).
-	if req.LLMID != nil || strings.TrimSpace(req.ModelName) != "" {
-		llm, err := mergeLLMForProbe(ctx, queries, req)
+	probeOne := func(probeReq LLMTestConnectionRequest) (bool, string) {
+		llm, err := mergeLLMForProbe(ctx, queries, probeReq)
 		if err != nil {
-			httpxWriteLLMTestConnection(w, http.StatusOK, false, err.Error())
-			return
+			return false, err.Error()
 		}
 		embedding := llmutil.IsEmbedding(llm.Extra)
 		if err := client.ProbeLLM(ctx, queries, llm, embedding); err != nil {
-			httpxWriteLLMTestConnection(w, http.StatusOK, false, llmgateway.FriendlyProbeError(err, embedding))
-			return
+			return false, llmgateway.FriendlyProbeError(err, embedding)
 		}
-		httpxWriteLLMTestConnection(w, http.StatusOK, true, "")
+		return true, ""
+	}
+
+	// Explicit llm_id / model_name: single probe.
+	if req.LLMID != nil || strings.TrimSpace(req.ModelName) != "" {
+		okProbe, msg := probeOne(req)
+		httpxWriteLLMTestConnection(w, http.StatusOK, okProbe, msg)
 		return
 	}
 
@@ -510,30 +514,43 @@ func TestLLMProviderConnection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	candidates := pickLLMsForProviderProbe(llms, provider.Name)
-	if len(candidates) == 0 {
-		httpxWriteLLMTestConnection(w, http.StatusOK, false, "no registered chat model for this provider; create a model or pass model_name to probe")
-		return
-	}
-
-	var lastErr error
+	var lastMsg string
 	for _, cand := range candidates {
 		probeID := cand.ID
 		probeReq := req
 		probeReq.LLMID = &probeID
-		llm, err := mergeLLMForProbe(ctx, queries, probeReq)
-		if err != nil {
-			lastErr = err
-			continue
+		okProbe, msg := probeOne(probeReq)
+		if okProbe {
+			httpxWriteLLMTestConnection(w, http.StatusOK, true, "")
+			return
 		}
-		embedding := llmutil.IsEmbedding(llm.Extra)
-		if err := client.ProbeLLM(ctx, queries, llm, embedding); err != nil {
-			lastErr = err
-			continue
-		}
-		httpxWriteLLMTestConnection(w, http.StatusOK, true, "")
+		lastMsg = msg
+	}
+	if fallback := defaultProviderProbeModel(provider); fallback != "" {
+		probeReq := req
+		probeReq.ModelName = fallback
+		okProbe, msg := probeOne(probeReq)
+		httpxWriteLLMTestConnection(w, http.StatusOK, okProbe, msg)
 		return
 	}
-	httpxWriteLLMTestConnection(w, http.StatusOK, false, llmgateway.FriendlyProbeError(lastErr, false))
+	if lastMsg != "" {
+		httpxWriteLLMTestConnection(w, http.StatusOK, false, lastMsg)
+		return
+	}
+	httpxWriteLLMTestConnection(w, http.StatusOK, false, "no registered chat model for this provider; create a model or pass model_name to probe")
+}
+
+// defaultProviderProbeModel is used when Test has no registered LLM yet —
+// still validates the shared key against the upstream (esp. direct OpenRouter).
+func defaultProviderProbeModel(p db.GratiaLLMProvider) string {
+	switch strings.ToLower(strings.TrimSpace(p.Kind)) {
+	case "openrouter":
+		return "openai/gpt-4o-mini"
+	case "openai":
+		return "gpt-4o-mini"
+	default:
+		return ""
+	}
 }
 
 // pickLLMsForProviderProbe returns enabled non-embedding LLMs for a provider,
