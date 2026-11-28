@@ -642,7 +642,7 @@ func GetKnowledgeDetail(w http.ResponseWriter, r *http.Request) {
 		payload["rss_last_feed_at"] = info.LastFeedAt
 		payload["rss_entry_count"] = info.EntryCount
 	}
-	if k.SourceType == "graph" {
+	if graphsvc.IsGraphCapable(k) {
 		nodeCount, _ := queries.CountGraphNodes(ctx, id)
 		edgeCount, _ := queries.CountGraphEdges(ctx, id)
 		payload["node_count"] = nodeCount
