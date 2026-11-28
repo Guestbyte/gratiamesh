@@ -57,10 +57,14 @@ export const prerender = true;
         data-testid="v2-knowledge-toc-graph" @click="jumpToSection('graph')"
         x-text="t('knowledge.graph', 'Graph')"></button>
       <button type="button" class="g2-aedit__toc-link"
-        x-show="editing && detail && sourceType(detail) !== 'graph' && discoveryProfile(detail) !== 'off'"
+        x-show="editing && detail && sourceType(detail) !== 'graph' && diEnabled(detail)"
         :class="{ 'is-active': tocSection === 'intelligence' }"
         data-testid="v2-knowledge-toc-intelligence" @click="jumpToSection('intelligence')"
         x-text="t('knowledge.findingsTitle', 'Data Intelligence')"></button>
+      <button type="button" class="g2-aedit__toc-link" x-show="editing && detail && (sourceType(detail) !== 'graph')"
+        :class="{ 'is-active': tocSection === 'graph' }"
+        data-testid="v2-knowledge-toc-graph-embed" @click="jumpToSection('graph')"
+        x-text="t('knowledge.graph', 'Graph')"></button>
       <button type="button" class="g2-aedit__toc-link" x-show="editing && detail"
         :class="{ 'is-active': tocSection === 'catalog' }"
         data-testid="v2-knowledge-toc-catalog" @click="jumpToSection('catalog')"

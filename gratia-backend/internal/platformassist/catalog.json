@@ -4669,6 +4669,120 @@
           ]
         }
       }
+    },
+    {
+      "name": "gm_list_data_products",
+      "description": "List data products (candidates and certified). Optional filters: status, knowledge_id, has_pending.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.list",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "status": { "type": "string" },
+            "knowledge_id": { "type": "string" },
+            "has_pending": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_get_data_product",
+      "description": "Get one data product by id (schema, pending_fields, status).",
+      "enabled": true,
+      "config": {
+        "action": "data_products.get",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string", "description": "Data product UUID" }
+          },
+          "required": ["id"]
+        }
+      }
+    },
+    {
+      "name": "gm_certify_data_product",
+      "description": "Run CertifyGate on a candidate data product. Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.certify",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "confirm": { "type": "boolean" }
+          },
+          "required": ["id", "confirm"]
+        }
+      }
+    },
+    {
+      "name": "gm_reject_data_product",
+      "description": "Reject a non-production data product candidate (denylists product_key). Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.reject",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "confirm": { "type": "boolean" }
+          },
+          "required": ["id", "confirm"]
+        }
+      }
+    },
+    {
+      "name": "gm_accept_data_product_pending_field",
+      "description": "Accept one pending schema column (additive ALTER on production). Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.pending.accept",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "field": { "type": "string" },
+            "confirm": { "type": "boolean" }
+          },
+          "required": ["id", "field", "confirm"]
+        }
+      }
+    },
+    {
+      "name": "gm_reject_data_product_pending_field",
+      "description": "Drop one pending schema column without altering live schema. Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.pending.reject",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "field": { "type": "string" },
+            "confirm": { "type": "boolean" }
+          },
+          "required": ["id", "field", "confirm"]
+        }
+      }
+    },
+    {
+      "name": "gm_run_knowledge_di",
+      "description": "Enqueue Data Intelligence discovery for a knowledge collection (mode=full|schema_only). Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "knowledge.di.run",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "knowledge_id": { "type": "string" },
+            "mode": { "type": "string", "description": "full or schema_only" },
+            "confirm": { "type": "boolean" }
+          },
+          "required": ["knowledge_id", "confirm"]
+        }
+      }
     }
   ],
   "agent": {

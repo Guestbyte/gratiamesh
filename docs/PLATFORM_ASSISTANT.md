@@ -131,6 +131,11 @@ Same source as dashboard/metrics HTTP (`usage_log`, sqlc counts, `metrics.BuildO
 | `gm_delete_knowledge` | `knowledge.delete` | Deletes collection + storage objects |
 | `gm_sync_knowledge` | `knowledge.sync` | Enqueues sync by source_type |
 | `gm_reindex_knowledge` | `knowledge.reindex` | Enqueues `ReindexKnowledgeJob` |
+| `gm_run_knowledge_di` | `knowledge.di.run` | Enqueue DI discover (`full`\|`schema_only`) |
+| `gm_list_data_products` / `gm_get_data_product` | `data_products.list/get` | Catalog candidates + certified |
+| `gm_certify_data_product` / `gm_reject_data_product` | `data_products.certify/reject` | CertifyGate / reject+denylist |
+| `gm_accept_data_product_pending_field` / `gm_reject_data_product_pending_field` | `data_products.pending.*` | Schema drift Accept/Reject |
+| `gm_list_data_product_records` / `gm_upsert_data_product_record` | `data_products.records.*` | Certified records CRUD |
 | `gm_create_mcp` / `gm_update_mcp` / `gm_delete_mcp` | `mcp.*` | MCP server CRUD (+ `allowed_tools`) |
 | `gm_create_sandbox` / `gm_update_sandbox` / `gm_delete_sandbox` | `sandboxes.*` | CRUD (+ undeploy on delete) |
 | `gm_publish_sandbox` / `gm_deploy_sandbox` / `gm_stop_sandbox` / `gm_restart_sandbox` | `sandboxes.*` | K8s lifecycle |

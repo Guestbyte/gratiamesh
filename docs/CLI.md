@@ -113,7 +113,9 @@ gratiamesh vault delete NAME --yes   # must be disabled and unbound
 ```bash
 gratiamesh sandbox list|publish|deploy|stop|restart|logs|commands|test …
 gratiamesh sandbox runtime get|set|test …   # helpers allowlist + admin invoke test
-gratiamesh knowledge upload|reindex|--wait|documents|index-runs|sync|create-sftp|test-sftp …
+gratiamesh knowledge upload|reindex|--wait|documents|index-runs|sync|create-sftp|test-sftp|di-run|rediscover-schema …
+gratiamesh get data-products [--status in_review|production|rejected]
+gratiamesh get data-products UUID
 gratiamesh jobs failed|retry|cancel|bulk-retry --ids 1,2
 
 gratiamesh eval datasets list|get|template [--format csv|jsonl]

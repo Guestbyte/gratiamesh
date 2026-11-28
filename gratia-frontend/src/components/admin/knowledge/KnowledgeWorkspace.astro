@@ -83,7 +83,7 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
           <!-- Graph explorer (open section when source_type=graph) -->
           <section
             class="g2-sec"
-            x-show="detail && sourceType(detail) === 'graph'"
+            x-show="detail && (sourceType(detail) === 'graph' || diEnabled(detail))"
             x-cloak
             data-kedit-sec="graph"
             data-testid="v2-knowledge-graph-panel"
@@ -324,7 +324,7 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
 
           <!-- Findings / Data Intelligence (closed fold) -->
           <details
-            x-show="detail && sourceType(detail) !== 'graph' && discoveryProfile(detail) !== 'off'"
+            x-show="detail && sourceType(detail) !== 'graph' && diEnabled(detail)"
             x-cloak
             class="g2-sec g2-aedit__fold"
             data-kedit-sec="intelligence"
@@ -340,6 +340,9 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
               <span class="g2-cell-muted" x-text="findingsTotal ? '(' + findingsTotal + ')' : ''" data-testid="v2-knowledge-findings-count"></span>
             </summary>
             <div class="g2-sec__body">
+              <div class="g2-banner g2-banner--warn" x-show="detail && diEnabled(detail) && !(detail.di_llm_probed || detail.diLlmProbed || form.di_llm_probed)" data-testid="v2-knowledge-di-paused-banner" style="margin-bottom:0.75rem">
+                <span x-text="t('knowledge.diPausedBanner', 'Data Intelligence is on but paused until the DI LLM probe succeeds.')"></span>
+              </div>
               <div class="g2-toolbar">
                 <select x-model="findingsStatus" @change="findingsOffset = 0; loadFindings()" class="g2-input g2-input--select" data-testid="v2-knowledge-findings-status">
                   <option value="" x-text="t('knowledge.findingsAllStatuses', 'All statuses')"></option>
@@ -354,7 +357,9 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                   <option value="glossary_term">glossary_term</option>
                   <option value="data_product_candidate">data_product_candidate</option>
                 </select>
-                <button type="button" class="g2-btn g2-btn--primary" @click="runDiscoveryScan()" :disabled="!!saving" data-testid="v2-knowledge-findings-scan" x-text="t('knowledge.findingsRunScan', 'Run discovery scan')"></button>
+                <button type="button" class="g2-btn g2-btn--primary" @click="runDiFull()" :disabled="!!saving" data-testid="v2-knowledge-findings-scan" x-text="t('knowledge.findingsRunScan', 'Run DI')"></button>
+                <button type="button" class="g2-btn" @click="rediscoverSchema()" :disabled="!!saving" data-testid="v2-knowledge-di-rediscover" x-text="t('knowledge.diRediscover', 'Rediscover schema')"></button>
+                <a class="g2-btn g2-btn--ghost" :href="'/admin/discover/data-products?knowledge=' + (detail?.id || '')" data-testid="v2-knowledge-di-dps-link" x-text="t('knowledge.openDataProducts', 'Data Products')"></a>
                 <button type="button" class="g2-btn g2-btn--ghost" @click="loadFindings()" :disabled="!!findingsLoading" data-testid="v2-knowledge-findings-refresh" x-text="t('common.refresh', 'Refresh')"></button>
               </div>
               <p class="g2-cell-muted" style="margin:0.35rem 0 0;font-size:0.78rem"

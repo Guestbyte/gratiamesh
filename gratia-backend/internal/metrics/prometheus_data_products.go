@@ -18,6 +18,14 @@ var (
 		Name: "gratia_data_product_materialize_total",
 		Help: "MaterializeRecordsJob outcomes",
 	}, []string{"result"})
+	diDiscoverRuns = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "gratia_di_discover_runs_total",
+		Help: "Data Intelligence discover job outcomes",
+	}, []string{"result"})
+	dpPendingFieldOps = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "gratia_data_product_pending_field_total",
+		Help: "Pending schema field accept/reject operations",
+	}, []string{"op"})
 )
 
 func IncDataProductRecordsRead() { dpRecordsRead.Inc() }
@@ -28,4 +36,12 @@ func IncDataProductRecordsWrite(source string) {
 
 func IncDataProductMaterialize(result string) {
 	dpMaterialize.WithLabelValues(result).Inc()
+}
+
+func IncDIDiscoverRun(result string) {
+	diDiscoverRuns.WithLabelValues(result).Inc()
+}
+
+func IncDataProductPendingField(op string) {
+	dpPendingFieldOps.WithLabelValues(op).Inc()
 }

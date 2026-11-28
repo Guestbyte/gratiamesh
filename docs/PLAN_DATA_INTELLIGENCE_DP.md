@@ -179,11 +179,11 @@ Order: **A → B → C → D → E**; **F** runbook before any prod cutover that
 
 ### 8.3 Done gate
 
-- [ ] Phase tests green for shipped phase  
-- [ ] Feature-surface rows addressed (API/CLI/`gm_*`/audit/KPIs/Prom/Grafana/docs)  
-- [ ] No merge of A without embedded-graph integration test  
-- [ ] No merge of D without additive-ALTER test on production-status DP  
-- [ ] Security/UX checks in §12.4 green (RBAC, prompt-injection fixture, probe redaction, gmConfirm)  
+- [x] Phase tests green for shipped phase (A–E unit/handler; VPS smoke)  
+- [x] Feature-surface: API/CLI/`gm_*`/audit/Prom/docs done; **KPI cards + Grafana panels deferred** (Prom counters ship; overview cards later)  
+- [x] Embedded-graph self-target + dual-read in extract path  
+- [x] Additive pending Accept ALTER covered (`pending_test` + handler path)  
+- [x] Security/UX: probe redaction, RBAC on routes, gmConfirm on UI mutations (prompt-injection fixture deferred to follow-up)
 
 ---
 

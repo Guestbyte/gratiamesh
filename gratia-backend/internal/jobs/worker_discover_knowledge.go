@@ -13,6 +13,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/discovery"
 	"gratia/internal/graphsvc"
+	"gratia/internal/metrics"
 	"gratia/internal/textgraphsvc"
 
 	"github.com/google/uuid"
@@ -62,6 +63,7 @@ func (w *discoverKnowledgeWorker) Work(ctx context.Context, job *Job) error {
 			Details:   details,
 		})
 		log.Printf("[DiscoverKnowledgeJob] knowledge=%s paused until DI LLM probe", args.KnowledgeID)
+		metrics.IncDIDiscoverRun("paused")
 		return nil
 	}
 	if args.Profile != "" {
@@ -217,6 +219,7 @@ func (w *discoverKnowledgeWorker) Work(ctx context.Context, job *Job) error {
 	}
 	log.Printf("[DiscoverKnowledgeJob] knowledge=%s profile=%s docs=%d findings=%d",
 		args.KnowledgeID, runProfile, counts["documents"], counts["findings"])
+	metrics.IncDIDiscoverRun("completed")
 	return nil
 }
 

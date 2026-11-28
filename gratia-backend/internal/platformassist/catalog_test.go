@@ -80,6 +80,11 @@ func TestLoadCatalog(t *testing.T) {
 		!seen["gm_delete_alert_firings"] || !seen["gm_test_alert_channel"] {
 		t.Fatal("expected alert gm_* tools in catalog")
 	}
+	if !seen["gm_list_data_products"] || !seen["gm_get_data_product"] || !seen["gm_certify_data_product"] ||
+		!seen["gm_reject_data_product"] || !seen["gm_run_knowledge_di"] ||
+		!seen["gm_accept_data_product_pending_field"] || !seen["gm_reject_data_product_pending_field"] {
+		t.Fatal("expected Data Intelligence / data product gm_* tools in catalog")
+	}
 	if !seen["gm_runtime_snapshot"] || !seen["gm_prometheus_query"] {
 		t.Fatal("expected gm_runtime_snapshot and gm_prometheus_query in catalog")
 	}
