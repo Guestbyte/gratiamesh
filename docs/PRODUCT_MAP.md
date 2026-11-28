@@ -15,6 +15,7 @@ State of features: [`STATUS.md`](../STATUS.md). Public roadmap summary: [`PUBLIC
 | Agents (eino graphs) | Build → Agents, `/api/v1/agents/*` (optional `output_schema` post-validate) | Bifrost, optional knowledge/tools |
 | Agent channels (API `ch_*` + web embed) | Agent → Channels, `/api/v1/agents/{id}/channels`, `/embed/{id}`, `/v1/*` with channel key | Same agent runtime; scoped JWT/key |
 | Knowledge + hybrid RAG | Discover → Knowledge, `/api/v1/knowledge/*` | PostgreSQL pgvector, worker, extraction (Tika or internal) |
+| Connections + SQL ingest | Discover → Connections (`/api/v1/datasources`); Knowledge → SQL ingest (`/api/v1/data-retrievers`) | SQL probe + scheduled/sync ingest into collections |
 | Data Intelligence + Data Products | Discover → Knowledge (DI) / Data Products; `/api/v1/knowledge/.../discover`, catalog products, pending-fields | Worker DI jobs + LLM probe; Gold catalog; optional records DDL |
 | Background jobs | Operate → Jobs | PostgreSQL `background_jobs`, worker role |
 | Tool invocations (ops) | Operate → Tool invocations | `tool_invocations` audit log; agent `tool_policy` + doom-loop in run budget |

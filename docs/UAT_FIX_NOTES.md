@@ -13,11 +13,12 @@ Relacionado: [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md), [`PLAN_AGENT_EDIT
 
 ## Resumen (sin jerga)
 
-### Ya hecho (UAT-001, 003, 004, 005, 006, 007, 008)
+### Ya hecho (UAT-001, 002, 003, 004, 005, 006, 007, 008)
 
 | # | En una frase |
 |---|--------------|
 | **001** | Knowledge: página `/edit` estilo Agents WordPress (`g2-aedit` 2 cols, Settings/Docs abiertos, DI/Catalog pliegues, acciones en side); tamaño + preview; Knowledge / collection; sin DI en graph. |
+| **002** | Discover: Datasources → **Connections**; Data Retrievers fuera del menú → fold **SQL ingest** en Knowledge; `/data-retrievers` redirige. |
 | **004** | Providers: Test con feedback claro (+ modelo fallback); URL editable en *direct*; pestaña Catalog (no “buscar en internet”). |
 | **003** | Probar un modelo: se ve que espera respuesta, Esc cierra, se recuerda el chat al reabrir, embeddings sin botón Probar, icono de adjunto mejor. |
 | **005** | Lista de agentes: clic en nombre + Probar. En el editor: un solo Guardar arriba, Channels cerrado por defecto (API/Embed dentro), panel Probar más ancho (S/M/L), tiempos en segundos. |
@@ -31,12 +32,11 @@ Pendiente de **probar en prod** tras desplegar `v0.18.1` (Compose VPS).
 
 | # | Prioridad sugerida | En una frase | Tipo |
 |---|--------------------|--------------|------|
-| **002** | Media | Datasources / Retrievers: investigación de modelo mental; propuesta Connections + Knowledge; Retrievers fuera o solo SQL→RAG real. | Investigación (producto) |
 | **009** | Necesidad nueva | Par Blue/Red listo para usar — definir alcance. | Feature nueva |
 | **010** | Necesidad nueva | Router de modelos / agentes — ver qué hay ya. | Investigación → feature |
 | **011** | Necesidad nueva | Agente proactivo (cron + prompt, sin solape). | Investigación → feature |
 
-Orden razonable si se sigue: implementación de **002** (Connections / ocultar Retrievers) → **009 / 010 / 011** según prioridad.
+Orden razonable: **009 / 010 / 011** según prioridad. (UAT-002 cerrado en `v0.19.0`.)
 
 ---
 
@@ -144,7 +144,7 @@ Recomendación provisional para el debate: **A** con copy unificado (“Knowledg
 
 | | |
 |--|--|
-| **Estado** | `discuss` — **investigación** (no bug). Dirección acordada 2026-11-27: Connections + Knowledge; Retrievers fuera del menú o solo SQL→RAG real (A+B; C después). |
+| **Estado** | `done` — Connections (ex Datasources); Retrievers fuera del rail → Knowledge fold **SQL ingest**; URL `/data-retrievers` redirige a Knowledge (`v0.20.0`) |
 | **Superficie** | Discover → Datasources · Data Retrievers |
 | **Pregunta extra** | ¿Ya no hay `source_type` en knowledges? → sí existe; al edit está disabled. |
 

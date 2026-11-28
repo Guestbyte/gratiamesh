@@ -70,6 +70,10 @@ export const prerender = true;
         data-testid="v2-knowledge-toc-catalog" @click="jumpToSection('catalog')"
         x-text="t('knowledge.catalogTitle', 'Certified catalog')"></button>
       <button type="button" class="g2-aedit__toc-link" x-show="editing && detail && sourceType(detail) !== 'graph'"
+        :class="{ 'is-active': tocSection === 'ingest' }"
+        data-testid="v2-knowledge-toc-ingest" @click="jumpToSection('ingest')"
+        x-text="t('knowledge.ingestTitle', 'SQL ingest')"></button>
+      <button type="button" class="g2-aedit__toc-link" x-show="editing && detail && sourceType(detail) !== 'graph'"
         :class="{ 'is-active': tocSection === 'snapshots' }"
         data-testid="v2-knowledge-toc-snapshots" @click="jumpToSection('snapshots')"
         x-text="t('knowledge.snapshotsTitle', 'Snapshots')"></button>
@@ -180,6 +184,7 @@ export const prerender = true;
   <script src="/lib/admin/knowledge/knowledge-help.js" is:inline></script>
   <script src="/lib/admin/knowledge/knowledge-main.js" is:inline></script>
   <script src="/lib/admin/knowledge/knowledge-discovery.js" is:inline></script>
+  <script src="/lib/admin/knowledge/knowledge-ingest.js" is:inline></script>
   <script src="/lib/admin/knowledge/knowledge-graph.js" is:inline></script>
   <script src="/lib/admin/knowledge.js" is:inline></script>
 

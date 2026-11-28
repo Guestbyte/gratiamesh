@@ -322,6 +322,96 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             </div>
           </section>
 
+          <!-- SQL ingest (ex Data Retrievers — closed fold) -->
+          <details
+            class="g2-sec g2-aedit__fold"
+            x-show="detail && sourceType(detail) !== 'graph'"
+            x-cloak
+            data-kedit-sec="ingest"
+            data-testid="v2-knowledge-ingest-panel"
+            id="knowledge-ingest"
+            @toggle="if ($el.open) { ingestOpen = true; loadIngest(); } else { ingestOpen = false; }"
+          >
+            <summary class="g2-sec__head g2-aedit__fold-sum">
+              <div>
+                <h2 class="g2-sec__title" x-text="t('knowledge.ingestTitle', 'SQL ingest')"></h2>
+                <p class="g2-sec__desc" x-text="t('knowledge.ingestDesc', 'Pull rows from a SQL connection into this collection (schedule or on demand).')"></p>
+              </div>
+              <span class="g2-cell-muted" x-text="ingestRows.length ? '(' + ingestRows.length + ')' : ''" data-testid="v2-knowledge-ingest-count"></span>
+            </summary>
+            <div class="g2-sec__body">
+              <p class="g2-field__hint" x-text="t('knowledge.ingestHint', 'Runs enqueue a knowledge reindex today (SQL→docs wiring is incremental).')"></p>
+              <div class="g2-toolbar" style="margin-bottom:0.65rem;flex-wrap:wrap;gap:0.4rem">
+                <button type="button" class="g2-btn g2-btn--sm g2-btn--primary" @click="openIngestCreate()" data-testid="v2-knowledge-ingest-add" x-text="t('knowledge.ingestAdd', 'Add SQL ingest')"></button>
+                <button type="button" class="g2-btn g2-btn--sm" @click="loadIngest()" :disabled="!!ingestLoading" data-testid="v2-knowledge-ingest-refresh" x-text="ingestLoading ? t('common.loading', 'Loading…') : t('common.refresh', 'Refresh')"></button>
+              </div>
+              <p x-show="ingestError" class="g2-error" x-text="ingestError"></p>
+              <div x-show="ingestFormOpen" x-cloak class="g2-gate" data-testid="v2-knowledge-ingest-form" style="margin-bottom:0.75rem">
+                <div class="g2-form-grid">
+                  <label class="g2-field">
+                    <span class="g2-field__label" x-text="t('knowledge.ingestName', 'Pipeline name')"></span>
+                    <input class="g2-input g2-cell-mono" x-model="ingestForm.name" data-testid="v2-knowledge-ingest-name" />
+                  </label>
+                  <label class="g2-field">
+                    <span class="g2-field__label" x-text="t('common.connectionRequired', 'Connection *')"></span>
+                    <select class="g2-input g2-input--select" x-model="ingestForm.datasourceId" data-testid="v2-knowledge-ingest-connection">
+                      <option value="" x-text="t('dataRetrievers.selectDatasource', 'Select a connection…')"></option>
+                      <template x-for="d in sqlConnections()" :key="d.id">
+                        <option :value="d.id" x-text="d.name + ' (' + (d.kind || '') + ')'"></option>
+                      </template>
+                    </select>
+                  </label>
+                  <label class="g2-field g2-field--span">
+                    <span class="g2-field__label" x-text="t('dataRetrievers.cronOptional', 'Cron expression (optional)')"></span>
+                    <input class="g2-input g2-cell-mono" x-model="ingestForm.cronExpression" placeholder="0 */6 * * *" data-testid="v2-knowledge-ingest-cron" />
+                  </label>
+                  <label class="g2-field g2-field--span">
+                    <span class="g2-field__label" x-text="t('dataRetrievers.sqlQuery', 'SQL query')"></span>
+                    <textarea class="g2-input g2-cell-mono" rows="3" x-model="ingestForm.sqlQuery" data-testid="v2-knowledge-ingest-sql" placeholder="SELECT id, title, body FROM articles"></textarea>
+                  </label>
+                  <label class="g2-field g2-check">
+                    <input type="checkbox" class="g2-checkbox" x-model="ingestForm.enabled" data-testid="v2-knowledge-ingest-enabled" />
+                    <span x-text="t('common.enabled', 'Enabled')"></span>
+                  </label>
+                </div>
+                <div class="g2-finding-card__actions-inner" style="margin-top:0.65rem">
+                  <button type="button" class="g2-btn g2-btn--primary" @click="saveIngest()" :disabled="!!ingestSaving" data-testid="v2-knowledge-ingest-save" x-text="ingestSaving ? t('common.saving', 'Saving…') : t('common.save', 'Save')"></button>
+                  <button type="button" class="g2-btn" @click="closeIngestForm()" x-text="t('common.cancel', 'Cancel')"></button>
+                </div>
+              </div>
+              <div class="g2-table-wrap" x-show="!ingestFormOpen || ingestRows.length">
+                <table class="g2-table" x-show="ingestRows.length" data-testid="v2-knowledge-ingest-table">
+                  <thead>
+                    <tr>
+                      <th x-text="t('common.name', 'Name')"></th>
+                      <th x-text="t('common.datasources', 'Connections')"></th>
+                      <th x-text="t('dataRetrievers.cronOptional', 'Cron')"></th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="r in ingestRows" :key="r.id">
+                      <tr :data-testid="'v2-knowledge-ingest-row-' + r.id">
+                        <td>
+                          <span class="g2-cell-mono" x-text="r.name"></span>
+                          <span class="g2-status" :class="r.enabled ? 'ok' : 'muted'" x-text="r.enabled ? 'on' : 'off'"></span>
+                        </td>
+                        <td x-text="connectionName(r.datasource_id ?? r.datasourceId)"></td>
+                        <td class="g2-cell-mono" x-text="r.cron_expression || r.cronExpression || '—'"></td>
+                        <td class="g2-table__td-actions">
+                          <button type="button" class="g2-btn g2-btn--sm" @click="syncIngest(r)" :disabled="!!ingestSaving" data-testid="v2-knowledge-ingest-run" x-text="t('knowledge.ingestSync', 'Run now')"></button>
+                          <button type="button" class="g2-btn g2-btn--sm" @click="openIngestEdit(r)" data-testid="v2-knowledge-ingest-edit" x-text="t('common.edit', 'Edit')"></button>
+                          <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="deleteIngest(r)" :disabled="!!ingestSaving" data-testid="v2-knowledge-ingest-delete" x-text="t('common.delete', 'Delete')"></button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+                <p class="g2-empty" x-show="!ingestLoading && !ingestRows.length" data-testid="v2-knowledge-ingest-empty" x-text="t('knowledge.ingestEmpty', 'No SQL ingest pipelines yet. File/object sync uses Settings → source type.')"></p>
+              </div>
+            </div>
+          </details>
+
           <!-- Findings / Data Intelligence (closed fold) -->
           <details
             x-show="detail && sourceType(detail) !== 'graph' && diEnabled(detail)"

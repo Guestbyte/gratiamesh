@@ -152,6 +152,17 @@ func actionRequiredPerm(action string) string {
 			return "datasources.probe"
 		}
 		return "datasources.update"
+	case action == "data_retrievers.create":
+		return "data_retrievers.create"
+	case action == "data_retrievers.delete":
+		return "data_retrievers.delete"
+	case action == "data_retrievers.sync":
+		return "data_retrievers.sync"
+	case strings.HasPrefix(action, "data_retrievers."):
+		if action == "data_retrievers.list" || action == "data_retrievers.get" {
+			return "data_retrievers.read"
+		}
+		return "data_retrievers.update"
 	case action == "tools.create" || action == "tool_groups.create":
 		return "tools.create"
 	case action == "tools.delete" || action == "tool_groups.delete":

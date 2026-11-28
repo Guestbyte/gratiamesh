@@ -63,8 +63,10 @@ Migration `00050_tool_type_platform.sql` allows `tool_type='platform'`.
 | `gm_cancel_eval_run` | `eval.runs.cancel` | Cancel pending/running run (`confirm=true`, `eval.manage`) |
 | `gm_list_users` | `users.list` | Users |
 | `gm_get_user` | `users.get` | User by id/email (admin) |
-| `gm_list_datasources` | `datasources.list` | Datasources |
-| `gm_get_datasource` | `datasources.get` | Datasource (config without secrets) |
+| `gm_list_datasources` | `datasources.list` | Connections (datasources) |
+| `gm_get_datasource` | `datasources.get` | Connection (config without secrets) |
+| `gm_list_data_retrievers` | `data_retrievers.list` | SQL ingest pipelines (Knowledge → Ingest); filter by `knowledge_id`/`knowledge_name` |
+| `gm_get_data_retriever` | `data_retrievers.get` | One SQL ingest pipeline |
 | `gm_get_agent` | `agents.get` | Agent by id/indicator/name: **system prompt**, knowledge_ids, llm, temperature |
 | `gm_get_llm` | `llms.get` | LLM by id/name |
 | `gm_get_knowledge` | `knowledge.get` | Enriched knowledge (storage, vectors, graph, cron, source) |
@@ -118,8 +120,10 @@ Same source as dashboard/metrics HTTP (`usage_log`, sqlc counts, `metrics.BuildO
 | `gm_create_agent` / `gm_update_agent` / `gm_delete_agent` | `agents.create/update/delete` | Agent CRUD (`name`=display; indicator immutable on update; `token_quota` + `run_budget` on update; delete `gratia-assistant` → `force=true`) |
 | `gm_create_llm` / `gm_update_llm` / `gm_delete_llm` | `llms.*` | LLM CRUD + Bifrost sync (`token_quota` on update; delete in-use → `force=true`) |
 | `gm_create_user` / `gm_update_user` / `gm_delete_user` | `users.*` | User CRUD (create returns `apiKey` once; `token_quota` on update; root/self → `force=true`) |
-| `gm_create_datasource` / `gm_update_datasource` / `gm_delete_datasource` | `datasources.*` | Datasource CRUD (secrets merge on update) |
-| `gm_probe_datasource` | `datasources.probe` | Probe + updates status |
+| `gm_create_datasource` / `gm_update_datasource` / `gm_delete_datasource` | `datasources.*` | Connection CRUD (secrets merge on update) |
+| `gm_probe_datasource` | `datasources.probe` | Probe Connection + updates status |
+| `gm_create_data_retriever` / `gm_update_data_retriever` / `gm_delete_data_retriever` | `data_retrievers.*` | SQL ingest pipeline CRUD (UI: Knowledge → SQL ingest) |
+| `gm_sync_data_retriever` | `data_retrievers.sync` | Run now (enqueues knowledge reindex) |
 | `gm_create_tool` / `gm_update_tool` / `gm_delete_tool` | `tools.*` | Catalog CRUD (`gm_*` delete → `force=true`) |
 | `gm_list_agent_tools` / `gm_bind_agent_tool` / `gm_unbind_agent_tool` / `gm_set_agent_tools` | `agents.*_tool*` | Direct bindings |
 | `gm_create_tool_group` / `gm_update_tool_group` / `gm_delete_tool_group` | `tool_groups.*` | Custom group CRUD (system locked) |

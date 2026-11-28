@@ -411,6 +411,10 @@
             this.snapshotsOpen = true;
             if (this.loadSnapshots) this.loadSnapshots();
           }
+          if (id === 'ingest') {
+            this.ingestOpen = true;
+            if (this.loadIngest) this.loadIngest();
+          }
           this.$nextTick(() => {
             const root =
               (this.$el && this.$el.closest && this.$el.closest('.g2-page')) ||
