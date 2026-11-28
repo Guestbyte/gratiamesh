@@ -404,7 +404,7 @@ make test-cli
 |---------|-------------|
 | `gratiamesh auth login\|whoami\|logout\|regenerate-api-key` | Auth + YAML profile |
 | `gratiamesh health` / `version` | Health + ready + version |
-| `gratiamesh get agents\|agent-channels\|llms\|knowledge\|tools\|mcp\|sandboxes\|users\|jobs` | List/get by name or ID |
+| `gratiamesh get agents\|agent-channels\|llms\|knowledge\|datasources\|connections\|data-retrievers\|sql-ingest\|tools\|mcp\|sandboxes\|users\|jobs` | List/get by name or ID |
 | `gratiamesh sandbox list\|publish\|deploy\|stop\|restart\|logs\|commands\|test` | MCP sandbox ops |
 | `gratiamesh knowledge upload\|reindex\|documents\|index-runs` | Ingest + reindex (`--wait`) |
 | `gratiamesh jobs failed\|retry\|cancel\|bulk-retry` | Failed background jobs |
@@ -427,7 +427,7 @@ The CLI exposes **specific shortcuts** for the most common flows and a generic *
 | `gratiamesh auth whoami` | `GET /api/v1/auth/me` | Current user. |
 | `gratiamesh auth logout` | `POST /api/v1/auth/logout` | Clears local credentials; does not invalidate JWT. |
 | `gratiamesh auth regenerate-api-key` | regenerate user API key | Generates `sl_...`. |
-| `gratiamesh get agents\|llms\|knowledge\|tools\|mcp\|sandboxes\|users` | `GET /api/v1/...` | List + get by name/ID. |
+| `gratiamesh get agents\|llms\|knowledge\|datasources\|connections\|data-retrievers\|sql-ingest\|tools\|mcp\|sandboxes\|users` | `GET /api/v1/...` | List + get by name/ID. Connections = datasources; sql-ingest = Knowledge SQL ingest pipelines. |
 | `gratiamesh get agent-channels <agent>` | `GET /api/v1/agents/{id}/channels` | API/embed channels (no secrets). |
 | `gratiamesh get jobs` | `GET /api/v1/admin/background-jobs` | Filters `--status` / `--kind`. |
 | `gratiamesh sandbox *` | `/api/v1/sandboxes/{id}/…` | publish, deploy, stop, restart, logs, commands, test. |

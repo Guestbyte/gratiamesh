@@ -4,6 +4,7 @@ document.addEventListener('alpine:init', () => {
       window.g2KnowledgeHelpPart(),
       window.g2KnowledgeMainPart(),
       window.g2KnowledgeDiscoveryPart(),
+      window.g2KnowledgeIngestPart(),
       window.g2KnowledgeGraphPart(),
     ),
   );

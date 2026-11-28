@@ -57,7 +57,7 @@
 | `knowledge.findings_manage` | Validate / reject / promote findings (glossary, DP candidates, PII) |
 | `knowledge.graph_write` | Mutate graph (nodes/edges / agent writes) |
 | `datasources.create` / `read` / `update` / `delete` / `probe` | Connections + secrets on create/update |
-| `data_retrievers.create` / `read` / `update` / `delete` / `sync` | Datasource↔knowledge bindings + sync-now |
+| `data_retrievers.create` / `read` / `update` / `delete` / `sync` | SQL ingest pipelines (Knowledge → Ingest; Connection↔collection) + sync-now |
 | `data_agents.create` / `read` / `update` / `delete` / `invoke` | Data agents + Ask/run |
 
 ### 1.3 Build — agents / tools / sandboxes / models
@@ -284,7 +284,7 @@ Example: user with `deploy` but not `commands` → replicas editable; code edito
 |----------|------------|
 | Discover/Knowledge | `knowledge.read` |
 | Discover/Datasources | `datasources.read` |
-| Discover/Data Retrievers | `data_retrievers.read` |
+| Discover/Data Retrievers (page removed; SQL ingest on Knowledge) | `data_retrievers.read` |
 | Build/Models | `llms.read` |
 | Build/Agents | `agents.read` |
 | Build/Data Agents | `data_agents.read` |

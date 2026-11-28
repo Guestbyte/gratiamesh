@@ -139,7 +139,7 @@ func MaybeDatasourceProbeFailed(ctx context.Context, q *db.Queries, datasourceID
 		return
 	}
 	svc := Service{Q: q}
-	link := PublicBaseURL() + "/admin/build/data-retrievers"
+	link := PublicBaseURL() + "/admin/discover/datasources"
 	svc.Fire(ctx, FireInput{
 		Kind:         KindDatasourceProbeFail,
 		Severity:     SeverityWarning,
@@ -154,8 +154,8 @@ func MaybeDatasourceProbeFailed(ctx context.Context, q *db.Queries, datasourceID
 			"error":         errMsg,
 			"link":          link,
 		},
-		Subject: "[GratiaMesh] Datasource probe failed: " + name,
-		Body:    "Datasource probe failed.\nID: " + datasourceID.String() + "\nName: " + name + "\nKind: " + kind + "\nError: " + errMsg + "\n\nOpen: " + link + "\n",
+		Subject: "[GratiaMesh] Connection probe failed: " + name,
+		Body:    "Connection probe failed.\nID: " + datasourceID.String() + "\nName: " + name + "\nKind: " + kind + "\nError: " + errMsg + "\n\nOpen: " + link + "\n",
 	})
 }
 

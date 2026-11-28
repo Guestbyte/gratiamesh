@@ -25,10 +25,10 @@ var (
 
 var getCmd = &cobra.Command{
 	Use:   "get RESOURCE [NAME|ID]",
-	Short: "List or get resources (agents, llms, knowledge, tools, mcp, sandboxes, users, jobs)",
+	Short: "List or get resources (agents, llms, knowledge, datasources/connections, data-retrievers, tools, mcp, sandboxes, users, jobs)",
 	Args:  cobra.RangeArgs(1, 2),
 	ValidArgs: []string{
-		"agents", "agent-channels", "llms", "llm-providers", "knowledge", "data-products", "tools", "mcp", "sandboxes", "users", "jobs",
+		"agents", "agent-channels", "llms", "llm-providers", "knowledge", "data-products", "datasources", "connections", "data-retrievers", "tools", "mcp", "sandboxes", "users", "jobs",
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		runOnce := func() {
@@ -96,6 +96,29 @@ func runGet(args []string) {
 				})
 		case "data-products", "data_products", "dataproducts":
 			getDataProducts(name)
+		case "datasources", "datasource", "connections", "connection":
+			getSimpleList("/api/v1/datasources", name, []string{"name", "slug"},
+				[]string{"ID", "Name", "Kind", "Status"},
+				func(m map[string]any) []string {
+					return []string{
+						shortID(field(m, "id")),
+						truncate(field(m, "name"), 28),
+						field(m, "kind"),
+						field(m, "status"),
+					}
+				})
+		case "data-retrievers", "data-retriever", "retrievers", "sql-ingest":
+			getSimpleList("/api/v1/data-retrievers", name, []string{"name"},
+				[]string{"ID", "Name", "Type", "Knowledge", "Enabled"},
+				func(m map[string]any) []string {
+					return []string{
+						shortID(field(m, "id")),
+						truncate(field(m, "name"), 24),
+						field(m, "type"),
+						shortID(field(m, "knowledgeId", "knowledge_id")),
+						field(m, "enabled"),
+					}
+				})
 		case "tools":
 			getSimpleList("/api/v1/tools", name, []string{"name"},
 				[]string{"ID", "Name", "Type", "Enabled"},
@@ -141,7 +164,7 @@ func runGet(args []string) {
 					}
 				})
 		default:
-			dief("Unknown resource: %s\nSupported: agents agent-channels llms llm-providers knowledge data-products tools mcp sandboxes users jobs", resource)
+			dief("Unknown resource: %s\nSupported: agents agent-channels llms llm-providers knowledge data-products datasources|connections data-retrievers|sql-ingest tools mcp sandboxes users jobs", resource)
 		}
 }
 

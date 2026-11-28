@@ -36,7 +36,7 @@ Access JWT TTL ≈ 15m; `auth refresh` uses `POST /api/v1/auth/refresh`.
 ## List / watch
 
 ```bash
-gratiamesh get agents|agent-channels|llms|llm-providers|knowledge|tools|mcp|sandboxes|users|jobs
+gratiamesh get agents|agent-channels|llms|llm-providers|knowledge|data-products|datasources|connections|data-retrievers|sql-ingest|tools|mcp|sandboxes|users|jobs
 gratiamesh get llm-providers openrouter
 gratiamesh llm catalog --provider openrouter --q deepseek
 gratiamesh llm sync-status

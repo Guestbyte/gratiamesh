@@ -558,7 +558,7 @@
     },
     {
       "name": "gm_list_datasources",
-      "description": "List datasources (id, name, kind, status).",
+      "description": "List Connections (datasources): id, name, kind, status. UI: Discover → Connections.",
       "enabled": true,
       "config": {
         "action": "datasources.list",
@@ -2691,7 +2691,7 @@
     },
     {
       "name": "gm_get_datasource",
-      "description": "Get datasource by id or name (config secrets redacted).",
+      "description": "Get Connection (datasource) by id or name (config secrets redacted).",
       "enabled": true,
       "config": {
         "action": "datasources.get",
@@ -2710,7 +2710,7 @@
     },
     {
       "name": "gm_create_datasource",
-      "description": "Create datasource (name, kind, config). confirm=true. Admin.",
+      "description": "Create Connection (datasource: name, kind, config). confirm=true. Admin.",
       "enabled": true,
       "config": {
         "action": "datasources.create",
@@ -2740,7 +2740,7 @@
     },
     {
       "name": "gm_update_datasource",
-      "description": "Update datasource by id or name (new_name, kind, config; secrets merged). confirm=true. Admin.",
+      "description": "Update Connection (datasource) by id or name (new_name, kind, config; secrets merged). confirm=true. Admin.",
       "enabled": true,
       "config": {
         "action": "datasources.update",
@@ -2774,7 +2774,7 @@
     },
     {
       "name": "gm_delete_datasource",
-      "description": "Delete datasource by id or name. confirm=true. Admin.",
+      "description": "Delete Connection (datasource) by id or name. confirm=true. Admin.",
       "enabled": true,
       "config": {
         "action": "datasources.delete",
@@ -2799,10 +2799,201 @@
     },
     {
       "name": "gm_probe_datasource",
-      "description": "Probe datasource connectivity and update status. confirm=true. Admin.",
+      "description": "Probe Connection (datasource) connectivity and update status. confirm=true. Admin.",
       "enabled": true,
       "config": {
         "action": "datasources.probe",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_list_data_retrievers",
+      "description": "List SQL ingest pipelines (ex Data Retrievers; UI: Knowledge → SQL ingest). Optional knowledge_id/knowledge_name and type=sql|file.",
+      "enabled": true,
+      "config": {
+        "action": "data_retrievers.list",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "knowledge_id": {
+              "type": "string",
+              "description": "Filter by knowledge collection UUID"
+            },
+            "knowledge_name": {
+              "type": "string",
+              "description": "Filter by knowledge collection name"
+            },
+            "type": {
+              "type": "string",
+              "description": "sql (preferred) or file"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_get_data_retriever",
+      "description": "Get one SQL ingest pipeline by id or name.",
+      "enabled": true,
+      "config": {
+        "action": "data_retrievers.get",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "gm_create_data_retriever",
+      "description": "Create SQL ingest pipeline (Connection → Knowledge). Prefer type=sql. confirm=true. Admin. UI: Knowledge edit → SQL ingest.",
+      "enabled": true,
+      "config": {
+        "action": "data_retrievers.create",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "description": "Default sql"
+            },
+            "datasource_id": {
+              "type": "string"
+            },
+            "datasource_name": {
+              "type": "string"
+            },
+            "knowledge_id": {
+              "type": "string"
+            },
+            "knowledge_name": {
+              "type": "string"
+            },
+            "sql_query": {
+              "type": "string"
+            },
+            "cron_expression": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_update_data_retriever",
+      "description": "Update SQL ingest pipeline by id or name. confirm=true. Admin.",
+      "enabled": true,
+      "config": {
+        "action": "data_retrievers.update",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "new_name": {
+              "type": "string"
+            },
+            "sql_query": {
+              "type": "string"
+            },
+            "cron_expression": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "datasource_id": {
+              "type": "string"
+            },
+            "datasource_name": {
+              "type": "string"
+            },
+            "knowledge_id": {
+              "type": "string"
+            },
+            "knowledge_name": {
+              "type": "string"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_delete_data_retriever",
+      "description": "Delete SQL ingest pipeline by id or name. confirm=true. Admin.",
+      "enabled": true,
+      "config": {
+        "action": "data_retrievers.delete",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_sync_data_retriever",
+      "description": "Run SQL ingest now (enqueues knowledge reindex for the linked collection). confirm=true. Admin.",
+      "enabled": true,
+      "config": {
+        "action": "data_retrievers.sync",
         "input_schema": {
           "type": "object",
           "properties": {

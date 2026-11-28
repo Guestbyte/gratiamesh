@@ -354,6 +354,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-11-28
+
+### Features
+
+- feat(discover): Connections rename; fold Data Retrievers into Knowledge SQL ingest
+- feat(assistant): gm_* tools for SQL ingest pipelines (data_retrievers.*)
+- feat(cli): get datasources|connections and data-retrievers|sql-ingest
+
+
 ## [0.19.2] - 2026-11-28
 
 ### Fixes

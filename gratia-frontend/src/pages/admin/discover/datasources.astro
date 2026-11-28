@@ -5,7 +5,7 @@ import PageStyles from '@components/admin/PageStyles.astro';
 export const prerender = true;
 ---
 
-<AdminLayout title="Datasources" activeSection="Discover" activeRail="Datasources">
+<AdminLayout title="Connections" activeSection="Discover" activeRail="Datasources">
   <PageStyles />
   <!-- Datasources v2 — external connections (SQL, S3/MinIO, Drive, Git). -->
   <div class="g2-page" x-data="g2Datasources()" x-init="load()">

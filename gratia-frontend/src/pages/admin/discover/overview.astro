@@ -38,13 +38,10 @@ export const prerender = true;
         <span class="g2-kpi__value" :class="knowledgeFailed > 0 ? 'g2-status warn' : 'g2-status ok'" x-text="fmtNum(knowledgeReady)"></span>
         <span class="g2-kpi__detail" x-show="knowledgeFailed > 0" x-text="t('discoverOverview.failedDetail', '{n} failed', { n: fmtNum(knowledgeFailed) })"></span>
       </div>
-      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/discover/datasources">
-        <span class="g2-kpi__label" x-text="t('common.datasources', 'Datasources')"></span>
+      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/discover/datasources" data-testid="v2-discover-connections">
+        <span class="g2-kpi__label" x-text="t('common.datasources', 'Connections')"></span>
         <span class="g2-kpi__value" x-text="fmtNum(platform.datasources)"></span>
-      </a>
-      <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/discover/data-retrievers">
-        <span class="g2-kpi__label" x-text="t('common.dataRetrievers', 'Retrievers')"></span>
-        <span class="g2-kpi__value" x-text="fmtNum(platform.data_retrievers)"></span>
+        <span class="g2-kpi__detail" x-text="t('discoverOverview.connections', 'connections')"></span>
       </a>
     </div>
 
@@ -58,8 +55,7 @@ export const prerender = true;
     <h3 class="g2-section-title" x-text="t('discoverOverview.explore', 'Explore')"></h3>
     <div class="g2-quick">
       <a class="g2-quick__card" href="/admin/discover/knowledge"><span class="g2-quick__mark" aria-hidden="true">K</span><span><span class="g2-quick__title" data-i18n="common.knowledge">Knowledge</span><span class="g2-quick__desc" data-i18n="discoverOverview.knowledgeDesc">Collections, upload, RAG search</span></span></a>
-      <a class="g2-quick__card" href="/admin/discover/datasources"><span class="g2-quick__mark" aria-hidden="true">D</span><span><span class="g2-quick__title" data-i18n="common.datasources">Datasources</span><span class="g2-quick__desc" data-i18n="discoverOverview.datasourcesDesc">External connections & probe</span></span></a>
-      <a class="g2-quick__card" href="/admin/discover/data-retrievers"><span class="g2-quick__mark" aria-hidden="true">R</span><span><span class="g2-quick__title" data-i18n="common.dataRetrievers">Data Retrievers</span><span class="g2-quick__desc" data-i18n="discoverOverview.retrieversDesc">Hybrid vector + full-text + RRF</span></span></a>
+      <a class="g2-quick__card" href="/admin/discover/datasources"><span class="g2-quick__mark" aria-hidden="true">C</span><span><span class="g2-quick__title" data-i18n="common.datasources">Connections</span><span class="g2-quick__desc" data-i18n="discoverOverview.datasourcesDesc">Credentials & probe</span></span></a>
       <a class="g2-quick__card" href="/admin/discover/memories"><span class="g2-quick__mark" aria-hidden="true">M</span><span><span class="g2-quick__title" data-i18n="common.memories">Memories</span><span class="g2-quick__desc" x-text="t('discoverOverview.memoriesDesc', 'Shared team memory')"></span></span></a>
     </div>
 
