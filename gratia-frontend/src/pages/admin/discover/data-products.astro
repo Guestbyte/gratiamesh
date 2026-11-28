@@ -65,7 +65,7 @@ export const prerender = true;
             <a class="g2-btn g2-btn--ghost" x-show="dp.knowledge_id" :href="'/admin/discover/knowledge/edit?id=' + dp.knowledge_id" x-text="t('common.knowledge', 'Knowledge')"></a>
           </div>
 
-          <div x-show="selectedId === dp.id" class="g2-gate" style="margin-top:0.75rem" data-testid="v2-data-products-detail">
+          <div x-show="selectedId === dp.id" class="g2-dp-detail" style="margin-top:0.75rem" data-testid="v2-data-products-detail">
             <div x-show="gateResult && selectedId === dp.id" class="g2-gate" style="margin-bottom:0.75rem" data-testid="v2-data-products-gate">
               <div class="g2-gate__head">
                 <span class="g2-badge" :class="gateResult.passed ? 'g2-badge--success' : 'g2-badge--danger'" x-text="gateResult.passed ? 'PASS' : 'FAIL'"></span>
@@ -79,33 +79,115 @@ export const prerender = true;
                 </div>
               </template>
             </div>
-            <div class="g2-toolbar" style="margin-bottom:0.5rem;flex-wrap:wrap;gap:0.35rem;align-items:center" x-show="dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested'">
+
+            <div class="g2-toolbar" style="margin-bottom:0.65rem;flex-wrap:wrap;gap:0.35rem;align-items:flex-end" x-show="dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested'">
               <label class="g2-field" style="margin:0;min-width:12rem">
                 <span class="g2-field__label" x-text="t('knowledge.ownerFunction', 'Owner function')"></span>
                 <input class="g2-input" x-model="ownerDraft[dp.id]" :placeholder="t('knowledge.ownerPlaceholder', 'e.g. HR, Finance')" data-testid="v2-data-products-owner" />
               </label>
               <button type="button" class="g2-btn" @click="saveOwner(dp)" :disabled="!!saving" data-testid="v2-data-products-owner-save" x-text="t('common.save', 'Save')"></button>
             </div>
-            <h3 class="g2-sec__title" style="font-size:0.95rem" x-text="t('knowledge.schemaEdit', 'Schema')"></h3>
-            <pre class="g2-cell-mono" style="white-space:pre-wrap;font-size:0.75rem;max-height:12rem;overflow:auto" x-text="schemaPreview(dp)"></pre>
-            <div x-show="pendingCount(dp) > 0" style="margin-top:0.75rem">
-              <h3 class="g2-sec__title" style="font-size:0.95rem" x-text="t('dataProducts.pendingFields', 'Pending columns')"></h3>
-              <template x-for="(pf, idx) in pendingFields(dp)" :key="(pf.name || '') + idx">
-                <div class="g2-toolbar" style="margin:0.35rem 0;align-items:center">
-                  <code class="g2-cell-mono" x-text="(pf.name || '?') + ' : ' + (pf.type || 'text')"></code>
-                  <span class="g2-cell-muted" style="font-size:0.75rem" x-text="pf.description || ''"></span>
-                  <button type="button" class="g2-btn g2-btn--primary" @click="acceptPending(dp, pf)" :disabled="!!saving" data-testid="v2-data-products-accept-col" x-text="t('common.accept', 'Accept')"></button>
-                  <button type="button" class="g2-btn" @click="rejectPending(dp, pf)" :disabled="!!saving" data-testid="v2-data-products-reject-col" x-text="t('common.reject', 'Reject')"></button>
-                </div>
-              </template>
+
+            <div class="g2-tabs" role="tablist" style="margin-bottom:0.65rem">
+              <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'schema' }" :aria-selected="detailTab === 'schema'" @click="detailTab = 'schema'" data-testid="v2-data-products-tab-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
+              <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'records' }" :aria-selected="detailTab === 'records'" @click="openRecordsTab(dp)" data-testid="v2-data-products-tab-records" x-text="t('knowledge.records', 'Records') + (recordsCountLabel(dp))"></button>
+              <button type="button" role="tab" class="g2-tab" x-show="pendingCount(dp) > 0" :class="{ 'g2-tab--active': detailTab === 'pending' }" :aria-selected="detailTab === 'pending'" @click="detailTab = 'pending'" data-testid="v2-data-products-tab-pending" x-text="t('dataProducts.pendingFields', 'Pending') + ' (' + pendingCount(dp) + ')'"></button>
             </div>
-            <div style="margin-top:0.75rem">
-              <button type="button" class="g2-btn" @click="loadRecords(dp)" data-testid="v2-data-products-records" x-text="t('knowledge.records', 'Records')"></button>
-              <div x-show="recordsDpId === dp.id" class="g2-cell-mono" style="margin-top:0.5rem;font-size:0.75rem;max-height:10rem;overflow:auto" data-testid="v2-data-products-records-list">
-                <template x-for="r in records" :key="r.id">
-                  <div x-text="JSON.stringify(r)"></div>
-                </template>
-                <div x-show="!records.length" x-text="t('dataProducts.noRecords', 'No rows yet.')"></div>
+
+            <div x-show="detailTab === 'schema'" data-testid="v2-data-products-schema">
+              <div class="g2-cell-muted" style="font-size:0.8rem;margin-bottom:0.4rem" x-show="dp.records_relation" x-text="'table: ' + dp.records_relation"></div>
+              <div x-show="!schemaFields(dp).length" class="g2-empty" x-text="t('knowledge.schemaEmpty', 'No fields yet.')"></div>
+              <div class="g2-table-wrap" x-show="schemaFields(dp).length" style="max-height:16rem;overflow:auto">
+                <table class="g2-table" data-testid="v2-data-products-schema-table">
+                  <thead>
+                    <tr>
+                      <th x-text="t('knowledge.fieldName', 'Name')"></th>
+                      <th x-text="t('common.type', 'Type')"></th>
+                      <th x-text="t('knowledge.fieldDesc', 'Description')"></th>
+                      <th x-text="t('dataProducts.keys', 'Keys')"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="f in schemaFields(dp)" :key="f.name">
+                      <tr>
+                        <td><code class="g2-cell-mono" x-text="f.name"></code></td>
+                        <td><span class="g2-badge g2-badge--neutral" x-text="f.type || 'text'"></span></td>
+                        <td class="g2-cell-muted" x-text="f.description || '—'"></td>
+                        <td>
+                          <span class="g2-badge g2-badge--success" x-show="isPrimaryKey(dp, f.name)" x-text="'PK'"></span>
+                          <span class="g2-badge g2-badge--neutral" x-show="isNaturalKey(dp, f.name)" x-text="'NK'"></span>
+                          <span class="g2-cell-muted" x-show="!isPrimaryKey(dp, f.name) && !isNaturalKey(dp, f.name)">—</span>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div x-show="detailTab === 'pending'" data-testid="v2-data-products-pending">
+              <div class="g2-table-wrap" x-show="pendingCount(dp) > 0">
+                <table class="g2-table">
+                  <thead>
+                    <tr>
+                      <th x-text="t('knowledge.fieldName', 'Name')"></th>
+                      <th x-text="t('common.type', 'Type')"></th>
+                      <th x-text="t('knowledge.fieldDesc', 'Description')"></th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="(pf, idx) in pendingFields(dp)" :key="(pf.name || '') + idx">
+                      <tr>
+                        <td><code class="g2-cell-mono" x-text="pf.name || '?'"></code></td>
+                        <td x-text="pf.type || 'text'"></td>
+                        <td class="g2-cell-muted" x-text="pf.description || ''"></td>
+                        <td>
+                          <button type="button" class="g2-btn g2-btn--primary" @click="acceptPending(dp, pf)" :disabled="!!saving" data-testid="v2-data-products-accept-col" x-text="t('common.accept', 'Accept')"></button>
+                          <button type="button" class="g2-btn" @click="rejectPending(dp, pf)" :disabled="!!saving" data-testid="v2-data-products-reject-col" x-text="t('common.reject', 'Reject')"></button>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div x-show="detailTab === 'records'" data-testid="v2-data-products-records">
+              <div class="g2-toolbar" style="margin-bottom:0.5rem;flex-wrap:wrap;gap:0.35rem">
+                <button type="button" class="g2-btn g2-btn--ghost" @click="loadRecords(dp)" :disabled="!!recordsLoading" data-testid="v2-data-products-records-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+                <button type="button" class="g2-btn" x-show="dp.records_relation || dp.recordsRelation" @click="materializeNow(dp)" :disabled="!!saving" data-testid="v2-data-products-materialize" x-text="t('knowledge.materializeNow', 'Materialize now')"></button>
+                <span class="g2-cell-muted" style="font-size:0.8rem" x-show="recordsDpId === dp.id && !recordsLoading" x-text="records.length ? (records.length + (recordsTruncated ? '+' : '') + ' rows') : ''"></span>
+              </div>
+              <div x-show="!(dp.records_relation || dp.recordsRelation)" class="g2-empty" data-testid="v2-data-products-records-no-table" x-text="t('knowledge.recordsNoRelation', 'Certify this data product with records enabled to create its table.')"></div>
+              <div x-show="recordsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+              <div x-show="!recordsLoading && recordsDpId === dp.id && (dp.records_relation || dp.recordsRelation) && !records.length" class="g2-empty" data-testid="v2-data-products-records-empty" x-text="t('dataProducts.noRecords', 'No rows yet. Run Materialize now to extract from knowledge docs.')"></div>
+              <div class="g2-table-wrap" x-show="!recordsLoading && recordsDpId === dp.id && records.length" style="max-height:22rem;overflow:auto" data-testid="v2-data-products-records-list">
+                <table class="g2-table" data-testid="v2-data-products-records-table">
+                  <thead>
+                    <tr>
+                      <th>external_key</th>
+                      <template x-for="col in recordColumns(dp)" :key="'h-'+col">
+                        <th x-text="col"></th>
+                      </template>
+                      <th>source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <template x-for="r in records" :key="r.id || r.external_key">
+                      <tr>
+                        <td><code class="g2-cell-mono" style="font-size:0.72rem" x-text="shortKey(r.external_key)" :title="r.external_key"></code></td>
+                        <template x-for="col in recordColumns(dp)" :key="'c-'+col+(r.id||'')">
+                          <td x-text="cellVal(r, col)" :title="String(r[col] ?? '')"></td>
+                        </template>
+                        <td>
+                          <span x-text="r.source || ''"></span>
+                          <span class="g2-badge g2-badge--warn" x-show="r.source_missing" x-text="'orphan'"></span>
+                        </td>
+                      </tr>
+                    </template>
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -128,6 +210,9 @@ export const prerender = true;
         selectedId: '',
         recordsDpId: '',
         records: [],
+        recordsLoading: false,
+        recordsTruncated: false,
+        detailTab: 'schema',
         gateResult: null,
         ownerDraft: {},
         t(key, fallback, vars) {
@@ -176,12 +261,40 @@ export const prerender = true;
         pendingCount(dp) {
           return this.pendingFields(dp).length;
         },
-        schemaPreview(dp) {
-          try {
-            return JSON.stringify(dp.attribute_schema || dp.attributeSchema || {}, null, 2);
-          } catch (_e) {
-            return '{}';
-          }
+        schemaOf(dp) {
+          return dp?.attribute_schema || dp?.attributeSchema || {};
+        },
+        schemaFields(dp) {
+          const fields = this.schemaOf(dp).fields;
+          return Array.isArray(fields) ? fields.filter((f) => f && f.name) : [];
+        },
+        isPrimaryKey(dp, name) {
+          const pk = this.schemaOf(dp).primary_key || this.schemaOf(dp).primaryKey || [];
+          return Array.isArray(pk) && pk.includes(name);
+        },
+        isNaturalKey(dp, name) {
+          const nk = this.schemaOf(dp).natural_key || this.schemaOf(dp).naturalKey || [];
+          return Array.isArray(nk) && nk.includes(name);
+        },
+        recordColumns(dp) {
+          const cols = this.schemaFields(dp).map((f) => f.name).filter(Boolean);
+          return cols.slice(0, 8);
+        },
+        recordsCountLabel(dp) {
+          if (this.recordsDpId !== dp.id) return '';
+          if (this.recordsLoading) return '…';
+          return this.records.length ? ` (${this.records.length}${this.recordsTruncated ? '+' : ''})` : '';
+        },
+        cellVal(row, col) {
+          const v = row?.[col];
+          if (v === null || v === undefined || v === '') return '—';
+          const s = String(v);
+          return s.length > 48 ? s.slice(0, 45) + '…' : s;
+        },
+        shortKey(ek) {
+          const s = String(ek || '');
+          if (s.length <= 18) return s || '—';
+          return s.slice(0, 8) + '…' + s.slice(-6);
         },
         async load() {
           this.loading = true;
@@ -207,12 +320,26 @@ export const prerender = true;
           }
         },
         openDetail(dp) {
-          this.selectedId = this.selectedId === dp.id ? '' : dp.id;
+          if (this.selectedId === dp.id) {
+            this.selectedId = '';
+            this.recordsDpId = '';
+            this.records = [];
+            return;
+          }
+          this.selectedId = dp.id;
+          this.detailTab = 'schema';
           this.recordsDpId = '';
           this.records = [];
-          if (this.selectedId === dp.id) {
-            this.ownerDraft = { ...this.ownerDraft, [dp.id]: dp.owner_function || '' };
+          this.recordsTruncated = false;
+          this.ownerDraft = { ...this.ownerDraft, [dp.id]: dp.owner_function || '' };
+          if (dp.records_relation || dp.recordsRelation) {
+            // Warm records in background so the Records tab is ready.
+            this.loadRecords(dp);
           }
+        },
+        openRecordsTab(dp) {
+          this.detailTab = 'records';
+          if (this.recordsDpId !== dp.id) this.loadRecords(dp);
         },
         async saveOwner(dp) {
           if (!dp?.id) return;
@@ -347,14 +474,54 @@ export const prerender = true;
           }
         },
         async loadRecords(dp) {
+          if (!dp?.id) return;
+          if (!(dp.records_relation || dp.recordsRelation)) {
+            this.recordsDpId = dp.id;
+            this.records = [];
+            return;
+          }
           this.recordsDpId = dp.id;
+          this.recordsLoading = true;
           this.records = [];
+          this.recordsTruncated = false;
           try {
-            const res = await fetch('/api/v1/data-products/' + dp.id + '/records?limit=20', { credentials: 'include' });
+            const res = await fetch('/api/v1/data-products/' + dp.id + '/records?limit=50', { credentials: 'include' });
             const data = await res.json().catch(() => ([]));
-            this.records = Array.isArray(data) ? data : (data.items || data.records || []);
+            const items = Array.isArray(data) ? data : (data.items || data.records || []);
+            this.records = items;
+            this.recordsTruncated = items.length >= 50;
           } catch (_e) {
             this.records = [];
+          } finally {
+            this.recordsLoading = false;
+          }
+        },
+        async materializeNow(dp) {
+          if (!dp?.id) return;
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.materializeNow', 'Materialize now'),
+            message: this.t('dataProducts.materializeConfirm', 'Extract records from linked knowledge documents into this data product?'),
+            confirmText: this.t('knowledge.materializeNow', 'Materialize now'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const body = dp.knowledge_id ? { knowledge_id: dp.knowledge_id } : {};
+            const res = await fetch('/api/v1/data-products/' + dp.id + '/materialize', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              window.gmToast?.({ message: data.error || 'Materialize failed', type: 'error' });
+              return;
+            }
+            window.gmToast?.({ message: this.t('dataProducts.materializeQueued', 'Materialize queued. Refresh records in a moment.'), type: 'success' });
+            setTimeout(() => this.loadRecords(dp), 4000);
+          } finally {
+            this.saving = false;
           }
         },
       };
