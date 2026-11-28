@@ -66,7 +66,7 @@
             <div class="g2-form-grid" x-show="form.di_enabled && form.source_type !== 'graph'" data-testid="v2-knowledge-form-di-options">
               <label class="g2-field">
                 <span class="g2-field__label" x-text="t('knowledge.diLlm', 'DI LLM')"></span>
-                <select x-model="form.di_llm_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-di-llm">
+                <select x-model="form.di_llm_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-di-llm" @change="onDiLlmChange()">
                   <option value="" x-text="t('knowledge.diLlmDefault', 'Settings default')"></option>
                   <template x-for="m in chatLlms" :key="m.id">
                     <option :value="m.id" x-text="m.name || m.model_name || m.id"></option>
@@ -83,8 +83,12 @@
               </label>
               <div class="g2-field" x-show="editing">
                 <span class="g2-badge" :class="form.di_llm_probed ? 'g2-badge--success' : 'g2-badge--warn'" data-testid="v2-knowledge-di-probe-status" x-text="form.di_llm_probed ? t('knowledge.diProbed', 'LLM probed') : t('knowledge.diPaused', 'Paused — probe LLM')"></span>
-                <button type="button" class="g2-btn" style="margin-left:0.5rem" @click="probeDiLlm()" :disabled="!!saving" data-testid="v2-knowledge-di-probe" x-text="t('knowledge.diProbe', 'Probe DI LLM')"></button>
+                <button type="button" class="g2-btn" style="margin-left:0.5rem" @click="probeDiLlm()" :disabled="!!saving || !!probingDi" data-testid="v2-knowledge-di-probe" x-text="probingDi ? t('knowledge.diProbing', 'Probing…') : t('knowledge.diProbe', 'Probe DI LLM')"></button>
               </div>
+              <p class="g2-field__hint g2-field--span" x-show="diSaveBlocked()" data-testid="v2-knowledge-di-save-blocked" style="color:var(--g2-danger, #b42318)"
+                x-text="t('knowledge.diProbeBeforeSave', 'Probe the DI LLM successfully before saving with Data Intelligence on.')"></p>
+              <p class="g2-field__hint g2-field--span" x-show="!editing && form.di_enabled" data-testid="v2-knowledge-di-create-hint"
+                x-text="t('knowledge.diCreateBlocked', 'Create the collection first, then enable Data Intelligence and probe the DI LLM.')"></p>
             </div>
             <label class="g2-field" x-show="editing">
               <span class="g2-field__label" x-text="t('knowledge.dataClassification', 'Data classification')"></span>
@@ -482,6 +486,6 @@
           <p x-show="error" x-cloak class="g2-error" x-text="error" data-testid="v2-knowledge-form-error"></p>
           <div class="g2-kedit__form-foot">
             <button type="button" class="g2-btn" @click="backToList()" x-text="t('common.cancel', 'Cancel')"></button>
-            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!saving" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))" data-testid="v2-knowledge-form-save"></button>
+            <button type="submit" class="g2-btn g2-btn--primary" :disabled="!!saving || diSaveBlocked() || (!editing && form.di_enabled)" x-text="saving ? t('common.saving', 'Saving…') : (editing ? t('common.save', 'Save') : t('common.create', 'Create'))" data-testid="v2-knowledge-form-save"></button>
           </div>
         </form>

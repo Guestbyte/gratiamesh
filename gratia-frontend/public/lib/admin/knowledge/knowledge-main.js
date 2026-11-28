@@ -9,7 +9,10 @@
         loading: true,
         saving: false,
         probing: false,
+        probingDi: false,
         probeMsg: '',
+        diStatus: null,
+        diStatusTimer: null,
         error: '',
         detailError: '',
         q: '',
@@ -197,15 +200,75 @@
           }
           this.form.discovery_profile = 'deep';
         },
+        onDiLlmChange() {
+          this.form.di_llm_probed = false;
+          this.error = this.t('knowledge.diProbeRequiredAfterLlmChange', 'DI LLM changed — probe again before saving with Data Intelligence on.');
+        },
+        diSaveBlocked() {
+          return !!(this.form?.di_enabled && this.form?.source_type !== 'graph' && !this.form?.di_llm_probed);
+        },
+        diInProgress() {
+          return !!(this.diStatus && this.diStatus.in_progress);
+        },
+        diLatestRunLabel() {
+          const run = this.diStatus?.latest_run;
+          if (!run) return '';
+          if (run.profile === 'paused' || (run.error_text && String(run.error_text).toLowerCase().includes('probe'))) {
+            return run.error_text || this.t('knowledge.diPausedBanner', 'Data Intelligence is on but paused until the DI LLM probe succeeds.');
+          }
+          if (this.diInProgress()) {
+            return this.t('knowledge.diInProgress', 'Data Intelligence is running…');
+          }
+          if (run.status === 'failed') {
+            return run.error_text || this.t('knowledge.diRunFailed', 'Last DI run failed.');
+          }
+          if (run.status === 'completed') {
+            const d = run.details || {};
+            const findings = d.findings_upserted ?? d.findings;
+            if (findings != null) {
+              return this.t('knowledge.diLastRunOk', 'Last DI run completed ({n} findings).', { n: findings });
+            }
+            return this.t('knowledge.diLastRunDone', 'Last DI run completed.');
+          }
+          return '';
+        },
+        stopDiStatusPoll() {
+          if (this.diStatusTimer) {
+            clearInterval(this.diStatusTimer);
+            this.diStatusTimer = null;
+          }
+        },
+        startDiStatusPoll() {
+          this.stopDiStatusPoll();
+          this.refreshDiStatus();
+          this.diStatusTimer = setInterval(() => this.refreshDiStatus(), 3000);
+        },
+        async refreshDiStatus() {
+          if (!this.editingId && !this.detail?.id) return;
+          const id = this.detail?.id || this.editingId;
+          try {
+            const res = await fetch('/api/v1/knowledge/' + id + '/discovery/status', { credentials: 'include' });
+            if (!res.ok) return;
+            this.diStatus = await res.json().catch(() => null);
+            if (this.diStatus && !this.diStatus.in_progress && this.diStatusTimer) {
+              // One more findings refresh when a run finishes.
+              if (this.findingsOpen) this.loadFindings?.();
+            }
+          } catch (_e) { /* ignore */ }
+        },
         async probeDiLlm() {
-          if (!this.editingId) return;
+          if (!this.editingId) {
+            this.error = this.t('knowledge.diProbeAfterCreate', 'Save the collection first, then probe the DI LLM.');
+            window.gmToast?.({ message: this.error, type: 'error' });
+            return;
+          }
           const ok = await (window.gmConfirm?.({
             title: this.t('knowledge.diProbe', 'Probe DI LLM'),
             message: this.t('knowledge.diProbeConfirm', 'Send a short probe to the DI LLM? No document text is sent.'),
             confirmText: this.t('common.continue', 'Continue'),
           }) ?? true);
           if (!ok) return;
-          this.saving = true;
+          this.probingDi = true;
           this.error = '';
           try {
             const res = await fetch('/api/v1/knowledge/' + this.editingId + '/probe-di-llm', {
@@ -223,14 +286,26 @@
             }
             this.form.di_llm_probed = true;
             if (data.di_llm_id) this.form.di_llm_id = data.di_llm_id;
+            if (this.detail) {
+              this.detail.di_llm_probed = true;
+              this.detail.diLlmProbed = true;
+            }
             window.gmToast?.({ message: this.t('knowledge.diProbeOk', 'DI LLM probe OK.'), type: 'success' });
+            this.startDiStatusPoll();
           } catch (_e) {
             this.error = this.t('knowledge.diProbeFail', 'DI LLM probe failed.');
+            this.form.di_llm_probed = false;
+            window.gmToast?.({ message: this.error, type: 'error' });
           } finally {
-            this.saving = false;
+            this.probingDi = false;
           }
         },
         async runDiFull() {
+          if (this.diSaveBlocked() || (this.detail && this.diEnabled(this.detail) && !(this.detail.di_llm_probed || this.detail.diLlmProbed || this.form.di_llm_probed))) {
+            this.detailError = this.t('knowledge.diProbeBeforeRun', 'Probe the DI LLM in Settings before running Data Intelligence.');
+            window.gmToast?.({ message: this.detailError, type: 'error' });
+            return;
+          }
           const ok = await (window.gmConfirm?.({
             title: this.t('knowledge.findingsRunScan', 'Run discovery scan'),
             message: this.t('knowledge.diRunConfirm', 'Run full Data Intelligence on this collection? This uses the DI LLM.'),
@@ -880,6 +955,11 @@
           const body = this.buildCreateBody();
           if (body.__error) { this.error = body.__error; return; }
           if (!body.name) { this.error = 'Name is required.'; return; }
+          if (body.di_enabled) {
+            this.error = this.t('knowledge.diCreateBlocked', 'Create the collection first, then enable Data Intelligence and probe the DI LLM.');
+            window.gmToast?.({ message: this.error, type: 'error' });
+            return;
+          }
           if (body.source_type !== 'graph' && !body.embedding_llm_id) {
             this.error = 'Select an embedding model.';
             return;
@@ -935,6 +1015,11 @@
           if (!this.form.name?.trim()) { this.error = 'Name is required.'; return; }
           if (this.form.source_type !== 'graph' && !this.form.embedding_llm_id) {
             this.error = 'Select an embedding model.';
+            return;
+          }
+          if (this.diSaveBlocked()) {
+            this.error = this.t('knowledge.diProbeBeforeSave', 'Probe the DI LLM successfully before saving with Data Intelligence on.');
+            window.gmToast?.({ message: this.error, type: 'error' });
             return;
           }
           this.saving = true;

@@ -257,6 +257,10 @@ func RunDiscoveryKnowledge(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "Data Intelligence is off; enable it in knowledge settings first")
 		return
 	}
+	if k.DiEnabled && !k.DiLLMProbed {
+		httpx.WriteError(w, http.StatusBadRequest, "DI LLM not probed; probe it in Settings before running Data Intelligence")
+		return
+	}
 	var body struct {
 		Mode string `json:"mode"`
 	}
@@ -281,6 +285,62 @@ func RunDiscoveryKnowledge(w http.ResponseWriter, r *http.Request) {
 		"di_enabled":   k.DiEnabled,
 		"di_probed":    k.DiLLMProbed,
 	})
+}
+
+// GetDiscoveryStatus GET /api/v1/knowledge/{id}/discovery/status
+// Admin progress for DI: pending jobs, active runs, latest run summary.
+func GetDiscoveryStatus(w http.ResponseWriter, r *http.Request) {
+	knowledgeID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	k, err := q.GetKnowledgeByID(ctx, knowledgeID)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	active, _ := q.CountActiveDiscoveryRunsForKnowledge(ctx, knowledgeID)
+	pending, _ := q.CountPendingDiscoveryJobsForKnowledge(ctx, knowledgeID)
+	runs, _ := q.ListDiscoveryRunsByKnowledge(ctx, db.ListDiscoveryRunsByKnowledgeParams{
+		KnowledgeID: knowledgeID,
+		Limit:       1,
+		Offset:      0,
+	})
+	out := map[string]any{
+		"di_enabled":    k.DiEnabled,
+		"di_llm_probed": k.DiLLMProbed,
+		"active_runs":   active,
+		"pending_jobs":  pending,
+		"in_progress":   active > 0 || pending > 0,
+	}
+	if len(runs) > 0 {
+		run := runs[0]
+		latest := map[string]any{
+			"id":      run.ID.String(),
+			"profile": run.Profile,
+			"status":  run.Status,
+		}
+		if run.ErrorText.Valid && run.ErrorText.String != "" {
+			latest["error_text"] = run.ErrorText.String
+		}
+		if len(run.Details) > 0 {
+			var details any
+			if json.Unmarshal(run.Details, &details) == nil {
+				latest["details"] = details
+			}
+		}
+		if run.StartedAt.Valid {
+			latest["started_at"] = run.StartedAt.Time
+		}
+		if run.FinishedAt.Valid {
+			latest["finished_at"] = run.FinishedAt.Time
+		}
+		out["latest_run"] = latest
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 // ListKnowledgeCatalog GET /api/v1/knowledge/{id}/catalog

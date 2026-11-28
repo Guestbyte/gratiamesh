@@ -65,18 +65,32 @@ func diTestDP(t *testing.T, q *db.Queries, k db.GratiaKnowledge, status, key str
 	return dp
 }
 
-func TestApplyKnowledgeDI_PausedUntilProbed(t *testing.T) {
+func TestApplyKnowledgeDI_RequiresProbeBeforeEnable(t *testing.T) {
 	initDB(t)
 	ctx := context.Background()
 	q := db.New(db.Pool)
 	k := diTestKnowledge(t, q)
 
 	on := true
-	got, turnedOn, err := applyKnowledgeDI(ctx, q, k, diFlagsRequest{DIEnabled: &on})
+	_, _, err := applyKnowledgeDI(ctx, q, k, diFlagsRequest{DIEnabled: &on})
+	require.Error(t, err, "DI on without probe must be refused")
+	require.Contains(t, err.Error(), "probe")
+
+	llm, err := q.CreateLLM(ctx, db.CreateLLMParams{
+		Name: "di-llm-" + uuid.NewString()[:8], Provider: "openai", ModelName: "gpt-4o", Enabled: true,
+	})
+	require.NoError(t, err)
+	cleanupLLM(t, q, llm.ID)
+	probed, err := q.UpdateKnowledgeDIProbed(ctx, db.UpdateKnowledgeDIProbedParams{
+		ID: k.ID, DiLLMID: uuid.NullUUID{UUID: llm.ID, Valid: true}, DiLLMProbed: true,
+	})
+	require.NoError(t, err)
+
+	got, turnedOn, err := applyKnowledgeDI(ctx, q, probed, diFlagsRequest{DIEnabled: &on})
 	require.NoError(t, err)
 	require.True(t, turnedOn)
 	require.True(t, got.DiEnabled)
-	require.False(t, got.DiLLMProbed, "DI on must stay paused until probe")
+	require.True(t, got.DiLLMProbed)
 	require.Equal(t, "deep", got.DiscoveryProfile)
 
 	off := false

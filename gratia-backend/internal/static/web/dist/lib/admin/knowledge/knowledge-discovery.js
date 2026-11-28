@@ -686,6 +686,7 @@
               return;
             }
             window.gmToast?.({ message: this.t('knowledge.diQueued', 'Data Intelligence job queued.'), type: 'success' });
+            this.startDiStatusPoll?.();
             setTimeout(() => this.loadFindings(), 1500);
           } catch (e) {
             this.detailError = e.message || 'Could not queue scan.';

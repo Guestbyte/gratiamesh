@@ -46,6 +46,22 @@ func TestBifrostModelID_unchanged(t *testing.T) {
 	}
 }
 
+// gpt-6-luna is stored as provider=openrouter, model_name=openai/gpt-6-luna.
+// Bifrost needs openrouter/openai/gpt-6-luna — not openai/gpt-6-luna (direct id).
+func TestBifrostModelID_openrouterNestedVendor(t *testing.T) {
+	got := BifrostModelID("openrouter", "openai/gpt-6-luna")
+	if got != "openrouter/openai/gpt-6-luna" {
+		t.Fatalf("got %q", got)
+	}
+	direct := directUpstreamModelID("openrouter", "openai/gpt-6-luna")
+	if direct != "openai/gpt-6-luna" {
+		t.Fatalf("direct got %q", direct)
+	}
+	if got == direct {
+		t.Fatal("Bifrost and direct ids must differ for nested openrouter models")
+	}
+}
+
 func TestNormalizeUpstream(t *testing.T) {
 	if normalizeUpstream("") != UpstreamBifrost {
 		t.Fatal("empty should default bifrost")

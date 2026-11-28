@@ -74,9 +74,8 @@ func bifrostIDFromLLMUUID(ctx context.Context, q *db.Queries, raw string) string
 		return ""
 	}
 	mn := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
-	mid, err := llmgateway.UpstreamChatModelID(ctx, q, llm)
-	if err != nil || mid == "" {
-		return llmgateway.BifrostModelID(llm.Provider, mn)
-	}
-	return mid
+	// Always Bifrost-shaped provider/model. Do NOT use UpstreamChatModelID here:
+	// when llm_providers.upstream=direct that returns OpenRouter-native ids
+	// (e.g. "openai/gpt-6-luna") which Bifrost misroutes as provider=openai.
+	return llmgateway.BifrostModelID(llm.Provider, mn)
 }
