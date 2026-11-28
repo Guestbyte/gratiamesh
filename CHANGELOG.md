@@ -447,6 +447,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(ui): share Deep Mesh brand hex in brand.css
 - fix(i18n): Metrics subtitle matches usage dashboard
 
+## [0.20.8] - 2026-11-28
+
+### Features
+
+- feat(discover): Connections rename and Knowledge SQL ingest
+- feat(di): Data Products UI, CLI/gm_* surfaces, v0.19.0
+- feat(discovery): data intelligence flags, embedded graph, LLM DP propose
+- feat(knowledge): unify collection editor page (UAT-001)
+- feat(vault): wire consumer refs, call_http, and secrets-init
+- feat(vault): add HTTP handlers, routes, and seal packages
+- feat(vault): add Console UI, CLI, and platform assistant tools
+- feat(gold): harden metric data products for agent catalog
+- feat(jobs): LLM extract for prose/PDF data product materialize
+- feat(ui): polish data product catalog UX and cover with tests
+- feat: ship data product typed records (schema, DDL, API, materialize)
+- feat(console): collapse Operate Eval rail into tabbed hub
+- feat(console): Try/Runs advanced traces with KB and sandbox
+- feat(console): retire playground; Try on agent and model
+- feat(console): list KPI chips as filter stats
+- feat(console): Metrics usage dashboard (dedupe vs Home)
+- feat(console): section overview heroes for Operate–Product
+- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
+- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
+- feat(console): Foundry-style Try drawer on agent editor
+
+### Fixes
+
+- fix(ui): load Graph panel for DI-enabled files knowledge
+- fix(di): enqueue record materialize on certify and keep mat:on
+- fix(ui): show certify gate failures and edit DP owner
+- fix(di): allow embedded graph API and mutations on DI files KBs
+- fix(di): persist LLM DP candidates with detected_by=llm
+- fix(di): route DI LLM via provider upstream (direct skips Bifrost)
+- fix(di): OpenRouter nested model id for Luna probe
+- fix(ui): Data Products reject visibility and knowledge filter
+- fix(knowledge): expose DI flags on list API
+- fix(ui): Knowledge editor WordPress two-column shell
+- fix(ui): Knowledge editor fold order, closed accordions, compact DI
+- fix(ui): Knowledge editor Agents-like TOC and docs-first (UAT-001)
+- fix(ui): login Sign in cursor is pointer, not blocked
+- fix(providers): Test feedback, direct base_url, Catalog copy (UAT-004)
+- fix(uat): P0/P1 Console webhooks, run budget, Trace, and Try UX
+- fix(ui): clear Alpine null-draft console errors on Knowledge
+- fix(deploy): mount Vault KEK on VPS compose api
+- fix(vault): correct visible secrets list query ordering
+- fix: close go test and race failures from quality pass
+- fix(ui): share Deep Mesh brand hex in brand.css
+- fix(i18n): Metrics subtitle matches usage dashboard
+
 ## [Unreleased]
 
 ## [0.20.5] - 2026-11-28
