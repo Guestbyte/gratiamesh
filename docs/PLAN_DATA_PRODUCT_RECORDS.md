@@ -1,6 +1,6 @@
 # Plan — Data Product Records (certified entities with typed rows)
 
-> **Status:** **implemented** (P0–P4 on main; prose/PDF **materialize** LLM extract shipped; P5 scale ladder deferred; D1 L2/L3 **discovery** candidates from PDF still deferred — `lite` scan only). Grill closed 2026-11-23.  
+> **Status:** **implemented** (P0–P4 on main; prose/PDF **materialize** LLM extract shipped; P5 scale ladder deferred). **D1 discovery** superseded by [`PLAN_DATA_INTELLIGENCE_DP.md`](PLAN_DATA_INTELLIGENCE_DP.md) (grill 2026-11-28). Records grill closed 2026-11-23.  
 > **Parent:** Gold catalog (`data_products`, discovery I1–I4, data contracts).  
 > **Related:** [`OWL.md`](OWL.md) §7–10 · [`AGENT_CONTEXT_PRIMITIVES.md`](AGENT_CONTEXT_PRIMITIVES.md) · [`DUCKDB_OPPORTUNITIES.md`](DUCKDB_OPPORTUNITIES.md) (analytics path, separate) · residual I4+ in discovery.  
 > **Non-goal:** hospital “audit queue” UI (vertical). This plan is the **platform** record store under certified data products so external SPAs and agents can CRUD structured instances without a side database.
