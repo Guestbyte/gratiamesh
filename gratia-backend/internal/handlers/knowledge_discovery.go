@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -713,8 +714,12 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 			_, _ = q.UpsertKnowledgeDataProductLink(ctx, db.UpsertKnowledgeDataProductLinkParams{
 				KnowledgeID:          dp.KnowledgeID.UUID,
 				DataProductID:        dp.ID,
-				MaterializeOnReindex: false,
+				MaterializeOnReindex: true,
 			})
+			// Fill rows now; later reindexes refresh when mat:on.
+			if _, merr := enqueueMaterializeRecords(ctx, q, dp.ID, &dp.KnowledgeID.UUID); merr != nil {
+				log.Printf("[certify] enqueue materialize dp=%s: %v", dp.ID, merr)
+			}
 		}
 	}
 	if gate.Passed && dp.KnowledgeID.Valid {
