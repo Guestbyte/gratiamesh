@@ -28,5 +28,18 @@ func GraphExtractionTargets(ctx context.Context, q *db.Queries, sourceKnowledgeI
 	if err != nil {
 		return nil, err
 	}
+	// Embedded graph: DI On + probed LLM writes nodes onto the same knowledge.
+	if k.DiEnabled && k.DiLLMProbed {
+		seen := map[uuid.UUID]struct{}{sourceKnowledgeID: {}}
+		out := []uuid.UUID{sourceKnowledgeID}
+		for _, id := range rows {
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			out = append(out, id)
+		}
+		return out, nil
+	}
 	return rows, nil
 }

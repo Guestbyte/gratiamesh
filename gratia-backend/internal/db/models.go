@@ -574,6 +574,8 @@ type GratiaDataProduct struct {
 	AttributeSchema  []byte      `db:"attribute_schema" json:"attributeSchema"`
 	RecordsEnabled   bool        `db:"records_enabled" json:"recordsEnabled"`
 	RecordsRelation  pgtype.Text `db:"records_relation" json:"recordsRelation"`
+	ProductKey       pgtype.Text `db:"product_key" json:"productKey"`
+	PendingFields    []byte      `db:"pending_fields" json:"pendingFields"`
 }
 
 type GratiaDataProductReconciliation struct {
@@ -945,6 +947,13 @@ type GratiaKnowledge struct {
 	AzureSearchInlineSecretEnc []byte      `db:"azure_search_inline_secret_enc" json:"azureSearchInlineSecretEnc"`
 	SftpInlineConfig           []byte      `db:"sftp_inline_config" json:"sftpInlineConfig"`
 	SftpInlineSecretEnc        []byte      `db:"sftp_inline_secret_enc" json:"sftpInlineSecretEnc"`
+	// Data Intelligence on/off. discovery_profile is kept in sync (off|deep) for compat.
+	DiEnabled           bool          `db:"di_enabled" json:"diEnabled"`
+	DiAutoCreateDp      bool          `db:"di_auto_create_dp" json:"diAutoCreateDp"`
+	DiSchemaDriftOnSync bool          `db:"di_schema_drift_on_sync" json:"diSchemaDriftOnSync"`
+	DiLLMID             uuid.NullUUID `db:"di_llm_id" json:"diLlmId"`
+	// True once di_llm_id (or the app default) passed a probe; DI LLM jobs are paused while false.
+	DiLLMProbed bool `db:"di_llm_probed" json:"diLlmProbed"`
 }
 
 type GratiaKnowledgeChunk struct {
@@ -964,6 +973,12 @@ type GratiaKnowledgeDataProduct struct {
 	DataProductID        uuid.UUID          `db:"data_product_id" json:"dataProductId"`
 	MaterializeOnReindex bool               `db:"materialize_on_reindex" json:"materializeOnReindex"`
 	CreatedAt            pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaKnowledgeDiRejectedKey struct {
+	KnowledgeID uuid.UUID          `db:"knowledge_id" json:"knowledgeId"`
+	ProductKey  string             `db:"product_key" json:"productKey"`
+	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
 type GratiaKnowledgeDocument struct {

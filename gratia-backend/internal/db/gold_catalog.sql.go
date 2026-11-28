@@ -26,7 +26,7 @@ func (q *Queries) CountProductionGlossaryByDataProduct(ctx context.Context, data
 }
 
 const getDataProductByID = `-- name: GetDataProductByID :one
-SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation FROM gratia.data_products WHERE id = $1
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields FROM gratia.data_products WHERE id = $1
 `
 
 func (q *Queries) GetDataProductByID(ctx context.Context, id uuid.UUID) (GratiaDataProduct, error) {
@@ -57,6 +57,54 @@ func (q *Queries) GetDataProductByID(ctx context.Context, id uuid.UUID) (GratiaD
 		&i.AttributeSchema,
 		&i.RecordsEnabled,
 		&i.RecordsRelation,
+		&i.ProductKey,
+		&i.PendingFields,
+	)
+	return i, err
+}
+
+const getDataProductByKnowledgeProductKey = `-- name: GetDataProductByKnowledgeProductKey :one
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields FROM gratia.data_products
+WHERE knowledge_id = $1
+  AND product_key = $2
+LIMIT 1
+`
+
+type GetDataProductByKnowledgeProductKeyParams struct {
+	KnowledgeID uuid.NullUUID `db:"knowledge_id" json:"knowledgeId"`
+	ProductKey  pgtype.Text   `db:"product_key" json:"productKey"`
+}
+
+func (q *Queries) GetDataProductByKnowledgeProductKey(ctx context.Context, arg GetDataProductByKnowledgeProductKeyParams) (GratiaDataProduct, error) {
+	row := q.db.QueryRow(ctx, getDataProductByKnowledgeProductKey, arg.KnowledgeID, arg.ProductKey)
+	var i GratiaDataProduct
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Version,
+		&i.Status,
+		&i.Kind,
+		&i.OwnerFunction,
+		&i.OwnerUserID,
+		&i.Formula,
+		&i.Grain,
+		&i.Anchors,
+		&i.SourceType,
+		&i.SourceConfig,
+		&i.KnowledgeID,
+		&i.PiiHandling,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.QualityRules,
+		&i.LastCheckedAt,
+		&i.ValidationStatus,
+		&i.AttributeSchema,
+		&i.RecordsEnabled,
+		&i.RecordsRelation,
+		&i.ProductKey,
+		&i.PendingFields,
 	)
 	return i, err
 }
@@ -149,11 +197,11 @@ const insertDataProduct = `-- name: InsertDataProduct :one
 INSERT INTO gratia.data_products (
     name, display_name, description, version, status, kind,
     owner_function, source_type, source_config, knowledge_id, pii_handling,
-    quality_rules
+    quality_rules, product_key
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
 )
-RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields
 `
 
 type InsertDataProductParams struct {
@@ -169,6 +217,7 @@ type InsertDataProductParams struct {
 	KnowledgeID   uuid.NullUUID `db:"knowledge_id" json:"knowledgeId"`
 	PiiHandling   pgtype.Text   `db:"pii_handling" json:"piiHandling"`
 	QualityRules  []byte        `db:"quality_rules" json:"qualityRules"`
+	ProductKey    pgtype.Text   `db:"product_key" json:"productKey"`
 }
 
 func (q *Queries) InsertDataProduct(ctx context.Context, arg InsertDataProductParams) (GratiaDataProduct, error) {
@@ -185,6 +234,7 @@ func (q *Queries) InsertDataProduct(ctx context.Context, arg InsertDataProductPa
 		arg.KnowledgeID,
 		arg.PiiHandling,
 		arg.QualityRules,
+		arg.ProductKey,
 	)
 	var i GratiaDataProduct
 	err := row.Scan(
@@ -212,6 +262,8 @@ func (q *Queries) InsertDataProduct(ctx context.Context, arg InsertDataProductPa
 		&i.AttributeSchema,
 		&i.RecordsEnabled,
 		&i.RecordsRelation,
+		&i.ProductKey,
+		&i.PendingFields,
 	)
 	return i, err
 }
@@ -262,7 +314,7 @@ func (q *Queries) InsertPiiRegistry(ctx context.Context, arg InsertPiiRegistryPa
 }
 
 const listAllDataProducts = `-- name: ListAllDataProducts :many
-SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation FROM gratia.data_products
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields FROM gratia.data_products
 ORDER BY name ASC
 `
 
@@ -300,6 +352,8 @@ func (q *Queries) ListAllDataProducts(ctx context.Context) ([]GratiaDataProduct,
 			&i.AttributeSchema,
 			&i.RecordsEnabled,
 			&i.RecordsRelation,
+			&i.ProductKey,
+			&i.PendingFields,
 		); err != nil {
 			return nil, err
 		}
@@ -382,7 +436,7 @@ func (q *Queries) ListDataLineageByKnowledge(ctx context.Context, knowledgeID uu
 }
 
 const listDataProductsByIDs = `-- name: ListDataProductsByIDs :many
-SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation FROM gratia.data_products
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields FROM gratia.data_products
 WHERE id = ANY($1::uuid[])
   AND status IN ('production', 'published')
 ORDER BY name ASC
@@ -422,6 +476,8 @@ func (q *Queries) ListDataProductsByIDs(ctx context.Context, dollar_1 []uuid.UUI
 			&i.AttributeSchema,
 			&i.RecordsEnabled,
 			&i.RecordsRelation,
+			&i.ProductKey,
+			&i.PendingFields,
 		); err != nil {
 			return nil, err
 		}
@@ -434,7 +490,7 @@ func (q *Queries) ListDataProductsByIDs(ctx context.Context, dollar_1 []uuid.UUI
 }
 
 const listDataProductsByKnowledge = `-- name: ListDataProductsByKnowledge :many
-SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation FROM gratia.data_products
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields FROM gratia.data_products
 WHERE ($1::uuid IS NULL OR knowledge_id = $1)
   AND ($2::text IS NULL OR status = $2)
 ORDER BY name ASC
@@ -479,6 +535,73 @@ func (q *Queries) ListDataProductsByKnowledge(ctx context.Context, arg ListDataP
 			&i.AttributeSchema,
 			&i.RecordsEnabled,
 			&i.RecordsRelation,
+			&i.ProductKey,
+			&i.PendingFields,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDataProductsFiltered = `-- name: ListDataProductsFiltered :many
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields FROM gratia.data_products
+WHERE ($1::uuid IS NULL OR knowledge_id = $1)
+  AND ($2::text IS NULL OR status = $2)
+  AND (
+    $3::boolean IS NULL
+    OR $3::boolean = false
+    OR (jsonb_typeof(pending_fields) = 'array' AND jsonb_array_length(pending_fields) > 0)
+  )
+ORDER BY name ASC
+`
+
+type ListDataProductsFilteredParams struct {
+	KnowledgeID uuid.NullUUID `db:"knowledge_id" json:"knowledgeId"`
+	Status      pgtype.Text   `db:"status" json:"status"`
+	HasPending  pgtype.Bool   `db:"has_pending" json:"hasPending"`
+}
+
+func (q *Queries) ListDataProductsFiltered(ctx context.Context, arg ListDataProductsFilteredParams) ([]GratiaDataProduct, error) {
+	rows, err := q.db.Query(ctx, listDataProductsFiltered, arg.KnowledgeID, arg.Status, arg.HasPending)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaDataProduct{}
+	for rows.Next() {
+		var i GratiaDataProduct
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.DisplayName,
+			&i.Description,
+			&i.Version,
+			&i.Status,
+			&i.Kind,
+			&i.OwnerFunction,
+			&i.OwnerUserID,
+			&i.Formula,
+			&i.Grain,
+			&i.Anchors,
+			&i.SourceType,
+			&i.SourceConfig,
+			&i.KnowledgeID,
+			&i.PiiHandling,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.QualityRules,
+			&i.LastCheckedAt,
+			&i.ValidationStatus,
+			&i.AttributeSchema,
+			&i.RecordsEnabled,
+			&i.RecordsRelation,
+			&i.ProductKey,
+			&i.PendingFields,
 		); err != nil {
 			return nil, err
 		}
@@ -567,7 +690,7 @@ func (q *Queries) ListPiiRegistryByKnowledge(ctx context.Context, knowledgeID uu
 }
 
 const listProductionDataProductsByKnowledge = `-- name: ListProductionDataProductsByKnowledge :many
-SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation FROM gratia.data_products
+SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields FROM gratia.data_products
 WHERE knowledge_id = $1 AND status IN ('production', 'published')
 ORDER BY name ASC
 `
@@ -606,6 +729,8 @@ func (q *Queries) ListProductionDataProductsByKnowledge(ctx context.Context, kno
 			&i.AttributeSchema,
 			&i.RecordsEnabled,
 			&i.RecordsRelation,
+			&i.ProductKey,
+			&i.PendingFields,
 		); err != nil {
 			return nil, err
 		}
@@ -764,7 +889,7 @@ SET status = $2,
     owner_function = COALESCE($4, owner_function),
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields
 `
 
 type UpdateDataProductCertifyParams struct {
@@ -807,6 +932,8 @@ func (q *Queries) UpdateDataProductCertify(ctx context.Context, arg UpdateDataPr
 		&i.AttributeSchema,
 		&i.RecordsEnabled,
 		&i.RecordsRelation,
+		&i.ProductKey,
+		&i.PendingFields,
 	)
 	return i, err
 }
@@ -820,7 +947,7 @@ SET formula = COALESCE($1, formula),
     records_enabled = CASE WHEN kind = 'metric' THEN false ELSE records_enabled END,
     updated_at = now()
 WHERE id = $5
-RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields
 `
 
 type UpdateDataProductMetricContractParams struct {
@@ -865,6 +992,102 @@ func (q *Queries) UpdateDataProductMetricContract(ctx context.Context, arg Updat
 		&i.AttributeSchema,
 		&i.RecordsEnabled,
 		&i.RecordsRelation,
+		&i.ProductKey,
+		&i.PendingFields,
+	)
+	return i, err
+}
+
+const updateDataProductPendingFields = `-- name: UpdateDataProductPendingFields :one
+UPDATE gratia.data_products
+SET pending_fields = $1::jsonb,
+    updated_at = now()
+WHERE id = $2
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields
+`
+
+type UpdateDataProductPendingFieldsParams struct {
+	PendingFields []byte    `db:"pending_fields" json:"pendingFields"`
+	ID            uuid.UUID `db:"id" json:"id"`
+}
+
+func (q *Queries) UpdateDataProductPendingFields(ctx context.Context, arg UpdateDataProductPendingFieldsParams) (GratiaDataProduct, error) {
+	row := q.db.QueryRow(ctx, updateDataProductPendingFields, arg.PendingFields, arg.ID)
+	var i GratiaDataProduct
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Version,
+		&i.Status,
+		&i.Kind,
+		&i.OwnerFunction,
+		&i.OwnerUserID,
+		&i.Formula,
+		&i.Grain,
+		&i.Anchors,
+		&i.SourceType,
+		&i.SourceConfig,
+		&i.KnowledgeID,
+		&i.PiiHandling,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.QualityRules,
+		&i.LastCheckedAt,
+		&i.ValidationStatus,
+		&i.AttributeSchema,
+		&i.RecordsEnabled,
+		&i.RecordsRelation,
+		&i.ProductKey,
+		&i.PendingFields,
+	)
+	return i, err
+}
+
+const updateDataProductProductKey = `-- name: UpdateDataProductProductKey :one
+UPDATE gratia.data_products
+SET product_key = $1,
+    updated_at = now()
+WHERE id = $2
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields
+`
+
+type UpdateDataProductProductKeyParams struct {
+	ProductKey pgtype.Text `db:"product_key" json:"productKey"`
+	ID         uuid.UUID   `db:"id" json:"id"`
+}
+
+func (q *Queries) UpdateDataProductProductKey(ctx context.Context, arg UpdateDataProductProductKeyParams) (GratiaDataProduct, error) {
+	row := q.db.QueryRow(ctx, updateDataProductProductKey, arg.ProductKey, arg.ID)
+	var i GratiaDataProduct
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.DisplayName,
+		&i.Description,
+		&i.Version,
+		&i.Status,
+		&i.Kind,
+		&i.OwnerFunction,
+		&i.OwnerUserID,
+		&i.Formula,
+		&i.Grain,
+		&i.Anchors,
+		&i.SourceType,
+		&i.SourceConfig,
+		&i.KnowledgeID,
+		&i.PiiHandling,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.QualityRules,
+		&i.LastCheckedAt,
+		&i.ValidationStatus,
+		&i.AttributeSchema,
+		&i.RecordsEnabled,
+		&i.RecordsRelation,
+		&i.ProductKey,
+		&i.PendingFields,
 	)
 	return i, err
 }
@@ -876,7 +1099,7 @@ SET quality_rules = COALESCE($1::jsonb, quality_rules),
     validation_status = COALESCE($3, validation_status),
     updated_at = now()
 WHERE id = $4
-RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields
 `
 
 type UpdateDataProductQualityParams struct {
@@ -919,6 +1142,8 @@ func (q *Queries) UpdateDataProductQuality(ctx context.Context, arg UpdateDataPr
 		&i.AttributeSchema,
 		&i.RecordsEnabled,
 		&i.RecordsRelation,
+		&i.ProductKey,
+		&i.PendingFields,
 	)
 	return i, err
 }
@@ -928,7 +1153,7 @@ UPDATE gratia.data_products
 SET status = $2,
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields
 `
 
 type UpdateDataProductStatusParams struct {
@@ -966,6 +1191,8 @@ func (q *Queries) UpdateDataProductStatus(ctx context.Context, arg UpdateDataPro
 		&i.AttributeSchema,
 		&i.RecordsEnabled,
 		&i.RecordsRelation,
+		&i.ProductKey,
+		&i.PendingFields,
 	)
 	return i, err
 }

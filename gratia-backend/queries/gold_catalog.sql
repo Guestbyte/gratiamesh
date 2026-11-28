@@ -2,9 +2,9 @@
 INSERT INTO gratia.data_products (
     name, display_name, description, version, status, kind,
     owner_function, source_type, source_config, knowledge_id, pii_handling,
-    quality_rules
+    quality_rules, product_key
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, sqlc.narg('product_key')
 )
 RETURNING *;
 
@@ -116,6 +116,37 @@ ORDER BY name ASC;
 -- name: ListAllDataProducts :many
 SELECT * FROM gratia.data_products
 ORDER BY name ASC;
+
+-- name: ListDataProductsFiltered :many
+SELECT * FROM gratia.data_products
+WHERE (sqlc.narg('knowledge_id')::uuid IS NULL OR knowledge_id = sqlc.narg('knowledge_id'))
+  AND (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status'))
+  AND (
+    sqlc.narg('has_pending')::boolean IS NULL
+    OR sqlc.narg('has_pending')::boolean = false
+    OR (jsonb_typeof(pending_fields) = 'array' AND jsonb_array_length(pending_fields) > 0)
+  )
+ORDER BY name ASC;
+
+-- name: UpdateDataProductProductKey :one
+UPDATE gratia.data_products
+SET product_key = sqlc.narg('product_key'),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: UpdateDataProductPendingFields :one
+UPDATE gratia.data_products
+SET pending_fields = sqlc.arg('pending_fields')::jsonb,
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: GetDataProductByKnowledgeProductKey :one
+SELECT * FROM gratia.data_products
+WHERE knowledge_id = sqlc.arg('knowledge_id')
+  AND product_key = sqlc.arg('product_key')
+LIMIT 1;
 
 -- name: UpdateDataProductQuality :one
 UPDATE gratia.data_products

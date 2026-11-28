@@ -59,6 +59,7 @@ type CreateKnowledgeCollectionRequest struct {
 	ExtractionMode             string          `json:"extraction_mode,omitempty"`
 	ExtractionOCRMode          string          `json:"extraction_ocr_mode,omitempty"`
 	DiscoveryProfile           string          `json:"discovery_profile,omitempty"`
+	diFlagsRequest
 }
 
 type KnowledgeDetailResponse struct {
@@ -332,6 +333,22 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	diLLM, diLLMSet, diErr := req.parseDILLMID()
+	if diErr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, diErr.Error())
+		return
+	}
+	if diLLMSet && diLLM.Valid {
+		if err := validateDILLM(r.Context(), db.New(db.Pool), diLLM.UUID); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+	diParams := createDIParams(req.diFlagsRequest, diLLM)
+	if diParams.DiEnabled.Bool {
+		discoveryProfile = "deep"
+	}
+
 	inlineConfig, s3Secret, serr := knowledgesvc.SealInlineConfig(inlineConfig)
 	if serr != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "cannot seal s3 credentials")
@@ -418,6 +435,10 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		NextSyncAt:                  nextSync,
 		ExtractionMode:              extractionMode,
 		DiscoveryProfile:            discoveryProfile,
+		DiEnabled:                   diParams.DiEnabled,
+		DiAutoCreateDp:              diParams.DiAutoCreateDp,
+		DiSchemaDriftOnSync:         diParams.DiSchemaDriftOnSync,
+		DiLLMID:                     diParams.DiLLMID,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
