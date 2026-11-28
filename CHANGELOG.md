@@ -354,6 +354,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-11-28
+
+### Fixes
+
+- fix(knowledge): include DI flags on list knowledge API response
+
 ## [0.19.0] - 2026-11-28
 
 ### Features

@@ -161,6 +161,12 @@ func ListKnowledge(w http.ResponseWriter, r *http.Request) {
 			"agent_count":              agentCounts[k.ID],
 			"data_classification":      k.DataClassification,
 			"contains_pii":             k.ContainsPii,
+			"discovery_profile":        k.DiscoveryProfile,
+			"di_enabled":               k.DiEnabled,
+			"di_auto_create_dp":        k.DiAutoCreateDp,
+			"di_schema_drift_on_sync":  k.DiSchemaDriftOnSync,
+			"di_llm_id":                k.DiLLMID,
+			"di_llm_probed":            k.DiLLMProbed,
 		}
 		if k.SourceType == "s3" {
 			loc := knowledgesvc.S3DisplayLocationFor(ctx, queries, k, dsConfigs)
