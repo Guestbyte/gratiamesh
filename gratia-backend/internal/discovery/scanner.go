@@ -16,6 +16,7 @@ const (
 
 	DetectedRegex     = "regex"
 	DetectedHeuristic = "heuristic"
+	DetectedLLM       = "llm" // CHECK: discovery_findings_detected_by_check
 )
 
 // Candidate is one proposed finding before persistence.
