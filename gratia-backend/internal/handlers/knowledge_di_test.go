@@ -114,10 +114,10 @@ func TestProbeKnowledgeDILLM_NoSecretsAndSetsProbed(t *testing.T) {
 	cleanupLLM(t, q, llm.ID)
 	body := `{"di_llm_id":"` + llm.ID.String() + `"}`
 
-	orig := diProbeClient
-	t.Cleanup(func() { diProbeClient = orig })
+	orig := diProbeClientOverride
+	t.Cleanup(func() { diProbeClientOverride = orig })
 
-	diProbeClient = func() textgraphsvc.LLMClient {
+	diProbeClientOverride = func() textgraphsvc.LLMClient {
 		return fakeDILLM{err: errors.New("upstream 401 bad key sk-SECRET-123")}
 	}
 	w := httptest.NewRecorder()
@@ -127,7 +127,7 @@ func TestProbeKnowledgeDILLM_NoSecretsAndSetsProbed(t *testing.T) {
 	got, _ := q.GetKnowledgeByID(ctx, k.ID)
 	require.False(t, got.DiLLMProbed)
 
-	diProbeClient = func() textgraphsvc.LLMClient { return fakeDILLM{content: `{"ok":true}`} }
+	diProbeClientOverride = func() textgraphsvc.LLMClient { return fakeDILLM{content: `{"ok":true}`} }
 	w = httptest.NewRecorder()
 	ProbeKnowledgeDILLM(w, diRequest(http.MethodPost, body, map[string]string{"id": k.ID.String()}))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

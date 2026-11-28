@@ -78,8 +78,7 @@ func (w *extractEntitiesWorker) Work(ctx context.Context, job *Job) error {
 	}
 	userPrompt := textgraphsvc.RenderUserMessage(promptTemplate, knowledgeName, schemaHint, entityTypes, relTypes, chunkText)
 
-	modelID := resolveEntityExtractionModel(ctx, w.q, extractionLLMID)
-	llmClient := w.llm()
+	llmClient, modelID := w.resolveLLM(ctx, sourceID, extractionLLMID)
 	result, resp, err := textgraphsvc.Extract(ctx, llmClient, textgraphsvc.CompletionRequest{
 		SystemPrompt: systemPrompt,
 		UserPrompt:   userPrompt,
@@ -121,6 +120,20 @@ func (w *extractEntitiesWorker) Work(ctx context.Context, job *Job) error {
 		len(ops), resp.TokensIn, resp.TokensOut, modelID,
 		time.Since(start).Round(time.Millisecond))
 	return nil
+}
+
+func (w *extractEntitiesWorker) resolveLLM(ctx context.Context, sourceID uuid.UUID, extractionLLMID string) (textgraphsvc.LLMClient, string) {
+	if id, err := uuid.Parse(strings.TrimSpace(extractionLLMID)); err == nil && id != uuid.Nil {
+		if c, mid, err := LLMClientForUUID(ctx, w.q, id); err == nil {
+			return c, mid
+		}
+	}
+	if sk, err := w.q.GetKnowledgeByID(ctx, sourceID); err == nil {
+		if c, mid, err := LLMClientForKnowledgeDI(ctx, w.q, sk); err == nil {
+			return c, mid
+		}
+	}
+	return w.llm(), resolveEntityExtractionModel(ctx, w.q, extractionLLMID)
 }
 
 func classifyAndCount(err error) {

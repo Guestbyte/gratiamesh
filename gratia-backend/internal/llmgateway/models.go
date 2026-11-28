@@ -56,14 +56,15 @@ func bifrostBaseProviderType(name string) string {
 }
 
 type ChatRequest struct {
-	Model       string                   `json:"model"`
-	Messages    []ChatMessage            `json:"messages"`
-	Stream      bool                     `json:"stream"`
-	Tools       []map[string]interface{} `json:"tools,omitempty"`
-	ToolChoice  interface{}              `json:"tool_choice,omitempty"`
-	Temperature *float64                 `json:"temperature,omitempty"`
-	Reasoning   *ChatReasoning           `json:"reasoning,omitempty"`
-	Config      map[string]interface{}   `json:"config,omitempty"`
+	Model          string                   `json:"model"`
+	Messages       []ChatMessage            `json:"messages"`
+	Stream         bool                     `json:"stream"`
+	Tools          []map[string]interface{} `json:"tools,omitempty"`
+	ToolChoice     interface{}              `json:"tool_choice,omitempty"`
+	Temperature    *float64                 `json:"temperature,omitempty"`
+	Reasoning      *ChatReasoning           `json:"reasoning,omitempty"`
+	Config         map[string]interface{}   `json:"config,omitempty"`
+	ResponseFormat map[string]string        `json:"response_format,omitempty"`
 }
 
 // ChatReasoning is the Bifrost/OpenAI-compatible reasoning control block.
