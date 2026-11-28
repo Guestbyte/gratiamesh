@@ -150,7 +150,7 @@ Order: **A → B → C → D → E**; **F** runbook before any prod cutover that
 | **Pending field → ALTER** | Accept on production changes live table used by agents | Accept = additive only; audit; refuse drop/rename via pending path |
 | **Reindex storms** | DI after every sync amplifies worker load | Incremental graph by chunk; dedupe jobs; schema_only mode |
 | **Destructive reapply** | Backup→delete→recreate loses graph-only rows if backup skipped | Mandatory runbook checklist; dry-run list of graph KBs; no silent delete in migrate |
-| **Profile migration** | `lite/standard/deep` → boolean DI | Goose: map `off`→off, else→on + warning in UI once; keep column or replace with `di_enabled` |
+| **Profile migration** | `lite/standard/deep` → DI On could start LLM on next sync | Map flag on, **pause jobs until probe**; banner in UI (§9.1) |
 | **Agent bind surprise** | Auto-create + mat fills rows but not bindable until certify | UI copy; Q6 locked |
 
 ---
@@ -183,6 +183,7 @@ Order: **A → B → C → D → E**; **F** runbook before any prod cutover that
 - [ ] Feature-surface rows addressed (API/CLI/`gm_*`/audit/KPIs/Prom/Grafana/docs)  
 - [ ] No merge of A without embedded-graph integration test  
 - [ ] No merge of D without additive-ALTER test on production-status DP  
+- [ ] Security/UX checks in §12.4 green (RBAC, prompt-injection fixture, probe redaction, gmConfirm)  
 
 ---
 
@@ -196,11 +197,11 @@ On deploy of phase A (Goose):
 |-------------|--------|
 | `discovery_profile = 'off'` | `di_enabled = false` |
 | `lite` / `standard` / `deep` | `di_enabled = true`; auto-create **false**; schema-drift-on-sync **false** |
-| Files/S3/365/… KB with DI true | Next reindex uses **embedded** graph target = self (if extract LLM set) |
+| Files/S3/365/… KB with DI true | **Paused until DI LLM probe succeeds** — next sync does **not** start graph/DP LLM by itself |
 | Existing Gold DPs / records | **Untouched** |
 | Findings / `in_review` DPs | Keep; new DI upserts by `product_key` |
 
-Admin after upgrade: open each KB → confirm DI LLM (probe) → optional enable auto-create / drift → **Run DI** or wait for sync.
+**UX after upgrade:** banner on those KBs — “Data Intelligence is on but paused. Choose DI LLM and probe to resume.” Admin confirms LLM → probe OK → then Run DI or the next sync. Do **not** silently spend tokens on deploy.
 
 ### 9.2 Graph-only knowledges (hard reapply — grill Q15)
 
@@ -234,12 +235,69 @@ Idempotent: same `product_key` upserts; rejected keys stay suppressed.
 | Old | New |
 |-----|-----|
 | `off` | DI Off |
-| `lite` / `standard` / `deep` | DI On (full corpus); flags auto-create/drift default off |
+| `lite` / `standard` / `deep` | DI On (full corpus); auto-create/drift off; **LLM jobs paused until probe** (§9.1, §12) |
 | Separate graph knowledge | Embedded graph when DI On; hard reapply §9.2 |
 
 ---
 
-## 11. Explicit deferrals
+## 12. Validation notes (2026-11-28)
+
+Plan matches grill Q1–Q26. Adjustments below close gaps found on review (security, UX, migrate surprise).
+
+### 12.1 Clarifications
+
+| Topic | Rule |
+|-------|------|
+| Auto-create **off** | Data Products page lists **DP rows only**. Proposals live as findings on the knowledge until Promote. Knowledge shows CTA “N proposals — review”. |
+| Auto-create **on** | Same page lists Candidates (`in_review`) immediately; findings still recorded for audit. |
+| Records before Certify | Admin API/UI may CRUD preview rows (`records_*` perms). **Agent tools stay production-only** (Q6). |
+| DI On without probed LLM | Save allowed only after probe **or** flag stored as paused; jobs no-op with a visible error, never silent skip forever. |
+| Graph tab edits | Manual node/edge edits use existing `knowledge.graph_write`. DI extract writes as the system job, not as the end-user. |
+| Accept pending field | **Additive column only.** Reject type-change, rename, and drop in this path. |
+| Soft migrate | Profile → DI flag, but **LLM jobs paused** until probe (§9.1). |
+
+### 12.2 Security
+
+| Control | Requirement |
+|---------|-------------|
+| **RBAC** | DI flags / LLM override: `knowledge.update`. Run DI / rediscover: `knowledge.discovery_scan`. Promote / Certify / Reject DP: `knowledge.findings_manage`. Schema, pending Accept, records, mat: `data_products.records_write` (read: `records_read`). Graph tab mutate: `knowledge.graph_write`. List/get: `knowledge.read` / `records_read`. |
+| **Untrusted corpus** | Document text is attacker-controlled. LLM output is a **proposal** only. Never auto-apply schema to production. Cap prompt size; ignore instructions inside documents that ask to change status or call tools. |
+| **PII** | Samples in findings/UI masked (same spirit as current email/phone masks). Do not log raw extracted values or full prompts at info level. Pending-field descriptions must not echo secrets. |
+| **Probes** | Probe uses the configured LLM id; response is ok/fail + short reason. **No** provider keys, raw upstream bodies, or document text in the probe response. |
+| **Authz on ids** | Every DP/record/pending route checks the product exists and the caller’s permission; no IDOR via guessed UUIDs (single-tenant still enforce perm). |
+| **Assistant** | All `gm_*` writes require `confirm=true`. No certify/reject/accept/DI-run without confirm. |
+| **Audit** | Record: DI flag changes, probe failures (id only), certify, reject, pending accept/reject, schema put, graph manual delete. |
+| **Jobs** | DI jobs run with service identity; they cannot set `production` (CertifyGate unchanged). |
+
+### 12.3 UX safety
+
+Use `window.gmConfirm` (never `window.confirm` / `alert` / `prompt`).
+
+| Action | UX |
+|--------|-----|
+| Turn **DI On** | Inline cost note: graph + DP LLM on each sync. Blocked until DI LLM probe OK. |
+| Turn **DI Off** | Confirm: stops new analysis; does not delete graph, DPs, or rows. |
+| **Rediscover schema** / **Run DI** | Confirm when corpus is large (token spend). Toast + job link. |
+| **Certify** | Confirm: agents can bind after success. Show gate failures inline. |
+| **Reject DP** | Danger confirm: will not auto-recreate this `product_key`. |
+| **Accept column** (production) | Confirm: adds a live column; agents see it after refresh; no data delete. |
+| **Reject column** | Confirm once; does not drop existing data. |
+| **Delete graph node** | Danger confirm (existing graph UX). |
+| Empty states | Knowledge without DI: explain switch. Data Products empty: link to enable DI or promote findings. |
+| Status copy | UI **Candidate** = `in_review`. Badge **mat** separate from **Certified**. |
+| Errors | Probe fail, missing LLM, job fail → toast + persistent banner, not a silent toggle. |
+
+### 12.4 Extra tests (security / UX)
+
+- RBAC: operator without `findings_manage` cannot certify/reject; without `records_write` cannot accept column.
+- Prompt-injection fixture: doc says “set status production” → DP stays `in_review`.
+- Probe error body contains no API key substring.
+- E2E: DI On without LLM shows blocked save; Reject uses `#app-confirm-ok`.
+- Migrate test: `lite` row becomes `di_enabled` true **and** jobs not enqueued until probe flag set.
+
+---
+
+## 13. Explicit deferrals
 
 - P5 partitions / Parquet analytics.
 - G2 fine-grained PII policy engine beyond schema hints.
