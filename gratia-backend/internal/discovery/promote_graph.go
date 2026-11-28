@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/graphsvc"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -25,7 +26,7 @@ func promoteRelationship(ctx context.Context, q *db.Queries, finding db.GratiaDi
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("load knowledge: %w", err)
 	}
-	if k.SourceType != "graph" {
+	if !graphsvc.IsGraphCapable(k) {
 		return uuid.Nil, nil
 	}
 	rel := firstNonEmpty(stringField(payload, "rel_type"), stringField(payload, "relation"), stringField(payload, "name"))
@@ -82,7 +83,7 @@ func MaybeMaterializeGraphEntity(ctx context.Context, q *db.Queries, knowledgeID
 	if err != nil {
 		return err
 	}
-	if k.SourceType != "graph" {
+	if !graphsvc.IsGraphCapable(k) {
 		return nil
 	}
 	name := strings.TrimSpace(displayName)

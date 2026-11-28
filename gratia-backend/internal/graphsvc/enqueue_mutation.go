@@ -61,7 +61,7 @@ func enqueueMutation(
 	if err != nil {
 		return db.GratiaKnowledgeGraphMutation{}, fmt.Errorf("get knowledge: %w", err)
 	}
-	if k.SourceType != "graph" {
+	if !IsGraphCapable(k) {
 		return db.GratiaKnowledgeGraphMutation{}, fmt.Errorf("%w: not a graph collection", ErrPermanent)
 	}
 	if requireAgentWrite && !k.GraphWriteEnabled {

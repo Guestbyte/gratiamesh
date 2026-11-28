@@ -36,7 +36,7 @@ func (w *ReembedGraphEntitiesWorker) Work(ctx context.Context, job *Job) error {
 	if err != nil {
 		return fmt.Errorf("%w: knowledge not found", ErrPermanent)
 	}
-	if k.SourceType != "graph" {
+	if !graphsvc.IsGraphCapable(k) {
 		return fmt.Errorf("%w: not a graph collection", ErrPermanent)
 	}
 	return graphsvc.ReembedAllNodes(ctx, w.Queries, db.Pool, args.KnowledgeID)

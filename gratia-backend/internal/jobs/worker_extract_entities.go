@@ -162,8 +162,8 @@ func loadChunkForExtraction(
 	if err != nil {
 		return "", "", "", "", "", nil, nil, fmt.Errorf("get graph knowledge: %w", err)
 	}
-	embeddedDI := graphKnowledgeID == sourceKnowledgeID && graphKnow.DiEnabled && graphKnow.DiLLMProbed
-	if graphKnow.SourceType != "graph" && !embeddedDI {
+	embeddedDI := graphKnowledgeID == sourceKnowledgeID && graphsvc.EmbeddedDIGraph(graphKnow)
+	if !graphsvc.IsGraphCapable(graphKnow) {
 		return "", "", "", "", "", nil, nil, fmt.Errorf("not a graph collection")
 	}
 	cfg := graphsvc.ParseConfig(graphKnow.GraphConfig)
