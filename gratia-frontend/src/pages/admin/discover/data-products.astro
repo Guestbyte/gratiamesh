@@ -66,6 +66,26 @@ export const prerender = true;
           </div>
 
           <div x-show="selectedId === dp.id" class="g2-gate" style="margin-top:0.75rem" data-testid="v2-data-products-detail">
+            <div x-show="gateResult && selectedId === dp.id" class="g2-gate" style="margin-bottom:0.75rem" data-testid="v2-data-products-gate">
+              <div class="g2-gate__head">
+                <span class="g2-badge" :class="gateResult.passed ? 'g2-badge--success' : 'g2-badge--danger'" x-text="gateResult.passed ? 'PASS' : 'FAIL'"></span>
+                <span class="g2-cell-muted" x-text="t('knowledge.gateSummary', '{passed}/{total} checks passed', { passed: ((gateResult.items || []).filter(i => i.passed).length), total: (gateResult.items || []).length })"></span>
+              </div>
+              <template x-for="item in (gateResult.items || [])" :key="item.key">
+                <div class="g2-gate__item">
+                  <span class="g2-badge" :class="item.passed ? 'g2-badge--success' : 'g2-badge--danger'" x-text="item.passed ? '✓' : '✗'"></span>
+                  <span class="g2-gate__label" x-text="item.label"></span>
+                  <span class="g2-cell-muted" x-text="item.detail || ''"></span>
+                </div>
+              </template>
+            </div>
+            <div class="g2-toolbar" style="margin-bottom:0.5rem;flex-wrap:wrap;gap:0.35rem;align-items:center" x-show="dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested'">
+              <label class="g2-field" style="margin:0;min-width:12rem">
+                <span class="g2-field__label" x-text="t('knowledge.ownerFunction', 'Owner function')"></span>
+                <input class="g2-input" x-model="ownerDraft[dp.id]" :placeholder="t('knowledge.ownerPlaceholder', 'e.g. HR, Finance')" data-testid="v2-data-products-owner" />
+              </label>
+              <button type="button" class="g2-btn" @click="saveOwner(dp)" :disabled="!!saving" data-testid="v2-data-products-owner-save" x-text="t('common.save', 'Save')"></button>
+            </div>
             <h3 class="g2-sec__title" style="font-size:0.95rem" x-text="t('knowledge.schemaEdit', 'Schema')"></h3>
             <pre class="g2-cell-mono" style="white-space:pre-wrap;font-size:0.75rem;max-height:12rem;overflow:auto" x-text="schemaPreview(dp)"></pre>
             <div x-show="pendingCount(dp) > 0" style="margin-top:0.75rem">
@@ -108,6 +128,8 @@ export const prerender = true;
         selectedId: '',
         recordsDpId: '',
         records: [],
+        gateResult: null,
+        ownerDraft: {},
         t(key, fallback, vars) {
           try {
             if (window.gmI18n?.t) return window.gmI18n.t(key, fallback, vars) || fallback;
@@ -188,6 +210,35 @@ export const prerender = true;
           this.selectedId = this.selectedId === dp.id ? '' : dp.id;
           this.recordsDpId = '';
           this.records = [];
+          if (this.selectedId === dp.id) {
+            this.ownerDraft = { ...this.ownerDraft, [dp.id]: dp.owner_function || '' };
+          }
+        },
+        async saveOwner(dp) {
+          if (!dp?.id) return;
+          const owner = String(this.ownerDraft[dp.id] || '').trim();
+          if (!owner) {
+            window.gmToast?.({ message: this.t('knowledge.ownerRequired', 'Owner function is required.'), type: 'error' });
+            return;
+          }
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products/' + dp.id + '/metric-contract', {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ owner_function: owner }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              window.gmToast?.({ message: data.error || 'Could not save owner', type: 'error' });
+              return;
+            }
+            window.gmToast?.({ message: this.t('knowledge.ownerSaved', 'Owner saved'), type: 'success' });
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
         },
         async certify(dp) {
           const ok = await window.gmConfirm({
@@ -207,7 +258,21 @@ export const prerender = true;
               window.gmToast?.({ message: data.error || 'Certify failed', type: 'error' });
               return;
             }
-            window.gmToast?.({ message: this.t('dataProducts.certified', 'Certified.'), type: 'success' });
+            const gate = data?.gate;
+            this.selectedId = dp.id;
+            this.gateResult = gate || null;
+            if (gate?.passed) {
+              window.gmToast?.({ message: this.t('dataProducts.certified', 'Certified.'), type: 'success' });
+            } else {
+              const fails = (gate?.items || []).filter((i) => !i.passed).map((i) => i.detail || i.label).filter(Boolean);
+              window.gmToast?.({
+                message: fails.length
+                  ? this.t('dataProducts.certifyGateFailed', 'Gate failed: {detail}', { detail: fails.join(' · ') })
+                  : this.t('dataProducts.certifyGateFailedShort', 'Certify gate failed.'),
+                type: 'error',
+                duration: 8000,
+              });
+            }
             await this.load();
           } finally {
             this.saving = false;

@@ -573,6 +573,11 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                   <span class="g2-field__label" x-text="t('knowledge.recordsEnabled', 'Records enabled')"></span>
                   <input type="checkbox" x-model="schemaDraft.records_enabled" data-testid="v2-knowledge-schema-records-enabled" />
                 </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('knowledge.ownerFunction', 'Owner function')"></span>
+                  <input class="g2-input" x-model="schemaDraft.owner_function" :placeholder="t('knowledge.ownerPlaceholder', 'e.g. HR, Finance')" data-testid="v2-knowledge-schema-owner" />
+                  <span class="g2-field__hint" x-text="t('knowledge.ownerHint', 'Required to certify. Team, role, or person accountable for this contract.')"></span>
+                </label>
                 <div x-show="!(schemaDraft.fields || []).length" class="g2-empty" data-testid="v2-knowledge-schema-empty" x-text="t('knowledge.schemaEmpty', 'No fields yet. Add columns the table will store.')"></div>
                 <template x-for="(field, idx) in schemaDraft.fields" :key="idx">
                   <div class="g2-toolbar" style="gap:0.5rem;flex-wrap:wrap;margin:0.35rem 0;">

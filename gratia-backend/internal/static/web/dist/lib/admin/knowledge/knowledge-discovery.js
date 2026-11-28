@@ -176,14 +176,32 @@
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-              this.detailError = data.error || 'Certify failed.';
+              const msg = data.error || 'Certify failed.';
+              this.detailError = msg;
+              if (window.gmToast) window.gmToast({ message: msg, type: 'error' });
               return;
             }
             this.gateResult = data?.gate || null;
             this.gateForDpId = dp.id;
+            const panel = document.getElementById('knowledge-catalog');
+            if (panel) panel.open = true;
+            this.catalogOpen = true;
+            const gate = data?.gate;
+            if (gate?.passed) {
+              if (window.gmToast) window.gmToast({ message: this.t('knowledge.certified', 'Certified — now production.'), type: 'success' });
+            } else {
+              const fails = (gate?.items || []).filter((i) => !i.passed).map((i) => i.detail || i.label).filter(Boolean);
+              const msg = fails.length
+                ? this.t('knowledge.certifyGateFailed', 'Certify gate failed: {detail}', { detail: fails.join(' · ') })
+                : this.t('knowledge.certifyGateFailedShort', 'Certify gate failed — see checklist.');
+              this.detailError = msg;
+              if (window.gmToast) window.gmToast({ message: msg, type: 'error', duration: 8000 });
+            }
             await this.loadCatalog();
           } catch (e) {
-            this.detailError = e.message || 'Certify failed.';
+            const msg = e.message || 'Certify failed.';
+            this.detailError = msg;
+            if (window.gmToast) window.gmToast({ message: msg, type: 'error' });
           } finally {
             this.saving = false;
           }
@@ -220,6 +238,7 @@
             natural_key: schema.natural_key || [],
             fields: Array.isArray(schema.fields) ? schema.fields : [],
             records_enabled: !!dp.records_enabled,
+            owner_function: dp.owner_function || '',
           }));
         },
         closeSchemaEditor() {
@@ -287,6 +306,21 @@
             if (!res.ok) {
               this.detailError = data.error || 'Schema save failed.';
               return;
+            }
+            const owner = String(this.schemaDraft.owner_function || '').trim();
+            if (owner !== String(dp.owner_function || '').trim()) {
+              const ores = await fetch(`/api/v1/knowledge/catalog/products/${dp.id}/metric-contract`, {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ owner_function: owner }),
+              });
+              if (!ores.ok) {
+                const odata = await ores.json().catch(() => ({}));
+                this.detailError = odata.error || 'Owner save failed.';
+                if (window.gmToast) window.gmToast({ message: this.detailError, type: 'error' });
+                return;
+              }
             }
             this.closeSchemaEditor();
             if (window.gmToast) window.gmToast({ message: this.t('knowledge.schemaSaved', 'Attribute schema saved'), type: 'success' });

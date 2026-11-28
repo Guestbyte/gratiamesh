@@ -354,6 +354,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.5] - 2026-11-28
+
+### Fixes
+
+- fix(ui): certify gate failure toast + checklist; owner field for non-metric DPs
+- fix(di): default owner_function on auto-created data products
+
 ## [0.20.4] - 2026-11-28
 
 ### Fixes
