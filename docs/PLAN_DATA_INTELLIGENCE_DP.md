@@ -125,35 +125,125 @@ OpenAPI via Chi registration. No Console-only logic.
 
 ## 6. Implementation phases
 
-| Phase | Scope | Complexity | Risk |
-|-------|--------|------------|------|
-| **A** | DI On/Off model + embedded graph (write nodes to same `knowledge_id`) + Graph tab; deprecate create graph-only in UI; probes | L | medium |
-| **B** | D1 DP propose (LLM + product_key cluster) + auto-create + mat:on; findings path when auto-create off | L | medium |
-| **C** | Data Products page + rich list API | M | low |
-| **D** | Pending fields + drift toggle + rediscover schema | M | medium |
-| **E** | CLI + `gm_*` + audit/KPIs/docs surface pass | M | low |
-| **F** | Legacy graph hard-reset runbook (backup → delete → recreate) | S | low (ops) |
+| Phase | Scope | Complexity | ~LOC | Risk | Surface |
+|-------|--------|------------|------|------|---------|
+| **A** | DI On/Off + flags migration + embedded graph write path + Graph tab + probes | L | ~800–1.2k | **high** (graph ownership rewrite) | migrations, graphsvc, knowledge UI, probes |
+| **B** | LLM DP propose + `product_key` cluster + auto-create + mat:on | L | ~800–1.2k | **medium** (LLM nondeterminism, cost) | discovery, jobs, promote |
+| **C** | Data Products page + rich list/filter API | M | ~400–600 | low | frontend, handlers |
+| **D** | Pending fields + drift toggle + rediscover + Accept→ALTER | M | ~500–700 | **medium** (DDL on production) | dataproducts, API, UI |
+| **E** | CLI + `gm_*` + audit/KPIs/Prom/docs | M | ~400–600 | low | cli, platformassist, metrics |
+| **F** | Legacy graph reapply runbook + optional migrate helper | S–M | ~150–400 | **high** if destructive without backup | ops docs, optional script |
 
-Order: **A → B → C → D → E** (F docs anytime).
+**Epic overall:** **XL** · ~3–4.5k LOC · risk **high** (A+F graph model) / **medium** (B+D) · deps: DI LLM configured, Goose migration for flags, feature-surface pass on ship.
 
-Verification: Go tests (discovery upsert, pending accept DDL), E2E Data Products + DI toggles, CLI smoke, `go test ./internal/platformassist/`, manual 4-KB scenario (Clientes/Contratos/Facturas/General).
+Order: **A → B → C → D → E**; **F** runbook before any prod cutover that deletes graph-only KBs.
 
 ---
 
-## 7. Mapping from old discovery profiles
+## 7. Risks (what can bite)
+
+| Risk | Why | Mitigation |
+|------|-----|------------|
+| **Graph model break** | Today extract targets linked `source_type=graph` KBs; DI embeds into files KB | Phase A: dual-read (legacy link OR self), then write-self; UI hides create graph-only; F for cleanup |
+| **Token / LLM cost** | Every sync with DI On runs extract + DP propose | Drift-on-sync default off; probe on save; job budgets; metrics on DI runs |
+| **product_key churn** | LLM renames keys → duplicate candidates | Stable key prompt + reject denylist; admin rename/merge later |
+| **Pending field → ALTER** | Accept on production changes live table used by agents | Accept = additive only; audit; refuse drop/rename via pending path |
+| **Reindex storms** | DI after every sync amplifies worker load | Incremental graph by chunk; dedupe jobs; schema_only mode |
+| **Destructive reapply** | Backup→delete→recreate loses graph-only rows if backup skipped | Mandatory runbook checklist; dry-run list of graph KBs; no silent delete in migrate |
+| **Profile migration** | `lite/standard/deep` → boolean DI | Goose: map `off`→off, else→on + warning in UI once; keep column or replace with `di_enabled` |
+| **Agent bind surprise** | Auto-create + mat fills rows but not bindable until certify | UI copy; Q6 locked |
+
+---
+
+## 8. Test coverage (mandatory before “done”)
+
+### 8.1 Automated
+
+| Layer | What | How |
+|-------|------|-----|
+| **Unit** | profile/DI flag normalize; `product_key` upsert; pending accept merges schema; reject denylist; probe request shape | `*_test.go` next to discovery/dataproducts/handlers |
+| **Integration (PG)** | Promote/auto-create DP + mat link; Accept pending → `ALTER` additive; records still CRUD; graph nodes land on **same** knowledge_id | `DATABASE_URL` + `make test` / targeted packages |
+| **Boundary** | agents still no raw db imports | existing `TestBoundaryAgentsNoPersistence` |
+| **Platform catalog** | new `gm_*` registered | `go test ./internal/platformassist/` |
+| **CLI** | list/get DP, schema put, reject, di run (or api wrappers) | `make test-cli` + smoke against bare compose |
+| **E2E** | Knowledge DI toggles + probes fail path; Data Products list/filter; pending Accept; Certify; Reject no-recreate | Playwright `e2e/console/` (extend `discover-knowledge` + new `data-products.spec.ts`) |
+
+### 8.2 Manual / smoke (Cloud or VPS)
+
+1. Four-KB fixture path: Clientes (XLSX/CSV), Contratos (PDF), Facturas (doc), General (mix) → expect multi-DP from General.  
+2. DI Off → no graph extract / no new DP LLM.  
+3. Drift off + sync → no pending fields; **Rediscover schema** → pending appears.  
+4. Reject candidate → second DI run does not recreate same `product_key`.  
+5. Agent bind: Candidate invisible/unusable; production tools work.  
+6. Embed + DI LLM probe: bad id → save blocked.
+
+### 8.3 Done gate
+
+- [ ] Phase tests green for shipped phase  
+- [ ] Feature-surface rows addressed (API/CLI/`gm_*`/audit/KPIs/Prom/Grafana/docs)  
+- [ ] No merge of A without embedded-graph integration test  
+- [ ] No merge of D without additive-ALTER test on production-status DP  
+
+---
+
+## 9. Reapply / migrate current knowledges
+
+### 9.1 Soft migrate (default, non-destructive)
+
+On deploy of phase A (Goose):
+
+| Current row | Action |
+|-------------|--------|
+| `discovery_profile = 'off'` | `di_enabled = false` |
+| `lite` / `standard` / `deep` | `di_enabled = true`; auto-create **false**; schema-drift-on-sync **false** |
+| Files/S3/365/… KB with DI true | Next reindex uses **embedded** graph target = self (if extract LLM set) |
+| Existing Gold DPs / records | **Untouched** |
+| Findings / `in_review` DPs | Keep; new DI upserts by `product_key` |
+
+Admin after upgrade: open each KB → confirm DI LLM (probe) → optional enable auto-create / drift → **Run DI** or wait for sync.
+
+### 9.2 Graph-only knowledges (hard reapply — grill Q15)
+
+**Do not** auto-delete. Ops/maintainer:
+
+1. **Inventory:** list `source_type = 'graph'` + agent links.  
+2. **Backup:** export documents/files that feed those graphs (and optional JSON dump of nodes/edges if needed for audit).  
+3. **Map:** which files KB should own the embedded graph going forward.  
+4. **Delete** graph-only knowledge (after backup).  
+5. **Recreate / enable DI On** on the files KB; Run DI → graph tab fills; DPs re-proposed.  
+6. **Re-link** agents to files KB / certified DPs (not old graph id).
+
+Helper (phase F, optional): `make`/CLI `knowledge di-migrate-graph --dry-run` listing victims + suggested target KB; apply only with `--execute` after backup ack.
+
+### 9.3 Re-run DI on existing corpora (“reapply”)
+
+For KBs that already have docs and old lite findings:
+
+1. Set DI On + DI LLM (probe OK).  
+2. `POST …/discover?mode=full` or UI **Run DI**.  
+3. Review Data Products; Certify as needed.  
+4. Enable `mat:on` (auto-create already sets it) → reindex to fill rows.  
+5. Optionally enable schema-drift-on-sync later.
+
+Idempotent: same `product_key` upserts; rejected keys stay suppressed.
+
+---
+
+## 10. Mapping from old discovery profiles
 
 | Old | New |
 |-----|-----|
 | `off` | DI Off |
-| `lite` / `standard` / `deep` | Migrate to **DI On** (full corpus); drop tier UX |
-| Separate graph knowledge | Embedded graph when DI On |
+| `lite` / `standard` / `deep` | DI On (full corpus); flags auto-create/drift default off |
+| Separate graph knowledge | Embedded graph when DI On; hard reapply §9.2 |
 
 ---
 
-## 8. Explicit deferrals
+## 11. Explicit deferrals
 
 - P5 partitions / Parquet analytics.
 - G2 fine-grained PII policy engine beyond schema hints.
 - Auto-merge columns without Accept.
 - Graph-only collections as first-class create path.
-- Time estimates (use complexity matrix only).
+- Automatic silent delete of legacy graph KBs.
+- Time estimates (complexity / LOC / risk only).
