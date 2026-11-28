@@ -24,4 +24,7 @@ func TestCandidatesFromProposed(t *testing.T) {
 	if len(c) != 1 || c[0].FindingType != FindingDataProductCandidate {
 		t.Fatalf("got %#v", c)
 	}
+	if c[0].DetectedBy != DetectedLLM {
+		t.Fatalf("detected_by=%q want %q", c[0].DetectedBy, DetectedLLM)
+	}
 }

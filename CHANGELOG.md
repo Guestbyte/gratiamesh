@@ -354,6 +354,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.3] - 2026-11-28
+
+### Fixes
+
+- fix(di): persist LLM DP candidates (`detected_by=llm` matches DB CHECK)
+
 ## [0.20.2] - 2026-11-28
 
 ### Fixes

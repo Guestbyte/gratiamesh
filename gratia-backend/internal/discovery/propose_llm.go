@@ -149,7 +149,7 @@ func CandidatesFromProposed(docID, fileName string, props []ProposedDP) []Candid
 				"fields":      fields,
 			},
 			Confidence:  p.Confidence,
-			DetectedBy:  "di_llm",
+			DetectedBy:  DetectedLLM,
 			Fingerprint: FingerprintKey(FindingDataProductCandidate, docID, "di", p.ProductKey),
 		})
 	}
