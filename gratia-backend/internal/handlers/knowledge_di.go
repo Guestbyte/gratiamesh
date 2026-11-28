@@ -14,6 +14,7 @@ import (
 	"gratia/internal/httpx"
 	"gratia/internal/jobs"
 	"gratia/internal/knowledgesvc"
+	"gratia/internal/metrics"
 	"gratia/internal/textgraphsvc"
 
 	"github.com/go-chi/chi/v5"
@@ -374,6 +375,7 @@ func AcceptDataProductPendingField(w http.ResponseWriter, r *http.Request) {
 		Summary: "accepted pending column",
 		Detail:  map[string]any{"field": field, "added": added != nil, "version": version, "status": dp.Status},
 	})
+	metrics.IncDataProductPendingField("accept")
 	httpx.WriteJSON(w, http.StatusOK, dataProductToMap(up))
 }
 
@@ -401,6 +403,7 @@ func RejectDataProductPendingField(w http.ResponseWriter, r *http.Request) {
 		Summary: "rejected pending column",
 		Detail:  map[string]any{"field": field},
 	})
+	metrics.IncDataProductPendingField("reject")
 	httpx.WriteJSON(w, http.StatusOK, dataProductToMap(up))
 }
 

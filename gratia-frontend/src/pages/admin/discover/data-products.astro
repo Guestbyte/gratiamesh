@@ -1,0 +1,298 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Data Products" activeSection="Discover" activeRail="DataProducts">
+  <PageStyles />
+  <div class="g2-page" x-data="g2DataProductsPage()" x-init="init()">
+    <header class="g2-page__header">
+      <div class="g2-page__head-main">
+        <div class="g2-page__title-row">
+          <h1 class="g2-page__title" data-testid="v2-data-products-title" x-text="t('dataProducts.title', 'Data Products')"></h1>
+        </div>
+        <p class="g2-page__sub" x-text="t('dataProducts.subtitle', 'Candidates and certified products from Data Intelligence. Agents bind production only.')"></p>
+      </div>
+      <button type="button" class="g2-btn g2-btn--ghost" @click="load()" :disabled="!!loading" data-testid="v2-data-products-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+    </header>
+
+    <div class="g2-toolbar" style="margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem">
+      <select x-model="statusFilter" @change="load()" class="g2-input g2-input--select" data-testid="v2-data-products-filter-status">
+        <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
+        <option value="in_review" x-text="t('dataProducts.candidate', 'Candidate')"></option>
+        <option value="production">production</option>
+        <option value="rejected">rejected</option>
+      </select>
+      <select x-model="knowledgeFilter" @change="load()" class="g2-input g2-input--select" data-testid="v2-data-products-filter-knowledge">
+        <option value="" x-text="t('dataProducts.allKnowledge', 'All knowledge')"></option>
+        <template x-for="k in knowledges" :key="k.id">
+          <option :value="k.id" x-text="k.name"></option>
+        </template>
+      </select>
+      <label class="g2-switch-row">
+        <input type="checkbox" class="g2-checkbox" x-model="pendingOnly" @change="load()" data-testid="v2-data-products-filter-pending" />
+        <span x-text="t('dataProducts.pendingOnly', 'Has pending columns')"></span>
+      </label>
+    </div>
+
+    <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')" data-testid="v2-data-products-loading"></div>
+    <div x-show="!loading && error" class="g2-empty" x-text="error" data-testid="v2-data-products-error"></div>
+    <div x-show="!loading && !error && !rows.length" class="g2-empty" data-testid="v2-data-products-empty">
+      <div x-text="t('dataProducts.empty', 'No data products yet.')"></div>
+      <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('dataProducts.emptyHint', 'Enable Data Intelligence on a Knowledge collection, run DI, then promote or auto-create candidates.')"></div>
+      <a class="g2-btn g2-btn--primary" style="margin-top:0.75rem" href="/admin/discover/knowledge" x-text="t('common.knowledge', 'Knowledge')"></a>
+    </div>
+
+    <div class="g2-findings__list" x-show="!loading && rows.length">
+      <template x-for="dp in rows" :key="dp.id">
+        <div class="g2-finding-card" :data-dp-id="dp.id" data-testid="v2-data-products-item">
+          <div class="g2-finding-card__head">
+            <strong x-text="dp.display_name || dp.name"></strong>
+            <span class="g2-badge" :class="statusBadge(dp.status)" x-text="statusLabel(dp.status)" data-testid="v2-data-products-status"></span>
+            <span class="g2-badge g2-badge--neutral" x-text="dp.kind || '—'"></span>
+            <span class="g2-badge g2-badge--warn" x-show="pendingCount(dp) > 0" x-text="t('dataProducts.pendingN', '+{n} cols', { n: pendingCount(dp) })" data-testid="v2-data-products-pending-badge"></span>
+          </div>
+          <div class="g2-cell-muted" style="font-size:0.8rem;margin:0.25rem 0">
+            <span x-show="dp.product_key" x-text="'key: ' + dp.product_key"></span>
+            <span x-show="dp.knowledge_id" x-text="' · kb: ' + (knowledgeName(dp.knowledge_id) || dp.knowledge_id)"></span>
+          </div>
+          <div class="g2-toolbar" style="margin-top:0.5rem;flex-wrap:wrap;gap:0.35rem">
+            <button type="button" class="g2-btn" @click="openDetail(dp)" data-testid="v2-data-products-open" x-text="t('common.open', 'Open')"></button>
+            <button type="button" class="g2-btn g2-btn--primary" x-show="dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested'" @click="certify(dp)" :disabled="!!saving" data-testid="v2-data-products-certify" x-text="t('knowledge.certify', 'Certify')"></button>
+            <button type="button" class="g2-btn g2-btn--danger" x-show="dp.status !== 'rejected'" @click="rejectDp(dp)" :disabled="!!saving" data-testid="v2-data-products-reject" x-text="t('common.reject', 'Reject')"></button>
+            <a class="g2-btn g2-btn--ghost" x-show="dp.knowledge_id" :href="'/admin/discover/knowledge/edit?id=' + dp.knowledge_id" x-text="t('common.knowledge', 'Knowledge')"></a>
+          </div>
+
+          <div x-show="selectedId === dp.id" class="g2-gate" style="margin-top:0.75rem" data-testid="v2-data-products-detail">
+            <h3 class="g2-sec__title" style="font-size:0.95rem" x-text="t('knowledge.schemaEdit', 'Schema')"></h3>
+            <pre class="g2-cell-mono" style="white-space:pre-wrap;font-size:0.75rem;max-height:12rem;overflow:auto" x-text="schemaPreview(dp)"></pre>
+            <div x-show="pendingCount(dp) > 0" style="margin-top:0.75rem">
+              <h3 class="g2-sec__title" style="font-size:0.95rem" x-text="t('dataProducts.pendingFields', 'Pending columns')"></h3>
+              <template x-for="(pf, idx) in pendingFields(dp)" :key="(pf.name || '') + idx">
+                <div class="g2-toolbar" style="margin:0.35rem 0;align-items:center">
+                  <code class="g2-cell-mono" x-text="(pf.name || '?') + ' : ' + (pf.type || 'text')"></code>
+                  <span class="g2-cell-muted" style="font-size:0.75rem" x-text="pf.description || ''"></span>
+                  <button type="button" class="g2-btn g2-btn--primary" @click="acceptPending(dp, pf)" :disabled="!!saving" data-testid="v2-data-products-accept-col" x-text="t('common.accept', 'Accept')"></button>
+                  <button type="button" class="g2-btn" @click="rejectPending(dp, pf)" :disabled="!!saving" data-testid="v2-data-products-reject-col" x-text="t('common.reject', 'Reject')"></button>
+                </div>
+              </template>
+            </div>
+            <div style="margin-top:0.75rem">
+              <button type="button" class="g2-btn" @click="loadRecords(dp)" data-testid="v2-data-products-records" x-text="t('knowledge.records', 'Records')"></button>
+              <div x-show="recordsDpId === dp.id" class="g2-cell-mono" style="margin-top:0.5rem;font-size:0.75rem;max-height:10rem;overflow:auto" data-testid="v2-data-products-records-list">
+                <template x-for="r in records" :key="r.id">
+                  <div x-text="JSON.stringify(r)"></div>
+                </template>
+                <div x-show="!records.length" x-text="t('dataProducts.noRecords', 'No rows yet.')"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <script is:inline>
+    function g2DataProductsPage() {
+      return {
+        loading: false,
+        saving: false,
+        error: '',
+        rows: [],
+        knowledges: [],
+        statusFilter: '',
+        knowledgeFilter: '',
+        pendingOnly: false,
+        selectedId: '',
+        recordsDpId: '',
+        records: [],
+        t(key, fallback, vars) {
+          try {
+            if (window.gmI18n?.t) return window.gmI18n.t(key, fallback, vars) || fallback;
+          } catch (_e) {}
+          let s = fallback || key;
+          if (vars && typeof vars === 'object') {
+            Object.keys(vars).forEach((k) => { s = s.replace('{' + k + '}', String(vars[k])); });
+          }
+          return s;
+        },
+        async init() {
+          const q = new URLSearchParams(location.search);
+          if (q.get('knowledge')) this.knowledgeFilter = q.get('knowledge');
+          if (q.get('status')) this.statusFilter = q.get('status');
+          await this.loadKnowledges();
+          await this.load();
+        },
+        async loadKnowledges() {
+          try {
+            const res = await fetch('/api/v1/knowledge', { credentials: 'include' });
+            this.knowledges = (res.ok ? await res.json() : []) || [];
+          } catch (_e) {
+            this.knowledges = [];
+          }
+        },
+        knowledgeName(id) {
+          const k = this.knowledges.find((x) => x.id === id);
+          return k?.name || '';
+        },
+        statusLabel(s) {
+          if (s === 'in_review' || s === 'draft' || s === 'suggested') return this.t('dataProducts.candidate', 'Candidate');
+          return s || 'unknown';
+        },
+        statusBadge(s) {
+          if (s === 'production' || s === 'published') return 'g2-badge--success';
+          if (s === 'rejected') return 'g2-badge--danger';
+          return 'g2-badge--warn';
+        },
+        pendingFields(dp) {
+          const raw = dp.pending_fields || dp.pendingFields || [];
+          return Array.isArray(raw) ? raw : [];
+        },
+        pendingCount(dp) {
+          return this.pendingFields(dp).length;
+        },
+        schemaPreview(dp) {
+          try {
+            return JSON.stringify(dp.attribute_schema || dp.attributeSchema || {}, null, 2);
+          } catch (_e) {
+            return '{}';
+          }
+        },
+        async load() {
+          this.loading = true;
+          this.error = '';
+          try {
+            const qs = new URLSearchParams();
+            if (this.statusFilter) qs.set('status', this.statusFilter);
+            if (this.knowledgeFilter) qs.set('knowledge_id', this.knowledgeFilter);
+            if (this.pendingOnly) qs.set('has_pending', 'true');
+            const res = await fetch('/api/v1/knowledge/catalog/products?' + qs.toString(), { credentials: 'include' });
+            const data = await res.json().catch(() => ([]));
+            if (!res.ok) {
+              this.error = data.error || 'Failed to load data products.';
+              this.rows = [];
+              return;
+            }
+            this.rows = Array.isArray(data) ? data : (data.items || []);
+          } catch (e) {
+            this.error = e.message || 'Failed to load.';
+            this.rows = [];
+          } finally {
+            this.loading = false;
+          }
+        },
+        openDetail(dp) {
+          this.selectedId = this.selectedId === dp.id ? '' : dp.id;
+          this.recordsDpId = '';
+          this.records = [];
+        },
+        async certify(dp) {
+          const ok = await window.gmConfirm({
+            title: this.t('knowledge.certify', 'Certify'),
+            message: this.t('dataProducts.certifyConfirm', 'Certify this data product? Agents will be able to bind it.'),
+            confirmText: this.t('knowledge.certify', 'Certify'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products/' + dp.id + '/certify', {
+              method: 'POST',
+              credentials: 'include',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              window.gmToast?.({ message: data.error || 'Certify failed', type: 'error' });
+              return;
+            }
+            window.gmToast?.({ message: this.t('dataProducts.certified', 'Certified.'), type: 'success' });
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+        async rejectDp(dp) {
+          const ok = await window.gmConfirm({
+            title: this.t('common.reject', 'Reject'),
+            message: this.t('dataProducts.rejectConfirm', 'Reject this candidate? The same product_key will not be auto-recreated.'),
+            confirmText: this.t('common.reject', 'Reject'),
+            danger: true,
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products/' + dp.id, {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ status: 'rejected' }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              window.gmToast?.({ message: data.error || 'Reject failed', type: 'error' });
+              return;
+            }
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+        async acceptPending(dp, pf) {
+          const ok = await window.gmConfirm({
+            title: this.t('common.accept', 'Accept'),
+            message: this.t('dataProducts.acceptColConfirm', 'Add column "{name}" to the live schema? Additive only.', { name: pf.name || '?' }),
+            confirmText: this.t('common.accept', 'Accept'),
+          });
+          if (!ok) return;
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products/' + dp.id + '/pending-fields/' + encodeURIComponent(pf.name) + '/accept', {
+              method: 'POST',
+              credentials: 'include',
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              window.gmToast?.({ message: data.error || 'Accept failed', type: 'error' });
+              return;
+            }
+            await this.load();
+            this.selectedId = dp.id;
+          } finally {
+            this.saving = false;
+          }
+        },
+        async rejectPending(dp, pf) {
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products/' + dp.id + '/pending-fields/' + encodeURIComponent(pf.name) + '/reject', {
+              method: 'POST',
+              credentials: 'include',
+            });
+            if (!res.ok) {
+              const data = await res.json().catch(() => ({}));
+              window.gmToast?.({ message: data.error || 'Reject failed', type: 'error' });
+              return;
+            }
+            await this.load();
+            this.selectedId = dp.id;
+          } finally {
+            this.saving = false;
+          }
+        },
+        async loadRecords(dp) {
+          this.recordsDpId = dp.id;
+          this.records = [];
+          try {
+            const res = await fetch('/api/v1/data-products/' + dp.id + '/records?limit=20', { credentials: 'include' });
+            const data = await res.json().catch(() => ([]));
+            this.records = Array.isArray(data) ? data : (data.items || data.records || []);
+          } catch (_e) {
+            this.records = [];
+          }
+        },
+      };
+    }
+    window.g2DataProductsPage = g2DataProductsPage;
+  </script>
+</AdminLayout>

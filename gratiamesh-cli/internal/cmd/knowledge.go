@@ -186,6 +186,42 @@ var knowledgeIndexRunsCmd = &cobra.Command{
 	},
 }
 
+var knowledgeDIMode string
+
+var knowledgeDIRunCmd = &cobra.Command{
+	Use:   "di-run NAME|ID",
+	Short: "Enqueue Data Intelligence discovery (mode=full|schema_only)",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := resolveKnowledgeID(args[0])
+		mode := knowledgeDIMode
+		if mode == "" {
+			mode = "full"
+		}
+		c := newClient()
+		var out any
+		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/knowledge/"+id+"/discover", map[string]any{"mode": mode}, &out); err != nil {
+			die(err)
+		}
+		printValue(out)
+	},
+}
+
+var knowledgeRediscoverSchemaCmd = &cobra.Command{
+	Use:   "rediscover-schema NAME|ID",
+	Short: "Enqueue schema-only Data Intelligence rediscovery",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := resolveKnowledgeID(args[0])
+		c := newClient()
+		var out any
+		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/knowledge/"+id+"/discover", map[string]any{"mode": "schema_only"}, &out); err != nil {
+			die(err)
+		}
+		printValue(out)
+	},
+}
+
 func init() {
 	rootCmd.AddCommand(knowledgeCmd)
 	knowledgeCmd.AddCommand(knowledgeListCmd)
@@ -193,6 +229,8 @@ func init() {
 	knowledgeCmd.AddCommand(knowledgeReindexCmd)
 	knowledgeCmd.AddCommand(knowledgeDocsCmd)
 	knowledgeCmd.AddCommand(knowledgeIndexRunsCmd)
+	knowledgeCmd.AddCommand(knowledgeDIRunCmd)
+	knowledgeCmd.AddCommand(knowledgeRediscoverSchemaCmd)
 
 	knowledgeUploadCmd.Flags().StringVar(&knowledgeUploadName, "name", "", "Collection/document name")
 	knowledgeUploadCmd.Flags().StringVar(&knowledgeUploadDesc, "description", "", "Description")
@@ -200,4 +238,5 @@ func init() {
 
 	knowledgeReindexCmd.Flags().BoolVar(&knowledgeWait, "wait", false, "Wait until an index-run reaches a terminal status")
 	knowledgeReindexCmd.Flags().DurationVar(&knowledgeWaitTimeout, "timeout", 10*time.Minute, "Timeout for --wait")
+	knowledgeDIRunCmd.Flags().StringVar(&knowledgeDIMode, "mode", "full", "Discovery mode: full|schema_only")
 }

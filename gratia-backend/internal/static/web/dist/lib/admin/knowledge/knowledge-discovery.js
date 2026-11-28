@@ -657,29 +657,35 @@
             this.saving = false;
           }
         },
-        async runDiscoveryScan() {
+        async runDiscoveryScan(mode) {
           if (!this.detail?.id) return;
-          if (this.discoveryProfile(this.detail) === 'off') {
-            this.detailError = this.t('knowledge.findingsProfileOff', 'Set Data Intelligence to Light (or higher) in Edit first.');
+          if (!this.diEnabled?.(this.detail) && this.discoveryProfile(this.detail) === 'off') {
+            this.detailError = this.t('knowledge.findingsProfileOff', 'Turn on Data Intelligence in Settings first.');
             return;
           }
-          const ok = await window.gmConfirm({
-            title: this.t('knowledge.findingsScanTitle', 'Run Data Intelligence'),
-            message: this.t('knowledge.findingsScanConfirm', 'Enqueue a discovery scan for this collection?'),
-            confirmText: this.t('knowledge.findingsRunScan', 'Run discovery scan'),
-          });
-          if (!ok) return;
+          const scanMode = mode || 'full';
+          if (!mode) {
+            const ok = await window.gmConfirm({
+              title: this.t('knowledge.findingsScanTitle', 'Run Data Intelligence'),
+              message: this.t('knowledge.findingsScanConfirm', 'Enqueue a discovery scan for this collection?'),
+              confirmText: this.t('knowledge.findingsRunScan', 'Run discovery scan'),
+            });
+            if (!ok) return;
+          }
           this.saving = true;
           try {
             const res = await fetch(`/api/v1/knowledge/${this.detail.id}/discover`, {
               method: 'POST',
               credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ mode: scanMode }),
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
               this.detailError = data.error || 'Could not queue scan.';
               return;
             }
+            window.gmToast?.({ message: this.t('knowledge.diQueued', 'Data Intelligence job queued.'), type: 'success' });
             setTimeout(() => this.loadFindings(), 1500);
           } catch (e) {
             this.detailError = e.message || 'Could not queue scan.';

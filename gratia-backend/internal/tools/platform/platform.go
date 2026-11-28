@@ -123,6 +123,9 @@ func actionRequiredPerm(action string) string {
 		if action == "knowledge.delete" {
 			return "knowledge.delete"
 		}
+		if action == "knowledge.di.run" {
+			return "knowledge.discovery_scan"
+		}
 		return "knowledge.update"
 	case strings.HasPrefix(action, "llms.providers."):
 		return "providers.manage"
@@ -222,11 +225,17 @@ func actionRequiredPerm(action string) string {
 			return rbac.PermEvalRead
 		}
 		return rbac.PermEvalManage
-	case strings.HasPrefix(action, "data_products.records."):
-		if strings.Contains(action, "list") || strings.HasSuffix(action, ".get") {
+	case strings.HasPrefix(action, "data_products."):
+		switch action {
+		case "data_products.list", "data_products.get":
+			return "knowledge.read"
+		case "data_products.certify", "data_products.reject":
+			return "knowledge.findings_manage"
+		case "data_products.records.list":
 			return "data_products.records_read"
+		default:
+			return "data_products.records_write"
 		}
-		return "data_products.records_write"
 	case strings.HasPrefix(action, "settings."):
 		if action == "settings.get" {
 			return "settings.read"

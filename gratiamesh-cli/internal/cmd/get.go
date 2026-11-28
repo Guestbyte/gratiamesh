@@ -28,7 +28,7 @@ var getCmd = &cobra.Command{
 	Short: "List or get resources (agents, llms, knowledge, tools, mcp, sandboxes, users, jobs)",
 	Args:  cobra.RangeArgs(1, 2),
 	ValidArgs: []string{
-		"agents", "agent-channels", "llms", "llm-providers", "knowledge", "tools", "mcp", "sandboxes", "users", "jobs",
+		"agents", "agent-channels", "llms", "llm-providers", "knowledge", "data-products", "tools", "mcp", "sandboxes", "users", "jobs",
 	},
 	Run: func(cmd *cobra.Command, args []string) {
 		runOnce := func() {
@@ -94,6 +94,8 @@ func runGet(args []string) {
 						field(m, "document_count", "documentCount", "docs"),
 					}
 				})
+		case "data-products", "data_products", "dataproducts":
+			getDataProducts(name)
 		case "tools":
 			getSimpleList("/api/v1/tools", name, []string{"name"},
 				[]string{"ID", "Name", "Type", "Enabled"},
@@ -139,8 +141,50 @@ func runGet(args []string) {
 					}
 				})
 		default:
-			dief("Unknown resource: %s\nSupported: agents agent-channels llms llm-providers knowledge tools mcp sandboxes users jobs", resource)
+			dief("Unknown resource: %s\nSupported: agents agent-channels llms llm-providers knowledge data-products tools mcp sandboxes users jobs", resource)
 		}
+}
+
+func getDataProducts(ref string) {
+	c := newClient()
+	if strings.TrimSpace(ref) != "" {
+		path := "/api/v1/knowledge/catalog/products/" + ref
+		var raw any
+		if err := c.GetJSON(context.Background(), path, &raw); err != nil {
+			die(err)
+		}
+		printValue(raw)
+		return
+	}
+	q := url.Values{}
+	if getStatus != "" {
+		q.Set("status", getStatus)
+	}
+	path := "/api/v1/knowledge/catalog/products"
+	if enc := q.Encode(); enc != "" {
+		path += "?" + enc
+	}
+	var raw any
+	if err := c.GetJSON(context.Background(), path, &raw); err != nil {
+		die(err)
+	}
+	items := normalizeList(raw, "items", "data_products")
+	headers := []string{"ID", "Name", "Status", "Kind", "Key"}
+	var rows [][]string
+	for _, it := range items {
+		m, ok := it.(map[string]any)
+		if !ok {
+			continue
+		}
+		rows = append(rows, []string{
+			shortID(field(m, "id")),
+			truncate(field(m, "display_name", "name"), 28),
+			field(m, "status"),
+			field(m, "kind"),
+			truncate(field(m, "product_key"), 24),
+		})
+	}
+	printTableOrJSON(headers, rows, raw)
 }
 
 // getAgentChannels lists channels for one agent (required NAME|ID|indicator).

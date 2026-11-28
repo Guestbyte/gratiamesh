@@ -4,6 +4,7 @@
     return {
         rows: [],
         embeddingLlms: [],
+        chatLlms: [],
         datasources: [],
         loading: true,
         saving: false,
@@ -43,6 +44,11 @@
             extraction_mode: 'inherit',
             extraction_ocr_mode: 'inherit',
             discovery_profile: 'off',
+            di_enabled: false,
+            di_auto_create_dp: false,
+            di_schema_drift_on_sync: false,
+            di_llm_id: '',
+            di_llm_probed: false,
             sync_schedule: '',
             s3_connection_mode: 'platform',
             s3_bucket: '',
@@ -172,7 +178,75 @@
           return st === 'azure_ai_search';
         },
         discoveryProfile(k) {
+          if (k && (k.di_enabled === true || k.diEnabled === true)) return 'deep';
           return String(this.pgText(k?.discoveryProfile || k?.discovery_profile) || 'off').toLowerCase();
+        },
+        diEnabled(k) {
+          if (!k) return !!this.form?.di_enabled;
+          if (typeof k.di_enabled === 'boolean') return k.di_enabled;
+          if (typeof k.diEnabled === 'boolean') return k.diEnabled;
+          return this.discoveryProfile(k) !== 'off';
+        },
+        onDiEnabledChange() {
+          if (!this.form.di_enabled) {
+            this.form.di_auto_create_dp = false;
+            this.form.di_schema_drift_on_sync = false;
+            this.form.di_llm_probed = false;
+            this.form.discovery_profile = 'off';
+            return;
+          }
+          this.form.discovery_profile = 'deep';
+        },
+        async probeDiLlm() {
+          if (!this.editingId) return;
+          const ok = await (window.gmConfirm?.({
+            title: this.t('knowledge.diProbe', 'Probe DI LLM'),
+            message: this.t('knowledge.diProbeConfirm', 'Send a short probe to the DI LLM? No document text is sent.'),
+            confirmText: this.t('common.continue', 'Continue'),
+          }) ?? true);
+          if (!ok) return;
+          this.saving = true;
+          this.error = '';
+          try {
+            const res = await fetch('/api/v1/knowledge/' + this.editingId + '/probe-di-llm', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ di_llm_id: this.form.di_llm_id || null }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.error = data.error || this.t('knowledge.diProbeFail', 'DI LLM probe failed.');
+              this.form.di_llm_probed = false;
+              window.gmToast?.({ message: this.error, type: 'error' });
+              return;
+            }
+            this.form.di_llm_probed = true;
+            if (data.di_llm_id) this.form.di_llm_id = data.di_llm_id;
+            window.gmToast?.({ message: this.t('knowledge.diProbeOk', 'DI LLM probe OK.'), type: 'success' });
+          } catch (_e) {
+            this.error = this.t('knowledge.diProbeFail', 'DI LLM probe failed.');
+          } finally {
+            this.saving = false;
+          }
+        },
+        async runDiFull() {
+          const ok = await (window.gmConfirm?.({
+            title: this.t('knowledge.findingsRunScan', 'Run discovery scan'),
+            message: this.t('knowledge.diRunConfirm', 'Run full Data Intelligence on this collection? This uses the DI LLM.'),
+            confirmText: this.t('common.run', 'Run'),
+          }) ?? true);
+          if (!ok) return;
+          return this.runDiscoveryScan('full');
+        },
+        async rediscoverSchema() {
+          const ok = await (window.gmConfirm?.({
+            title: this.t('knowledge.diRediscover', 'Rediscover schema'),
+            message: this.t('knowledge.diRediscoverConfirm', 'Propose new columns for existing data products? Uses DI LLM once.'),
+            confirmText: this.t('common.run', 'Run'),
+          }) ?? true);
+          if (!ok) return;
+          return this.runDiscoveryScan('schema_only');
         },
 
         syncPath(st) {
@@ -406,10 +480,17 @@
               ).toLowerCase();
               return t === 'embeddings' || t === 'embedding';
             }).filter((l) => l.enabled !== false);
+            this.chatLlms = llms.filter((l) => {
+              const t = String(
+                l.type || l.llm_type || l.extra?.gm?.type || '',
+              ).toLowerCase();
+              return t !== 'embeddings' && t !== 'embedding' && l.enabled !== false;
+            });
             this.datasources = (dr.ok ? await dr.json() : []) || [];
           } catch (_e) {
             this.rows = [];
             this.embeddingLlms = [];
+            this.chatLlms = [];
             this.datasources = [];
           } finally {
             this.loading = false;
@@ -452,6 +533,11 @@
             extraction_mode: this.pgText(k.extractionMode || k.extraction_mode) || 'inherit',
             extraction_ocr_mode: this.pgText(k.extractionOcrMode || k.extraction_ocr_mode) || 'inherit',
             discovery_profile: this.pgText(k.discoveryProfile || k.discovery_profile) || 'off',
+            di_enabled: !!(k.di_enabled ?? k.diEnabled) || (String(this.pgText(k.discoveryProfile || k.discovery_profile) || 'off').toLowerCase() !== 'off'),
+            di_auto_create_dp: !!(k.di_auto_create_dp ?? k.diAutoCreateDp),
+            di_schema_drift_on_sync: !!(k.di_schema_drift_on_sync ?? k.diSchemaDriftOnSync),
+            di_llm_id: this.pgText(k.di_llm_id || k.diLlmId) || '',
+            di_llm_probed: !!(k.di_llm_probed ?? k.diLlmProbed),
             sync_schedule: this.pgText(k.syncSchedule || k.sync_schedule),
             graph_config_text: graphText,
             graph_write_enabled: !!(k.graphWriteEnabled ?? k.graph_write_enabled),
@@ -524,7 +610,11 @@
             source_type: f.source_type,
             extraction_mode: f.extraction_mode || 'inherit',
             extraction_ocr_mode: f.extraction_ocr_mode || 'inherit',
-            discovery_profile: f.discovery_profile || 'off',
+            discovery_profile: f.di_enabled ? 'deep' : 'off',
+            di_enabled: !!f.di_enabled,
+            di_auto_create_dp: !!f.di_auto_create_dp,
+            di_schema_drift_on_sync: !!f.di_schema_drift_on_sync,
+            di_llm_id: f.di_llm_id || null,
           };
           const slug = this.effectiveSlug();
           if (slug) body.slug = slug;
@@ -850,7 +940,11 @@
             description: (this.form.description || '').trim(),
             extraction_mode: this.form.extraction_mode,
             extraction_ocr_mode: this.form.extraction_ocr_mode,
-            discovery_profile: this.form.discovery_profile,
+            discovery_profile: this.form.di_enabled ? 'deep' : 'off',
+            di_enabled: !!this.form.di_enabled,
+            di_auto_create_dp: !!this.form.di_auto_create_dp,
+            di_schema_drift_on_sync: !!this.form.di_schema_drift_on_sync,
+            di_llm_id: this.form.di_llm_id || null,
             data_classification: this.form.data_classification || 'unclassified',
             contains_pii: !!this.form.contains_pii,
           };

@@ -354,6 +354,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-11-28
+
+### Features
+
+- feat(knowledge): Data Intelligence On/Off, LLM probe gate, embedded graph self-target
+- feat(data-products): LLM propose + product_key, pending fields Accept/Reject, Discover page
+- feat(cli): `get data-products`, `knowledge di-run` / `rediscover-schema`
+- feat(assistant): `gm_*` for data products list/get/certify/reject/pending + `gm_run_knowledge_di`
+
 ## [0.18.5] - 2026-11-27
 
 ### Fixes
