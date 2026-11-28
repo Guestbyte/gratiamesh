@@ -83,8 +83,10 @@ func validateDILLM(ctx context.Context, q *db.Queries, id uuid.UUID) error {
 	return nil
 }
 
-// applyKnowledgeDI persists DI flags on a non-graph knowledge. Turning DI on
-// never marks the LLM probed: jobs stay paused until POST probe-di-llm succeeds.
+// applyKnowledgeDI persists DI flags on a non-graph knowledge.
+// Enabling DI (or keeping it on after an LLM change) requires a successful
+// POST /probe-di-llm first — silent "paused" saves are refused so admins get
+// a clear error instead of empty DP/graph results.
 // It returns the refreshed row and whether DI was just switched on.
 func applyKnowledgeDI(ctx context.Context, q *db.Queries, current db.GratiaKnowledge, req diFlagsRequest) (db.GratiaKnowledge, bool, error) {
 	if !req.present() {
@@ -110,6 +112,7 @@ func applyKnowledgeDI(ctx context.Context, q *db.Queries, current db.GratiaKnowl
 	if req.DISchemaDriftOnSync != nil {
 		next.DiSchemaDriftOnSync = *req.DISchemaDriftOnSync
 	}
+	effectiveProbed := current.DiLLMProbed
 	if llmSet {
 		if llmID.Valid {
 			if err := validateDILLM(ctx, q, llmID.UUID); err != nil {
@@ -119,6 +122,12 @@ func applyKnowledgeDI(ctx context.Context, q *db.Queries, current db.GratiaKnowl
 		next.DiLLMID = llmID
 		changed := llmID != current.DiLLMID
 		next.ResetProbe = pgtype.Bool{Bool: changed, Valid: changed}
+		if changed {
+			effectiveProbed = false
+		}
+	}
+	if next.DiEnabled && !effectiveProbed {
+		return current, false, errors.New("probe the DI LLM before enabling Data Intelligence (Settings → Probe DI LLM)")
 	}
 	k, err := q.UpdateKnowledgeDIFlags(ctx, next)
 	if err != nil {
@@ -209,21 +218,23 @@ func ProbeKnowledgeDILLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/knowledge_di", uerr)
 		return
 	}
+	modelID := jobs.ResolveEntityExtractionModelForProbe(ctx, q, llmID.UUID.String())
 	if reason != "" {
 		audit.Record(ctx, q, audit.Event{
 			Action: "knowledge.di.probe_failed", ResourceType: "knowledge",
 			ResourceID: id.String(), ResourceName: k.Name,
 			Summary: "DI LLM probe failed",
-			Detail:  map[string]any{"di_llm_id": llmID.UUID.String(), "reason": reason},
+			Detail:  map[string]any{"di_llm_id": llmID.UUID.String(), "model": modelID, "reason": reason},
 		})
 		httpx.WriteJSON(w, http.StatusBadGateway, map[string]any{
-			"ok": false, "error": "DI LLM probe failed: " + reason, "di_llm_id": llmID.UUID.String(),
+			"ok": false, "error": "DI LLM probe failed: " + reason,
+			"di_llm_id": llmID.UUID.String(), "model": modelID,
 		})
 		return
 	}
 	knowledgesvc.MaybeEnqueueDiscoverKnowledge(ctx, q, id, "di_probe")
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"ok": true, "di_llm_id": llmID.UUID.String(), "di_llm_probed": updated.DiLLMProbed,
+		"ok": true, "di_llm_id": llmID.UUID.String(), "di_llm_probed": updated.DiLLMProbed, "model": modelID,
 	})
 }
 
@@ -232,6 +243,9 @@ func probeDILLM(ctx context.Context, q *db.Queries, llmID uuid.UUID) string {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	model := jobs.ResolveEntityExtractionModelForProbe(ctx, q, llmID.String())
+	if model == "" {
+		return "no DI LLM model id resolved"
+	}
 	resp, err := diProbeClient().Complete(ctx, textgraphsvc.CompletionRequest{
 		SystemPrompt: "Reply with the JSON object {\"ok\":true} and nothing else.",
 		UserPrompt:   "ping",

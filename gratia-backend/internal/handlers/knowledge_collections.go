@@ -346,7 +346,9 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 	}
 	diParams := createDIParams(req.diFlagsRequest, diLLM)
 	if diParams.DiEnabled.Bool {
-		discoveryProfile = "deep"
+		// Create has no probe yet; refuse DI-on so admins enable + probe after create.
+		httpx.WriteError(w, http.StatusBadRequest, "create the collection first, then enable Data Intelligence and probe the DI LLM")
+		return
 	}
 
 	inlineConfig, s3Secret, serr := knowledgesvc.SealInlineConfig(inlineConfig)

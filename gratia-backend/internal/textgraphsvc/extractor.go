@@ -139,7 +139,8 @@ func IsPermanent(err error) bool {
 	}
 	return errors.Is(err, ErrPermanent) ||
 		errors.Is(err, ErrLLMOutput) ||
-		errors.Is(err, ErrLLMResponseTooLarge)
+		errors.Is(err, ErrLLMResponseTooLarge) ||
+		errors.Is(err, errClientUpstream)
 }
 
 // maxExtractionBytes caps the size of an LLM response we are willing to

@@ -247,6 +247,13 @@ func TestExtract_EmptyUserPrompt_IsPermanent(t *testing.T) {
 // TestExtract_TransientError_PassesThrough verifies that non-permanent
 // errors (Bifrost 5xx, network reset) are returned verbatim so the
 // worker's retry/backoff loop can decide. We do NOT wrap them as
+func TestIsPermanent_clientUpstream400(t *testing.T) {
+	err := perm(fmt.Errorf("textgraphsvc.httpLLMClient: client error 400: provider openai not found"), errClientUpstream)
+	if !IsPermanent(err) {
+		t.Fatalf("HTTP 400 upstream must be permanent for DI probe mapping, got %v", err)
+	}
+}
+
 // permanent here — that is the client's responsibility.
 func TestExtract_TransientError_PassesThrough(t *testing.T) {
 	transient := errors.New("http: 502 bad gateway")

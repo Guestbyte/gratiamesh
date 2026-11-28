@@ -354,6 +354,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.1] - 2026-11-28
+
+### Fixes
+
+- fix(di): Bifrost model id for OpenRouter nested models (gpt-6-luna probe)
+- fix(ui): block DI save without probe; show DI in-progress status
+
+
 ## [0.20.0] - 2026-11-28
 
 ### Features

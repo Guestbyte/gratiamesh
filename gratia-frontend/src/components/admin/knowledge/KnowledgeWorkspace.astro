@@ -433,6 +433,14 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
               <div class="g2-banner g2-banner--warn" x-show="detail && diEnabled(detail) && !(detail.di_llm_probed || detail.diLlmProbed || form.di_llm_probed)" data-testid="v2-knowledge-di-paused-banner" style="margin-bottom:0.75rem">
                 <span x-text="t('knowledge.diPausedBanner', 'Data Intelligence is on but paused until the DI LLM probe succeeds.')"></span>
               </div>
+              <div class="g2-banner g2-banner--info" x-show="diInProgress()" data-testid="v2-knowledge-di-progress-banner" style="margin-bottom:0.75rem">
+                <span x-text="t('knowledge.diInProgress', 'Data Intelligence is running…')"></span>
+                <span class="g2-cell-muted" style="margin-left:0.5rem" x-show="diStatus?.pending_jobs || diStatus?.active_runs"
+                  x-text="t('knowledge.diProgressDetail', '{jobs} queued · {runs} active', { jobs: diStatus?.pending_jobs || 0, runs: diStatus?.active_runs || 0 })"></span>
+              </div>
+              <div class="g2-banner" x-show="!diInProgress() && diLatestRunLabel()" data-testid="v2-knowledge-di-last-run" style="margin-bottom:0.75rem">
+                <span x-text="diLatestRunLabel()"></span>
+              </div>
               <div class="g2-toolbar">
                 <select x-model="findingsStatus" @change="findingsOffset = 0; loadFindings()" class="g2-input g2-input--select" data-testid="v2-knowledge-findings-status">
                   <option value="" x-text="t('knowledge.findingsAllStatuses', 'All statuses')"></option>
@@ -447,8 +455,8 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                   <option value="glossary_term">glossary_term</option>
                   <option value="data_product_candidate">data_product_candidate</option>
                 </select>
-                <button type="button" class="g2-btn g2-btn--primary" @click="runDiFull()" :disabled="!!saving" data-testid="v2-knowledge-findings-scan" x-text="t('knowledge.findingsRunScan', 'Run DI')"></button>
-                <button type="button" class="g2-btn" @click="rediscoverSchema()" :disabled="!!saving" data-testid="v2-knowledge-di-rediscover" x-text="t('knowledge.diRediscover', 'Rediscover schema')"></button>
+                <button type="button" class="g2-btn g2-btn--primary" @click="runDiFull()" :disabled="!!saving || diInProgress() || (diEnabled(detail) && !(detail?.di_llm_probed || detail?.diLlmProbed || form.di_llm_probed))" data-testid="v2-knowledge-findings-scan" x-text="diInProgress() ? t('knowledge.diInProgress', 'Data Intelligence is running…') : t('knowledge.findingsRunScan', 'Run DI')"></button>
+                <button type="button" class="g2-btn" @click="rediscoverSchema()" :disabled="!!saving || diInProgress() || (diEnabled(detail) && !(detail?.di_llm_probed || detail?.diLlmProbed || form.di_llm_probed))" data-testid="v2-knowledge-di-rediscover" x-text="t('knowledge.diRediscover', 'Rediscover schema')"></button>
                 <a class="g2-btn g2-btn--ghost" :href="'/admin/discover/data-products?knowledge=' + (detail?.id || '')" data-testid="v2-knowledge-di-dps-link" x-text="t('knowledge.openDataProducts', 'Data Products')"></a>
                 <button type="button" class="g2-btn g2-btn--ghost" @click="loadFindings()" :disabled="!!findingsLoading" data-testid="v2-knowledge-findings-refresh" x-text="t('common.refresh', 'Refresh')"></button>
               </div>

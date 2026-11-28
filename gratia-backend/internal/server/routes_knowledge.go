@@ -47,6 +47,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/findings/{fid}", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDiscoveryFinding)), nil)
 	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/{id}/findings/{fid}", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.UpdateDiscoveryFinding)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/discover", deps.withPerm("knowledge.discovery_scan")(http.HandlerFunc(handlers.RunDiscoveryKnowledge)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/discovery/status", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDiscoveryStatus)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/probe-di-llm", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.ProbeKnowledgeDILLM)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/catalog", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledgeCatalog)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListAllDataProductsForPicker)), nil)
