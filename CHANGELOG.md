@@ -354,6 +354,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.4] - 2026-11-28
+
+### Fixes
+
+- fix(di): embedded graph read/write on DI files KBs (API + mutations)
+
 ## [0.20.3] - 2026-11-28
 
 ### Fixes

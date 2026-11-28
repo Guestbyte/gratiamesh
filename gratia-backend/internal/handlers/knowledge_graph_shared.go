@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/graphsvc"
 	"gratia/internal/httpx"
 
 	"github.com/go-chi/chi/v5"
@@ -15,7 +16,7 @@ import (
 
 func requireGraphKnowledge(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID) (db.GratiaKnowledge, bool) {
 	k, err := q.GetKnowledgeByID(ctx, knowledgeID)
-	if err != nil || k.SourceType != "graph" {
+	if err != nil || !graphsvc.IsGraphCapable(k) {
 		return db.GratiaKnowledge{}, false
 	}
 	return k, true
