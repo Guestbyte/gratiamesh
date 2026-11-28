@@ -22,8 +22,10 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// diProbeClient builds the LLM client for probes; tests swap it.
-var diProbeClient = jobs.DefaultExtractLLMClientForProbe
+// diProbeClientOverride, when set (tests), forces the Complete path instead of
+// ResolveLLMUpstreamRoute. Production leaves this nil so direct providers
+// (OpenRouter) bypass Bifrost.
+var diProbeClientOverride func() textgraphsvc.LLMClient
 
 // diFlagsRequest is the Data Intelligence slice of create/update bodies.
 // DILLMID: absent = keep, null/"" = clear, string = set.
@@ -204,7 +206,7 @@ func ProbeKnowledgeDILLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reason := probeDILLM(ctx, q, llmID.UUID)
+	reason, modelID, direct := probeDILLM(ctx, q, llmID.UUID)
 	persist := uuid.NullUUID{}
 	if explicitSet && explicit.Valid {
 		persist = explicit
@@ -218,50 +220,79 @@ func ProbeKnowledgeDILLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/knowledge_di", uerr)
 		return
 	}
-	modelID := jobs.ResolveEntityExtractionModelForProbe(ctx, q, llmID.UUID.String())
 	if reason != "" {
 		audit.Record(ctx, q, audit.Event{
 			Action: "knowledge.di.probe_failed", ResourceType: "knowledge",
 			ResourceID: id.String(), ResourceName: k.Name,
 			Summary: "DI LLM probe failed",
-			Detail:  map[string]any{"di_llm_id": llmID.UUID.String(), "model": modelID, "reason": reason},
+			Detail:  map[string]any{"di_llm_id": llmID.UUID.String(), "model": modelID, "direct": direct, "reason": reason},
 		})
 		httpx.WriteJSON(w, http.StatusBadGateway, map[string]any{
 			"ok": false, "error": "DI LLM probe failed: " + reason,
-			"di_llm_id": llmID.UUID.String(), "model": modelID,
+			"di_llm_id": llmID.UUID.String(), "model": modelID, "direct": direct,
 		})
 		return
 	}
 	knowledgesvc.MaybeEnqueueDiscoverKnowledge(ctx, q, id, "di_probe")
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"ok": true, "di_llm_id": llmID.UUID.String(), "di_llm_probed": updated.DiLLMProbed, "model": modelID,
+		"ok": true, "di_llm_id": llmID.UUID.String(), "di_llm_probed": updated.DiLLMProbed,
+		"model": modelID, "direct": direct,
 	})
 }
 
-// probeDILLM returns "" on success or a short fixed-vocabulary reason.
-func probeDILLM(ctx context.Context, q *db.Queries, llmID uuid.UUID) string {
+// probeDILLM returns ("", model, direct) on success or (reason, model, direct) on failure.
+func probeDILLM(ctx context.Context, q *db.Queries, llmID uuid.UUID) (reason, modelID string, direct bool) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	model := jobs.ResolveEntityExtractionModelForProbe(ctx, q, llmID.String())
-	if model == "" {
-		return "no DI LLM model id resolved"
+
+	if diProbeClientOverride != nil {
+		modelID = jobs.ResolveEntityExtractionModelForProbe(ctx, q, llmID.String())
+		resp, err := diProbeClientOverride().Complete(ctx, textgraphsvc.CompletionRequest{
+			SystemPrompt: "Reply with the JSON object {\"ok\":true} and nothing else.",
+			UserPrompt:   "ping",
+			Model:        modelID,
+			JSONMode:     true,
+			Temperature:  0,
+		})
+		switch {
+		case err != nil && textgraphsvc.IsPermanent(err):
+			return "LLM rejected the request", modelID, false
+		case err != nil:
+			return "LLM unreachable or timed out", modelID, false
+		case strings.TrimSpace(resp.Content) == "":
+			return "LLM returned an empty response", modelID, false
+		}
+		return "", modelID, false
 	}
-	resp, err := diProbeClient().Complete(ctx, textgraphsvc.CompletionRequest{
+
+	client, mid, err := jobs.LLMClientForUUID(ctx, q, llmID)
+	modelID = mid
+	if err != nil {
+		return "LLM route unavailable", modelID, false
+	}
+	if d, ok := client.(interface{ IsDirect() bool }); ok {
+		direct = d.IsDirect()
+	}
+	resp, err := client.Complete(ctx, textgraphsvc.CompletionRequest{
 		SystemPrompt: "Reply with the JSON object {\"ok\":true} and nothing else.",
 		UserPrompt:   "ping",
-		Model:        model,
+		Model:        modelID,
 		JSONMode:     true,
 		Temperature:  0,
 	})
 	switch {
 	case err != nil && textgraphsvc.IsPermanent(err):
-		return "LLM rejected the request"
+		return "LLM rejected the request", modelID, direct
 	case err != nil:
-		return "LLM unreachable or timed out"
+		// Gateway errors are plain status strings — treat 4xx as rejected.
+		if strings.Contains(err.Error(), "status 4") {
+			return "LLM rejected the request", modelID, direct
+		}
+		return "LLM unreachable or timed out", modelID, direct
 	case strings.TrimSpace(resp.Content) == "":
-		return "LLM returned an empty response"
+		return "LLM returned an empty response", modelID, direct
 	}
-	return ""
+	return "", modelID, direct
 }
 
 // PatchDataProductStatus PATCH /api/v1/knowledge/catalog/products/{pid}/status

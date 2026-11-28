@@ -102,12 +102,13 @@ func (w *discoverKnowledgeWorker) Work(ctx context.Context, job *Job) error {
 	var llmClient textgraphsvc.LLMClient
 	modelID := ""
 	if diReady {
-		llmClient = defaultExtractLLMClient()
-		collectionLLM := ""
-		if k.DiLLMID.Valid {
-			collectionLLM = k.DiLLMID.UUID.String()
+		var lerr error
+		llmClient, modelID, lerr = LLMClientForKnowledgeDI(ctx, w.q, k)
+		if lerr != nil {
+			log.Printf("[DiscoverKnowledgeJob] knowledge=%s DI LLM route: %v", args.KnowledgeID, lerr)
+			llmClient = nil
+			modelID = ""
 		}
-		modelID = resolveEntityExtractionModel(ctx, w.q, collectionLLM)
 	}
 
 	const maxLLMDocs = 50

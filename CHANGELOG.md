@@ -354,6 +354,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.20.2] - 2026-11-28
+
+### Fixes
+
+- fix(di): respect provider upstream=direct (bypass Bifrost) for probe/extract/propose
+
+
 ## [0.20.1] - 2026-11-28
 
 ### Fixes
