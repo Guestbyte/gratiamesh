@@ -354,6 +354,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-11-28
+
+### Fixes
+
+- fix(ui): hide Reject on production data products; normalize knowledge filter list
+
 ## [0.19.1] - 2026-11-28
 
 ### Fixes

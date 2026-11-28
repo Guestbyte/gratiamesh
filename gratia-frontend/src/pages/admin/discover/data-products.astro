@@ -61,7 +61,7 @@ export const prerender = true;
           <div class="g2-toolbar" style="margin-top:0.5rem;flex-wrap:wrap;gap:0.35rem">
             <button type="button" class="g2-btn" @click="openDetail(dp)" data-testid="v2-data-products-open" x-text="t('common.open', 'Open')"></button>
             <button type="button" class="g2-btn g2-btn--primary" x-show="dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested'" @click="certify(dp)" :disabled="!!saving" data-testid="v2-data-products-certify" x-text="t('knowledge.certify', 'Certify')"></button>
-            <button type="button" class="g2-btn g2-btn--danger" x-show="dp.status !== 'rejected'" @click="rejectDp(dp)" :disabled="!!saving" data-testid="v2-data-products-reject" x-text="t('common.reject', 'Reject')"></button>
+            <button type="button" class="g2-btn g2-btn--danger" x-show="dp.status !== 'rejected' && dp.status !== 'production' && dp.status !== 'published'" @click="rejectDp(dp)" :disabled="!!saving" data-testid="v2-data-products-reject" x-text="t('common.reject', 'Reject')"></button>
             <a class="g2-btn g2-btn--ghost" x-show="dp.knowledge_id" :href="'/admin/discover/knowledge/edit?id=' + dp.knowledge_id" x-text="t('common.knowledge', 'Knowledge')"></a>
           </div>
 
@@ -128,7 +128,8 @@ export const prerender = true;
         async loadKnowledges() {
           try {
             const res = await fetch('/api/v1/knowledge', { credentials: 'include' });
-            this.knowledges = (res.ok ? await res.json() : []) || [];
+            const data = res.ok ? await res.json() : [];
+            this.knowledges = Array.isArray(data) ? data : (data.items || []);
           } catch (_e) {
             this.knowledges = [];
           }
