@@ -346,6 +346,13 @@ func (w *discoverKnowledgeWorker) maybeAutoCreateDP(ctx context.Context, knowled
 		ID:         id,
 		ProductKey: pgtype.Text{String: pk, Valid: true},
 	})
+	// Certify gate requires owner_function; default to the knowledge collection name.
+	if k, kerr := w.q.GetKnowledgeByID(ctx, knowledgeID); kerr == nil && strings.TrimSpace(k.Name) != "" {
+		_, _ = w.q.UpdateDataProductMetricContract(ctx, db.UpdateDataProductMetricContractParams{
+			ID:            id,
+			OwnerFunction: pgtype.Text{String: strings.TrimSpace(k.Name), Valid: true},
+		})
+	}
 	_, _ = w.q.UpsertKnowledgeDataProductLink(ctx, db.UpsertKnowledgeDataProductLinkParams{
 		KnowledgeID:          knowledgeID,
 		DataProductID:        id,
