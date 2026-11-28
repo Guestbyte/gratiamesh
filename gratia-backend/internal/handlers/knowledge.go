@@ -83,6 +83,7 @@ type UpdateKnowledgeRequest struct {
 	AzureBlobFilePattern    *string         `json:"azure_blob_file_pattern,omitempty"`
 	DatasourceID            *string         `json:"datasource_id,omitempty"`
 	SFTPInlineConfig        json.RawMessage `json:"sftp_inline_config,omitempty"`
+	diFlagsRequest
 }
 
 // UpdateKnowledgeResponse extends the knowledge row with reindex feedback.
@@ -93,6 +94,8 @@ type UpdateKnowledgeResponse struct {
 	EmbeddingWarning  string `json:"embedding_warning,omitempty"`
 	DocumentCount     int64  `json:"document_count,omitempty"`
 	ReextractRequired bool   `json:"reextract_required,omitempty"`
+	// DIPaused is true when Data Intelligence is on but the DI LLM is not probed yet.
+	DIPaused bool `json:"di_paused,omitempty"`
 }
 
 func ListKnowledge(w http.ResponseWriter, r *http.Request) {
@@ -445,8 +448,19 @@ func UpdateKnowledge(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if req.DIEnabled == nil && current.DiEnabled && updates.Params.DiscoveryProfile.Valid && updates.Params.DiscoveryProfile.String == "off" {
+		off := false
+		req.DIEnabled = &off
+	}
+	k, diOn, diErr := applyKnowledgeDI(ctx, queries, k, req.diFlagsRequest)
+	if diErr != nil {
+		httpx.WriteErrorFromErr(w, http.StatusBadRequest, diErr)
+		return
+	}
+
 	resp := UpdateKnowledgeResponse{GratiaKnowledge: k, ReextractRequired: updates.ReextractRequired}
-	if updates.Params.DiscoveryProfile.Valid {
+	resp.DIPaused = k.DiEnabled && !k.DiLLMProbed
+	if updates.Params.DiscoveryProfile.Valid || diOn {
 		knowledgesvc.MaybeEnqueueDiscoverKnowledge(ctx, queries, id, "profile_change")
 	}
 	if updates.EmbeddingChanged {

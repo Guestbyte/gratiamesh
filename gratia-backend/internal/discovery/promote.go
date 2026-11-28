@@ -192,6 +192,17 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 	schemaRaw, _ := dataproducts.MarshalAttributeSchema(draft)
 	recordsEnabled := kind == "entity" || kind == "event" || kind == "tabular" || kind == "document"
 
+	productKey := pgtype.Text{}
+	if pk := stringField(payload, "product_key"); pk != "" {
+		productKey = pgtype.Text{String: pk, Valid: true}
+		if existing, gerr := q.GetDataProductByKnowledgeProductKey(ctx, db.GetDataProductByKnowledgeProductKeyParams{
+			KnowledgeID: uuid.NullUUID{UUID: finding.KnowledgeID, Valid: true},
+			ProductKey:  productKey,
+		}); gerr == nil {
+			return existing.ID, nil
+		}
+	}
+
 	row, err := q.InsertDataProduct(ctx, db.InsertDataProductParams{
 		Name:          uniqueDPName(name, finding.ID),
 		DisplayName:   display,
@@ -205,6 +216,7 @@ func promoteDataProduct(ctx context.Context, q *db.Queries, finding db.GratiaDis
 		KnowledgeID:   uuid.NullUUID{UUID: finding.KnowledgeID, Valid: true},
 		PiiHandling:   finding.PiiHandling,
 		QualityRules:  qrRaw,
+		ProductKey:    productKey,
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("insert data_product: %w", err)

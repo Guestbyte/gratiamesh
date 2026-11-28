@@ -296,6 +296,7 @@ type Querier interface {
 	GetDataAgentByIndicator(ctx context.Context, indicator string) (GratiaDataAgent, error)
 	GetDataAgentSchema(ctx context.Context, dataAgentID uuid.UUID) (GratiaDataAgentSchema, error)
 	GetDataProductByID(ctx context.Context, id uuid.UUID) (GratiaDataProduct, error)
+	GetDataProductByKnowledgeProductKey(ctx context.Context, arg GetDataProductByKnowledgeProductKeyParams) (GratiaDataProduct, error)
 	GetDataRetention(ctx context.Context) (GratiaDataRetention, error)
 	GetDataRetrieverByID(ctx context.Context, id uuid.UUID) (GratiaDataRetriever, error)
 	GetDatasourceByID(ctx context.Context, id uuid.UUID) (GratiaDatasource, error)
@@ -407,6 +408,7 @@ type Querier interface {
 	InsertWebhookDelivery(ctx context.Context, arg InsertWebhookDeliveryParams) (GratiaWebhookDelivery, error)
 	InsertWebhookOutboundDelivery(ctx context.Context, arg InsertWebhookOutboundDeliveryParams) (GratiaWebhookOutboundDelivery, error)
 	IsBackgroundJobKindPaused(ctx context.Context, kind string) (bool, error)
+	IsKnowledgeDIRejectedKey(ctx context.Context, arg IsKnowledgeDIRejectedKeyParams) (bool, error)
 	LastAPIKeyUsedAtByUser(ctx context.Context, userID uuid.UUID) (pgtype.Timestamptz, error)
 	LastAutoscalingEventForTarget(ctx context.Context, arg LastAutoscalingEventForTargetParams) (GratiaAutoscalingEvent, error)
 	LatestEvalDatasetVersionID(ctx context.Context, datasetID uuid.UUID) (uuid.UUID, error)
@@ -448,6 +450,7 @@ type Querier interface {
 	ListDataProductKnowledgeLinks(ctx context.Context, dataProductID uuid.UUID) ([]GratiaKnowledgeDataProduct, error)
 	ListDataProductsByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaDataProduct, error)
 	ListDataProductsByKnowledge(ctx context.Context, arg ListDataProductsByKnowledgeParams) ([]GratiaDataProduct, error)
+	ListDataProductsFiltered(ctx context.Context, arg ListDataProductsFilteredParams) ([]GratiaDataProduct, error)
 	ListDataRetrievers(ctx context.Context) ([]GratiaDataRetriever, error)
 	ListDataRetrieversByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaDataRetriever, error)
 	ListDatasources(ctx context.Context) ([]GratiaDatasource, error)
@@ -497,6 +500,7 @@ type Querier interface {
 	ListKnowledge(ctx context.Context, arg ListKnowledgeParams) ([]GratiaKnowledge, error)
 	ListKnowledgeByOwner(ctx context.Context, arg ListKnowledgeByOwnerParams) ([]GratiaKnowledge, error)
 	ListKnowledgeChunkStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeChunkStorageStatsRow, error)
+	ListKnowledgeDIRejectedKeys(ctx context.Context, knowledgeID uuid.UUID) ([]string, error)
 	ListKnowledgeDataProductLinks(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDataProduct, error)
 	ListKnowledgeDocumentStorageStats(ctx context.Context, dollar_1 []uuid.UUID) ([]ListKnowledgeDocumentStorageStatsRow, error)
 	ListKnowledgeDocuments(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeDocument, error)
@@ -681,6 +685,8 @@ type Querier interface {
 	UpdateDataProductAttributeSchema(ctx context.Context, arg UpdateDataProductAttributeSchemaParams) (GratiaDataProduct, error)
 	UpdateDataProductCertify(ctx context.Context, arg UpdateDataProductCertifyParams) (GratiaDataProduct, error)
 	UpdateDataProductMetricContract(ctx context.Context, arg UpdateDataProductMetricContractParams) (GratiaDataProduct, error)
+	UpdateDataProductPendingFields(ctx context.Context, arg UpdateDataProductPendingFieldsParams) (GratiaDataProduct, error)
+	UpdateDataProductProductKey(ctx context.Context, arg UpdateDataProductProductKeyParams) (GratiaDataProduct, error)
 	UpdateDataProductQuality(ctx context.Context, arg UpdateDataProductQualityParams) (GratiaDataProduct, error)
 	UpdateDataProductRecordsRelation(ctx context.Context, arg UpdateDataProductRecordsRelationParams) (GratiaDataProduct, error)
 	// Do NOT use this to move to production/published — that path must run
@@ -712,6 +718,8 @@ type Querier interface {
 	UpdateKnowledgeAzureBlobConfig(ctx context.Context, arg UpdateKnowledgeAzureBlobConfigParams) (GratiaKnowledge, error)
 	UpdateKnowledgeAzureSearchConfig(ctx context.Context, arg UpdateKnowledgeAzureSearchConfigParams) (GratiaKnowledge, error)
 	UpdateKnowledgeCollection(ctx context.Context, arg UpdateKnowledgeCollectionParams) (GratiaKnowledge, error)
+	UpdateKnowledgeDIFlags(ctx context.Context, arg UpdateKnowledgeDIFlagsParams) (GratiaKnowledge, error)
+	UpdateKnowledgeDIProbed(ctx context.Context, arg UpdateKnowledgeDIProbedParams) (GratiaKnowledge, error)
 	UpdateKnowledgeDataPolicy(ctx context.Context, arg UpdateKnowledgeDataPolicyParams) error
 	UpdateKnowledgeDocument(ctx context.Context, arg UpdateKnowledgeDocumentParams) (GratiaKnowledgeDocument, error)
 	UpdateKnowledgeDocumentError(ctx context.Context, arg UpdateKnowledgeDocumentErrorParams) error
@@ -761,6 +769,7 @@ type Querier interface {
 	// Idempotent add for GraphRAG extraction (parallel chunks share entity names).
 	// On conflict keep the existing row; touch updated_at so RETURNING always yields a row.
 	UpsertGraphNode(ctx context.Context, arg UpsertGraphNodeParams) (GratiaKnowledgeGraphNode, error)
+	UpsertKnowledgeDIRejectedKey(ctx context.Context, arg UpsertKnowledgeDIRejectedKeyParams) error
 	UpsertKnowledgeDataProductLink(ctx context.Context, arg UpsertKnowledgeDataProductLinkParams) (GratiaKnowledgeDataProduct, error)
 	UpsertMessageFeedback(ctx context.Context, arg UpsertMessageFeedbackParams) (GratiaFeedback, error)
 	UpsertToolHTTPEndpoint(ctx context.Context, arg UpsertToolHTTPEndpointParams) (GratiaToolHTTPEndpoint, error)

@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -252,18 +253,33 @@ func RunDiscoveryKnowledge(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !discovery.ProfileRunsDiscovery(k.DiscoveryProfile) {
-		httpx.WriteError(w, http.StatusBadRequest, "discovery_profile is off; set Data Intelligence to Light, Standard, or Deep first")
+	if !discovery.KnowledgeDIOn(k) && !discovery.ProfileRunsDiscovery(k.DiscoveryProfile) {
+		httpx.WriteError(w, http.StatusBadRequest, "Data Intelligence is off; enable it in knowledge settings first")
 		return
 	}
-	if err := knowledgesvc.EnqueueDiscoverKnowledge(ctx, q, knowledgeID, k.DiscoveryProfile, "manual"); err != nil {
+	var body struct {
+		Mode string `json:"mode"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	mode := strings.TrimSpace(body.Mode)
+	if mode == "" {
+		mode = "full"
+	}
+	profile := k.DiscoveryProfile
+	if k.DiEnabled {
+		profile = "deep"
+	}
+	if err := knowledgesvc.EnqueueDiscoverKnowledgeMode(ctx, q, knowledgeID, profile, "manual", mode); err != nil {
 		httpx.WriteInternalError(w, "handlers/discovery", err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{
 		"queued":       true,
 		"knowledge_id": knowledgeID,
-		"profile":      k.DiscoveryProfile,
+		"profile":      profile,
+		"mode":         mode,
+		"di_enabled":   k.DiEnabled,
+		"di_probed":    k.DiLLMProbed,
 	})
 }
 
@@ -405,11 +421,23 @@ func dataProductToMap(row db.GratiaDataProduct) map[string]any {
 		"attribute_schema":  attr,
 		"records_enabled":   row.RecordsEnabled,
 		"records_relation":  pgJSONText(row.RecordsRelation),
+		"product_key":       pgJSONText(row.ProductKey),
 		"created_at":        pgJSONTime(row.CreatedAt),
 		"updated_at":        pgJSONTime(row.UpdatedAt),
 	}
+	var pending any
+	if len(row.PendingFields) > 0 {
+		_ = json.Unmarshal(row.PendingFields, &pending)
+	}
+	if pending == nil {
+		pending = []any{}
+	}
+	m["pending_fields"] = pending
 	if row.OwnerUserID.Valid {
 		m["owner_user_id"] = row.OwnerUserID.UUID
+	}
+	if row.KnowledgeID.Valid {
+		m["knowledge_id"] = row.KnowledgeID.UUID
 	}
 	return m
 }
@@ -420,7 +448,29 @@ func dataProductToMap(row db.GratiaDataProduct) map[string]any {
 func ListAllDataProductsForPicker(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := db.New(db.Pool)
-	dps, err := q.ListAllDataProducts(ctx)
+	var kid uuid.NullUUID
+	if s := strings.TrimSpace(r.URL.Query().Get("knowledge_id")); s != "" {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid knowledge_id")
+			return
+		}
+		kid = uuid.NullUUID{UUID: id, Valid: true}
+	}
+	var status pgtype.Text
+	if s := strings.TrimSpace(r.URL.Query().Get("status")); s != "" {
+		status = pgtype.Text{String: s, Valid: true}
+	}
+	var hasPending pgtype.Bool
+	switch strings.TrimSpace(r.URL.Query().Get("has_pending")) {
+	case "1", "true", "yes":
+		hasPending = pgtype.Bool{Bool: true, Valid: true}
+	}
+	dps, err := q.ListDataProductsFiltered(ctx, db.ListDataProductsFilteredParams{
+		KnowledgeID: kid,
+		Status:      status,
+		HasPending:  hasPending,
+	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/catalog", err)
 		return
@@ -429,12 +479,39 @@ func ListAllDataProductsForPicker(w http.ResponseWriter, r *http.Request) {
 	for _, dp := range dps {
 		items = append(items, dataProductToMap(dp))
 	}
-	// data_products matches ListKnowledgeCatalog; items kept for callers that
-	// already keyed on the generic list shape.
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"data_products": items,
 		"items":         items,
 	})
+}
+
+// parseDataProductFilter reads status, knowledge_id, has_pending query params.
+func parseDataProductFilter(r *http.Request) (db.ListDataProductsFilteredParams, error) {
+	var p db.ListDataProductsFilteredParams
+	qs := r.URL.Query()
+	if v := strings.TrimSpace(qs.Get("status")); v != "" {
+		switch v {
+		case "draft", "suggested", "in_review", "production", "published", "deprecated", "archived", "rejected":
+			p.Status = pgtype.Text{String: v, Valid: true}
+		default:
+			return p, errors.New("invalid status")
+		}
+	}
+	if v := strings.TrimSpace(qs.Get("knowledge_id")); v != "" {
+		id, err := uuid.Parse(v)
+		if err != nil {
+			return p, errors.New("invalid knowledge_id")
+		}
+		p.KnowledgeID = uuid.NullUUID{UUID: id, Valid: true}
+	}
+	if v := strings.TrimSpace(qs.Get("has_pending")); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return p, errors.New("invalid has_pending")
+		}
+		p.HasPending = pgtype.Bool{Bool: b, Valid: true}
+	}
+	return p, nil
 }
 
 // ListAllGlossaryForPicker GET /api/v1/knowledge/catalog/glossary

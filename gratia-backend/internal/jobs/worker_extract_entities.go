@@ -149,7 +149,8 @@ func loadChunkForExtraction(
 	if err != nil {
 		return "", "", "", "", "", nil, nil, fmt.Errorf("get graph knowledge: %w", err)
 	}
-	if graphKnow.SourceType != "graph" {
+	embeddedDI := graphKnowledgeID == sourceKnowledgeID && graphKnow.DiEnabled && graphKnow.DiLLMProbed
+	if graphKnow.SourceType != "graph" && !embeddedDI {
 		return "", "", "", "", "", nil, nil, fmt.Errorf("not a graph collection")
 	}
 	cfg := graphsvc.ParseConfig(graphKnow.GraphConfig)
@@ -160,5 +161,9 @@ func loadChunkForExtraction(
 	if chunk.KnowledgeID != sourceKnowledgeID {
 		return "", "", "", "", "", nil, nil, fmt.Errorf("chunk knowledge mismatch")
 	}
-	return chunk.Content, graphKnow.Name, cfg.SchemaHint, cfg.PromptTemplate, cfg.ExtractionLLMID, cfg.AllowedEntityTypes, cfg.AllowedRelTypes, nil
+	extractionLLMID = cfg.ExtractionLLMID
+	if embeddedDI && graphKnow.DiLLMID.Valid {
+		extractionLLMID = graphKnow.DiLLMID.UUID.String()
+	}
+	return chunk.Content, graphKnow.Name, cfg.SchemaHint, cfg.PromptTemplate, extractionLLMID, cfg.AllowedEntityTypes, cfg.AllowedRelTypes, nil
 }
