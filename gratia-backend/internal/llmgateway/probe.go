@@ -8,15 +8,20 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/llmutil"
 )
 
 const llmProbeTimeout = 45 * time.Second
 
 // ProbeLLM syncs the LLM credentials to Bifrost and performs a minimal upstream
-// call (chat completion or embedding) through the gateway.
+// call (chat completion, embedding, or Decisions) through the gateway.
 func (c *BifrostClient) ProbeLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM, embedding bool) error {
 	ctx, cancel := context.WithTimeout(ctx, llmProbeTimeout)
 	defer cancel()
+
+	if llmutil.IsDecisions(llm.Extra) {
+		return ProbeDecisions(ctx, q, llm)
+	}
 
 	route, err := ResolveLLMUpstreamRoute(ctx, q, llm)
 	if err != nil {
@@ -153,7 +158,12 @@ func FriendlyProbeError(err error, embedding bool) string {
 		if embedding {
 			return "Embedding model not found (404). Verify provider and model name match the provider catalogue."
 		}
+		if strings.Contains(s, "decisions") {
+			return "Decision model not found (404). Use an OpenRouter Decisions slug (e.g. typesafe/jev-1.14)."
+		}
 		return "Model not found (404). Verify provider and model name."
+	case strings.Contains(s, "decisions probe"):
+		return "Decision probe failed: " + raw
 	case strings.Contains(s, "embeddings:"):
 		return "Embedding probe failed: " + raw
 	case strings.Contains(s, "chat completions:"):

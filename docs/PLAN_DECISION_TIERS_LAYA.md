@@ -1,6 +1,6 @@
 # Plan: decision tiers (Laya / System-1) — less LLM for typed gates
 
-Status: **proposal** — default remote model **TypeSafe Jev via OpenRouter Decisions** (`typesafe/jev-1.14`). Self-hosted Laya deferred. No product code yet.
+Status: **in progress** — catalog `type=decisions` + OpenRouter Decisions probe shipped; call-site wiring (`decision_llm_id`, `rag_mode`) still pending. Default model **TypeSafe Jev** (`typesafe/jev-1.14`). Self-hosted Laya deferred.
 
 Complexity: **M** / ~400–800 LOC (type + gateway + settings + 1 call site + UI picker) / medium risk (new HTTP surface, not Bifrost) / `llmutil`, `llmgateway`, `appsettings`, `agents` / verification: probe + golden `rag_mode` queries.
 
@@ -256,8 +256,9 @@ Settings.decision_llm_id ──► gratia.llms (type=decisions, openrouter/types
 |-------|--------|-----------|
 | **0 · Docs** | This plan (Jev default) | Merged |
 | **1 · Spike ops** | From maintainer machine/VPS: `curl` OpenRouter Decisions with `typesafe/jev-1.14` + rag_mode-shaped `choice`; confirm key + latency | Log ms + sample JSON |
-| **2 · Type + gateway** | `llmutil` `decisions`; `Decide` HTTP client; probe; usage_log metadata | Unit tests + stub server |
-| **3 · Catalog + settings** | Migration `decision_llm_id`; admin picker; create Jev row on VPS (same UX as embed) | UI select + probe green |
+| **2 · Type + gateway** | `llmutil` `decisions`; Decisions probe (OpenRouter `/api/alpha/decisions`) | ✅ `v0.21.0` |
+| **3a · Catalog UI** | Models type `decisions` + KPI/filter; create/probe like embed | ✅ `v0.21.0` |
+| **3b · Settings** | Migration `decision_llm_id`; admin picker | Pending |
 | **4 · First call site** | `rag_mode=auto` uses DecisionClient when `decision_llm_id` set; else keywords | Golden queries; no chat regression |
 | **5 · Metrics / surface** | Prometheus `gratia_decision_*`; optional dashboard card; docs PRODUCT_MAP | Feature-surface checklist |
 | **6 · Next gates** | OCR path gate, materialize parser-vs-LLM | Token drop measurable |

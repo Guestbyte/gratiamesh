@@ -107,6 +107,7 @@ type Capabilities struct {
 	Vision     bool     `json:"vision"`
 	Reasoning  bool     `json:"reasoning"`
 	Embeddings bool     `json:"embeddings"`
+	Decisions  bool     `json:"decisions"`
 	Modalities []string `json:"modalities,omitempty"`
 }
 
@@ -130,6 +131,9 @@ func InferCapabilities(supported []string, inputModalities []string, modality st
 	if strings.Contains(mod, "embed") {
 		caps.Embeddings = true
 	}
+	if strings.Contains(mod, "decision") {
+		caps.Decisions = true
+	}
 	return caps
 }
 
@@ -148,6 +152,8 @@ func MatchCapabilityFilter(caps Capabilities, filter string) bool {
 		return caps.Reasoning
 	case "embeddings":
 		return caps.Embeddings
+	case "decisions", "decision", "system1":
+		return caps.Decisions
 	default:
 		return true
 	}

@@ -105,7 +105,7 @@
     },
     async loadLLMs() {
       try {
-        const res = await fetch('/api/v1/llm', { credentials: 'include' });
+        const res = await fetch('/api/v1/llm?type=llm', { credentials: 'include' });
         this.llms = (res.ok ? await res.json() : []) || [];
       } catch (_e) {
         this.llms = [];

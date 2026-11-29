@@ -24,7 +24,7 @@ type LLMRequest struct {
 	Name            string                 `json:"name"`
 	Provider        string                 `json:"provider"`
 	ModelName       string                 `json:"model_name"`
-	Type            string                 `json:"type,omitempty"` // llm | embeddings
+	Type            string                 `json:"type,omitempty"` // llm | embeddings | decisions
 	BaseURL         string                 `json:"base_url,omitempty"`
 	Enabled         bool                   `json:"enabled"`
 	MaxInputTokens  int32                  `json:"max_input_tokens,omitempty"`

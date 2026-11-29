@@ -68,7 +68,8 @@
     get refsAgents() { return (this.refs && this.refs.agents) || []; },
     get refsKnowledge() { return (this.refs && this.refs.knowledge) || []; },
     get refsCountLabel() {
-      const n = this.form.type === 'embeddings' ? this.refsKnowledge.length : this.refsAgents.length;
+      const n = this.form.type === 'embeddings' ? this.refsKnowledge.length
+        : (this.form.type === 'decisions' ? 0 : this.refsAgents.length);
       return n ? `(${n})` : '';
     },
     get usageTokensLabel() {
@@ -92,8 +93,18 @@
     get countEnabled() { return this.models.filter((m) => m.enabled).length; },
     countType(t) { return this.models.filter((m) => this.type(m) === t).length; },
 
-    type(m) { return window.g2ModelsParseLlmExtra(m)?.gm?.type === 'embeddings' ? 'embeddings' : 'llm'; },
-    typeLabel(m) { return this.type(m) === 'embeddings' ? 'Embedding' : 'LLM'; },
+    type(m) {
+      const t = window.g2ModelsParseLlmExtra(m)?.gm?.type;
+      if (t === 'embeddings') return 'embeddings';
+      if (t === 'decisions' || t === 'decision') return 'decisions';
+      return 'llm';
+    },
+    typeLabel(m) {
+      const t = this.type(m);
+      if (t === 'embeddings') return 'Embedding';
+      if (t === 'decisions') return 'Decision';
+      return 'LLM';
+    },
     modelName(m) {
       const mn = m.modelName || m.model_name || '';
       return (mn && mn !== 'undefined') ? mn : (m.name || '');
@@ -479,12 +490,15 @@
         const viaLabel = viaDirect
           ? this.t('models.testConnectionViaDirect', 'direct upstream (OpenRouter)')
           : this.t('models.testConnectionViaBifrost', 'Bifrost');
+        const decisionsRoute = this.t('models.testConnectionViaDecisions', 'OpenRouter Decisions API');
         this.testResult = {
           ok: !!data.success,
           msg: data.success
             ? (this.form.type === 'embeddings'
               ? this.t('models.testConnectionOkEmbed', 'Connection OK — embedding model responded via {route}.', { route: viaLabel })
-              : this.t('models.testConnectionOkChat', 'Connection OK — model responded via {route}.', { route: viaLabel }))
+              : this.form.type === 'decisions'
+                ? this.t('models.testConnectionOkDecisions', 'Connection OK — decision model responded via {route}.', { route: decisionsRoute })
+                : this.t('models.testConnectionOkChat', 'Connection OK — model responded via {route}.', { route: viaLabel }))
             : (data.error || 'Connection failed.'),
         };
       } catch (_e) {
