@@ -61,6 +61,7 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`ui-components.md`](ui-components.md) | UI component catalog |
 | [`REPOSITORY_LAYOUT.md`](REPOSITORY_LAYOUT.md) | Repo tree |
 | [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md) | Bifrost optional: per-provider direct route (OpenRouter first) |
+| [`PLAN_DECISION_TIERS_LAYA.md`](PLAN_DECISION_TIERS_LAYA.md) | Decision tiers T0–T3 + Laya/System-1 sidecar (proposal; VPS RAM note) |
 
 ---
 
