@@ -117,9 +117,35 @@ Public inventory ([`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md)):
 | Sidecar on a **second host** / Cloud Agent | **Yes** | Point `GRATIA_DECISION_URL` at private URL; keep VPS at 4 GiB for api only. |
 | GPU on current OVH VPS | **N/A** | Inventory is CPU-only; CUDA path needs NVIDIA host + toolkit. |
 
-**Verdict:** do **not** enable `--profile decision` on the current ~4 GiB host. Either **resize RAM to ≥ 8 GiB**, or run the decision sidecar **elsewhere** and wire the URL. Spike inference first on a machine with ≥ 8 GiB (e.g. Cloud Agent ~15 GiB) before touching production Compose.
+**Verdict:** do **not** co-locate `laya-serve` Docker with the full stack on the current ~4 GiB host. Memory is the blocker (weights + PyTorch), not CPU cores alone.
 
-### How to deploy when RAM allows
+### OpenRouter Decisions API (no local RAM) — preferred spike on 4 GiB
+
+OpenRouter exposes a real System-1 endpoint (not chat completion + JSON parse):
+
+- `POST https://openrouter.ai/api/alpha/decisions`
+- Same primitives: `choice` / `score` / `noul` (+ `box`)
+- Models e.g. `typesafe/jev-1.14`, `cloudflare/clef-flash`, `inception/mercury-decide`, `liquid/d1.2`
+- Auth: existing `OPENROUTER_API_KEY` (Gratia already uses OpenRouter on direct upstream)
+
+Docs: <https://openrouter.ai/docs/guides/features/decisions>
+
+This is **not** “simulate Laya with a chat model”. It is the same decision protocol hosted remotely. Laya OSS weights stay optional later (`laya-serve` or Laya Studio `api.laya.studio`).
+
+| Approach | Local RAM | Latency | Cost | Use when |
+|----------|-----------|---------|------|----------|
+| OpenRouter Decisions | **0** on VPS | network RTT + model | pay per call | Spike + 4 GiB VPS |
+| Chat LLM “pick an option” via Bifrost/OpenRouter | 0 | worse + parse risk | tokens | **Avoid** — recreates the problem |
+| `laya-serve` Docker on host | ≥3 GiB free | ~200–600 ms CPU | infra | Self-host when RAM ≥8 GiB |
+| Laya Studio cloud | 0 | network | Laya keys | Alt hosted Laya weights |
+
+`DecisionClient` adapter order (lazy):
+
+1. `GRATIA_DECISION_URL` → self-hosted `/v1/systemone` (Laya)
+2. Else OpenRouter `…/api/alpha/decisions` if key + model configured
+3. Else T0 heuristics
+
+### How to deploy self-hosted Laya when RAM allows
 
 **Option A — Upstream Compose (smoke):**
 
@@ -160,14 +186,14 @@ Prefer Docker so the distroless api image stays untouched.
 | Phase | Scope | Done when |
 |-------|--------|-----------|
 | **0 · Docs** | This plan | Merged |
-| **1 · Spike** | Sidecar on ≥8 GiB host; curl `/v1/systemone` for rag_mode-shaped questions; measure ms + accuracy vs keywords | Numbers in PR/notes |
-| **2 · Client** | `DecisionClient` + HTTP adapter + T0 fallback; env wiring | Unit tests with stub |
+| **1 · Spike** | Curl OpenRouter `/api/alpha/decisions` with rag_mode-shaped `choice` questions (no Docker on VPS); measure ms + agreement vs keywords | Numbers logged |
+| **2 · Client** | `DecisionClient` + OpenRouter adapter (+ optional Laya URL) + T0 fallback | Unit tests with stub |
 | **3 · First call site** | Replace/augment `rag_mode=auto` only | Golden query set; no chat regression |
-| **4 · Compose profile** | `--profile decision` + `.env.example` | Documented; opt-in |
+| **4 · Compose profile** | `--profile decision` (`laya-serve`) when host ≥8 GiB; else document OpenRouter-only | Opt-in |
 | **5 · Next gates** | OCR path gate, materialize path gate | Metrics `gratia_decision_total{question,route,abstain}` |
 | **Defer** | Supervisor routing via T1 | Only if subagent tool set is stable |
 
-Ponytail: stop after phase 3 unless metrics show OCR/materialize token savings worth phase 5.
+Ponytail: spike on OpenRouter first (zero RAM). Self-host Laya only after resize or a second box proves worthwhile.
 
 ---
 
