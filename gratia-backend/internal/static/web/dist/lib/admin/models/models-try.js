@@ -16,7 +16,7 @@
       canTryModel(m) {
         if (!m) return false;
         const kind = typeof this.type === 'function' ? this.type(m) : '';
-        if (kind === 'embeddings') return false;
+        if (kind === 'embeddings' || kind === 'decisions') return false;
         const type = String(m.type || m.Type || kind || '').toLowerCase();
         if (type && type !== 'llm' && type !== 'chat') return false;
         return m.enabled !== false;

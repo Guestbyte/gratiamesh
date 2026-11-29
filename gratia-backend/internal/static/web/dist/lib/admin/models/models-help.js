@@ -26,7 +26,7 @@
         titleKey: 'models.helpFormTitle', title: 'Model form',
         intros: [{ key: 'models.helpFormIntro', fallback: 'Configure a chat or embedding model: provider, model name, context limits, temperature and quotas.' }],
         fields: [
-          { labelKey: 'models.type', label: 'Type', textKey: 'models.helpFormType', fallback: 'llm (chat) or embeddings (indexing).' },
+          { labelKey: 'models.type', label: 'Type', textKey: 'models.helpFormType', fallback: 'llm (chat), embeddings (indexing), or decisions (System-1 / Jev).' },
           { labelKey: 'models.baseUrl', label: 'Base URL', textKey: 'models.helpFormBaseUrl', fallback: 'custom OpenAI-compatible endpoint (optional).' },
           { labelKey: 'models.quota', label: 'Token quota', textKey: 'models.helpFormQuota', fallback: 'optional daily/monthly cap for FinOps.' },
         ],

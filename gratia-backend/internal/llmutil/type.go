@@ -5,7 +5,10 @@ import (
 	"strings"
 )
 
-const TypeEmbedding = "embeddings"
+const (
+	TypeEmbedding = "embeddings"
+	TypeDecisions = "decisions"
+)
 
 // TypeFromExtra reads gm.type from gratia.llms.extra JSON.
 // Legacy rows may still carry the old "sofia" envelope; it is honored
@@ -36,11 +39,13 @@ func extraEnvelope(root map[string]interface{}) map[string]interface{} {
 	return env
 }
 
-// NormalizeType maps client values to llm | embeddings.
+// NormalizeType maps client values to llm | embeddings | decisions.
 func NormalizeType(t string) string {
 	switch strings.ToLower(strings.TrimSpace(t)) {
 	case TypeEmbedding, "embed", "embedding":
 		return TypeEmbedding
+	case TypeDecisions, "decision", "system1", "system_one":
+		return TypeDecisions
 	default:
 		return "llm"
 	}
@@ -49,4 +54,10 @@ func NormalizeType(t string) string {
 // IsEmbedding reports whether the LLM row is an embedding model.
 func IsEmbedding(extra []byte) bool {
 	return TypeFromExtra(extra) == TypeEmbedding
+}
+
+// IsDecisions reports whether the LLM row is a System-1 decision model
+// (OpenRouter Decisions / Jev-compatible), not chat or embeddings.
+func IsDecisions(extra []byte) bool {
+	return TypeFromExtra(extra) == TypeDecisions
 }

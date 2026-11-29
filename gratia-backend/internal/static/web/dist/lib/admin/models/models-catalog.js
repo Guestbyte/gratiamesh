@@ -73,7 +73,8 @@
       this.duplicating = false;
       this.editingId = '';
       this.form = {
-        type: (entry.capabilities && entry.capabilities.embeddings) ? 'embeddings' : 'llm',
+        type: (entry.capabilities && entry.capabilities.decisions) ? 'decisions'
+          : ((entry.capabilities && entry.capabilities.embeddings) ? 'embeddings' : 'llm'),
         name: safeName,
         provider: entry.provider || '',
         modelName: entry.provider_model_id || '',

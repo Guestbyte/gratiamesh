@@ -498,6 +498,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-11-29
+
+### Features
+
+- feat(llm): catalog type `decisions` (System-1 / OpenRouter Decisions probe)
+
 ## [0.20.5] - 2026-11-28
 
 ### Fixes

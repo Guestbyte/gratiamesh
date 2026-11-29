@@ -558,7 +558,7 @@ func defaultProviderProbeModel(p db.GratiaLLMProvider) string {
 func pickLLMsForProviderProbe(llms []db.GratiaLLM, providerName string) []db.GratiaLLM {
 	var out []db.GratiaLLM
 	for _, l := range llms {
-		if l.Provider != providerName || !l.Enabled || llmutil.IsEmbedding(l.Extra) {
+		if l.Provider != providerName || !l.Enabled || llmutil.IsEmbedding(l.Extra) || llmutil.IsDecisions(l.Extra) {
 			continue
 		}
 		out = append(out, l)

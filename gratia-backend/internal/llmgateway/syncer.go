@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/llmutil"
 
 	"github.com/google/uuid"
 )
@@ -35,6 +36,10 @@ func NewLLMSyncer() *LLMSyncer {
 // Sync forwards to BifrostClient.SyncLLM, returning a clear error when
 // the syncer wasn't initialised. Used by both AfterCreate and AfterUpdate.
 func (s *LLMSyncer) Sync(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
+	// Decisions use OpenRouter /api/alpha/decisions — never Bifrost chat keys.
+	if llmutil.IsDecisions(llm.Extra) {
+		return nil
+	}
 	direct, err := ProviderUsesDirectUpstream(ctx, q, llm.Provider)
 	if err == nil && direct {
 		return nil
@@ -70,7 +75,7 @@ func (s *LLMSyncer) AfterUpdate(ctx context.Context, q *db.Queries, llm db.Grati
 // when Client is unset is intentional: a missing Bifrost shouldn't
 // prevent a DB delete from completing.
 func (s *LLMSyncer) AfterDelete(ctx context.Context, llm db.GratiaLLM) error {
-	if s.Client == nil {
+	if s.Client == nil || llmutil.IsDecisions(llm.Extra) {
 		return nil
 	}
 	return s.Client.DeleteLLMFromBifrost(ctx, llm)

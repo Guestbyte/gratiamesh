@@ -114,6 +114,16 @@ export const prerender = true;
         <span class="g2-kpi__label" x-text="t('models.embedding', 'Embedding')"></span>
         <span class="g2-kpi__value" x-text="countType('embeddings')"></span>
       </button>
+      <button
+        type="button"
+        class="g2-kpi g2-kpi--filter" :aria-pressed="!!(typeFilter === 'decisions')"
+        :class="{ 'g2-kpi--active': typeFilter === 'decisions' }"
+        @click="setTypeFilter('decisions')"
+        data-testid="v2-models-kpi-decisions"
+      >
+        <span class="g2-kpi__label" x-text="t('models.decision', 'Decision')"></span>
+        <span class="g2-kpi__value" x-text="countType('decisions')"></span>
+      </button>
     </div>
 
     <!-- Toolbar: search + filters -->
@@ -132,6 +142,7 @@ export const prerender = true;
         <option value="" x-text="t('common.allTypes', 'All types')"></option>
         <option value="llm" x-text="t('models.llm', 'LLM')"></option>
         <option value="embeddings" x-text="t('models.embedding', 'Embedding')"></option>
+        <option value="decisions" x-text="t('models.decision', 'Decision')"></option>
       </select>
       <select x-model="providerFilter" class="g2-input g2-input--select" data-testid="v2-models-provider">
         <option value="" x-text="t('models.allProviders', 'All providers')"></option>
@@ -196,7 +207,7 @@ export const prerender = true;
                 </div>
               </td>
               <td>
-                <span class="g2-badge" :class="type(m) === 'embeddings' ? 'g2-badge--warn' : 'g2-badge--brand'" x-text="typeLabel(m)"></span>
+                <span class="g2-badge" :class="type(m) === 'embeddings' ? 'g2-badge--warn' : (type(m) === 'decisions' ? 'g2-badge--neutral' : 'g2-badge--brand')" x-text="typeLabel(m)"></span>
               </td>
               <td>
                 <span class="g2-badge g2-badge--neutral" x-text="providerLabelForId(m.provider)"></span>
@@ -269,6 +280,7 @@ export const prerender = true;
           <option value="vision" x-text="t('models.catalogVision', 'Vision')"></option>
           <option value="reasoning" x-text="t('models.catalogReasoning', 'Reasoning')"></option>
           <option value="embeddings" x-text="t('models.catalogEmbeddings', 'Embeddings')"></option>
+          <option value="decisions" x-text="t('models.catalogDecisions', 'Decisions')"></option>
         </select>
         <select x-model="catalogRegistered" @change="loadCatalog(true)" class="g2-input g2-input--select" data-testid="v2-catalog-registered">
           <option value="" x-text="t('models.catalogAnyRegistration', 'Registered or not')"></option>
@@ -478,6 +490,7 @@ export const prerender = true;
               <select x-model="form.type" class="g2-input g2-input--select" data-testid="v2-models-form-type">
                 <option value="llm" x-text="t('models.llmChat', 'LLM (chat)')"></option>
                 <option value="embeddings" x-text="t('models.embedding', 'Embedding')"></option>
+                <option value="decisions" x-text="t('models.decisionSystem1', 'Decision (System-1)')"></option>
               </select>
             </label>
             <label class="g2-field">
@@ -514,6 +527,8 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('models.temperature', 'Temperature')"></span>
               <input x-model.number="form.temperature" type="number" step="0.1" min="0" max="2" placeholder="1.0" class="g2-input" data-testid="v2-models-form-temp" />
             </label>
+            <p class="g2-field__hint g2-field--span" x-show="form.type === 'decisions'" x-cloak
+              x-text="t('models.decisionHint', 'Decision models use OpenRouter Decisions (e.g. typesafe/jev-1.14). Probe hits /api/alpha/decisions, not chat.')"></p>
             <label class="g2-field" x-show="form.type === 'llm'">
               <span class="g2-field__label" x-text="t('models.reasoningEffort', 'Reasoning effort')"></span>
               <select x-model="form.reasoningEffort" class="g2-input g2-input--select" data-testid="v2-models-form-reasoning">
@@ -578,7 +593,7 @@ export const prerender = true;
               <span class="g2-cell-muted" x-text="refsCountLabel"></span>
             </summary>
             <p x-show="refs && refs.canDelete === false" class="g2-error" x-text="t('models.cannotDeleteLinked', 'This model cannot be deleted while linked entities exist. Reassign them first.')"></p>
-            <div x-show="form.type !== 'embeddings'" class="g2-details__block">
+            <div x-show="form.type === 'llm'" class="g2-details__block">
               <p class="g2-field__label" x-text="t('models.agentsChatLlm', 'Agents (chat LLM)')"></p>
               <p x-show="!refsAgents.length" class="g2-cell-muted" x-text="t('common.none', 'None')"></p>
               <ul class="g2-details__list">
@@ -598,7 +613,7 @@ export const prerender = true;
             </div>
           </details>
 
-          <details x-show="editing && form.type !== 'embeddings'" x-cloak class="g2-details">
+          <details x-show="editing && form.type === 'llm'" x-cloak class="g2-details">
             <summary class="g2-details__sum" x-text="t('models.recentRequests', 'Recent API requests (chat completions)')"></summary>
             <div class="g2-kpis" style="margin: 0.6rem 0;">
               <div class="g2-kpi g2-kpi--static">

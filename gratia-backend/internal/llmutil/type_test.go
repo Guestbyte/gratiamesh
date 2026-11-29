@@ -11,6 +11,8 @@ func TestTypeFromExtra(t *testing.T) {
 		{"empty", nil, "llm"},
 		{"embeddings", []byte(`{"gm":{"type":"embeddings"}}`), TypeEmbedding},
 		{"embed alias", []byte(`{"gm":{"type":"embed"}}`), TypeEmbedding},
+		{"decisions", []byte(`{"gm":{"type":"decisions"}}`), TypeDecisions},
+		{"decision alias", []byte(`{"gm":{"type":"decision"}}`), TypeDecisions},
 		{"chat default", []byte(`{"gm":{"type":"llm"}}`), "llm"},
 		{"legacy sofia envelope", []byte(`{"sofia":{"type":"embeddings"}}`), TypeEmbedding},
 		{"legacy sofia chat", []byte(`{"sofia":{"type":"llm"}}`), "llm"},
@@ -30,6 +32,9 @@ func TestNormalizeType(t *testing.T) {
 	if NormalizeType("EMBED") != TypeEmbedding {
 		t.Fatalf("expected embeddings")
 	}
+	if NormalizeType("system1") != TypeDecisions {
+		t.Fatalf("expected decisions")
+	}
 	if NormalizeType("") != "llm" {
 		t.Fatalf("expected llm default")
 	}
@@ -43,6 +48,18 @@ func TestIsEmbedding(t *testing.T) {
 		t.Fatal("expected legacy sofia envelope to be honored")
 	}
 	if IsEmbedding(nil) {
+		t.Fatal("nil extra is chat llm")
+	}
+}
+
+func TestIsDecisions(t *testing.T) {
+	if !IsDecisions([]byte(`{"gm":{"type":"decisions"}}`)) {
+		t.Fatal("expected decisions")
+	}
+	if IsDecisions([]byte(`{"gm":{"type":"embeddings"}}`)) {
+		t.Fatal("embeddings is not decisions")
+	}
+	if IsDecisions(nil) {
 		t.Fatal("nil extra is chat llm")
 	}
 }

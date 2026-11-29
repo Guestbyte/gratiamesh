@@ -9,6 +9,7 @@ import (
 const (
 	llmTypeChat      = "llm"
 	llmTypeEmbedding = llmutil.TypeEmbedding
+	llmTypeDecisions = llmutil.TypeDecisions
 
 	// extraEnvelopeKey is the internal metadata envelope inside
 	// gratia.llms.extra. Rows created before the rename may still carry
