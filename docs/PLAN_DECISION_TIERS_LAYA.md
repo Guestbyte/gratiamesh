@@ -1,10 +1,10 @@
 # Plan: decision tiers (Laya / System-1) — less LLM for typed gates
 
-Status: **proposal** (docs only). No code yet.
+Status: **proposal** — default remote model **TypeSafe Jev via OpenRouter Decisions** (`typesafe/jev-1.14`). Self-hosted Laya deferred. No product code yet.
 
-Complexity: spike **S–M** / ~300–500 LOC client+1 call site+Compose profile / medium risk (Python sidecar, RAM, calibration) / surface `agents`/`agentrun`, optional `deploy/compose` / verification: golden queries + latency vs Generate.
+Complexity: **M** / ~400–800 LOC (type + gateway + settings + 1 call site + UI picker) / medium risk (new HTTP surface, not Bifrost) / `llmutil`, `llmgateway`, `appsettings`, `agents` / verification: probe + golden `rag_mode` queries.
 
-Related: [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) (gap: “No intent classifier”), [`TEST_VPS_OVH.md`](TEST_VPS_OVH.md), [`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md).
+Related: [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) (gap: “No intent classifier”), [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md), [`TEST_VPS_OVH.md`](TEST_VPS_OVH.md), [`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md).
 
 ---
 
@@ -119,30 +119,27 @@ Public inventory ([`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md)):
 
 **Verdict:** do **not** co-locate `laya-serve` Docker with the full stack on the current ~4 GiB host. Memory is the blocker (weights + PyTorch), not CPU cores alone.
 
-### OpenRouter Decisions API (no local RAM) — preferred spike on 4 GiB
+### OpenRouter Decisions + Jev (chosen) — no local RAM on 4 GiB
 
-OpenRouter exposes a real System-1 endpoint (not chat completion + JSON parse):
+- Endpoint: `POST https://openrouter.ai/api/alpha/decisions`
+- **Default model:** `typesafe/jev-1.14` (`~typesafe/jev-latest` alias OK)
+- Primitives: `choice` / `score` / `noul` (+ `box` if needed later)
+- Auth: same OpenRouter provider key already on VPS for chat/embed
+- Docs: <https://openrouter.ai/docs/guides/features/decisions>
 
-- `POST https://openrouter.ai/api/alpha/decisions`
-- Same primitives: `choice` / `score` / `noul` (+ `box`)
-- Models e.g. `typesafe/jev-1.14`, `cloudflare/clef-flash`, `inception/mercury-decide`, `liquid/d1.2`
-- Auth: existing `OPENROUTER_API_KEY` (Gratia already uses OpenRouter on direct upstream)
+This is **not** chat+JSON. Bifrost is out of the path. Catalog wiring: §6.
 
-Docs: <https://openrouter.ai/docs/guides/features/decisions>
+| Approach | Local RAM | Use when |
+|----------|-----------|----------|
+| **OpenRouter + Jev** | **0** | **Default (VPS now)** |
+| Chat “pick A/B” | 0 | **Avoid** |
+| `laya-serve` Docker | ≥3 GiB free | Later / offline |
+| Other Decisions models (Decider free, Clef flash, d1.2) | 0 | Cost/latency experiments; swap `model_name` on the same type=decisions row |
 
-This is **not** “simulate Laya with a chat model”. It is the same decision protocol hosted remotely. Laya OSS weights stay optional later (`laya-serve` or Laya Studio `api.laya.studio`).
+`DecisionClient` resolve order:
 
-| Approach | Local RAM | Latency | Cost | Use when |
-|----------|-----------|---------|------|----------|
-| OpenRouter Decisions | **0** on VPS | network RTT + model | pay per call | Spike + 4 GiB VPS |
-| Chat LLM “pick an option” via Bifrost/OpenRouter | 0 | worse + parse risk | tokens | **Avoid** — recreates the problem |
-| `laya-serve` Docker on host | ≥3 GiB free | ~200–600 ms CPU | infra | Self-host when RAM ≥8 GiB |
-| Laya Studio cloud | 0 | network | Laya keys | Alt hosted Laya weights |
-
-`DecisionClient` adapter order (lazy):
-
-1. `GRATIA_DECISION_URL` → self-hosted `/v1/systemone` (Laya)
-2. Else OpenRouter `…/api/alpha/decisions` if key + model configured
+1. `app_settings.decision_llm_id` → OpenRouter Decisions with that row’s model
+2. Optional later: `GRATIA_DECISION_URL` self-hosted `/v1/systemone`
 3. Else T0 heuristics
 
 ### How to deploy self-hosted Laya when RAM allows
@@ -181,35 +178,116 @@ Prefer Docker so the distroless api image stays untouched.
 
 ---
 
-## 6. Delivery phases
+## 6. Jev on VPS — same shape as LLM / embed (what to adjust)
 
-| Phase | Scope | Done when |
-|-------|--------|-----------|
-| **0 · Docs** | This plan | Merged |
-| **1 · Spike** | Curl OpenRouter `/api/alpha/decisions` with rag_mode-shaped `choice` questions (no Docker on VPS); measure ms + agreement vs keywords | Numbers logged |
-| **2 · Client** | `DecisionClient` + OpenRouter adapter (+ optional Laya URL) + T0 fallback | Unit tests with stub |
-| **3 · First call site** | Replace/augment `rag_mode=auto` only | Golden query set; no chat regression |
-| **4 · Compose profile** | `--profile decision` (`laya-serve`) when host ≥8 GiB; else document OpenRouter-only | Opt-in |
-| **5 · Next gates** | OCR path gate, materialize path gate | Metrics `gratia_decision_total{question,route,abstain}` |
-| **Defer** | Supervisor routing via T1 | Only if subagent tool set is stable |
+Operator mental model today:
 
-Ponytail: spike on OpenRouter first (zero RAM). Self-host Laya only after resize or a second box proves worthwhile.
+| Role | Catalog row | Points to | Transport |
+|------|-------------|-----------|-----------|
+| Chat | `gratia.llms` type `llm` | agent / playground | Bifrost or OpenRouter **direct** `/v1/chat/completions` |
+| Embed | `gratia.llms` type `embeddings` | `knowledge.embedding_llm_id` / settings | `/v1/embeddings` |
+| OCR vision | chat LLM UUID | `app_settings.extraction_ocr_llm_id` | multimodal chat |
+| Graph NER | chat LLM UUID | `app_settings.entity_extraction_llm_id` | chat JSON |
+
+**Target for decisions (Jev):**
+
+| Role | Catalog row | Points to | Transport |
+|------|-------------|-----------|-----------|
+| Decision | `gratia.llms` type **`decisions`** | `app_settings.decision_llm_id` | OpenRouter **`POST /api/alpha/decisions`** (not chat) |
+
+### Adjustments required (yes — not a zero-diff)
+
+1. **`llmutil` type**  
+   Extend `NormalizeType` / `TypeFromExtra` with `decisions` (alias `decision`, `system1`). Today only `llm` | `embeddings`. Chat pickers must **exclude** decision rows; decision picker only shows them.
+
+2. **Provider / upstream**  
+   Reuse the existing **OpenRouter** provider row and its `api_key_enc` (same key as chat/embed).  
+   Decision calls must use **`upstream=direct`** (or a dedicated Decisions client that always hits `https://openrouter.ai/api/alpha/decisions`). **Bifrost does not speak Decisions** — do not route Jev through Bifrost chat. If the OpenRouter provider is `bifrost` for chat models, either:
+   - keep that provider as-is and resolve the key via `ResolveLLMAPIKey` while forcing the Decisions HTTP client to OpenRouter base, or  
+   - add a second provider row `openrouter-direct` (already a supported pattern in [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md)).
+
+3. **Catalog row on VPS**  
+   Create enabled LLM e.g. name `jev-decisions`, provider `openrouter`, `model_name=typesafe/jev-1.14`, `extra.gm.type=decisions`.  
+   UI: Models → add like an embedding model, but type = decisions. Probe button must call Decisions (tiny `choice`/`noul`), not `/v1/chat/completions`.
+
+4. **App setting**  
+   Goose: `app_settings.decision_llm_id UUID NULL REFERENCES gratia.llms(id)`.  
+   Settings → Extraction/Agents (or new “Decisions” subsection): dropdown like `entity_extraction_llm_id`.  
+   Empty → T0 heuristics only (safe default).
+
+5. **Gateway**  
+   New `llmgateway` (or `decision/`) client: `Decide(ctx, modelID, state, questions) → answers`.  
+   Auth: Bearer from provider key.  
+   Endpoint: `{openrouter_base}/api/alpha/decisions` (note: **not** under `/api/v1`).  
+   Usage: log `usage.cost` / input tokens into `usage_log` with metadata `kind=decision` (FinOps parity with chat/embed).
+
+6. **Probe / test connection**  
+   `ProbeLLM(..., decisions=true)`: one `noul` or 2-option `choice` on a fixed state. Map 401/402/404 like other probes.
+
+7. **Compose / VPS env**  
+   **No new container.** No RAM bump. Ensure `OPENROUTER_API_KEY` (or provider key in DB) is present on the VPS — already required for chat.  
+   Optional env escape: `GRATIA_DECISION_MODEL=typesafe/jev-1.14` only if we want a bootstrap before UI; prefer DB row + `decision_llm_id`.
+
+8. **Not needed**  
+   Bifrost model sync for Jev, reindex, embedding dim, Tika, Laya Docker profile (still optional later).
+
+### Wire sketch
+
+```
+Settings.decision_llm_id ──► gratia.llms (type=decisions, openrouter/typesafe/jev-1.14)
+                                    │
+                                    ▼
+                         ResolveLLMAPIKey(provider)
+                                    │
+                                    ▼
+                    POST openrouter.ai/api/alpha/decisions
+                    { model, state, questions }
+                                    │
+                                    ▼
+                         DecisionClient → rag_mode / gates
+                         (fail → T0 heuristic)
+```
 
 ---
 
-## 7. Explicit non-goals
+## 7. Proposed plan (Jev-first)
+
+| Phase | Scope | Done when |
+|-------|--------|-----------|
+| **0 · Docs** | This plan (Jev default) | Merged |
+| **1 · Spike ops** | From maintainer machine/VPS: `curl` OpenRouter Decisions with `typesafe/jev-1.14` + rag_mode-shaped `choice`; confirm key + latency | Log ms + sample JSON |
+| **2 · Type + gateway** | `llmutil` `decisions`; `Decide` HTTP client; probe; usage_log metadata | Unit tests + stub server |
+| **3 · Catalog + settings** | Migration `decision_llm_id`; admin picker; create Jev row on VPS (same UX as embed) | UI select + probe green |
+| **4 · First call site** | `rag_mode=auto` uses DecisionClient when `decision_llm_id` set; else keywords | Golden queries; no chat regression |
+| **5 · Metrics / surface** | Prometheus `gratia_decision_*`; optional dashboard card; docs PRODUCT_MAP | Feature-surface checklist |
+| **6 · Next gates** | OCR path gate, materialize parser-vs-LLM | Token drop measurable |
+| **Defer** | Supervisor routing; self-hosted Laya Compose profile | After 4–6 prove value |
+
+Ponytail stop line: ship **phases 2–4** before more gates. Self-host Laya only if OpenRouter cost/latency or offline becomes a problem.
+
+### VPS checklist (ops, no code)
+
+1. OpenRouter provider exists with valid key (chat already works).
+2. After phase 3: add LLM `typesafe/jev-1.14`, type decisions, enable, probe.
+3. Settings → set **Decision model** = that row.
+4. Agents with `rag_mode=auto` pick up T1 without redeploying a sidecar.
+
+---
+
+## 8. Explicit non-goals
 
 - Embedding Laya/PyTorch inside the Go binary.
+- Routing Decisions through Bifrost chat/completions.
 - Replacing Bifrost chat or agent ReAct with System-1.
-- A general workflow / BPMN engine driven by Laya.
+- A general workflow / BPMN engine driven by Laya/Jev.
 - Shipping continuous-learning commercial extras in OSS Compose.
 
 ---
 
-## 8. Open questions
+## 9. Open questions (remaining)
 
-1. Resize maintainer VPS to 8 GiB vs second small decision host?
-2. Default checkpoint: `multilingual` vs `typed-decisions` for ES ops?
-3. Vendor lock: keep wire protocol Jev-compatible so OpenDecider can swap in?
+1. ~~Remote vs self-host for spike~~ → **OpenRouter Jev.**
+2. Single shared OpenRouter provider (bifrost chat + direct Decisions with same key) vs dedicated `openrouter-direct` row?
+3. Settings UI: new “Decisions” card vs under Extraction next to entity/OCR LLM?
 
-When answering (1): prefer **8 GiB resize** if one box is simpler ops; otherwise sidecar URL.
+Default answers if unspecified: **(2)** reuse provider key + force Decisions URL; **(3)** under Extraction/Agents next to entity extraction LLM.
