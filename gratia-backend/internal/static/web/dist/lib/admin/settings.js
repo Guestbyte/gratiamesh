@@ -572,6 +572,7 @@
             rate_limit_enabled: !!this.form.rate_limit_enabled,
             rate_limit_per_minute: n(this.form.rate_limit_per_minute, 60),
             eval_hard_gate_enabled: !!this.form.eval_hard_gate_enabled,
+            data_product_bind_requires_passed: !!this.form.data_product_bind_requires_passed,
             eval_operational_config: this.buildEvalOperationalConfig(),
             max_concurrent_upstream: n(this.form.max_concurrent_upstream, 8),
             max_concurrent_jobs: n(this.form.max_concurrent_jobs, 4),

@@ -88,6 +88,36 @@ export const prerender = true;
               <button type="button" class="g2-btn" @click="saveOwner(dp)" :disabled="!!saving" data-testid="v2-data-products-owner-save" x-text="t('common.save', 'Save')"></button>
             </div>
 
+            <div class="g2-gate" style="margin-bottom:0.75rem" x-show="isProd(dp)" data-testid="v2-data-products-contract">
+              <div class="g2-gate__head" style="flex-wrap:wrap;gap:0.4rem">
+                <strong x-text="t('dataProducts.contractTitle', 'Contract: claim vs measured')"></strong>
+                <span class="g2-badge" :class="validationBadge(dp.validation_status)" x-text="dp.validation_status || 'unknown'" data-testid="v2-data-products-validation"></span>
+              </div>
+              <div class="g2-cell-muted" style="font-size:0.85rem;margin:0.25rem 0" data-testid="v2-data-products-slo" x-text="sloLine(dp)"></div>
+              <div class="g2-toolbar" style="flex-wrap:wrap;gap:0.75rem;align-items:center">
+                <label class="g2-field" style="margin:0">
+                  <span class="g2-field__label" x-text="t('dataProducts.consumptionPolicy', 'Consumption policy')"></span>
+                  <select class="g2-input g2-input--select" :value="dp.consumption_policy || 'warn'" @change="patchContract(dp, { consumption_policy: $event.target.value })" :disabled="!!saving" data-testid="v2-data-products-policy">
+                    <option value="warn" x-text="t('dataProducts.policyWarn', 'warn (agents keep using it)')"></option>
+                    <option value="refuse" x-text="t('dataProducts.policyRefuse', 'refuse when contract failed')"></option>
+                  </select>
+                </label>
+                <label class="g2-switch-row">
+                  <input type="checkbox" class="g2-checkbox" :checked="!!dp.fail_closed" @change="patchContract(dp, { fail_closed: $event.target.checked })" :disabled="!!saving" data-testid="v2-data-products-fail-closed" />
+                  <span x-text="t('dataProducts.failClosed', 'Fail-closed materialize (job errors on any failed doc)')"></span>
+                </label>
+              </div>
+              <div class="g2-cell-muted" style="font-size:0.8rem;margin-top:0.35rem" x-show="dp.last_materialize" data-testid="v2-data-products-last-materialize"
+                x-text="dp.last_materialize ? t('dataProducts.lastMaterialize', 'Last materialize {at}: ok {ok} · fail {fail} · skipped {skipped}', { at: dp.last_materialize.at || '—', ok: dp.last_materialize.ok, fail: dp.last_materialize.fail, skipped: dp.last_materialize.skipped }) : ''"></div>
+              <div class="g2-cell-muted" style="font-size:0.8rem;margin-top:0.35rem" data-testid="v2-data-products-agents">
+                <span x-text="t('dataProducts.boundAgents', 'Bound agents') + ': '"></span>
+                <template x-for="a in (boundAgents[dp.id] || [])" :key="a.id">
+                  <a :href="'/admin/build/agents/edit?id=' + a.id" class="g2-badge" :class="a.enabled ? 'g2-badge--neutral' : 'g2-badge--danger'" x-text="a.name + (a.enabled ? '' : ' (halted)')"></a>
+                </template>
+                <span x-show="!(boundAgents[dp.id] || []).length">—</span>
+              </div>
+            </div>
+
             <div class="g2-tabs" role="tablist" style="margin-bottom:0.65rem">
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'schema' }" :aria-selected="detailTab === 'schema'" @click="detailTab = 'schema'" data-testid="v2-data-products-tab-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'records' }" :aria-selected="detailTab === 'records'" @click="openRecordsTab(dp)" data-testid="v2-data-products-tab-records" x-text="t('knowledge.records', 'Records') + (recordsCountLabel(dp))"></button>
@@ -110,7 +140,7 @@ export const prerender = true;
                   <tbody>
                     <template x-for="f in schemaFields(dp)" :key="f.name">
                       <tr>
-                        <td><code class="g2-cell-mono" x-text="f.name"></code></td>
+                        <td><code class="g2-cell-mono" x-text="f.name"></code> <span class="g2-badge g2-badge--warn" x-show="f.coerce === false" x-text="'verbatim'" :title="t('dataProducts.verbatimHint', 'coerce=false: identifier kept as written (leading zeros)')"></span></td>
                         <td><span class="g2-badge g2-badge--neutral" x-text="f.type || 'text'"></span></td>
                         <td class="g2-cell-muted" x-text="f.description || '—'"></td>
                         <td>
@@ -215,6 +245,7 @@ export const prerender = true;
         detailTab: 'schema',
         gateResult: null,
         ownerDraft: {},
+        boundAgents: {},
         t(key, fallback, vars) {
           try {
             if (window.gmI18n?.t) return window.gmI18n.t(key, fallback, vars) || fallback;
@@ -253,6 +284,53 @@ export const prerender = true;
           if (s === 'production' || s === 'published') return 'g2-badge--success';
           if (s === 'rejected') return 'g2-badge--danger';
           return 'g2-badge--warn';
+        },
+        isProd(dp) {
+          return dp.status === 'production' || dp.status === 'published';
+        },
+        validationBadge(v) {
+          if (v === 'passed') return 'g2-badge--success';
+          if (v === 'failed') return 'g2-badge--danger';
+          return 'g2-badge--warn';
+        },
+        sloLine(dp) {
+          const slo = dp.slo_summary || {};
+          const claim = slo.claim || {};
+          const m = slo.measured || {};
+          const c = claim.has_freshness_rule
+            ? this.t('dataProducts.sloClaim', 'claim: fresh ≤ {h}h (on violation: {ov})', { h: claim.max_age_hours, ov: claim.on_violation })
+            : this.t('dataProducts.sloNoClaim', 'claim: no freshness rule');
+          const ago = m.checked_ago_hours != null ? this.t('dataProducts.sloAgo', '{h}h ago', { h: Math.round(m.checked_ago_hours * 10) / 10 }) : this.t('dataProducts.sloNever', 'never checked');
+          return c + ' · ' + this.t('dataProducts.sloMeasured', 'measured: {s}, {ago}', { s: m.validation_status || 'unknown', ago });
+        },
+        async patchContract(dp, body) {
+          this.saving = true;
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products/' + dp.id + '/consumption', {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              window.gmToast?.({ message: data.error || 'Could not save', type: 'error' });
+            } else {
+              window.gmToast?.({ message: this.t('common.saved', 'Saved'), type: 'success' });
+            }
+            await this.load();
+          } finally {
+            this.saving = false;
+          }
+        },
+        async loadBoundAgents(dp) {
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products/' + dp.id + '/agents', { credentials: 'include' });
+            const data = res.ok ? await res.json() : {};
+            this.boundAgents = { ...this.boundAgents, [dp.id]: data.items || [] };
+          } catch (_e) {
+            this.boundAgents = { ...this.boundAgents, [dp.id]: [] };
+          }
         },
         pendingFields(dp) {
           const raw = dp.pending_fields || dp.pendingFields || [];
@@ -332,6 +410,7 @@ export const prerender = true;
           this.records = [];
           this.recordsTruncated = false;
           this.ownerDraft = { ...this.ownerDraft, [dp.id]: dp.owner_function || '' };
+          this.loadBoundAgents(dp);
           if (dp.records_relation || dp.recordsRelation) {
             // Warm records in background so the Records tab is ready.
             this.loadRecords(dp);

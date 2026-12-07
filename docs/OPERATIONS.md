@@ -148,6 +148,7 @@ Bring-your-own: `observability.mode=external` + scrape snippet + JSON in `deploy
 | `gratia_agent_runs_total` | counter | Total agent runs |
 | `gratia_llm_tokens_total` | counter | Tokens consumed per model |
 | `gratia_failed_jobs_total` | counter | Failed jobs by kind and error_kind |
+| `gratia_data_contract_refused_total` | counter | Agent tool calls refused by a failing data contract (`tool`, `status`) |
 | `gratia_chat_messages_total` | counter | Chat messages by role |
 | `gratia_agent_channel_events_total` | counter | Agent channel events (`event`=create\|rotate\|delete\|embed_boot, `kind`=api\|web_embed) |
 | `gratia_tika_extraction_duration` | histogram | Tika extraction duration |
@@ -307,6 +308,10 @@ curl -X PATCH "http://localhost:8080/api/v1/agents/$ID/enabled" \
   -H "Authorization: Bearer $JWT" \
   -d '{"enabled":true}'
 ```
+
+### Agent halt and binding health
+
+`GET /api/v1/agents/$ID/binding-health` lists halt state, disabled (dead) tools, untyped MCP tools and bound data-product contracts with their `consumption_policy`. Halt/resume is `PATCH …/enabled` (audit actions `halt` / `resume`). A data product with `consumption_policy=refuse` and `validation_status=failed` makes its catalog/record tools return `data_contract_failed` (`gratia_data_contract_refused_total`).
 
 ### Agent does not respond (timeout)
 

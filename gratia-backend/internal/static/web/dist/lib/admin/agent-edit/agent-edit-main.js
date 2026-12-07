@@ -20,6 +20,7 @@
     knowledge: [],
     sharedMemories: [],
     dataProducts: [],
+    health: null,
     glossaryTerms: [],
     tools: [],
     toolGroups: [],
@@ -68,6 +69,7 @@
       this.savedFormSnapshot = this.snapshot();
       this.dirty = false;
       this.loading = false;
+      this.loadHealth();
       this.queueCostEstimate();
       if (params.get('try') === '1' && this.editing && this.editingId && typeof this.toggleTry === 'function') {
         queueMicrotask(() => {
@@ -158,6 +160,45 @@
       } catch (_e) {
         this.dataProducts = [];
       }
+    },
+    // W2: halt state + dead/untyped tools + bound data-contract health in one strip.
+    async loadHealth() {
+      if (!this.editingId) { this.health = null; return; }
+      try {
+        const res = await fetch('/api/v1/agents/' + encodeURIComponent(this.editingId) + '/binding-health', { credentials: 'include' });
+        this.health = res.ok ? await res.json() : null;
+      } catch (_e) {
+        this.health = null;
+      }
+    },
+    async setAgentEnabled(enabled) {
+      if (!this.editingId) return;
+      if (!enabled) {
+        const ok = await window.gmConfirm({
+          title: this.t('agentEdit.haltTitle', 'Halt agent'),
+          message: this.t('agentEdit.haltConfirm', 'Stop this agent now? Runs and channels will be refused until it is resumed.'),
+          confirmText: this.t('agentEdit.halt', 'Halt'),
+          danger: true,
+        });
+        if (!ok) return;
+      }
+      try {
+        const res = await fetch('/api/v1/agents/' + encodeURIComponent(this.editingId) + '/enabled', {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          window.gmToast?.({ message: data.error || 'Could not change agent state', type: 'error' });
+          return;
+        }
+        this.form.enabled = enabled;
+        this.savedFormSnapshot = this.snapshot();
+        this.checkDirty();
+        await this.loadHealth();
+      } catch (_e) { /* keep state */ }
     },
     async loadGlossary() {
       try {
@@ -343,6 +384,7 @@
         this.form = this.formFromAgent(agent, false);
         this.savedFormSnapshot = this.snapshot();
         this.dirty = false;
+        this.loadHealth();
       } catch (_e) { /* keep current form */ }
     },
 
