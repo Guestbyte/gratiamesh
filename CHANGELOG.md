@@ -498,6 +498,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-07
+
+### Features
+
+- feat(dp): per-data-product `consumption_policy` (`warn` default, `refuse`): catalog/record tools return `data_contract_failed` when the contract is `failed`; bind is a hard 400 under `refuse`; Prom `gratia_data_contract_refused_total{tool,status}`; mig `00130`
+- feat(agents): `GET /agents/{id}/binding-health` (dead/untyped tools, bound DP contracts) + `PATCH /agents/{id}/enabled` halt/resume (audited); Console health strip with Halt
+- feat(dp): `slo_summary` (freshness claim vs measured), opt-in `data_product_bind_requires_passed` setting, Console contract panel
+- feat(dp): `fail_closed` materialize + `last_materialize` summary; attribute `coerce=false` keeps identifiers verbatim (leading zeros)
+- feat(tools): MCP tools validate args with full JSON Schema on every entry (agent, HITL resume, sandbox, HTTP invoke); Console flags untyped MCP tools
+
 ## [0.21.0] - 2026-11-29
 
 ### Features

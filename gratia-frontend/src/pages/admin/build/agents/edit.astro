@@ -334,6 +334,7 @@ export const prerender = true;
                       <span x-text="dp.display_name || dp.name"></span>
                       <span class="g2-badge g2-badge--neutral" x-text="dp.kind || 'dp'"></span>
                       <span class="g2-badge" :class="dp.validation_status === 'failed' ? 'g2-badge--danger' : 'g2-badge--neutral'" x-text="dp.validation_status || 'unknown'"></span>
+                      <span class="g2-badge" :class="dp.consumption_policy === 'refuse' ? 'g2-badge--danger' : 'g2-badge--neutral'" x-text="dp.consumption_policy || 'warn'" data-testid="v2-agent-edit-dp-policy"></span>
                     </label>
                   </template>
                 </template>
@@ -706,6 +707,34 @@ export const prerender = true;
           <div class="g2-notice__body">
             <p class="g2-notice__title" x-text="t('agents.dataContractWarnTitle', 'Data contract warning')"></p>
             <p class="g2-notice__text" x-text="dataContractWarning"></p>
+          </div>
+        </div>
+        <div class="g2-notice" :class="health.healthy ? 'g2-notice--ok' : 'g2-notice--warn'" x-show="editing && health" x-cloak role="status" data-testid="v2-agent-edit-health">
+          <div class="g2-notice__body">
+            <p class="g2-notice__title" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center">
+              <span x-text="t('agentEdit.healthTitle', 'Binding health')"></span>
+              <span class="g2-badge" :class="health?.enabled ? 'g2-badge--success' : 'g2-badge--danger'" x-text="health?.enabled ? t('common.enabled', 'Enabled') : t('agentEdit.halted', 'Halted')" data-testid="v2-agent-edit-health-state"></span>
+              <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" x-show="health?.enabled" @click="setAgentEnabled(false)" data-testid="v2-agent-edit-halt" x-text="t('agentEdit.halt', 'Halt')"></button>
+              <button type="button" class="g2-btn g2-btn--sm g2-btn--primary" x-show="health && !health.enabled" @click="setAgentEnabled(true)" data-testid="v2-agent-edit-resume" x-text="t('agentEdit.resume', 'Resume')"></button>
+            </p>
+            <p class="g2-notice__text" x-text="t('agentEdit.haltHint', 'The agent owner can stop this agent here; the change is audited.')"></p>
+            <div class="g2-notice__text" style="display:flex;flex-wrap:wrap;gap:0.35rem" data-testid="v2-agent-edit-health-items">
+              <template x-for="tl in (health?.dead_tools || [])" :key="'dead-' + tl.id">
+                <span class="g2-badge g2-badge--danger" x-text="t('agentEdit.deadTool', 'dead tool') + ': ' + tl.name"></span>
+              </template>
+              <template x-for="tl in (health?.untyped_tools || [])" :key="'untyped-' + tl.id">
+                <span class="g2-badge g2-badge--warn" :title="t('agentEdit.untypedToolHint', 'No input schema: arguments are not field-checked')" x-text="t('agentEdit.untypedTool', 'untyped tool') + ': ' + tl.name" data-testid="v2-agent-edit-untyped-tool"></span>
+              </template>
+              <template x-for="d in (health?.data_products || [])" :key="'dp-' + d.id">
+                <span class="g2-badge" :class="d.blocked ? 'g2-badge--danger' : (d.validation_status === 'failed' ? 'g2-badge--warn' : 'g2-badge--neutral')"
+                  :title="(d.slo_summary?.claim?.has_freshness_rule ? 'fresh ≤ ' + d.slo_summary.claim.max_age_hours + 'h' : 'no freshness rule') + ' · measured: ' + d.validation_status"
+                  x-text="(d.display_name || d.name) + ': ' + d.validation_status + ' / ' + d.consumption_policy + (d.blocked ? ' (refusing)' : '')"></span>
+              </template>
+              <template x-for="mid in (health?.missing_data_products || [])" :key="'miss-' + mid">
+                <span class="g2-badge g2-badge--danger" x-text="t('agentEdit.missingDp', 'missing data product') + ': ' + mid"></span>
+              </template>
+              <span class="g2-cell-muted" x-show="health?.healthy" x-text="t('agentEdit.healthOk', 'No dead bindings or failing contracts.')"></span>
+            </div>
           </div>
         </div>
         <p x-show="error" x-cloak class="g2-error" x-text="error"></p>

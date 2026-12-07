@@ -54,6 +54,18 @@
             </div>
             <div class="g2-row">
               <div class="g2-row__label">
+                <span data-i18n="settings.dpBindGate">Data product bind gate</span>
+                <small data-i18n="settings.dpBindGateHint">Rejects binding a data product with a failed contract to an agent (default off: soft warning only).</small>
+              </div>
+              <div class="g2-row__control">
+                <label class="g2-switch">
+                  <input type="checkbox" x-model="form.data_product_bind_requires_passed" data-testid="v2-settings-dp-bind-gate" />
+                  <span class="g2-switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
                 <span data-i18n="settings.evalMaxCostRun">Eval max cost per run (USD)</span>
                 <small data-i18n="settings.evalMaxCostRunHint">Optional global ceiling for eval runs (instance-wide). Suite budgets are clamped to this cap.</small>
               </div>
