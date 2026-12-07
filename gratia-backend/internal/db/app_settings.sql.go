@@ -18,7 +18,7 @@ SET branding_avatar_mime = NULL,
     branding_avatar_data = NULL,
     branding_logo_url = NULL,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent, branding_favicon_mime, branding_favicon_data, branding_favicon_storage_key, hnsw_partial_min_chunks, knowledge_download_max_bytes, smtp_password_vault_id
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent, branding_favicon_mime, branding_favicon_data, branding_favicon_storage_key, hnsw_partial_min_chunks, knowledge_download_max_bytes, smtp_password_vault_id, data_product_bind_requires_passed
 `
 
 func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, error) {
@@ -88,12 +88,13 @@ func (q *Queries) ClearBrandingAvatar(ctx context.Context) (GratiaAppSetting, er
 		&i.HnswPartialMinChunks,
 		&i.KnowledgeDownloadMaxBytes,
 		&i.SmtpPasswordVaultID,
+		&i.DataProductBindRequiresPassed,
 	)
 	return i, err
 }
 
 const getAppSettings = `-- name: GetAppSettings :one
-SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent, branding_favicon_mime, branding_favicon_data, branding_favicon_storage_key, hnsw_partial_min_chunks, knowledge_download_max_bytes, smtp_password_vault_id FROM gratia.app_settings LIMIT 1
+SELECT id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent, branding_favicon_mime, branding_favicon_data, branding_favicon_storage_key, hnsw_partial_min_chunks, knowledge_download_max_bytes, smtp_password_vault_id, data_product_bind_requires_passed FROM gratia.app_settings LIMIT 1
 `
 
 func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) {
@@ -163,6 +164,7 @@ func (q *Queries) GetAppSettings(ctx context.Context) (GratiaAppSetting, error) 
 		&i.HnswPartialMinChunks,
 		&i.KnowledgeDownloadMaxBytes,
 		&i.SmtpPasswordVaultID,
+		&i.DataProductBindRequiresPassed,
 	)
 	return i, err
 }
@@ -173,7 +175,7 @@ SET branding_avatar_mime = $1,
     branding_avatar_data = $2,
     branding_logo_url = '/api/v1/branding/avatar',
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent, branding_favicon_mime, branding_favicon_data, branding_favicon_storage_key, hnsw_partial_min_chunks, knowledge_download_max_bytes, smtp_password_vault_id
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent, branding_favicon_mime, branding_favicon_data, branding_favicon_storage_key, hnsw_partial_min_chunks, knowledge_download_max_bytes, smtp_password_vault_id, data_product_bind_requires_passed
 `
 
 type SetBrandingAvatarParams struct {
@@ -248,6 +250,7 @@ func (q *Queries) SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarPa
 		&i.HnswPartialMinChunks,
 		&i.KnowledgeDownloadMaxBytes,
 		&i.SmtpPasswordVaultID,
+		&i.DataProductBindRequiresPassed,
 	)
 	return i, err
 }
@@ -295,64 +298,66 @@ SET current_embedding_model = $1,
     smtp_tls = $39,
     smtp_from = $40,
     smtp_username = $41,
-    smtp_password_enc = COALESCE($45::bytea, smtp_password_enc),
+    smtp_password_enc = COALESCE($46::bytea, smtp_password_enc),
     token_quota_warn_percent = $42,
-    alert_default_recipients = COALESCE($46::jsonb, alert_default_recipients),
-    alert_rules = COALESCE($47::jsonb, alert_rules),
+    alert_default_recipients = COALESCE($47::jsonb, alert_default_recipients),
+    alert_rules = COALESCE($48::jsonb, alert_rules),
     hnsw_partial_min_chunks = $43,
     knowledge_download_max_bytes = $44,
+    data_product_bind_requires_passed = $45,
     updated_at = now()
-RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent, branding_favicon_mime, branding_favicon_data, branding_favicon_storage_key, hnsw_partial_min_chunks, knowledge_download_max_bytes, smtp_password_vault_id
+RETURNING id, current_embedding_model, pending_embedding_model, log_level, max_concurrent_upstream, default_chunk_size, default_chunk_overlap, hnsw_m, hnsw_ef_construction, hnsw_ef_search, rate_limit_enabled, rate_limit_per_minute, branding_name, branding_logo_url, branding_avatar_mime, branding_avatar_data, llm_provider_defaults, updated_at, branding_avatar_storage_key, dashboard_stats_hours, knowledge_s3_max_objects, knowledge_s3_max_enqueue, knowledge_s3_enqueue_batch, knowledge_ingest_max_pending, default_user_token_quota, default_agent_token_quota, default_llm_token_quota, token_quota_timezone, extraction_mode, extraction_ocr_enabled, extraction_ocr_llm_id, extraction_ocr_config, extraction_max_bytes, max_concurrent_jobs, job_retention_days, autoscaling_config, brand_theme, show_powered_by, entity_extraction_llm_id, default_eval_judge_llm_id, eval_hard_gate_enabled, smtp_host, smtp_port, smtp_tls, smtp_from, smtp_username, smtp_password_enc, token_quota_warn_percent, alert_default_recipients, alert_rules, runtime_config, bifrost_breaker_config, model_prices, memory_config, eval_operational_config, setup_completed_at, setup_intent, branding_favicon_mime, branding_favicon_data, branding_favicon_storage_key, hnsw_partial_min_chunks, knowledge_download_max_bytes, smtp_password_vault_id, data_product_bind_requires_passed
 `
 
 type UpdateAppSettingsParams struct {
-	CurrentEmbeddingModel     pgtype.Text   `db:"current_embedding_model" json:"currentEmbeddingModel"`
-	PendingEmbeddingModel     pgtype.Text   `db:"pending_embedding_model" json:"pendingEmbeddingModel"`
-	LogLevel                  string        `db:"log_level" json:"logLevel"`
-	MaxConcurrentUpstream     int32         `db:"max_concurrent_upstream" json:"maxConcurrentUpstream"`
-	DefaultChunkSize          int32         `db:"default_chunk_size" json:"defaultChunkSize"`
-	DefaultChunkOverlap       int32         `db:"default_chunk_overlap" json:"defaultChunkOverlap"`
-	HnswM                     int32         `db:"hnsw_m" json:"hnswM"`
-	HnswEfConstruction        int32         `db:"hnsw_ef_construction" json:"hnswEfConstruction"`
-	HnswEfSearch              int32         `db:"hnsw_ef_search" json:"hnswEfSearch"`
-	RateLimitEnabled          bool          `db:"rate_limit_enabled" json:"rateLimitEnabled"`
-	RateLimitPerMinute        int32         `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
-	BrandingName              pgtype.Text   `db:"branding_name" json:"brandingName"`
-	BrandingLogoURL           pgtype.Text   `db:"branding_logo_url" json:"brandingLogoUrl"`
-	LLMProviderDefaults       []byte        `db:"llm_provider_defaults" json:"llmProviderDefaults"`
-	DashboardStatsHours       int32         `db:"dashboard_stats_hours" json:"dashboardStatsHours"`
-	KnowledgeS3MaxObjects     int32         `db:"knowledge_s3_max_objects" json:"knowledgeS3MaxObjects"`
-	KnowledgeS3MaxEnqueue     int32         `db:"knowledge_s3_max_enqueue" json:"knowledgeS3MaxEnqueue"`
-	KnowledgeS3EnqueueBatch   int32         `db:"knowledge_s3_enqueue_batch" json:"knowledgeS3EnqueueBatch"`
-	KnowledgeIngestMaxPending int32         `db:"knowledge_ingest_max_pending" json:"knowledgeIngestMaxPending"`
-	DefaultUserTokenQuota     []byte        `db:"default_user_token_quota" json:"defaultUserTokenQuota"`
-	DefaultAgentTokenQuota    []byte        `db:"default_agent_token_quota" json:"defaultAgentTokenQuota"`
-	DefaultLLMTokenQuota      []byte        `db:"default_llm_token_quota" json:"defaultLlmTokenQuota"`
-	TokenQuotaTimezone        string        `db:"token_quota_timezone" json:"tokenQuotaTimezone"`
-	ExtractionMode            string        `db:"extraction_mode" json:"extractionMode"`
-	ExtractionOcrEnabled      bool          `db:"extraction_ocr_enabled" json:"extractionOcrEnabled"`
-	ExtractionOcrLLMID        uuid.NullUUID `db:"extraction_ocr_llm_id" json:"extractionOcrLlmId"`
-	ExtractionOcrConfig       []byte        `db:"extraction_ocr_config" json:"extractionOcrConfig"`
-	ExtractionMaxBytes        int64         `db:"extraction_max_bytes" json:"extractionMaxBytes"`
-	MaxConcurrentJobs         int32         `db:"max_concurrent_jobs" json:"maxConcurrentJobs"`
-	JobRetentionDays          int32         `db:"job_retention_days" json:"jobRetentionDays"`
-	AutoscalingConfig         []byte        `db:"autoscaling_config" json:"autoscalingConfig"`
-	BrandTheme                []byte        `db:"brand_theme" json:"brandTheme"`
-	ShowPoweredBy             bool          `db:"show_powered_by" json:"showPoweredBy"`
-	EntityExtractionLLMID     uuid.NullUUID `db:"entity_extraction_llm_id" json:"entityExtractionLlmId"`
-	DefaultEvalJudgeLLMID     uuid.NullUUID `db:"default_eval_judge_llm_id" json:"defaultEvalJudgeLlmId"`
-	EvalHardGateEnabled       bool          `db:"eval_hard_gate_enabled" json:"evalHardGateEnabled"`
-	SmtpHost                  string        `db:"smtp_host" json:"smtpHost"`
-	SmtpPort                  int32         `db:"smtp_port" json:"smtpPort"`
-	SmtpTLS                   bool          `db:"smtp_tls" json:"smtpTls"`
-	SmtpFrom                  string        `db:"smtp_from" json:"smtpFrom"`
-	SmtpUsername              string        `db:"smtp_username" json:"smtpUsername"`
-	TokenQuotaWarnPercent     int32         `db:"token_quota_warn_percent" json:"tokenQuotaWarnPercent"`
-	HnswPartialMinChunks      int32         `db:"hnsw_partial_min_chunks" json:"hnswPartialMinChunks"`
-	KnowledgeDownloadMaxBytes int64         `db:"knowledge_download_max_bytes" json:"knowledgeDownloadMaxBytes"`
-	SmtpPasswordEnc           []byte        `db:"smtp_password_enc" json:"smtpPasswordEnc"`
-	AlertDefaultRecipients    []byte        `db:"alert_default_recipients" json:"alertDefaultRecipients"`
-	AlertRules                []byte        `db:"alert_rules" json:"alertRules"`
+	CurrentEmbeddingModel         pgtype.Text   `db:"current_embedding_model" json:"currentEmbeddingModel"`
+	PendingEmbeddingModel         pgtype.Text   `db:"pending_embedding_model" json:"pendingEmbeddingModel"`
+	LogLevel                      string        `db:"log_level" json:"logLevel"`
+	MaxConcurrentUpstream         int32         `db:"max_concurrent_upstream" json:"maxConcurrentUpstream"`
+	DefaultChunkSize              int32         `db:"default_chunk_size" json:"defaultChunkSize"`
+	DefaultChunkOverlap           int32         `db:"default_chunk_overlap" json:"defaultChunkOverlap"`
+	HnswM                         int32         `db:"hnsw_m" json:"hnswM"`
+	HnswEfConstruction            int32         `db:"hnsw_ef_construction" json:"hnswEfConstruction"`
+	HnswEfSearch                  int32         `db:"hnsw_ef_search" json:"hnswEfSearch"`
+	RateLimitEnabled              bool          `db:"rate_limit_enabled" json:"rateLimitEnabled"`
+	RateLimitPerMinute            int32         `db:"rate_limit_per_minute" json:"rateLimitPerMinute"`
+	BrandingName                  pgtype.Text   `db:"branding_name" json:"brandingName"`
+	BrandingLogoURL               pgtype.Text   `db:"branding_logo_url" json:"brandingLogoUrl"`
+	LLMProviderDefaults           []byte        `db:"llm_provider_defaults" json:"llmProviderDefaults"`
+	DashboardStatsHours           int32         `db:"dashboard_stats_hours" json:"dashboardStatsHours"`
+	KnowledgeS3MaxObjects         int32         `db:"knowledge_s3_max_objects" json:"knowledgeS3MaxObjects"`
+	KnowledgeS3MaxEnqueue         int32         `db:"knowledge_s3_max_enqueue" json:"knowledgeS3MaxEnqueue"`
+	KnowledgeS3EnqueueBatch       int32         `db:"knowledge_s3_enqueue_batch" json:"knowledgeS3EnqueueBatch"`
+	KnowledgeIngestMaxPending     int32         `db:"knowledge_ingest_max_pending" json:"knowledgeIngestMaxPending"`
+	DefaultUserTokenQuota         []byte        `db:"default_user_token_quota" json:"defaultUserTokenQuota"`
+	DefaultAgentTokenQuota        []byte        `db:"default_agent_token_quota" json:"defaultAgentTokenQuota"`
+	DefaultLLMTokenQuota          []byte        `db:"default_llm_token_quota" json:"defaultLlmTokenQuota"`
+	TokenQuotaTimezone            string        `db:"token_quota_timezone" json:"tokenQuotaTimezone"`
+	ExtractionMode                string        `db:"extraction_mode" json:"extractionMode"`
+	ExtractionOcrEnabled          bool          `db:"extraction_ocr_enabled" json:"extractionOcrEnabled"`
+	ExtractionOcrLLMID            uuid.NullUUID `db:"extraction_ocr_llm_id" json:"extractionOcrLlmId"`
+	ExtractionOcrConfig           []byte        `db:"extraction_ocr_config" json:"extractionOcrConfig"`
+	ExtractionMaxBytes            int64         `db:"extraction_max_bytes" json:"extractionMaxBytes"`
+	MaxConcurrentJobs             int32         `db:"max_concurrent_jobs" json:"maxConcurrentJobs"`
+	JobRetentionDays              int32         `db:"job_retention_days" json:"jobRetentionDays"`
+	AutoscalingConfig             []byte        `db:"autoscaling_config" json:"autoscalingConfig"`
+	BrandTheme                    []byte        `db:"brand_theme" json:"brandTheme"`
+	ShowPoweredBy                 bool          `db:"show_powered_by" json:"showPoweredBy"`
+	EntityExtractionLLMID         uuid.NullUUID `db:"entity_extraction_llm_id" json:"entityExtractionLlmId"`
+	DefaultEvalJudgeLLMID         uuid.NullUUID `db:"default_eval_judge_llm_id" json:"defaultEvalJudgeLlmId"`
+	EvalHardGateEnabled           bool          `db:"eval_hard_gate_enabled" json:"evalHardGateEnabled"`
+	SmtpHost                      string        `db:"smtp_host" json:"smtpHost"`
+	SmtpPort                      int32         `db:"smtp_port" json:"smtpPort"`
+	SmtpTLS                       bool          `db:"smtp_tls" json:"smtpTls"`
+	SmtpFrom                      string        `db:"smtp_from" json:"smtpFrom"`
+	SmtpUsername                  string        `db:"smtp_username" json:"smtpUsername"`
+	TokenQuotaWarnPercent         int32         `db:"token_quota_warn_percent" json:"tokenQuotaWarnPercent"`
+	HnswPartialMinChunks          int32         `db:"hnsw_partial_min_chunks" json:"hnswPartialMinChunks"`
+	KnowledgeDownloadMaxBytes     int64         `db:"knowledge_download_max_bytes" json:"knowledgeDownloadMaxBytes"`
+	DataProductBindRequiresPassed bool          `db:"data_product_bind_requires_passed" json:"dataProductBindRequiresPassed"`
+	SmtpPasswordEnc               []byte        `db:"smtp_password_enc" json:"smtpPasswordEnc"`
+	AlertDefaultRecipients        []byte        `db:"alert_default_recipients" json:"alertDefaultRecipients"`
+	AlertRules                    []byte        `db:"alert_rules" json:"alertRules"`
 }
 
 func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error) {
@@ -401,6 +406,7 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		arg.TokenQuotaWarnPercent,
 		arg.HnswPartialMinChunks,
 		arg.KnowledgeDownloadMaxBytes,
+		arg.DataProductBindRequiresPassed,
 		arg.SmtpPasswordEnc,
 		arg.AlertDefaultRecipients,
 		arg.AlertRules,
@@ -470,6 +476,7 @@ func (q *Queries) UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsPa
 		&i.HnswPartialMinChunks,
 		&i.KnowledgeDownloadMaxBytes,
 		&i.SmtpPasswordVaultID,
+		&i.DataProductBindRequiresPassed,
 	)
 	return i, err
 }

@@ -86,3 +86,26 @@ func TestMetricContractMapAndAnchors(t *testing.T) {
 		t.Fatal("non-production metric must not expose contract")
 	}
 }
+
+func TestContractRefusal(t *testing.T) {
+	dp := db.GratiaDataProduct{Name: "sales", ValidationStatus: "failed", ConsumptionPolicy: "refuse"}
+	out, refused := contractRefusal(dp, "list_records")
+	if !refused {
+		t.Fatal("expected refusal")
+	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(out), &m); err != nil {
+		t.Fatal(err)
+	}
+	if m["ok"] != false || m["error"].(map[string]any)["code"] != "data_contract_failed" {
+		t.Fatalf("payload=%v", m)
+	}
+	dp.ConsumptionPolicy = "warn"
+	if _, refused := contractRefusal(dp, "list_records"); refused {
+		t.Fatal("warn must not refuse")
+	}
+	dp.ConsumptionPolicy, dp.ValidationStatus = "refuse", "degraded"
+	if _, refused := contractRefusal(dp, "list_records"); refused {
+		t.Fatal("degraded must not refuse")
+	}
+}

@@ -183,6 +183,39 @@ func (q *Queries) ListDirectToolsForAgent(ctx context.Context, agentID uuid.UUID
 	return items, nil
 }
 
+const listDisabledDirectToolsForAgent = `-- name: ListDisabledDirectToolsForAgent :many
+SELECT t.id, t.name, t.tool_type FROM gratia.tools t
+JOIN gratia.agent_tools at ON at.tool_id = t.id
+WHERE at.agent_id = $1 AND t.enabled = false
+ORDER BY t.name
+`
+
+type ListDisabledDirectToolsForAgentRow struct {
+	ID       uuid.UUID `db:"id" json:"id"`
+	Name     string    `db:"name" json:"name"`
+	ToolType string    `db:"tool_type" json:"toolType"`
+}
+
+func (q *Queries) ListDisabledDirectToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]ListDisabledDirectToolsForAgentRow, error) {
+	rows, err := q.db.Query(ctx, listDisabledDirectToolsForAgent, agentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDisabledDirectToolsForAgentRow{}
+	for rows.Next() {
+		var i ListDisabledDirectToolsForAgentRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.ToolType); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEffectiveToolsForAgent = `-- name: ListEffectiveToolsForAgent :many
 SELECT DISTINCT t.id, t.name, t.tool_type, t.description, t.config, t.enabled, t.created_at, t.updated_at, t.group_id, t.tags FROM gratia.tools t
 WHERE t.enabled = true

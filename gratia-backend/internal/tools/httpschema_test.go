@@ -46,3 +46,17 @@ func TestInputSchemaFromToolConfig(t *testing.T) {
 		t.Fatalf("schema=%v", s)
 	}
 }
+
+func TestValidateInvokeArgs_FullJSONSchema(t *testing.T) {
+	schema := map[string]interface{}{
+		"type":       "object",
+		"required":   []interface{}{"n"},
+		"properties": map[string]interface{}{"n": map[string]interface{}{"type": "integer"}},
+	}
+	if err := ValidateInvokeArgs([]byte(`{"n":"x"}`), schema); err == nil {
+		t.Fatal("wrong type must fail, not only missing required")
+	}
+	if err := ValidateInvokeArgs([]byte(`{"n":2}`), schema); err != nil {
+		t.Fatalf("valid: %v", err)
+	}
+}

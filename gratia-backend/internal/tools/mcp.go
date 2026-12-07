@@ -116,6 +116,12 @@ func MCPTool(ctx context.Context, queries *db.Queries, row db.GratiaTool) (agent
 				MCPCommand: cfg.MCPToolName,
 			})
 			ctx = agents.WithToolInvocationTool(ctx, toolID, toolName)
+			// Full JSON Schema at every entry (agent, HITL resume, sandbox, HTTP invoke); empty schema keeps legacy behaviour.
+			if len(cfg.InputSchema) > 0 {
+				if verr := agents.ValidateToolArguments(cfg.InputSchema, string(args)); verr != nil {
+					return "", fmt.Errorf("invalid tool arguments: %w", verr)
+				}
+			}
 			return callMCPTool(ctx, queries, cfg, args)
 		},
 	}, nil

@@ -383,6 +383,9 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		ResourceID: agent.ID.String(), ResourceName: agent.Indicator,
 		Summary: "updated agent via API",
 	})
+	if existing.Enabled != agent.Enabled {
+		auditAgentHalt(ctx, queries, agent)
+	}
 	// Legacy direct update: keep the current live version snapshot honest
 	// (plan §5) so eval stamping reflects the real served config.
 	agentversions.LegacyUpdate(ctx, queries, agent)
@@ -498,9 +501,14 @@ func applyAgentToolGroupBindings(ctx context.Context, agentID uuid.UUID, raw []s
 // validateDataProductBindings enforces the data contract binding policy
 // (PLAN_DATA_CONTRACTS.md §4.2): every bound data product must exist and be
 // in production/published. Returns a soft warning when a bound product's
-// contract is currently failing, so the UI can surface it without blocking.
+// contract is currently failing (policy=warn), so the UI can surface it without blocking;
+// policy=refuse or app_settings.data_product_bind_requires_passed make it a hard error.
 func validateDataProductBindings(ctx context.Context, queries *db.Queries, ids []uuid.UUID) (error, string) {
 	warn := ""
+	requirePassed := false
+	if st, serr := queries.GetAppSettings(ctx); serr == nil {
+		requirePassed = st.DataProductBindRequiresPassed
+	}
 	for _, id := range ids {
 		dp, err := queries.GetDataProductByID(ctx, id)
 		if err != nil {
@@ -508,6 +516,9 @@ func validateDataProductBindings(ctx context.Context, queries *db.Queries, ids [
 		}
 		if !dataproducts.IsProductionStatus(dp.Status) {
 			return errors.New("data_product_ids must be production/published"), ""
+		}
+		if reason := dataproducts.BindRejection(dp.DisplayName, dp.ValidationStatus, dp.ConsumptionPolicy, requirePassed); reason != "" {
+			return errors.New(reason), ""
 		}
 		if dp.ValidationStatus == "failed" && warn == "" {
 			warn = "bound data product '" + dp.DisplayName + "' has a failing data contract"

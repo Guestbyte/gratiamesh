@@ -3,10 +3,13 @@ package tools
 import (
 	"encoding/json"
 	"fmt"
+
+	"gratia/internal/agents"
 )
 
 // ValidateInvokeArgs checks the HTTP body against optional MCP input_schema.
-// D15: no schema → body must be a JSON object; with schema → required keys present.
+// D15: no schema → body must be a JSON object; with schema → full JSON Schema
+// validation, the same as the agent path (agents.ValidateToolArguments).
 func ValidateInvokeArgs(args json.RawMessage, inputSchema map[string]interface{}) error {
 	if len(args) == 0 {
 		args = []byte("{}")
@@ -21,17 +24,7 @@ func ValidateInvokeArgs(args json.RawMessage, inputSchema map[string]interface{}
 	if len(inputSchema) == 0 {
 		return nil
 	}
-	required, _ := inputSchema["required"].([]interface{})
-	for _, r := range required {
-		key, ok := r.(string)
-		if !ok || key == "" {
-			continue
-		}
-		if _, exists := obj[key]; !exists {
-			return fmt.Errorf("missing required argument %q", key)
-		}
-	}
-	return nil
+	return agents.ValidateToolArguments(inputSchema, string(args))
 }
 
 // InputSchemaFromToolConfig extracts input_schema from MCP tool config JSON.

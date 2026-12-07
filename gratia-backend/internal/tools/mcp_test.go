@@ -236,3 +236,20 @@ func TestRecordToolInvocation_WithQueriesRequiresDB(t *testing.T) {
 type fmtError string
 
 func (e fmtError) Error() string { return string(e) }
+
+func TestMCPToolRunRejectsSchemaViolationBeforeCall(t *testing.T) {
+	row := db.GratiaTool{
+		ID:   uuid.New(),
+		Name: "typed",
+		Config: []byte(`{"mcp_server_name":"s","mcp_tool_name":"t","input_schema":` +
+			`{"type":"object","required":["n"],"properties":{"n":{"type":"integer"}}}}`),
+	}
+	tool, err := MCPTool(context.Background(), nil, row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = tool.Run(context.Background(), json.RawMessage(`{"n":"not-int"}`))
+	if err == nil || !strings.Contains(err.Error(), "invalid tool arguments") {
+		t.Fatalf("expected schema rejection, got %v", err)
+	}
+}

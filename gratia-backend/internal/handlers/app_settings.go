@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/alerts"
 	"gratia/internal/appsettings"
+	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/cryptoenvelope"
 	"gratia/internal/db"
@@ -84,6 +85,8 @@ type AppSettingsResponse struct {
 	AlertDefaultRecipients json.RawMessage `json:"alert_default_recipients"`
 	// Alert rules (PLAN_ALERTS D2/D5): fixed pack toggles + params.
 	AlertRules json.RawMessage `json:"alert_rules"`
+	// DataProductBindRequiresPassed: reject agent binds of data products with a failed contract.
+	DataProductBindRequiresPassed bool `json:"data_product_bind_requires_passed"`
 	// BifrostMirrorRequired is true when at least one enabled provider uses upstream=bifrost.
 	BifrostMirrorRequired bool `json:"bifrost_mirror_required"`
 }
@@ -152,6 +155,7 @@ func appSettingsFromRow(row db.GratiaAppSetting) AppSettingsResponse {
 		AlertDefaultRecipients: emptyJSONB(row.AlertDefaultRecipients),
 		AlertRules:             emptyJSONB(row.AlertRules),
 	}
+	resp.DataProductBindRequiresPassed = row.DataProductBindRequiresPassed
 	if row.ExtractionOcrLLMID.Valid {
 		resp.ExtractionOCRLLMID = row.ExtractionOcrLLMID.UUID.String()
 	}
@@ -319,6 +323,14 @@ func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/app_settings", err)
 		return
+	}
+
+	if row.DataProductBindRequiresPassed != updated.DataProductBindRequiresPassed {
+		audit.Record(r.Context(), queries, audit.Event{
+			Action: "settings.data_product_bind_gate", ResourceType: "app_settings",
+			Summary: "changed data_product_bind_requires_passed",
+			Detail:  map[string]any{"to": updated.DataProductBindRequiresPassed},
+		})
 	}
 
 	if patch.EvalOperationalConfig != nil {

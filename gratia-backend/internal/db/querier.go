@@ -422,6 +422,7 @@ type Querier interface {
 	ListAgentVersionEvals(ctx context.Context, targetAgentID uuid.NullUUID) ([]ListAgentVersionEvalsRow, error)
 	ListAgentVersions(ctx context.Context, agentID uuid.UUID) ([]GratiaAgentVersion, error)
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
+	ListAgentsByDataProduct(ctx context.Context, dollar_1 uuid.UUID) ([]ListAgentsByDataProductRow, error)
 	ListAgentsForLLM(ctx context.Context, llmID uuid.NullUUID) ([]ListAgentsForLLMRow, error)
 	ListAlertFirings(ctx context.Context, arg ListAlertFiringsParams) ([]GratiaAlertFiring, error)
 	ListAlertFiringsForResource(ctx context.Context, arg ListAlertFiringsForResourceParams) ([]GratiaAlertFiring, error)
@@ -456,6 +457,7 @@ type Querier interface {
 	ListDatasources(ctx context.Context) ([]GratiaDatasource, error)
 	ListDatasourcesWithPlainSecrets(ctx context.Context, limit int32) ([]ListDatasourcesWithPlainSecretsRow, error)
 	ListDirectToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaTool, error)
+	ListDisabledDirectToolsForAgent(ctx context.Context, agentID uuid.UUID) ([]ListDisabledDirectToolsForAgentRow, error)
 	ListDiscoveryFindingsByKnowledge(ctx context.Context, arg ListDiscoveryFindingsByKnowledgeParams) ([]GratiaDiscoveryFinding, error)
 	ListDiscoveryRunsByKnowledge(ctx context.Context, arg ListDiscoveryRunsByKnowledgeParams) ([]GratiaDiscoveryRun, error)
 	ListDueConfigExportSchedules(ctx context.Context, limit int32) ([]GratiaConfigExportSchedule, error)
@@ -620,6 +622,7 @@ type Querier interface {
 	SealLLMProviderAPIKey(ctx context.Context, arg SealLLMProviderAPIKeyParams) error
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
 	SetAgentChannelKey(ctx context.Context, arg SetAgentChannelKeyParams) (GratiaAgentChannel, error)
+	SetAgentEnabled(ctx context.Context, arg SetAgentEnabledParams) (GratiaAgent, error)
 	SetAgentLLMByIndicator(ctx context.Context, arg SetAgentLLMByIndicatorParams) (int64, error)
 	SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiveVersionNumberParams) (GratiaAgent, error)
 	SetAgentSponsor(ctx context.Context, arg SetAgentSponsorParams) (GratiaAgent, error)
@@ -684,6 +687,8 @@ type Querier interface {
 	UpdateDataAgentStatus(ctx context.Context, arg UpdateDataAgentStatusParams) (GratiaDataAgent, error)
 	UpdateDataProductAttributeSchema(ctx context.Context, arg UpdateDataProductAttributeSchemaParams) (GratiaDataProduct, error)
 	UpdateDataProductCertify(ctx context.Context, arg UpdateDataProductCertifyParams) (GratiaDataProduct, error)
+	UpdateDataProductContractOps(ctx context.Context, arg UpdateDataProductContractOpsParams) (GratiaDataProduct, error)
+	UpdateDataProductLastMaterialize(ctx context.Context, arg UpdateDataProductLastMaterializeParams) error
 	UpdateDataProductMetricContract(ctx context.Context, arg UpdateDataProductMetricContractParams) (GratiaDataProduct, error)
 	UpdateDataProductPendingFields(ctx context.Context, arg UpdateDataProductPendingFieldsParams) (GratiaDataProduct, error)
 	UpdateDataProductProductKey(ctx context.Context, arg UpdateDataProductProductKeyParams) (GratiaDataProduct, error)

@@ -125,6 +125,7 @@ func appSettingsView(row db.GratiaAppSetting) map[string]any {
 		"show_powered_by":              row.ShowPoweredBy,
 		"eval_hard_gate_enabled":       row.EvalHardGateEnabled,
 	}
+	out["data_product_bind_requires_passed"] = row.DataProductBindRequiresPassed
 	if q := settingsQuotaAny(row.DefaultUserTokenQuota); q != nil {
 		out["default_user_token_quota"] = q
 	}
@@ -202,6 +203,7 @@ func settingsPatchHasFields(p appsettings.Patch) bool {
 		p.EntityExtractionLLMID != nil ||
 		p.DefaultEvalJudgeLLMID != nil ||
 		p.EvalHardGateEnabled != nil ||
+		p.DataProductBindRequiresPassed != nil ||
 		p.AutoscalingConfig != nil ||
 		p.BrandTheme != nil ||
 		p.ShowPoweredBy != nil
@@ -232,6 +234,7 @@ func settingsPatchSummary(p appsettings.Patch) string {
 	add("extraction", p.ExtractionMode != nil || p.ExtractionOCREnabled != nil || p.ExtractionOCRLLMID != nil || p.ExtractionOCRConfig != nil || p.ExtractionMaxBytes != nil || p.EntityExtractionLLMID != nil)
 	add("default_eval_judge_llm_id", p.DefaultEvalJudgeLLMID != nil)
 	add("eval_hard_gate_enabled", p.EvalHardGateEnabled != nil)
+	add("data_product_bind_requires_passed", p.DataProductBindRequiresPassed != nil)
 	add("autoscaling_config", p.AutoscalingConfig != nil)
 	add("brand_theme", p.BrandTheme != nil)
 	add("show_powered_by", p.ShowPoweredBy != nil)

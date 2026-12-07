@@ -192,6 +192,22 @@ SET status = $2,
 WHERE id = $1
 RETURNING *;
 
+-- name: UpdateDataProductContractOps :one
+UPDATE gratia.data_products
+SET consumption_policy = COALESCE(sqlc.narg('consumption_policy'), consumption_policy),
+    fail_closed = COALESCE(sqlc.narg('fail_closed'), fail_closed),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: UpdateDataProductLastMaterialize :exec
+UPDATE gratia.data_products SET last_materialize = $2 WHERE id = $1;
+
+-- name: ListAgentsByDataProduct :many
+SELECT id, name, enabled FROM gratia.agents
+WHERE $1::uuid = ANY(data_product_ids)
+ORDER BY name;
+
 -- name: InsertDataLineage :one
 INSERT INTO gratia.data_lineage (
     data_product_id, source_type, source_id, source_name, transform

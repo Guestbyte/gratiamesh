@@ -176,7 +176,7 @@ SET attribute_schema = $2,
     version = COALESCE($4, version),
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields, consumption_policy, fail_closed, last_materialize
 `
 
 type UpdateDataProductAttributeSchemaParams struct {
@@ -221,6 +221,9 @@ func (q *Queries) UpdateDataProductAttributeSchema(ctx context.Context, arg Upda
 		&i.RecordsRelation,
 		&i.ProductKey,
 		&i.PendingFields,
+		&i.ConsumptionPolicy,
+		&i.FailClosed,
+		&i.LastMaterialize,
 	)
 	return i, err
 }
@@ -235,7 +238,7 @@ SET records_relation = $2,
     last_checked_at = now(),
     updated_at = now()
 WHERE id = $1
-RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields
+RETURNING id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields, consumption_policy, fail_closed, last_materialize
 `
 
 type UpdateDataProductRecordsRelationParams struct {
@@ -284,6 +287,9 @@ func (q *Queries) UpdateDataProductRecordsRelation(ctx context.Context, arg Upda
 		&i.RecordsRelation,
 		&i.ProductKey,
 		&i.PendingFields,
+		&i.ConsumptionPolicy,
+		&i.FailClosed,
+		&i.LastMaterialize,
 	)
 	return i, err
 }
