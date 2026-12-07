@@ -498,6 +498,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-07
+
+### Fixes
+
+- fix(ui): keep Halt danger button readable on hover in binding-health strip
+- fix(ui): hide "no dead bindings" copy when DP contract chips are present
+
 ## [0.22.0] - 2026-12-07
 
 ### Features

@@ -397,7 +397,11 @@
   .g2-btn--danger {
     background: var(--g2-danger); border-color: var(--g2-danger); color: #fff;
   }
-  .g2-btn--danger:hover { filter: brightness(1.08); }
+  /* Keep filled danger colors on hover — plain .g2-btn:hover would wash text white-on-surface. */
+  .g2-btn--danger:hover {
+    background: var(--g2-danger); border-color: var(--g2-danger); color: #fff;
+    filter: brightness(1.08);
+  }
   .g2-btn--ghost { background: transparent; border-color: transparent; }
   .g2-btn--ghost:hover { background: var(--g2-surface-2); }
   .g2-btn--sm { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
