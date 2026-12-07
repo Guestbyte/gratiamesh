@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -91,4 +92,55 @@ func (s *stubLLM) Complete(ctx context.Context, req textgraphsvc.CompletionReque
 	s.calls++
 	s.last = req
 	return textgraphsvc.CompletionResponse{Content: s.content}, nil
+}
+
+func TestMaterializeCoerceFalsePreservesIdentifiers(t *testing.T) {
+	off := false
+	schema := dataproducts.AttributeSchema{
+		Fields: []dataproducts.AttributeField{
+			{Name: "sku", Type: "text", Coerce: &off},
+			{Name: "qty", Type: "int"},
+		},
+	}
+	csv := extractCSVRecords("sku,qty\n00042,3\n", schema)
+	if len(csv) != 1 || csv[0]["sku"] != "00042" {
+		t.Fatalf("csv=%#v", csv)
+	}
+	js := extractJSONRecords(`[{"sku":"00042","qty":3},{"sku":12345678901234567890,"qty":1}]`, schema)
+	if len(js) != 2 || js[0]["sku"] != "00042" || js[1]["sku"] != "12345678901234567890" {
+		t.Fatalf("json=%#v", js)
+	}
+	if js[0]["qty"] != float64(3) {
+		t.Fatalf("qty must keep legacy float64: %#v", js[0]["qty"])
+	}
+	llm, err := parseMaterializeLLMRecords(`{"records":[{"sku":7,"qty":2}]}`, schema)
+	if err != nil || len(llm) != 1 || llm[0]["sku"] != "7" {
+		t.Fatalf("llm=%#v err=%v", llm, err)
+	}
+	sys, user := buildMaterializeExtractPrompts(schema, "f.txt", "x")
+	if !strings.Contains(sys, "verbatim") || !strings.Contains(user, `"verbatim":true`) {
+		t.Fatal("prompt must flag verbatim fields")
+	}
+}
+
+func TestMaterializeSummaryVerdict(t *testing.T) {
+	cases := []struct {
+		s    materializeSummary
+		fail bool
+		res  string
+	}{
+		{materializeSummary{OK: 3}, false, "ok"},
+		{materializeSummary{OK: 3, Fail: 1}, false, "partial"},
+		{materializeSummary{OK: 3, Fail: 1, FailClosed: true}, true, "partial"},
+		{materializeSummary{OK: 3, FailClosed: true}, false, "ok"},
+	}
+	for i, c := range cases {
+		err := c.s.verdict()
+		if (err != nil) != c.fail || c.s.result() != c.res {
+			t.Fatalf("case %d: err=%v result=%s", i, err, c.s.result())
+		}
+		if err != nil && !errors.Is(err, ErrPermanent) {
+			t.Fatalf("case %d: not permanent", i)
+		}
+	}
 }

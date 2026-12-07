@@ -67,3 +67,6 @@ SET require_literal_quotes = sqlc.arg('require_literal_quotes')::boolean,
 WHERE id = sqlc.arg('id')
 RETURNING *;
 
+
+-- name: SetAgentEnabled :one
+UPDATE gratia.agents SET enabled = $2, updated_at = now() WHERE id = $1 RETURNING *;

@@ -293,6 +293,8 @@ type GratiaAppSetting struct {
 	// Max bytes per remote knowledge file download (Microsoft 365, Drive, …). Default 50 MiB.
 	KnowledgeDownloadMaxBytes int64         `db:"knowledge_download_max_bytes" json:"knowledgeDownloadMaxBytes"`
 	SmtpPasswordVaultID       uuid.NullUUID `db:"smtp_password_vault_id" json:"smtpPasswordVaultId"`
+	// When true, binding a data product with validation_status=failed to an agent is rejected.
+	DataProductBindRequiresPassed bool `db:"data_product_bind_requires_passed" json:"dataProductBindRequiresPassed"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).
@@ -576,6 +578,12 @@ type GratiaDataProduct struct {
 	RecordsRelation  pgtype.Text `db:"records_relation" json:"recordsRelation"`
 	ProductKey       pgtype.Text `db:"product_key" json:"productKey"`
 	PendingFields    []byte      `db:"pending_fields" json:"pendingFields"`
+	// Agent runtime when validation_status=failed: warn (default) or refuse (tools return data_contract_failed).
+	ConsumptionPolicy string `db:"consumption_policy" json:"consumptionPolicy"`
+	// When true, MaterializeRecordsJob errors when any document fails the attribute schema.
+	FailClosed bool `db:"fail_closed" json:"failClosed"`
+	// Last MaterializeRecordsJob summary: {at, ok, fail, skipped, fail_closed}.
+	LastMaterialize []byte `db:"last_materialize" json:"lastMaterialize"`
 }
 
 type GratiaDataProductReconciliation struct {

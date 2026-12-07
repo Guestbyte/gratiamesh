@@ -494,6 +494,7 @@ func dataProductToMap(row db.GratiaDataProduct) map[string]any {
 		pending = []any{}
 	}
 	m["pending_fields"] = pending
+	dpExtraFields(m, row)
 	if row.OwnerUserID.Valid {
 		m["owner_user_id"] = row.OwnerUserID.UUID
 	}

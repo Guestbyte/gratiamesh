@@ -22,6 +22,10 @@ var (
 		Name: "gratia_di_discover_runs_total",
 		Help: "Data Intelligence discover job outcomes",
 	}, []string{"result"})
+	dpContractRefused = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "gratia_data_contract_refused_total",
+		Help: "Agent tool calls refused because a bound data product contract is failing (consumption_policy=refuse)",
+	}, []string{"tool", "status"})
 	dpPendingFieldOps = promauto.NewCounterVec(prometheus.CounterOpts{
 		Name: "gratia_data_product_pending_field_total",
 		Help: "Pending schema field accept/reject operations",
@@ -44,4 +48,8 @@ func IncDIDiscoverRun(result string) {
 
 func IncDataProductPendingField(op string) {
 	dpPendingFieldOps.WithLabelValues(op).Inc()
+}
+
+func IncDataContractRefused(tool, status string) {
+	dpContractRefused.WithLabelValues(tool, status).Inc()
 }

@@ -52,3 +52,15 @@ func TestExternalKeyNatural(t *testing.T) {
 		t.Fatalf("got %s", k3)
 	}
 }
+
+func TestValidateAttributeSchemaCoerceFalseRequiresText(t *testing.T) {
+	off := false
+	ok := AttributeSchema{Fields: []AttributeField{{Name: "sku", Type: "text", Coerce: &off}}}
+	if err := ValidateAttributeSchema(ok); err != nil {
+		t.Fatal(err)
+	}
+	bad := AttributeSchema{Fields: []AttributeField{{Name: "qty", Type: "int", Coerce: &off}}}
+	if err := ValidateAttributeSchema(bad); err == nil {
+		t.Fatal("coerce=false on int must be rejected")
+	}
+}

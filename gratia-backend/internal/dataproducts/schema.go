@@ -45,7 +45,12 @@ type AttributeField struct {
 	PIIHandling  string `json:"pii_handling,omitempty"`
 	GlossaryTerm string `json:"glossary_term,omitempty"`
 	Ref          string `json:"ref,omitempty"`
+	// Coerce=false keeps identifier-like values verbatim (leading zeros, long digits); text only.
+	Coerce *bool `json:"coerce,omitempty"`
 }
+
+// CoerceEnabled reports whether extractors may reinterpret the value (default true).
+func (f AttributeField) CoerceEnabled() bool { return f.Coerce == nil || *f.Coerce }
 
 // AttributeSchema is the catalog contract for DP records (not the row store).
 type AttributeSchema struct {
@@ -117,6 +122,9 @@ func ValidateAttributeSchema(s AttributeSchema) error {
 		}
 		if canon == "jsonb" {
 			jsonbCount++
+		}
+		if !f.CoerceEnabled() && canon != "text" {
+			return fmt.Errorf("attribute_schema.fields[%d]: coerce=false requires type text", i)
 		}
 	}
 	if jsonbCount > 1 {

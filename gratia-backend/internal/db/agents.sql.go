@@ -383,6 +383,63 @@ func (q *Queries) ListAgents(ctx context.Context, arg ListAgentsParams) ([]Grati
 	return items, nil
 }
 
+const setAgentEnabled = `-- name: SetAgentEnabled :one
+UPDATE gratia.agents SET enabled = $2, updated_at = now() WHERE id = $1 RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes
+`
+
+type SetAgentEnabledParams struct {
+	ID      uuid.UUID `db:"id" json:"id"`
+	Enabled bool      `db:"enabled" json:"enabled"`
+}
+
+func (q *Queries) SetAgentEnabled(ctx context.Context, arg SetAgentEnabledParams) (GratiaAgent, error) {
+	row := q.db.QueryRow(ctx, setAgentEnabled, arg.ID, arg.Enabled)
+	var i GratiaAgent
+	err := row.Scan(
+		&i.ID,
+		&i.Indicator,
+		&i.Name,
+		&i.AgentType,
+		&i.LLMProviderID,
+		&i.SystemPrompt,
+		&i.Enabled,
+		&i.AvatarURL,
+		&i.KnowledgeIds,
+		&i.ChatMemoryLimit,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LLMID,
+		&i.Description,
+		&i.Temperature,
+		&i.AvatarStorageKey,
+		&i.OrchestrationConfig,
+		&i.RagMode,
+		&i.TokenQuota,
+		&i.RunBudget,
+		&i.RequireRagCitation,
+		&i.DataProductIds,
+		&i.GlossaryIds,
+		&i.ReasoningEffort,
+		&i.ContextPolicy,
+		&i.EvalSuiteID,
+		&i.DraftConfig,
+		&i.DraftSavedAt,
+		&i.DraftSavedBy,
+		&i.LiveVersionNumber,
+		&i.ToolHitl,
+		&i.PiiPolicy,
+		&i.SponsorID,
+		&i.SponsorInferred,
+		&i.SponsorOrphaned,
+		&i.StreamResponses,
+		&i.ShowExecutionSteps,
+		&i.ToolPolicy,
+		&i.OutputSchema,
+		&i.RequireLiteralQuotes,
+	)
+	return i, err
+}
+
 const updateAgent = `-- name: UpdateAgent :one
 UPDATE gratia.agents
 SET name = $2, agent_type = $3, llm_id = $4, description = $5, system_prompt = $6, temperature = $7, enabled = $8, avatar_url = $9, knowledge_ids = $10, chat_memory_limit = $11, orchestration_config = COALESCE($12::jsonb, orchestration_config), token_quota = $13, run_budget = $14, require_rag_citation = COALESCE($15, require_rag_citation), reasoning_effort = $16, context_policy = COALESCE($17::jsonb, context_policy), stream_responses = COALESCE($18, stream_responses), show_execution_steps = COALESCE($19, show_execution_steps), updated_at = now()

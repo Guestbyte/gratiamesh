@@ -9,6 +9,7 @@ import (
 	"gratia/internal/agents"
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
+	"gratia/internal/metrics"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -31,6 +32,16 @@ func CatalogTools(deps CatalogToolDeps) []agents.Tool {
 		lookupDefinitionTool(deps),
 		listCertifiedObjectsTool(deps),
 	}
+}
+
+// contractRefusal returns the structured refusal when dp's consumption policy blocks its current
+// validation_status; tool is the caller name used for the Prometheus label.
+func contractRefusal(dp db.GratiaDataProduct, tool string) (string, bool) {
+	if allow, _ := dataproducts.ConsumptionAllowed(dp.ValidationStatus, dp.ConsumptionPolicy); allow {
+		return "", false
+	}
+	metrics.IncDataContractRefused(tool, dp.ValidationStatus)
+	return dataproducts.RefusalJSON(dp.Name, dp.ValidationStatus), true
 }
 
 func lookupDefinitionTool(deps CatalogToolDeps) agents.Tool {
@@ -100,7 +111,11 @@ func lookupDefinitionTool(deps CatalogToolDeps) agents.Tool {
 			}
 			if g.DataProductID.Valid {
 				if dp, err := deps.Queries.GetDataProductByID(ctx, g.DataProductID.UUID); err == nil {
-					if m := metricContractMap(dp); m != nil {
+					if refusal, refused := contractRefusal(dp, "lookup_definition"); refused {
+						var r map[string]any
+						_ = json.Unmarshal([]byte(refusal), &r)
+						payload["metric_error"] = r["error"]
+					} else if m := metricContractMap(dp); m != nil {
 						payload["metric"] = m
 					}
 				}
@@ -134,6 +149,7 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 			kind := strings.ToLower(strings.TrimSpace(params.Kind))
 
 			items := make([]map[string]any, 0, 16)
+			refused := make([]json.RawMessage, 0)
 			includeDP := kind == "" || (kind != "glossary")
 			includeGloss := kind == "" || kind == "glossary"
 
@@ -150,6 +166,10 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 						continue
 					}
 					if kind != "" && kind != "glossary" && !strings.EqualFold(dp.Kind, kind) {
+						continue
+					}
+					if refusal, ok := contractRefusal(dp, "list_certified_objects"); ok {
+						refused = append(refused, json.RawMessage(refusal))
 						continue
 					}
 					item := map[string]any{
@@ -192,10 +212,15 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 				}
 			}
 
-			out, _ := json.Marshal(map[string]any{
-				"count": len(items),
-				"items": items,
-			})
+			res := map[string]any{"count": len(items), "items": items}
+			if len(refused) > 0 {
+				res["refused"] = refused
+				if len(items) == 0 {
+					res["ok"] = false
+					res["error"] = map[string]any{"code": dataproducts.CodeContractFailed}
+				}
+			}
+			out, _ := json.Marshal(res)
 			return string(out), nil
 		},
 	}

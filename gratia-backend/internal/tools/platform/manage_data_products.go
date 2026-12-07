@@ -356,6 +356,9 @@ func dpSummary(row db.GratiaDataProduct) map[string]any {
 		"records_enabled":  row.RecordsEnabled,
 		"pending_fields":   json.RawMessage(row.PendingFields),
 		"attribute_schema": json.RawMessage(row.AttributeSchema),
+		"validation_status": row.ValidationStatus,
+		"consumption_policy": row.ConsumptionPolicy,
+		"fail_closed": row.FailClosed,
 	}
 	if row.ProductKey.Valid {
 		m["product_key"] = row.ProductKey.String

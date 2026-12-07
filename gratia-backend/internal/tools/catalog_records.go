@@ -85,6 +85,9 @@ func listRecordsTool(deps CatalogToolDeps) agents.Tool {
 			if err != nil {
 				return "", err
 			}
+			if refusal, refused := contractRefusal(dp, "list_records"); refused {
+				return refusal, nil
+			}
 			store, err := storeForDP(dp)
 			if err != nil {
 				return "", err
@@ -126,6 +129,9 @@ func getRecordTool(deps CatalogToolDeps) agents.Tool {
 			dp, err := resolveBoundDP(ctx, deps, p.DataProduct)
 			if err != nil {
 				return "", err
+			}
+			if refusal, refused := contractRefusal(dp, "get_record"); refused {
+				return refusal, nil
 			}
 			store, err := storeForDP(dp)
 			if err != nil {
@@ -170,6 +176,9 @@ func upsertRecordTool(deps CatalogToolDeps) agents.Tool {
 			dp, err := resolveBoundDP(ctx, deps, p.DataProduct)
 			if err != nil {
 				return "", err
+			}
+			if refusal, refused := contractRefusal(dp, "upsert_record"); refused {
+				return refusal, nil
 			}
 			store, err := storeForDP(dp)
 			if err != nil {
@@ -216,6 +225,9 @@ func deleteRecordTool(deps CatalogToolDeps) agents.Tool {
 			dp, err := resolveBoundDP(ctx, deps, p.DataProduct)
 			if err != nil {
 				return "", err
+			}
+			if refusal, refused := contractRefusal(dp, "delete_record"); refused {
+				return refusal, nil
 			}
 			store, err := storeForDP(dp)
 			if err != nil {

@@ -57,6 +57,8 @@ type Patch struct {
 	DefaultEvalJudgeLLMID *json.RawMessage `json:"default_eval_judge_llm_id"`
 	// EvalHardGateEnabled blocks agent Update (409) when linked suite soft-gate fails.
 	EvalHardGateEnabled *bool `json:"eval_hard_gate_enabled"`
+	// DataProductBindRequiresPassed rejects agent binds of data products whose contract is failed.
+	DataProductBindRequiresPassed *bool `json:"data_product_bind_requires_passed"`
 	// EvalOperationalConfig global eval caps (max_cost_usd_per_run, max_concurrency).
 	EvalOperationalConfig *json.RawMessage `json:"eval_operational_config"`
 	AutoscalingConfig     *json.RawMessage `json:"autoscaling_config"`
@@ -215,6 +217,11 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		evalHardGate = *p.EvalHardGateEnabled
 	}
 
+	dpBindGate := row.DataProductBindRequiresPassed
+	if p.DataProductBindRequiresPassed != nil {
+		dpBindGate = *p.DataProductBindRequiresPassed
+	}
+
 	autoscalingCfg := row.AutoscalingConfig
 	if p.AutoscalingConfig != nil {
 		autoscalingCfg = normalizeAutoscalingConfig(*p.AutoscalingConfig)
@@ -338,6 +345,8 @@ func Apply(row db.GratiaAppSetting, p Patch) db.UpdateAppSettingsParams {
 		SmtpPasswordEnc:           nil, // handler sets when password provided
 		AlertDefaultRecipients:    alertRecipients,
 		AlertRules:                alertRules,
+
+		DataProductBindRequiresPassed: dpBindGate,
 	}
 }
 

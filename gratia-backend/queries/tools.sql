@@ -55,3 +55,9 @@ ON CONFLICT DO NOTHING;
 
 -- name: DeleteAgentTool :exec
 DELETE FROM gratia.agent_tools WHERE agent_id = $1 AND tool_id = $2;
+
+-- name: ListDisabledDirectToolsForAgent :many
+SELECT t.id, t.name, t.tool_type FROM gratia.tools t
+JOIN gratia.agent_tools at ON at.tool_id = t.id
+WHERE at.agent_id = $1 AND t.enabled = false
+ORDER BY t.name;

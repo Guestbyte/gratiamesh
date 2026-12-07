@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"gratia/internal/dataproducts"
@@ -77,9 +78,10 @@ func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
 	llmClient := w.llmClient()
 	modelID := resolveEntityExtractionModel(ctx, w.q, "")
 
-	upserted := 0
+	var sum materializeSummary
 	for _, doc := range docs {
 		if doc.Status != "ready" {
+			sum.Skipped++
 			continue
 		}
 		text := ""
@@ -87,11 +89,16 @@ func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
 			text = doc.ExtractedText.String
 		}
 		if strings.TrimSpace(text) == "" {
+			sum.Skipped++
 			continue
 		}
 		records := extractRecordsFromDoc(doc, schema, text)
 		if records == nil && needsLLMExtract(doc.FileName) {
 			records = extractRecordsViaLLM(ctx, llmClient, modelID, schema, doc.FileName, text)
+		}
+		if len(records) == 0 {
+			sum.Fail++
+			continue
 		}
 		if len(records) > materializeLLMMaxRecords {
 			log.Printf("[MaterializeRecordsJob] truncate doc=%s records=%d→%d", doc.ID, len(records), materializeLLMMaxRecords)
@@ -102,14 +109,53 @@ func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
 			ek := dataproducts.ExternalKeyFromValues(schema, vals, docID.String(), i)
 			if _, uerr := store.UpsertRecord(ctx, ek, vals, "ingest", &docID, nil); uerr != nil {
 				log.Printf("[MaterializeRecordsJob] upsert ek=%s: %v", ek, uerr)
+				sum.Fail++
 				continue
 			}
-			upserted++
+			sum.OK++
 			metrics.IncDataProductRecordsWrite("ingest")
 		}
 	}
-	metrics.IncDataProductMaterialize("ok")
-	log.Printf("[MaterializeRecordsJob] dp=%s knowledge=%s upserted=%d", dpID, kid, upserted)
+	sum.FailClosed = dp.FailClosed
+	if raw, merr := json.Marshal(sum.withTime()); merr == nil {
+		_ = w.q.UpdateDataProductLastMaterialize(ctx, db.UpdateDataProductLastMaterializeParams{ID: dpID, LastMaterialize: raw})
+	}
+	log.Printf("[MaterializeRecordsJob] dp=%s knowledge=%s ok=%d fail=%d skipped=%d", dpID, kid, sum.OK, sum.Fail, sum.Skipped)
+	if verr := sum.verdict(); verr != nil {
+		metrics.IncDataProductMaterialize("fail")
+		return verr
+	}
+	metrics.IncDataProductMaterialize(sum.result())
+	return nil
+}
+
+// materializeSummary counts one run: OK upserts, Fail (upsert errors + ready docs yielding no
+// records), Skipped (not ready / empty text). Persisted to data_products.last_materialize.
+type materializeSummary struct {
+	At         string `json:"at,omitempty"`
+	OK         int    `json:"ok"`
+	Fail       int    `json:"fail"`
+	Skipped    int    `json:"skipped"`
+	FailClosed bool   `json:"fail_closed"`
+}
+
+func (m materializeSummary) withTime() materializeSummary {
+	m.At = time.Now().UTC().Format(time.RFC3339)
+	return m
+}
+
+func (m materializeSummary) result() string {
+	if m.Fail > 0 {
+		return "partial"
+	}
+	return "ok"
+}
+
+// verdict is a permanent error when the DP is fail_closed and any failure occurred.
+func (m materializeSummary) verdict() error {
+	if m.FailClosed && m.Fail > 0 {
+		return fmt.Errorf("%w: materialize fail_closed: ok=%d fail=%d skipped=%d", ErrPermanent, m.OK, m.Fail, m.Skipped)
+	}
 	return nil
 }
 
@@ -182,6 +228,7 @@ func buildMaterializeExtractPrompts(schema dataproducts.AttributeSchema, fileNam
 		Description string `json:"description,omitempty"`
 		ExtractHint string `json:"extract_hint,omitempty"`
 		Required    bool   `json:"required,omitempty"`
+		Verbatim    bool   `json:"verbatim,omitempty"`
 	}
 	specs := make([]fieldSpec, 0, len(schema.Fields))
 	for _, f := range dataproducts.UserFieldsExcludingSystem(schema) {
@@ -191,13 +238,15 @@ func buildMaterializeExtractPrompts(schema dataproducts.AttributeSchema, fileNam
 			Description: f.Description,
 			ExtractHint: f.ExtractHint,
 			Required:    f.Required,
+			Verbatim:    !f.CoerceEnabled(),
 		})
 	}
 	schemaJSON, _ := json.Marshal(specs)
 	system = `You extract structured records from a document for a certified data product.
 Return ONLY JSON: {"records":[ {...}, ... ]} with at most 50 objects.
 Each object may ONLY use the field names from the schema. Omit unknown keys.
-Do not invent values; skip a field if not present in the text. Use null only when required and truly unknown.`
+Do not invent values; skip a field if not present in the text. Use null only when required and truly unknown.
+Fields marked "verbatim" are identifiers: return them as JSON strings exactly as written (keep leading zeros).`
 	user = fmt.Sprintf("File: %s\nSchema fields:\n%s\n\nDocument text:\n%s", fileName, string(schemaJSON), text)
 	return system, user
 }
@@ -207,10 +256,10 @@ func parseMaterializeLLMRecords(raw string, schema dataproducts.AttributeSchema)
 	var parsed struct {
 		Records []map[string]any `json:"records"`
 	}
-	if err := json.Unmarshal([]byte(stripped), &parsed); err != nil {
+	if err := decodeUseNumber(stripped, &parsed); err != nil {
 		// Tolerate a bare array.
 		var arr []map[string]any
-		if err2 := json.Unmarshal([]byte(stripped), &arr); err2 != nil {
+		if err2 := decodeUseNumber(stripped, &arr); err2 != nil {
 			return nil, fmt.Errorf("json: %w", err)
 		}
 		parsed.Records = arr
@@ -236,6 +285,7 @@ func parseMaterializeLLMRecords(raw string, schema dataproducts.AttributeSchema)
 			clean[kn] = v
 		}
 		if len(clean) > 0 {
+			dataproducts.NormalizeExtractedRow(schema, clean)
 			out = append(out, clean)
 		}
 		if len(out) >= materializeLLMMaxRecords {
@@ -328,7 +378,7 @@ func extractCSVRecords(text string, schema dataproducts.AttributeSchema) []map[s
 
 func extractJSONRecords(text string, schema dataproducts.AttributeSchema) []map[string]any {
 	var root any
-	if err := json.Unmarshal([]byte(text), &root); err != nil {
+	if err := decodeUseNumber(text, &root); err != nil {
 		return nil
 	}
 	var objs []map[string]any
@@ -354,6 +404,7 @@ func extractJSONRecords(text string, schema dataproducts.AttributeSchema) []map[
 			}
 		}
 		if len(row) > 0 {
+			dataproducts.NormalizeExtractedRow(schema, row)
 			out = append(out, row)
 		}
 		if len(out) >= materializeLLMMaxRecords {
@@ -361,6 +412,12 @@ func extractJSONRecords(text string, schema dataproducts.AttributeSchema) []map[
 		}
 	}
 	return out
+}
+
+func decodeUseNumber(text string, v any) error {
+	dec := json.NewDecoder(strings.NewReader(text))
+	dec.UseNumber()
+	return dec.Decode(v)
 }
 
 func splitCSVLine(line string) []string {
