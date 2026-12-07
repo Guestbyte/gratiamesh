@@ -726,14 +726,14 @@ export const prerender = true;
                 <span class="g2-badge g2-badge--warn" :title="t('agentEdit.untypedToolHint', 'No input schema: arguments are not field-checked')" x-text="t('agentEdit.untypedTool', 'untyped tool') + ': ' + tl.name" data-testid="v2-agent-edit-untyped-tool"></span>
               </template>
               <template x-for="d in (health?.data_products || [])" :key="'dp-' + d.id">
-                <span class="g2-badge" :class="d.blocked ? 'g2-badge--danger' : (d.validation_status === 'failed' ? 'g2-badge--warn' : 'g2-badge--neutral')"
+                <span class="g2-badge" :class="d.blocked ? 'g2-badge--danger' : (d.validation_status === 'failed' || d.validation_status === 'degraded' ? 'g2-badge--warn' : 'g2-badge--neutral')"
                   :title="(d.slo_summary?.claim?.has_freshness_rule ? 'fresh ≤ ' + d.slo_summary.claim.max_age_hours + 'h' : 'no freshness rule') + ' · measured: ' + d.validation_status"
                   x-text="(d.display_name || d.name) + ': ' + d.validation_status + ' / ' + d.consumption_policy + (d.blocked ? ' (refusing)' : '')"></span>
               </template>
               <template x-for="mid in (health?.missing_data_products || [])" :key="'miss-' + mid">
                 <span class="g2-badge g2-badge--danger" x-text="t('agentEdit.missingDp', 'missing data product') + ': ' + mid"></span>
               </template>
-              <span class="g2-cell-muted" x-show="health?.healthy" x-text="t('agentEdit.healthOk', 'No dead bindings or failing contracts.')"></span>
+              <span class="g2-cell-muted" x-show="health?.healthy && !(health?.dead_tools||[]).length && !(health?.untyped_tools||[]).length && !(health?.data_products||[]).length && !(health?.missing_data_products||[]).length" x-text="t('agentEdit.healthOk', 'No dead bindings or failing contracts.')"></span>
             </div>
           </div>
         </div>

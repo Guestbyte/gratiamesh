@@ -170,6 +170,7 @@
     .g2-btn--primary { background: var(--g2-brand); border-color: var(--g2-brand); color: #fff; }
     .g2-btn--primary:hover { background: var(--g2-brand-hover); border-color: var(--g2-brand-hover); }
     .g2-btn--danger { background: transparent; border-color: color-mix(in srgb, var(--g2-danger) 45%, transparent); color: var(--g2-danger); }
+    .g2-btn--danger-solid { background: var(--g2-danger); border-color: var(--g2-danger); color: #fff; }
 
     /* Help modal */
     .g2-overlay {
@@ -187,7 +188,8 @@
     .g2-dialog__text { margin: 0; font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.45; }
     .g2-dialog__footer { display: flex; justify-content: flex-end; gap: 0.5rem; padding: 0.85rem 1rem; border-top: 1px solid var(--g2-border); }
     .g2-cell-muted { color: var(--g2-text-3); font-size: 0.82rem; }
-    .g2-btn--danger:hover { background: color-mix(in srgb, var(--g2-danger) 12%, transparent); border-color: var(--g2-danger); }
+    .g2-btn--danger:hover { background: color-mix(in srgb, var(--g2-danger) 12%, transparent); border-color: var(--g2-danger); color: var(--g2-danger); }
+    .g2-btn--danger-solid:hover { background: color-mix(in srgb, var(--g2-danger) 85%, #000); border-color: color-mix(in srgb, var(--g2-danger) 85%, #000); color: #fff; }
     .g2-btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .g2-hidden-file { display: none; }
 
