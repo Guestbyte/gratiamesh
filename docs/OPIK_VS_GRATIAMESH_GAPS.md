@@ -9,7 +9,64 @@
 
 ---
 
-## 1. Executive take
+## 0. Resumen ejecutivo / veredicto
+
+### Veredicto (una frase)
+
+**Gratia no necesita “ser Opik”: ya tiene el loop de eval offline que Opik vende; lo que falta es profundidad de jueces/resultados, calidad online, y sobre todo contar y empaquetar esa capacidad al nivel de un README/docs de producto maduro.**
+
+### Qué está bien (no reinventar)
+
+| Activo Gratia | Por qué importa frente a Opik |
+|---------------|-------------------------------|
+| Datasets versionados → suites → runs async | Misma columna vertebral que Experiments/Test Suites |
+| Soft gate + hard gate en mutate de agente | Release control más “platform” que muchos eval-only tools |
+| `promptimprove` ligado a eval | Loop improve→re-eval sin portar GEPA/HRPO |
+| CLI `gratiamesh eval …` + PDF + schedules | Superficie operador ya usable |
+| Posicionamiento *governed context* + ARS/FinOps/RAG | Diferenciación real; Opik no compite ahí |
+
+### Dónde Opik gana (gaps reales)
+
+| Área | Gap | Impacto si no se cierra |
+|------|-----|-------------------------|
+| **Storytelling docs/README** | Eval enterrado; sin FAQ/compare; plan eval público roto/ausente | Adopter no “ve” prove-before-ship aunque exista |
+| **Catálogo de jueces** | Solo exact/contains/similarity + 3 LLM genéricos | RAG quality se improvisa con `llm_custom`; fricción y baja adopción |
+| **Resultados / compare** | Compare ≈ “vs last success”; sin leaderboard N runs ni promote failure→dataset | Menos iteración y menos golden-set hygiene |
+| **Anotación humana** | No hay cola mínima de labels vs judge | No se calibra el LLM-as-judge (confianza débil) |
+| **Online eval** | No hay score muestreado sobre traces de prod con el mismo rubric | Offline y prod divergen; Opik lo vende como “one judge, two harnesses” |
+| **Tracing como producto** | Runs internos + OTel opt-in | OK para plataforma; **no** perseguir SDK `@track` ni galería de frameworks |
+
+### Prioridad recomendada (sin implementar aún)
+
+1. **P0 docs** — `EVALUATION.md` + README (Evaluate / FAQ / compare corto) + arreglar links rotos → máximo ROI, riesgo mínimo.  
+2. **P1 jueces RAG nombrados + compare N + promote-to-dataset (+ score humano thin)** → cierra el “me gusta su propuesta de eval”.  
+3. **P2 online eval muestreado** — solo si ops/clientes piden drift en prod.  
+4. **No hacer** — clonar Opik Optimizer, Fern obligatorio, i18n README, BLEU/BERTScore battery, identidad “open LangSmith”.
+
+### Riesgo de no actuar
+
+- Producto **técnicamente más capaz** de lo que el README transmite → pérdida de adopción y de narrativa “prove with your data”.  
+- Suites que no miden hallucination/context fidelity con presets → eval ceremonial, no de calidad RAG.  
+- Sin online loop → el hard/soft gate protege el *save*, no la *producción*.
+
+### Riesgo de actuar mal
+
+- Perseguir tracing SDK / 50 integraciones → diluye Gratia y duplica Langfuse/Opik.  
+- Portar métricas Python enteras → deuda y superficie sin encaje en el worker Go.  
+- Online eval sin retención/PII claros sobre chunks → incidente de datos.
+
+### Decisión de producto sugerida
+
+| Pregunta | Respuesta analítica |
+|----------|---------------------|
+| ¿Copiar el producto Opik? | **No.** |
+| ¿Copiar su forma de explicar y su profundidad de eval/results? | **Sí, selectivo.** |
+| ¿Opik como complemento? | **Sí** — export OTel / coexistencia; Gratia = runtime gobernado, Opik = lab de observability si el cliente ya lo usa. |
+| ¿Próximo movimiento cuando se autorice build? | Solo **P0 docs**, luego P1 judges/results; P2 online con checklist de feature-surface. |
+
+---
+
+## 1. Executive take (matrix)
 
 | Lens | Opik | GratiaMesh today | Steal? |
 |------|------|------------------|--------|
