@@ -79,3 +79,6 @@ gratiamesh-internal/
 # Local agent scratch (drafts, session continuation — not product docs)
 .omo/
 .bare-migrate/
+
+# GratiaFactory (private meta-loop — never OSS)
+evolve/
