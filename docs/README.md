@@ -43,6 +43,19 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 
 ---
 
+## Evaluate and quality
+
+| Document | Description |
+|----------|-------------|
+| [`OPIK_VS_GRATIAMESH_GAPS.md`](OPIK_VS_GRATIAMESH_GAPS.md) | Gaps vs Opik (README/docs format + eval/results); prioritized backlog |
+| [`FLOWS.md`](FLOWS.md) | Includes eval sequence (`flows/evals.d2`) |
+| [`CLI.md`](CLI.md) | `gratiamesh eval …` (datasets, suites, runs, prompt-improve) |
+| [`AGENT_RELIABILITY_SCORE_METHODOLOGY.md`](AGENT_RELIABILITY_SCORE_METHODOLOGY.md) | ARS scoring method (platform reliability, not model leaderboard) |
+
+> User-facing eval hub (`EVALUATION.md`) is listed as a P0 gap in the Opik comparison doc.
+
+---
+
 ## Architecture and product
 
 | Document | Description |
@@ -53,6 +66,7 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | OSS scope |
 | [`WHY_GRATIAMESH.md`](WHY_GRATIAMESH.md) | Name (*gratia*), gratitude, learn-it-all |
 | [`GTM_POSITIONING.md`](GTM_POSITIONING.md) | GTM pillars + founder-tone note |
+| [`OPIK_VS_GRATIAMESH_GAPS.md`](OPIK_VS_GRATIAMESH_GAPS.md) | Opik docs/eval scan → packaging + eval enrichment gaps |
 | [`brand/README.md`](brand/README.md) | Brand / Grati mascot |
 | [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) | Deep Mesh & Core Glow palette |
 | [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md) | Admin Console UX/UI analysis + unification plan |
