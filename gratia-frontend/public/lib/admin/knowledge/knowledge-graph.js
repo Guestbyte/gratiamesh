@@ -78,11 +78,10 @@
               }
               this.docs = [];
             }
-            // Embedded DI (files) and legacy graph collections both show the Graph panel.
-            if (this.sourceType(this.detail) === 'graph' || this.diEnabled?.(this.detail)) {
+            // Lazy: Graph / findings / catalog load when their accordion is opened.
+            if (this.graphOpen && (this.sourceType(this.detail) === 'graph' || this.diEnabled?.(this.detail))) {
               await this.switchGraphTab(this.graphTab || 'nodes');
             }
-            // Lazy: findings/catalog load when their accordion is opened.
             if (this.discoveryProfile(this.detail) === 'off') {
               this.findings = [];
               this.findingsTotal = 0;

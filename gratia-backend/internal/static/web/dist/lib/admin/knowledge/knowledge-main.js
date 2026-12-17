@@ -473,7 +473,13 @@
         },
         jumpToSection(id) {
           if (!id) return;
-          // WordPress folds: open native <details>; Settings/Documents/Graph are always-open sections.
+          // WordPress folds: open native <details> (all sections are closable folds).
+          if (id === 'settings') this.settingsOpen = true;
+          if (id === 'documents') this.docsOpen = true;
+          if (id === 'graph') {
+            this.graphOpen = true;
+            if (this.switchGraphTab) this.switchGraphTab(this.graphTab || 'nodes');
+          }
           if (id === 'intelligence') {
             this.findingsOpen = true;
             if (!this.findings?.length && this.loadFindings) this.loadFindings();
@@ -540,7 +546,12 @@
           }
           this.openEdit(row);
           await this.openDetail(row);
-          this.settingsOpen = false;
+          // Settings fold stays open; sync native <details open> if Alpine re-rendered.
+          this.settingsOpen = true;
+          this.$nextTick(() => {
+            const el = document.getElementById('knowledge-settings');
+            if (el && el.tagName === 'DETAILS') el.open = true;
+          });
         },
 
         async load() {
@@ -1107,9 +1118,11 @@
           this.findingsOpen = false;
           this.findingsOffset = 0;
           this.docsOpen = false;
+          this.graphOpen = false;
           this.catalogOpen = false;
           this.snapshotsOpen = false;
-          this.settingsOpen = false;
+          this.ingestOpen = false;
+          this.settingsOpen = true; // Settings fold starts open
           this.initGraphSettingsFromDetail(k);
           await this.refreshDetail(k.id);
         },
