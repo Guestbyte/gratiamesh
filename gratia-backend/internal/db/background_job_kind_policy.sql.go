@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const getBackgroundJobKindPolicy = `-- name: GetBackgroundJobKindPolicy :one
@@ -74,6 +76,37 @@ func (q *Queries) ListBackgroundJobKindPolicies(ctx context.Context) ([]GratiaBa
 		return nil, err
 	}
 	return items, nil
+}
+
+const upsertBackgroundJobKindMaxRunning = `-- name: UpsertBackgroundJobKindMaxRunning :one
+INSERT INTO gratia.background_job_kind_policy (kind, description, max_running)
+VALUES ($1, COALESCE(NULLIF(trim($2), ''), ''), $3)
+ON CONFLICT (kind) DO UPDATE
+SET max_running = EXCLUDED.max_running,
+    updated_at = now()
+RETURNING kind, paused, description, updated_at, max_running, pause_reason, paused_by
+`
+
+type UpsertBackgroundJobKindMaxRunningParams struct {
+	Kind        string      `db:"kind" json:"kind"`
+	Description string      `db:"description" json:"description"`
+	MaxRunning  pgtype.Int4 `db:"max_running" json:"maxRunning"`
+}
+
+// max_running NULL = unlimited. Clamped by the Go caller (1–32 when set).
+func (q *Queries) UpsertBackgroundJobKindMaxRunning(ctx context.Context, arg UpsertBackgroundJobKindMaxRunningParams) (GratiaBackgroundJobKindPolicy, error) {
+	row := q.db.QueryRow(ctx, upsertBackgroundJobKindMaxRunning, arg.Kind, arg.Description, arg.MaxRunning)
+	var i GratiaBackgroundJobKindPolicy
+	err := row.Scan(
+		&i.Kind,
+		&i.Paused,
+		&i.Description,
+		&i.UpdatedAt,
+		&i.MaxRunning,
+		&i.PauseReason,
+		&i.PausedBy,
+	)
+	return i, err
 }
 
 const upsertBackgroundJobKindPolicy = `-- name: UpsertBackgroundJobKindPolicy :one

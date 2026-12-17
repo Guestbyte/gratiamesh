@@ -252,9 +252,10 @@ Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Scales **wor
 ### Job kind pause / LLM circuit
 
 - List policies: `GET /api/v1/admin/background-jobs/kinds` (`paused`, `paused_by`, `pause_reason`, `max_running`).
-- Manual pause/resume: `PATCH /api/v1/admin/background-jobs/kinds/{kind}` `{"paused":true|false}`.
-- On provider **402/403** (embed/extract), GratiaMesh auto-pauses `ExtractEntitiesJob` and `DiscoverKnowledgeJob` (`paused_by=circuit`). Ingest keeps running (text/chunks only). Clear with `paused:false` after credits recover, then reindex for embeddings.
-- `ExtractEntities` / `Discover` default `max_running=1` so they cannot occupy every worker slot. Extract pending is capped (~200); backlog fills the **same** kind when slots free — not a second queue.
+- Pause/resume: `PATCH …/kinds/{kind}` `{"paused":true|false}`.
+- Parallelism: `PATCH …/kinds/{kind}` `{"max_running":2}` (1–32; `0` = unlimited). Default for Extract/Discover is **2** so they share slots with ingest (default `max_concurrent_jobs=4`) without going fully serial.
+- On provider **402/403** (embed/extract), auto-pause Extract + Discover (`paused_by=circuit`). Ingest keeps running. Resume with `paused:false`, then reindex for embeddings.
+- Storm guard is the **pending ceiling** (~200 extract jobs), not `max_running`. Backlog fills the same kind when slots free.
 - Metric: `job_kind_circuit_trips_total`.
 
 ### View failed jobs

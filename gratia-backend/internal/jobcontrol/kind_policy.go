@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	"gratia/internal/db"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // ErrKindPaused is returned when enqueue is blocked by admin policy.
@@ -112,5 +114,37 @@ func SetPaused(ctx context.Context, q *db.Queries, kind string, paused bool) (db
 		Description: desc,
 		PauseReason: reason,
 		PausedBy:    by,
+	})
+}
+
+const (
+	MaxRunningFloor = int32(1)
+	MaxRunningCeil  = int32(32)
+)
+
+// SetMaxRunning sets per-kind fleet concurrency. nil → unlimited (NULL).
+func SetMaxRunning(ctx context.Context, q *db.Queries, kind string, maxRunning *int32) (db.GratiaBackgroundJobKindPolicy, error) {
+	desc := ""
+	for _, m := range KnownKinds {
+		if m.Kind == kind {
+			desc = m.Description
+			break
+		}
+	}
+	var mr pgtype.Int4
+	if maxRunning != nil {
+		v := *maxRunning
+		if v < MaxRunningFloor {
+			v = MaxRunningFloor
+		}
+		if v > MaxRunningCeil {
+			v = MaxRunningCeil
+		}
+		mr = pgtype.Int4{Int32: v, Valid: true}
+	}
+	return q.UpsertBackgroundJobKindMaxRunning(ctx, db.UpsertBackgroundJobKindMaxRunningParams{
+		Kind:        kind,
+		Description: desc,
+		MaxRunning:  mr,
 	})
 }

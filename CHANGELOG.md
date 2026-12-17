@@ -5,12 +5,18 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.23.1] - 2026-12-17
+
+### Changed
+
+- fix(jobs): Extract/Discover `max_running` default **2** (not fully serial); tune via `PATCH …/kinds/{kind}` `{"max_running":N}` (`0`=unlimited). Pending ceiling remains the storm guard.
+
 ## [0.23.0] - 2026-12-17
 
 ### Added
 
 - feat(jobs): provider-quota circuit breaker auto-pauses `ExtractEntitiesJob` / `DiscoverKnowledgeJob` (resume via `PATCH …/background-jobs/kinds/{kind}`)
-- feat(jobs): per-kind `max_running` on claim (`ExtractEntities`/`Discover` default 1) — same queue, no overlapping stampede
+- feat(jobs): per-kind `max_running` on claim (`ExtractEntities`/`Discover` default 2 after 0.23.1) — shares worker slots, no stampede
 - feat(jobs): extract enqueue ceiling (`MaxExtractEntitiesPending=200`) with fill-on-complete backlog in the same kind
 
 ### Fixed
