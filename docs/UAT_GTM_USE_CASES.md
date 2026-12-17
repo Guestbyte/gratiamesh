@@ -58,6 +58,7 @@ Scenarios run from **lowest to highest configuration complexity** (L0 → L16). 
 | *Educational sovereignty* | Coordinator / teacher | L13 |
 | *Governed public service* | Municipal ops | L12, UC-07 |
 | *Full-surface support hub* | Maintainer / SOW pilot | L17 UC-08 ([`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md)) |
+| *Safe NL→SQL* | Data steward / BI | L18 UC-09 ([`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md)) — optional |
 
 ---
 
@@ -461,35 +462,48 @@ curl -sS https://<host>/v1/chat/completions \
 | | |
 |--|--|
 | **Persona** | Maintainer, SOW pilot, platform team proving full surface. |
-| **Objective** | One agent exercises RAG + Gold DP + ai-memory **user preferences** + **public internet** tools + eval gate + public channel. |
+| **Objective** | One agent exercises multi-format RAG + Gold DP + ai-memory **user preferences** + **public internet** tools + eval gate + public channel. |
 | **Complexity** | Very high (multi-hour lab; not required for every release). |
 | **Spec** | [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) · preset [`presets/enterprise/governed-support-hub/`](../presets/enterprise/governed-support-hub/). |
 
-**Prerequisites:** L0 green; LLM key; embeddings; PoC Echo sandbox **deployed** (`fetch_post`, egress web); `make memory-up` + Agent memory settings; optional `web_search` provider key in Vault.
+**Recommended corpus:** [Strata Insurance Corpus](https://github.com/NikolaiSachok/strata-insurance-corpus) **`sample/`** (Meridian Mutual, multi-format). Eval from `sample/golden.jsonl` filtered to `modality=text` first. Do not use tiny Acme Markdown FAQ as primary.
+
+**Prerequisites:** L0 green; LLM key; embeddings; PoC Echo sandbox **deployed** (`fetch_post`, egress web); `make memory-up` + Agent memory settings; optional `web_search` provider key in Vault; OCR on if scoring Strata scans later.
 
 **Configuration (lab):**
 
 | Layer | Action |
 |-------|--------|
-| Knowledge | Upload support corpus (or clone Support RAG KB); reindex; optional DI → certify ≥1 data product; bind to agent |
+| Knowledge | Upload Strata `sample/docs/**` (optional evidence/faces); reindex; optional DI → certify ≥1 DP; bind |
 | Agent | Create from preset skeleton **Support Hub** (`support-hub`) or clone Support RAG + bind tools |
 | Tools | Bind **`fetch_post`** (required public-API proof). Optional: **`web_search`**. DP lookup tools when certified |
 | Memory | Memory `support-hub-prefs` **ready**; agent bound **write** ([`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md)) |
-| Eval | Dataset 20–50 support asks; suite on hub agent; soft gate |
+| Eval | Import Strata text golden (map `question`→`query`, `answer`→`expected_answer`); suite + soft gate |
 | Channel | Agent → Channels → `ch_*` or API key; same model id on `/v1` |
 
 **Simulation (H1–H6):**
 
-1. **RAG:** Documented policy question → cited answer; off-corpus → insufficient / no invention.
+1. **RAG:** Strata text question → cited answer; off-corpus → insufficient / no invention.
 2. **DP (if certified):** Ask about a typed entity → tool/catalog path; note warn/refuse if policy set.
 3. **Public API:** “Fetch post 42 and report title + userId from the tool only” → must call `fetch_post` (JSONPlaceholder). Optional: web_search when corpus silent.
-4. **Preferences (ai-memory):** “Remember ACME prefers Spanish and P1 → on-call Slack.” New session: “How do we handle ACME?” → prefs recalled without re-paste.
-5. **Eval:** Run suite; soft gate warning if below threshold.
+4. **Preferences (ai-memory):** “Remember holder PH-00001 prefers Spanish and P1 → on-call Slack.” New session: recall without re-paste.
+5. **Eval:** Run text suite; soft gate warning if below threshold. OCR/vision suites optional/separate.
 6. **Public channel:** Same policy question via `ch_*` or `/v1/responses` → quality parity with `/app`.
 
 **Success:** H1 + H3 + H4 + H5 + H6 pass. H2 optional if DI/DP not configured (mark `BLOCKED` on DP only, not whole L17).
 
-**Stop rule:** Do not also require L12 (Demo) or L13 (education) for UC-08 sign-off.
+**Stop rule:** Do not require L12 (Demo), L13 (education), UC-09 SQL, or deferred UC-10/11 for UC-08 sign-off.
+
+### L18 — UC-09 SQL / Data Ops (optional; after or beside L17)
+
+| | |
+|--|--|
+| **Persona** | Data steward / BI / claims ops. |
+| **Objective** | Read-only NL→SQL over Meridian relational schema with joins. |
+| **Spec** | [`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md) · fixture [`fixtures/sql/meridian-mutual/`](../fixtures/sql/meridian-mutual/). |
+| **Status** | Fixture ready; run when scheduled — **not** required for UC-08. |
+
+**Deferred (docs only, no UAT yet):** UC-10 Multi-Agent Research · UC-11 Workflow Automation.
 
 ---
 
@@ -514,7 +528,8 @@ curl -sS https://<host>/v1/chat/completions \
 | L14 | API `/v1` | API key | Any agent | Yes |
 | L15 | Webhooks | subscription | No | Optional |
 | L16 | UC-01 full | RBAC + RAG + eval | Base + custom KB | Yes |
-| L17 | UC-08 Support Hub | RAG+DP+memory+fetch_post+eval+channel | PoC Echo + custom KB | Yes |
+| L17 | UC-08 Support Hub | Strata sample+memory+fetch_post+eval+channel | PoC Echo + Strata sample | Yes |
+| L18 | UC-09 SQL Data Ops | Meridian SQL + Data Agent | SQL fixture load | Yes |
 
 \*Probe datasource no consume LLM.
 

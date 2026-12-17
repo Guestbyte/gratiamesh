@@ -66,7 +66,10 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | OSS scope |
 | [`WHY_GRATIAMESH.md`](WHY_GRATIAMESH.md) | Name (*gratia*), gratitude, learn-it-all |
 | [`GTM_POSITIONING.md`](GTM_POSITIONING.md) | GTM pillars + founder-tone note |
-| [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) | UC-08 composition lab (RAG, DP, memory prefs, public tools, eval, channel) |
+| [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) | UC-08 composition lab (Strata corpus, DP, memory, public tools, eval, channel) |
+| [`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md) | UC-09 SQL / Data Ops (Meridian relational fixture) |
+| [`UC_10_MULTI_AGENT_RESEARCH.md`](UC_10_MULTI_AGENT_RESEARCH.md) | UC-10 Multi-Agent Research (deferred) |
+| [`UC_11_WORKFLOW_AUTOMATION.md`](UC_11_WORKFLOW_AUTOMATION.md) | UC-11 Workflow Automation (deferred) |
 | [`brand/README.md`](brand/README.md) | Brand / Grati mascot |
 | [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) | Deep Mesh & Core Glow palette |
 | [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md) | Admin Console UX/UI analysis + unification plan |
