@@ -1,0 +1,37 @@
+# UC-08 hub — documentation / seed reference (wire via agent API/UI fields).
+
+id: uc08-hub-run-budget
+kind: spend_cap
+attach_to: agent
+attach_id: support-hub
+enabled: true
+metadata:
+  label: Token ceiling per run (Support Hub)
+spec:
+  max_tokens_per_run: 50000
+  on_exceed: block
+  message: "Support Hub hit the per-run token ceiling. Narrow the question or contact platform."
+---
+id: uc08-hub-require-citations
+kind: require_rag_citation
+attach_to: agent
+attach_id: support-hub
+enabled: true
+metadata:
+  label: Require RAG citations
+spec:
+  min_sources: 1
+  on_missing: block
+  message: "No internal knowledge fragments retrieved; cannot answer safely with citations."
+---
+id: uc08-hub-doom-loop
+kind: doom_loop
+attach_to: agent
+attach_id: support-hub
+enabled: true
+metadata:
+  label: Doom-loop nudge
+spec:
+  doom_loop_threshold: 3
+  on_detect: nudge
+  message: "Same tool+args repeated; change strategy or answer with what you have."

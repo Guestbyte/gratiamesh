@@ -2,7 +2,7 @@
 
 > **Purpose:** validate that GratiaMesh delivers the **experiences** promised by GTM (governed context + eval with your data), not only that the console loads.  
 > **Companion:** [`UI_MANUAL_TEST.md`](UI_MANUAL_TEST.md) walks screens and controls; **this document** walks **value journeys** by persona and configuration complexity.  
-> **Sources:** [`GTM_POSITIONING.md`](GTM_POSITIONING.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5, [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) (UC-01/02/07), [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md), [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md), [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md), [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md), [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md).
+> **Sources:** [`GTM_POSITIONING.md`](GTM_POSITIONING.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5, [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) (L17), [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) (UC-01/02/07), [`EDUCATION_QUICKSTART.md`](EDUCATION_QUICKSTART.md), [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md), [`PLAN_AGENT_EVALUATION.md`](PLAN_AGENT_EVALUATION.md), [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md), [`PLAN_FIRST_RUN_WIZARD.md`](PLAN_FIRST_RUN_WIZARD.md).
 
 ---
 
@@ -57,6 +57,7 @@ Scenarios run from **lowest to highest configuration complexity** (L0 → L16). 
 | *Test before you trust* | ML / quality | L10 |
 | *Educational sovereignty* | Coordinator / teacher | L13 |
 | *Governed public service* | Municipal ops | L12, UC-07 |
+| *Full-surface support hub* | Maintainer / SOW pilot | L17 UC-08 ([`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md)) |
 
 ---
 
@@ -455,6 +456,43 @@ curl -sS https://<host>/v1/chat/completions \
 
 ---
 
+### L17 — UC-08: Governed Support Hub (composition / platform validation)
+
+| | |
+|--|--|
+| **Persona** | Maintainer, SOW pilot, platform team proving full surface. |
+| **Objective** | One agent exercises RAG + Gold DP + ai-memory **user preferences** + **public internet** tools + eval gate + public channel. |
+| **Complexity** | Very high (multi-hour lab; not required for every release). |
+| **Spec** | [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) · preset [`presets/enterprise/governed-support-hub/`](../presets/enterprise/governed-support-hub/). |
+
+**Prerequisites:** L0 green; LLM key; embeddings; PoC Echo sandbox **deployed** (`fetch_post`, egress web); `make memory-up` + Agent memory settings; optional `web_search` provider key in Vault.
+
+**Configuration (lab):**
+
+| Layer | Action |
+|-------|--------|
+| Knowledge | Upload support corpus (or clone Support RAG KB); reindex; optional DI → certify ≥1 data product; bind to agent |
+| Agent | Create from preset skeleton **Support Hub** (`support-hub`) or clone Support RAG + bind tools |
+| Tools | Bind **`fetch_post`** (required public-API proof). Optional: **`web_search`**. DP lookup tools when certified |
+| Memory | Memory `support-hub-prefs` **ready**; agent bound **write** ([`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md)) |
+| Eval | Dataset 20–50 support asks; suite on hub agent; soft gate |
+| Channel | Agent → Channels → `ch_*` or API key; same model id on `/v1` |
+
+**Simulation (H1–H6):**
+
+1. **RAG:** Documented policy question → cited answer; off-corpus → insufficient / no invention.
+2. **DP (if certified):** Ask about a typed entity → tool/catalog path; note warn/refuse if policy set.
+3. **Public API:** “Fetch post 42 and report title + userId from the tool only” → must call `fetch_post` (JSONPlaceholder). Optional: web_search when corpus silent.
+4. **Preferences (ai-memory):** “Remember ACME prefers Spanish and P1 → on-call Slack.” New session: “How do we handle ACME?” → prefs recalled without re-paste.
+5. **Eval:** Run suite; soft gate warning if below threshold.
+6. **Public channel:** Same policy question via `ch_*` or `/v1/responses` → quality parity with `/app`.
+
+**Success:** H1 + H3 + H4 + H5 + H6 pass. H2 optional if DI/DP not configured (mark `BLOCKED` on DP only, not whole L17).
+
+**Stop rule:** Do not also require L12 (Demo) or L13 (education) for UC-08 sign-off.
+
+---
+
 ## 4. Quick complexity matrix
 
 | ID | Caso | Min config | Seed `dev-baseline` | LLM key |
@@ -476,6 +514,7 @@ curl -sS https://<host>/v1/chat/completions \
 | L14 | API `/v1` | API key | Any agent | Yes |
 | L15 | Webhooks | subscription | No | Optional |
 | L16 | UC-01 full | RBAC + RAG + eval | Base + custom KB | Yes |
+| L17 | UC-08 Support Hub | RAG+DP+memory+fetch_post+eval+channel | PoC Echo + custom KB | Yes |
 
 \*Probe datasource no consume LLM.
 
