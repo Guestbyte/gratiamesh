@@ -164,13 +164,25 @@ func TestRequireCitationAllowsMCPToolExec(t *testing.T) {
 	out := &SupervisorOutput{
 		Message: &schema.Message{Role: schema.Assistant, Content: "title from tool"},
 	}
+	// ToolType/MCP meta often missing on the hit (set only inside Tool.Run).
 	applyRequireRAGCitation(out, true, []ToolExecutionHit{{
-		Name:      "fetch_post",
-		ToolType:  "mcp",
-		MCPServer: "poc-uc08-fetch",
-		Result:    `{"ok":true,"data":{"title":"sunt aut facere"}}`,
+		Name:   "fetch_post",
+		Result: `{"ok":true,"data":{"title":"sunt aut facere"}}`,
 	}})
 	if out.GuardrailKind != "" {
 		t.Fatalf("MCP tool should satisfy require_citation, got kind=%q", out.GuardrailKind)
+	}
+}
+
+func TestRequireCitationIgnoresEmptySearchKnowledge(t *testing.T) {
+	out := &SupervisorOutput{
+		Message: &schema.Message{Role: schema.Assistant, Content: "guess"},
+	}
+	applyRequireRAGCitation(out, true, []ToolExecutionHit{{
+		Name:   "search_knowledge",
+		Result: "[]",
+	}})
+	if out.GuardrailKind != guardrails.KindRequireRAGCitation {
+		t.Fatalf("empty search_knowledge must not satisfy citation, got %q", out.GuardrailKind)
 	}
 }

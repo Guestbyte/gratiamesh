@@ -42,7 +42,9 @@ func applyRequireRAGCitation(out *SupervisorOutput, require bool, toolExecs []To
 	}
 }
 
-// toolExecsGroundCitation: memory_* or MCP tool with a non-empty result satisfies require_citation.
+// toolExecsGroundCitation: memory_* or any non-knowledge tool with a non-empty
+// result satisfies require_citation. (ToolExecMeta is set inside Tool.Run and
+// does not always propagate to RecordToolExecution — do not rely on ToolType.)
 func toolExecsGroundCitation(execs []ToolExecutionHit) bool {
 	for _, e := range execs {
 		name := strings.TrimSpace(e.Name)
@@ -52,13 +54,14 @@ func toolExecsGroundCitation(execs []ToolExecutionHit) bool {
 		if strings.HasPrefix(name, "memory_") {
 			return true
 		}
+		if strings.HasPrefix(name, "search_knowledge") {
+			continue // empty RAG must not bypass; KnowledgeHits/Citations do
+		}
 		res := strings.TrimSpace(e.Result)
-		if res == "" {
+		if res == "" || res == "[]" || res == "null" {
 			continue
 		}
-		if e.ToolType == "mcp" || e.MCPCommand != "" || e.MCPServer != "" {
-			return true
-		}
+		return true
 	}
 	return false
 }
