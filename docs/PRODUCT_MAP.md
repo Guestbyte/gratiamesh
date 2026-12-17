@@ -35,7 +35,9 @@ State of features: [`STATUS.md`](../STATUS.md). Public roadmap summary: [`PUBLIC
 | **Public HTTPS** | Compose profile `public` | Caddy + ACME |
 | **Agent / model eval** | Default in full builds | Operate → Eval *; async jobs |
 | **MCP sandboxes** | k3s or operator deploy; runtime helpers `call_*` + `sb_*` | Build → Sandboxes; see [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) |
-| **UC-08 Support Hub (validation)** | When proving full platform surface | [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md); UAT L17; preset `presets/enterprise/governed-support-hub/` |
+| **UC-08 Support Hub (validation)** | When proving full platform surface | [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md); UAT L17; Strata sample; preset `presets/enterprise/governed-support-hub/` |
+| **UC-09 SQL / Data Ops** | When proving NL→SQL | [`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md); UAT L18; `fixtures/sql/meridian-mutual/` |
+| **UC-10 / UC-11** | Deferred | Research desk / workflow automation docs only |
 | **Prometheus / Grafana** | `make observability-up` | Opt-in; not required for core |
 | **Platform assistant** | Auto on boot | Agent `gratia-assistant` + platform tools |
 | **Internal autoscaling** | Off by default | Settings; do not combine with K8s HPA |

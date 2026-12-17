@@ -261,7 +261,10 @@ Based on [`OWL.md`](OWL.md). OWL does not replace DB or LLM; it is a meaning and
 |------|----------|---------------------|
 | **Install & Harden** | SMB / education | Prod Compose/k8s, TLS, secrets, backup smoke |
 | **UC-01 Internal Help** | AI platform | Knowledge pack, agent, citations, FinOps G1, ARS checklist |
-| **UC-08 Governed Support Hub** | Platform validation / full-surface pilot | UC-01 + Gold DP + ai-memory prefs + public API tools + eval gate + `ch_*`/embed — lab checklist [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md); sell as “UC-01 full-surface” SOW |
+| **UC-08 Governed Support Hub** | Platform validation / full-surface pilot | UC-01 + Strata multi-format corpus + Gold DP + ai-memory prefs + public API tools + eval + `ch_*` — [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) |
+| **UC-09 SQL / Data Ops** | AI platform / BI | Read-only NL→SQL on Meridian schema (from Strata model) — [`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md) · `fixtures/sql/meridian-mutual/` |
+| **UC-10 Multi-Agent Research** | Deferred | Supervisor vs leaf A/B — [`UC_10_MULTI_AGENT_RESEARCH.md`](UC_10_MULTI_AGENT_RESEARCH.md) |
+| **UC-11 Workflow Automation** | Deferred | Durable jobs / DLQ / HITL — [`UC_11_WORKFLOW_AUTOMATION.md`](UC_11_WORKFLOW_AUTOMATION.md) |
 | **Contract / Policy Assistant** | Legal / GRC / AI platform | SOW on UC-01: doc intake → RAG with citations → configurable compliance checklist + chat; **not** full enterprise CLM (commercial versioning, BI vs SLA) |
 | **UC-02 Tutor** | Education / NGO | Presets, quotas, teacher training |
 | **IdP & Access** | Enterprise | OIDC/Keycloak, roles, API key governance |

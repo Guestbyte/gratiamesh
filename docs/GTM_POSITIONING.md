@@ -49,7 +49,7 @@ Keep H1 experience-first ([`PLAN_LANDING_PAGE.md`](PLAN_LANDING_PAGE.md)): *“C
 - **Pain:** “We don’t know what the agent does in production or what it costs.”
 - **Promise:** traces per run, quotas, kill-switch, audit, data in your PG.
 - **Eval as proof:** “Before opening to users, the suite runs on cases *you* define; soft/hard gate ties to the agent version.”
-- **Full-surface lab (not a separate market wedge):** [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) — UC-01 plus data products, ai-memory preferences, public API tools, and `ch_*` channel for acceptance testing.
+- **Full-surface lab (not a separate market wedge):** [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) — UC-01 plus Strata multi-format corpus, data products, ai-memory preferences, public API tools, and `ch_*` channel. SQL path: [`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md).
 
 ### 3.3 Product / ML / agent teams
 
