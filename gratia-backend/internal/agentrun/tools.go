@@ -345,3 +345,12 @@ func hasMemoryTools(toolList []agents.Tool) bool {
 	}
 	return false
 }
+
+func hasMemoryWriteTools(toolList []agents.Tool) bool {
+	for _, t := range toolList {
+		if strings.HasPrefix(t.Name, "memory_write_page__") {
+			return true
+		}
+	}
+	return false
+}

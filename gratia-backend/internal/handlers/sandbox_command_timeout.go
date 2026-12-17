@@ -7,6 +7,14 @@ const (
 	maxSandboxExecutionTimeoutSec     = 120
 )
 
+// sandboxCommandEnabled: omitted JSON → fallback (create defaults true; update keeps existing).
+func sandboxCommandEnabled(v *bool, fallback bool) bool {
+	if v == nil {
+		return fallback
+	}
+	return *v
+}
+
 func normalizeExecutionTimeoutSec(sec int) int32 {
 	if sec <= 0 {
 		return defaultSandboxExecutionTimeoutSec

@@ -55,7 +55,7 @@ type SandboxCommandRequest struct {
 	OutputSchema        json.RawMessage `json:"output_schema,omitempty"`
 	SourceCode          string          `json:"source_code"`
 	SourceLanguage      string          `json:"source_language,omitempty"`
-	Enabled             bool            `json:"enabled"`
+	Enabled             *bool           `json:"enabled,omitempty"` // nil → true on create
 	ExecutionTimeoutSec int             `json:"execution_timeout_sec,omitempty"`
 }
 
@@ -373,7 +373,7 @@ func CreateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		SourceCode:          req.SourceCode,
 		SourceLanguage:      lang,
 		Version:             1,
-		Enabled:             req.Enabled,
+		Enabled:             sandboxCommandEnabled(req.Enabled, true),
 		ExecutionTimeoutSec: normalizeExecutionTimeoutSec(req.ExecutionTimeoutSec),
 	})
 	if err != nil {
@@ -481,7 +481,7 @@ func UpdateSandboxCommand(w http.ResponseWriter, r *http.Request) {
 		OutputSchema:        req.OutputSchema,
 		SourceCode:          req.SourceCode,
 		SourceLanguage:      lang,
-		Enabled:             req.Enabled,
+		Enabled:             sandboxCommandEnabled(req.Enabled, existing.Enabled),
 		ExecutionTimeoutSec: normalizeExecutionTimeoutSec(req.ExecutionTimeoutSec),
 		SourceVersions:      sourceVersions,
 	})

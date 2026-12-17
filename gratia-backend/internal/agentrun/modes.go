@@ -163,7 +163,7 @@ func runLeaf(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opt
 
 	sysPrompt := withLiteralQuoteHint(enrichSystemPromptWithGraph(ctx, queries, agent.SystemPrompt.String, agent), agent)
 	if hasMemoryTools(toolList) {
-		sysPrompt = agentmemory.EnrichSystemPrompt(sysPrompt)
+		sysPrompt = agentmemory.EnrichSystemPrompt(sysPrompt, hasMemoryWriteTools(toolList))
 	}
 
 	budget, _ := guardrails.ParseRunBudget(agent.RunBudget)
