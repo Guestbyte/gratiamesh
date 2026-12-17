@@ -66,6 +66,7 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | OSS scope |
 | [`WHY_GRATIAMESH.md`](WHY_GRATIAMESH.md) | Name (*gratia*), gratitude, learn-it-all |
 | [`GTM_POSITIONING.md`](GTM_POSITIONING.md) | GTM pillars + founder-tone note |
+| [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) | UC-08 composition lab (RAG, DP, memory prefs, public tools, eval, channel) |
 | [`brand/README.md`](brand/README.md) | Brand / Grati mascot |
 | [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) | Deep Mesh & Core Glow palette |
 | [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md) | Admin Console UX/UI analysis + unification plan |

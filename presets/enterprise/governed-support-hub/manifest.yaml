@@ -1,0 +1,15 @@
+version: "1"
+name: governed-support-hub
+description: >
+  UC-08 composition lab — Internal Help plus Gold DP, ai-memory preferences,
+  public HTTP tools, eval gate, and public channel. Manual import until G2.
+requires_gratia: ">=0.22.0"
+tags: [enterprise, support, rag, data-products, memory, eval, channels]
+components:
+  agents:
+    - agent.hub.yaml
+  guardrails:
+    - guardrails.hub.yaml
+  knowledge:
+    - knowledge.placeholder.yaml
+docs: docs/UC_08_GOVERNED_SUPPORT_HUB.md

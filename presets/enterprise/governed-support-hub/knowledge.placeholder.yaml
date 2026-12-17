@@ -1,0 +1,8 @@
+# Replace with real support corpus (policies, runbooks, FAQ).
+# Upload PDF/Markdown or sync git/s3; then reindex + optional DI → certify DPs.
+
+name: support-hub-kb
+description: Internal support knowledge for UC-08 Governed Support Hub
+source_type: files
+metadata:
+  use_case: UC-08

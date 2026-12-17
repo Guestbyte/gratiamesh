@@ -8,6 +8,8 @@ Functional guide for operators and admins. Technical API reference: [`MEMORY_ADM
 
 Recommended first use case: **project decisions and operating context** — one agent **writes** agreed facts; others **read** in new chats without copy-paste.
 
+For platform validation that also includes RAG, data products, public API tools, and channels, use **UC-08** preferences path: [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) §3 (memory slug `support-hub-prefs`).
+
 ---
 
 ## Happy path (Console)

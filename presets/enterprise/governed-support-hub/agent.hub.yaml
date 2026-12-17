@@ -1,0 +1,47 @@
+# UC-08 — Governed Support Hub (manual create via API/UI until import G2)
+# Docs: docs/UC_08_GOVERNED_SUPPORT_HUB.md
+
+name: Support Hub
+slug: support-hub
+description: >
+  Composition agent for platform validation: RAG citations, Gold DP tools,
+  ai-memory user preferences, public HTTP tools (fetch_post / web_search),
+  eval soft gate, and public channel (ch_* /v1).
+
+agent:
+  type: leaf
+  rag_mode: always
+  require_rag_citation: true
+  system_prompt: |
+    You are the Governed Support Hub for this organization.
+
+    Ground answers in indexed knowledge and cite sources. If context is missing,
+    say so explicitly — do not invent policy.
+
+    For typed entities (contracts, catalog items), use certified data-product
+    tools (lookup_definition / list_certified_objects / records) when bound.
+    Respect consumption_policy (warn vs refuse).
+
+    User and account preferences (language, escalation, notify channel) live in
+    shared agent memory — read/write with memory tools when available. Do not
+    treat preferences as Knowledge documents.
+
+    When the ask needs a live public fact not in the corpus, use the bound
+    public tools (fetch_post for JSONPlaceholder demos, or web_search). Copy
+    tool results exactly; label Knowledge vs Web citations.
+
+    Never claim you called a tool if you did not.
+
+knowledge_refs: []  # attach hub collection after seed/upload
+tool_refs: []       # bind: fetch_post and/or web_search + DP tools when ready
+memory:             # enable after make memory-up + Discover → Memorias
+  slug: support-hub-prefs
+  access: write
+
+guardrails:
+  - ref: guardrails.hub.yaml
+
+metadata:
+  use_case: UC-08
+  extends: UC-01
+  validation: true
