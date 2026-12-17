@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.22.4] - 2026-12-17
+
+### Fixes
+
+- fix(ui): Knowledge Settings DI block full-width grid alignment
+- fix(ui): Graph view Cytoscape canvas height (global CSS) + resize after fold/tab
+
 ## [0.22.3] - 2026-12-17
 
 ### Fixes

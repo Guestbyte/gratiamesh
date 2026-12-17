@@ -58,37 +58,43 @@
                 <option value="off" x-text="t('knowledge.modeOff', 'off')"></option>
               </select>
             </label>
-            <label class="g2-field g2-switch-row" x-show="form.source_type !== 'graph'">
-              <input type="checkbox" class="g2-checkbox" x-model="form.di_enabled" data-testid="v2-knowledge-form-di-enabled" @change="onDiEnabledChange()" />
-              <span class="g2-field__label" x-text="t('knowledge.diEnabled', 'Data Intelligence')"></span>
-            </label>
-            <p class="g2-field__hint" x-show="form.di_enabled && form.source_type !== 'graph'" style="margin-top:-0.35rem;margin-bottom:0.5rem" x-text="t('knowledge.diCostHint', 'On each sync: embedded graph + DP/schema proposals (LLM cost). Requires a probed DI LLM.')"></p>
-            <div class="g2-form-grid" x-show="form.di_enabled && form.source_type !== 'graph'" data-testid="v2-knowledge-form-di-options">
-              <label class="g2-field">
-                <span class="g2-field__label" x-text="t('knowledge.diLlm', 'DI LLM')"></span>
-                <select x-model="form.di_llm_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-di-llm" @change="onDiLlmChange()">
-                  <option value="" x-text="t('knowledge.diLlmDefault', 'Settings default')"></option>
-                  <template x-for="m in chatLlms" :key="m.id">
-                    <option :value="m.id" x-text="m.name || m.model_name || m.id"></option>
-                  </template>
-                </select>
+            <!-- ponytail: DI block spans full width — nested grid inside 2-col parent was the misaligned mess -->
+            <div class="g2-field g2-field--span" x-show="form.source_type !== 'graph'" data-testid="v2-knowledge-form-di-block">
+              <label class="g2-switch-row">
+                <input type="checkbox" class="g2-checkbox" x-model="form.di_enabled" data-testid="v2-knowledge-form-di-enabled" @change="onDiEnabledChange()" />
+                <span class="g2-field__label" x-text="t('knowledge.diEnabled', 'Data Intelligence')"></span>
               </label>
-              <label class="g2-field g2-switch-row">
-                <input type="checkbox" class="g2-checkbox" x-model="form.di_auto_create_dp" data-testid="v2-knowledge-form-di-auto-create" />
-                <span class="g2-field__label" x-text="t('knowledge.diAutoCreate', 'Auto-create DP candidates')"></span>
-              </label>
-              <label class="g2-field g2-switch-row">
-                <input type="checkbox" class="g2-checkbox" x-model="form.di_schema_drift_on_sync" data-testid="v2-knowledge-form-di-drift" />
-                <span class="g2-field__label" x-text="t('knowledge.diDrift', 'Propose new columns on sync')"></span>
-              </label>
-              <div class="g2-field" x-show="editing">
-                <span class="g2-badge" :class="form.di_llm_probed ? 'g2-badge--success' : 'g2-badge--warn'" data-testid="v2-knowledge-di-probe-status" x-text="form.di_llm_probed ? t('knowledge.diProbed', 'LLM probed') : t('knowledge.diPaused', 'Paused — probe LLM')"></span>
-                <button type="button" class="g2-btn" style="margin-left:0.5rem" @click="probeDiLlm()" :disabled="!!saving || !!probingDi" data-testid="v2-knowledge-di-probe" x-text="probingDi ? t('knowledge.diProbing', 'Probing…') : t('knowledge.diProbe', 'Probe DI LLM')"></button>
+              <p class="g2-field__hint" x-show="form.di_enabled" x-text="t('knowledge.diCostHint', 'On each sync: embedded graph + DP/schema proposals (LLM cost). Requires a probed DI LLM.')"></p>
+              <div class="g2-form-grid" x-show="form.di_enabled" data-testid="v2-knowledge-form-di-options" style="margin-top:0.5rem">
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('knowledge.diLlm', 'DI LLM')"></span>
+                  <select x-model="form.di_llm_id" class="g2-input g2-input--select" data-testid="v2-knowledge-form-di-llm" @change="onDiLlmChange()">
+                    <option value="" x-text="t('knowledge.diLlmDefault', 'Settings default')"></option>
+                    <template x-for="m in chatLlms" :key="m.id">
+                      <option :value="m.id" x-text="m.name || m.model_name || m.id"></option>
+                    </template>
+                  </select>
+                </label>
+                <div class="g2-field" x-show="editing" style="justify-content:flex-end">
+                  <span class="g2-field__label">&nbsp;</span>
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem">
+                    <span class="g2-badge" :class="form.di_llm_probed ? 'g2-badge--success' : 'g2-badge--warn'" data-testid="v2-knowledge-di-probe-status" x-text="form.di_llm_probed ? t('knowledge.diProbed', 'LLM probed') : t('knowledge.diPaused', 'Paused — probe LLM')"></span>
+                    <button type="button" class="g2-btn" @click="probeDiLlm()" :disabled="!!saving || !!probingDi" data-testid="v2-knowledge-di-probe" x-text="probingDi ? t('knowledge.diProbing', 'Probing…') : t('knowledge.diProbe', 'Probe DI LLM')"></button>
+                  </div>
+                </div>
+                <label class="g2-field g2-switch-row">
+                  <input type="checkbox" class="g2-checkbox" x-model="form.di_auto_create_dp" data-testid="v2-knowledge-form-di-auto-create" />
+                  <span class="g2-field__label" x-text="t('knowledge.diAutoCreate', 'Auto-create DP candidates')"></span>
+                </label>
+                <label class="g2-field g2-switch-row">
+                  <input type="checkbox" class="g2-checkbox" x-model="form.di_schema_drift_on_sync" data-testid="v2-knowledge-form-di-drift" />
+                  <span class="g2-field__label" x-text="t('knowledge.diDrift', 'Propose new columns on sync')"></span>
+                </label>
+                <p class="g2-field__hint g2-field--span" x-show="diSaveBlocked()" data-testid="v2-knowledge-di-save-blocked" style="color:var(--g2-danger, #b42318)"
+                  x-text="t('knowledge.diProbeBeforeSave', 'Probe the DI LLM successfully before saving with Data Intelligence on.')"></p>
+                <p class="g2-field__hint g2-field--span" x-show="!editing && form.di_enabled" data-testid="v2-knowledge-di-create-hint"
+                  x-text="t('knowledge.diCreateBlocked', 'Create the collection first, then enable Data Intelligence and probe the DI LLM.')"></p>
               </div>
-              <p class="g2-field__hint g2-field--span" x-show="diSaveBlocked()" data-testid="v2-knowledge-di-save-blocked" style="color:var(--g2-danger, #b42318)"
-                x-text="t('knowledge.diProbeBeforeSave', 'Probe the DI LLM successfully before saving with Data Intelligence on.')"></p>
-              <p class="g2-field__hint g2-field--span" x-show="!editing && form.di_enabled" data-testid="v2-knowledge-di-create-hint"
-                x-text="t('knowledge.diCreateBlocked', 'Create the collection first, then enable Data Intelligence and probe the DI LLM.')"></p>
             </div>
             <label class="g2-field" x-show="editing">
               <span class="g2-field__label" x-text="t('knowledge.dataClassification', 'Data classification')"></span>
@@ -101,7 +107,7 @@
               </select>
               <span class="g2-field__hint" x-text="t('knowledge.dataClassificationHint', 'Label for operators. Agents set to refuse personal data use the checkbox below.')"></span>
             </label>
-            <label class="g2-field g2-switch-row" x-show="editing">
+            <label class="g2-field g2-switch-row" x-show="editing" style="align-self:end;padding-bottom:1.35rem">
               <input type="checkbox" class="g2-checkbox" x-model="form.contains_pii" data-testid="v2-knowledge-form-pii" />
               <span class="g2-field__label" x-text="t('knowledge.containsPii', 'This collection contains personal data')"></span>
             </label>
