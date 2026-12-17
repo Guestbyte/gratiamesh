@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 	"gratia/internal/jobs"
 
@@ -15,8 +16,21 @@ func enqueueMaterializeRecords(ctx context.Context, q *db.Queries, dataProductID
 	if err != nil {
 		return 0, fmt.Errorf("data product not found")
 	}
-	if !dp.RecordsEnabled || !dp.RecordsRelation.Valid {
-		return 0, fmt.Errorf("data product has no records relation")
+	if !dp.RecordsEnabled {
+		return 0, fmt.Errorf("records not enabled; open Schema and enable Records")
+	}
+	if !dp.RecordsRelation.Valid {
+		schema, perr := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+		if perr != nil {
+			return 0, fmt.Errorf("attribute schema: %w", perr)
+		}
+		if _, cerr := ensureRecordsRelation(ctx, q, dp, schema); cerr != nil {
+			return 0, fmt.Errorf("create records table: %w", cerr)
+		}
+		dp, err = q.GetDataProductByID(ctx, dataProductID)
+		if err != nil || !dp.RecordsRelation.Valid {
+			return 0, fmt.Errorf("data product has no records relation")
+		}
 	}
 	payload := map[string]any{
 		"data_product_id": dataProductID.String(),

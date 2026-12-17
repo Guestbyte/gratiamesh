@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -159,12 +161,59 @@ func PutDataProductAttributeSchema(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/attr-schema", err)
 		return
 	}
+	// Production + records on, but certify never created the table (common if
+	// records_enabled was flipped after certify) — create it now.
+	if created, cerr := ensureRecordsRelation(ctx, q, up, newSchema); cerr != nil {
+		httpx.WriteInternalError(w, "handlers/attr-schema-ddl", cerr)
+		return
+	} else if created {
+		up, _ = q.GetDataProductByID(ctx, up.ID)
+		if up.KnowledgeID.Valid {
+			if _, merr := enqueueMaterializeRecords(ctx, q, up.ID, &up.KnowledgeID.UUID); merr != nil {
+				log.Printf("[attr-schema] enqueue materialize dp=%s: %v", up.ID, merr)
+			}
+		}
+	}
 	audit.Record(ctx, q, audit.Event{
 		Action: "data_product.attribute_schema.update", ResourceType: "data_product",
 		ResourceID: id.String(), Summary: "updated attribute schema",
 		Detail: map[string]any{"version": version},
 	})
 	httpx.WriteJSON(w, http.StatusOK, dataProductToMap(up))
+}
+
+// ensureRecordsRelation creates gratia_records.* + link mat:on when production
+// has records_enabled but no relation yet. Returns true if a table was created.
+func ensureRecordsRelation(ctx context.Context, q *db.Queries, dp db.GratiaDataProduct, schema dataproducts.AttributeSchema) (bool, error) {
+	if dp.RecordsRelation.Valid || !dp.RecordsEnabled || !dataproducts.IsProductionStatus(dp.Status) {
+		return false, nil
+	}
+	if len(dataproducts.UserFieldsExcludingSystem(schema)) == 0 {
+		return false, fmt.Errorf("attribute schema has no fields")
+	}
+	relName := dataproducts.SanitizeRelationName(dp.Name)
+	if ok, _ := dataproducts.RelationExists(ctx, db.Pool, relName); ok {
+		relName = dataproducts.SanitizeRelationName(dp.Name + "_" + dp.ID.String()[:8])
+	}
+	if err := dataproducts.CreateRecordsTable(ctx, db.Pool, relName, schema); err != nil {
+		return false, err
+	}
+	fullRel := "gratia_records." + relName
+	if _, err := q.UpdateDataProductRecordsRelation(ctx, db.UpdateDataProductRecordsRelationParams{
+		ID:              dp.ID,
+		RecordsRelation: pgtype.Text{String: fullRel, Valid: true},
+		Status:          pgtype.Text{String: dp.Status, Valid: true},
+	}); err != nil {
+		return false, err
+	}
+	if dp.KnowledgeID.Valid {
+		_, _ = q.UpsertKnowledgeDataProductLink(ctx, db.UpsertKnowledgeDataProductLinkParams{
+			KnowledgeID:          dp.KnowledgeID.UUID,
+			DataProductID:        dp.ID,
+			MaterializeOnReindex: true,
+		})
+	}
+	return true, nil
 }
 
 // ListDataProductRecords GET /api/v1/data-products/{id}/records

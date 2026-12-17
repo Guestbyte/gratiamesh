@@ -630,7 +630,10 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                   <span class="g2-cell-muted" x-text="recordsDpName || ''"></span>
                   <button type="button" class="g2-btn g2-btn--ghost" @click="closeRecords()" data-testid="v2-knowledge-records-close" x-text="t('common.close', 'Close')"></button>
                 </div>
-                <div x-show="!recordsRelationHint" class="g2-empty" data-testid="v2-knowledge-records-no-relation" x-text="t('knowledge.recordsNoRelation', 'Certify this data product with records enabled to create its table.')"></div>
+                <div x-show="!recordsRelationHint" class="g2-empty" data-testid="v2-knowledge-records-no-relation">
+                  <div x-text="t('knowledge.recordsNoRelation', 'No records table yet.')"></div>
+                  <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('knowledge.recordsNoRelationHint', 'Open Schema, enable Records, Save (creates the table if already production), then More → Materialize now. Reindex alone needs mat:on.')"></div>
+                </div>
                 <template x-if="recordsRelationHint">
                   <div>
                     <div class="g2-toolbar" style="margin-bottom:0.5rem">
