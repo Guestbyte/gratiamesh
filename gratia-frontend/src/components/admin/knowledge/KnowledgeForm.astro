@@ -82,11 +82,11 @@
                     <button type="button" class="g2-btn" @click="probeDiLlm()" :disabled="!!saving || !!probingDi" data-testid="v2-knowledge-di-probe" x-text="probingDi ? t('knowledge.diProbing', 'Probing…') : t('knowledge.diProbe', 'Probe DI LLM')"></button>
                   </div>
                 </div>
-                <label class="g2-field g2-switch-row">
+                <label class="g2-switch-row" style="align-self:center">
                   <input type="checkbox" class="g2-checkbox" x-model="form.di_auto_create_dp" data-testid="v2-knowledge-form-di-auto-create" />
                   <span class="g2-field__label" x-text="t('knowledge.diAutoCreate', 'Auto-create DP candidates')"></span>
                 </label>
-                <label class="g2-field g2-switch-row">
+                <label class="g2-switch-row" style="align-self:center">
                   <input type="checkbox" class="g2-checkbox" x-model="form.di_schema_drift_on_sync" data-testid="v2-knowledge-form-di-drift" />
                   <span class="g2-field__label" x-text="t('knowledge.diDrift', 'Propose new columns on sync')"></span>
                 </label>
@@ -107,7 +107,7 @@
               </select>
               <span class="g2-field__hint" x-text="t('knowledge.dataClassificationHint', 'Label for operators. Agents set to refuse personal data use the checkbox below.')"></span>
             </label>
-            <label class="g2-field g2-switch-row" x-show="editing" style="align-self:end;padding-bottom:1.35rem">
+            <label class="g2-switch-row" x-show="editing" style="align-self:end;padding-bottom:1.35rem">
               <input type="checkbox" class="g2-checkbox" x-model="form.contains_pii" data-testid="v2-knowledge-form-pii" />
               <span class="g2-field__label" x-text="t('knowledge.containsPii', 'This collection contains personal data')"></span>
             </label>
