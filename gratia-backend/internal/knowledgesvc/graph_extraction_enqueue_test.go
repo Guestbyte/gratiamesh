@@ -2,8 +2,15 @@ package knowledgesvc
 
 import "testing"
 
-func TestMaxExtractEntitiesPendingPositive(t *testing.T) {
-	if MaxExtractEntitiesPending <= 0 || MaxExtractEntitiesPending > 10_000 {
-		t.Fatalf("MaxExtractEntitiesPending=%d out of sane range", MaxExtractEntitiesPending)
+func TestMaxExtractEntitiesPendingCeiling(t *testing.T) {
+	// Contract: one-queue pending ceiling (not a deferred second lane).
+	if MaxExtractEntitiesPending != 200 {
+		t.Fatalf("MaxExtractEntitiesPending=%d want 200", MaxExtractEntitiesPending)
+	}
+}
+
+func TestExtractEntitiesJobKindConstant(t *testing.T) {
+	if extractEntitiesJobKind != "ExtractEntitiesJob" {
+		t.Fatalf("kind=%q", extractEntitiesJobKind)
 	}
 }

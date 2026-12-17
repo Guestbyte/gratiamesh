@@ -35,3 +35,22 @@ func TestApplyEmbeddingCoverageStatus_nonReadyUnchanged(t *testing.T) {
 		t.Fatalf("non-ready status unchanged: got %q degraded=%v", got, degraded)
 	}
 }
+
+func TestShouldEnqueueDiscoverAfterStatus(t *testing.T) {
+	cases := []struct {
+		status, prev string
+		want         bool
+	}{
+		{"ready", "embedding", true},
+		{"ready", "ready", false},
+		{"degraded", "embedding", false},
+		{"degraded", "ready", false},
+		{"error", "embedding", false},
+	}
+	for _, tc := range cases {
+		got := ShouldEnqueueDiscoverAfterStatus(tc.status, tc.prev)
+		if got != tc.want {
+			t.Fatalf("status=%s prev=%s: got %v want %v", tc.status, tc.prev, got, tc.want)
+		}
+	}
+}

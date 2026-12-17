@@ -58,9 +58,7 @@ func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid
 	if err := q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: knowledgeID, Status: status}); err != nil {
 		return err
 	}
-	// Discover only when embeddings are complete (ready). Degraded = chunks
-	// without vectors; DI/extract would burn quota with little RAG value.
-	if status == "ready" && prevStatus != status {
+	if ShouldEnqueueDiscoverAfterStatus(status, prevStatus) {
 		MaybeEnqueueDiscoverKnowledge(ctx, q, knowledgeID, "status_ready")
 	}
 	if status == "degraded" && prevStatus != "degraded" {
@@ -89,6 +87,12 @@ func EffectiveKnowledgeStatus(total, ready, errCount, skipped int64) string {
 	default:
 		return "embedding"
 	}
+}
+
+// ShouldEnqueueDiscoverAfterStatus is true only on transition into ready.
+// Degraded (chunks without embeddings) must not start DI / Discover.
+func ShouldEnqueueDiscoverAfterStatus(status, prevStatus string) bool {
+	return status == "ready" && prevStatus != status
 }
 
 // ApplyEmbeddingCoverageStatus downgrades "ready" to "degraded" when chunks
