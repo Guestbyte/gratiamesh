@@ -422,6 +422,10 @@
         },
         async openRecords(dp) {
           if (!dp?.id) return;
+          if (this.recordsDpId === dp.id) {
+            this.closeRecords();
+            return;
+          }
           this.closeSchemaEditor();
           this.catalogMenu = '';
           this.recordsDpId = dp.id;
