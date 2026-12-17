@@ -78,6 +78,19 @@ func ParseAttributeSchema(raw []byte) (AttributeSchema, error) {
 // NormalizeType maps aliases to canonical schema type.
 func NormalizeType(t string) (string, string, error) {
 	key := strings.ToLower(strings.TrimSpace(t))
+	// LLM / pending aliases (propose_llm uses "number"; pending used these before).
+	switch key {
+	case "number", "decimal", "money", "currency":
+		key = "numeric"
+	case "integer":
+		key = "int"
+	case "datetime", "timestamp":
+		key = "timestamptz"
+	case "bool":
+		key = "boolean"
+	case "json", "object":
+		key = "jsonb"
+	}
 	pg, ok := allowedTypes[key]
 	if !ok {
 		return "", "", fmt.Errorf("unsupported type %q", t)
@@ -196,22 +209,8 @@ func MarshalAttributeSchema(s AttributeSchema) ([]byte, error) {
 func SuggestedSchemaFromEvidence(evidence map[string]any, payload map[string]any) AttributeSchema {
 	s := AttributeSchema{Version: 1, PrimaryKey: []string{"external_key"}, Fields: nil}
 	var names []string
-	if cols, ok := evidence["columns"].([]any); ok {
-		for _, c := range cols {
-			if str, ok := c.(string); ok {
-				names = append(names, str)
-			}
-		}
-	}
-	if keys, ok := evidence["keys"].([]any); ok {
-		for _, c := range keys {
-			if str, ok := c.(string); ok {
-				names = append(names, str)
-			}
-		}
-	}
-	if sf, ok := payload["suggested_fields"].([]any); ok {
-		for _, c := range sf {
+	appendNames := func(list []any) {
+		for _, c := range list {
 			switch v := c.(type) {
 			case string:
 				names = append(names, v)
@@ -220,6 +219,24 @@ func SuggestedSchemaFromEvidence(evidence map[string]any, payload map[string]any
 					names = append(names, n)
 				}
 			}
+		}
+	}
+	if cols, ok := evidence["columns"].([]any); ok {
+		appendNames(cols)
+	}
+	if keys, ok := evidence["keys"].([]any); ok {
+		appendNames(keys)
+	}
+	// DI LLM writes "fields"; older paths used "suggested_fields".
+	for _, src := range []map[string]any{payload, evidence} {
+		if src == nil {
+			continue
+		}
+		if sf, ok := src["fields"].([]any); ok {
+			appendNames(sf)
+		}
+		if sf, ok := src["suggested_fields"].([]any); ok {
+			appendNames(sf)
 		}
 	}
 	seen := map[string]struct{}{}
@@ -236,18 +253,20 @@ func SuggestedSchemaFromEvidence(evidence map[string]any, payload map[string]any
 		}
 		seen[n] = struct{}{}
 		typ := "text"
-		if m, ok := findSuggestedField(payload, raw); ok {
+		if m, ok := findSuggestedField(payload, evidence, raw); ok {
 			if t, ok := m["type"].(string); ok && t != "" {
 				if c, _, err := NormalizeType(t); err == nil {
 					typ = c
 				}
 			}
+			if d, ok := m["description"].(string); ok && strings.TrimSpace(d) != "" {
+				raw = d
+			}
 		}
-		desc := raw
 		s.Fields = append(s.Fields, AttributeField{
 			Name:        n,
 			Type:        typ,
-			Description: desc,
+			Description: raw,
 		})
 		if len(s.Fields) >= MaxUserFields {
 			break
@@ -256,18 +275,25 @@ func SuggestedSchemaFromEvidence(evidence map[string]any, payload map[string]any
 	return s
 }
 
-func findSuggestedField(payload map[string]any, raw string) (map[string]any, bool) {
-	sf, ok := payload["suggested_fields"].([]any)
-	if !ok {
-		return nil, false
-	}
-	for _, c := range sf {
-		m, ok := c.(map[string]any)
-		if !ok {
+func findSuggestedField(payload, evidence map[string]any, raw string) (map[string]any, bool) {
+	for _, src := range []map[string]any{payload, evidence} {
+		if src == nil {
 			continue
 		}
-		if n, _ := m["name"].(string); strings.EqualFold(n, raw) {
-			return m, true
+		for _, key := range []string{"fields", "suggested_fields"} {
+			sf, ok := src[key].([]any)
+			if !ok {
+				continue
+			}
+			for _, c := range sf {
+				m, ok := c.(map[string]any)
+				if !ok {
+					continue
+				}
+				if n, _ := m["name"].(string); strings.EqualFold(n, raw) || strings.EqualFold(slugField(n), slugField(raw)) {
+					return m, true
+				}
+			}
 		}
 	}
 	return nil, false

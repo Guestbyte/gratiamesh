@@ -40,6 +40,42 @@ func TestSuggestedSchemaFromEvidence(t *testing.T) {
 	}
 }
 
+func TestSuggestedSchemaFromEvidence_LLMFieldsTypes(t *testing.T) {
+	// DI propose_llm stores typed fields under payload/evidence "fields" (not suggested_fields).
+	payload := map[string]any{
+		"fields": []any{
+			map[string]any{"name": "policy_number", "type": "text"},
+			map[string]any{"name": "annual_premium", "type": "number"},
+			map[string]any{"name": "policy_start_date", "type": "date"},
+		},
+	}
+	evidence := map[string]any{
+		"columns": []any{"policy_number", "annual_premium", "policy_start_date"},
+		"fields":  payload["fields"],
+	}
+	s := SuggestedSchemaFromEvidence(evidence, payload)
+	if len(s.Fields) != 3 {
+		t.Fatalf("fields=%d %#v", len(s.Fields), s.Fields)
+	}
+	byName := map[string]string{}
+	for _, f := range s.Fields {
+		byName[f.Name] = f.Type
+	}
+	if byName["annual_premium"] != "numeric" {
+		t.Fatalf("annual_premium type=%q want numeric", byName["annual_premium"])
+	}
+	if byName["policy_start_date"] != "date" {
+		t.Fatalf("policy_start_date type=%q want date", byName["policy_start_date"])
+	}
+}
+
+func TestNormalizeType_NumberAlias(t *testing.T) {
+	c, _, err := NormalizeType("number")
+	if err != nil || c != "numeric" {
+		t.Fatalf("got %q %v", c, err)
+	}
+}
+
 func TestExternalKeyNatural(t *testing.T) {
 	s := AttributeSchema{NaturalKey: []string{"a"}}
 	k1 := ExternalKeyFromValues(s, map[string]any{"a": "x"}, "doc", 0)

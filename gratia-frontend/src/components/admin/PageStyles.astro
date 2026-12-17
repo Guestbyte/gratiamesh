@@ -306,6 +306,51 @@
   .g2-bulk-bar--show { display: flex !important; }
   .g2-bulk-bar__count { font-size: 0.82rem; font-weight: 500; margin-right: 0.4rem; }
 
+  /* Finding / DP cards — shared (Knowledge catalog + Data Products list) */
+  .g2-findings__list { display: flex; flex-direction: column; gap: 0.55rem; }
+  .g2-finding-card {
+    border: 1px solid var(--g2-border);
+    border-radius: 10px;
+    padding: 0.7rem 0.85rem;
+    margin: 0;
+    background: var(--g2-surface, #fff);
+  }
+  .g2-finding-card:hover { border-color: color-mix(in srgb, var(--g2-brand) 28%, var(--g2-border)); }
+  .g2-finding-card__head { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.25rem; }
+  .g2-finding-card__title {
+    font-size: 0.95rem; font-weight: 600; margin: 0.15rem 0;
+    color: var(--g2-text-1);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .g2-finding-card__ev { font-size: 0.75rem; color: var(--g2-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g2-finding-card__actions { margin-top: 0.55rem; }
+  .g2-finding-card__actions-inner { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+
+  /* Overflow menu (catalog More) — must be global for child Astro components */
+  .g2-menu { position: relative; display: inline-block; }
+  .g2-menu__trigger {
+    display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.55rem;
+    border: 1px solid var(--g2-border); border-radius: 6px; background: var(--g2-surface);
+    font-size: 0.8rem; cursor: pointer; color: var(--g2-text-1);
+  }
+  .g2-menu__trigger:hover { background: var(--g2-surface-2); }
+  .g2-menu__trigger--open { border-color: var(--g2-brand); background: var(--g2-surface-2); }
+  .g2-menu__chev { flex-shrink: 0; opacity: 0.7; transition: transform 0.15s ease; }
+  .g2-menu__trigger--open .g2-menu__chev { transform: rotate(180deg); opacity: 1; }
+  .g2-menu__panel {
+    display: none; position: absolute; right: 0; top: calc(100% + 4px); z-index: 40;
+    min-width: 14rem; flex-direction: column; padding: 0.35rem;
+    background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: 8px;
+    box-shadow: var(--g2-shadow-16, 0 8px 24px rgba(15, 23, 42, 0.12));
+  }
+  .g2-menu__panel--open { display: flex !important; }
+  .g2-menu__item {
+    display: block; width: 100%; text-align: left; padding: 0.45rem 0.55rem; border: 0; border-radius: 5px;
+    background: transparent; font: inherit; font-size: 0.82rem; color: var(--g2-text-1); cursor: pointer;
+  }
+  .g2-menu__item:hover { background: var(--g2-surface-2); }
+  .g2-menu__item:disabled { opacity: 0.45; cursor: not-allowed; }
+
   /* Switch (Foundry-style, same as Settings rate-limit) */
   .g2-switch-row { display: flex; align-items: center; gap: 0.65rem; }
   .g2-switch { position: relative; display: inline-flex; cursor: pointer; flex-shrink: 0; }

@@ -49,18 +49,20 @@ export const prerender = true;
       <template x-for="dp in rows" :key="dp.id">
         <div class="g2-finding-card" :data-dp-id="dp.id" data-testid="v2-data-products-item">
           <div class="g2-finding-card__head">
-            <strong x-text="dp.display_name || dp.name"></strong>
+            <strong class="g2-finding-card__title" style="white-space:normal" x-text="dp.display_name || dp.name"></strong>
             <span class="g2-badge" :class="statusBadge(dp.status)" x-text="statusLabel(dp.status)" data-testid="v2-data-products-status"></span>
             <span class="g2-badge g2-badge--neutral" x-text="dp.kind || '—'"></span>
             <span class="g2-badge g2-badge--warn" x-show="pendingCount(dp) > 0" x-text="t('dataProducts.pendingN', '+{n} cols', { n: pendingCount(dp) })" data-testid="v2-data-products-pending-badge"></span>
+            <span class="g2-badge g2-badge--warn" x-show="!dp.owner_function && (dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested')" x-text="t('knowledge.ownerMissingBadge', 'owner required')" data-testid="v2-data-products-owner-missing"></span>
           </div>
           <div class="g2-cell-muted" style="font-size:0.8rem;margin:0.25rem 0">
             <span x-show="dp.product_key" x-text="'key: ' + dp.product_key"></span>
             <span x-show="dp.knowledge_id" x-text="' · kb: ' + (knowledgeName(dp.knowledge_id) || dp.knowledge_id)"></span>
+            <span x-show="dp.owner_function" x-text="' · owner: ' + dp.owner_function"></span>
           </div>
           <div class="g2-toolbar" style="margin-top:0.5rem;flex-wrap:wrap;gap:0.35rem">
             <button type="button" class="g2-btn" @click="openDetail(dp)" data-testid="v2-data-products-open" x-text="t('common.open', 'Open')"></button>
-            <button type="button" class="g2-btn g2-btn--primary" x-show="dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested'" @click="certify(dp)" :disabled="!!saving" data-testid="v2-data-products-certify" x-text="t('knowledge.certify', 'Certify')"></button>
+            <button type="button" class="g2-btn g2-btn--primary" x-show="dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested'" @click="certify(dp)" :disabled="!!saving" data-testid="v2-data-products-certify" :title="!dp.owner_function ? t('knowledge.ownerCertifyHint', 'Set Owner function before Certify.') : ''" x-text="t('knowledge.certify', 'Certify')"></button>
             <button type="button" class="g2-btn g2-btn--danger" x-show="dp.status !== 'rejected' && dp.status !== 'production' && dp.status !== 'published'" @click="rejectDp(dp)" :disabled="!!saving" data-testid="v2-data-products-reject" x-text="t('common.reject', 'Reject')"></button>
             <a class="g2-btn g2-btn--ghost" x-show="dp.knowledge_id" :href="'/admin/discover/knowledge/edit?id=' + dp.knowledge_id" x-text="t('common.knowledge', 'Knowledge')"></a>
           </div>
@@ -81,9 +83,10 @@ export const prerender = true;
             </div>
 
             <div class="g2-toolbar" style="margin-bottom:0.65rem;flex-wrap:wrap;gap:0.35rem;align-items:flex-end" x-show="dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested'">
-              <label class="g2-field" style="margin:0;min-width:12rem">
-                <span class="g2-field__label" x-text="t('knowledge.ownerFunction', 'Owner function')"></span>
+              <label class="g2-field" style="margin:0;min-width:12rem;flex:1">
+                <span class="g2-field__label" x-text="t('knowledge.ownerFunction', 'Owner function *')"></span>
                 <input class="g2-input" x-model="ownerDraft[dp.id]" :placeholder="t('knowledge.ownerPlaceholder', 'e.g. HR, Finance')" data-testid="v2-data-products-owner" />
+                <span class="g2-field__hint" x-text="t('knowledge.ownerHint', 'Required to certify. Who is accountable for this contract (team, role, or person) — not the knowledge owner. Save Schema, then Certify.')"></span>
               </label>
               <button type="button" class="g2-btn" @click="saveOwner(dp)" :disabled="!!saving" data-testid="v2-data-products-owner-save" x-text="t('common.save', 'Save')"></button>
             </div>
@@ -191,7 +194,10 @@ export const prerender = true;
               </div>
               <div x-show="!(dp.records_relation || dp.recordsRelation)" class="g2-empty" data-testid="v2-data-products-records-no-table" x-text="t('knowledge.recordsNoRelation', 'Certify this data product with records enabled to create its table.')"></div>
               <div x-show="recordsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
-              <div x-show="!recordsLoading && recordsDpId === dp.id && (dp.records_relation || dp.recordsRelation) && !records.length" class="g2-empty" data-testid="v2-data-products-records-empty" x-text="t('dataProducts.noRecords', 'No rows yet. Run Materialize now to extract from knowledge docs.')"></div>
+              <div x-show="!recordsLoading && recordsDpId === dp.id && (dp.records_relation || dp.recordsRelation) && !records.length" class="g2-empty" data-testid="v2-data-products-records-empty">
+                <div x-text="t('dataProducts.noRecords', 'No rows yet.')"></div>
+                <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('dataProducts.noRecordsHint', 'Click Materialize now to extract from linked knowledge (reindex alone only fills rows when materialize-on-reindex is on for that link).')"></div>
+              </div>
               <div class="g2-table-wrap" x-show="!recordsLoading && recordsDpId === dp.id && records.length" style="max-height:22rem;overflow:auto" data-testid="v2-data-products-records-list">
                 <table class="g2-table" data-testid="v2-data-products-records-table">
                   <thead>
@@ -447,6 +453,25 @@ export const prerender = true;
           }
         },
         async certify(dp) {
+          const owner = String(dp.owner_function || dp.ownerFunction || this.ownerDraft[dp.id] || '').trim();
+          if (!owner) {
+            this.selectedId = dp.id;
+            this.detailTab = 'schema';
+            this.ownerDraft = { ...this.ownerDraft, [dp.id]: '' };
+            window.gmToast?.({
+              message: this.t(
+                'knowledge.certifyNeedsOwner',
+                'Owner function is required to certify (team, role, or person accountable). Set it below, Save, then Certify again.',
+              ),
+              type: 'error',
+              duration: 9000,
+            });
+            this.$nextTick?.(() => {
+              const el = document.querySelector('[data-testid="v2-data-products-owner"]');
+              if (el && typeof el.focus === 'function') el.focus();
+            });
+            return;
+          }
           const ok = await window.gmConfirm({
             title: this.t('knowledge.certify', 'Certify'),
             message: this.t('dataProducts.certifyConfirm', 'Certify this data product? Agents will be able to bind it.'),
@@ -455,6 +480,20 @@ export const prerender = true;
           if (!ok) return;
           this.saving = true;
           try {
+            // Persist draft owner if typed in Open panel but not yet Saved.
+            if (String(dp.owner_function || '').trim() !== owner) {
+              const ores = await fetch('/api/v1/knowledge/catalog/products/' + dp.id + '/metric-contract', {
+                method: 'PATCH',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ owner_function: owner }),
+              });
+              if (!ores.ok) {
+                const odata = await ores.json().catch(() => ({}));
+                window.gmToast?.({ message: odata.error || 'Could not save owner', type: 'error' });
+                return;
+              }
+            }
             const res = await fetch('/api/v1/knowledge/catalog/products/' + dp.id + '/certify', {
               method: 'POST',
               credentials: 'include',
@@ -471,6 +510,8 @@ export const prerender = true;
               window.gmToast?.({ message: this.t('dataProducts.certified', 'Certified.'), type: 'success' });
             } else {
               const fails = (gate?.items || []).filter((i) => !i.passed).map((i) => i.detail || i.label).filter(Boolean);
+              const ownerFail = (gate?.items || []).some((i) => !i.passed && (i.key === 'owner' || /owner/i.test(i.label || '')));
+              if (ownerFail) this.detailTab = 'schema';
               window.gmToast?.({
                 message: fails.length
                   ? this.t('dataProducts.certifyGateFailed', 'Gate failed: {detail}', { detail: fails.join(' · ') })
