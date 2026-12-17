@@ -18,6 +18,7 @@ var (
 	graphExtractionTransient      atomic.Uint64
 	graphExtractionTokensInTotal  atomic.Uint64
 	graphExtractionTokensOutTotal atomic.Uint64
+	jobKindCircuitTripsTotal      atomic.Uint64
 )
 
 // AddGraphMutationApplied increments applied graph mutation counter.
@@ -64,6 +65,14 @@ func AddGraphExtractionTokensOut(n int) {
 	if n > 0 {
 		graphExtractionTokensOutTotal.Add(uint64(n))
 	}
+}
+
+// IncJobKindCircuitTrip records an auto-pause of a background job kind
+// (provider quota / availability). Label is emitted as a fixed counter bump;
+// kind is logged; cardinality kept low via a single total.
+func IncJobKindCircuitTrip(kind string) {
+	_ = kind
+	jobKindCircuitTripsTotal.Add(1)
 }
 
 // ObserveGraphTraversal records traversal latency for Prometheus summary fields.
@@ -121,4 +130,8 @@ func WriteGraphPrometheus(w io.Writer) {
 	fmt.Fprintf(w, "# TYPE graph_extraction_tokens_total counter\n")
 	fmt.Fprintf(w, "graph_extraction_tokens_total{dir=\"in\"} %d\n", graphExtractionTokensInTotal.Load())
 	fmt.Fprintf(w, "graph_extraction_tokens_total{dir=\"out\"} %d\n", graphExtractionTokensOutTotal.Load())
+
+	fmt.Fprintf(w, "# HELP job_kind_circuit_trips_total Background job kinds auto-paused (provider quota)\n")
+	fmt.Fprintf(w, "# TYPE job_kind_circuit_trips_total counter\n")
+	fmt.Fprintf(w, "job_kind_circuit_trips_total %d\n", jobKindCircuitTripsTotal.Load())
 }

@@ -356,6 +356,9 @@ type GratiaBackgroundJobKindPolicy struct {
 	Paused      bool               `db:"paused" json:"paused"`
 	Description string             `db:"description" json:"description"`
 	UpdatedAt   pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	MaxRunning  pgtype.Int4        `db:"max_running" json:"maxRunning"`
+	PauseReason string             `db:"pause_reason" json:"pauseReason"`
+	PausedBy    string             `db:"paused_by" json:"pausedBy"`
 }
 
 type GratiaBifrostSyncState struct {

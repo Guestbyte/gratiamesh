@@ -257,6 +257,8 @@ type Querier interface {
 	FailBackgroundJob(ctx context.Context, arg FailBackgroundJobParams) error
 	FailExtraPendingBackgroundJobsByKind(ctx context.Context, kind string) (int64, error)
 	FailRunningBackgroundJob(ctx context.Context, arg FailRunningBackgroundJobParams) (int64, error)
+	// Non-retryable worker error (ErrPermanent): force DLQ without +30s churn.
+	FailRunningBackgroundJobPermanent(ctx context.Context, arg FailRunningBackgroundJobPermanentParams) (int64, error)
 	FailRunningIndexRunsForKnowledge(ctx context.Context, arg FailRunningIndexRunsForKnowledgeParams) (int64, error)
 	FindBaselineEvalRun(ctx context.Context, arg FindBaselineEvalRunParams) (GratiaEvalRun, error)
 	FindEvalRunBackgroundJob(ctx context.Context, runID string) (GratiaBackgroundJob, error)
@@ -439,6 +441,10 @@ type Querier interface {
 	// Latest N messages in chronological order (sliding window for the LLM).
 	ListChatMessagesForModel(ctx context.Context, arg ListChatMessagesForModelParams) ([]GratiaChatMessage, error)
 	ListChatSessions(ctx context.Context, arg ListChatSessionsParams) ([]GratiaChatSession, error)
+	// Chunks with no pending/running/completed ExtractEntities for this graph.
+	// Failed jobs are eligible again (not listed as terminal success).
+	// graph_knowledge_id is text (uuid string) to match jsonb ->> without sqlc []byte.
+	ListChunkIDsNeedingEntityExtraction(ctx context.Context, arg ListChunkIDsNeedingEntityExtractionParams) ([]uuid.UUID, error)
 	ListChunksByKnowledgeID(ctx context.Context, knowledgeID uuid.UUID) ([]GratiaKnowledgeChunk, error)
 	ListConfigExportSchedules(ctx context.Context, arg ListConfigExportSchedulesParams) ([]GratiaConfigExportSchedule, error)
 	ListConfigExports(ctx context.Context, arg ListConfigExportsParams) ([]GratiaConfigExport, error)

@@ -33,3 +33,21 @@ RETURNING *;
 DELETE FROM gratia.chunk_embeddings ce
 USING gratia.knowledge_chunks kc
 WHERE ce.chunk_id = kc.id AND kc.knowledge_id = $1;
+
+-- name: ListChunkIDsNeedingEntityExtraction :many
+-- Chunks with no pending/running/completed ExtractEntities for this graph.
+-- Failed jobs are eligible again (not listed as terminal success).
+-- graph_knowledge_id is text (uuid string) to match jsonb ->> without sqlc []byte.
+SELECT c.id
+FROM gratia.knowledge_chunks c
+WHERE c.knowledge_id = @source_knowledge_id
+  AND NOT EXISTS (
+      SELECT 1
+      FROM gratia.background_jobs j
+      WHERE j.kind = 'ExtractEntitiesJob'
+        AND j.status IN ('pending', 'running', 'completed')
+        AND j.args->>'chunk_id' = c.id::text
+        AND j.args->>'graph_knowledge_id' = sqlc.arg(graph_knowledge_id)::text
+  )
+ORDER BY c.ord
+LIMIT sqlc.arg(lim);

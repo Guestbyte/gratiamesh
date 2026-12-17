@@ -10,7 +10,7 @@ import (
 )
 
 const getBackgroundJobKindPolicy = `-- name: GetBackgroundJobKindPolicy :one
-SELECT kind, paused, description, updated_at FROM gratia.background_job_kind_policy
+SELECT kind, paused, description, updated_at, max_running, pause_reason, paused_by FROM gratia.background_job_kind_policy
 WHERE kind = $1
 `
 
@@ -22,6 +22,9 @@ func (q *Queries) GetBackgroundJobKindPolicy(ctx context.Context, kind string) (
 		&i.Paused,
 		&i.Description,
 		&i.UpdatedAt,
+		&i.MaxRunning,
+		&i.PauseReason,
+		&i.PausedBy,
 	)
 	return i, err
 }
@@ -41,7 +44,7 @@ func (q *Queries) IsBackgroundJobKindPaused(ctx context.Context, kind string) (b
 }
 
 const listBackgroundJobKindPolicies = `-- name: ListBackgroundJobKindPolicies :many
-SELECT kind, paused, description, updated_at FROM gratia.background_job_kind_policy
+SELECT kind, paused, description, updated_at, max_running, pause_reason, paused_by FROM gratia.background_job_kind_policy
 ORDER BY kind
 `
 
@@ -59,6 +62,9 @@ func (q *Queries) ListBackgroundJobKindPolicies(ctx context.Context) ([]GratiaBa
 			&i.Paused,
 			&i.Description,
 			&i.UpdatedAt,
+			&i.MaxRunning,
+			&i.PauseReason,
+			&i.PausedBy,
 		); err != nil {
 			return nil, err
 		}
@@ -71,29 +77,48 @@ func (q *Queries) ListBackgroundJobKindPolicies(ctx context.Context) ([]GratiaBa
 }
 
 const upsertBackgroundJobKindPolicy = `-- name: UpsertBackgroundJobKindPolicy :one
-INSERT INTO gratia.background_job_kind_policy (kind, paused, description)
-VALUES ($1, $2, COALESCE(NULLIF(trim($3), ''), ''))
+INSERT INTO gratia.background_job_kind_policy (kind, paused, description, pause_reason, paused_by)
+VALUES (
+    $1,
+    $2,
+    COALESCE(NULLIF(trim($3), ''), ''),
+    $4,
+    $5
+)
 ON CONFLICT (kind) DO UPDATE
 SET paused = EXCLUDED.paused,
     description = COALESCE(NULLIF(trim(EXCLUDED.description), ''), background_job_kind_policy.description),
+    pause_reason = EXCLUDED.pause_reason,
+    paused_by = EXCLUDED.paused_by,
     updated_at = now()
-RETURNING kind, paused, description, updated_at
+RETURNING kind, paused, description, updated_at, max_running, pause_reason, paused_by
 `
 
 type UpsertBackgroundJobKindPolicyParams struct {
-	Kind   string `db:"kind" json:"kind"`
-	Paused bool   `db:"paused" json:"paused"`
-	Btrim  string `db:"btrim" json:"btrim"`
+	Kind        string `db:"kind" json:"kind"`
+	Paused      bool   `db:"paused" json:"paused"`
+	Description string `db:"description" json:"description"`
+	PauseReason string `db:"pause_reason" json:"pauseReason"`
+	PausedBy    string `db:"paused_by" json:"pausedBy"`
 }
 
 func (q *Queries) UpsertBackgroundJobKindPolicy(ctx context.Context, arg UpsertBackgroundJobKindPolicyParams) (GratiaBackgroundJobKindPolicy, error) {
-	row := q.db.QueryRow(ctx, upsertBackgroundJobKindPolicy, arg.Kind, arg.Paused, arg.Btrim)
+	row := q.db.QueryRow(ctx, upsertBackgroundJobKindPolicy,
+		arg.Kind,
+		arg.Paused,
+		arg.Description,
+		arg.PauseReason,
+		arg.PausedBy,
+	)
 	var i GratiaBackgroundJobKindPolicy
 	err := row.Scan(
 		&i.Kind,
 		&i.Paused,
 		&i.Description,
 		&i.UpdatedAt,
+		&i.MaxRunning,
+		&i.PauseReason,
+		&i.PausedBy,
 	)
 	return i, err
 }

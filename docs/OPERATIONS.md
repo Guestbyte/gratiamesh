@@ -249,6 +249,14 @@ Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Scales **wor
 > Failed jobs live in the same queue `background_jobs` (status `failed`).
 > UI: **Operate → Jobs** with `Failed` filter (`/admin/operate/jobs?status=failed`).
 
+### Job kind pause / LLM circuit
+
+- List policies: `GET /api/v1/admin/background-jobs/kinds` (`paused`, `paused_by`, `pause_reason`, `max_running`).
+- Manual pause/resume: `PATCH /api/v1/admin/background-jobs/kinds/{kind}` `{"paused":true|false}`.
+- On provider **402/403** (embed/extract), GratiaMesh auto-pauses `ExtractEntitiesJob` and `DiscoverKnowledgeJob` (`paused_by=circuit`). Ingest keeps running (text/chunks only). Clear with `paused:false` after credits recover, then reindex for embeddings.
+- `ExtractEntities` / `Discover` default `max_running=1` so they cannot occupy every worker slot. Extract pending is capped (~200); backlog fills the **same** kind when slots free — not a second queue.
+- Metric: `job_kind_circuit_trips_total`.
+
 ### View failed jobs
 
 ```bash

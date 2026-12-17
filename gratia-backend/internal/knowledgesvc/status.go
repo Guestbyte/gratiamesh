@@ -58,7 +58,9 @@ func RefreshKnowledgeStatus(ctx context.Context, q *db.Queries, knowledgeID uuid
 	if err := q.UpdateKnowledgeStatus(ctx, db.UpdateKnowledgeStatusParams{ID: knowledgeID, Status: status}); err != nil {
 		return err
 	}
-	if (status == "ready" || status == "degraded") && prevStatus != status {
+	// Discover only when embeddings are complete (ready). Degraded = chunks
+	// without vectors; DI/extract would burn quota with little RAG value.
+	if status == "ready" && prevStatus != status {
 		MaybeEnqueueDiscoverKnowledge(ctx, q, knowledgeID, "status_ready")
 	}
 	if status == "degraded" && prevStatus != "degraded" {

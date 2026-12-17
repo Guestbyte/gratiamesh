@@ -11,6 +11,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/embedding"
 	"gratia/internal/extraction"
+	"gratia/internal/jobcontrol"
 	"gratia/internal/repository/vectorrepo"
 
 	"github.com/google/uuid"
@@ -137,7 +138,12 @@ func reindexKnowledgeUnlockedLocked(ctx context.Context, q *db.Queries, knowledg
 			res.Status = k.Status
 		}
 		res.EmbeddingError = err.Error()
-		enqueueGraphExtractionJobs(ctx, q, knowledgeID)
+		// ponytail: no DI/extract without embeddings — avoids LLM burn + job storms
+		// when the embed key is exhausted. Trip circuit so pending extract/discover
+		// stop claiming until admin resumes.
+		if jobcontrol.IsProviderQuotaError(err) {
+			jobcontrol.TripLLMKinds(ctx, q, err.Error())
+		}
 		return res, err
 	}
 

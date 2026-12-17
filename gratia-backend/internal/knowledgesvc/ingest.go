@@ -134,7 +134,8 @@ func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID,
 			_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
 			_ = RefreshKnowledgeStatus(ctx, q, k.ID)
 			metrics.IncIngestDocument("ok")
-			return err
+			// Soft success: do not retry the ingest job (would re-fan-out work).
+			return nil
 		}
 		markDocError(ctx, q, docID, k.ID, err.Error())
 		return err
