@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.22.8] - 2026-12-17
+
+### Added
+
+- feat(dp): natural key toggles in Schema UI; promote guesses NK (`policy_number`, …)
+- feat(dp): ingest fill-empty merge (blank extract does not wipe cells)
+
+### Fixes
+
+- fix(dp): skip materialize when natural key values are blank
+
 ## [0.22.7] - 2026-12-17
 
 ### Fixes
@@ -543,6 +554,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixes
 
 - fix(ui): DP cards, certify owner UX, and LLM schema field types
+
+## [0.22.8] - 2026-12-17
+
+### Fixes
+
+- fix(ui): show Knowledge catalog Records inside the DP card
+- fix(dp): create records table when production lacks relation
+- fix(ui): DP cards, certify owner UX, and LLM schema field types
+- fix(ui): Knowledge Settings grid minmax to prevent fold clipping
+- fix(ui): Knowledge DI checkbox rows use horizontal switch layout
+- fix(ui): Knowledge Settings DI grid + Graph view canvas height
+- fix(ui): Knowledge editor folds closable; Settings open by default
+- fix(ui): DI findings search, dedupe, and card styles
 
 ## [Unreleased]
 

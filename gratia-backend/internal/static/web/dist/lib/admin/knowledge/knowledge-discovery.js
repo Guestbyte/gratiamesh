@@ -284,7 +284,25 @@
         },
         removeSchemaField(idx) {
           if (!this.schemaDraft) return;
+          const removed = this.schemaDraft.fields[idx];
           this.schemaDraft.fields.splice(idx, 1);
+          if (removed?.name) this.toggleSchemaNaturalKey(removed.name, false);
+        },
+        isSchemaNaturalKey(name) {
+          const n = String(name || '').toLowerCase();
+          if (!n || !this.schemaDraft) return false;
+          return (this.schemaDraft.natural_key || []).some((x) => String(x).toLowerCase() === n);
+        },
+        toggleSchemaNaturalKey(name, force) {
+          if (!this.schemaDraft) return;
+          const n = String(name || '').trim();
+          if (!n) return;
+          const cur = Array.isArray(this.schemaDraft.natural_key) ? [...this.schemaDraft.natural_key] : [];
+          const i = cur.findIndex((x) => String(x).toLowerCase() === n.toLowerCase());
+          const on = force === undefined ? i < 0 : !!force;
+          if (on && i < 0) cur.push(n);
+          if (!on && i >= 0) cur.splice(i, 1);
+          this.schemaDraft.natural_key = cur;
         },
         onSchemaTypeChange(field) {
           if (field?.type === 'float' && window.gmToast) {
@@ -317,11 +335,18 @@
           }
           this.saving = true;
           try {
+            // Keep natural_key names aligned with current field names (case-insensitive).
+            const fieldNames = (this.schemaDraft.fields || [])
+              .map((f) => String(f.name || '').trim())
+              .filter(Boolean);
+            const nk = (this.schemaDraft.natural_key || [])
+              .map((x) => String(x || '').trim())
+              .filter((x) => fieldNames.some((fn) => fn.toLowerCase() === x.toLowerCase()));
             const body = {
               attribute_schema: {
                 version: this.schemaDraft.version || 1,
                 primary_key: this.schemaDraft.primary_key || [],
-                natural_key: this.schemaDraft.natural_key || [],
+                natural_key: nk,
                 fields: this.schemaDraft.fields || [],
               },
               records_enabled: !!this.schemaDraft.records_enabled,

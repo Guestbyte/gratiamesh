@@ -107,6 +107,10 @@ func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
 		docID := doc.ID
 		for i, vals := range records {
 			ek := dataproducts.ExternalKeyFromValues(schema, vals, docID.String(), i)
+			if ek == "" {
+				sum.Skipped++
+				continue
+			}
 			if _, uerr := store.UpsertRecord(ctx, ek, vals, "ingest", &docID, nil); uerr != nil {
 				log.Printf("[MaterializeRecordsJob] upsert ek=%s: %v", ek, uerr)
 				sum.Fail++

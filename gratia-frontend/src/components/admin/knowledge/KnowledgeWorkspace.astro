@@ -595,9 +595,12 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                   <input class="g2-input" x-model="schemaDraft.owner_function" :placeholder="t('knowledge.ownerPlaceholder', 'e.g. HR, Finance')" data-testid="v2-knowledge-schema-owner" required />
                   <span class="g2-field__hint" x-text="t('knowledge.ownerHint', 'Required to certify. Who is accountable for this contract (team, role, or person) — not the knowledge owner. Save Schema, then Certify.')"></span>
                 </label>
+                <p class="g2-field__hint" data-testid="v2-knowledge-schema-nk-hint" x-text="t('knowledge.naturalKeyHint', 'Natural key (NK): which field(s) identify the same real-world row across documents. Materialize upserts/merges on that key instead of one row per document.')"></p>
+                <div x-show="(schemaDraft.natural_key || []).length" class="g2-cell-muted" style="margin-bottom:0.35rem" data-testid="v2-knowledge-schema-nk-list"
+                  x-text="t('knowledge.naturalKeyActive', 'Natural key: {fields}', { fields: (schemaDraft.natural_key || []).join(', ') })"></div>
                 <div x-show="!(schemaDraft.fields || []).length" class="g2-empty" data-testid="v2-knowledge-schema-empty" x-text="t('knowledge.schemaEmpty', 'No fields yet. Add columns the table will store.')"></div>
                 <template x-for="(field, idx) in schemaDraft.fields" :key="idx">
-                  <div class="g2-toolbar" style="gap:0.5rem;flex-wrap:wrap;margin:0.35rem 0;">
+                  <div class="g2-toolbar" style="gap:0.5rem;flex-wrap:wrap;margin:0.35rem 0;align-items:center">
                     <input class="g2-input" style="max-width:9rem" x-model="field.name" :placeholder="t('knowledge.fieldName', 'name')" :data-testid="'v2-knowledge-schema-field-name-' + idx" />
                     <select class="g2-input g2-input--select" style="max-width:8rem" x-model="field.type" @change="onSchemaTypeChange(field)" :data-testid="'v2-knowledge-schema-field-type-' + idx">
                       <option value="text">text</option>
@@ -611,6 +614,10 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                       <option value="uuid">uuid</option>
                       <option value="jsonb">jsonb</option>
                     </select>
+                    <label class="g2-switch-row" style="margin:0;gap:0.25rem" :title="t('knowledge.naturalKeyToggleHint', 'Mark as natural key for merge across documents')">
+                      <input type="checkbox" class="g2-checkbox" :checked="isSchemaNaturalKey(field.name)" @change="toggleSchemaNaturalKey(field.name)" :data-testid="'v2-knowledge-schema-field-nk-' + idx" />
+                      <span class="g2-badge g2-badge--neutral" x-text="'NK'"></span>
+                    </label>
                     <input class="g2-input" style="flex:1;min-width:10rem" x-model="field.description" :placeholder="t('knowledge.fieldDesc', 'description')" />
                     <button type="button" class="g2-btn g2-btn--danger" @click="removeSchemaField(idx)" x-text="t('common.remove', 'Remove')"></button>
                   </div>
@@ -639,6 +646,10 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                       <span class="g2-badge g2-badge--warn" x-text="t('knowledge.ownerMissingBadge', 'owner required')"></span>
                       <span x-text="' · fields ' + ((dp.attribute_schema && dp.attribute_schema.fields && dp.attribute_schema.fields.length) || 0)"></span>
                     </span>
+                    <span class="g2-badge g2-badge--neutral" style="margin-left:0.35rem" x-show="(dp.attribute_schema && dp.attribute_schema.natural_key && dp.attribute_schema.natural_key.length)"
+                      :title="(dp.attribute_schema.natural_key || []).join(', ')"
+                      x-text="'NK: ' + (dp.attribute_schema.natural_key || []).join(', ')"
+                      data-testid="v2-knowledge-catalog-nk"></span>
                   </div>
                   <p class="g2-field__hint" x-show="!dp.owner_function" style="margin:0.25rem 0 0" x-text="t('knowledge.ownerCertifyHint', 'Set Owner function in Schema (team/role/person accountable) before Certify.')"></p>
                   <div class="g2-finding-card__actions">
