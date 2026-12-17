@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.22.2] - 2026-12-17
+
+### Fixes
+
+- fix(ui): Data Intelligence findings search, duplicate collapse, and visible finding cards
+- fix(deploy): set writable HOME/XDG for pdfcpu OCR on distroless VPS api
+
 ## [0.3.0] - 2026-10-22
 
 ### Features
