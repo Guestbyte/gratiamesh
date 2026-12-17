@@ -279,8 +279,9 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 			out.KnowledgeIDs = ids
 			out.KnowledgeHits = hits
 		}
-		out.Citations = RunTraceFromContext(ctx).CitationsCopy()
-		applyRequireRAGCitation(out, g.config.RequireRAGCitation)
+		trace := RunTraceFromContext(ctx)
+		out.Citations = trace.CitationsCopy()
+		applyRequireRAGCitation(out, g.config.RequireRAGCitation, trace.ToolExecutionsCopy())
 		applyOutputSchema(out, g.config.OutputSchema)
 	}
 	return out, nil

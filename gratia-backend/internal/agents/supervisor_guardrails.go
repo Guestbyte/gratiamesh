@@ -13,14 +13,17 @@ import (
 	"github.com/cloudwego/eino/schema"
 )
 
-func applyRequireRAGCitation(out *SupervisorOutput, require bool) {
+func applyRequireRAGCitation(out *SupervisorOutput, require bool, toolExecs []ToolExecutionHit) {
 	if out == nil || !require {
 		return
 	}
-	// require_citation: knowledge OR web (CitationHit.Via / SourceURI).
+	// require_citation: knowledge OR web OR successful memory/MCP tool grounding.
 	hitCount := len(out.Citations)
 	if hitCount == 0 {
 		hitCount = len(out.KnowledgeHits)
+	}
+	if hitCount == 0 && toolExecsGroundCitation(toolExecs) {
+		return
 	}
 	d := guardrails.CheckRequireRAGCitation(guardrails.CitationCheckInput{
 		Require:    true,
@@ -37,6 +40,27 @@ func applyRequireRAGCitation(out *SupervisorOutput, require bool) {
 		Role:    schema.Assistant,
 		Content: guardrails.CitationRefusalMessage(d.Message),
 	}
+}
+
+// toolExecsGroundCitation: memory_* or MCP tool with a non-empty result satisfies require_citation.
+func toolExecsGroundCitation(execs []ToolExecutionHit) bool {
+	for _, e := range execs {
+		name := strings.TrimSpace(e.Name)
+		if name == "" {
+			continue
+		}
+		if strings.HasPrefix(name, "memory_") {
+			return true
+		}
+		res := strings.TrimSpace(e.Result)
+		if res == "" {
+			continue
+		}
+		if e.ToolType == "mcp" || e.MCPCommand != "" || e.MCPServer != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func applyOutputSchema(out *SupervisorOutput, schemaJSON []byte) {
