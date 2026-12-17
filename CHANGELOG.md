@@ -531,6 +531,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(ui): share Deep Mesh brand hex in brand.css
 - fix(i18n): Metrics subtitle matches usage dashboard
 
+## [0.17.4] - 2026-12-17
+
+### Fixes
+
+- fix(ui): DP cards, certify owner UX, and LLM schema field types
+
 ## [Unreleased]
 
 ## [0.22.1] - 2026-12-07
