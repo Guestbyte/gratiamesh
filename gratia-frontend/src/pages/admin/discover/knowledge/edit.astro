@@ -303,6 +303,11 @@ export const prerender = true;
       background: var(--g2-surface-1, #f8fafc);
     }
     .g2-kedit .g2-graph-canvas > div { width: 100% !important; height: 100% !important; }
+    /* Long embedding/DI option labels must not blow out the 2-col grid (clip at ~1280) */
+    .g2-kedit .g2-form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .g2-kedit .g2-field { min-width: 0; }
+    .g2-kedit .g2-input { max-width: 100%; }
+    .g2-kedit .g2-aedit__fold { overflow: visible; }
     .g2-page__head-main { min-width: 0; }
     .g2-page__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
     .g2-sec__title-row { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
