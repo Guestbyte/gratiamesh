@@ -5,6 +5,15 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.22.6] - 2026-12-17
+
+### Fixes
+
+- fix(ui): Data Products cards + More menu styles (global finding-card)
+- fix(ui): Certify explains owner_function and opens Schema/Open when missing
+- fix(di): promote schema reads LLM `fields` + `number`→`numeric` types
+- fix(ui): empty records hint points to Materialize now / mat:on
+
 ## [0.22.5] - 2026-12-17
 
 ### Fixes

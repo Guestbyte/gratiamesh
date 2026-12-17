@@ -165,6 +165,30 @@
         },
         async certifyDp(dp) {
           if (!dp?.id) return;
+          const owner = String(dp.owner_function || dp.ownerFunction || '').trim();
+          if (!owner) {
+            // Gate will fail without owner — open Schema so the user sets it before retrying.
+            if (window.gmToast) {
+              window.gmToast({
+                message: this.t(
+                  'knowledge.certifyNeedsOwner',
+                  'Owner function is required to certify (team, role, or person accountable). Set it in Schema, Save, then Certify again.',
+                ),
+                type: 'error',
+                duration: 9000,
+              });
+            }
+            if (dp.kind === 'metric' && this.openMetricEditor) this.openMetricEditor(dp);
+            else this.openSchemaEditor(dp);
+            const panel = document.getElementById('knowledge-catalog');
+            if (panel) panel.open = true;
+            this.catalogOpen = true;
+            this.$nextTick?.(() => {
+              const el = document.querySelector('[data-testid="v2-knowledge-schema-owner"], [data-testid="v2-knowledge-metric-owner"]');
+              if (el && typeof el.focus === 'function') el.focus();
+            });
+            return;
+          }
           const ok = await window.gmConfirm({
             title: this.t('knowledge.certifyTitle', 'Certify data product'),
             message: this.t('knowledge.certifyConfirm', 'Run the data contract gate and promote to production if it passes?'),
@@ -194,6 +218,11 @@
               if (window.gmToast) window.gmToast({ message: this.t('knowledge.certified', 'Certified — now production.'), type: 'success' });
             } else {
               const fails = (gate?.items || []).filter((i) => !i.passed).map((i) => i.detail || i.label).filter(Boolean);
+              const ownerFail = (gate?.items || []).some((i) => !i.passed && (i.key === 'owner' || /owner/i.test(i.label || '')));
+              if (ownerFail) {
+                if (dp.kind === 'metric' && this.openMetricEditor) this.openMetricEditor(dp);
+                else this.openSchemaEditor(dp);
+              }
               const msg = fails.length
                 ? this.t('knowledge.certifyGateFailed', 'Certify gate failed: {detail}', { detail: fails.join(' · ') })
                 : this.t('knowledge.certifyGateFailedShort', 'Certify gate failed — see checklist.');

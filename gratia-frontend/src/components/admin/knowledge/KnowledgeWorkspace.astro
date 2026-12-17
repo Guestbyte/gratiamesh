@@ -591,9 +591,9 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                   <input type="checkbox" x-model="schemaDraft.records_enabled" data-testid="v2-knowledge-schema-records-enabled" />
                 </label>
                 <label class="g2-field">
-                  <span class="g2-field__label" x-text="t('knowledge.ownerFunction', 'Owner function')"></span>
-                  <input class="g2-input" x-model="schemaDraft.owner_function" :placeholder="t('knowledge.ownerPlaceholder', 'e.g. HR, Finance')" data-testid="v2-knowledge-schema-owner" />
-                  <span class="g2-field__hint" x-text="t('knowledge.ownerHint', 'Required to certify. Team, role, or person accountable for this contract.')"></span>
+                  <span class="g2-field__label" x-text="t('knowledge.ownerFunction', 'Owner function *')"></span>
+                  <input class="g2-input" x-model="schemaDraft.owner_function" :placeholder="t('knowledge.ownerPlaceholder', 'e.g. HR, Finance')" data-testid="v2-knowledge-schema-owner" required />
+                  <span class="g2-field__hint" x-text="t('knowledge.ownerHint', 'Required to certify. Who is accountable for this contract (team, role, or person) — not the knowledge owner. Save Schema, then Certify.')"></span>
                 </label>
                 <div x-show="!(schemaDraft.fields || []).length" class="g2-empty" data-testid="v2-knowledge-schema-empty" x-text="t('knowledge.schemaEmpty', 'No fields yet. Add columns the table will store.')"></div>
                 <template x-for="(field, idx) in schemaDraft.fields" :key="idx">
@@ -656,7 +656,10 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                     </div>
                     </template>
                     <div x-show="recordsLoading" class="g2-cell-muted" x-text="t('knowledge.recordsLoading', 'Loading records…')"></div>
-                    <div x-show="!recordsLoading && !records.length" class="g2-empty" data-testid="v2-knowledge-records-empty" x-text="t('knowledge.recordsEmpty', 'No records yet. Add one or enable materialize-on-reindex for CSV/JSON docs.')"></div>
+                    <div x-show="!recordsLoading && !records.length" class="g2-empty" data-testid="v2-knowledge-records-empty">
+                      <div x-text="t('knowledge.recordsEmpty', 'No records yet.')"></div>
+                      <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('knowledge.recordsEmptyHint', 'Use More → Materialize now (or enable mat:on so reindex fills rows). Needs ready documents with extractable text.')"></div>
+                    </div>
                     <div class="g2-table-wrap" x-show="!recordsLoading && records.length">
                       <table class="g2-table" data-testid="v2-knowledge-records-table">
                         <thead>
@@ -699,12 +702,19 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                     <span class="g2-badge" :class="dp.materialize_on_reindex ? 'g2-badge--success' : 'g2-badge--neutral'" x-text="dp.materialize_on_reindex ? 'mat:on' : 'mat:off'" data-testid="v2-knowledge-catalog-materialize-flag"></span>
                   </div>
                   <div class="g2-finding-card__title" x-text="dp.display_name || dp.name"></div>
-                  <div class="g2-cell-muted" x-text="(dp.owner_function || '— owner') + ' · fields ' + ((dp.attribute_schema && dp.attribute_schema.fields && dp.attribute_schema.fields.length) || 0)"></div>
+                  <div class="g2-cell-muted">
+                    <span x-show="dp.owner_function" x-text="dp.owner_function + ' · fields ' + ((dp.attribute_schema && dp.attribute_schema.fields && dp.attribute_schema.fields.length) || 0)"></span>
+                    <span x-show="!dp.owner_function" data-testid="v2-knowledge-catalog-owner-missing">
+                      <span class="g2-badge g2-badge--warn" x-text="t('knowledge.ownerMissingBadge', 'owner required')"></span>
+                      <span x-text="' · fields ' + ((dp.attribute_schema && dp.attribute_schema.fields && dp.attribute_schema.fields.length) || 0)"></span>
+                    </span>
+                  </div>
+                  <p class="g2-field__hint" x-show="!dp.owner_function" style="margin:0.25rem 0 0" x-text="t('knowledge.ownerCertifyHint', 'Set Owner function in Schema (team/role/person accountable) before Certify.')"></p>
                   <div class="g2-finding-card__actions">
                     <div class="g2-finding-card__actions-inner">
                       <button type="button" class="g2-btn" x-show="dp.kind !== 'metric'" @click="openSchemaEditor(dp)" data-testid="v2-knowledge-catalog-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
                       <button type="button" class="g2-btn" x-show="dp.kind === 'metric'" @click="openMetricEditor(dp)" data-testid="v2-knowledge-catalog-metric" x-text="t('knowledge.metricEdit', 'Metric')"></button>
-                      <button type="button" class="g2-btn g2-btn--primary" @click="certifyDp(dp)" :disabled="!!saving" data-testid="v2-knowledge-catalog-certify" x-text="t('knowledge.certify', 'Certify')"></button>
+                      <button type="button" class="g2-btn g2-btn--primary" @click="certifyDp(dp)" :disabled="!!saving" data-testid="v2-knowledge-catalog-certify" :title="!dp.owner_function ? t('knowledge.ownerCertifyHint', 'Set Owner function in Schema (team/role/person accountable) before Certify.') : ''" x-text="t('knowledge.certify', 'Certify')"></button>
                       <button type="button" class="g2-btn" x-show="dp.kind !== 'metric'" @click="openRecords(dp)" data-testid="v2-knowledge-catalog-records" x-text="t('knowledge.records', 'Records')"></button>
                       <div class="g2-menu" @click.outside="catalogMenu = (catalogMenu === dp.id ? '' : catalogMenu)">
                         <button
