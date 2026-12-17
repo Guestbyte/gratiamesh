@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -21,6 +22,7 @@ import (
 	"gratia/internal/metrics"
 	"gratia/internal/observability"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -347,7 +349,7 @@ func (r *Runner) runJob(parentCtx context.Context, job db.GratiaBackgroundJob) {
 	if worker == nil {
 		cancel()
 		hbWG.Wait()
-		r.finishJob(parentCtx, job.ID, fmt.Errorf("unknown job kind: %s", job.Kind))
+		r.finishJob(parentCtx, job, fmt.Errorf("%w: unknown job kind: %s", ErrPermanent, job.Kind))
 		return
 	}
 
@@ -356,7 +358,10 @@ func (r *Runner) runJob(parentCtx context.Context, job db.GratiaBackgroundJob) {
 	})
 	cancel()
 	hbWG.Wait()
-	r.finishJob(parentCtx, job.ID, workErr)
+	r.finishJob(parentCtx, job, workErr)
+	if job.Kind == KindExtractEntities && (workErr == nil || errors.Is(workErr, ErrPermanent)) {
+		r.fillExtractBacklog(parentCtx, job.Args)
+	}
 }
 
 // ownHeartbeat reports whether this process still owns the running row.
@@ -378,34 +383,61 @@ func (r *Runner) ownHeartbeat(ctx context.Context, jobID int64) bool {
 	return true
 }
 
-func (r *Runner) finishJob(ctx context.Context, jobID int64, workErr error) {
+// fillExtractBacklog tops up ExtractEntitiesJob pending slots in the same
+// queue after a terminal run (success or permanent fail).
+func (r *Runner) fillExtractBacklog(ctx context.Context, args []byte) {
+	var a ExtractEntitiesJobArgs
+	if err := json.Unmarshal(args, &a); err != nil || a.GraphKnowledgeID == uuid.Nil {
+		return
+	}
+	source := a.SourceKnowledgeID
+	if source == uuid.Nil {
+		source = a.GraphKnowledgeID
+	}
+	knowledgesvc.MaybeFillExtractEntities(ctx, r.Queries, a.GraphKnowledgeID, source)
+}
+
+func (r *Runner) finishJob(ctx context.Context, job db.GratiaBackgroundJob, workErr error) {
 	lastErr := pgtype.Text{}
 	if workErr != nil {
 		lastErr = pgtype.Text{String: workErr.Error(), Valid: true}
-		rows, err := r.Queries.FailRunningBackgroundJob(ctx, db.FailRunningBackgroundJobParams{
-			ID:        jobID,
-			WorkerID:  pgtype.Text{String: r.workerID, Valid: true},
-			LastError: lastErr,
-		})
+		var rows int64
+		var err error
+		if errors.Is(workErr, ErrPermanent) {
+			rows, err = r.Queries.FailRunningBackgroundJobPermanent(ctx, db.FailRunningBackgroundJobPermanentParams{
+				ID:        job.ID,
+				WorkerID:  pgtype.Text{String: r.workerID, Valid: true},
+				LastError: lastErr,
+			})
+			if jobcontrol.IsProviderQuotaError(workErr) {
+				_ = jobcontrol.TripCircuit(ctx, r.Queries, job.Kind, workErr.Error())
+			}
+		} else {
+			rows, err = r.Queries.FailRunningBackgroundJob(ctx, db.FailRunningBackgroundJobParams{
+				ID:        job.ID,
+				WorkerID:  pgtype.Text{String: r.workerID, Valid: true},
+				LastError: lastErr,
+			})
+		}
 		if err != nil {
-			log.Printf("[Jobs] fail job_id=%d worker=%s: %v", jobID, r.workerID, err)
+			log.Printf("[Jobs] fail job_id=%d worker=%s: %v", job.ID, r.workerID, err)
 			return
 		}
 		if rows == 0 {
-			log.Printf("[Jobs] fail job_id=%d worker=%s: no running row (already reclaimed?)", jobID, r.workerID)
+			log.Printf("[Jobs] fail job_id=%d worker=%s: no running row (already reclaimed?)", job.ID, r.workerID)
 		}
 		return
 	}
 	rows, err := r.Queries.CompleteRunningBackgroundJob(ctx, db.CompleteRunningBackgroundJobParams{
-		ID:       jobID,
+		ID:       job.ID,
 		WorkerID: pgtype.Text{String: r.workerID, Valid: true},
 	})
 	if err != nil {
-		log.Printf("[Jobs] complete job_id=%d worker=%s: %v", jobID, r.workerID, err)
+		log.Printf("[Jobs] complete job_id=%d worker=%s: %v", job.ID, r.workerID, err)
 		return
 	}
 	if rows == 0 {
-		log.Printf("[Jobs] complete job_id=%d worker=%s: no running row (already reclaimed?)", jobID, r.workerID)
+		log.Printf("[Jobs] complete job_id=%d worker=%s: no running row (already reclaimed?)", job.ID, r.workerID)
 	}
 }
 

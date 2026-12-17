@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"log"
 
 	"gratia/internal/alerts"
@@ -25,7 +26,8 @@ type DLQMiddleware struct {
 func (m *DLQMiddleware) Wrap(worker func(ctx context.Context, job *Job) error) func(ctx context.Context, job *Job) error {
 	return func(ctx context.Context, job *Job) error {
 		err := worker(ctx, job)
-		if err != nil && job.Attempts >= job.MaxAttempts {
+		// ErrPermanent fails immediately (no retry churn); still record DLQ.
+		if err != nil && (job.Attempts >= job.MaxAttempts || errors.Is(err, ErrPermanent)) {
 			errKind := classifyError(err)
 			argsJSON := job.Args
 			if len(argsJSON) == 0 {

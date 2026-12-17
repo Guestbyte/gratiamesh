@@ -196,3 +196,48 @@ func (q *Queries) GetEmbeddingByChunkAndModel(ctx context.Context, arg GetEmbedd
 	)
 	return i, err
 }
+
+const listChunkIDsNeedingEntityExtraction = `-- name: ListChunkIDsNeedingEntityExtraction :many
+SELECT c.id
+FROM gratia.knowledge_chunks c
+WHERE c.knowledge_id = $1
+  AND NOT EXISTS (
+      SELECT 1
+      FROM gratia.background_jobs j
+      WHERE j.kind = 'ExtractEntitiesJob'
+        AND j.status IN ('pending', 'running', 'completed')
+        AND j.args->>'chunk_id' = c.id::text
+        AND j.args->>'graph_knowledge_id' = $2::text
+  )
+ORDER BY c.ord
+LIMIT $3
+`
+
+type ListChunkIDsNeedingEntityExtractionParams struct {
+	SourceKnowledgeID uuid.UUID `db:"source_knowledge_id" json:"sourceKnowledgeId"`
+	GraphKnowledgeID  string    `db:"graph_knowledge_id" json:"graphKnowledgeId"`
+	Lim               int32     `db:"lim" json:"lim"`
+}
+
+// Chunks with no pending/running/completed ExtractEntities for this graph.
+// Failed jobs are eligible again (not listed as terminal success).
+// graph_knowledge_id is text (uuid string) to match jsonb ->> without sqlc []byte.
+func (q *Queries) ListChunkIDsNeedingEntityExtraction(ctx context.Context, arg ListChunkIDsNeedingEntityExtractionParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listChunkIDsNeedingEntityExtraction, arg.SourceKnowledgeID, arg.GraphKnowledgeID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

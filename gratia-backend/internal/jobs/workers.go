@@ -90,6 +90,8 @@ func classifyError(err error) string {
 		return "transient_connection"
 	case strings.Contains(s, "429") || strings.Contains(s, "rate limit"):
 		return "transient_rate_limit"
+	case strings.Contains(s, "402") || strings.Contains(s, "payment required") || strings.Contains(s, "credit"):
+		return "permanent_quota"
 	case strings.Contains(s, "5") && len(s) < 10:
 		return "transient_5xx"
 	default:

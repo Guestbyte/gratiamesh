@@ -44,6 +44,15 @@ WHERE id = (
       )
       AND (SELECT COUNT(*)::bigint FROM gratia.background_jobs
            WHERE status = 'running' AND worker_id = @worker_id::text) < @max_running::bigint
+      -- Per-kind fleet cap (NULL max_running = unlimited). Stops one kind
+      -- from overlapping all worker slots (ingest starvation / LLM burn).
+      AND (
+          SELECT COUNT(*)::bigint FROM gratia.background_jobs
+          WHERE status = 'running' AND kind = j.kind
+      ) < COALESCE(
+          (SELECT p.max_running FROM gratia.background_job_kind_policy AS p WHERE p.kind = j.kind),
+          2147483647
+      )
     ORDER BY
         LEAST(
             10,
@@ -96,6 +105,20 @@ SET status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'pending' END
     worker_id = NULL,
     heartbeat_at = NULL,
     completed_at = CASE WHEN attempts >= max_attempts THEN now() ELSE NULL END
+WHERE id = @id
+  AND status = 'running'
+  AND worker_id = @worker_id;
+
+-- name: FailRunningBackgroundJobPermanent :execrows
+-- Non-retryable worker error (ErrPermanent): force DLQ without +30s churn.
+UPDATE gratia.background_jobs
+SET status = 'failed',
+    attempts = GREATEST(attempts, max_attempts),
+    last_error = @last_error,
+    completed_at = now(),
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
 WHERE id = @id
   AND status = 'running'
   AND worker_id = @worker_id;

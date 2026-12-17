@@ -279,6 +279,15 @@ WHERE id = (
       )
       AND (SELECT COUNT(*)::bigint FROM gratia.background_jobs
            WHERE status = 'running' AND worker_id = $1::text) < $2::bigint
+      -- Per-kind fleet cap (NULL max_running = unlimited). Stops one kind
+      -- from overlapping all worker slots (ingest starvation / LLM burn).
+      AND (
+          SELECT COUNT(*)::bigint FROM gratia.background_jobs
+          WHERE status = 'running' AND kind = j.kind
+      ) < COALESCE(
+          (SELECT p.max_running FROM gratia.background_job_kind_policy AS p WHERE p.kind = j.kind),
+          2147483647
+      )
     ORDER BY
         LEAST(
             10,
@@ -797,6 +806,35 @@ type FailRunningBackgroundJobParams struct {
 
 func (q *Queries) FailRunningBackgroundJob(ctx context.Context, arg FailRunningBackgroundJobParams) (int64, error) {
 	result, err := q.db.Exec(ctx, failRunningBackgroundJob, arg.LastError, arg.ID, arg.WorkerID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const failRunningBackgroundJobPermanent = `-- name: FailRunningBackgroundJobPermanent :execrows
+UPDATE gratia.background_jobs
+SET status = 'failed',
+    attempts = GREATEST(attempts, max_attempts),
+    last_error = $1,
+    completed_at = now(),
+    started_at = NULL,
+    worker_id = NULL,
+    heartbeat_at = NULL
+WHERE id = $2
+  AND status = 'running'
+  AND worker_id = $3
+`
+
+type FailRunningBackgroundJobPermanentParams struct {
+	LastError pgtype.Text `db:"last_error" json:"lastError"`
+	ID        int64       `db:"id" json:"id"`
+	WorkerID  pgtype.Text `db:"worker_id" json:"workerId"`
+}
+
+// Non-retryable worker error (ErrPermanent): force DLQ without +30s churn.
+func (q *Queries) FailRunningBackgroundJobPermanent(ctx context.Context, arg FailRunningBackgroundJobPermanentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, failRunningBackgroundJobPermanent, arg.LastError, arg.ID, arg.WorkerID)
 	if err != nil {
 		return 0, err
 	}

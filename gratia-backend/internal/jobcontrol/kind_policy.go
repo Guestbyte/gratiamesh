@@ -43,17 +43,29 @@ func ListPolicies(ctx context.Context, q *db.Queries) ([]KindPolicyView, error) 
 		p, ok := byKind[meta.Kind]
 		paused := false
 		desc := meta.Description
+		var maxRunning *int32
+		pauseReason := ""
+		pausedBy := ""
 		if ok {
 			paused = p.Paused
 			if p.Description != "" {
 				desc = p.Description
 			}
+			if p.MaxRunning.Valid {
+				v := p.MaxRunning.Int32
+				maxRunning = &v
+			}
+			pauseReason = p.PauseReason
+			pausedBy = p.PausedBy
 		}
 		c := countMap[meta.Kind]
 		out = append(out, KindPolicyView{
 			Kind:        meta.Kind,
 			Description: desc,
 			Paused:      paused,
+			PauseReason: pauseReason,
+			PausedBy:    pausedBy,
+			MaxRunning:  maxRunning,
 			Pending:     c.Pending,
 			Running:     c.Running,
 			Failed:      c.Failed,
@@ -68,6 +80,9 @@ type KindPolicyView struct {
 	Kind        string `json:"kind"`
 	Description string `json:"description"`
 	Paused      bool   `json:"paused"`
+	PauseReason string `json:"pause_reason,omitempty"`
+	PausedBy    string `json:"paused_by,omitempty"`
+	MaxRunning  *int32 `json:"max_running,omitempty"`
 	Pending     int64  `json:"pending"`
 	Running     int64  `json:"running"`
 	Failed      int64  `json:"failed"`
@@ -75,6 +90,8 @@ type KindPolicyView struct {
 }
 
 // SetPaused updates pause flag for a kind (upserts if missing).
+// Clearing pause (paused=false) resets circuit metadata so ops can resume
+// after quota recovery without a second API.
 func SetPaused(ctx context.Context, q *db.Queries, kind string, paused bool) (db.GratiaBackgroundJobKindPolicy, error) {
 	desc := ""
 	for _, m := range KnownKinds {
@@ -83,9 +100,17 @@ func SetPaused(ctx context.Context, q *db.Queries, kind string, paused bool) (db
 			break
 		}
 	}
+	reason := ""
+	by := ""
+	if paused {
+		by = PausedByAdmin
+		reason = "paused by admin"
+	}
 	return q.UpsertBackgroundJobKindPolicy(ctx, db.UpsertBackgroundJobKindPolicyParams{
-		Kind:   kind,
-		Paused: paused,
-		Btrim:  desc,
+		Kind:        kind,
+		Paused:      paused,
+		Description: desc,
+		PauseReason: reason,
+		PausedBy:    by,
 	})
 }
