@@ -141,8 +141,36 @@ func TestRequireCitationAllowsWebHits(t *testing.T) {
 			ChunkID:   "https://news.example/x",
 		}},
 	}
-	applyRequireRAGCitation(out, true)
+	applyRequireRAGCitation(out, true, nil)
 	if out.GuardrailKind != "" {
 		t.Fatalf("web citations should satisfy require_citation, got kind=%q", out.GuardrailKind)
+	}
+}
+
+func TestRequireCitationAllowsMemoryToolExec(t *testing.T) {
+	out := &SupervisorOutput{
+		Message: &schema.Message{Role: schema.Assistant, Content: "pref is Spanish"},
+	}
+	applyRequireRAGCitation(out, true, []ToolExecutionHit{{
+		Name:   "memory_write_page__support-hub-prefs",
+		Result: `{"ok":true}`,
+	}})
+	if out.GuardrailKind != "" {
+		t.Fatalf("memory tool should satisfy require_citation, got kind=%q", out.GuardrailKind)
+	}
+}
+
+func TestRequireCitationAllowsMCPToolExec(t *testing.T) {
+	out := &SupervisorOutput{
+		Message: &schema.Message{Role: schema.Assistant, Content: "title from tool"},
+	}
+	applyRequireRAGCitation(out, true, []ToolExecutionHit{{
+		Name:      "fetch_post",
+		ToolType:  "mcp",
+		MCPServer: "poc-uc08-fetch",
+		Result:    `{"ok":true,"data":{"title":"sunt aut facere"}}`,
+	}})
+	if out.GuardrailKind != "" {
+		t.Fatalf("MCP tool should satisfy require_citation, got kind=%q", out.GuardrailKind)
 	}
 }
