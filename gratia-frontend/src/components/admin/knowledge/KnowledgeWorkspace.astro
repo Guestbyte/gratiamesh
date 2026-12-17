@@ -441,7 +441,14 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
               <div class="g2-banner" x-show="!diInProgress() && diLatestRunLabel()" data-testid="v2-knowledge-di-last-run" style="margin-bottom:0.75rem">
                 <span x-text="diLatestRunLabel()"></span>
               </div>
-              <div class="g2-toolbar">
+              <div class="g2-toolbar g2-findings__toolbar">
+                <input
+                  type="search"
+                  class="g2-input g2-findings__search"
+                  x-model="findingsQuery"
+                  :placeholder="t('knowledge.findingsSearchPh', 'Search by name, kind, file…')"
+                  data-testid="v2-knowledge-findings-search"
+                />
                 <select x-model="findingsStatus" @change="findingsOffset = 0; loadFindings()" class="g2-input g2-input--select" data-testid="v2-knowledge-findings-status">
                   <option value="" x-text="t('knowledge.findingsAllStatuses', 'All statuses')"></option>
                   <option value="suggested">suggested</option>
@@ -455,6 +462,10 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                   <option value="glossary_term">glossary_term</option>
                   <option value="data_product_candidate">data_product_candidate</option>
                 </select>
+                <label class="g2-check g2-findings__dedupe" title="Collapse same type+kind+name+file">
+                  <input type="checkbox" x-model="findingsDedupe" data-testid="v2-knowledge-findings-dedupe" />
+                  <span x-text="t('knowledge.findingsDedupe', 'Hide duplicates')"></span>
+                </label>
                 <button type="button" class="g2-btn g2-btn--primary" @click="runDiFull()" :disabled="!!saving || diInProgress() || (diEnabled(detail) && !(detail?.di_llm_probed || detail?.diLlmProbed || form.di_llm_probed))" data-testid="v2-knowledge-findings-scan" x-text="diInProgress() ? t('knowledge.diInProgress', 'Data Intelligence is running…') : t('knowledge.findingsRunScan', 'Run DI')"></button>
                 <button type="button" class="g2-btn" @click="rediscoverSchema()" :disabled="!!saving || diInProgress() || (diEnabled(detail) && !(detail?.di_llm_probed || detail?.diLlmProbed || form.di_llm_probed))" data-testid="v2-knowledge-di-rediscover" x-text="t('knowledge.diRediscover', 'Rediscover schema')"></button>
                 <a class="g2-btn g2-btn--ghost" :href="'/admin/discover/data-products?knowledge=' + (detail?.id || '')" data-testid="v2-knowledge-di-dps-link" x-text="t('knowledge.openDataProducts', 'Data Products')"></a>
@@ -462,15 +473,19 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
               </div>
               <p class="g2-cell-muted" style="margin:0.35rem 0 0;font-size:0.78rem"
                 x-show="!findingsLoading && findingsTotal"
-                x-text="t('knowledge.findingsShowing', 'Showing {n} of {total}', { n: findings.length, total: findingsTotal })"></p>
+                x-text="t('knowledge.findingsShowing', 'Showing {n} of {total}', { n: visibleFindings().length, total: findingsTotal })"></p>
               <div x-show="findingsLoading" class="g2-empty" x-text="t('knowledge.findingsLoading', 'Loading findings…')"></div>
               <div x-show="!findingsLoading && !findings.length" class="g2-empty" x-text="t('knowledge.findingsEmpty', 'No findings yet. Run a scan after documents are ready.')" data-testid="v2-knowledge-findings-empty"></div>
-              <div class="g2-findings__list" x-show="!findingsLoading && findings.length">
-                <template x-for="f in findings" :key="f.id">
+              <div x-show="!findingsLoading && findings.length && !visibleFindings().length" class="g2-empty" data-testid="v2-knowledge-findings-no-match"
+                x-text="t('knowledge.findingsNoMatch', 'No findings match this search.')"></div>
+              <div class="g2-findings__list" x-show="!findingsLoading && visibleFindings().length">
+                <template x-for="f in visibleFindings()" :key="f.id">
                   <div class="g2-finding-card" :data-finding-id="f.id" data-testid="v2-knowledge-findings-item">
                     <div class="g2-finding-card__head">
                       <span class="g2-badge" :class="findingStatusClass(f.status)" x-text="f.status || 'suggested'"></span>
                       <span class="g2-badge g2-badge--neutral" x-text="findingTypeLabel(f)"></span>
+                      <span class="g2-badge g2-badge--neutral" x-show="findingKindBadge(f)" x-text="findingKindBadge(f)"></span>
+                      <span class="g2-badge g2-badge--warn" x-show="f._dupCount > 1" x-text="'×' + f._dupCount" :title="t('knowledge.findingsDupHint', 'Identical candidates collapsed')"></span>
                       <span class="g2-cell-muted" x-text="findingMetaLine(f)"></span>
                     </div>
                     <div class="g2-finding-card__title" :title="findingSummary(f)" x-text="findingSummary(f)"></div>

@@ -310,6 +310,44 @@ export const prerender = true;
       font-size: 0.875rem; color: var(--g2-text-2); line-height: 1.4;
     }
     .g2-help-list strong { color: var(--g2-text-1); font-weight: 600; }
+
+    /* DI findings cards — global because KnowledgeWorkspace is a child component */
+    .g2-kedit .g2-findings__toolbar { flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+    .g2-kedit .g2-findings__search {
+      flex: 1 1 14rem; min-width: 10rem; max-width: 22rem;
+    }
+    .g2-kedit .g2-findings__dedupe {
+      font-size: 0.8rem; color: var(--g2-text-2); gap: 0.35rem; white-space: nowrap;
+    }
+    .g2-kedit .g2-findings__list {
+      display: flex; flex-direction: column; gap: 0.65rem;
+      max-height: 32rem; overflow: auto; margin-top: 0.65rem;
+      padding: 0.15rem 0.1rem 0.35rem;
+    }
+    .g2-kedit .g2-finding-card {
+      border: 1px solid var(--g2-border-strong, var(--g2-border));
+      border-radius: 10px;
+      padding: 0.75rem 0.85rem;
+      background: var(--g2-surface);
+      box-shadow: 0 1px 0 color-mix(in srgb, var(--g2-text-1) 4%, transparent);
+    }
+    .g2-kedit .g2-finding-card:hover {
+      border-color: color-mix(in srgb, var(--g2-brand) 35%, var(--g2-border));
+    }
+    .g2-kedit .g2-finding-card__head {
+      display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.35rem;
+    }
+    .g2-kedit .g2-finding-card__title {
+      font-size: 0.92rem; font-weight: 600; color: var(--g2-text-1);
+      margin: 0.15rem 0; line-height: 1.35;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .g2-kedit .g2-finding-card__ev {
+      font-size: 0.78rem; color: var(--g2-text-3); line-height: 1.35;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .g2-kedit .g2-finding-card__actions { margin-top: 0.55rem; }
+    .g2-kedit .g2-finding-card__actions-inner { display: flex; flex-wrap: wrap; gap: 0.4rem; }
   </style>
 
 </AdminLayout>

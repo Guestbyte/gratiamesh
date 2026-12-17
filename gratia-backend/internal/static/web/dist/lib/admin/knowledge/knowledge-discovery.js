@@ -7,8 +7,10 @@
         findingsLoading: false,
         findingsStatus: '',
         findingsType: '',
+        findingsQuery: '',
+        findingsDedupe: true,
         findingsOpen: false,
-        findingsLimit: 25,
+        findingsLimit: 100,
         findingsOffset: 0,
         snapshots: [],
         snapshotsOpen: false,
@@ -551,6 +553,12 @@
           const type = String(f?.finding_type || f?.findingType || '').replace(/_/g, ' ');
           return type || 'finding';
         },
+        findingKindBadge(f) {
+          const type = f?.finding_type || f?.findingType || '';
+          if (type !== 'data_product_candidate') return '';
+          const kind = String((f?.payload || {}).kind || '').trim();
+          return kind || '';
+        },
         findingSummary(f) {
           const p = f?.payload || {};
           const type = f?.finding_type || f?.findingType || '';
@@ -560,7 +568,8 @@
           } else if (type === 'glossary_term') {
             s = String(p.term || 'term').replace(/_/g, ' ');
           } else if (type === 'data_product_candidate') {
-            s = `${p.kind || 'dp'}: ${p.name || '—'}`;
+            // Title = name; kind shown as badge (avoids "entity: foo" / "tabular: foo" wall)
+            s = String(p.name || p.display_name || '—').replace(/_/g, ' ');
           } else {
             s = type || 'finding';
           }
@@ -580,6 +589,59 @@
           const conf = typeof f?.confidence === 'number' ? f.confidence.toFixed(2) : '—';
           const by = f?.detected_by || f?.detectedBy || '';
           return `conf ${conf}${by ? ' · ' + by : ''}`;
+        },
+        findingDedupeKey(f) {
+          const p = f?.payload || {};
+          const ev = f?.evidence || {};
+          const type = f?.finding_type || f?.findingType || '';
+          const kind = String(p.kind || '').toLowerCase();
+          const name = String(p.name || p.term || p.pii_type || '').toLowerCase();
+          const file = String(ev.file_name || '').toLowerCase();
+          const status = String(f?.status || '').toLowerCase();
+          return [type, kind, name, file, status].join('|');
+        },
+        findingSearchBlob(f) {
+          const p = f?.payload || {};
+          const ev = f?.evidence || {};
+          return [
+            f?.finding_type || f?.findingType,
+            p.kind, p.name, p.display_name, p.term, p.pii_type,
+            ev.file_name, ev.source, ev.column_name,
+            this.findingSummary(f), this.findingEvidence(f),
+          ].filter(Boolean).join(' ').toLowerCase();
+        },
+        visibleFindings() {
+          const q = String(this.findingsQuery || '').trim().toLowerCase();
+          let rows = Array.isArray(this.findings) ? this.findings.slice() : [];
+          if (q) {
+            rows = rows.filter((f) => this.findingSearchBlob(f).includes(q));
+          }
+          if (!this.findingsDedupe) {
+            return rows.map((f) => ({ ...f, _dupCount: 1 }));
+          }
+          const seen = new Map();
+          const out = [];
+          for (const f of rows) {
+            const key = this.findingDedupeKey(f);
+            if (seen.has(key)) {
+              const prev = seen.get(key);
+              prev._dupCount = (prev._dupCount || 1) + 1;
+              // Keep higher confidence / newer as representative
+              const prevConf = typeof prev.confidence === 'number' ? prev.confidence : -1;
+              const nextConf = typeof f.confidence === 'number' ? f.confidence : -1;
+              if (nextConf > prevConf) {
+                const idx = out.indexOf(prev);
+                const merged = { ...f, _dupCount: prev._dupCount };
+                if (idx >= 0) out[idx] = merged;
+                seen.set(key, merged);
+              }
+              continue;
+            }
+            const row = { ...f, _dupCount: 1 };
+            seen.set(key, row);
+            out.push(row);
+          }
+          return out;
         },
         toggleFindings() {
           this.findingsOpen = !this.findingsOpen;
