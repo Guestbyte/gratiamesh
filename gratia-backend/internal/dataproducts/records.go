@@ -38,12 +38,20 @@ func (s RecordStore) userColNames() []string {
 }
 
 // ExternalKeyFromValues builds upsert key per plan: natural_key hash or document:index.
+// Empty string when natural_key is set but all parts are blank (caller should skip).
 func ExternalKeyFromValues(schema AttributeSchema, values map[string]any, documentID string, index int) string {
 	if len(schema.NaturalKey) > 0 {
 		parts := make([]string, 0, len(schema.NaturalKey))
+		anySet := false
 		for _, k := range schema.NaturalKey {
 			v := values[strings.ToLower(k)]
+			if !isEmptyValue(v) {
+				anySet = true
+			}
 			parts = append(parts, fmt.Sprintf("%v", v))
+		}
+		if !anySet {
+			return ""
 		}
 		sum := sha256.Sum256([]byte(strings.Join(parts, "|")))
 		return "nk_" + hex.EncodeToString(sum[:16])
@@ -214,6 +222,10 @@ func (s RecordStore) UpsertRecord(ctx context.Context, externalKey string, value
 			if _, locked := overrides[c]; locked {
 				continue
 			}
+			// Fill-empty: never wipe a cell with blank/null from extract.
+			if isEmptyValue(v) {
+				continue
+			}
 		}
 		qi, _ := quoteIdent(c)
 		setParts = append(setParts, fmt.Sprintf("%s = $%d", qi, argN))
@@ -349,6 +361,23 @@ func scanRecordMaps(rows pgx.Rows, cols []string) ([]map[string]any, error) {
 		out = append(out, m)
 	}
 	return out, rows.Err()
+}
+
+func isEmptyValue(v any) bool {
+	if v == nil {
+		return true
+	}
+	switch t := v.(type) {
+	case string:
+		s := strings.TrimSpace(t)
+		return s == "" || s == "-" || s == "—" || s == "null"
+	case []byte:
+		return len(t) == 0
+	case float64:
+		return false
+	default:
+		return false
+	}
 }
 
 func normalizeValue(v any) any {

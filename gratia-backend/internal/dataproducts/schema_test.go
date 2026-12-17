@@ -44,7 +44,7 @@ func TestSuggestedSchemaFromEvidence_LLMFieldsTypes(t *testing.T) {
 	// DI propose_llm stores typed fields under payload/evidence "fields" (not suggested_fields).
 	payload := map[string]any{
 		"fields": []any{
-			map[string]any{"name": "policy_number", "type": "text"},
+			map[string]any{"name": "policy_number", "type": "text", "natural_key": true},
 			map[string]any{"name": "annual_premium", "type": "number"},
 			map[string]any{"name": "policy_start_date", "type": "date"},
 		},
@@ -67,6 +67,19 @@ func TestSuggestedSchemaFromEvidence_LLMFieldsTypes(t *testing.T) {
 	if byName["policy_start_date"] != "date" {
 		t.Fatalf("policy_start_date type=%q want date", byName["policy_start_date"])
 	}
+	if len(s.NaturalKey) != 1 || s.NaturalKey[0] != "policy_number" {
+		t.Fatalf("natural_key=%v want [policy_number]", s.NaturalKey)
+	}
+}
+
+func TestGuessNaturalKey(t *testing.T) {
+	got := GuessNaturalKey([]AttributeField{
+		{Name: "named_insured", Type: "text"},
+		{Name: "policy_number", Type: "text"},
+	})
+	if len(got) != 1 || got[0] != "policy_number" {
+		t.Fatalf("got %v", got)
+	}
 }
 
 func TestNormalizeType_NumberAlias(t *testing.T) {
@@ -82,6 +95,9 @@ func TestExternalKeyNatural(t *testing.T) {
 	k2 := ExternalKeyFromValues(s, map[string]any{"a": "x"}, "doc", 1)
 	if k1 != k2 {
 		t.Fatal("natural key should be stable")
+	}
+	if ExternalKeyFromValues(s, map[string]any{"a": ""}, "doc", 0) != "" {
+		t.Fatal("empty natural key parts must yield empty ek")
 	}
 	k3 := ExternalKeyFromValues(AttributeSchema{}, nil, "doc", 2)
 	if k3 != "doc:2" {

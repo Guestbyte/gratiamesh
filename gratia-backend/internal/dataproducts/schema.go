@@ -253,6 +253,7 @@ func SuggestedSchemaFromEvidence(evidence map[string]any, payload map[string]any
 		}
 		seen[n] = struct{}{}
 		typ := "text"
+		asNK := false
 		if m, ok := findSuggestedField(payload, evidence, raw); ok {
 			if t, ok := m["type"].(string); ok && t != "" {
 				if c, _, err := NormalizeType(t); err == nil {
@@ -262,17 +263,69 @@ func SuggestedSchemaFromEvidence(evidence map[string]any, payload map[string]any
 			if d, ok := m["description"].(string); ok && strings.TrimSpace(d) != "" {
 				raw = d
 			}
+			if b, ok := m["natural_key"].(bool); ok && b {
+				asNK = true
+			}
 		}
 		s.Fields = append(s.Fields, AttributeField{
 			Name:        n,
 			Type:        typ,
 			Description: raw,
 		})
+		if asNK {
+			s.NaturalKey = appendUniqueFold(s.NaturalKey, n)
+		}
 		if len(s.Fields) >= MaxUserFields {
 			break
 		}
 	}
+	if len(s.NaturalKey) == 0 {
+		s.NaturalKey = GuessNaturalKey(s.Fields)
+	}
 	return s
+}
+
+// GuessNaturalKey picks stable business identifiers when LLM did not mark natural_key.
+// Prefer *_number / *_id / code-like names; at most two fields.
+func GuessNaturalKey(fields []AttributeField) []string {
+	var out []string
+	prefer := []string{"policy_number", "contract_number", "account_number", "invoice_number", "order_id", "external_id", "code"}
+	byName := map[string]struct{}{}
+	for _, f := range fields {
+		byName[strings.ToLower(f.Name)] = struct{}{}
+	}
+	for _, p := range prefer {
+		if _, ok := byName[p]; ok {
+			out = append(out, p)
+			break
+		}
+	}
+	if len(out) > 0 {
+		return out
+	}
+	for _, f := range fields {
+		n := strings.ToLower(f.Name)
+		if strings.HasSuffix(n, "_number") || strings.HasSuffix(n, "_id") || n == "sku" || n == "iban" {
+			out = append(out, n)
+			if len(out) >= 2 {
+				break
+			}
+		}
+	}
+	return out
+}
+
+func appendUniqueFold(list []string, v string) []string {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" {
+		return list
+	}
+	for _, x := range list {
+		if strings.EqualFold(x, v) {
+			return list
+		}
+	}
+	return append(list, v)
 }
 
 func findSuggestedField(payload, evidence map[string]any, raw string) (map[string]any, bool) {
