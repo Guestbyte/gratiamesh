@@ -28,3 +28,12 @@ SELECT COALESCE(
     (SELECT paused FROM gratia.background_job_kind_policy WHERE kind = $1),
     false
 )::boolean;
+
+-- name: UpsertBackgroundJobKindMaxRunning :one
+-- max_running NULL = unlimited. Clamped by the Go caller (1–32 when set).
+INSERT INTO gratia.background_job_kind_policy (kind, description, max_running)
+VALUES (@kind, COALESCE(NULLIF(trim(@description), ''), ''), sqlc.narg(max_running))
+ON CONFLICT (kind) DO UPDATE
+SET max_running = EXCLUDED.max_running,
+    updated_at = now()
+RETURNING *;

@@ -773,6 +773,8 @@ type Querier interface {
 	UpsertAgentMemoryCredential(ctx context.Context, arg UpsertAgentMemoryCredentialParams) (GratiaAgentMemoryCredential, error)
 	UpsertAgentMemoryMember(ctx context.Context, arg UpsertAgentMemoryMemberParams) error
 	UpsertAutoscalingLiveSignal(ctx context.Context, arg UpsertAutoscalingLiveSignalParams) (GratiaAutoscalingLiveSignal, error)
+	// max_running NULL = unlimited. Clamped by the Go caller (1–32 when set).
+	UpsertBackgroundJobKindMaxRunning(ctx context.Context, arg UpsertBackgroundJobKindMaxRunningParams) (GratiaBackgroundJobKindPolicy, error)
 	UpsertBackgroundJobKindPolicy(ctx context.Context, arg UpsertBackgroundJobKindPolicyParams) (GratiaBackgroundJobKindPolicy, error)
 	UpsertDataAgentSchema(ctx context.Context, arg UpsertDataAgentSchemaParams) (GratiaDataAgentSchema, error)
 	UpsertDiscoveryFinding(ctx context.Context, arg UpsertDiscoveryFindingParams) (GratiaDiscoveryFinding, error)

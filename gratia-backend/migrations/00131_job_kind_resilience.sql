@@ -7,8 +7,7 @@ ALTER TABLE gratia.background_job_kind_policy
     ADD COLUMN IF NOT EXISTS pause_reason TEXT NOT NULL DEFAULT '',
     ADD COLUMN IF NOT EXISTS paused_by TEXT NOT NULL DEFAULT '';
 
--- One ExtractEntities / Discover at a time across the fleet — prevents
--- overlapping consumption that starves ingest and hammers the LLM key.
+-- Initial seed (superseded to 2 by 00132). Cap shares worker slots with ingest.
 UPDATE gratia.background_job_kind_policy
 SET max_running = 1, updated_at = now()
 WHERE kind IN ('ExtractEntitiesJob', 'DiscoverKnowledgeJob')
