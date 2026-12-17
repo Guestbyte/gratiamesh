@@ -2,7 +2,7 @@
 import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
 /**
  * Knowledge workspace — WordPress main column (Agents g2-sec / g2-aedit__fold).
- * Documents & Graph stay open; DI / Catalog / Snapshots / Alerts are closed folds.
+ * All sections are closable folds; closed by default (Settings lives on the edit page, open).
  * Upload / Sync / Reindex / Delete live in the edit page side rail.
  */
 ---
@@ -17,23 +17,24 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
           </div>
           <p x-show="detailError" x-cloak class="g2-error" x-text="detailError"></p>
 
-          <!-- Documents (open section — primary work surface, Agents Identity pattern) -->
-          <section
-            class="g2-sec"
+          <!-- Documents (closed fold) -->
+          <details
+            class="g2-sec g2-aedit__fold"
             x-show="detail && sourceType(detail) !== 'graph'"
             x-cloak
             data-kedit-sec="documents"
             data-testid="v2-knowledge-docs-section"
             id="knowledge-documents"
+            @toggle="if ($el.open) { docsOpen = true; } else { docsOpen = false; }"
           >
-            <header class="g2-sec__head">
+            <summary class="g2-sec__head g2-aedit__fold-sum">
               <div>
                 <h2 class="g2-sec__title" x-text="t('common.documents', 'Documents')"></h2>
                 <p class="g2-sec__desc" x-text="t('knowledge.documentsDesc', 'Indexed files in this collection. Upload from the side panel.')"></p>
               </div>
               <span class="g2-badge g2-badge--neutral" x-text="filteredDocs.length ? String(filteredDocs.length) : '0'"></span>
-              <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('documents')" data-testid="v2-knowledge-documents-help" :aria-label="helpTitle('documents')" :title="helpTitle('documents')">ℹ</button>
-            </header>
+              <button type="button" class="g2-icon-btn g2-help-btn" @click.stop="openHelp('documents')" data-testid="v2-knowledge-documents-help" :aria-label="helpTitle('documents')" :title="helpTitle('documents')">ℹ</button>
+            </summary>
             <div class="g2-sec__body">
               <div class="g2-toolbar">
                 <div class="g2-toolbar__search">
@@ -78,23 +79,24 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                 </div>
               </div>
             </div>
-          </section>
+          </details>
 
-          <!-- Graph explorer (open section when source_type=graph) -->
-          <section
-            class="g2-sec"
+          <!-- Graph explorer (closed fold) -->
+          <details
+            class="g2-sec g2-aedit__fold"
             x-show="detail && (sourceType(detail) === 'graph' || diEnabled(detail))"
             x-cloak
             data-kedit-sec="graph"
             data-testid="v2-knowledge-graph-panel"
             id="knowledge-graph"
+            @toggle="if ($el.open) { graphOpen = true; switchGraphTab(graphTab || 'nodes'); } else { graphOpen = false; }"
           >
-            <header class="g2-sec__head">
+            <summary class="g2-sec__head g2-aedit__fold-sum">
               <div>
                 <h2 class="g2-sec__title" x-text="t('knowledge.graph', 'Graph')"></h2>
                 <p class="g2-sec__desc" x-text="graphCountsLabel()" data-testid="v2-knowledge-graph-counts"></p>
               </div>
-            </header>
+            </summary>
             <div class="g2-sec__body">
           <div class="g2-graph-panel">
             <div class="g2-tabs" role="tablist" :aria-label="t('knowledge.graphTabsAria', 'Graph views')">
@@ -320,7 +322,7 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             </div>
           </div>
             </div>
-          </section>
+          </details>
 
           <!-- SQL ingest (ex Data Retrievers — closed fold) -->
           <details

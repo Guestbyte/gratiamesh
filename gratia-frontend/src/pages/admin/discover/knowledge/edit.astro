@@ -85,19 +85,26 @@ export const prerender = true;
 
     <div class="g2-aedit" x-show="!loading && !notFound" x-cloak>
       <div class="g2-aedit__main">
-        <!-- Settings (always open — Agents Identity pattern) -->
-        <section class="g2-sec" data-kedit-sec="settings" data-testid="v2-knowledge-settings" id="knowledge-settings">
-          <header class="g2-sec__head">
+        <!-- Settings: fold open by default; all other folds start closed -->
+        <details
+          class="g2-sec g2-aedit__fold"
+          open
+          data-kedit-sec="settings"
+          data-testid="v2-knowledge-settings"
+          id="knowledge-settings"
+          @toggle="settingsOpen = $el.open"
+        >
+          <summary class="g2-sec__head g2-aedit__fold-sum">
             <div>
               <h2 class="g2-sec__title" x-text="t('common.settings', 'Settings')"></h2>
               <p class="g2-sec__desc" x-text="t('knowledge.settingsDesc', 'Name, source, embedding and sync for this collection.')"></p>
             </div>
-            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp(editing ? 'detail' : 'form')">ℹ</button>
-          </header>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click.stop="openHelp(editing ? 'detail' : 'form')">ℹ</button>
+          </summary>
           <div class="g2-sec__body">
             <KnowledgeForm />
           </div>
-        </section>
+        </details>
 
         <div x-show="editing && detail" x-cloak class="g2-aedit__workspace" data-testid="v2-knowledge-detail-modal">
           <KnowledgeWorkspace />

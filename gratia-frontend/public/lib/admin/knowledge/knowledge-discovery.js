@@ -15,6 +15,7 @@
         snapshots: [],
         snapshotsOpen: false,
         docsOpen: false,
+        graphOpen: false,
 
         catalog: [],
         catalogGlossary: [],
