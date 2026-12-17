@@ -110,9 +110,32 @@
             await this.loadGraphEdges();
           } else if (tab === 'graphview') {
             await this.$nextTick();
+            // Wait until the canvas is laid out (x-show / <details> open).
+            await this.waitForGraphCanvas();
             await this.loadGraphView();
           } else if (tab === 'mutations') await this.loadGraphMutations();
           else if (tab === 'settings') await this.loadExtractionConfig();
+        },
+        waitForGraphCanvas(tries = 12) {
+          return new Promise((resolve) => {
+            const tick = (n) => {
+              const el = this.$refs.graphCanvas;
+              const ok = el && el.offsetParent !== null && el.clientHeight >= 40 && el.clientWidth >= 40;
+              if (ok || n <= 0) {
+                resolve(!!ok);
+                return;
+              }
+              requestAnimationFrame(() => tick(n - 1));
+            };
+            this.$nextTick(() => tick(tries));
+          });
+        },
+        resizeGraphCy() {
+          if (!this.graphCy) return;
+          try {
+            this.graphCy.resize();
+            this.graphCy.fit(undefined, 30);
+          } catch (_e) { /* ignore */ }
         },
         hideAddNodeForm() {
           this.showAddNodeForm = false;
@@ -442,10 +465,16 @@
             const data = await res.json();
             const nodes = data.nodes || [];
             const edges = data.edges || [];
-            await this.$nextTick();
-            this.renderCytoscape(nodes, edges);
-            if (this.graphCy) {
-              try { this.graphCy.resize(); this.graphCy.fit(undefined, 30); } catch (_e) { /* ignore */ }
+            await this.waitForGraphCanvas();
+            const painted = this.renderCytoscape(nodes, edges);
+            if (painted) {
+              requestAnimationFrame(() => {
+                this.resizeGraphCy();
+                requestAnimationFrame(() => this.resizeGraphCy());
+              });
+            } else if (nodes.length) {
+              this.graphViewStats = this.t('knowledge.graphCyMissing', 'Cytoscape failed to load');
+              return;
             }
             const trunc = data.truncated ? ' (truncated)' : '';
             this.graphViewStats = `${nodes.length} nodes · ${edges.length} edges${trunc}`;
@@ -458,7 +487,12 @@
         },
         renderCytoscape(nodes, edges) {
           const container = this.$refs.graphCanvas;
-          if (!container || typeof window.cytoscape === 'undefined') return;
+          if (!container || typeof window.cytoscape === 'undefined') return false;
+          if (container.clientHeight < 40) {
+            // Last-chance: force min height if global CSS failed to apply.
+            container.style.minHeight = '420px';
+            container.style.height = '420px';
+          }
           this.destroyGraphCy();
           const cyNodes = nodes.map((n) => ({
             data: { id: n.id, label: n.name, kind: n.label, props: n.properties || {} },
@@ -494,6 +528,7 @@
               window.gmConfirm({ title: n.label || 'Node', message: msg, infoOnly: true, confirmText: 'OK' });
             }
           });
+          return true;
         },
         async deleteGraphNode(n) {
           if (!this.detail?.id || !n?.id) return;

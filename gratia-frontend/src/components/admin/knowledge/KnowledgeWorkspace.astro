@@ -89,7 +89,7 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
             data-kedit-sec="graph"
             data-testid="v2-knowledge-graph-panel"
             id="knowledge-graph"
-            @toggle="if ($el.open) { graphOpen = true; switchGraphTab(graphTab || 'nodes'); } else { graphOpen = false; }"
+            @toggle="if ($el.open) { graphOpen = true; switchGraphTab(graphTab || 'nodes'); $nextTick(() => resizeGraphCy && resizeGraphCy()); } else { graphOpen = false; }"
           >
             <summary class="g2-sec__head g2-aedit__fold-sum">
               <div>
