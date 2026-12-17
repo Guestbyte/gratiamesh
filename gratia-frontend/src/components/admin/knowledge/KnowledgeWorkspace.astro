@@ -623,78 +623,6 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
               </div>
               </template>
 
-              <!-- Records drawer -->
-              <div x-show="recordsDpId" class="g2-gate" style="margin-bottom:1rem" data-testid="v2-knowledge-catalog-records-panel">
-                <div class="g2-gate__head">
-                  <strong x-text="t('knowledge.recordsTitle', 'Records')"></strong>
-                  <span class="g2-cell-muted" x-text="recordsDpName || ''"></span>
-                  <button type="button" class="g2-btn g2-btn--ghost" @click="closeRecords()" data-testid="v2-knowledge-records-close" x-text="t('common.close', 'Close')"></button>
-                </div>
-                <div x-show="!recordsRelationHint" class="g2-empty" data-testid="v2-knowledge-records-no-relation">
-                  <div x-text="t('knowledge.recordsNoRelation', 'No records table yet.')"></div>
-                  <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('knowledge.recordsNoRelationHint', 'Open Schema, enable Records, Save (creates the table if already production), then More → Materialize now. Reindex alone needs mat:on.')"></div>
-                </div>
-                <template x-if="recordsRelationHint">
-                  <div>
-                    <div class="g2-toolbar" style="margin-bottom:0.5rem">
-                      <button type="button" class="g2-btn g2-btn--primary" @click="startNewRecord()" data-testid="v2-knowledge-records-new" x-text="t('knowledge.recordsNew', 'New record')"></button>
-                      <button type="button" class="g2-btn g2-btn--ghost" @click="reloadRecords()" :disabled="!!recordsLoading" data-testid="v2-knowledge-records-refresh" x-text="t('common.refresh', 'Refresh')"></button>
-                    </div>
-                    <template x-if="recordDraft">
-                    <div class="g2-gate" data-testid="v2-knowledge-records-form">
-                      <label class="g2-field">
-                        <span class="g2-field__label">external_key</span>
-                        <input class="g2-input" x-model="recordDraft.external_key" data-testid="v2-knowledge-records-ek" />
-                      </label>
-                      <template x-for="col in recordsColumns" :key="col">
-                        <label class="g2-field">
-                          <span class="g2-field__label" x-text="col"></span>
-                          <input class="g2-input" x-model="recordDraft.values[col]" :data-testid="'v2-knowledge-records-field-' + col" />
-                        </label>
-                      </template>
-                      <div class="g2-finding-card__actions-inner">
-                        <button type="button" class="g2-btn g2-btn--primary" @click="saveRecordDraft()" :disabled="!!saving" data-testid="v2-knowledge-records-save" x-text="t('common.save', 'Save')"></button>
-                        <button type="button" class="g2-btn g2-btn--ghost" @click="recordDraft=null" x-text="t('common.cancel', 'Cancel')"></button>
-                      </div>
-                    </div>
-                    </template>
-                    <div x-show="recordsLoading" class="g2-cell-muted" x-text="t('knowledge.recordsLoading', 'Loading records…')"></div>
-                    <div x-show="!recordsLoading && !records.length" class="g2-empty" data-testid="v2-knowledge-records-empty">
-                      <div x-text="t('knowledge.recordsEmpty', 'No records yet.')"></div>
-                      <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('knowledge.recordsEmptyHint', 'Use More → Materialize now (or enable mat:on so reindex fills rows). Needs ready documents with extractable text.')"></div>
-                    </div>
-                    <div class="g2-table-wrap" x-show="!recordsLoading && records.length">
-                      <table class="g2-table" data-testid="v2-knowledge-records-table">
-                        <thead>
-                          <tr>
-                            <th>external_key</th>
-                            <template x-for="col in recordsColumns" :key="'h-'+col"><th x-text="col"></th></template>
-                            <th>source</th>
-                            <th></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <template x-for="rec in records" :key="rec.id || rec.external_key">
-                            <tr :data-testid="'v2-knowledge-records-row-' + (rec.external_key || rec.id)">
-                              <td x-text="rec.external_key || '—'"></td>
-                              <template x-for="col in recordsColumns" :key="'c-'+col"><td x-text="rec[col] ?? '—'"></td></template>
-                              <td>
-                                <span x-text="rec.source || ''"></span>
-                                <span class="g2-badge g2-badge--warn" x-show="rec.source_missing" x-text="'orphan'"></span>
-                              </td>
-                              <td>
-                                <button type="button" class="g2-btn" @click="editRecord(rec)" data-testid="v2-knowledge-records-edit" x-text="t('common.edit', 'Edit')"></button>
-                                <button type="button" class="g2-btn g2-btn--danger" @click="deleteRecord(rec)" data-testid="v2-knowledge-records-delete" x-text="t('common.delete', 'Delete')"></button>
-                              </td>
-                            </tr>
-                          </template>
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                </template>
-              </div>
-
               <template x-for="dp in catalog" :key="dp.id">
                 <div class="g2-finding-card" :data-dp-id="dp.id" data-testid="v2-knowledge-catalog-item">
                   <div class="g2-finding-card__head">
@@ -718,7 +646,7 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                       <button type="button" class="g2-btn" x-show="dp.kind !== 'metric'" @click="openSchemaEditor(dp)" data-testid="v2-knowledge-catalog-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
                       <button type="button" class="g2-btn" x-show="dp.kind === 'metric'" @click="openMetricEditor(dp)" data-testid="v2-knowledge-catalog-metric" x-text="t('knowledge.metricEdit', 'Metric')"></button>
                       <button type="button" class="g2-btn g2-btn--primary" @click="certifyDp(dp)" :disabled="!!saving" data-testid="v2-knowledge-catalog-certify" :title="!dp.owner_function ? t('knowledge.ownerCertifyHint', 'Set Owner function in Schema (team/role/person accountable) before Certify.') : ''" x-text="t('knowledge.certify', 'Certify')"></button>
-                      <button type="button" class="g2-btn" x-show="dp.kind !== 'metric'" @click="openRecords(dp)" data-testid="v2-knowledge-catalog-records" x-text="t('knowledge.records', 'Records')"></button>
+                      <button type="button" class="g2-btn" :class="{ 'g2-btn--primary': recordsDpId === dp.id }" x-show="dp.kind !== 'metric'" @click="openRecords(dp)" data-testid="v2-knowledge-catalog-records" x-text="t('knowledge.records', 'Records')"></button>
                       <div class="g2-menu" @click.outside="catalogMenu = (catalogMenu === dp.id ? '' : catalogMenu)">
                         <button
                           type="button"
@@ -762,6 +690,76 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                         <span class="g2-badge g2-badge--neutral" x-text="ln.source_type || ''"></span>
                         <span class="g2-gate__label" x-text="ln.source_name || ln.source_id || '—'"></span>
                         <span class="g2-cell-muted" x-text="ln.transform || ''"></span>
+                      </div>
+                    </template>
+                  </div>
+                  <!-- records: inside this card only -->
+                  <div x-show="recordsDpId === dp.id" class="g2-gate" style="margin-top:0.75rem" data-testid="v2-knowledge-catalog-records-panel">
+                    <div class="g2-gate__head">
+                      <strong x-text="t('knowledge.recordsTitle', 'Records')"></strong>
+                      <button type="button" class="g2-btn g2-btn--ghost" @click="closeRecords()" data-testid="v2-knowledge-records-close" x-text="t('common.close', 'Close')"></button>
+                    </div>
+                    <div x-show="!recordsRelationHint" class="g2-empty" data-testid="v2-knowledge-records-no-relation">
+                      <div x-text="t('knowledge.recordsNoRelation', 'No records table yet.')"></div>
+                      <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('knowledge.recordsNoRelationHint', 'Open Schema, enable Records, Save (creates the table if already production), then More → Materialize now. Reindex alone needs mat:on.')"></div>
+                    </div>
+                    <template x-if="recordsRelationHint && recordsDpId === dp.id">
+                      <div>
+                        <div class="g2-toolbar" style="margin-bottom:0.5rem">
+                          <button type="button" class="g2-btn g2-btn--primary" @click="startNewRecord()" data-testid="v2-knowledge-records-new" x-text="t('knowledge.recordsNew', 'New record')"></button>
+                          <button type="button" class="g2-btn g2-btn--ghost" @click="reloadRecords()" :disabled="!!recordsLoading" data-testid="v2-knowledge-records-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+                        </div>
+                        <template x-if="recordDraft">
+                        <div class="g2-gate" data-testid="v2-knowledge-records-form">
+                          <label class="g2-field">
+                            <span class="g2-field__label">external_key</span>
+                            <input class="g2-input" x-model="recordDraft.external_key" data-testid="v2-knowledge-records-ek" />
+                          </label>
+                          <template x-for="col in recordsColumns" :key="col">
+                            <label class="g2-field">
+                              <span class="g2-field__label" x-text="col"></span>
+                              <input class="g2-input" x-model="recordDraft.values[col]" :data-testid="'v2-knowledge-records-field-' + col" />
+                            </label>
+                          </template>
+                          <div class="g2-finding-card__actions-inner">
+                            <button type="button" class="g2-btn g2-btn--primary" @click="saveRecordDraft()" :disabled="!!saving" data-testid="v2-knowledge-records-save" x-text="t('common.save', 'Save')"></button>
+                            <button type="button" class="g2-btn g2-btn--ghost" @click="recordDraft=null" x-text="t('common.cancel', 'Cancel')"></button>
+                          </div>
+                        </div>
+                        </template>
+                        <div x-show="recordsLoading" class="g2-cell-muted" x-text="t('knowledge.recordsLoading', 'Loading records…')"></div>
+                        <div x-show="!recordsLoading && !records.length" class="g2-empty" data-testid="v2-knowledge-records-empty">
+                          <div x-text="t('knowledge.recordsEmpty', 'No records yet.')"></div>
+                          <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('knowledge.recordsEmptyHint', 'Use More → Materialize now (or enable mat:on so reindex fills rows). Needs ready documents with extractable text.')"></div>
+                        </div>
+                        <div class="g2-table-wrap" x-show="!recordsLoading && records.length" style="max-height:22rem;overflow:auto">
+                          <table class="g2-table" data-testid="v2-knowledge-records-table">
+                            <thead>
+                              <tr>
+                                <th>external_key</th>
+                                <template x-for="col in recordsColumns" :key="'h-'+col"><th x-text="col"></th></template>
+                                <th>source</th>
+                                <th></th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <template x-for="rec in records" :key="rec.id || rec.external_key">
+                                <tr :data-testid="'v2-knowledge-records-row-' + (rec.external_key || rec.id)">
+                                  <td x-text="rec.external_key || '—'"></td>
+                                  <template x-for="col in recordsColumns" :key="'c-'+col"><td x-text="rec[col] ?? '—'"></td></template>
+                                  <td>
+                                    <span x-text="rec.source || ''"></span>
+                                    <span class="g2-badge g2-badge--warn" x-show="rec.source_missing" x-text="'orphan'"></span>
+                                  </td>
+                                  <td>
+                                    <button type="button" class="g2-btn" @click="editRecord(rec)" data-testid="v2-knowledge-records-edit" x-text="t('common.edit', 'Edit')"></button>
+                                    <button type="button" class="g2-btn g2-btn--danger" @click="deleteRecord(rec)" data-testid="v2-knowledge-records-delete" x-text="t('common.delete', 'Delete')"></button>
+                                  </td>
+                                </tr>
+                              </template>
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                     </template>
                   </div>
