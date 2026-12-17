@@ -192,7 +192,10 @@ export const prerender = true;
                 <button type="button" class="g2-btn" x-show="dp.records_relation || dp.recordsRelation" @click="materializeNow(dp)" :disabled="!!saving" data-testid="v2-data-products-materialize" x-text="t('knowledge.materializeNow', 'Materialize now')"></button>
                 <span class="g2-cell-muted" style="font-size:0.8rem" x-show="recordsDpId === dp.id && !recordsLoading" x-text="records.length ? (records.length + (recordsTruncated ? '+' : '') + ' rows') : ''"></span>
               </div>
-              <div x-show="!(dp.records_relation || dp.recordsRelation)" class="g2-empty" data-testid="v2-data-products-records-no-table" x-text="t('knowledge.recordsNoRelation', 'Certify this data product with records enabled to create its table.')"></div>
+              <div x-show="!(dp.records_relation || dp.recordsRelation)" class="g2-empty" data-testid="v2-data-products-records-no-table">
+                <div x-text="t('knowledge.recordsNoRelation', 'No records table yet.')"></div>
+                <div class="g2-cell-muted" style="margin-top:0.35rem" x-text="t('knowledge.recordsNoRelationHint', 'Open Schema, enable Records, Save (creates the table if already production), then More → Materialize now. Reindex alone needs mat:on.')"></div>
+              </div>
               <div x-show="recordsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
               <div x-show="!recordsLoading && recordsDpId === dp.id && (dp.records_relation || dp.recordsRelation) && !records.length" class="g2-empty" data-testid="v2-data-products-records-empty">
                 <div x-text="t('dataProducts.noRecords', 'No rows yet.')"></div>

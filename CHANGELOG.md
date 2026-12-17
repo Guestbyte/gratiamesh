@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.22.7] - 2026-12-17
+
+### Fixes
+
+- fix(dp): create records table on Schema save or Materialize when production lacks relation
+- fix(ui): clearer empty-records hint (Schema → Save / Materialize; reindex needs mat:on)
+
 ## [0.22.6] - 2026-12-17
 
 ### Fixes
