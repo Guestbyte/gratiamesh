@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"gratia/internal/appsettings"
 	"gratia/internal/db"
 	"gratia/internal/extraction"
 	"gratia/internal/storage"
@@ -52,10 +51,7 @@ func RunKnowledgeDriveSync(ctx context.Context, q *db.Queries, args SyncDriveJob
 		return nil, false, fmt.Errorf("knowledge source is not drive")
 	}
 
-	limits, err := appsettings.ResolveS3SyncLimits(ctx, q)
-	if err != nil {
-		limits = appsettings.S3SyncLimits{MaxEnqueue: 5000, EnqueueBatch: 100, MaxPending: 500}
-	}
+	limits := syncLimitsOrDefault(ctx, q, 100)
 
 	pending, err := q.CountPendingBackgroundJobsByKind(ctx, jobKindIngestKnowledgeDocument)
 	if err == nil && pending >= limits.MaxPending {
@@ -284,23 +280,12 @@ func IsFreshDriveSyncStart(args SyncDriveJobArgs) bool {
 
 // EnqueueKnowledgeDriveSync schedules a full sync for a drive collection.
 func EnqueueKnowledgeDriveSync(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, trigger string) error {
-	if strings.TrimSpace(trigger) == "" {
-		trigger = IndexTriggerDriveSync
-	}
-	ReconcileStaleKnowledgeIndex(ctx, q, knowledgeID)
-	active, err := KnowledgeIndexRunActive(ctx, q, knowledgeID)
-	if err != nil {
-		return err
-	}
-	if active {
-		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
-		return ErrIndexInProgress
-	}
-	return finishEnqueueSync(ctx, knowledgeID, trigger, "drive", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeDrive, SyncDriveJobArgs{
+	trigger = defaultSyncTrigger(trigger, IndexTriggerDriveSync)
+	return enqueueKnowledgeSync(ctx, q, knowledgeID, trigger, "drive", jobKindSyncKnowledgeDrive, SyncDriveJobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{}))
+	})
 }
 
 // LoadDocumentBytesFromDrive downloads file content during ingest.
@@ -376,15 +361,4 @@ func enqueueFinalizeSyncJob(ctx context.Context, q *db.Queries, k db.GratiaKnowl
 		KnowledgeID: k.ID,
 		Phase:       phase,
 	}, 3, time.Now().Add(30*time.Second))
-}
-
-func isDriveBatchIngest(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) bool {
-	if k.SourceType != "drive" {
-		return false
-	}
-	if IsKnowledgeIndexActive(k) && pgText(k.IndexLockOwner) == IndexOwnerDriveSync {
-		return true
-	}
-	n, err := q.CountPendingSyncJobsForKnowledge(ctx, k.ID)
-	return err == nil && n > 0
 }

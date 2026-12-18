@@ -32,8 +32,9 @@ type S3SyncLimits struct {
 	MaxPending   int64
 }
 
-// ResolveS3SyncLimits reads app_settings with env fallbacks.
-func ResolveS3SyncLimits(ctx context.Context, q *db.Queries) (S3SyncLimits, error) {
+// ResolveKnowledgeSyncLimits reads app_settings with env fallbacks.
+// Shared by S3, Git, Drive, Web, Microsoft 365, Azure Blob, and SFTP sync.
+func ResolveKnowledgeSyncLimits(ctx context.Context, q *db.Queries) (S3SyncLimits, error) {
 	row, err := q.GetAppSettings(ctx)
 	if err != nil {
 		return envS3SyncLimits(), err
@@ -54,6 +55,11 @@ func ResolveS3SyncLimits(ctx context.Context, q *db.Queries) (S3SyncLimits, erro
 		lim.MaxPending = int64(DefaultS3MaxPending)
 	}
 	return lim, nil
+}
+
+// ResolveS3SyncLimits is the historical name for ResolveKnowledgeSyncLimits.
+func ResolveS3SyncLimits(ctx context.Context, q *db.Queries) (S3SyncLimits, error) {
+	return ResolveKnowledgeSyncLimits(ctx, q)
 }
 
 func envS3SyncLimits() S3SyncLimits {

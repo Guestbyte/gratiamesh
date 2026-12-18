@@ -56,10 +56,7 @@ func RunKnowledgeS3Sync(ctx context.Context, q *db.Queries, args SyncS3JobArgs) 
 		return nil, false, fmt.Errorf("knowledge source is not s3")
 	}
 
-	limits, err := appsettings.ResolveS3SyncLimits(ctx, q)
-	if err != nil {
-		limits = appsettings.S3SyncLimits{MaxEnqueue: 5000, EnqueueBatch: 100, MaxPending: 500}
-	}
+	limits := syncLimitsOrDefault(ctx, q, 100)
 
 	pending, err := q.CountPendingBackgroundJobsByKind(ctx, jobKindIngestKnowledgeDocument)
 	if err == nil && pending >= limits.MaxPending {
@@ -294,34 +291,12 @@ func runS3Tombstone(ctx context.Context, q *db.Queries, k db.GratiaKnowledge, li
 	return res, nil
 }
 
-func isS3BatchIngest(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) bool {
-	if k.SourceType != "s3" {
-		return false
-	}
-	if IsKnowledgeIndexActive(k) && pgText(k.IndexLockOwner) == IndexOwnerS3Sync {
-		return true
-	}
-	n, err := q.CountPendingSyncJobsForKnowledge(ctx, k.ID)
-	return err == nil && n > 0
-}
-
 // EnqueueKnowledgeS3Sync schedules a full sync for a collection.
 func EnqueueKnowledgeS3Sync(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, trigger string) error {
-	if strings.TrimSpace(trigger) == "" {
-		trigger = IndexTriggerS3Sync
-	}
-	ReconcileStaleKnowledgeIndex(ctx, q, knowledgeID)
-	active, err := KnowledgeIndexRunActive(ctx, q, knowledgeID)
-	if err != nil {
-		return err
-	}
-	if active {
-		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
-		return ErrIndexInProgress
-	}
-	return finishEnqueueSync(ctx, knowledgeID, trigger, "s3", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeS3, SyncS3JobArgs{
+	trigger = defaultSyncTrigger(trigger, IndexTriggerS3Sync)
+	return enqueueKnowledgeSync(ctx, q, knowledgeID, trigger, "s3", jobKindSyncKnowledgeS3, SyncS3JobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{}))
+	})
 }

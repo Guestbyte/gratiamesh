@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,15 +16,13 @@ import (
 	"github.com/google/uuid"
 )
 
-func SyncKnowledgeS3(w http.ResponseWriter, r *http.Request) {
+func syncKnowledge(w http.ResponseWriter, r *http.Request, run func(context.Context, *db.Queries, uuid.UUID) (any, error)) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-	res, err := knowledgesvc.SyncFromS3Prefix(ctx, queries, id, 0, knowledgesvc.IndexTriggerManualSync)
+	res, err := run(r.Context(), db.New(db.Pool), id)
 	if err != nil {
 		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
 			httpx.WriteError(w, http.StatusConflict, err.Error())
@@ -34,6 +33,12 @@ func SyncKnowledgeS3(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(res)
+}
+
+func SyncKnowledgeS3(w http.ResponseWriter, r *http.Request) {
+	syncKnowledge(w, r, func(ctx context.Context, q *db.Queries, id uuid.UUID) (any, error) {
+		return knowledgesvc.SyncFromS3Prefix(ctx, q, id, knowledgesvc.IndexTriggerManualSync)
+	})
 }
 
 // ProbeKnowledgeS3 tests S3 connectivity before create.
@@ -74,24 +79,9 @@ func ProbeKnowledgeS3(w http.ResponseWriter, r *http.Request) {
 }
 
 func SyncKnowledgeDrive(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-	res, err := knowledgesvc.SyncFromDrive(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
-	if err != nil {
-		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
-			httpx.WriteError(w, http.StatusConflict, err.Error())
-			return
-		}
-		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(res)
+	syncKnowledge(w, r, func(ctx context.Context, q *db.Queries, id uuid.UUID) (any, error) {
+		return knowledgesvc.SyncFromDrive(ctx, q, id, knowledgesvc.IndexTriggerManualSync)
+	})
 }
 
 // ProbeKnowledgeDrive tests Google Drive connectivity before create.
@@ -129,24 +119,9 @@ func ProbeKnowledgeDrive(w http.ResponseWriter, r *http.Request) {
 }
 
 func SyncKnowledgeGit(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-	res, err := knowledgesvc.SyncFromGit(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
-	if err != nil {
-		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
-			httpx.WriteError(w, http.StatusConflict, err.Error())
-			return
-		}
-		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(res)
+	syncKnowledge(w, r, func(ctx context.Context, q *db.Queries, id uuid.UUID) (any, error) {
+		return knowledgesvc.SyncFromGit(ctx, q, id, knowledgesvc.IndexTriggerManualSync)
+	})
 }
 
 // ProbeKnowledgeGit tests Git connectivity before create.
@@ -185,24 +160,9 @@ func ProbeKnowledgeGit(w http.ResponseWriter, r *http.Request) {
 }
 
 func SyncKnowledgeWeb(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-	res, err := knowledgesvc.SyncFromWeb(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
-	if err != nil {
-		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
-			httpx.WriteError(w, http.StatusConflict, err.Error())
-			return
-		}
-		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(res)
+	syncKnowledge(w, r, func(ctx context.Context, q *db.Queries, id uuid.UUID) (any, error) {
+		return knowledgesvc.SyncFromWeb(ctx, q, id, knowledgesvc.IndexTriggerManualSync)
+	})
 }
 
 func SyncKnowledgeRSS(w http.ResponseWriter, r *http.Request) {
@@ -269,24 +229,9 @@ func ProbeKnowledgeRSS(w http.ResponseWriter, r *http.Request) {
 }
 
 func SyncKnowledgeMicrosoft365(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-	res, err := knowledgesvc.SyncFromMicrosoft365(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
-	if err != nil {
-		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
-			httpx.WriteError(w, http.StatusConflict, err.Error())
-			return
-		}
-		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(res)
+	syncKnowledge(w, r, func(ctx context.Context, q *db.Queries, id uuid.UUID) (any, error) {
+		return knowledgesvc.SyncFromMicrosoft365(ctx, q, id, knowledgesvc.IndexTriggerManualSync)
+	})
 }
 
 // ProbeKnowledgeMicrosoft365 tests SharePoint Graph connectivity before create.
@@ -331,45 +276,15 @@ func ProbeKnowledgeMicrosoft365(w http.ResponseWriter, r *http.Request) {
 }
 
 func SyncKnowledgeAzureBlob(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-	res, err := knowledgesvc.SyncFromAzureBlob(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
-	if err != nil {
-		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
-			httpx.WriteError(w, http.StatusConflict, err.Error())
-			return
-		}
-		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(res)
+	syncKnowledge(w, r, func(ctx context.Context, q *db.Queries, id uuid.UUID) (any, error) {
+		return knowledgesvc.SyncFromAzureBlob(ctx, q, id, knowledgesvc.IndexTriggerManualSync)
+	})
 }
 
 func SyncKnowledgeSFTP(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	ctx := r.Context()
-	queries := db.New(db.Pool)
-	res, err := knowledgesvc.SyncFromSFTP(ctx, queries, id, knowledgesvc.IndexTriggerManualSync)
-	if err != nil {
-		if errors.Is(err, knowledgesvc.ErrIndexInProgress) {
-			httpx.WriteError(w, http.StatusConflict, err.Error())
-			return
-		}
-		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(res)
+	syncKnowledge(w, r, func(ctx context.Context, q *db.Queries, id uuid.UUID) (any, error) {
+		return knowledgesvc.SyncFromSFTP(ctx, q, id, knowledgesvc.IndexTriggerManualSync)
+	})
 }
 
 // ProbeKnowledgeSFTP tests SFTP connectivity before create.

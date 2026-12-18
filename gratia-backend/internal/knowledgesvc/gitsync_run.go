@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"gratia/internal/appsettings"
 	"gratia/internal/db"
 	"gratia/internal/extraction"
 	"gratia/internal/storage"
@@ -56,10 +55,7 @@ func RunKnowledgeGitSync(ctx context.Context, q *db.Queries, args SyncGitJobArgs
 		return nil, false, fmt.Errorf("knowledge source is not git")
 	}
 
-	limits, err := appsettings.ResolveS3SyncLimits(ctx, q)
-	if err != nil {
-		limits = appsettings.S3SyncLimits{MaxEnqueue: 5000, EnqueueBatch: 100, MaxPending: 500}
-	}
+	limits := syncLimitsOrDefault(ctx, q, 100)
 
 	pending, err := q.CountPendingBackgroundJobsByKind(ctx, jobKindIngestKnowledgeDocument)
 	if err == nil && pending >= limits.MaxPending {
@@ -319,32 +315,10 @@ func IsFreshGitSyncStart(args SyncGitJobArgs) bool {
 
 // EnqueueKnowledgeGitSync schedules a full sync for a git collection.
 func EnqueueKnowledgeGitSync(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, trigger string) error {
-	if strings.TrimSpace(trigger) == "" {
-		trigger = IndexTriggerGitSync
-	}
-	ReconcileStaleKnowledgeIndex(ctx, q, knowledgeID)
-	active, err := KnowledgeIndexRunActive(ctx, q, knowledgeID)
-	if err != nil {
-		return err
-	}
-	if active {
-		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
-		return ErrIndexInProgress
-	}
-	return finishEnqueueSync(ctx, knowledgeID, trigger, "git", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeGit, SyncGitJobArgs{
+	trigger = defaultSyncTrigger(trigger, IndexTriggerGitSync)
+	return enqueueKnowledgeSync(ctx, q, knowledgeID, trigger, "git", jobKindSyncKnowledgeGit, SyncGitJobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{}))
-}
-
-func isGitBatchIngest(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) bool {
-	if k.SourceType != "git" {
-		return false
-	}
-	if IsKnowledgeIndexActive(k) && pgText(k.IndexLockOwner) == IndexOwnerGitSync {
-		return true
-	}
-	n, err := q.CountPendingSyncJobsForKnowledge(ctx, k.ID)
-	return err == nil && n > 0
+	})
 }
