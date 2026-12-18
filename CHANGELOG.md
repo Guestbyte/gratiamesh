@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - feat(skills): `gratia-operate` Agent Skill for external agents — CLI if present, else REST; embedded at `GET /skills/*`; published on the landing page
+- feat(security): HTTP rate limit applies to a valid session or API key (per user, ceiling `max(4 × anonymous, 1000)`/min). Anonymous callers stay on IP+path. `X-Forwarded-For` is trusted only from a private or loopback proxy. Counter `gratia_http_rate_limited_total`. Public VPS deploy sets `GRATIA_RATE_LIMIT_ENABLED=true`. Defense note: `docs/INFORME_DEFENSA_TECNICA.md`
 
 ## [0.23.1] - 2026-12-17
 

@@ -1,10 +1,21 @@
 package middleware
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"testing"
 	"time"
 )
+
+func httptestRequest(remote, forwarded string) *http.Request {
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/version", nil)
+	req.RemoteAddr = remote
+	if forwarded != "" {
+		req.Header.Set("X-Forwarded-For", forwarded)
+	}
+	return req
+}
 
 func TestAllowRecordsUntilLimit(t *testing.T) {
 	rl := NewRateLimiter(3, time.Minute)
@@ -97,4 +108,25 @@ func TestAllowManyIdleKeysStaysBounded(t *testing.T) {
 
 func fmtKey(i int, path string) string {
 	return "ip" + strconv.Itoa(i) + ":" + path
+}
+
+func TestClientIPIgnoresForwardedForFromPublicPeer(t *testing.T) {
+	req := httptestRequest("203.0.113.9:4444", "198.51.100.7")
+	if got := clientIP(req); got != "203.0.113.9" {
+		t.Fatalf("public peer must ignore X-Forwarded-For, got %q", got)
+	}
+}
+
+func TestClientIPTrustsForwardedForFromPrivateProxy(t *testing.T) {
+	req := httptestRequest("172.18.0.4:443", "198.51.100.7, 172.18.0.4")
+	if got := clientIP(req); got != "198.51.100.7" {
+		t.Fatalf("private proxy should use first X-Forwarded-For, got %q", got)
+	}
+}
+
+func TestClientIPStripsPort(t *testing.T) {
+	req := httptestRequest("192.0.2.10:5555", "")
+	if got := clientIP(req); got != "192.0.2.10" {
+		t.Fatalf("port should be stripped, got %q", got)
+	}
 }

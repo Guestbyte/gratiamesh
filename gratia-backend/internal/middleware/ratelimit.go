@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -117,9 +118,33 @@ func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
 }
 
 func (rl *RateLimiter) key(r *http.Request) string {
-	ip := r.RemoteAddr
-	if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-		ip = strings.Split(fwd, ",")[0]
+	return clientIP(r) + ":" + r.URL.Path
+}
+
+// clientIP returns the caller address used as the anonymous rate-limit key.
+// X-Forwarded-For is honored only when the direct peer is a private, loopback,
+// or link-local proxy (Caddy/Traefik on the compose network). A public client
+// cannot pick its own bucket by sending the header. The ephemeral port is stripped.
+func clientIP(r *http.Request) string {
+	host := r.RemoteAddr
+	if h, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		host = h
 	}
-	return ip + ":" + r.URL.Path
+	peer := net.ParseIP(strings.TrimSpace(host))
+	if peer != nil && trustedProxy(peer) {
+		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
+			first := strings.TrimSpace(strings.Split(fwd, ",")[0])
+			if ip := net.ParseIP(first); ip != nil {
+				return ip.String()
+			}
+		}
+	}
+	if peer != nil {
+		return peer.String()
+	}
+	return host
+}
+
+func trustedProxy(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
 }

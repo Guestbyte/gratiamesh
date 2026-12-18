@@ -89,5 +89,6 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | Document | Description |
 |----------|-------------|
 | [`../SECURITY.md`](../SECURITY.md) | Vulnerability reporting |
+| [`INFORME_DEFENSA_TECNICA.md`](INFORME_DEFENSA_TECNICA.md) | Technical defense: performance, security, scale, rate limit |
 | [`ETHICAL_USE.md`](ETHICAL_USE.md) | Responsible use |
 | [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Guardrails schema |

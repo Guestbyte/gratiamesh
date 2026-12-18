@@ -41,6 +41,14 @@ GratiaMesh is treated as a **single-tenant** control plane: one deployment, shar
 
 **Hardened (2026-07-21):** Bifrost provider/key routes and user CRUD are admin-only; chat sessions are owner-scoped; LLM API keys are redacted (`has_api_key` only); weak/empty `JWT_SECRET` refuses boot; access JWT TTL is 15 minutes; rate limit no longer bypasses on invalid Bearer.
 
+**Rate limit (2026-12-18):** a valid JWT, cookie, or API key is limited per user. Anonymous callers stay on an IP+path bucket. `X-Forwarded-For` is accepted only from a private or loopback proxy. Posture and open items: [docs/INFORME_DEFENSA_TECNICA.md](docs/INFORME_DEFENSA_TECNICA.md).
+
+| ID | Open item |
+|----|-----------|
+| S-PAR | Document and chunk ACL |
+| S-JWT | Logout does not revoke the JWT |
+| S-INLINE | Review any secret still stored in public inline JSON |
+
 **Catalog mutations (H5):** creating/updating/deleting agents, knowledge, LLMs, tools, MCP servers, datasources, retrievers, data-agents, and app settings requires **admin**. `POST /api/v1/auth/register` is admin-only (no public self-signup; no extra env flag). Authenticated non-admins may still chat, run agents, and read catalogs.
 
 **SSRF (H6):** user-influenced outbound fetches go through `internal/ssrf` (block private/loopback/link-local/CGNAT/metadata; HTTP client pins resolved IPs and re-checks redirects). Applies to webcrawl, RSS, Git, custom S3 endpoints, Postgres probe hosts, and generated-image URLs.

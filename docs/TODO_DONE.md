@@ -103,7 +103,7 @@ H4 (seed `root`/`root`) y H7 (Helm secrets/Ingress) → TODO_DEFERRED.md (privad
 | UI Settings + overrides Users/Agents/LLMs | FINOPS §3 | ✅ |
 | `spend_cap` + `max_retries` per run (`agents.run_budget`) | GUARDRAILS G1.6 | ✅ migration **00032** |
 | `require_rag_citation` post-response | GUARDRAILS G2 | ✅ + preset education |
-| `rate_limit_per_minute` HTTP | middleware | ✅ |
+| `rate_limit_per_minute` HTTP | middleware | ✅ anonymous IP+path; valid session limited per user (2026-12-18) |
 
 G1.6 detail: in-run counters en `SupervisorGraph`, metric `gratiamesh_guardrail_blocks_total`, preset `presets/enterprise/guardrails.run-budget.yaml`, UI Agents. Tests: `TestSupervisorLeafMaxLLMCallsStops`, `TestSupervisorLeafSpendCapStops`, `TestRequireRAGCitationWithoutHits`.
 

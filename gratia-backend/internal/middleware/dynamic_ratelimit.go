@@ -10,6 +10,7 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/metrics"
 )
 
 // bypassPaths are never rate-limited (health, docs, static assets).
@@ -24,18 +25,23 @@ var bypassPaths = []string{
 
 // dynamicRateConfig holds the in-memory snapshot of rate-limit settings.
 type dynamicRateConfig struct {
-	enabled   bool
-	perMinute int
+	enabled       bool
+	perMinute     int
+	authPerMinute int
 }
 
 // DynamicRateLimiter reads gratia.app_settings and reloads the underlying
-// token-bucket limiter whenever the DB config changes.
-// It skips rate-limiting for health/docs paths and valid authenticated requests.
+// sliding-window limiters whenever the DB config changes.
+// Anonymous callers are keyed by client IP and path. A valid JWT, cookie, or
+// API key is keyed by user id and uses a higher ceiling so Console polling
+// is not cut off at the anonymous allowance.
 type DynamicRateLimiter struct {
-	inner    *RateLimiter
+	anon     *RateLimiter
+	authLim  *RateLimiter
 	cfg      dynamicRateConfig
 	mu       sync.RWMutex
 	lastLoad time.Time
+	resolve  func(*http.Request) (string, bool)
 }
 
 // NewDynamicRateLimiter seeds the limiter from DB app_settings.
@@ -43,9 +49,11 @@ type DynamicRateLimiter struct {
 func NewDynamicRateLimiter(ctx context.Context) *DynamicRateLimiter {
 	cfg := loadRateConfig(ctx)
 	return &DynamicRateLimiter{
-		inner:    NewRateLimiter(cfg.perMinute, time.Minute),
+		anon:     NewRateLimiter(cfg.perMinute, time.Minute),
+		authLim:  NewRateLimiter(cfg.authPerMinute, time.Minute),
 		cfg:      cfg,
 		lastLoad: time.Now(),
+		resolve:  resolveAuthUserID,
 	}
 }
 
@@ -59,9 +67,10 @@ func (d *DynamicRateLimiter) StartReload(ctx context.Context, interval time.Dura
 			case <-ticker.C:
 				cfg := loadRateConfig(ctx)
 				d.mu.Lock()
-				changed := d.cfg.enabled != cfg.enabled || d.cfg.perMinute != cfg.perMinute
+				changed := d.cfg.enabled != cfg.enabled || d.cfg.perMinute != cfg.perMinute || d.cfg.authPerMinute != cfg.authPerMinute
 				if changed {
-					d.inner = NewRateLimiter(cfg.perMinute, time.Minute)
+					d.anon = NewRateLimiter(cfg.perMinute, time.Minute)
+					d.authLim = NewRateLimiter(cfg.authPerMinute, time.Minute)
 					d.cfg = cfg
 				}
 				d.lastLoad = time.Now()
@@ -75,7 +84,7 @@ func (d *DynamicRateLimiter) StartReload(ctx context.Context, interval time.Dura
 }
 
 func loadRateConfig(ctx context.Context) dynamicRateConfig {
-	fallback := dynamicRateConfig{enabled: true, perMinute: 250}
+	fallback := rateConfig(true, 250)
 	if db.Pool == nil {
 		return fallback
 	}
@@ -87,14 +96,34 @@ func loadRateConfig(ctx context.Context) dynamicRateConfig {
 	if perMin <= 0 {
 		perMin = 250
 	}
-	cfg := dynamicRateConfig{
-		enabled:   row.RateLimitEnabled,
-		perMinute: perMin,
-	}
+	cfg := rateConfig(row.RateLimitEnabled, perMin)
 	if rateLimitDisabledByEnv() {
 		cfg.enabled = false
 	}
 	return cfg
+}
+
+func rateConfig(enabled bool, perMinute int) dynamicRateConfig {
+	return dynamicRateConfig{
+		enabled:       enabled,
+		perMinute:     perMinute,
+		authPerMinute: authenticatedPerMinute(perMinute),
+	}
+}
+
+// authenticatedPerMinute is the per-user ceiling. It stays at least the
+// anonymous allowance and at least 1000/min so Console polling (eval every
+// few seconds, plus the rest of the admin UI) is not limited by the
+// anonymous default of 250. ponytail: derived ceiling, no second settings column.
+func authenticatedPerMinute(anon int) int {
+	n := anon * 4
+	if n < 1000 {
+		n = 1000
+	}
+	if n < anon {
+		n = anon
+	}
+	return n
 }
 
 // rateLimitDisabledByEnv disables HTTP rate limiting when GRATIA_RATE_LIMIT_ENABLED=false|0|off.
@@ -110,7 +139,6 @@ func rateLimitDisabledByEnv() bool {
 // Middleware is the chi-compatible handler that enforces (or skips) rate limits.
 func (d *DynamicRateLimiter) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// 1. Bypass health / docs / static assets.
 		for _, prefix := range bypassPaths {
 			if strings.HasPrefix(r.URL.Path, prefix) {
 				next.ServeHTTP(w, r)
@@ -118,16 +146,11 @@ func (d *DynamicRateLimiter) Middleware(next http.Handler) http.Handler {
 			}
 		}
 
-		// 2. Bypass only valid authenticated requests.
-		if validAuthTokenPresent(r) {
-			next.ServeHTTP(w, r)
-			return
-		}
-
-		// 3. If disabled, passthrough.
 		d.mu.RLock()
 		enabled := d.cfg.enabled
-		limiter := d.inner
+		anon := d.anon
+		authLim := d.authLim
+		resolve := d.resolve
 		d.mu.RUnlock()
 
 		if !enabled {
@@ -135,11 +158,19 @@ func (d *DynamicRateLimiter) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// 4. Enforce with Retry-After header on 429.
-		key := limiter.key(r)
-		now := time.Now()
+		limiter := anon
+		key := anon.key(r)
+		bucket := "anon"
+		if resolve != nil {
+			if uid, ok := resolve(r); ok {
+				limiter = authLim
+				key = "user:" + uid
+				bucket = "auth"
+			}
+		}
 
-		if !limiter.allow(key, now) {
+		if !limiter.allow(key, time.Now()) {
+			metrics.IncHTTPRateLimited(bucket)
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("Retry-After", "60")
 			w.WriteHeader(http.StatusTooManyRequests)
@@ -165,21 +196,30 @@ func (d *DynamicRateLimiter) LastLoad() time.Time {
 	return d.lastLoad
 }
 
-func validAuthTokenPresent(r *http.Request) bool {
+func resolveAuthUserID(r *http.Request) (string, bool) {
 	if db.Pool == nil {
-		return false
+		return "", false
 	}
 	token := extractBearerOrCookie(r)
 	if token == "" {
-		return false
+		return "", false
 	}
 	tokenSvc, err := auth.NewTokenService(os.Getenv("JWT_SECRET"))
 	if err != nil {
-		return false
+		return "", false
 	}
-	queries := db.New(db.Pool)
-	_, err = auth.ResolveBearer(r.Context(), queries, tokenSvc, token)
-	return err == nil
+	id, err := auth.ResolveBearer(r.Context(), db.New(db.Pool), tokenSvc, token)
+	if err != nil {
+		return "", false
+	}
+	return id.String(), true
+}
+
+// validAuthTokenPresent reports whether the request carries a credential that
+// ResolveBearer accepts. Invalid Bearer tokens do not count.
+func validAuthTokenPresent(r *http.Request) bool {
+	_, ok := resolveAuthUserID(r)
+	return ok
 }
 
 func extractBearerOrCookie(r *http.Request) string {

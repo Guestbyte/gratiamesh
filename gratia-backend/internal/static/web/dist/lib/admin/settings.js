@@ -78,8 +78,8 @@
             titleKey: 'settings.helpRateTitle', title: 'About Rate limit',
             intros: [{ key: 'settings.helpRateIntro', fallback: 'Protects the HTTP API from request bursts. Separate from FinOps token quotas (those limit LLM spend, not request rate).' }],
             fields: [
-              { labelKey: 'settings.enableRateLimit', label: 'Enable rate limiting', textKey: 'settings.helpRateEnable', fallback: 'Global switch for per-IP API throttling.' },
-              { labelKey: 'settings.requestsPerMinute', label: 'Requests per minute', textKey: 'settings.helpRateRpm', fallback: 'Max requests per client IP each minute once enabled.' },
+              { labelKey: 'settings.enableRateLimit', label: 'Enable rate limiting', textKey: 'settings.helpRateEnable', fallback: 'Global switch for HTTP API throttling. Health, docs, and static assets stay exempt.' },
+              { labelKey: 'settings.requestsPerMinute', label: 'Requests per minute', textKey: 'settings.helpRateRpm', fallback: 'Anonymous callers: this many requests per client IP and path each minute. A valid session uses a higher per-user ceiling.' },
               { labelKey: 'settings.evalHardGate', label: 'Eval hard gate', textKey: 'settings.helpRateEvalGate', fallback: 'When on, agent Save and prompt-improve Accept are blocked if the linked eval suite fails thresholds. Accept can force with audit.' },
             ],
             noteKey: 'settings.helpRateNote', noteFallback: 'Eval hard gate is a quality gate, not a rate limiter; it lives here as an instance-wide safety switch.',
