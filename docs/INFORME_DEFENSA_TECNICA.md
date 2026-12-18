@@ -70,7 +70,7 @@ Infrastructure cost of one VPS is small next to LLM tokens. HTTP rate limit and 
 
 A channel key shares the owning user's bucket. SSE counts the connection start, not each event. Over the limit the API returns **429** and `Retry-After: 60`. Prometheus: `gratia_http_rate_limited_total{bucket="anon|auth"}`.
 
-`X-Forwarded-For` is trusted only when the direct peer is a private, loopback, or link-local proxy. A public client cannot choose another bucket by sending that header.
+`X-Forwarded-For` is trusted only when the direct peer is a private, loopback, or link-local proxy, and the bucket uses the rightmost hop (the address Caddy accepted). A public client cannot choose another bucket by sending that header.
 
 Settings → Rate limit stores the anonymous ceiling. The authenticated ceiling is derived; there is no second settings field.
 

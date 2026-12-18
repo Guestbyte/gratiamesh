@@ -123,8 +123,9 @@ func (rl *RateLimiter) key(r *http.Request) string {
 
 // clientIP returns the caller address used as the anonymous rate-limit key.
 // X-Forwarded-For is honored only when the direct peer is a private, loopback,
-// or link-local proxy (Caddy/Traefik on the compose network). A public client
-// cannot pick its own bucket by sending the header. The ephemeral port is stripped.
+// or link-local proxy (Caddy on the compose network). Caddy appends the address
+// it accepted, so the rightmost hop is the client. The leftmost hop is
+// caller-controlled and must not choose the bucket. The ephemeral port is stripped.
 func clientIP(r *http.Request) string {
 	host := r.RemoteAddr
 	if h, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
@@ -133,9 +134,11 @@ func clientIP(r *http.Request) string {
 	peer := net.ParseIP(strings.TrimSpace(host))
 	if peer != nil && trustedProxy(peer) {
 		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-			first := strings.TrimSpace(strings.Split(fwd, ",")[0])
-			if ip := net.ParseIP(first); ip != nil {
-				return ip.String()
+			parts := strings.Split(fwd, ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				if ip := net.ParseIP(strings.TrimSpace(parts[i])); ip != nil {
+					return ip.String()
+				}
 			}
 		}
 	}

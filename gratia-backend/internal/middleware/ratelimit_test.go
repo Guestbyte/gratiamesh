@@ -118,9 +118,9 @@ func TestClientIPIgnoresForwardedForFromPublicPeer(t *testing.T) {
 }
 
 func TestClientIPTrustsForwardedForFromPrivateProxy(t *testing.T) {
-	req := httptestRequest("172.18.0.4:443", "198.51.100.7, 172.18.0.4")
-	if got := clientIP(req); got != "198.51.100.7" {
-		t.Fatalf("private proxy should use first X-Forwarded-For, got %q", got)
+	req := httptestRequest("172.18.0.4:443", "198.51.100.77, 203.0.113.9")
+	if got := clientIP(req); got != "203.0.113.9" {
+		t.Fatalf("private proxy should use the hop Caddy appended, got %q", got)
 	}
 }
 
