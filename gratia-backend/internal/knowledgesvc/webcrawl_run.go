@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"gratia/internal/appsettings"
 	"gratia/internal/db"
 	"gratia/internal/storage"
 
@@ -102,10 +101,7 @@ func RunKnowledgeWebSync(ctx context.Context, q *db.Queries, args SyncWebJobArgs
 		return syncWebResultFromArgs(ctx, q, args, &SyncWebResult{}), false, nil
 	}
 
-	limits, err := appsettings.ResolveS3SyncLimits(ctx, q)
-	if err != nil {
-		limits = appsettings.S3SyncLimits{MaxEnqueue: 5000, EnqueueBatch: 20, MaxPending: 500}
-	}
+	limits := syncLimitsOrDefault(ctx, q, 20)
 
 	pending, err := q.CountPendingBackgroundJobsByKind(ctx, jobKindIngestKnowledgeDocument)
 	if err == nil && pending >= limits.MaxPending {
@@ -502,29 +498,21 @@ func IsFreshWebSyncStart(args SyncWebJobArgs) bool {
 
 // EnqueueKnowledgeWebSync schedules a full crawl for a web collection.
 func EnqueueKnowledgeWebSync(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, trigger string) error {
-	if strings.TrimSpace(trigger) == "" {
-		trigger = IndexTriggerWebSync
-	}
-	ReconcileStaleKnowledgeIndex(ctx, q, knowledgeID)
-	active, err := KnowledgeIndexRunActive(ctx, q, knowledgeID)
-	if err != nil {
+	trigger = defaultSyncTrigger(trigger, IndexTriggerWebSync)
+	if err := guardKnowledgeSyncEnqueue(ctx, q, knowledgeID, trigger); err != nil {
 		return err
 	}
-	if active {
-		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
-		return ErrIndexInProgress
-	}
-	args := SyncWebJobArgs{
-		KnowledgeID: knowledgeID,
-		Phase:       "list",
-		Trigger:     trigger,
-	}
+	// Web crawl drops duplicate pending list jobs; other sources leave them for the runner.
 	_, _ = q.CancelExtraPendingSyncJobsForKnowledge(ctx, db.CancelExtraPendingSyncJobsForKnowledgeParams{
 		Kind:  jobKindSyncKnowledgeWeb,
 		Kid:   knowledgeID,
 		Phase: "list",
 	})
-	return finishEnqueueSync(ctx, knowledgeID, trigger, "web", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, args, 3, time.Time{}))
+	return finishEnqueueSync(ctx, knowledgeID, trigger, "web", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeWeb, SyncWebJobArgs{
+		KnowledgeID: knowledgeID,
+		Phase:       "list",
+		Trigger:     trigger,
+	}, 3, time.Time{}))
 }
 
 func webDocumentUnchanged(ctx context.Context, doc db.GratiaKnowledgeDocument, body []byte) bool {
@@ -543,15 +531,4 @@ func webDocumentUnchanged(ctx context.Context, doc db.GratiaKnowledgeDocument, b
 		return true
 	}
 	return false
-}
-
-func isWebBatchIngest(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) bool {
-	if k.SourceType != "web" {
-		return false
-	}
-	if IsKnowledgeIndexActive(k) && pgText(k.IndexLockOwner) == IndexOwnerWebSync {
-		return true
-	}
-	n, err := q.CountPendingSyncJobsForKnowledge(ctx, k.ID)
-	return err == nil && n > 0
 }

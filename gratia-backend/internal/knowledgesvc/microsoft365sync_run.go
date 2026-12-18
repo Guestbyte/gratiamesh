@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"gratia/internal/appsettings"
 	"gratia/internal/db"
 	"gratia/internal/extraction"
 	"gratia/internal/storage"
@@ -56,10 +55,7 @@ func RunKnowledgeMicrosoft365Sync(ctx context.Context, q *db.Queries, args SyncM
 		return nil, false, fmt.Errorf("knowledge source is not microsoft365")
 	}
 
-	limits, err := appsettings.ResolveS3SyncLimits(ctx, q)
-	if err != nil {
-		limits = appsettings.S3SyncLimits{MaxEnqueue: 5000, EnqueueBatch: 100, MaxPending: 500}
-	}
+	limits := syncLimitsOrDefault(ctx, q, 100)
 
 	pending, err := q.CountPendingBackgroundJobsByKind(ctx, jobKindIngestKnowledgeDocument)
 	if err == nil && pending >= limits.MaxPending {
@@ -398,15 +394,4 @@ func LoadDocumentBytesFromMicrosoft365(
 		ct = resolveContentType("", doc.FileName, raw)
 	}
 	return raw, ct, nil
-}
-
-func isMicrosoft365BatchIngest(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) bool {
-	if k.SourceType != "microsoft365" {
-		return false
-	}
-	if IsKnowledgeIndexActive(k) && pgText(k.IndexLockOwner) == IndexOwnerMicrosoft365Sync {
-		return true
-	}
-	n, err := q.CountPendingSyncJobsForKnowledge(ctx, k.ID)
-	return err == nil && n > 0
 }

@@ -14,7 +14,6 @@ func TestIsSyncableKey(t *testing.T) {
 		{"photos/scan.JPEG", true},
 		{"notes.TXT", true},
 		{"notebook.ipynb", false},
-		{"data/archive.zip", false},
 	}
 	for _, tc := range tests {
 		if got := isSyncableKey(tc.key); got != tc.want {

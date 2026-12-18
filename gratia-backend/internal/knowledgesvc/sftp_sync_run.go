@@ -58,10 +58,7 @@ func RunKnowledgeSFTPSync(ctx context.Context, q *db.Queries, args SyncSFTPJobAr
 		return nil, false, err
 	}
 
-	limits, err := appsettings.ResolveS3SyncLimits(ctx, q)
-	if err != nil {
-		limits = appsettings.S3SyncLimits{MaxEnqueue: 5000, EnqueueBatch: 100, MaxPending: 500}
-	}
+	limits := syncLimitsOrDefault(ctx, q, 100)
 
 	pending, err := q.CountPendingBackgroundJobsByKind(ctx, jobKindIngestKnowledgeDocument)
 	if err == nil && pending >= limits.MaxPending {
@@ -300,23 +297,12 @@ func IsFreshSFTPSyncStart(args SyncSFTPJobArgs) bool {
 
 // EnqueueKnowledgeSFTPSync schedules a full sync for a collection.
 func EnqueueKnowledgeSFTPSync(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, trigger string) error {
-	if strings.TrimSpace(trigger) == "" {
-		trigger = IndexTriggerSFTPSync
-	}
-	ReconcileStaleKnowledgeIndex(ctx, q, knowledgeID)
-	active, err := KnowledgeIndexRunActive(ctx, q, knowledgeID)
-	if err != nil {
-		return err
-	}
-	if active {
-		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
-		return ErrIndexInProgress
-	}
-	return finishEnqueueSync(ctx, knowledgeID, trigger, "sftp", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeSFTP, SyncSFTPJobArgs{
+	trigger = defaultSyncTrigger(trigger, IndexTriggerSFTPSync)
+	return enqueueKnowledgeSync(ctx, q, knowledgeID, trigger, "sftp", jobKindSyncKnowledgeSFTP, SyncSFTPJobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{}))
+	})
 }
 
 // ParseListOffset is a tiny helper for tests.

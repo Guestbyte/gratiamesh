@@ -275,7 +275,7 @@ Copy of `drivesync_run.go` pattern:
 
 **Index lock owner:** `microsoft365_sync` (`IndexOwnerMicrosoft365Sync`).
 
-**Limits:** `appsettings.ResolveS3SyncLimits` (`MaxEnqueue`, `EnqueueBatch`, `MaxPending`).
+**Limits:** `appsettings.ResolveKnowledgeSyncLimits` (`MaxEnqueue`, `EnqueueBatch`, `MaxPending`).
 
 **Download:** **8 MB** limit per file (`io.LimitReader`); larger files skipped in list or fail on download.
 
@@ -386,7 +386,7 @@ Priorizar header **`Retry-After`** en respuestas 429; fallback exponencial (port
 
 ### 7.3 Schedule presets
 
-Reuse `s3schedule.go`: `(empty)` manual · `2m` · `15m` · `1h` · `6h` · `24h`.
+Reuse `sync_schedule.go`: `(empty)` manual · `2m` · `15m` · `1h` · `6h` · `24h`.
 
 Ticker: `ScheduleKnowledgeMicrosoft365SyncEvery(ctx, q, 60*time.Second)` en `server.go`.
 

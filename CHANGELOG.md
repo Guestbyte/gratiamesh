@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.24.1] - 2026-12-18
+
+### Changed
+
+- Shared knowledge-sync enqueue, batch-ingest, and limit helpers across S3, Git, Drive, Web, Microsoft 365, Azure Blob, and SFTP. `ResolveKnowledgeSyncLimits` is the canonical name (`ResolveS3SyncLimits` remains an alias). Web crawl fallback batch stays 20.
+
+### Fixed
+
+- Azure Blob and SFTP batch ingest now defer collection reindex until the sync finalize phase, matching the other remote sources.
+- Microsoft 365 manual sync JSON now returns `requeued: true`, matching the other sync endpoints.
+
 ## [0.24.0] - 2026-12-18
 
 ### Added

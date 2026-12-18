@@ -336,19 +336,10 @@ func enqueueIngestDocumentJob(ctx context.Context, queries *db.Queries, docID uu
 
 // EnqueueKnowledgeRSSSync schedules a full sync for an RSS feed collection.
 func EnqueueKnowledgeRSSSync(ctx context.Context, queries *db.Queries, knowledgeID uuid.UUID, trigger string) error {
-	ReconcileStaleKnowledgeIndex(ctx, queries, knowledgeID)
-	active, err := KnowledgeIndexRunActive(ctx, queries, knowledgeID)
-	if err != nil {
-		return err
-	}
-	if active {
-		RecordIndexRunSkipped(ctx, queries, knowledgeID, trigger, ErrIndexInProgress.Error())
-		return ErrIndexInProgress
-	}
-	return finishEnqueueSync(ctx, knowledgeID, trigger, "rss", enqueueBackgroundJob(ctx, queries, jobKindSyncKnowledgeRSS, SyncRSSJobArgs{
+	return enqueueKnowledgeSync(ctx, queries, knowledgeID, trigger, "rss", jobKindSyncKnowledgeRSS, SyncRSSJobArgs{
 		KnowledgeID: knowledgeID,
 		Trigger:     trigger,
-	}, 3, time.Time{}))
+	})
 }
 
 // SyncRSSJobArgs is stored on background_jobs for sync_knowledge_rss.

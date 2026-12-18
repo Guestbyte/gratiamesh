@@ -52,10 +52,7 @@ func RunKnowledgeAzureBlobSync(ctx context.Context, q *db.Queries, args SyncAzur
 		return nil, false, fmt.Errorf("knowledge source is not azure_blob")
 	}
 
-	limits, err := appsettings.ResolveS3SyncLimits(ctx, q)
-	if err != nil {
-		limits = appsettings.S3SyncLimits{MaxEnqueue: 5000, EnqueueBatch: 100, MaxPending: 500}
-	}
+	limits := syncLimitsOrDefault(ctx, q, 100)
 
 	pending, err := q.CountPendingBackgroundJobsByKind(ctx, jobKindIngestKnowledgeDocument)
 	if err == nil && pending >= limits.MaxPending {
@@ -275,32 +272,10 @@ func IsFreshAzureBlobSyncStart(args SyncAzureBlobJobArgs) bool {
 
 // EnqueueKnowledgeAzureBlobSync schedules a full sync for a collection.
 func EnqueueKnowledgeAzureBlobSync(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, trigger string) error {
-	if strings.TrimSpace(trigger) == "" {
-		trigger = IndexTriggerAzureBlobSync
-	}
-	ReconcileStaleKnowledgeIndex(ctx, q, knowledgeID)
-	active, err := KnowledgeIndexRunActive(ctx, q, knowledgeID)
-	if err != nil {
-		return err
-	}
-	if active {
-		RecordIndexRunSkipped(ctx, q, knowledgeID, trigger, ErrIndexInProgress.Error())
-		return ErrIndexInProgress
-	}
-	return finishEnqueueSync(ctx, knowledgeID, trigger, "azure_blob", enqueueBackgroundJob(ctx, q, jobKindSyncKnowledgeAzureBlob, SyncAzureBlobJobArgs{
+	trigger = defaultSyncTrigger(trigger, IndexTriggerAzureBlobSync)
+	return enqueueKnowledgeSync(ctx, q, knowledgeID, trigger, "azure_blob", jobKindSyncKnowledgeAzureBlob, SyncAzureBlobJobArgs{
 		KnowledgeID: knowledgeID,
 		Phase:       "list",
 		Trigger:     trigger,
-	}, 3, time.Time{}))
-}
-
-func isAzureBlobBatchIngest(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) bool {
-	if k.SourceType != "azure_blob" {
-		return false
-	}
-	if IsKnowledgeIndexActive(k) && pgText(k.IndexLockOwner) == IndexOwnerAzureBlobSync {
-		return true
-	}
-	n, err := q.CountPendingSyncJobsForKnowledge(ctx, k.ID)
-	return err == nil && n > 0
+	})
 }

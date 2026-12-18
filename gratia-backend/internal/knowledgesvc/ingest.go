@@ -98,8 +98,8 @@ func IngestDocumentWithOpts(ctx context.Context, q *db.Queries, docID uuid.UUID,
 		return fmt.Errorf("no text extracted")
 	}
 
-	// During S3/Drive batch sync, defer collection reindex until finalize phase.
-	if isS3BatchIngest(ctx, q, k) || isDriveBatchIngest(ctx, q, k) || isGitBatchIngest(ctx, q, k) || isWebBatchIngest(ctx, q, k) || isMicrosoft365BatchIngest(ctx, q, k) {
+	// During remote batch sync, defer collection reindex until finalize phase.
+	if isBatchIngest(ctx, q, k) {
 		_ = q.UpdateKnowledgeDocumentStatus(ctx, db.UpdateKnowledgeDocumentStatusParams{ID: docID, Status: "ready"})
 		_ = RefreshKnowledgeStatus(ctx, q, k.ID)
 		metrics.IncIngestDocument("ok")
