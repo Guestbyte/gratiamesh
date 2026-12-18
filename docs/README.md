@@ -26,6 +26,7 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`RELEASE_BINARIES.md`](RELEASE_BINARIES.md) | api/worker Linux binaries |
 | [`../deploy/compose/README.md`](../deploy/compose/README.md) | Docker Compose install |
 | [`SANDBOX_ADMIN.md`](SANDBOX_ADMIN.md) | MCP sandboxes operations |
+| [`OPERATOR_SKILL.md`](OPERATOR_SKILL.md) | External agent skill to operate a running instance |
 
 ---
 

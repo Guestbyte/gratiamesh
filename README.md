@@ -30,6 +30,7 @@ It is **not** “another ChatGPT clone.” The product is **governed context**: 
 3. **Chat** in the Console (`/admin`) or end-user app (`/app`), or call **`POST /v1/responses`**.
 4. **Evaluate** agents on your own datasets before trusting them in production.
 5. **Operate** jobs, usage, and runs from one place — same database as runtime.
+6. **External agents** install `gratia-operate` from `GET /skills/gratia-operate/SKILL.md` (CLI if present, else REST). See [`docs/OPERATOR_SKILL.md`](docs/OPERATOR_SKILL.md).
 
 More detail: [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) · [STATUS.md](STATUS.md) · [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md)
 

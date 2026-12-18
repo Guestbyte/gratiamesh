@@ -64,6 +64,7 @@
         <a href="#why" data-i18n="nav.why">Why</a>
         <a href="#how" data-i18n="nav.how">How it works</a>
         <a href="#quickstart" data-i18n="nav.quickstart">Quickstart</a>
+        <a href="#skill" data-i18n="nav.skill">Agent skill</a>
         <a href="#faq" data-i18n="nav.faq">FAQ</a>
       </nav>
       <div class="topbar-actions">
@@ -194,6 +195,28 @@
       </div>
     </section>
 
+    <!-- ============ 5b. Operator skill ============ -->
+    <section class="section section-alt" id="skill">
+      <div class="container quickstart-grid">
+        <div class="quickstart-copy">
+          <h2 class="section-title reveal" data-i18n="skill.title">Operate with an agent</h2>
+          <p class="reveal" data-i18n="skill.body">Install the <code>gratia-operate</code> skill so Cursor, Claude Code, or another external agent can connect to your instance. It uses the <code>gratiamesh</code> CLI when present, otherwise REST. Fetch the skill from the instance you operate — it matches that version.</p>
+          <p class="reveal"><a href="skills/gratia-operate/SKILL.md" data-skill-href data-i18n="skill.link">Open SKILL.md</a> · <a href="skills/" data-skill-index data-i18n="skill.index">Skill files</a></p>
+        </div>
+        <div class="terminal reveal" role="figure" aria-label="Install operator skill">
+          <div class="terminal-bar" aria-hidden="true"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span><span class="terminal-title">install gratia-operate</span></div>
+          <pre><code><span class="cmt"># from YOUR instance</span>
+<span class="ln"><span class="prompt">$</span> <span class="cmd">D</span>=~/.agents/skills/gratia-operate</span>
+<span class="ln"><span class="prompt">$</span> <span class="cmd">B</span>=$GRATIA_URL/skills/gratia-operate</span>
+<span class="ln"><span class="prompt">$</span> <span class="cmd">mkdir</span> -p $D/references</span>
+<span class="ln"><span class="prompt">$</span> <span class="cmd">curl</span> -fsS $B/SKILL.md -o $D/SKILL.md</span>
+<span class="ln"><span class="prompt">$</span> <span class="cmd">for</span> f in connect cli rest operate; do curl -fsS $B/references/$f.md -o $D/references/$f.md; done</span>
+<span class="ok">→ CLI if present, else REST</span></code></pre>
+          <button class="copy-btn" type="button" data-copy="D=~/.agents/skills/gratia-operate; B=$GRATIA_URL/skills/gratia-operate; mkdir -p $D/references; curl -fsS $B/SKILL.md -o $D/SKILL.md; for f in connect cli rest operate; do curl -fsS $B/references/$f.md -o $D/references/$f.md; done" aria-label="Copy command">Copy</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ============ 6. Who it's for ============ -->
     <section class="section section-alt" id="who">
       <div class="container">
@@ -307,6 +330,7 @@
         <a href="#why" data-i18n="nav.why">Why</a>
         <a href="#how" data-i18n="nav.how">How it works</a>
         <a href="#quickstart" data-i18n="nav.quickstart">Quickstart</a>
+        <a href="#skill" data-i18n="nav.skill">Agent skill</a>
         <a href="#faq" data-i18n="nav.faq">FAQ</a>
       </nav>
       <nav class="footer-col" aria-label="Resources">
