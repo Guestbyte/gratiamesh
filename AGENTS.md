@@ -90,6 +90,7 @@ Replaces the archived Python stack (outside the OSS tree). **OSS** product Apach
 | Quickstart + endpoints | `README.md` |
 | Contribute (handlers, UI, tests) | `docs/CONTRIBUTING.md` · `docs/EXTENDING_AGENTS.md` · `docs/TESTING.md` |
 | Roadmap / architecture | `PUBLIC_ROADMAP.md` · `ARCHITECTURE.md` · `docs/PRODUCT_MAP.md` |
+| Technical defense | `docs/INFORME_DEFENSA_TECNICA.md` |
 | Feature status | `STATUS.md` |
 | Deploy / ops | `docs/DEPLOY.md` · `docs/DEPLOY_PROFILES.md` · `docs/OPERATIONS.md` |
 | Sandboxes / assistant | `docs/SANDBOX_ADMIN.md` · `docs/PLATFORM_ASSISTANT.md` |

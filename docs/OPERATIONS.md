@@ -562,7 +562,15 @@ Fuentes en `usage_log.source`: `raw` (API/playground), `session` (chat UI), `age
 
 **Anti-pattern:** offering "PDF → PPT" as flagship use case. This is the example Accenture cites as *token black hole* without real reasoning.
 
-## 9. Emergency commands
+## 9. HTTP rate limit
+
+Anonymous callers: `app_settings.rate_limit_per_minute` (default 250) per client IP and path. A valid session or API key: per user, `max(4 × that value, 1000)` per minute. Health, docs, and `/_astro` are exempt. Response is 429 with `Retry-After: 60`.
+
+`GRATIA_RATE_LIMIT_ENABLED=false` disables the limiter even if Settings has it on. Compose defaults to `false`. The public VPS deploy sets `true`. Counter: `gratia_http_rate_limited_total`. Trust model and customer wording: [`INFORME_DEFENSA_TECNICA.md`](INFORME_DEFENSA_TECNICA.md).
+
+CLI: `gratiamesh api GET /api/v1/app-settings` (admin). There is no separate `get` shortcut.
+
+## 10. Emergency commands
 
 ```bash
 # Stop everything

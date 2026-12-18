@@ -34,7 +34,7 @@
             <div class="g2-row" x-show="form.rate_limit_enabled" x-cloak>
               <div class="g2-row__label">
                 <span data-i18n="settings.requestsPerMinute">Requests per minute</span>
-                <small data-i18n="settings.requestsPerMinuteHint">Per-IP allowance once enabled.</small>
+                <small data-i18n="settings.requestsPerMinuteHint">Anonymous allowance per IP and path. A valid session uses a higher per-user ceiling.</small>
               </div>
               <div class="g2-row__control">
                 <input x-model.number="form.rate_limit_per_minute" type="number" min="1" class="g2-input g2-input--num" data-testid="v2-settings-rate-rpm" />
