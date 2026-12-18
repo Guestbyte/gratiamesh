@@ -1,4 +1,4 @@
-.PHONY: help help-advanced help-maintainer check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-up-all compose-down
+.PHONY: help help-advanced help-maintainer check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed skills-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-up-all compose-down
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -72,6 +72,7 @@ help: check-go
 	@echo ""
 	@echo "Build / test:"
 	@echo "  make frontend-embed      Astro → go:embed"
+	@echo "  make skills-embed        skills/ → API embed + landing"
 	@echo "  make build               bin/gratia"
 	@echo "  make test                Go tests (Postgres :5432)"
 	@echo "  make lint                go vet + staticcheck"
@@ -280,6 +281,19 @@ frontend-embed: frontend-build frontend-sync
 	@docker exec gratiamesh-api touch /app/internal/static/embed.go 2>/dev/null || true
 	@sleep 8
 
+SKILL_SRC := $(ROOT)/skills
+SKILL_EMBED := $(BACK)/internal/skills/files
+SKILL_LANDING := $(ROOT)/landing/skills
+
+skills-embed:
+	@echo "[skills-embed] Syncing $(SKILL_SRC)/ → embed + landing"
+	@mkdir -p $(SKILL_EMBED) $(SKILL_LANDING)
+	rsync -a --delete $(SKILL_SRC)/ $(SKILL_EMBED)/
+	rsync -a --delete --exclude index.html $(SKILL_SRC)/ $(SKILL_LANDING)/
+	@touch $(BACK)/internal/skills/embed.go
+	@docker exec gratiamesh-api touch /app/internal/skills/embed.go 2>/dev/null || true
+	@echo "[skills-embed] done"
+
 test-e2e:
 	$(MAKE_CMD) -C $(K3S_DEV) test-e2e E2E_ARGS="$(E2E_ARGS)"
 
@@ -292,7 +306,7 @@ test-all: lint test fuzz frontend-embed test-e2e
 verify-release: test-all build docker-build docker-smoke
 	@echo "[verify-release] Release path OK"
 
-build: frontend-embed
+build: frontend-embed skills-embed
 	@echo "[build] Building gratia binary..."
 	@mkdir -p $(BIN)
 	cd $(BACK) && $(GO) build -o $(BIN)/gratia .
@@ -356,7 +370,7 @@ MCP_GO_CONTEXT := $(BACK)/internal/sandbox/operator
 
 docker-build: docker-build-api docker-build-worker docker-build-mcp-go ## Local: build api + worker + MCP Go runner
 
-docker-build-api: ## Local: build gratiamesh-api:[IMAGE_TAG]
+docker-build-api: skills-embed ## Local: build gratiamesh-api:[IMAGE_TAG]
 	@echo "[docker-build-api] Building gratiamesh-api:$(IMAGE_TAG)..."
 	docker build -f $(ROOT)/Dockerfile -t gratiamesh-api:$(IMAGE_TAG) \
 		--build-arg ROLE=api \
@@ -375,7 +389,7 @@ docker-build-sandbox-operator: ## Local: build gratiamesh sandbox-operator sidec
 		--build-arg BUILD_DATE=$(BUILD_DATE) \
 		$(ROOT)
 
-docker-build-worker: ## Local: build gratiamesh-worker:[IMAGE_TAG]
+docker-build-worker: skills-embed ## Local: build gratiamesh-worker:[IMAGE_TAG]
 	@echo "[docker-build-worker] Building gratiamesh-worker:$(IMAGE_TAG)..."
 	docker build -f $(ROOT)/Dockerfile -t gratiamesh-worker:$(IMAGE_TAG) \
 		--build-arg ROLE=worker \

@@ -16,9 +16,26 @@
     });
   }
 
+  function skillBase() {
+    if (location.hostname === "guestbyte.github.io") {
+      return "skills/";
+    }
+    return "/skills/";
+  }
+
+  function applySkillLinks() {
+    var base = skillBase();
+    document.querySelectorAll("[data-skill-href]").forEach(function (a) {
+      a.setAttribute("href", base + "gratia-operate/SKILL.md");
+    });
+    document.querySelectorAll("[data-skill-index]").forEach(function (a) {
+      a.setAttribute("href", base);
+    });
+  }
+
   var STRINGS = {
     en: {
-      "nav.why": "Why", "nav.how": "How it works", "nav.quickstart": "Quickstart", "nav.faq": "FAQ",
+      "nav.why": "Why", "nav.how": "How it works", "nav.quickstart": "Quickstart", "nav.skill": "Agent skill", "nav.faq": "FAQ",
       "nav.cta": "Get started",
       "nav.demo": "Live demo",
       "hero.cta_demo": "Try the live demo",
@@ -49,6 +66,10 @@
       "qs.title": "Get started",
       "qs.body": "One command brings up the whole stack — api, worker, PostgreSQL with vectors, the Bifrost LLM gateway and a TLS edge. Then log in and connect your first knowledge source.",
       "qs.note": "~30 min to your first RAG chat after the stack is up · Docker Compose + ~4 GB RAM · first build 2–4 min",
+      "skill.title": "Operate with an agent",
+      "skill.body": "Install the <code>gratia-operate</code> skill so Cursor, Claude Code, or another external agent can connect to your instance. It uses the <code>gratiamesh</code> CLI when present, otherwise REST. Fetch the skill from the instance you operate — it matches that version.",
+      "skill.link": "Open SKILL.md",
+      "skill.index": "Skill files",
       "who.title": "Who it's for",
       "who.lead": "Three kinds of teams use GratiaMesh. Each one keeps the control where it belongs.",
       "who1.title": "Education",
@@ -88,7 +109,7 @@
       "copy": "Copy", "copied": "Copied!"
     },
     es: {
-      "nav.why": "Por qué", "nav.how": "Cómo funciona", "nav.quickstart": "Quickstart", "nav.faq": "FAQ",
+      "nav.why": "Por qué", "nav.how": "Cómo funciona", "nav.quickstart": "Quickstart", "nav.skill": "Skill de agente", "nav.faq": "FAQ",
       "nav.cta": "Empieza",
       "nav.demo": "Demo en vivo",
       "hero.cta_demo": "Probar la demo en vivo",
@@ -119,6 +140,10 @@
       "qs.title": "Empieza",
       "qs.body": "Un comando levanta todo el stack — api, worker, PostgreSQL con vectores, el gateway LLM Bifrost y un borde TLS. Luego inicia sesión y conecta tu primera fuente de conocimiento.",
       "qs.note": "~30 min hasta tu primer chat con RAG tras levantar el stack · Docker Compose + ~4 GB RAM · primer build 2–4 min",
+      "skill.title": "Opera con un agente",
+      "skill.body": "Instala la skill <code>gratia-operate</code> para que Cursor, Claude Code u otro agente externo se conecte a tu instancia. Usa el CLI <code>gratiamesh</code> si está en el PATH; si no, REST. Descarga la skill de la instancia que operas: coincide con esa versión.",
+      "skill.link": "Abrir SKILL.md",
+      "skill.index": "Ficheros de la skill",
       "who.title": "Para quién es",
       "who.lead": "Tres tipos de equipos usan GratiaMesh. Cada uno mantiene el control donde debe estar.",
       "who1.title": "Educación",
@@ -183,6 +208,7 @@
   var lang = initialLang();
   applyLang(lang);
   applyDemoLinks();
+  applySkillLinks();
 
   var langBtn = document.getElementById("lang-toggle");
   if (langBtn) langBtn.addEventListener("click", function () {

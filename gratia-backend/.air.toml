@@ -7,7 +7,7 @@ tmp_dir = "tmp/api"
   delay = 1000
   exclude_dir = ["assets", "tmp", "vendor", "web", "queries", "scripts", "internal/static/web/dist"]
   exclude_regex = ["_test.go"]
-  include_ext = ["go", "sql", "tpl", "tmpl"]
+  include_ext = ["go", "sql", "tpl", "tmpl", "md"]
   include_dir = [
     ".",
     "migrations",
@@ -30,6 +30,7 @@ tmp_dir = "tmp/api"
     "internal/repository",
     "internal/retrieval",
     "internal/server",
+    "internal/skills",
     "internal/static",
     "internal/tools",
   ]

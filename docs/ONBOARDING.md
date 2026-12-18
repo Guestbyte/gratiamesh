@@ -14,6 +14,7 @@ Product story in plain language: root [`README.md`](../README.md). Feature depth
 3. Default seed user on **new installs**: `root` / `root` — **change the password** before any real use; with `APP_ENV=production` the API refuses to start while `root` still has that password.
 4. Optional: configure an LLM provider in Console → Build → Models (OpenRouter/OpenAI keys via Bifrost).
 5. First value: upload a document (Discover → Knowledge), attach it to an agent, run chat from Build → Playground or `/app`.
+6. Optional: point an external agent at the instance skill `GET /skills/gratia-operate/SKILL.md` ([`OPERATOR_SKILL.md`](OPERATOR_SKILL.md)).
 
 Deploy profiles (what runs in each Compose profile): [`DEPLOY_PROFILES.md`](DEPLOY_PROFILES.md).
 

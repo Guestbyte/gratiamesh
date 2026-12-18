@@ -463,7 +463,7 @@ configs:
         handle @grafana {
           reverse_proxy grafana:3000
         }
-        @product path /api* /v1* /admin* /app* /v2* /health /livez /metrics /docs* /openapi.json /.well-known* /login* /_astro* /lib*
+        @product path /api* /v1* /admin* /app* /v2* /health /livez /metrics /docs* /openapi.json /skills* /.well-known* /login* /_astro* /lib*
         handle @product {
           reverse_proxy api:8080
         }

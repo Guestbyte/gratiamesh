@@ -11,6 +11,7 @@ import (
 
 	"gratia/internal/docs"
 	"gratia/internal/handlers"
+	"gratia/internal/skills"
 	"gratia/internal/static"
 )
 
@@ -19,6 +20,25 @@ import (
 // /api/v1/version, /api/v1/ready and the public branding endpoints.
 func (s *Server) registerSystemRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/openapi.json", s.docs.JSONHandler(), nil)
+	s.registerRoute(http.MethodGet, "/skills", http.HandlerFunc(skills.Serve), &docs.Route{
+		Summary:     "Operator skill index",
+		Description: "Public list of embedded Agent Skills for operating this instance.",
+		OperationID: "listOperatorSkills",
+		Tags:        []string{"System"},
+		Responses: map[int]docs.Response{
+			http.StatusOK: {Description: "Markdown index of skill files"},
+		},
+	})
+	s.registerRoute(http.MethodGet, "/skills/*", http.HandlerFunc(skills.Serve), &docs.Route{
+		Summary:     "Operator skill file",
+		Description: "Public Agent Skill markdown for external agents. Version matches this binary.",
+		OperationID: "getOperatorSkillFile",
+		Tags:        []string{"System"},
+		Responses: map[int]docs.Response{
+			http.StatusOK:       {Description: "Skill file"},
+			http.StatusNotFound: {Description: "Unknown skill path", Value: docs.ErrorSchema()},
+		},
+	})
 	s.registerRoute(http.MethodGet, "/docs", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/docs/index.html", http.StatusTemporaryRedirect)
 	}), nil)
@@ -61,7 +81,7 @@ func (s *Server) registerSystemRoutes(deps routeDeps) {
 	fileServer := http.FileServer(http.FS(staticFS))
 	s.router.Get("/*", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/openapi.json" || r.URL.Path == "/docs" || strings.HasPrefix(r.URL.Path, "/docs/") ||
-			r.URL.Path == "/.well-known/security.txt" {
+			r.URL.Path == "/.well-known/security.txt" || r.URL.Path == "/skills" || strings.HasPrefix(r.URL.Path, "/skills/") {
 			return
 		}
 		if r.URL.Path == "/health" || r.URL.Path == "/livez" || r.URL.Path == "/metrics" || r.URL.Path == "/api/" || strings.HasPrefix(r.URL.Path, "/api/") ||
