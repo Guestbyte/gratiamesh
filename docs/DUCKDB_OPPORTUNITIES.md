@@ -4,7 +4,7 @@
 > **Date:** 2026-06-29
 > **Vector / RAG:** do not use the VSS extension as a knowledge index. Decision and comparison with Lance and pgvector in [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md) (2026-10-28).
 > **Audience:** OSS architecture / AI agent decisions
-> **Related:** [`ARCHITECTURE.md`](../ARCHITECTURE.md) §1 (principles), [`AGENTS.md`](../AGENTS.md) §1–§7, [`docs/RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) §Structured RAG, [`docs/KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`docs/EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) §E5, [`TODO.md`](../PUBLIC_ROADMAP.md).
+> **Related:** [`ARCHITECTURE.md`](../ARCHITECTURE.md) §1 (principles), [`AGENTS.md`](../AGENTS.md) §1–§7, [`docs/KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`docs/EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) §E5, [`TODO.md`](../PUBLIC_ROADMAP.md).
 
 ---
 
@@ -29,7 +29,7 @@ All three opportunities share the same **architectural guarantee**: DuckDB stays
 | Data + vectors + queue | PostgreSQL 17 + pgvector + pg_trgm | CRUD, hybrid RRF search, `usage_log`, `chat_messages`, embedding store | Columnar OLAP over millions of rows; heavy aggregations; SQL over external files without loading into memory |
 | Knowledge extraction | Tika → chunk 800/100 → embed | PDF/DOCX/HTML/images/CSV/XLSX | Loses tabular structure: columns, types, joins, partitions. Only embeds and indexes by similarity. |
 | Object storage | SeaweedFS (S3-compatible) | Knowledge sources, branding, attachments | No in-place querying over Parquet/CSV/JSONL already in the bucket |
-| Datasources | `internal/datasources/` (probe.go + git/s3/drive) | Connection to external SQL sources with probe | No real Text-to-SQL (TODO L70, `docs/RAG_ARCHITECTURES_ANALYSIS.md` §Structured RAG). Snowflake/BigQuery/Databricks pending. |
+| Datasources | `internal/datasources/` (probe.go + git/s3/drive) | Connection to external SQL sources with probe | No real Text-to-SQL (TODO L70). Snowflake/BigQuery/Databricks pending. |
 | Tools (agents) | `internal/tools/{graph,search}.go` + MCP | GraphRAG (mutate/traverse) + external tools | No OLAP tool. Nothing for “ask about your 2 GB CSV without loading it whole”. |
 | Background jobs | `background_jobs` + DLQ + reaper | Durable queue with SKIP LOCKED | No periodic analytical runner (cohorts, p95, drift detection). |
 | Usage / metrics | `usage_log` + `metrics/*.go` + Prometheus `/metrics` | Real-time KPIs + counters | Aggregations over large volumes (`recent_activity` 90d, cohort retention, top-N over long windows) are slow in PG. |
@@ -110,7 +110,7 @@ DuckDB reads Parquet/CSV/JSONL directly from S3 (via `httpfs` + `aws`) with pred
 
 ### Problem it solves
 
-`docs/RAG_ARCHITECTURES_ANALYSIS.md` lines 337 and 502 mark Text-to-SQL as **pending**. `TODO.md` L70 (Agentic Knowledge RAG) and L88 (Structured/Relational RAG Text-to-SQL) describe the case: agent gets a business question → decides relational data is needed → generates SQL → executes → drafts answer with evidence.
+Text-to-SQL is **pending**. `TODO.md` L70 (Agentic Knowledge RAG) and L88 (Structured/Relational RAG Text-to-SQL) describe the case: agent gets a business question → decides relational data is needed → generates SQL → executes → drafts answer with evidence.
 
 Today GratiaMesh has `internal/datasources/` with `probe.go` connecting to **Postgres and SQL Server** only. Nothing for Snowflake/BigQuery/Databricks.
 
@@ -483,7 +483,6 @@ All three respect subsidiarity: each capability activates only if operator confi
 ## Cross-references in the repo
 
 - `AGENTS.md` §1 — “single PostgreSQL datastore” principle (compatible with DuckDB as adjacent layer).
-- `docs/RAG_ARCHITECTURES_ANALYSIS.md` §Structured RAG (L337, L468, L502) — explicit Text-to-SQL demand.
 - `docs/KNOWLEDGE_SOURCES_PLAN.md` L33 — connector roadmap; Snowflake/BigQuery/Databricks listed as target.
 - `docs/EINO_RESEARCH_AND_PLAN.md` §E5 — per-agent `rag_mode`; inspiration for `query_mode` (sql | vector | graph | hybrid).
 - `TODO.md` L70, L88 — Text-to-SQL pending.
