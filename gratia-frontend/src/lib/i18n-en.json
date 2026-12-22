@@ -2158,7 +2158,7 @@
     "egressWeb": "Web — also HTTPS (port 443)",
     "egressHint": "Kubernetes NetworkPolicy. Applied on the next Deploy, not on Save. Internal = DNS + Gratia API; Web = also HTTPS :443.",
     "egressInternalHint": "Internal: pod can reach cluster DNS and the Gratia API only. Public HTTPS (jsonplaceholder, RSS) will fail.",
-    "egressWebHint": "Web: same as Internal plus outbound TCP 443. Needed for fetch_post and Demo RSS/JSON APIs.",
+    "egressWebHint": "Web: same as Internal plus outbound TCP 443. Needed for fetch_post and external RSS/JSON APIs.",
     "timeoutHint": "Max seconds for one command run (clamped 1–120). The MCP client also times out around this value.",
     "cmdNameHint": "Tool name exposed on MCP (tools/call). Must be unique inside this sandbox.",
     "cmdDescriptionHint": "Shown to agents in tools/list. Keep it short and say what arguments to pass.",

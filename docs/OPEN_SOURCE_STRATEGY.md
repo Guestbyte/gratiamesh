@@ -245,7 +245,6 @@ Based on [`OWL.md`](OWL.md). OWL does not replace DB or LLM; it is a meaning and
 
 **Pending / OSS hygiene (optional):**
 - Purge mockup ZIPs from git history if `.git` size hurts clones.
-- Decide whether Demo is mentioned publicly (anonymized as “public sector case” until authorized).
 
 ---
 

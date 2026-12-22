@@ -66,7 +66,6 @@ put_agent chat-assistant "$DS" medium
 put_agent support-rag "$DS" low
 put_agent security-guard "$DS" minimal
 put_agent support-supervisor "$DS" low
-put_agent demo-events "$DS"
 put_agent poc-echo "$DS" low
 put_agent poc-echo-nodejs "$DS" low
 put_agent poc-echo-go "$DS" low

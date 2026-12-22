@@ -39,7 +39,7 @@ func TestShouldPreInjectRAG_AlwaysAlwaysTrue(t *testing.T) {
 }
 
 func TestShouldPreInjectRAG_AutoHeuristic(t *testing.T) {
-	if !ShouldPreInjectRAG(RagModeAuto, "qué tiempo hace en Demo") {
+	if !ShouldPreInjectRAG(RagModeAuto, "qué tiempo hace en Madrid") {
 		t.Fatal("factual lookup should pre-inject")
 	}
 	deferring := []string{
