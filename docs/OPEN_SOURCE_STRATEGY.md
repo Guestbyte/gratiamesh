@@ -6,7 +6,6 @@ This document defines GratiaMesh’s commercial and license model (Go + Bifrost 
 
 **License north star (2026-07-20):** we do not *cap* features in the binary to monetize. Anyone who clones the repo can build and operate the same software. We charge for **making it work in your organization** (consulting, install, hardening, IdP/ENS, use cases) and, where applicable, **SLA support** or **managed hosting**.
 
-**Product north star:** **generous, self-hostable governed context platform** — LLM gateway, traceable RAG, agents with guardrails and native FinOps. Promised maturity: **L1 → L2**. Complements delivery IDP/ADP, not a substitute. OSS enables **adoption** (hub); **services / UC packs** enable **fluency** (spokes) — see [`GTM_POSITIONING.md`](GTM_POSITIONING.md).
 
 **Token rationing, not tokenmaxxing:** no “unlimited tokens” plans. Enforced quotas, attribution per agent/session, kill-switch, path to pause-for-approval (HITL at threshold), AI-Lite layer (format conversion / tabular OCR / formatting → script/parser, not upstream LLM). KPI = ROI per agent.
 
@@ -30,7 +29,6 @@ This document defines GratiaMesh’s commercial and license model (Go + Bifrost 
 |-----------------------------|----------------------------------------|----------------|
 | “I publish my team’s knowledge and the agent answers with verifiable citations” | Hybrid RAG (pgvector + pg_trgm + RRF) + `require_rag_citation` | ✅ |
 | “I control what each agent spends and who uses it, without billing surprises” | FinOps: `token_quota`, `agents.run_budget`, `usage_log` per agent/user | ✅ |
-| “I test an agent against a dataset before production” | Agent/model evaluation: suites, judges, async runs, soft gate — **same runtime** as production (not detached eval) | ✅ MVP · GTM: [`GTM_POSITIONING.md`](GTM_POSITIONING.md) |
 | “In 30 minutes I have GratiaMesh running locally without cloning the repo” | `deploy/compose` + `install-compose.sh` + wizard (P0/P1) | 📋 [`PLAN_ADOPTION_ONE_COMMAND.md`](PLAN_ADOPTION_ONE_COMMAND.md) |
 | “An admin copilot operates the platform, not just chats” | `gratia-assistant` + `tool_type=platform` tools (`gm_*`) + `audit_events` | ✅ |
 | “I deploy in my own environment without depending on someone else’s cloud” | Self-host k3s-dev + bare-metal/binary plan (P0) | ⏳ |
@@ -204,7 +202,6 @@ Based on [`OWL.md`](OWL.md). OWL does not replace DB or LLM; it is a meaning and
 | Document | Use |
 |----------|-----|
 | [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) | Public priorities #1–#14 (no dates or pricing) |
-| [`GTM_POSITIONING.md`](GTM_POSITIONING.md) | *adoption ≠ fluency* messaging and product pillars |
 | This document (`OPEN_SOURCE_STRATEGY.md`) | Open Max license + service packs |
 
 | | OSS software | With services | DIY multi-service |

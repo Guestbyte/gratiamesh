@@ -2,17 +2,7 @@
 
 An installation's version is the image tag, and that tag comes from a git tag `vX.Y.Z`.
 
-## Current publish path (maintainer VPS)
-
-**As of 2026-11-27**, versioned Hub tags for the compose/all **worker** image are
-pushed **from the maintainer VPS**, not from GitHub Actions:
-
-```bash
-make vps-compose-deploy    # builds gratiamesh-worker:$VERSION on the VPS
-make vps-hub-push-worker   # tags + pushes guestbyte/gratiamesh:worker-$VERSION and :worker
-```
-
-The VPS already has `docker login` as `guestbyte`. Script: `scripts/vps-hub-push-worker.sh`.
+## Publish path
 
 `.github/workflows/docker-publish.yml` still exists but has been failing (jobs exit in seconds / no usable runner). Do not treat a green Hub publish as automatic on `main` until that workflow is fixed. Optional `:api-X.Y.Z` still needs a separate api build if required.
 

@@ -2,7 +2,7 @@
 
 > **Status:** **implemented** (`v0.22.0`, P0–P4; Grafana panels, dashboard KPIs and units/`x-gm-*` deferred).  
 > **Trigger:** Modern Data 101 — *Every AI Breakdown Begins with a Data Product Gap* (Tanusri Mishra, 2026-12-01): AI failures often sit on missing **contract / ownership / schema enforcement / honest specification** at the handoff; agents remove the human attention subsidy.  
-> **Parent:** Gold catalog + quality (`migrations/00087_data_contracts.sql`) · [`PLAN_DATA_PRODUCT_RECORDS.md`](PLAN_DATA_PRODUCT_RECORDS.md) · [`PLAN_HARDEN_METRIC_DP.md`](PLAN_HARDEN_METRIC_DP.md) · [`OWL.md`](OWL.md) §10 · [`PRODUCT_MAP.md`](PRODUCT_MAP.md).  
+> **Parent:** Gold catalog + quality (`migrations/00087_data_contracts.sql`) · [`PLAN_DATA_PRODUCT_RECORDS.md`](PLAN_DATA_PRODUCT_RECORDS.md) · [`OWL.md`](OWL.md) §10 · [`PRODUCT_MAP.md`](PRODUCT_MAP.md).  
 > **Non-goals:** Cube/LookML/dbt semantic layer · warehouse medallion rewrite · SHACL/OWL reasoner · forcing every RAG chunk through typed rows · calendar estimates.
 
 ---
@@ -256,4 +256,4 @@ Always: `DATABASE_URL=… make test` for touched packages; `make frontend-embed`
   - `internal/agents/tool_arguments.go` / `supervisor_leaf.go`  
   - `internal/jobs/worker_materialize_records.go`  
   - `internal/dataproducts/gate.go`  
-- Related plans: `PLAN_DATA_PRODUCT_RECORDS.md`, `PLAN_HARDEN_METRIC_DP.md`, `PLAN_DATA_INTELLIGENCE_DP.md`
+- Related plans: `PLAN_DATA_PRODUCT_RECORDS.md`, `PLAN_DATA_INTELLIGENCE_DP.md`

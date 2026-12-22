@@ -1,7 +1,6 @@
 # Why GratiaMesh exists
 
 Canonical note on **name**, **intent**, and the **learn-it-all** practice behind this repository.  
-GTM and product copy stay experience-first ([`GTM_POSITIONING.md`](GTM_POSITIONING.md)); this page is the *why* behind the brand, not a sales pitch.
 
 ---
 
@@ -46,7 +45,6 @@ Use this when writing brand voice, contributor onboarding, or deciding whether a
 | Surface | Role |
 |---------|------|
 | This file | Source of truth for founding intent |
-| [`GTM_POSITIONING.md`](GTM_POSITIONING.md) §0 | Brand voice / founder tone (not buyer thesis) |
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | Open Max + services as the economic expression of “free software, paid help” |
 | [`ETHICAL_USE.md`](ETHICAL_USE.md) | Stewardship of people affected by AI |
 | [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) | Visual gratitude / gift metaphor |

@@ -46,7 +46,6 @@ Published documentation for GratiaMesh OSS.
 
 | Document | Description |
 |----------|-------------|
-| [`OPIK_VS_GRATIAMESH_GAPS.md`](OPIK_VS_GRATIAMESH_GAPS.md) | Gaps vs Opik (README/docs format + eval/results); prioritized backlog |
 | [`FLOWS.md`](FLOWS.md) | Includes eval sequence (`flows/evals.d2`) |
 | [`CLI.md`](CLI.md) | `gratiamesh eval …` (datasets, suites, runs, prompt-improve) |
 | [`AGENT_RELIABILITY_SCORE_METHODOLOGY.md`](AGENT_RELIABILITY_SCORE_METHODOLOGY.md) | ARS scoring method (platform reliability, not model leaderboard) |
@@ -64,7 +63,6 @@ Published documentation for GratiaMesh OSS.
 | [`FLOWS.md`](FLOWS.md) | Sequence diagrams |
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | OSS scope |
 | [`WHY_GRATIAMESH.md`](WHY_GRATIAMESH.md) | Name (*gratia*), gratitude, learn-it-all |
-| [`GTM_POSITIONING.md`](GTM_POSITIONING.md) | GTM pillars + founder-tone note |
 | [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) | UC-08 composition lab (Strata corpus, DP, memory, public tools, eval, channel) |
 | [`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md) | UC-09 SQL / Data Ops (Meridian relational fixture) |
 | [`UC_10_MULTI_AGENT_RESEARCH.md`](UC_10_MULTI_AGENT_RESEARCH.md) | UC-10 Multi-Agent Research (deferred) |
@@ -75,7 +73,6 @@ Published documentation for GratiaMesh OSS.
 | [`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md) | Agent editor jump-nav UX (item 1; planned) |
 | [`ui-components.md`](ui-components.md) | UI component catalog |
 | [`REPOSITORY_LAYOUT.md`](REPOSITORY_LAYOUT.md) | Repo tree |
-| [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md) | Bifrost optional: per-provider direct route (OpenRouter first) |
 | [`PLAN_DECISION_TIERS_LAYA.md`](PLAN_DECISION_TIERS_LAYA.md) | Decision tiers T0–T3 + Laya/System-1 sidecar (proposal; VPS RAM note) |
 
 ---
@@ -85,6 +82,5 @@ Published documentation for GratiaMesh OSS.
 | Document | Description |
 |----------|-------------|
 | [`../SECURITY.md`](../SECURITY.md) | Vulnerability reporting |
-| [`INFORME_DEFENSA_TECNICA.md`](INFORME_DEFENSA_TECNICA.md) | Technical defense: performance, security, scale, rate limit |
 | [`ETHICAL_USE.md`](ETHICAL_USE.md) | Responsible use |
 | [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Guardrails schema |
