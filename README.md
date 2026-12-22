@@ -11,7 +11,7 @@
 
 > **Gratia** is gratitude made concrete. **Mesh** is connected knowledge under your control. Everything learned along the way, left as free working software.
 
-GratiaMesh is an **open-source platform** you run yourself. It lets teams use AI agents on **their own documents and tools**, with clear rules for cost, access, and what the agent is allowed to do — without locking your data into someone else’s cloud.
+**GratiaMesh** turns your team’s documents, data, and internal tools into AI agents you run on your own infrastructure. Agents search company knowledge, answer data questions with certified metrics, remember context across sessions, and run tools safely — backed by a single Go binary, PostgreSQL, an OpenAI-compatible API, and strict limits on access, cost, and auditability.
 
 ---
 
