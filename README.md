@@ -1,17 +1,27 @@
-# GratiaMesh
+<p align="center">
+  <img src="landing/assets/grati/greet-480.webp" alt="Grati, the GratiaMesh mascot" width="200" />
+</p>
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](gratia-backend/go.mod)
-[![Version v0.21.0](https://img.shields.io/badge/version-v0.21.0-brightgreen)](CHANGELOG.md)
-[![CI](https://github.com/Guestbyte/gratiamesh/actions/workflows/ci-go.yml/badge.svg)](https://github.com/Guestbyte/gratiamesh/actions/workflows/ci-go.yml)
+<h1 align="center">GratiaMesh</h1>
 
-**Connect your knowledge. Govern your AI.**
+<p align="center">
+  <strong>Connect your knowledge. Govern your AI.</strong><br/>
+  <a href="LICENSE">Apache-2.0</a> · <a href="CHANGELOG.md">v0.21.0</a> · Self-hosted · <a href="https://gratiamesh.com">gratiamesh.com</a> · <a href="docs/ONBOARDING.md">Quickstart</a>
+</p>
+
+> **Gratia** is gratitude made concrete. **Mesh** is connected knowledge under your control. Everything learned along the way, left as free working software.
 
 GratiaMesh is an **open-source platform** you run yourself. It lets teams use AI agents on **their own documents and tools**, with clear rules for cost, access, and what the agent is allowed to do — without locking your data into someone else’s cloud.
 
-> Govern in production. Prove with your data before you ship.
+---
 
-**License:** [Apache-2.0](LICENSE) · **Site:** [gratiamesh.com](https://gratiamesh.com) · **Start:** [docs/ONBOARDING.md](docs/ONBOARDING.md)
+## Why GratiaMesh exists
+
+Most AI tools force a bad trade-off: hand your organization's knowledge to someone else's cloud, or stitch together fragile prototypes with no cost limits, no audit trail, and no proof they actually work.
+
+*Gratia* is Latin for **gratitude**. GratiaMesh turns hard-won experience into one self-hostable platform you can run freely under Apache-2.0 — with no feature gates and no lock-in. Whatever we learn building real systems, we leave here as working software anyone can use.
+
+> Govern in production. Prove with your data before you ship. — [Full founding intent](docs/WHY_GRATIAMESH.md)
 
 ---
 
