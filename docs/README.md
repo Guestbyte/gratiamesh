@@ -11,7 +11,6 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`ONBOARDING.md`](ONBOARDING.md) | Compose-first install + contributor paths |
 | [`PRODUCT_MAP.md`](PRODUCT_MAP.md) | Core vs optional modules |
 | [`DEPLOY_PROFILES.md`](DEPLOY_PROFILES.md) | Compose profiles and minimal stack |
-| [`../STATUS.md`](../STATUS.md) | Current feature state |
 | [`../PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) | Public roadmap summary |
 
 ---

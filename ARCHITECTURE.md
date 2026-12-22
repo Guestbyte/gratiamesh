@@ -1,6 +1,6 @@
 # GratiaMesh — Architecture (summary)
 
-> **Canonical state:** [`STATUS.md`](STATUS.md) (features) · [`docs/PRODUCT_MAP.md`](docs/PRODUCT_MAP.md) (core vs optional) · [`PUBLIC_ROADMAP.md`](PUBLIC_ROADMAP.md) (direction).
+> **Canonical state:** [`docs/PRODUCT_MAP.md`](docs/PRODUCT_MAP.md) (core vs optional) · [`PUBLIC_ROADMAP.md`](PUBLIC_ROADMAP.md) (direction).
 > This file is a **stable overview**, not a task backlog. Historical wave tables were removed to avoid contradicting `STATUS.md`.
 
 ---

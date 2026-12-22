@@ -82,3 +82,15 @@ gratiamesh-internal/
 
 # GratiaFactory (private meta-loop — never OSS)
 evolve/
+
+# Internal agent configs & maintainer docs (kept private outside public repo)
+.cursor/
+.opencode/
+.opencodeignore
+.sisyphus/
+.claude/
+.agents/
+Makefile.maintainer
+STATUS.md
+PARITY_REPORT.md
+docs/TEST_VPS_OVH.md

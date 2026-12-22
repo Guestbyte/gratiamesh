@@ -32,7 +32,7 @@ It is **not** “another ChatGPT clone.” The product is **governed context**: 
 5. **Operate** jobs, usage, and runs from one place — same database as runtime.
 6. **External agents** install `gratia-operate` from `GET /skills/gratia-operate/SKILL.md` (CLI if present, else REST). See [`docs/OPERATOR_SKILL.md`](docs/OPERATOR_SKILL.md).
 
-More detail: [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) · [STATUS.md](STATUS.md) · [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md)
+More detail: [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) · [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md)
 
 ![GratiaMesh architecture overview](docs/assets/c4-containers.png)
 
@@ -106,7 +106,7 @@ make compose-up          # or: make bare-compose-up — see `make help`
 - **UI changes:** edit `gratia-frontend/`, then `make frontend-embed` (Node ≥ 22.12). The Go binary embeds the built UI.
 - **Tests:** `make test` needs Postgres; CI also runs vet/tests without a DB (DB cases skip). Details: [docs/TESTING.md](docs/TESTING.md).
 - **Advanced local cluster:** [deploy/k3s-dev/README.md](deploy/k3s-dev/README.md) (k3s + hot reload) — not required to evaluate the product.
-- **Commands:** `make help` (public) · `make help-advanced` · `make help-maintainer` (remote staging).
+- **Commands:** `make help` (public) · `make help-advanced`.
 
 Contributions use [DCO](https://developercertificate.org/) (`git commit -s`).
 
@@ -154,4 +154,4 @@ Optional paid offerings are **services** (install, hardening, support, managed h
 
 ## Status
 
-GratiaMesh is under active development. What works today vs what is next: [STATUS.md](STATUS.md) · [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md).
+GratiaMesh is under active development. See what works today and what is next in [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) and [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md).
