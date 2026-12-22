@@ -24,7 +24,7 @@ const UserAPIKeyPrefix = "sl_"
 
 const defaultAPIKeyName = "default"
 
-// ponytail: 30s in-process cache. InvalidateAPIKeyCache on key rotate / user disable.
+// 30s in-process cache. InvalidateAPIKeyCache on key rotate / user disable.
 const apiKeyCacheTTL = 30 * time.Second
 
 type apiKeyHit struct {

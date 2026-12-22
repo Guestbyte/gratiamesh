@@ -2,7 +2,6 @@
 
 How to answer a customer who asks about performance, security, scale, memory, and cost. This is the product posture of a **self-hosted, single-instance** platform. It is not a measured SLO report.
 
-Related: [`SECURITY.md`](../SECURITY.md) · [`OPERATIONS.md`](OPERATIONS.md) · [`DEPLOY.md`](DEPLOY.md) · [`PGBOUNCER_PRODUCTION_K8S.md`](PGBOUNCER_PRODUCTION_K8S.md) · [`CRYPTO_POLICY.md`](CRYPTO_POLICY.md) · [`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md).
 
 ## 1. What the product is
 
@@ -15,7 +14,6 @@ There is **no published SLO** with measured p50/p95/p99 for this release. Do not
 What exists:
 
 - Harness: `scripts/load_test.py`, `scripts/load_test_chat.py`. Output goes to `test-results/load/`, which is not versioned.
-- Public VPS HTTP/Postgres notes: [`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md). Those runs do not call an LLM.
 - Chat latency is dominated by the model provider. Ingest runs on the worker. RAG runs in PostgreSQL (pgvector + trigram + RRF).
 
 `load_test_chat.py` mentions `GRATIA_LOAD_TEST_MOCK_LLM` and `make docker-run-load`. Neither exists. A real SLO campaign has to add a platform mock or measure without live chat, then publish `docs/INFORME_SLO.md`.

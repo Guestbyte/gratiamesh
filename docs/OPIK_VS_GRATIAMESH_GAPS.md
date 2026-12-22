@@ -112,14 +112,14 @@
 | **Eval is buried** | Opik sells eval in the first screen; Gratia mentions it in “What you can do” #4 but never shows a judge/result snippet | Add a short **Evaluate** subsection with 5–10 lines of CLI or JSON suite + link to Operate → Eval | `S` / ~40 LOC README |
 | **No comparison table** | Buyers compare Langfuse / Phoenix / Opik / Dify; Gratia only has long Dify analysis | Add a **compact** “How Gratia compares” table (self-host, governed RAG, eval-in-product, FinOps) — 6 rows max | `S` / ~30 LOC |
 | **No FAQ block** | Opik FAQ converts OSS skeptics | 4–5 Qs: OSS? feature gates? Compose vs k3s? eval without cloud? data stays in PG? | `S` |
-| **Missing public eval hub** | `STATUS.md` points at `docs/PLAN_AGENT_EVALUATION.md` but that file is **not in the public tree** | Publish `docs/EVALUATION.md` (user guide: datasets → suites → runs → gates → prompt-improve → CLI) + restore or rewrite the plan under `docs/` or `docs/private/` with a public stub | `M` / ~200–400 LOC docs |
+| **Missing public eval hub** | `STATUS.md` points at `docs/PLAN_AGENT_EVALUATION.md` but that file is **not in the public tree** | Publish `docs/EVALUATION.md` (user guide: datasets → suites → runs → gates → prompt-improve → CLI) + restore or rewrite the plan under docs/ | `M` / ~200–400 LOC docs |
 | **Docs index not job-oriented for eval** | `docs/README.md` has Start / Operate / Develop / Architecture — no Evaluation row | Add **Evaluate & quality** section linking EVALUATION, FLOWS eval diagram, CLI eval, ARS methodology | `S` |
-| **No `llms.txt` / agent copy** | Opik optimizes for Cursor/Claude reading docs | Optional `docs/llms.txt` or root `llms.txt` summarizing product + eval API (ponytail: one generated file from PRODUCT_MAP + EVALUATION) | `S` |
+| **No `llms.txt` / agent copy** | Opik optimizes for Cursor/Claude reading docs | Optional `docs/llms.txt` or root `llms.txt` summarizing product + eval API (one generated file from PRODUCT_MAP + EVALUATION) | `S` |
 | **Flow diagram exists but underlinked** | `docs/flows/evals.d2` + `FLOWS.md` | Surface in README “Evaluate” and PRODUCT_MAP optional module blurb | `S` |
 | **Cookbook / Colab** | Opik’s “try metric in 3 lines” | One markdown cookbook under `docs/` or `examples/` — golden suite JSONL + `gratiamesh eval suites run` | `M` |
 | **i18n README** | Nice-to-have | Defer; Spanish communication already elsewhere | Skip (YAGNI) |
 
-**Ponytail recommendation:** do **EVALUATION.md + README Evaluate snippet + docs/README section + FAQ/compare** before any Fern/Docusaurus migration. A second static docs site is not required to close the packaging gap.
+**Recommendation:** do **EVALUATION.md + README Evaluate snippet + docs/README section + FAQ/compare** before any Fern/Docusaurus migration. A second static docs site is not required to close the packaging gap.
 
 ---
 
@@ -242,7 +242,7 @@ Priorities use repo dimensions: **Complexity** · **~LOC** · **risk** · **surf
    - `context_precision` / `context_recall` (needs retrieved snippets on the case or from run trace)  
    Wire case schema fields `context` / `retrieved_chunks` when target is agent with RAG.  
    Complexity `M`–`L` / ~300–600 LOC / risk medium / `internal/eval`, worker, UI suite editor, i18n.  
-   *Ponytail:* start with **prompt presets + context field**, not a Python metrics port.
+   start with **prompt presets + context field**, not a Python metrics port.
 
 5. **Multi-run compare / leaderboard**  
    Compare N completed runs (not only “vs last success”): table of pass_rate, judge avgs, cost, latency; optional pin baseline.  

@@ -19,7 +19,7 @@
         return `curl -sS ${this.apiEndpoint} \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${model}","input":"Hello"}'`;
       },
 
-      // ponytail: IM = external bot → ch_*; no native Telegram/Slack kind yet
+      // IM = external bot → ch_*; no native Telegram/Slack kind yet
       get imBridgeSnippet() {
         const model = this.editingAgentIndicator || '<agent-indicator>';
         const key = this.revealedKey || 'ch_YOUR_KEY';

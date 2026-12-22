@@ -463,7 +463,7 @@ def start_runtime_server():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8080"))
     start_runtime_server()
-    # ponytail: operator InternalMCPURL is http://<pod>.svc:8080/mcp. TLS here breaks the contract.
+    # operator InternalMCPURL is http://<pod>.svc:8080/mcp. TLS here breaks the contract.
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)  # NOSONAR
     print(
         f"[mcp-runner] serving sandbox={SANDBOX_NAME} port={port} "

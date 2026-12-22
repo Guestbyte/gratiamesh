@@ -67,8 +67,6 @@ Untitled
 *.log
 
 # Internal plans/research (not published). README is tracked.
-docs/private/*
-!docs/private/README.md
 
 legacy/python-v1/data/
 

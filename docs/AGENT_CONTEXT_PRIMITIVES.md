@@ -2,7 +2,6 @@
 
 Internal product and architecture reference (not marketing). Summarizes the three-part framework often used when designing agents and how it maps — or does not — to what GratiaMesh implements today.
 
-Extended skills/tools documentation may be kept in a local gitignored copy (`docs/private/`, maintainers only).
 
 ---
 

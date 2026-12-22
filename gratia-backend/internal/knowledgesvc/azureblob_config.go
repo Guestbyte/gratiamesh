@@ -83,7 +83,7 @@ func ValidateAzureBlobInlineConfig(cfg *AzureBlobInlineConfig) error {
 			return fmt.Errorf("tenant_id, client_id, and client_secret required for auth_type client_secret")
 		}
 	case AzureBlobAuthManagedIdentity:
-		// ponytail: DefaultAzureCredential; no inline secrets
+		// DefaultAzureCredential; no inline secrets
 	default:
 		return fmt.Errorf("auth_type must be account_key, sas, client_secret, or managed_identity")
 	}

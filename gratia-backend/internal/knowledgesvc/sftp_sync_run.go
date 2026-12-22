@@ -201,7 +201,7 @@ func RunKnowledgeSFTPSync(ctx context.Context, q *db.Queries, args SyncSFTPJobAr
 				continue
 			}
 		} else if cfg.BlobMode == SFTPBlobRemote && doc.FileSize.Valid && doc.FileSize.Int64 == obj.Size && doc.Status == "ready" {
-			// ponytail: size match skip for remote SoT
+			// size match skip for remote SoT
 			res.Skipped++
 			continue
 		}

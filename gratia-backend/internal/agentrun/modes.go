@@ -225,7 +225,7 @@ func agentHasOutputSchema(agent db.GratiaAgent) bool {
 }
 
 func streamEmitFor(agent db.GratiaAgent, opts Options, streamed *bool) func(*schema.Message) {
-	// ponytail: output_schema post-validate must not stream invalid prose first
+	// output_schema post-validate must not stream invalid prose first
 	if agentHasOutputSchema(agent) {
 		return nil
 	}

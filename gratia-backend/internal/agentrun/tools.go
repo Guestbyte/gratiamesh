@@ -239,7 +239,7 @@ func filterCatalogTools(ctx context.Context, queries *db.Queries, catalog []cata
 		if len(catalog) <= largeCatalogNoRAG {
 			return allTools
 		}
-		// ponytail: keep off for small catalogs; auto-filter when dumping would hurt selection
+		// keep off for small catalogs; auto-filter when dumping would hurt selection
 		cp := *pol
 		cp.ToolRetrieval = contextpolicy.ToolRetrievalSemantic
 		if cp.ToolTopK <= 0 {

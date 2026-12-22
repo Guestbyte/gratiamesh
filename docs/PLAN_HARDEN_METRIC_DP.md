@@ -126,7 +126,7 @@ See companion answer in the implementing PR/commit message / chat: **glossary + 
 
 ---
 
-## 7. Decision log (ponytail)
+## 7. Decision log
 
 | Decision | Choice | Rejected |
 |----------|--------|----------|

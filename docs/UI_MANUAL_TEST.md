@@ -60,4 +60,3 @@ Local with k3s-dev / compose: `GRATIA_URL=https://gratiamesh.local`, no `SEED_PO
 
 ## Runbook with real URLs (maintainers)
 
-UAT with concrete hostnames: `docs/private/ops/UI_MANUAL_TEST.md` (local gitignored) or `~/gratiamesh-private/ops/` on maintainer VPS — not published on GitHub.
