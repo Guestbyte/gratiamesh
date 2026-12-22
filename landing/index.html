@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GratiaMesh — Connect your knowledge. Govern your AI.</title>
-  <meta name="description" content="GratiaMesh is the open-source platform that connects your documents with LLMs: hybrid RAG with citations, agents with guardrails, and cost control — self-hosted on a single PostgreSQL.">
+  <title>GratiaMesh — Governed AI agents on your own infrastructure</title>
+  <meta name="description" content="Open-source, self-hosted platform that turns your documents, data and internal tools into governed AI agents: cited knowledge, certified metrics, AI Memory, MCP sandboxes. Single Go binary + PostgreSQL. Apache-2.0.">
   <link rel="canonical" href="https://gratiamesh.com/">
   <link rel="icon" href="assets/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
@@ -13,13 +13,13 @@
   <!-- Open Graph / Twitter -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="GratiaMesh">
-  <meta property="og:title" content="GratiaMesh — Connect your knowledge. Govern your AI.">
-  <meta property="og:description" content="Open-source, self-hosted AI platform: hybrid RAG with citations, agents with guardrails, FinOps. One PostgreSQL. Apache-2.0.">
+  <meta property="og:title" content="GratiaMesh — Governed AI agents on your own infrastructure">
+  <meta property="og:description" content="Open-source, self-hosted platform that turns your documents, data and internal tools into governed AI agents: cited knowledge, certified metrics, AI Memory, MCP sandboxes. Single Go binary + PostgreSQL. Apache-2.0.">
   <meta property="og:url" content="https://gratiamesh.com/">
   <meta property="og:image" content="https://gratiamesh.com/assets/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="GratiaMesh — Connect your knowledge. Govern your AI.">
-  <meta name="twitter:description" content="Open-source, self-hosted AI knowledge platform. Hybrid RAG with citations, guarded agents, FinOps. Apache-2.0.">
+  <meta name="twitter:title" content="GratiaMesh — Governed AI agents on your own infrastructure">
+  <meta name="twitter:description" content="Open-source, self-hosted platform that turns your documents, data and internal tools into governed AI agents: cited knowledge, certified metrics, AI Memory, MCP sandboxes. Single Go binary + PostgreSQL. Apache-2.0.">
   <meta name="twitter:image" content="https://gratiamesh.com/assets/og-image.png">
 
   <!-- theme: resolved before paint to avoid flash -->
@@ -38,11 +38,14 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "GratiaMesh",
+    "description": "Open-source, self-hosted platform that turns your documents, data and internal tools into governed AI agents: cited knowledge, certified metrics, AI Memory, MCP sandboxes. Single Go binary + PostgreSQL. Apache-2.0.",
+    "url": "https://gratiamesh.com",
+    "softwareVersion": "0.21.0",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Linux",
-    "license": "https://opensource.org/licenses/Apache-2.0"
+    "license": "https://www.apache.org/licenses/LICENSE-2.0"
   }
-  </script>
+  <\/script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -61,7 +64,8 @@
         <span class="brand-name">GratiaMesh</span>
       </a>
       <nav class="topnav" aria-label="Main">
-        <a href="#why" data-i18n="nav.why">Why</a>
+        <a href="#use-cases" data-i18n="nav.uc">Use cases</a>
+        <a href="#capabilities" data-i18n="nav.cap">Capabilities</a>
         <a href="#how" data-i18n="nav.how">How it works</a>
         <a href="#quickstart" data-i18n="nav.quickstart">Quickstart</a>
         <a href="#skill" data-i18n="nav.skill">Agent skill</a>
@@ -89,17 +93,19 @@
         <div class="hero-copy">
           <span class="hero-badge" data-i18n="hero.badge">Apache-2.0 · open source · self-hosted</span>
           <h1 class="reveal" data-i18n="hero.h1">Connect your knowledge.<br>Govern your AI.</h1>
-          <p class="hero-sub reveal" data-i18n="hero.sub">GratiaMesh is the open-source platform that connects your documents with LLMs: hybrid RAG with citations, agents with guardrails, and cost control — on your own infrastructure, on a single PostgreSQL.</p>
+          <p class="hero-sub reveal" data-i18n="hero.sub">GratiaMesh turns your team’s documents, data, and internal tools into AI agents you run on your own infrastructure. Agents search company knowledge, answer data questions with certified metrics, remember context across sessions, and run tools safely — backed by a single Go binary, PostgreSQL, an OpenAI-compatible API, and strict limits on access, cost, and auditability.</p>
           <div class="hero-cta reveal">
             <a class="btn btn-primary" href="/admin/login" data-demo-href data-i18n="hero.cta_demo">Try the live demo</a>
             <a class="btn btn-ghost" href="#quickstart" data-i18n="hero.cta1">Get started in 30 minutes</a>
           </div>
+          <p class="hero-surfaces reveal" data-i18n="hero.surfaces">Use it from the Console <code>/admin</code> · end-user app <code>/app</code> · <code>gratiamesh-cli</code> · API <code>/v1/responses</code></p>
           <ul class="trust-chips reveal" role="list">
             <li data-i18n="chip.license">Apache-2.0 license</li>
             <li data-i18n="chip.pg">PostgreSQL 18</li>
             <li data-i18n="chip.api">OpenAI-compatible API</li>
             <li data-i18n="chip.local">Local models supported</li>
             <li data-i18n="chip.self">Self-host · no cloud</li>
+            <li><a href="https://github.com/Guestbyte/gratiamesh/blob/main/CHANGELOG.md" target="_blank" rel="noopener">v0.21.0</a></li>
           </ul>
         </div>
         <div class="hero-visual reveal">
@@ -117,38 +123,78 @@
       </div>
     </section>
 
-    <!-- ============ 3. Pillars / Why ============ -->
-    <section class="section" id="why">
+    <!-- ============ 2. Where teams use GratiaMesh ============ -->
+    <section class="section section-alt" id="use-cases">
       <div class="container">
-        <h2 class="section-title reveal" data-i18n="why.title">Why GratiaMesh</h2>
-        <p class="section-lead reveal" data-i18n="why.lead">You don't adopt a platform to use a gateway. You adopt it to get grounded answers, controlled spend and guarded agents — on infrastructure that is yours.</p>
+        <h2 class="section-title reveal" data-i18n="uc.title">Where teams use GratiaMesh</h2>
+        <p class="section-lead reveal" data-i18n="uc.lead">Real workloads, on infrastructure you control.</p>
+        <div class="audiences">
+          <article class="card audience reveal">
+            <picture><source type="image/webp" srcset="assets/grati/guide-480.webp"><img src="assets/grati/guide-480.png" alt="" width="150" height="120" loading="lazy"></picture>
+            <h3 data-i18n="uc1.title">Internal knowledge &amp; SOP assistant</h3>
+            <p data-i18n="uc1.body">Engineering, Legal, HR and Support get instant answers grounded in Git repos, Drive/SharePoint, PDFs and runbooks — with mandatory citations and no documents leaving your infrastructure.</p>
+          </article>
+          <article class="card audience reveal">
+            <picture><source type="image/webp" srcset="assets/grati/greet-480.webp"><img src="assets/grati/greet-480.png" alt="" width="150" height="120" loading="lazy"></picture>
+            <h3 data-i18n="uc2.title">Governed analytics &amp; KPI copilot</h3>
+            <p data-i18n="uc2.body">Finance, Ops and Data teams ask about revenue, SLAs or operational metrics backed by certified Gold definitions and glossaries — no conflicting numbers, no invented formulas.</p>
+          </article>
+          <article class="card audience reveal">
+            <picture><img src="assets/grati/observe-480.png" alt="" width="150" height="120" loading="lazy"></picture>
+            <h3 data-i18n="uc3.title">Sovereign AI gateway for regulated environments</h3>
+            <p data-i18n="uc3.body">Public sector, healthcare and financial services run multi-provider agents inside their own VPC or on-prem, with per-team budgets, access policies and full audit trails in your PostgreSQL.</p>
+          </article>
+          <article class="card audience reveal">
+            <picture><source type="image/webp" srcset="assets/grati/weave-480.webp"><img src="assets/grati/weave-480.png" alt="" width="150" height="120" loading="lazy"></picture>
+            <h3 data-i18n="uc4.title">Sandboxed IT &amp; DevOps automation</h3>
+            <p data-i18n="uc4.body">Platform, IT and Security teams connect internal APIs and MCP tools in isolated sandboxes, so agents triage tickets or run routine checks within explicit permission boundaries.</p>
+          </article>
+          <article class="card audience reveal">
+            <picture><source type="image/webp" srcset="assets/grati/thinking-480.webp"><img src="assets/grati/thinking-480.png" alt="" width="150" height="120" loading="lazy"></picture>
+            <h3 data-i18n="uc5.title">Pre-production AI evaluation</h3>
+            <p data-i18n="uc5.body">Product and ML teams test prompt, model and knowledge changes against their own golden datasets — using the same agent definition in evaluation and in production.</p>
+          </article>
+          <article class="card audience reveal">
+            <picture><source type="image/webp" srcset="assets/grati/rest-480.webp"><img src="assets/grati/rest-480.png" alt="" width="150" height="120" loading="lazy"></picture>
+            <h3 data-i18n="uc6.title">Self-hosted assistants for education &amp; NGOs</h3>
+            <p data-i18n="uc6.body">Schools, universities and nonprofits deploy curriculum-grounded tutors or public-records assistants on modest hardware, with no per-seat SaaS lock-in.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 3. Capabilities ============ -->
+    <section class="section" id="capabilities">
+      <div class="container">
+        <h2 class="section-title reveal" data-i18n="cap.title">Capabilities</h2>
+        <p class="section-lead reveal" data-i18n="cap.lead">Grounded answers, certified numbers, guarded agents and controlled spend — on infrastructure that is yours.</p>
         <div class="pillars">
           <article class="card pillar reveal">
-            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            <h3 data-i18n="pillar1.title">LLM gateway, no lock-in</h3>
-            <p data-i18n="pillar1.body">Route to OpenAI, Anthropic, Gemini, OpenRouter or local Ollama behind one OpenAI-compatible API. Switch providers without touching your code.</p>
-          </article>
-          <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="19" cy="16" r="3"/></svg>
-            <h3 data-i18n="pillar2.title">Hybrid RAG with citations</h3>
-            <p data-i18n="pillar2.body">Vector (pgvector) + textual (pg_trgm) search fused with RRF. Every answer can cite the exact fragment it came from.</p>
-          </article>
-          <article class="card pillar reveal">
-            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
-            <h3 data-i18n="pillar3.title">Agents with guardrails</h3>
-            <p data-i18n="pillar3.body">Per-user and per-classroom quotas, tool allowlists, PostgreSQL memory, and ready-to-import education presets.</p>
+            <h3 data-i18n="cap1.title">Cited knowledge &amp; hybrid RAG</h3>
+            <p data-i18n="cap1.body">Ingest Git, Drive/SharePoint, PDFs and the web. Vector (pgvector) + text search fused with RRF; every answer cites its source fragment.</p>
           </article>
           <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10h10"/><path d="M19 5l3-3"/></svg>
-            <h3 data-i18n="pillar4.title">Sovereignty &amp; FinOps</h3>
-            <p data-i18n="pillar4.body">Data, vectors and queue in a single PostgreSQL 18 that is yours. Metrics, per-agent cost attribution and kill-switch included.</p>
+            <h3 data-i18n="cap2.title">Certified Gold semantic catalog</h3>
+            <p data-i18n="cap2.body">Glossary terms and metric data products with formula, grain and anchors, so agents use governed definitions instead of inventing KPIs.</p>
+          </article>
+          <article class="card pillar reveal">
+            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+            <h3 data-i18n="cap3.title">Agents with AI Memory &amp; MCP sandboxes</h3>
+            <p data-i18n="cap3.body">Persistent cross-session AI Memory, tool allowlists and MCP tools executed in isolated sandboxes.</p>
+          </article>
+          <article class="card pillar reveal">
+            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <h3 data-i18n="cap4.title">Multi-provider routing &amp; cost control</h3>
+            <p data-i18n="cap4.body">OpenAI, Anthropic, Gemini, OpenRouter or local Ollama — directly or through an optional Bifrost gateway. Per-team budgets, cost attribution and full audit logs.</p>
           </article>
         </div>
       </div>
     </section>
 
     <!-- ============ 4. How it works ============ -->
-    <section class="section section-alt" id="how">
+    <section class="section" id="how">
       <div class="container">
         <h2 class="section-title reveal" data-i18n="how.title">How it works</h2>
         <p class="section-lead reveal" data-i18n="how.lead">From your sources to a cited answer — the technology stays in the background, the control stays with you.</p>
@@ -176,15 +222,15 @@
     </section>
 
     <!-- ============ 5. Quickstart ============ -->
-    <section class="section" id="quickstart">
+    <section class="section section-alt" id="quickstart">
       <div class="container quickstart-grid">
         <div class="quickstart-copy">
           <h2 class="section-title reveal" data-i18n="qs.title">Get started</h2>
-          <p class="reveal" data-i18n="qs.body">One command brings up the whole stack — api, worker, PostgreSQL with vectors, the Bifrost LLM gateway and a TLS edge. Then log in and connect your first knowledge source.</p>
+          <p class="reveal" data-i18n="qs.body">One command brings up the whole stack — api, worker, PostgreSQL with vectors and a TLS edge (the Bifrost LLM gateway is optional). Then log in and connect your first knowledge source.</p>
         </div>
         <div class="terminal reveal" role="figure" aria-label="Quickstart terminal">
           <div class="terminal-bar" aria-hidden="true"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span><span class="terminal-title">~/gratiamesh — zsh</span></div>
-          <pre><code><span class="cmt"># compose DEV (recommended) — api + worker + postgres + bifrost + caddy</span>
+          <pre><code><span class="cmt"># compose DEV (recommended) — api + worker + postgres + caddy (+ optional bifrost)</span>
 <span class="cmt"># prereqs: Docker Compose v2 · mkcert certs · /etc/hosts (see bare README)</span>
 <span class="ln"><span class="prompt">$</span> <span class="cmd">make</span> bare-compose-up    <span class="cmt"># first build 2–4 min (Air cold build)</span></span>
 <span class="ln"><span class="prompt">$</span> <span class="cmd">make</span> bare-restore       <span class="cmt"># optional: restore baseline seed</span></span>
@@ -192,6 +238,20 @@
           <button class="copy-btn" type="button" data-copy="make bare-compose-up" aria-label="Copy command">Copy</button>
         </div>
         <p class="qs-note" data-i18n="qs.note">~30 min to your first RAG chat after the stack is up · Docker Compose + ~4 GB RAM · first build 2–4 min</p>
+      </div>
+    </section>
+
+    <!-- ============ 7. Principles ============ -->
+    <section class="section" id="governance">
+      <div class="container">
+        <h2 class="section-title reveal" data-i18n="principles.title">Governance by design</h2>
+        <p class="section-lead reveal" data-i18n="principles.lead">Governance isn't a settings page. It's the difference between an AI you can defend and one you can't.</p>
+        <ul class="principles" role="list">
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⇄</span><div><h3 data-i18n="pr1.title">Sovereignty, zero lock-in</h3><p data-i18n="pr1.body">Your servers, your PostgreSQL, your choice of models — local or cloud.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">◔</span><div><h3 data-i18n="pr2.title">Budgets &amp; quotas</h3><p data-i18n="pr2.body">Daily budgets and quotas per user, team or agent, with a kill-switch.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⛨</span><div><h3 data-i18n="pr3.title">Approvals &amp; sandbox isolation</h3><p data-i18n="pr3.body">The LLM suggests, people decide: approvals for sensitive actions and tools isolated in sandboxes.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">≣</span><div><h3 data-i18n="pr4.title">Full audit &amp; pre-prod eval</h3><p data-i18n="pr4.body">Exportable usage and access events, plus evaluation on your datasets before go-live.</p></div></li>
+        </ul>
       </div>
     </section>
 
@@ -217,52 +277,11 @@
       </div>
     </section>
 
-    <!-- ============ 6. Who it's for ============ -->
-    <section class="section section-alt" id="who">
-      <div class="container">
-        <h2 class="section-title reveal" data-i18n="who.title">Who it's for</h2>
-        <p class="section-lead reveal" data-i18n="who.lead">Three kinds of teams use GratiaMesh. Each one keeps the control where it belongs.</p>
-        <div class="audiences">
-          <article class="card audience reveal">
-            <picture><source type="image/webp" srcset="assets/grati/guide-480.webp"><img src="assets/grati/guide-480.png" alt="Grati guiding through course material" width="150" height="120" loading="lazy"></picture>
-            <h3 data-i18n="who1.title">Education</h3>
-            <p data-i18n="who1.body">Tutors with mandatory citations, exam mode and per-student quotas. Ready presets: tutor-with-citations, exam-mode, literacy-pack-es.</p>
-          </article>
-          <article class="card audience reveal">
-            <picture><source type="image/webp" srcset="assets/grati/observe-480.webp"><img src="assets/grati/observe-480.png" alt="Grati observing sources attentively" width="150" height="120" loading="lazy"></picture>
-            <h3 data-i18n="who2.title">NGOs &amp; third sector</h3>
-            <p data-i18n="who2.body">Reports with source traceability and data that never leaves your server. Preset ngo-transparency-pack.</p>
-          </article>
-          <article class="card audience reveal">
-            <picture><source type="image/webp" srcset="assets/grati/rest-480.webp"><img src="assets/grati/rest-480.png" alt="Grati resting calmly on a thread" width="150" height="120" loading="lazy"></picture>
-            <h3 data-i18n="who3.title">Teams &amp; SMBs</h3>
-            <p data-i18n="who3.body">Your internal knowledge searchable by chat, without sending documents to any third-party cloud.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ 7. Principles ============ -->
-    <section class="section" id="principles">
-      <div class="container">
-        <h2 class="section-title reveal" data-i18n="principles.title">Governance by design</h2>
-        <p class="section-lead reveal" data-i18n="principles.lead">Governance isn't a settings page. It's the difference between an AI you can defend and one you can't.</p>
-        <ul class="principles" role="list">
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⛨</span><div><h3 data-i18n="pr1.title">Data sovereignty</h3><p data-i18n="pr1.body">Everything runs where you decide: your servers, your data, your rules.</p></div></li>
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⚖</span><div><h3 data-i18n="pr2.title">AI ≠ human judgment</h3><p data-i18n="pr2.body">The LLM suggests; people decide. Limits documented, HITL by design.</p></div></li>
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⌘</span><div><h3 data-i18n="pr3.title">Configurable guardrails</h3><p data-i18n="pr3.body">Quotas, allowlists and blocklists per role, classroom or group.</p></div></li>
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⇄</span><div><h3 data-i18n="pr4.title">No provider lock-in</h3><p data-i18n="pr4.body">Multi-provider gateway with local models. Your stack, your terms.</p></div></li>
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">≣</span><div><h3 data-i18n="pr5.title">Exportable audit</h3><p data-i18n="pr5.body">Usage and access events you can export and defend to your board.</p></div></li>
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">◔</span><div><h3 data-i18n="pr6.title">Pedagogical quotas</h3><p data-i18n="pr6.body">Daily budgets per student or classroom — a budget, not a firewall.</p></div></li>
-        </ul>
-      </div>
-    </section>
-
     <!-- ============ 8. Open stack ============ -->
     <section class="stack-strip" aria-label="Open stack">
       <div class="container">
         <ul role="list">
-          <li>PostgreSQL 18</li><li>Bifrost</li><li>eino</li><li>Chi</li><li>Tika</li><li>SeaweedFS</li><li>Astro</li>
+          <li>PostgreSQL 18</li><li>Bifrost (optional)</li><li>eino</li><li>Chi</li><li>Tika</li><li>SeaweedFS</li><li>Astro</li>
         </ul>
       </div>
     </section>
@@ -278,7 +297,7 @@
         </details>
         <details class="reveal">
           <summary data-i18n="faq2.q">Do I need the cloud?</summary>
-          <p data-i18n="faq2.a">No. Everything runs on your infrastructure; models can be local (Ollama, vLLM) or the cloud you choose.</p>
+          <p data-i18n="faq2.a">No. Everything runs on your infrastructure; models can be local (Ollama, vLLM) or the cloud provider you choose, directly or via optional Bifrost.</p>
         </details>
         <details class="reveal">
           <summary data-i18n="faq3.q">What hardware do I need?</summary>
@@ -290,7 +309,7 @@
         </details>
         <details class="reveal">
           <summary data-i18n="faq5.q">Is it production-ready?</summary>
-          <p data-i18n="faq5.a">The platform matures L1→L2: gateway, RAG, agents and evaluation work today (see STATUS.md); the public roadmap shows what's next.</p>
+          <p data-i18n="faq5.a">Gateway, RAG, agents, the Gold catalog, AI Memory and evaluation work today (v0.21.0). See the <a href="https://github.com/Guestbyte/gratiamesh/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a> and the <a href="https://github.com/Guestbyte/gratiamesh/blob/main/PUBLIC_ROADMAP.md" target="_blank" rel="noopener">public roadmap</a> for what's next.</p>
         </details>
       </div>
     </section>
@@ -327,7 +346,8 @@
       </div>
       <nav class="footer-col" aria-label="Product">
         <h4 data-i18n="footer.product">Product</h4>
-        <a href="#why" data-i18n="nav.why">Why</a>
+        <a href="#use-cases" data-i18n="nav.uc">Use cases</a>
+        <a href="#capabilities" data-i18n="nav.cap">Capabilities</a>
         <a href="#how" data-i18n="nav.how">How it works</a>
         <a href="#quickstart" data-i18n="nav.quickstart">Quickstart</a>
         <a href="#skill" data-i18n="nav.skill">Agent skill</a>
@@ -337,6 +357,7 @@
         <h4 data-i18n="footer.resources">Resources</h4>
         <a href="https://github.com/Guestbyte/gratiamesh/blob/main/PUBLIC_ROADMAP.md" target="_blank" rel="noopener" data-i18n="footer.roadmap">Public roadmap</a>
         <a href="https://github.com/Guestbyte/gratiamesh/blob/main/docs/EDUCATION_QUICKSTART.md" target="_blank" rel="noopener" data-i18n="footer.edu">Education quickstart</a>
+        <a href="https://github.com/Guestbyte/gratiamesh/blob/main/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="footer.changelog">Changelog</a>
         <a href="https://github.com/Guestbyte/gratiamesh/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener" data-i18n="footer.arch">Architecture</a>
       </nav>
       <nav class="footer-col" aria-label="Community">
