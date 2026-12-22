@@ -1,4 +1,4 @@
-.PHONY: help help-advanced help-maintainer check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed skills-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-up-all compose-down
+.PHONY: help help-advanced check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed skills-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-up-all compose-down
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -61,7 +61,7 @@ check-go:
 
 help: check-go
 	@echo ""
-	@echo "GratiaMesh — common commands  (make help-advanced · make help-maintainer)"
+	@echo "GratiaMesh — common commands  (make help-advanced)"
 	@echo ""
 	@echo "Get running (Compose — recommended):"
 	@echo "  make compose-up          Stack on :8080 (see deploy/compose/README.md)"
@@ -103,7 +103,6 @@ help-advanced: check-go
 	@echo "  make sqlc-generate · build-binaries · build-cli · test-cli · go-mod-tidy"
 	@echo "  make sync-platform-assistant-catalog · diagrams"
 	@echo ""
-	@echo "Maintainer remote staging: make help-maintainer"
 	@echo ""
 
 # =============================================================================
@@ -561,6 +560,3 @@ test-cli:
 clean-cli:
 	rm -f $(CLI_BIN) $(BIN)/gratiamesh
 	@echo "[clean-cli] CLI binary removed"
-
-# Maintainer remote-staging targets (vps-*, test-e2e-vps, …). Safe if file missing.
--include $(ROOT)/Makefile.maintainer
