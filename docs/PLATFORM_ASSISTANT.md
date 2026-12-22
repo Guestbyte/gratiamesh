@@ -168,7 +168,7 @@ Writes / rotate: admin + `confirm=true`. Do not confuse with Operate webhooks.
 
 ### Webhooks (inbound + outbound)
 
-REST/UI + assistant tools ✅. Detail in [`WEBHOOKS_PLAN.md`](WEBHOOKS_PLAN.md) §4.9.
+REST/UI + assistant tools ✅. Detail in `WEBHOOKS_PLAN.md` §4.9.
 
 | Tool | Action | What it does |
 |------|--------|--------------|
@@ -221,7 +221,7 @@ Table `gratia.audit_events` (migration `00051`). Best-effort inserts (`internal/
 - CRUD for declarative `guardrail_rules` YAML / table
 - Platform OWL
 - Create knowledge for complex sources via assistant (`drive`/`git`/`web`/`rss`/`microsoft365` with inline secrets): use API/CLI; assistant covers `files`/`s3` platform/`graph`
-- Context compaction as the model’s primary tool — see runtime plan [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md) (window → internal policy → Tool RAG)
+- Context compaction as the model’s primary tool — see runtime plan `PLAN_CONTEXT_POLICY.md` (window → internal policy → Tool RAG)
 
 Human escape hatch: `gratiamesh api METHOD PATH`.
 
@@ -270,7 +270,7 @@ Tags: optional on tools for UI filters; **not** used for binding.
 
 ## Admin UI widget (v2)
 
-Copilot embedded in admin v2 shell (FAB + rich panel). Implementation plan: [`ASSISTANT_WIDGET_PLAN.md`](ASSISTANT_WIDGET_PLAN.md).
+Copilot embedded in admin v2 shell (FAB + rich panel). Implementation plan: `ASSISTANT_WIDGET_PLAN.md`.
 
 - Visible only if the user is **admin** and the agent is **enabled** with **llmId**.
 - Chat via `POST /api/v1/agents/{id}/run` + chat sessions; **not** the Playground page.

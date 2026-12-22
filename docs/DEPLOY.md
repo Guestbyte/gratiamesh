@@ -1,7 +1,7 @@
 # Deployment Guide
 
 > Local deploy: **Compose DEV** recommended (`make bare-compose-up` → Air + bind-mount; [`deploy/bare/README.md`](../deploy/bare/README.md)). Smoke with static images: `make bare-compose-prod`. Host fallback: `make bare-dev`. **k3s + Helm** (`deploy/k3s-dev/`) = advanced / HA.  
-> Datastore: PostgreSQL **18** + pgvector (`0.8.6-pg18`) — [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md).
+> Datastore: PostgreSQL **18** + pgvector (`0.8.6-pg18`) — `PLAN_POSTGRES_18.md`.
 
 ## Quick start (automated)
 
@@ -131,7 +131,7 @@ sudo ./deploy/k3s-dev/import-image.sh gratiamesh-dev:dev
 
 | Imagen | Uso | Estado |
 |--------|-----|--------|
-| `gratiamesh:operator` | Sandbox deploy (does not replace the API) | ⬜ — [`WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md`](WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md) |
+| `gratiamesh:operator` | Sandbox deploy (does not replace the API) | ⬜ — `WORKFLOWS_SANDBOX_IMPLEMENTATION_PLAN.md` |
 
 ---
 
@@ -454,7 +454,7 @@ postgres:
 
 ## Optional Tika (`internal` extraction)
 
-> Plan: [`PLAN_EXTRACTION_INTERNAL.md`](PLAN_EXTRACTION_INTERNAL.md) **Fase 4**. The chart still defaults **`tika.enabled=true`.** Do not change the chart default until the checklist below is green in your environment.
+> Plan: `PLAN_EXTRACTION_INTERNAL.md` **Fase 4**. The chart still defaults **`tika.enabled=true`.** Do not change the chart default until the checklist below is green in your environment.
 
 La stack Go in-process (`app_settings.extraction_mode=internal`) covers text, Office (DOCX/PPTX/XLSX), PDF digital (`pdfcpu`), and images via Bifrost OCR. Tika remains the escape hatch for legacy formats y PDFs hard scanned.
 
@@ -576,7 +576,7 @@ Assuming the same `values-prod.yaml` baseline (2× api + 2× worker, in-cluster 
 ### Scaling
 
 1. **Static horizontal**: `api.replicas` / `worker.replicas` en `values-prod.yaml`.
-2. **Autoscaler interno (recommended OSS / air-gapped):** `app_settings.autoscaling_config` (Settings → Autoscaling). Job `AutoscaleReconcileJob` scales **worker** (queue), **sandbox** (invokes), and **api** (HTTP p95/RPS/5xx). Default **off + dry_run**. Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md).
+2. **Autoscaler interno (recommended OSS / air-gapped):** `app_settings.autoscaling_config` (Settings → Autoscaling). Job `AutoscaleReconcileJob` scales **worker** (queue), **sandbox** (invokes), and **api** (HTTP p95/RPS/5xx). Default **off + dry_run**. Plan: `PLAN_INTERNAL_AUTOSCALER.md`.
 3. **HPA CPU (api, legacy Helm):** `api.autoscaling.enabled: true` → `HorizontalPodAutoscaler`. **Do not combine** with `autoscaling_config.enabled` + `api.enabled` of the internal autoscaler (two control loops).
 4. **KEDA (worker, legacy Helm):** `worker.autoscaling.enabled: true` → `ScaledObject` over `background_jobs`. **Requires KEDA.** Prefer internal autoscaler if the cluster lacks the CRD. **Do not combine** with `autoscaling_config.worker.enabled`.
 5. **Vertical**: raise `limits` de worker/bifrost before mass indexing.
@@ -644,7 +644,7 @@ El `TriggerAuthentication` mounts with existing `DB_PASSWORD` en el Secret `<rel
 
 Only if you **do not** use the Helm chart (VM, standalone Docker, own K8s):
 
-1. PostgreSQL 18+ with `pgvector`, `pg_trgm`, `pgcrypto` and schema `gratia` (recommended image: `pgvector/pgvector:0.8.6-pg18`; ver [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)).
+1. PostgreSQL 18+ with `pgvector`, `pg_trgm`, `pgcrypto` and schema `gratia` (recommended image: `pgvector/pgvector:0.8.6-pg18`; ver `PLAN_POSTGRES_18.md`).
 2. Bifrost OSS (`maximhq/bifrost:v2.1.1`) reachable via `BIFROST_BASE_URL`.
 3. Imagen `gratiamesh-api:[VERSION]` with minimum variables:
 

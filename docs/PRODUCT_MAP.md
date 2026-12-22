@@ -2,7 +2,7 @@
 
 GratiaMesh is a **self-hosted context platform**: auth, agents, knowledge (RAG), tools/MCP, background jobs, and an embedded admin Console. Optional modules add eval, sandboxes, FinOps guardrails, observability stacks, and ai-memory.
 
-State of features: [`STATUS.md`](../STATUS.md). Public roadmap summary: [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md).
+State of features: [`CHANGELOG.md`](../CHANGELOG.md). Public roadmap summary: [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md).
 
 ---
 

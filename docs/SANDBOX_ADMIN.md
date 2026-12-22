@@ -2,7 +2,7 @@
 
 Admin UI for MCP runner pods: CRUD sandboxes, edit commands (Python / Node.js / Go), publish snapshots, deploy to Kubernetes, and create linked MCP tools.
 
-Compose can deploy runners with `GRATIA_SANDBOX_OPERATOR=docker` and the Compose `sandbox` profile (`sandbox-operator` service). The console hides controls Docker does not support (replicas, autoscale, remote URL, requests). Without that profile, use [Remote sandboxes](#remote-sandboxes-bare-metal-url--probe). Design: [`PLAN_SANDBOX_OPERATOR_DOCKER.md`](PLAN_SANDBOX_OPERATOR_DOCKER.md).
+Compose can deploy runners with `GRATIA_SANDBOX_OPERATOR=docker` and the Compose `sandbox` profile (`sandbox-operator` service). The console hides controls Docker does not support (replicas, autoscale, remote URL, requests). Without that profile, use [Remote sandboxes](#remote-sandboxes-bare-metal-url--probe). Design: `PLAN_SANDBOX_OPERATOR_DOCKER.md`.
 
 | UI | URL | Notes |
 |----|-----|-------|
@@ -68,7 +68,7 @@ Today `egress=web` opens **TCP/443 to any destination** (vanilla NetworkPolicy d
 | `egress` | `+ allowlist` | In addition to `internal` / `web` |
 | `egress_hosts` | FQDN / CIDR | Proxy enforces; NP only to proxy Service |
 
-Until then: use `internal` or `web`. Detail in [`SANDBOX_PLAN.md`](SANDBOX_PLAN.md) §13.4 / phase table.
+Until then: use `internal` or `web`. Detail in `SANDBOX_PLAN.md` §13.4 / phase table.
 
 **Go local image:** `make mcp-go-image` (or `make docker-build-mcp-go`) builds and imports in k3s-dev. `make` targets are **local environment support only**, not the real production pipeline. After changing `operator/assets/main.go`: rebuild image + redeploy sandbox.
 
@@ -165,7 +165,7 @@ If the remote runner is GratiaMesh’s runner (validates the key), add its host 
 
 - **List:** *Reachable* / *Unreachable* badge per sandbox (last probe state) + **Probe URL** menu action.
 - **Without K8s:** operator degrades to noop (empty `GRATIA_SANDBOX_OPERATOR`) — Deploy/Stop/Logs return `501` without crash or log spam; URL path works the same.
-- Probe is **on-demand** (no continuous heartbeat). Light periodic probe = P1 ([`PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md) §9).
+- Probe is **on-demand** (no continuous heartbeat). Light periodic probe = P1 (`PLAN_BARE_METAL_DEPLOY.md` §9).
 
 ## Platform key on MCP calls (`X-Gratia-MCP-Key`)
 
@@ -198,7 +198,7 @@ MCP servers or arbitrary URLs.
 - **SSRF / private destinations:** MCP calls resolve and pin to IP; by default loopback, LAN, link-local, and metadata are blocked, and no ambient proxy is used. Only the operator runner (`http://<name>.<ns>.svc[.cluster.local]:8080`) is allowed automatically. If an own server needs another private destination, set `GRATIA_MCP_ALLOWED_PRIVATE_HOSTS` as comma-separated exact `host:port` entries (no suffixes/wildcards); this is a network exception distinct from `GRATIA_MCP_PLATFORM_KEY_HOSTS` (secret authorization). Do not enable whole ranges.
 - MCP responses capped at 4 MiB per call and 1 MiB per probe.
 - Per-server auth (`Authorization: Bearer`, encrypted) arrives with MEM-1
-  ([`PLAN_AI_MEMORY.md`](PLAN_AI_MEMORY.md) §7.1).
+  (`PLAN_AI_MEMORY.md` §7.1).
 
 ## Command ↔ tool sync
 
@@ -286,7 +286,7 @@ E2E v1: `make test-e2e-targeted E2E_ARGS='e2e/sandboxes.spec.ts'`
 | Validador estructural + `POST …/commands/validate` + UI feedback | ✅ |
 | MCP admin gate (`allowed_tools`) | ✅ |
 | Egress host allowlist (FQDN) | ⏸ deferred § Guardrails above |
-| gVisor / Kata | ⬜ future phases [`RUNTIME_SANDBOXING_PLAN.md`](RUNTIME_SANDBOXING_PLAN.md) |
+| gVisor / Kata | ⬜ future phases `RUNTIME_SANDBOXING_PLAN.md` |
 
 **Runner hardening arc (P0–P2 + policy + gate): closed locally (2026-08-25).**
 

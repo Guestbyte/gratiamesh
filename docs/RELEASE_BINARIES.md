@@ -1,6 +1,6 @@
 # Release binaries (bare-metal) — F1
 
-> Plan: [`PLAN_BARE_METAL_DEPLOY.md`](PLAN_BARE_METAL_DEPLOY.md) §F1 · Decision D8: **Linux only** amd64/arm64 as server binaries.
+> Plan: `PLAN_BARE_METAL_DEPLOY.md` §F1 · Decision D8: **Linux only** amd64/arm64 as server binaries.
 
 ## What the target produces
 

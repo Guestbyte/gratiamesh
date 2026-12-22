@@ -1,6 +1,6 @@
 # Guardrails rules — declarative schema (GratiaMesh v2)
 
-> Status: **design** — P0 implementation in [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md); backlog [`TODO.md`](../PUBLIC_ROADMAP.md) § P0.  
+> Status: **design** — P0 implementation in `PLAN_GUARDRAILS_IMPLEMENTATION.md`; backlog [`TODO.md`](../PUBLIC_ROADMAP.md) § P0.  
 > Framework: human-centered AI — AI is not neutral, participatory ethics (exportable policies), prudence in quotas and adoption.  
 > Strategy: [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0 and §8; product detail in `docs/OPEN_SOURCE_STRATEGY.md` and `PUBLIC_ROADMAP.md`.
 
@@ -117,7 +117,7 @@ spec:
   message: "The agent used the maximum number of steps. Review tools/logs or reduce task complexity."
 ```
 
-Product origin: ADP responsibility (Layer 3) — avoid expensive loops; see private `docs/OPEN_SOURCE_STRATEGY.md` §3.3 and [`PLAN_GUARDRAILS_IMPLEMENTATION.md`](PLAN_GUARDRAILS_IMPLEMENTATION.md) G1.6.
+Product origin: ADP responsibility (Layer 3) — avoid expensive loops; see private `docs/OPEN_SOURCE_STRATEGY.md` §3.3 and `PLAN_GUARDRAILS_IMPLEMENTATION.md` G1.6.
 
 ---
 
@@ -128,7 +128,7 @@ Product origin: ADP responsibility (Layer 3) — avoid expensive loops; see priv
 | `POST /api/v1/playground/sessions/{id}/run` | `token_quota` with `used + EstimateInputTokens(message)` |
 | `POST /api/v1/agents/{id}/run` | same + in-run counters (`llm_calls`, `tool_rounds`, tokens) |
 | `POST /v1/chat/completions` | same (`EstimateInputTokens(body)`); API key → user; agent model → agent+llm |
-| `POST /v1/responses` | same (`EstimateResponsesInputTokens(body)`); same subjects; see [`PLAN_RESPONSES_API.md`](PLAN_RESPONSES_API.md) §4.5 |
+| `POST /v1/responses` | same (`EstimateResponsesInputTokens(body)`); same subjects; see `PLAN_RESPONSES_API.md` §4.5 |
 | Post-response | `require_rag_citation` (if no chunk metadata → 422 or re-prompt) |
 
 Suggested metric: `gratiamesh_guardrail_blocks_total{kind,attach_to}` (`kind` includes `spend_cap`, `max_retries`).

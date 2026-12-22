@@ -1,6 +1,6 @@
 # Observability assets (Prometheus / Grafana)
 
-Canonical plan: [`docs/PLAN_PROMETHEUS_GRAFANA.md`](../../docs/PLAN_PROMETHEUS_GRAFANA.md).
+Canonical plan: `docs/PLAN_PROMETHEUS_GRAFANA.md`.
 
 | Path | Role |
 |------|------|
@@ -25,7 +25,7 @@ Official dashboards (folder **GratiaMesh / Official**):
 
 **Fresh install:** with `observability.enabled=true` (or `make observability-up`), Helm provisions all Official JSONs from `files/observability/dashboards/` into Grafana. `make observability-up` always runs `observability-sync-dashboards` first, verifies the ConfigMap matches source uid/title/panel counts, restarts Grafana so `provision-heal` re-imports Official, and checks live SQLite titles. The API also gets `GRATIA_PROMETHEUS_URL` + `GRATIA_GRAFANA_PUBLIC_URL` so `gm_prometheus_query` / `gm_metrics_overview` work on new instances.
 
-Plan Data Engineer: [`docs/PLAN_DATA_ENGINEER_DASHBOARD.md`](../../docs/PLAN_DATA_ENGINEER_DASHBOARD.md).
+Plan Data Engineer: `docs/PLAN_DATA_ENGINEER_DASHBOARD.md`.
 
 Regenerate + sync to Helm:
 

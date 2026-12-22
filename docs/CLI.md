@@ -2,7 +2,7 @@
 
 kubectl-style HTTP client to operate GratiaMesh via REST API. Code lives in `gratiamesh-cli/` (separate Go module; **does not** import `gratia-backend`).
 
-Contributor Cursor guide: [`.cursor/skills/gratiamesh-cli/SKILL.md`](../.cursor/skills/gratiamesh-cli/SKILL.md).  
+Contributor Cursor guide: `.cursor/skills/gratiamesh-cli/SKILL.md`.  
 Operator skill (running instance, no repo): [`OPERATOR_SKILL.md`](OPERATOR_SKILL.md) · `GET /skills/gratia-operate/SKILL.md`.
 
 ## Install

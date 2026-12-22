@@ -1,6 +1,6 @@
 # RBAC runbook (control plane)
 
-Local roles, permissions, and user groups. OIDC/Keycloak is **P3** (see [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md)).
+Local roles, permissions, and user groups. OIDC/Keycloak is **P3** (see `PLAN_RBAC_AND_KEYCLOAK.md`).
 
 ## Concepts
 
@@ -37,7 +37,7 @@ Seed shortcuts (no custom role):
 - `developer` already includes `eval.read` + `eval.manage` **and** Build write — too wide for “only evals”.
 - `analyst` / `readonly` already include `eval.read` + `metrics.view` — close to team B, but they also get jobs/agents **read**. Use a custom role if you need a tighter FinOps-only surface.
 
-SSO: map the IdP group/app role → this **GM group** (`oidc_group_maps`, `map_kind=user_group`) or directly to the custom **role** (`map_kind=role`). See [`PLAN_OIDC_SSO.md`](PLAN_OIDC_SSO.md) §8 and §11.3.
+SSO: map the IdP group/app role → this **GM group** (`oidc_group_maps`, `map_kind=user_group`) or directly to the custom **role** (`map_kind=role`). See `PLAN_OIDC_SSO.md` §8 and §11.3.
 
 The Groups form shows **Effective permissions** (union of the checked roles) so you can confirm `eval.manage` vs `metrics.view` before saving.
 

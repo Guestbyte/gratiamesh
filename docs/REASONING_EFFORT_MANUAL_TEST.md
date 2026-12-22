@@ -1,7 +1,7 @@
 # Manual test script — Reasoning effort (LLM + Agent)
 
 > **When to use:** after deploying k3s-dev with migration `00053` applied and embedded frontend.  
-> **Plan:** [`PLAN_REASONING_EFFORT.md`](PLAN_REASONING_EFFORT.md)  
+> **Plan:** `PLAN_REASONING_EFFORT.md`  
 > **Precedence:** **agent > LLM > omit** · `NULL ≠ none` · body with `reasoning` wins
 
 ---

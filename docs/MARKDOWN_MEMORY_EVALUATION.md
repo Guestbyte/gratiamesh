@@ -3,7 +3,7 @@
 > **Status:** scoped product (Wiki + M2 + RO + UI KPIs); M2 impact documented.  
 > **Date:** 2026-07-20.  
 > **Source:** [The Road to Unlimited Agent Memory — No RAG, No Papers, Just Markdown](https://medium.com/@andrew_zhu/the-road-to-unlimited-agent-memory-no-rag-no-papers-just-markdown) (Andrew Zhu, 2026-07-12).  
-> **Related:** [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md), [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`TODO.md`](../PUBLIC_ROADMAP.md) § Research.
+> **Related:** `GRAPH_MEMORY_PLAN.md`, `KNOWLEDGE_SOURCES_PLAN.md`, [`TODO.md`](../PUBLIC_ROADMAP.md) § Research.
 
 ---
 
@@ -341,7 +341,7 @@ The article is, in practice, a **document graph** with:
 
 ### 3.4 Planned sources (do not confuse)
 
-From [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md): Confluence, Notion, SMB, SQL retrievers, etc. are **external ingest → RAG**, not agent-writable memory. `md_wiki` **does not** replace those connectors.
+From `KNOWLEDGE_SOURCES_PLAN.md`: Confluence, Notion, SMB, SQL retrievers, etc. are **external ingest → RAG**, not agent-writable memory. `md_wiki` **does not** replace those connectors.
 
 ---
 
@@ -430,6 +430,6 @@ Current state: research + closed decisions; **ready to plan** when it leaves “
 
 | Doc | Use |
 |-----|-----|
-| [`GRAPH_MEMORY_PLAN.md`](GRAPH_MEMORY_PLAN.md) / `textgraphsvc` | LLM organization job pattern (reuse ideas, **not** tables) |
-| [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) | `source_type` catalog |
-| [`PLAN_AGENTIC_RAG.md`](PLAN_AGENTIC_RAG.md) | Retrieve-as-tool |
+| `GRAPH_MEMORY_PLAN.md` / `textgraphsvc` | LLM organization job pattern (reuse ideas, **not** tables) |
+| `KNOWLEDGE_SOURCES_PLAN.md` | `source_type` catalog |
+| `PLAN_AGENTIC_RAG.md` | Retrieve-as-tool |

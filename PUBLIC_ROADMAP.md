@@ -1,6 +1,6 @@
 # GratiaMesh — Public roadmap
 
-> Direction summary for the OSS community. Detailed status: [`STATUS.md`](STATUS.md). Installation: [`docs/ONBOARDING.md`](docs/ONBOARDING.md).
+> Direction summary for the OSS community. Changes: [`CHANGELOG.md`](CHANGELOG.md). Installation: [`docs/ONBOARDING.md`](docs/ONBOARDING.md).
 
 ---
 
@@ -8,7 +8,7 @@
 
 | # | Area | Experience unlocked | Status |
 |---|------|---------------------------|--------|
-| — | **Install GratiaMesh** (Compose; local or VPS) | Try agents on your data without k8s | **P0** done [`deploy/compose/`](../deploy/compose/) · wizard in progress |
+| — | **Install GratiaMesh** (Compose; local or VPS) | Try agents on your data without k8s | **P0** done [`deploy/compose/`](deploy/compose/) · wizard in progress |
 | — | **Bare-metal / Linux binaries** | Deploy api+worker without mandatory Kubernetes | **P0** done [`docs/RELEASE_BINARIES.md`](docs/RELEASE_BINARIES.md) |
 | — | **Agent tracing** | See LLM/tool/knowledge steps and loops | partial done · Runs + Tool invocations (2026-11-17); deep OTel trace still opt-in |
 | — | **Red team (Eval)** | Adversarial dataset + judge on an agent | research backlog |
@@ -18,13 +18,14 @@
 | 1 | L2 gates (pause-HITL + schema) | Human approval before acting | Schema done · HITL engine+Audit done · **Operate inbox / chat HITL deferred** |
 | 2 | Tools runtime | Audited tools, no doom-loops | A–C done (doom UI, invocations, tool_policy) · MCP PoC done |
 | 3–6 | NHI, MCP policy, sandboxes, grants | Governed autonomy | Planned · MCP `allowed_tools` done; egress FQDN paused |
-| 7–14 | Multi-tenant, FinOps, … | See internal backlog | Various |
+| 7–14 | Multi-tenant, FinOps, … | Planned / community feedback | Various |
 
 ---
 
 ## OSS core today
 
-- Go platform (Chi + eino + Bifrost + PostgreSQL 18), api/worker roles, embedded Console UI **`/admin/*`**.
+- Go platform (Chi + eino + PostgreSQL 18 + pgvector; direct LLM providers or optional Bifrost), api/worker roles, embedded Console UI **`/admin/*`**.
+- **Certified Gold semantic catalog** (glossary + data products with formula, grain, anchors) and **AI Memory** for agents.
 - OpenAI-compatible **`/v1/responses`** (recommended) and **`/v1/chat/completions`**, hybrid RAG, MCP/sandbox tools.
 - **Evaluation (MVP):** datasets, suites, runs — Console `/admin/operate/eval-*`.
 - **Self-host:** Docker Compose (default) or binaries + Compose deps; k3s = advanced.

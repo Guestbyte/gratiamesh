@@ -425,7 +425,7 @@ Risks: DDL in prod paths; wrong first-certify types (no in-place type change); P
 ## 13. Doc / STATUS hooks
 
 - Replace “I4+ Parquet/lookup only” narrative: **I4+ splits into (1) records OLTP (this plan) and (2) Parquet/DuckDB analytics**.  
-- After P0 ships: update `STATUS.md`, `AGENT_CONTEXT_PRIMITIVES.md` (catalog tools), `TODO_DONE.md`.  
+- After P0 ships: update `AGENT_CONTEXT_PRIMITIVES.md` (catalog tools), `TODO_DONE.md`.  
 - Feature surface when implementing: audit, Prom counters, `gm_*` catalog tools, CLI `api` escape, usage attribution on record API.
 
 ---

@@ -952,7 +952,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [0.2.0] - 2026-09
 
-Detailed state: see [STATUS.md](STATUS.md).
+Detailed state: see STATUS.md.
 Earlier historical versions are not documented in this file (see git history).
 
 ### Changed (F1 QA fixes — 2026-10-04)
