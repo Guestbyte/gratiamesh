@@ -2,8 +2,7 @@ package agents
 
 import "strings"
 
-// RagMode controls retrieval strategy for a leaf agent (see
-// docs/RAG_ARCHITECTURES_ANALYSIS.md §3 Arquitectura 3 — Fase 1).
+// RagMode controls retrieval strategy for a leaf agent.
 //
 // Always normalize at the read path so a malformed or missing value never
 // reaches downstream code.
