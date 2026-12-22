@@ -73,7 +73,7 @@ There is no table or console resource named **Skill**. What is closest to “rul
 
 | Reference concept | In GratiaMesh |
 |------------------------|---------------|
-| Indexed documentation and policies | **`knowledge`** collections + `knowledge_documents` + chunks + vectors (and optional graph). Ingest: Tika, sync S3/Drive/Git/web/RSS/M365, reindex. See [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`FLOWS.md`](FLOWS.md) §Knowledge. |
+| Indexed documentation and policies | **`knowledge`** collections + `knowledge_documents` + chunks + vectors (and optional graph). Ingest: Tika, sync S3/Drive/Git/web/RSS/M365, reindex. See `KNOWLEDGE_SOURCES_PLAN.md`, [`FLOWS.md`](FLOWS.md) §Knowledge. |
 | Per-user reference material | Personal documents / ACL in retriever (alongside agent knowledge in the run). |
 | Datasource vs collection | **Datasource** = credentials and probe; **Knowledge** = RAG collection with `source_type`. |
 
@@ -120,7 +120,7 @@ Conceptual order (simplified; see code in `internal/agentrun` and [`FLOWS.md`](F
 |------|---------------------|
 | Flows | [`FLOWS.md`](FLOWS.md) |
 | Assistant and `gm_*` | [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) |
-| RAG sources | [`KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md) |
+| RAG sources | `KNOWLEDGE_SOURCES_PLAN.md` |
 | Shared memory | [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md), [`MEMORY_ADMIN.md`](MEMORY_ADMIN.md) |
 | Runtime tool assembly | `gratia-backend/internal/agentrun/tools.go` |
 | `tool_type` types | `gratia-backend/migrations/00050_tool_type_platform.sql` |

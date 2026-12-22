@@ -2,7 +2,7 @@
 
 Template for **ARS test 28** (organizational readiness). Fill in with real people for the environment where GratiaMesh runs.
 
-**Product model (identity):** the accountable sponsor lives in the DB (`agents.sponsor_id`), not only in this table. See [`PLAN_AGENT_IDENTITY.md`](PLAN_AGENT_IDENTITY.md). This page remains the escalation / on-call runbook; populate it from real sponsors.
+**Product model (identity):** the accountable sponsor lives in the DB (`agents.sponsor_id`), not only in this table. See `PLAN_AGENT_IDENTITY.md`. This page remains the escalation / on-call runbook; populate it from real sponsors.
 
 ## Per agent or automated flow
 

@@ -98,7 +98,7 @@ Agent traces nest: `agent.run` → `Agent:`/`Supervisor:` → `retriever.hybrid`
 
 ### Stack opt-in Prometheus + Grafana
 
-Plan: [`PLAN_PROMETHEUS_GRAFANA.md`](PLAN_PROMETHEUS_GRAFANA.md). Default **off**.
+Plan: `PLAN_PROMETHEUS_GRAFANA.md`. Default **off**.
 
 ```bash
 # From repo root or deploy/k3s-dev:
@@ -179,7 +179,7 @@ Referencia PromQL: [`deploy/observability/rules/gratiamesh-platform-health.yml`]
 | GratiaMeshIngestFailSpike | rate failed Ingest/Sync/Reindex | 10m | warning |
 | GratiaMeshPostgresSizeHigh | DB > 30Gi | 30m | warning |
 
-**Not in seed:** SpendAnomaly (F8). **External contact points** (Slack/webhook): post-MVP; firings only in Grafana UI. Product SMTP = [`PLAN_ALERTS`](PLAN_ALERTS.md) (separate plane).
+**Not in seed:** SpendAnomaly (F8). **External contact points** (Slack/webhook): post-MVP; firings only in Grafana UI. Product SMTP = `PLAN_ALERTS` (separate plane).
 
 ```yaml
 # High error rate (example; source of truth = Helm / rules/*.yml)
@@ -219,7 +219,7 @@ Referencia PromQL: [`deploy/observability/rules/gratiamesh-platform-health.yml`]
 
 ## 2.1 Internal autoscaler (runbook)
 
-Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Scales **worker** / **sandbox** / **api** Deployments via `AutoscaleReconcileJob` (default **off + dry_run**).
+Plan: `PLAN_INTERNAL_AUTOSCALER.md`. Scales **worker** / **sandbox** / **api** Deployments via `AutoscaleReconcileJob` (default **off + dry_run**).
 
 ### Ops checklist (enable safely)
 
@@ -331,7 +331,7 @@ curl -X PATCH "http://localhost:8080/api/v1/agents/$ID/enabled" \
 
 ### Context too long / agent “forgets” recent context
 
-Ver [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md).
+Ver `PLAN_CONTEXT_POLICY.md`.
 
 1. **Window:** `chat_memory_limit` on agent detail (default 20). The runtime loads the **last N** messages, not the oldest.
 2. **Policy:** columna `context_policy` (JSON) — tool result truncation, prune between rounds, extractive summary if `summarize_when_messages_gt`, cap RAG (`max_rag_chars`), Tool RAG (`tool_retrieval`).
@@ -452,7 +452,7 @@ PgBouncer (if introduced): **session** mode required — LISTEN and advisory loc
 
 ### PostgreSQL 18 — async I/O (fase B)
 
-El chart k3s-dev fija `postgres.ioMethod: worker` → contenedor `postgres -c io_method=worker` ([`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)).
+El chart k3s-dev fija `postgres.ioMethod: worker` → contenedor `postgres -c io_method=worker` (`PLAN_POSTGRES_18.md`).
 
 - **`worker`** — default portable (dev/prod chart).
 - **`io_uring`** — bare metal / recent kernel only; set `postgres.ioMethod` in Helm values or Compose args.

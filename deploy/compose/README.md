@@ -67,7 +67,7 @@ From a checkout: `make compose-up` / `make compose-down`.
 | ai-memory | Profile `memory` |
 | Caddy | Profile `public` — TLS on 80/443; **`/`** serves repo `landing/` (bind mount); **`/admin/*`**, `/app/*`, API → api. Grafana at `/grafana/` when observability is on |
 | `sandbox-operator` | Profile `sandbox` — Docker Engine sidecar (socket only here). Set `GRATIA_SANDBOX_OPERATOR=docker` and `GRATIA_SANDBOX_OPERATOR_TOKEN` in `.env`. |
-| MCP runners | One container per sandbox on `mcp_isolated` or `mcp_web` (not on `data`). See [`docs/PLAN_SANDBOX_OPERATOR_DOCKER.md`](../../docs/PLAN_SANDBOX_OPERATOR_DOCKER.md). |
+| MCP runners | One container per sandbox on `mcp_isolated` or `mcp_web` (not on `data`). See `docs/PLAN_SANDBOX_OPERATOR_DOCKER.md`. |
 
 Caddy sits on the `app` network. Postgres, Bifrost, SeaweedFS, and ai-memory sit on `data`. API and worker join both, so the proxy cannot open a database port. Loopback publishes stay on `127.0.0.1` except Caddy’s 80/443.
 

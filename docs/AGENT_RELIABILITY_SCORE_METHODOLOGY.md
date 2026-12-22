@@ -6,9 +6,9 @@ This document explains **what the score is**, how we **rate** each item, and **h
 [The agent reliability score: What your AI platform must guarantee before agents go live](https://platformengineering.org/blog/the-agent-reliability-score-what-your-ai-platform-must-guarantee-before-agents-go-live)
 
 **GratiaMesh result report:**  
-[`INFORME_AGENT_RELIABILITY_SCORE_GRATIAMESH.md`](./INFORME_AGENT_RELIABILITY_SCORE_GRATIAMESH.md)
+`INFORME_AGENT_RELIABILITY_SCORE_GRATIAMESH.md`
 
-**Productization (roadmap):** [`PLAN_ARS_PRODUCT.md`](./PLAN_ARS_PRODUCT.md)
+**Productization (roadmap):** `PLAN_ARS_PRODUCT.md`
 
 **History of totals published in the report (comparison reference):**
 

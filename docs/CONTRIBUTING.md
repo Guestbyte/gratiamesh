@@ -360,7 +360,7 @@ func NewMyAgent(cfg MyAgentConfig) (*compose.Graph, error) {
 3. Implement frontend (Astro page)
 4. Run tests: go test + Playwright
 5. Verify boundary: go list -deps
-6. Document: update STATUS.md + README.md
+6. Document: update README.md + CHANGELOG.md
 7. Commit: clear “why” message, not just “what”
 ```
 

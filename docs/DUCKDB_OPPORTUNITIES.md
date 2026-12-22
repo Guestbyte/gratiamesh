@@ -4,7 +4,7 @@
 > **Date:** 2026-06-29
 > **Vector / RAG:** do not use the VSS extension as a knowledge index. Decision and comparison with Lance and pgvector in [`VECTOR_INDEX_LANCE_DUCKDB.md`](VECTOR_INDEX_LANCE_DUCKDB.md) (2026-10-28).
 > **Audience:** OSS architecture / AI agent decisions
-> **Related:** [`ARCHITECTURE.md`](../ARCHITECTURE.md) §1 (principles), [`AGENTS.md`](../AGENTS.md) §1–§7, [`docs/KNOWLEDGE_SOURCES_PLAN.md`](KNOWLEDGE_SOURCES_PLAN.md), [`docs/EINO_RESEARCH_AND_PLAN.md`](EINO_RESEARCH_AND_PLAN.md) §E5, [`TODO.md`](../PUBLIC_ROADMAP.md).
+> **Related:** [`ARCHITECTURE.md`](../ARCHITECTURE.md) §1 (principles), [`AGENTS.md`](../AGENTS.md) §1–§7, `docs/KNOWLEDGE_SOURCES_PLAN.md`, `docs/EINO_RESEARCH_AND_PLAN.md` §E5, [`TODO.md`](../PUBLIC_ROADMAP.md).
 
 ---
 
@@ -486,7 +486,6 @@ All three respect subsidiarity: each capability activates only if operator confi
 - `docs/KNOWLEDGE_SOURCES_PLAN.md` L33 — connector roadmap; Snowflake/BigQuery/Databricks listed as target.
 - `docs/EINO_RESEARCH_AND_PLAN.md` §E5 — per-agent `rag_mode`; inspiration for `query_mode` (sql | vector | graph | hybrid).
 - `TODO.md` L70, L88 — Text-to-SQL pending.
-- `STATUS.md` §Dev operations — natural place for DuckDB note.
 - `gratia-backend/internal/tools/{graph,search}.go` — agent tool pattern with validation + metrics + traces.
 - `gratia-backend/internal/datasources/probe.go` — SQL validation + safe read pattern.
 

@@ -3,7 +3,7 @@
 Guide for **schools, NGOs, and SMBs** deploying GratiaMesh with data sovereignty and pedagogical oversight.  
 Rough time: **< 30 min** to first RAG chat (after `make dev`).
 
-Related: [`ETHICAL_USE.md`](ETHICAL_USE.md) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`presets/education/`](../presets/education/) · [`STATUS.md`](../STATUS.md)
+Related: [`ETHICAL_USE.md`](ETHICAL_USE.md) · [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) · [`presets/education/`](../presets/education/)
 
 ---
 
@@ -78,7 +78,7 @@ Until G1 the product still has `admin`/`user`. The permissions plan maps the cla
 | Teacher | `developer` (+ trim) or **custom** role | `teachers` | `/admin` knowledge + agents |
 | Student | `operator` | `students` / `class-*` | `/app` only |
 
-Detail: [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) **§1** (grill: no system `teacher` role in P0). Quotas by role/group: §6.
+Detail: `PLAN_RBAC_AND_KEYCLOAK.md` **§1** (grill: no system `teacher` role in P0). Quotas by role/group: §6.
 
 ---
 
@@ -115,7 +115,7 @@ GratiaMesh routes inference via **Bifrost**. For local models:
 2. Register the provider in Bifrost (`/v1/providers`).
 3. Select that LLM on the agent.
 
-Reduces cloud dependency and cost; requires adequate hardware. Detail: [`docs/LLM_PROVIDERS_PLAN.md`](LLM_PROVIDERS_PLAN.md).
+Reduces cloud dependency and cost; requires adequate hardware. Detail: `docs/LLM_PROVIDERS_PLAN.md`.
 
 ---
 

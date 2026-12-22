@@ -4,7 +4,7 @@ Status: **in progress** — catalog `type=decisions` + OpenRouter Decisions prob
 
 Complexity: **M** / ~400–800 LOC (type + gateway + settings + 1 call site + UI picker) / medium risk (new HTTP surface, not Bifrost) / `llmutil`, `llmgateway`, `appsettings`, `agents` / verification: probe + golden `rag_mode` queries.
 
-Related: [`TEST_VPS_OVH.md`](TEST_VPS_OVH.md).
+Related: `TEST_VPS_OVH.md`.
 
 ---
 

@@ -1,7 +1,7 @@
 # GratiaMesh — Start here
 
 **Evaluators:** try the product with Docker Compose (no clone). **Contributors:** clone and change code.  
-Product story in plain language: root [`README.md`](../README.md). Feature depth: [`PRODUCT_MAP.md`](PRODUCT_MAP.md) · [`STATUS.md`](../STATUS.md).
+Product story in plain language: root [`README.md`](../README.md). Feature depth: [`PRODUCT_MAP.md`](PRODUCT_MAP.md).
 
 ---
 

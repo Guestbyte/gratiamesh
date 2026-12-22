@@ -297,7 +297,7 @@ Examples:
 ## 11. Cross references
 
 - P0 §11.8 — SOC2/ISO27001 cost analysis.
-- [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) — required for `ACCESS_CONTROL.md`.
+- `PLAN_RBAC_AND_KEYCLOAK.md` — required for `ACCESS_CONTROL.md`.
 - [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) — business model + segmentation.
 - PUBLIC_ROADMAP / research #6 — updated entry.
 - External:

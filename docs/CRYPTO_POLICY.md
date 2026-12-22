@@ -1,6 +1,6 @@
 # Crypto policy
 
-How GratiaMesh seals secrets at rest. Complements [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md) and [`PLAN_ENCRYPTION_AT_REST.md`](PLAN_ENCRYPTION_AT_REST.md).
+How GratiaMesh seals secrets at rest. Complements `PLAN_DATA_LAYER_STORAGE.md` and `PLAN_ENCRYPTION_AT_REST.md`.
 
 ## What is sealed
 

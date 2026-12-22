@@ -3,7 +3,7 @@
 > **Status:** recommendation (not implemented)
 > **Date:** 2026-10-28
 > **Audience:** architecture decision for knowledge RAG
-> **Related:** [`PLAN_KNOWLEDGE_VECTOR_ISOLATION.md`](PLAN_KNOWLEDGE_VECTOR_ISOLATION.md) (implementation plan) · [`DUCKDB_OPPORTUNITIES.md`](DUCKDB_OPPORTUNITIES.md) · [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) · [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md) · [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)
+> **Related:** `PLAN_KNOWLEDGE_VECTOR_ISOLATION.md` (implementation plan) · [`DUCKDB_OPPORTUNITIES.md`](DUCKDB_OPPORTUNITIES.md) · `PLAN_VECTOR_STORE_PROVIDERS.md` · `PLAN_DATA_LAYER_STORAGE.md` · `PLAN_POSTGRES_18.md`
 
 The question is whether knowledge retrieval can move off `pgvector` and be read from a Lance or DuckDB file on S3, and whether Lance adds anything that Parquet plus a DuckDB index does not cover.
 
@@ -351,7 +351,7 @@ That does not make the file the chat index.
 
 HNSW inside Postgres process, SQL filter, join to chunk, backup and replica same as other data. Pinned image: `pgvector/pgvector:0.8.6-pg18`.
 
-Practical limit cited in [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md): on the order of 10M vectors before HNSW and table size dominate. Gratia’s target (integrators, edu, NGOs) is below that.
+Practical limit cited in `PLAN_VECTOR_STORE_PROVIDERS.md`: on the order of 10M vectors before HNSW and table size dominate. Gratia’s target (integrators, edu, NGOs) is below that.
 
 Concrete, cheap gap: HNSW is global per model, and the query filters `knowledge_id` after. On large corpus with small knowledge, index returns neighbors the filter discards. pgvector 0.8 fixes that with `hnsw.iterative_scan` (`strict_order` or `relaxed_order`) in the same transaction as `hnsw.ef_search`. Gratia does not set it yet. That is a local change in `vectorrepo`, not a new engine.
 
@@ -444,7 +444,7 @@ Keep **one online index: PostgreSQL + pgvector**. Gratia RAG’s differentiator 
 
 DuckDB stays where it is: SQL on tabular files and, if needed someday, SQL client to a Lance dataset. **Do not enable VSS in production.**
 
-Reserve Lance as **worker spill format**, one dataset per knowledge on SeaweedFS, the day size or multimodal justifies it. Not as provider number nine beside Qdrant and Milvus (catalog in [`PLAN_VECTOR_STORE_PROVIDERS.md`](PLAN_VECTOR_STORE_PROVIDERS.md) §3 still unbuilt, not next step).
+Reserve Lance as **worker spill format**, one dataset per knowledge on SeaweedFS, the day size or multimodal justifies it. Not as provider number nine beside Qdrant and Milvus (catalog in `PLAN_VECTOR_STORE_PROVIDERS.md` §3 still unbuilt, not next step).
 
 | Item | Complexity | Change | Risk | Surface | Verification |
 |------|-------------|--------|--------|------------|--------------|

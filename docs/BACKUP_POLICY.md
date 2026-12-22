@@ -1,6 +1,6 @@
 # Backup policy
 
-What a restore must bring back, and what a backup must not leak. Operational companion to [`PLAN_DATA_LAYER_STORAGE.md`](PLAN_DATA_LAYER_STORAGE.md).
+What a restore must bring back, and what a backup must not leak. Operational companion to `PLAN_DATA_LAYER_STORAGE.md`.
 
 ## Scope
 

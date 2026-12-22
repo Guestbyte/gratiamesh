@@ -29,7 +29,7 @@ This document defines GratiaMesh’s commercial and license model (Go + Bifrost 
 |-----------------------------|----------------------------------------|----------------|
 | “I publish my team’s knowledge and the agent answers with verifiable citations” | Hybrid RAG (pgvector + pg_trgm + RRF) + `require_rag_citation` | ✅ |
 | “I control what each agent spends and who uses it, without billing surprises” | FinOps: `token_quota`, `agents.run_budget`, `usage_log` per agent/user | ✅ |
-| “In 30 minutes I have GratiaMesh running locally without cloning the repo” | `deploy/compose` + `install-compose.sh` + wizard (P0/P1) | 📋 [`PLAN_ADOPTION_ONE_COMMAND.md`](PLAN_ADOPTION_ONE_COMMAND.md) |
+| “In 30 minutes I have GratiaMesh running locally without cloning the repo” | `deploy/compose` + `install-compose.sh` + wizard (P0/P1) | 📋 `PLAN_ADOPTION_ONE_COMMAND.md` |
 | “An admin copilot operates the platform, not just chats” | `gratia-assistant` + `tool_type=platform` tools (`gm_*`) + `audit_events` | ✅ |
 | “I deploy in my own environment without depending on someone else’s cloud” | Self-host k3s-dev + bare-metal/binary plan (P0) | ⏳ |
 | “I integrate my existing tools as sources” | Knowledge connectors: files/s3/drive/git/web/rss/graph/microsoft365 | ✅ |
@@ -106,7 +106,7 @@ In regulated sectors (CISO/GRC) they do not pay to *compile code*: they pay for 
 
 - **Go platform** (monorepo): **api** pods (~25 MB distroless) with REST `/api/v1`, inference `/v1/chat/completions` (OpenAI-compatible), **eino** orchestration, embedded Astro UI; **worker** pods for background jobs and ingest.
 - **Bifrost OSS:** LLM gateway with shared PostgreSQL.
-- **PostgreSQL 18:** data, pgvector, pg_trgm (RRF), queue, DLQ (pin `pgvector/pgvector:0.8.6-pg18`; see [`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)).
+- **PostgreSQL 18:** data, pgvector, pg_trgm (RRF), queue, DLQ (pin `pgvector/pgvector:0.8.6-pg18`; see `PLAN_POSTGRES_18.md`).
 - **Apache Tika:** document extraction (optional; internal extraction in worker).
 - **Typical deployment:** api + worker + bifrost + postgres + tika + seaweedfs (+ MCP sandboxes on demand).
 

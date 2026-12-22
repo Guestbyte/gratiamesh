@@ -38,4 +38,4 @@ Console → Settings → Memory, or `PUT /api/v1/admin/memory/settings` with `"e
 
 **Operator happy path and troubleshooting:** [`MEMORY_HAPPY_PATH.md`](MEMORY_HAPPY_PATH.md).
 
-See [`PLAN_SHARED_AGENT_MEMORY_EXECUTION.md`](PLAN_SHARED_AGENT_MEMORY_EXECUTION.md) for gates and deferred work (Helm chart, E2E, HITL).
+See `PLAN_SHARED_AGENT_MEMORY_EXECUTION.md` for gates and deferred work (Helm chart, E2E, HITL).

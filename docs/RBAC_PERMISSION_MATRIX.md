@@ -1,7 +1,7 @@
 # RBAC — Permission matrix (resources × roles × forms)
 
 > **Living document** (grill 2026-08-30: option **B**). Source of truth for the expanded catalog and **form/action → permission** mapping.  
-> Parent plan: [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md).  
+> Parent plan: `PLAN_RBAC_AND_KEYCLOAK.md`.  
 > **Scope:** permissions **per resource type** (global on the instance), not ACL per `resource_id` (#6).
 
 **Status:** complete draft for P0 seed + high-risk splits; refine field-by-field during P0b.
@@ -342,6 +342,6 @@ Without `ui.admin_access` → hard redirect out of `/admin` (except agreed end-u
 
 ## 8. References
 
-- [`PLAN_RBAC_AND_KEYCLOAK.md`](PLAN_RBAC_AND_KEYCLOAK.md) — grill decisions + phases  
+- `PLAN_RBAC_AND_KEYCLOAK.md` — grill decisions + phases  
 - UI: `gratia-frontend/public/lib/admin/{shell,knowledge,sandboxes}.js` · pages `admin/discover/*` · `admin/build/*`  
 - Avatars: plan §1 · GTM §2.1  
