@@ -428,4 +428,4 @@ details p { padding: 0 22px 18px; margin: 0; color: var(--muted); }
   .footer-grid { grid-template-columns: 1fr; }
   .btn { width: 100%; justify-content: center; }
   .hero-cta { flex-direction: column; }
-}
+}.hero-surfaces { font-size: 0.9rem; color: var(--muted); margin: -12px 0 18px; }
