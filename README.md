@@ -15,6 +15,17 @@
 
 ---
 
+## Where teams use GratiaMesh
+
+- **Internal knowledge & SOP assistant (Engineering, Legal, HR, Support):** Give teams instant answers grounded in Git repos, Drive/SharePoint, PDFs, and internal runbooks — with mandatory source citations and zero documents leaving your infrastructure.
+- **Governed analytics & KPI copilot (Finance, Ops, Data teams):** Let business users ask questions about revenue, SLAs, or operational metrics backed by certified Gold definitions and glossaries — eliminating conflicting numbers and invented formulas.
+- **Sovereign AI gateway for regulated environments (Public sector, Healthcare, Financial services):** Run multi-provider AI agents inside your own VPC or on-prem cluster with per-team budgets, access policies, and full audit trails stored in your PostgreSQL.
+- **Sandboxed IT & DevOps automation (Platform, IT, Security teams):** Connect internal APIs and MCP tools in isolated sandboxes so agents can triage tickets, inspect datasets, or run routine checks within explicit permission boundaries.
+- **Pre-production AI evaluation (Product & ML teams):** Test prompt, model, and knowledge updates against your own golden datasets before release — using the exact same agent definition in evaluation and in production.
+- **Self-hosted assistants for education & NGOs (Schools, Universities, Nonprofits):** Deploy curriculum-grounded tutors or public-records assistants on modest hardware with no per-seat SaaS lock-in.
+
+---
+
 ## Why GratiaMesh exists
 
 Most AI tools force a bad trade-off: hand your organization's knowledge to someone else's cloud, or stitch together fragile prototypes with no cost limits, no audit trail, and no proof they actually work.
