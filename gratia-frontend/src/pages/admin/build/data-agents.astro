@@ -170,7 +170,7 @@ export const prerender = true;
 
           <label class="g2-field g2-field--span">
             <span class="g2-field__label" x-text="t('dataAgents.validator', 'Validator (JSON, optional)')"></span>
-            <textarea x-model="form.validator" rows="2" :placeholder="t('dataAgents.validatorPlaceholder', '{\"max_rows\":1000,\"max_query_time_ms\":5000}')" class="g2-input g2-cell-mono" data-testid="v2-data-agents-form-validator"></textarea>
+            <textarea x-model="form.validator" rows="2" :placeholder="t('dataAgents.validatorPlaceholder', '{&quot;max_rows&quot;:1000,&quot;max_query_time_ms&quot;:5000}')" class="g2-input g2-cell-mono" data-testid="v2-data-agents-form-validator"></textarea>
           </label>
 
           <div class="g2-switch-row">
@@ -251,7 +251,6 @@ export const prerender = true;
         </footer>
       </div>
     </div>
-  </div>
   </div>
 
   <script is:inline>
