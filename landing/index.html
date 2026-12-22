@@ -164,23 +164,33 @@
         <div class="pillars">
           <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="19" cy="16" r="3"/></svg>
-            <h3 data-i18n="cap1.title">Cited knowledge &amp; hybrid RAG</h3>
-            <p data-i18n="cap1.body">Ingest Git, Drive/SharePoint, PDFs and the web. Vector (pgvector) + text search fused with RRF; every answer cites its source fragment.</p>
+            <h3 data-i18n="cap1.title">Hybrid RAG &amp; multi-source sync</h3>
+            <p data-i18n="cap1.body">PDFs, Office docs, Git repos, web crawl, RSS, S3 and SharePoint. Apache Tika extraction, incremental reindexing and pgvector + full-text hybrid search with inline citations.</p>
           </article>
           <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10h10"/><path d="M19 5l3-3"/></svg>
             <h3 data-i18n="cap2.title">Certified Gold semantic catalog</h3>
-            <p data-i18n="cap2.body">Glossary terms and metric data products with formula, grain and anchors, so agents use governed definitions instead of inventing KPIs.</p>
+            <p data-i18n="cap2.body">Glossary terms and metric data products with formula, grain, anchors and owner. CertifyGate enforces governed definitions so agents never invent KPIs.</p>
           </article>
           <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
-            <h3 data-i18n="cap3.title">Agents with AI Memory &amp; MCP sandboxes</h3>
-            <p data-i18n="cap3.body">Persistent cross-session AI Memory, tool allowlists and MCP tools executed in isolated sandboxes.</p>
+            <h3 data-i18n="cap3.title">Agents, AI Memory &amp; DuckDB analytics</h3>
+            <p data-i18n="cap3.body">Multi-agent workspaces, persistent cross-session AI Memory, local CSV/Parquet analytics with DuckDB, streaming chat (SSE), OpenAI-compatible API and <code>gratiamesh-cli</code>.</p>
           </article>
           <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-            <h3 data-i18n="cap4.title">Multi-provider routing &amp; cost control</h3>
-            <p data-i18n="cap4.body">OpenAI, Anthropic, Gemini, OpenRouter or local Ollama — directly or through an optional Bifrost gateway. Per-team budgets, cost attribution and full audit logs.</p>
+            <h3 data-i18n="cap4.title">Sandboxed MCP tools &amp; async jobs</h3>
+            <p data-i18n="cap4.body">Connect internal APIs and MCP tools inside isolated execution sandboxes (<code>mcp-runner-py</code>) with scoped permissions, a background job queue, DLQ and webhooks.</p>
+          </article>
+          <article class="card pillar reveal">
+            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="19" cy="16" r="3"/></svg>
+            <h3 data-i18n="cap5.title">Pre-production evaluation suites</h3>
+            <p data-i18n="cap5.body">Benchmark prompts, models and retrieval against your own golden datasets before release — running the exact same agent definition in eval and production.</p>
+          </article>
+          <article class="card pillar reveal">
+            <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+            <h3 data-i18n="cap6.title">Multi-provider LLM routing &amp; FinOps</h3>
+            <p data-i18n="cap6.body">Use local models (Ollama, vLLM) or cloud providers directly — or via optional Bifrost — with per-team budgets, rate limits, fallback routing and token/cost tracking.</p>
           </article>
         </div>
       </div>
@@ -257,10 +267,12 @@ docker compose --profile memory up -d" aria-label="Copy command">Copy</button>
         <h2 class="section-title reveal" data-i18n="principles.title">Governance by design</h2>
         <p class="section-lead reveal" data-i18n="principles.lead">Governance isn't a settings page. It's the difference between an AI you can defend and one you can't.</p>
         <ul class="principles" role="list">
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⇄</span><div><h3 data-i18n="pr1.title">Sovereignty, zero lock-in</h3><p data-i18n="pr1.body">Your servers, your PostgreSQL, your choice of models — local or cloud.</p></div></li>
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">◔</span><div><h3 data-i18n="pr2.title">Budgets &amp; quotas</h3><p data-i18n="pr2.body">Daily budgets and quotas per user, team or agent, with a kill-switch.</p></div></li>
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⛨</span><div><h3 data-i18n="pr3.title">Approvals &amp; sandbox isolation</h3><p data-i18n="pr3.body">The LLM suggests, people decide: approvals for sensitive actions and tools isolated in sandboxes.</p></div></li>
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">≣</span><div><h3 data-i18n="pr4.title">Full audit &amp; pre-prod eval</h3><p data-i18n="pr4.body">Exportable usage and access events, plus evaluation on your datasets before go-live.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⇄</span><div><h3 data-i18n="pr1.title">Sovereignty, zero lock-in</h3><p data-i18n="pr1.body">Your servers, your PostgreSQL 18 + pgvector, your object storage (SeaweedFS/S3) and your choice of local or cloud models.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">◔</span><div><h3 data-i18n="pr2.title">Budgets, quotas &amp; kill-switch</h3><p data-i18n="pr2.body">Daily and monthly spend/token caps per user, team or agent, rate limiting and instant shutoff controls.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⛨</span><div><h3 data-i18n="pr3.title">Approvals &amp; sandbox isolation</h3><p data-i18n="pr3.body">Human-in-the-loop approvals for sensitive actions, plus isolated MCP sandboxes so tool execution never touches the host.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">≣</span><div><h3 data-i18n="pr4.title">Certified metric gates (CertifyGate)</h3><p data-i18n="pr4.body">Production metric products require formula, grain, anchors and a glossary link before certification, preventing silent KPI drift.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">✓</span><div><h3 data-i18n="pr5.title">Security hardening by default</h3><p data-i18n="pr5.body">Argon2id passwords, HTTP-only <code>SameSite=Strict</code> cookies, API key rotation, fail-closed auth and a production guard against default credentials.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">⚿</span><div><h3 data-i18n="pr6.title">Full audit trail &amp; pre-prod eval</h3><p data-i18n="pr6.body">Exportable usage, login and graph-mutation logs, paired with dataset-based evaluation before any agent goes live.</p></div></li>
         </ul>
       </div>
     </section>
@@ -320,6 +332,26 @@ curl -fsSL &quot;$GRATIA_URL/skills/gratia-operate/SKILL.md&quot; -o ~/.agents/s
         <details class="reveal">
           <summary data-i18n="faq5.q">Is it production-ready?</summary>
           <p data-i18n="faq5.a">Gateway, RAG, agents, the Gold catalog, AI Memory and evaluation work today (v0.21.0). See the <a href="https://github.com/Guestbyte/gratiamesh/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a> and the <a href="https://github.com/Guestbyte/gratiamesh/blob/main/PUBLIC_ROADMAP.md" target="_blank" rel="noopener">public roadmap</a> for what's next.</p>
+        </details>
+        <details class="reveal">
+          <summary data-i18n="faq6.q">Which LLM models are supported? Can I run local models?</summary>
+          <p data-i18n="faq6.a">OpenAI, Anthropic, Azure, Gemini, OpenRouter, Ollama and vLLM — directly or through optional Bifrost. Mix local and cloud models per agent.</p>
+        </details>
+        <details class="reveal">
+          <summary data-i18n="faq7.q">How does GratiaMesh prevent agents from inventing metrics or hallucinating?</summary>
+          <p data-i18n="faq7.a">Hybrid RAG with mandatory source citations, the Gold semantic catalog with certified formulas, grain and anchors, and golden-dataset evaluation before go-live.</p>
+        </details>
+        <details class="reveal">
+          <summary data-i18n="faq8.q">What data sources and tools can I connect?</summary>
+          <p data-i18n="faq8.a">PDFs and Office docs via Tika, Git repos, web crawl, RSS, S3/SeaweedFS, SharePoint/M365, DuckDB queries over CSV/Parquet, plus internal or external MCP tools in isolated sandboxes.</p>
+        </details>
+        <details class="reveal">
+          <summary data-i18n="faq9.q">How does it integrate with existing apps and developer workflows?</summary>
+          <p data-i18n="faq9.a">OpenAI-compatible API (<code>/v1/responses</code> and <code>/v1/chat/completions</code>), <code>gratiamesh-cli</code>, webhooks, and the <code>gratia-operate</code> skill for Cursor, Claude Code and Codex.</p>
+        </details>
+        <details class="reveal">
+          <summary data-i18n="faq10.q">How is this different from a ChatGPT wrapper or an agent coding framework?</summary>
+          <p data-i18n="faq10.a">Chat wrappers lack governance, data connectors and evals; code frameworks leave you building auth, budgets, storage, audit logs and UI from scratch. GratiaMesh ships the whole governed runtime in one Go binary + PostgreSQL.</p>
         </details>
       </div>
     </section>

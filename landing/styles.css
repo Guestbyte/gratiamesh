@@ -225,7 +225,7 @@ a:hover { color: var(--honey-hover); }
 .section-lead:first-of-type { margin-top: -20px; }
 
 /* ---------- Pillars ---------- */
-.pillars { display: grid; grid-template-columns: repeat(2, 1fr); gap: 22px; }
+.pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .card {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); padding: 28px; box-shadow: var(--shadow-card);
@@ -249,7 +249,7 @@ a:hover { color: var(--honey-hover); }
 }
 .step { text-align: center; position: relative; }
 .step-art { display: inline-block; margin-bottom: 10px; }
-.step-art img { width: 150px; }
+.step-art img { width: 150px; border-radius: 16px; }
 .step-num {
   display: inline-flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; border-radius: 50%;
@@ -285,7 +285,7 @@ a:hover { color: var(--honey-hover); }
 .terminal .cmt { color: #97876F; }
 .terminal .prompt { color: var(--honey); user-select: none; }
 .terminal .cmd { color: #E6C77F; font-weight: 500; }
-.terminal .ln { display: block; }
+.terminal .ln { display: inline; }
 #skill .terminal pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .terminal .ok { color: #A9C99A; }
 .copy-btn {
@@ -358,7 +358,7 @@ details p { padding: 0 22px 18px; margin: 0; color: var(--muted); }
 .final-grid {
   display: flex; align-items: center; gap: 40px; justify-content: center; text-align: left;
 }
-.final-grati img { width: 210px; }
+.final-grati img { width: 210px; border-radius: 16px; }
 .final-cta h2 { font-family: var(--font-display); font-size: clamp(1.9rem, 4vw, 2.7rem); margin-bottom: 10px; }
 .final-cta p { color: var(--muted); font-size: 1.08rem; margin-bottom: 24px; }
 
@@ -401,7 +401,7 @@ details p { padding: 0 22px 18px; margin: 0; color: var(--muted); }
   .hero-grid { grid-template-columns: 1fr; }
   .hero-visual { max-width: 640px; margin: 0 auto; }
   .topnav { display: none; }
-  .pillars { grid-template-columns: 1fr; }
+  .pillars { grid-template-columns: repeat(2, 1fr); }
   .workflow { grid-template-columns: 1fr; gap: 40px; }
   .workflow::before { display: none; }
   .quickstart-grid { grid-template-columns: 1fr; }
@@ -412,6 +412,7 @@ details p { padding: 0 22px 18px; margin: 0; color: var(--muted); }
   .final-grid { flex-direction: column; text-align: center; }
 }
 @media (max-width: 560px) {
+  .pillars { grid-template-columns: 1fr; }
   .hero { padding-top: 56px; }
   .section { padding: 60px 0; }
   .footer-grid { grid-template-columns: 1fr; }
