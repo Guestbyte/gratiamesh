@@ -3,19 +3,6 @@
 (function () {
   "use strict";
 
-  function demoLoginUrl() {
-    if (location.hostname === "guestbyte.github.io") {
-      return "https://gratiamesh.com/admin/login";
-    }
-    return "/admin/login";
-  }
-
-  function applyDemoLinks() {
-    document.querySelectorAll("[data-demo-href]").forEach(function (a) {
-      a.setAttribute("href", demoLoginUrl());
-    });
-  }
-
   function skillBase() {
     if (location.hostname === "guestbyte.github.io") {
       return "skills/";
@@ -36,13 +23,10 @@
   var STRINGS = {
     en: { "nav.how": "How it works", "nav.quickstart": "Quickstart", "nav.skill": "Agent skill", "nav.faq": "FAQ",
       "nav.cta": "Get started",
-      "nav.demo": "Live demo",
-      "hero.cta_demo": "Try the live demo",
       "hero.badge": "Apache-2.0 · open source · self-hosted",
       "hero.h1": "Connect your knowledge.<br>Govern your AI.",
       "nav.uc": "Use cases",
       "nav.cap": "Capabilities",
-      "hero.surfaces": "Use it from the Console <code>/admin</code> · end-user app <code>/app</code> · <code>gratiamesh-cli</code> · API <code>/v1/responses</code>",
       "uc.title": "Where teams use GratiaMesh",
       "uc.lead": "Real workloads, on infrastructure you control.",
       "uc1.title": "Internal knowledge &amp; SOP assistant",
@@ -68,8 +52,9 @@
       "cap4.title": "Multi-provider routing &amp; cost control",
       "cap4.body": "OpenAI, Anthropic, Gemini, OpenRouter or local Ollama — directly or through an optional Bifrost gateway. Per-team budgets, cost attribution and full audit logs.",
       "footer.changelog": "Changelog",
+      "hero.gh": "View on GitHub ↗",
       "hero.sub": "GratiaMesh turns your team’s documents, data, and internal tools into AI agents you run on your own infrastructure. Agents search company knowledge, answer data questions with certified metrics, remember context across sessions, and run tools safely — backed by a single Go binary, PostgreSQL, an OpenAI-compatible API, and strict limits on access, cost, and auditability.",
-      "hero.cta1": "Get started in 30 minutes",
+      "hero.cta1": "Get started",
       "chip.license": "Apache-2.0 license", "chip.pg": "PostgreSQL 18", "chip.api": "OpenAI-compatible API",
       "chip.local": "Local models supported", "chip.self": "Self-host · no cloud",
       "how.title": "How it works",
@@ -81,10 +66,9 @@
       "step3.title": "Deliver answers with citations",
       "step3.body": "Streaming chat (SSE), OpenAI-compatible API and evaluable agents. The mesh is ready.",
       "qs.title": "Get started",
-      "qs.body": "One command brings up the whole stack — api, worker, PostgreSQL with vectors and a TLS edge (the Bifrost LLM gateway is optional). Then log in and connect your first knowledge source.",
-      "qs.note": "~30 min to your first RAG chat after the stack is up · Docker Compose + ~4 GB RAM · first build 2–4 min",
-      "skill.title": "Operate with an agent",
-      "skill.body": "Install the <code>gratia-operate</code> skill so Cursor, Claude Code, or another external agent can connect to your instance. It uses the <code>gratiamesh</code> CLI when present, otherwise REST. Fetch the skill from the instance you operate — it matches that version.",
+      "qs.body": "No repo clone or build needed: download <code>docker-compose.yml</code>, generate a <code>.env</code> with your secrets, and run <code>docker compose --profile memory up -d</code>. Use LLM providers directly or add the optional Bifrost gateway.",
+      "skill.title": "Let your coding agent run GratiaMesh",
+      "skill.body": "Let Cursor, Claude Code, or Codex operate your GratiaMesh instance for you. Every running instance serves a single <code>SKILL.md</code> file with the exact CLI and REST instructions for its version — download it once into your agent's skills folder.",
       "skill.link": "Open SKILL.md",
       "skill.index": "Skill files",
       "principles.lead": "Governance isn't a settings page. It's the difference between an AI you can defend and one you can't.",
@@ -116,14 +100,11 @@
       "copy": "Copy", "copied": "Copied!"
     },
     es: { "nav.how": "Cómo funciona", "nav.quickstart": "Quickstart", "nav.skill": "Skill de agente", "nav.faq": "FAQ",
-      "nav.cta": "Empieza",
-      "nav.demo": "Demo en vivo",
-      "hero.cta_demo": "Probar la demo en vivo",
+      "nav.cta": "Empezar",
       "hero.badge": "Apache-2.0 · código abierto · self-hosted",
       "hero.h1": "Conecta tu conocimiento.<br>Gobierna tu IA.",
       "nav.uc": "Casos de uso",
       "nav.cap": "Capacidades",
-      "hero.surfaces": "Úsalo desde la Consola <code>/admin</code> · app de usuario <code>/app</code> · <code>gratiamesh-cli</code> · API <code>/v1/responses</code>",
       "uc.title": "Dónde usan GratiaMesh los equipos",
       "uc.lead": "Casos reales, en infraestructura que controlas.",
       "uc1.title": "Asistente de conocimiento interno y SOP",
@@ -149,8 +130,9 @@
       "cap4.title": "Routing multi‑proveedor y control de coste",
       "cap4.body": "OpenAI, Anthropic, Gemini, OpenRouter u Ollama local — directo o mediante un gateway Bifrost opcional. Presupuestos por equipo, atribución de coste y auditoría completa.",
       "footer.changelog": "Changelog",
+      "hero.gh": "Ver en GitHub ↗",
       "hero.sub": "GratiaMesh convierte los documentos, datos y herramientas internas de tu equipo en agentes de IA que ejecutas en tu propia infraestructura. Los agentes buscan en el conocimiento de la empresa, responden preguntas de datos con métricas certificadas, recuerdan el contexto entre sesiones y ejecutan herramientas de forma segura — sobre un único binario Go, PostgreSQL, una API compatible con OpenAI y límites estrictos de acceso, coste y auditoría.",
-      "hero.cta1": "Empieza en 30 minutos",
+      "hero.cta1": "Empezar",
       "chip.license": "Licencia Apache-2.0", "chip.pg": "PostgreSQL 18", "chip.api": "API compatible con OpenAI",
       "chip.local": "Modelos locales soportados", "chip.self": "Self-host · sin nube",
       "how.title": "Cómo funciona",
@@ -162,10 +144,9 @@
       "step3.title": "Entrega respuestas con citas",
       "step3.body": "Chat en streaming (SSE), API compatible con OpenAI y agentes evaluables. La malla está lista.",
       "qs.title": "Empieza",
-      "qs.body": "Un comando levanta todo el stack — api, worker, PostgreSQL con vectores y un borde TLS (el gateway LLM Bifrost es opcional). Luego inicia sesión y conecta tu primera fuente de conocimiento.",
-      "qs.note": "~30 min hasta tu primer chat con RAG tras levantar el stack · Docker Compose + ~4 GB RAM · primer build 2–4 min",
-      "skill.title": "Opera con un agente",
-      "skill.body": "Instala la skill <code>gratia-operate</code> para que Cursor, Claude Code u otro agente externo se conecte a tu instancia. Usa el CLI <code>gratiamesh</code> si está en el PATH; si no, REST. Descarga la skill de la instancia que operas: coincide con esa versión.",
+      "qs.body": "Sin clonar el repo ni compilar: descarga <code>docker-compose.yml</code>, genera un <code>.env</code> con tus secretos y ejecuta <code>docker compose --profile memory up -d</code>. Usa proveedores LLM directamente o añade el gateway Bifrost opcional.",
+      "skill.title": "Deja que tu agente de código opere GratiaMesh",
+      "skill.body": "Deja que Cursor, Claude Code o Codex operen tu instancia de GratiaMesh por ti. Cada instancia en marcha sirve un único fichero <code>SKILL.md</code> con las instrucciones exactas de CLI y REST para su versión — descárgalo una vez en la carpeta de skills de tu agente.",
       "skill.link": "Abrir SKILL.md",
       "skill.index": "Ficheros de la skill",
       "principles.lead": "La gobernanza no es una página de ajustes. Es la diferencia entre una IA que puedes defender y una que no.",
@@ -221,7 +202,6 @@
 
   var lang = initialLang();
   applyLang(lang);
-  applyDemoLinks();
   applySkillLinks();
 
   var langBtn = document.getElementById("lang-toggle");
@@ -248,8 +228,7 @@
   });
 
   /* ---------- Copy button ---------- */
-  var copyBtn = document.querySelector(".copy-btn");
-  if (copyBtn) copyBtn.addEventListener("click", function () {
+  document.querySelectorAll(".copy-btn").forEach(function (copyBtn) { copyBtn.addEventListener("click", function () {
     var text = copyBtn.getAttribute("data-copy") || "";
     function done() {
       copyBtn.classList.add("copied");
@@ -263,7 +242,23 @@
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, done);
     } else { done(); }
-  });
+  }); });
+
+  /* ---------- Lightbox ---------- */
+  var lb = document.getElementById("img-lightbox");
+  if (lb) {
+    var lbImg = lb.querySelector("img");
+    var closeLb = function () { lb.hidden = true; lbImg.removeAttribute("src"); };
+    document.querySelectorAll("#use-cases img[data-full]").forEach(function (img) {
+      img.addEventListener("click", function () {
+        lbImg.src = img.getAttribute("data-full");
+        lbImg.alt = img.alt;
+        lb.hidden = false;
+      });
+    });
+    lb.addEventListener("click", function (e) { if (e.target !== lbImg) closeLb(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !lb.hidden) closeLb(); });
+  }
 
   /* ---------- Scroll reveals ---------- */
   var reveals = document.querySelectorAll(".reveal");
