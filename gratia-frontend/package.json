@@ -16,7 +16,7 @@
     "@astrojs/alpinejs": "^1.0.0",
     "@tailwindcss/vite": "^4.2.1",
     "alpinejs": "^3.16.2",
-    "astro": "^6.4.8",
+    "astro": "^7.4.7",
     "tailwindcss": "^4.2.1"
   },
   "devDependencies": {
