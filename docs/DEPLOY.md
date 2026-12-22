@@ -61,7 +61,7 @@ Unknown values cause `log.Fatalf` on startup.
 
 **Naming convention (ver `DATA_AGENT_PLAN.md` §2.1 y §2.7):**
 
-The monorepo builds the same binary con dos **build tags** variants. Each build tag produces a different Docker image. **Role (api/worker) is selected at build time**, not at runtime.
+The monorepo builds the same binary with two **build tags** variants. Each build tag produces a different Docker image. **Role (api/worker) is selected at build time**, not at runtime.
 
 | Imagen | Build tag | CGO | Base | Contenido |
 |--------|-----------|-----|------|-----------|
@@ -72,20 +72,20 @@ The monorepo builds the same binary con dos **build tags** variants. Each build 
 
 | Modo | Chart values | Images used | Description |
 |------|--------------|-----------------|-------------|
-| `prod` (default) | `values.yaml + values-prod-api.yaml` | `gratiamesh-api:[VERSION]` + `gratiamesh-worker:[VERSION]` | 2 deployments separados, high performance, distroless on api. |
-| `lite` | `values.yaml + values-lite.yaml` | `gratiamesh-worker:[VERSION]` (single-binary) | 1 deployment with everything, CGO=1 (libstdc++), DuckDB embebido. Edge/education/dev. |
+| `prod` (default) | `values.yaml + values-prod-api.yaml` | `gratiamesh-api:[VERSION]` + `gratiamesh-worker:[VERSION]` | 2 separate deployments, high performance, distroless on api. |
+| `lite` | `values.yaml + values-lite.yaml` | `gratiamesh-worker:[VERSION]` (single-binary) | 1 deployment with everything, CGO=1 (libstdc++), embedded DuckDB. Edge/education/dev. |
 | `dev` | `values.yaml + values-dev.yaml` | `golang:1.26-alpine` (runtime) + bind-mount of source code | No custom image. Compiles in the pod. No live-reload (via cached `go run`/`go build` in `/tmp`). |
 | `dev + air` (live-reload) | `values.yaml + values-dev.yaml` + `gratiamesh-dev:dev` | `gratiamesh-dev:dev` (Dockerfile.dev) + bind-mount of source code | Local image with air pre-installed. Requires `sudo ./import-image.sh gratiamesh-dev:dev`. |
 
-**Typical sizes** (medidos con `make docker-build` en k3s-dev, 2026-07-04):
+**Typical sizes** (measured with `make docker-build` on k3s-dev, 2026-07-04):
 
 | Imagen | Measured size | Notes |
 |--------|---------------|-------|
-| `gratiamesh-api:[VERSION]` | **63 MB** | `gcr.io/distroless/static-debian12:nonroot` + UI Astro embebida. CGO=0, `-tags api`. Build con `golang:1.26-alpine`. |
-| `gratiamesh-worker:[VERSION]` | **146 MB** | `debian:bookworm-slim` + libstdc++6. CGO=1, `-tags worker`. Build con `golang:1.26-bookworm` (glibc) para coherencia con el runtime. ~80 MB extra vienen del base image, no del binario. |
+| `gratiamesh-api:[VERSION]` | **63 MB** | `gcr.io/distroless/static-debian12:nonroot` + embedded Astro UI. CGO=0, `-tags api`. Built with `golang:1.26-alpine`. |
+| `gratiamesh-worker:[VERSION]` | **146 MB** | `debian:bookworm-slim` + libstdc++6. CGO=1, `-tags worker`. Built with `golang:1.26-bookworm` (glibc) for runtime consistency. ~80 MB extra comes from the base image, not the binary. |
 | `gratiamesh-dev:dev` | **~300 MB** | `golang:1.26-alpine` + air + binario cacheado. |
 
-El binario Go suelto (`make build` → `bin/gratia`) ronda **~16 MB** (CGO=0). En dev no se empaqueta en imagen custom: se compila dentro del pod (o desde el `Dockerfile.dev`).
+The standalone Go binary (`make build` → `bin/gratia`) is **~16 MB** (CGO=0). In dev it is not packaged in a custom image: it compiles inside the pod (or from `Dockerfile.dev`).
 
 **Production build** (from the repo root, with root `Dockerfile` or `gratia-backend/Dockerfile` — equivalent):
 
@@ -112,10 +112,10 @@ make docker-build-worker # gratiamesh-worker only
 ```bash
 cd deploy/k3s-dev
 make build   # = make docker-build + frontend-embed + import-image
-make prod    # = build + helm upgrade con gratiamesh-api + gratiamesh-worker
+make prod    # = build + helm upgrade with gratiamesh-api + gratiamesh-worker
 ```
 
-**Build dev** (con air + bind-mount, opcional):
+**Build dev** (with air + bind-mount, optional):
 
 ```bash
 docker build \
@@ -137,7 +137,7 @@ sudo ./deploy/k3s-dev/import-image.sh gratiamesh-dev:dev
 
 ## Cluster consumption (k3s, local dev)
 
-Measured with `make dev` (`values-dev.yaml`), namespace `gratiamesh`, pods estables con air (no active compile), **2026-07-03**.
+Measured with `make dev` (`values-dev.yaml`), namespace `gratiamesh`, steady pods with air (no active compile), **2026-07-03**.
 
 ### CPU and memory (pods)
 
@@ -176,7 +176,7 @@ kubectl get deploy,sts -n gratiamesh \
 | PVC PostgreSQL | 5 Gi provisioned | ~50–200 Mi empty; ~200 Mi after seed |
 | PVC SeaweedFS | 20 Gi provisioned | ~10–50 Mi empty; **several Gi** tras `make seed` (knowledge) |
 | k3s images (containerd) | ~2–3 Gi | `golang:1.26-alpine`, `pgvector`, Bifrost, SeaweedFS, Tika |
-| Bind-mount `~/go/pkg/mod` | 2–7 Gi on host | Compartido api/worker; crece con dependencias |
+| Bind-mount `~/go/pkg/mod` | 2–7 Gi on host | Shared api/worker; grows with dependencies |
 | Bind-mount `~/.cache/go-build` | 0.5–1 Gi on host | Go build cache |
 | Fuente `gratia-backend/` | ~200 Mi | Repo on host |
 
@@ -193,7 +193,7 @@ du -sh ~/go/pkg/mod ~/.cache/go-build
 
 ---
 
-## Consumo del cluster (k3s, prod local)
+## Cluster usage (k3s, local prod)
 
 Measured with `make prod` (`values-prod.yaml`: 2× api, 2× worker), namespace `gratiamesh-prod`, idle without active load.
 
@@ -204,7 +204,7 @@ Measured with `make prod` (`values-prod.yaml`: 2× api, 2× worker), namespace `
 | gratiamesh-api | 2 | 50m / 128Mi | 500m / 384Mi | ~2m CPU · ~17Mi RAM |
 | gratiamesh-worker | 2 | 50m / 128Mi | 500m / 384Mi | ~2m CPU · ~17Mi RAM |
 | postgres | 1 | 100m / 256Mi | 500m / 768Mi | ~4m CPU · ~150Mi RAM |
-| bifrost | 1 | 50m / 128Mi | 500m / 512Mi | picos CPU · ~160Mi RAM |
+| bifrost | 1 | 50m / 128Mi | 500m / 512Mi | CPU spikes · ~160Mi RAM |
 | seaweedfs | 1 | 50m / 64Mi | 300m / 384Mi | ~3m CPU · ~30Mi RAM |
 | tika (`latest-full`) | 1 | 50m / 256Mi | 500m / 768Mi | ~4m CPU · ~136Mi RAM |
 
@@ -223,8 +223,8 @@ kubectl exec -n gratiamesh-prod gratiamesh-prod-seaweedfs-0 -- du -sh /data
 
 | Volume | PVC (greenfield) | Empty | After `make seed` |
 |---------|------------------|-------|------------------|
-| PostgreSQL | 5 Gi | ~50–150 Mi | crece con embeddings |
-| SeaweedFS | 10 Gi | ~10–50 Mi | crece con uploads (demo: several Gi) |
+| PostgreSQL | 5 Gi | ~50–150 Mi | grows with embeddings |
+| SeaweedFS | 10 Gi | ~10–50 Mi | grows with uploads (demo: several Gi) |
 
 **Recommended node disk:** ≥20 Gi free (PVC + images + margin). PVCs **do not shrink** in-place; `make prod-clean` + reinstall to change size.
 
@@ -232,9 +232,9 @@ kubectl exec -n gratiamesh-prod gratiamesh-prod-seaweedfs-0 -- du -sh /data
 
 ## Cloud production sizing
 
-> **Disclaimer:** **indicative** figures, based on workload measured en `make prod` (~450 m CPU / ~1.2 Gi RAM in *requests*, ~3.5 vCPU / ~3.2 Gi RAM in *limits*, +15 Gi PVC, Tika con OCR incluido). **Prices as of 2026-08** (USD/mes, on-demand, without reservations or Savings Plans). Validate with the provider calculator before any deploy.
+> **Disclaimer:** **indicative** figures, based on workload measured in `make prod` (~450 m CPU / ~1.2 Gi RAM in *requests*, ~3.5 vCPU / ~3.2 Gi RAM in *limits*, +15 Gi PVC, Tika with OCR included). **Prices as of 2026-08** (USD/month, on-demand, without reservations or Savings Plans). Validate with the provider calculator before any deploy.
 
-El chart Helm de `deploy/k3s-dev/helm/gratiamesh/` es portable: cualquier cluster Kubernetes 1.30+ deploys with `helm upgrade --install` y los mismos `values-*.yaml`. Sizing boils down to three questions: (a) **how many nodes?**, (b) **which SKU per node?**, (c) **which storage class?**
+The Helm chart in `deploy/k3s-dev/helm/gratiamesh/` is portable: any Kubernetes 1.30+ cluster deploys with `helm upgrade --install` and the same `values-*.yaml`. Sizing boils down to three questions: (a) **how many nodes?**, (b) **which SKU per node?**, (c) **which storage class?**
 
 ### Reference workload (what nodes must run)
 
@@ -244,75 +244,75 @@ Sum of *requests* (what the scheduler reserves) and *limits* (ceiling) on baseli
 |---|---|---|---|---|---|
 | `gratiamesh-api` | 2 | 50 m / 128 Mi | 500 m / 384 Mi | — | Distroless, CGO=0, ~63 MB |
 | `gratiamesh-worker` | 2 | 50 m / 128 Mi | 500 m / 384 Mi | — | Debian-slim, CGO=1, DuckDB |
-| `postgres` | 1 | 100 m / 256 Mi | 500 m / 768 Mi | **10 Gi** | StatefulSet, requiere SSD |
-| `bifrost` | 1 | 50 m / 128 Mi | 500 m / 512 Mi | — | Proxy LLM, picos de CPU |
+| `postgres` | 1 | 100 m / 256 Mi | 500 m / 768 Mi | **10 Gi** | StatefulSet, requires SSD |
+| `bifrost` | 1 | 50 m / 128 Mi | 500 m / 512 Mi | — | LLM proxy, CPU spikes |
 | `seaweedfs` | 1 | 50 m / 64 Mi | 300 m / 384 Mi | **5 Gi** | S3-compatible |
-| `tika` | 1 | 50 m / 256 Mi | 500 m / 768 Mi | — | `apache/tika:latest-full` con OCR |
+| `tika` | 1 | 50 m / 256 Mi | 500 m / 768 Mi | — | `apache/tika:latest-full` with OCR |
 | **Total** | **8 pods** | **~450 m / ~1.2 Gi** | **~3.5 vCPU / ~3.2 Gi** | **15 Gi** | |
 
 **Practical rules to convert this to nodes:**
 
 - **Tika with OCR** is heaviest on CPU/RAM when uploads run → always reserve at least **1 Gi RAM / 500 m CPU** per node that may host it.
-- **Postgres** needs SSD with low latency (<10 ms p99); in cloud use *managed disks* (Premium SSD v2 / gp3) y *StorageClass* con `volumeBindingMode: WaitForFirstConsumer`.
-- **SeaweedFS** tolera HDD pero penaliza latencia en lecturas; SSD recommended.
+- **Postgres** needs SSD with low latency (<10 ms p99); in cloud use *managed disks* (Premium SSD v2 / gp3) and a *StorageClass* with `volumeBindingMode: WaitForFirstConsumer`.
+- **SeaweedFS** tolerates HDD but penalizes read latency; SSD recommended.
 - Go binary is very RAM-efficient (~17 Mi per `api`/`worker` pod), but *limits* are high for spike headroom (mass embedding, RAG, analytical DuckDB).
-- Con el perfil HA (`values-prod-ha.yaml`) el HPA can scale api to 6 replicas and KEDA workers to 4 → size for **at least double** baseline if you enable HA.
+- With the HA profile (`values-prod-ha.yaml`), HPA can scale api to 6 replicas and KEDA workers to 4 → size for **at least double** baseline if you enable HA.
 
 ### Azure Kubernetes Service (AKS)
 
 **Official provider constraints (revisado 2026-07-13):**
-- System node pool: minimum **2 vCPU / 4 GiB RAM per node**, **minimum 2 nodos** (Microsoft recomienda **3** para HA). VMs serie B **not supported** en system pools.
+- System node pool: minimum **2 vCPU / 4 GiB RAM per node**, **minimum 2 nodes** (Microsoft recommends **3** for HA). B-series VMs are **not supported** in system pools.
 - User node pools: minimum **2 vCPU / 2 GiB RAM** per node.
 
 #### Baseline minimum "Production Economy" (single node pool)
 
-Recommended for GratiaMesh con basic HA profile:
+Recommended for GratiaMesh with the basic HA profile:
 
 | Resource | Configuration |
 |---|---|
-| **System + user node pool** | `Standard_D2ds_v5` (2 vCPU / 8 GiB), **3 nodos** (meets uptime SLA, tolerates 1 node down) |
+| **System + user node pool** | `Standard_D2ds_v5` (2 vCPU / 8 GiB), **3 nodes** (meets uptime SLA, tolerates 1 node down) |
 | **Disco OS** | Premium SSD v2, 64 Gi per node |
-| **StorageClass** | `managed-csi-premium` (Azure Disks, *WaitForFirstConsumer*) para Postgres/SeaweedFS |
-| **Postgres PVC** | 10 Gi, Premium SSD v2 (~3000 IOPS / 125 MiB/s incluidos) |
+| **StorageClass** | `managed-csi-premium` (Azure Disks, *WaitForFirstConsumer*) for Postgres/SeaweedFS |
+| **Postgres PVC** | 10 Gi, Premium SSD v2 (~3000 IOPS / 125 MiB/s included) |
 | **SeaweedFS PVC** | 5 Gi, Premium SSD v2 |
-| **Ingress** | Traefik (incluido) o Application Gateway Ingress Controller |
+| **Ingress** | Traefik (included) or Application Gateway Ingress Controller |
 | **Container Registry** | ACR (free for basic tier), push `gratiamesh-api:[VER]` y `gratiamesh-worker:[VER]` |
 
 **Indicative cost (westeurope, on-demand, 2026-08):**
-- 3 × D2ds_v5 ≈ **3 × $99 ≈ $297/mes** (compute)
-- 3 × 64 Gi Premium SSD v2 ≈ **3 × ~$30 ≈ $90/mes** (OS disk)
-- 15 Gi PVC prod ≈ **~$5–10/mes**
-- Load Balancer Standard ≈ **~$25/mes** + traffic
-- **Total compute + storage ≈ $400–450/mes** (before egress, Bifrost providers y logs)
+- 3 × D2ds_v5 ≈ **3 × $99 ≈ $297/mo** (compute)
+- 3 × 64 Gi Premium SSD v2 ≈ **3 × ~$30 ≈ $90/mo** (OS disk)
+- 15 Gi PVC prod ≈ **~$5–10/mo**
+- Load Balancer Standard ≈ **~$25/mo** + traffic
+- **Total compute + storage ≈ $400–450/mo** (before egress, Bifrost providers, and logs)
 
 > **Why not B-series:** Microsoft prohibits them in system pools due to unpredictable throttling. GratiaMesh tiene Postgres in-cluster — CPU throttling in production causes *connection refused* in cascade.
 
 #### HA with split pools (recommended for real SLA)
 
-| Pool | VM | Nodos | Role |
+| Pool | VM | Nodes | Role |
 |---|---|---|---|
 | `system` | `Standard_D2s_v5` (2 vCPU / 8 GiB) | 3 | kube-system, CoreDNS, Traefik |
 | `user-general` | `Standard_D2ds_v5` (2 vCPU / 8 GiB) | 2 (min) → 6 (HPA) | api, worker, bifrost, seaweedfs, tika |
-| `user-data` | `Standard_E2ds_v5` (2 vCPU / 16 GiB) | 2 | postgres (RAM extra para shared_buffers) |
+| `user-data` | `Standard_E2ds_v5` (2 vCPU / 16 GiB) | 2 | postgres (extra RAM for shared_buffers) |
 
 `Standard_DS4_v2` (4 vCPU / 14 GiB) o `Standard_D4ds_v5` (4 vCPU / 16 GiB) are roomier alternatives if you enable KEDA + heavy knowledge indexing from day one.
 
-**Indicative cost:** ~$500–700/mes compute + storage, before reservations. With 1-year Reserved Instances drops to ~$300–450/mes.
+**Indicative cost:** ~$500–700/mo compute + storage, before reservations. With 1-year Reserved Instances drops to ~$300–450/mo.
 
 #### Storage
 
-- **Premium SSD v2** is the default option in 2026: 3000 IOPS y 125 MiB/s incluidos, scales independently of size.
-- Postgres con 10 Gi y carga moderada is plenty; if indexing thousands of knowledge items, go to 20–50 Gi y provision extra IOPS (~3000 IOPS extra ≈ $15/mes).
-- Para SeaweedFS Premium SSD v2 or standard HDD if you prioritize cost over latency.
+- **Premium SSD v2** is the default option in 2026: 3000 IOPS and 125 MiB/s included, scales independently of size.
+- Postgres with 10 Gi and moderate load is plenty; if indexing thousands of knowledge items, go to 20–50 Gi and provision extra IOPS (~3000 extra IOPS ≈ $15/mo).
+- For SeaweedFS, use Premium SSD v2 or standard HDD if you prioritize cost over latency.
 
 ---
 
 ### Amazon Elastic Kubernetes Service (EKS)
 
 **Official constraints (reviewed 2026):**
-- No published technical minimum per node, pero AWS recommends avoiding nano/micro/small instances in production: kubelet + CNI + DaemonSets overhead eats too much of the node.
-- Nodos "good balance" for general production: **m6i/m6a/m7g .xlarge o .2xlarge** (4 vCPU / 16 GiB minimum per node).
-- gp3 baseline: **3000 IOPS / 125 MiB/s incluidos**, escalable hasta 80000 IOPS. **Usar instancias EBS-optimized** (todas las modernas lo son).
+- No published technical minimum per node, but AWS recommends avoiding nano/micro/small instances in production: kubelet + CNI + DaemonSets overhead eats too much of the node.
+- "Good balance" nodes for general production: **m6i/m6a/m7g .xlarge or .2xlarge** (4 vCPU / 16 GiB minimum per node).
+- gp3 baseline: **3000 IOPS / 125 MiB/s included**, scalable up to 80,000 IOPS. **Use EBS-optimized instances** (all modern ones are).
 
 #### Baseline minimum (Managed Node Groups)
 
@@ -321,21 +321,21 @@ Recommended for GratiaMesh con basic HA profile:
 | **Node group** | `m6i.large` (2 vCPU / 8 GiB) o `m7g.large` (2 vCPU / 8 GiB, Graviton) |
 | **Nodes** | 3 (EKS SLA, tolerates 1 failure) |
 | **Disco** | gp3 80 Gi per node, 3000 IOPS provisioned |
-| **StorageClass** | `gp3` con `volumeBindingMode: WaitForFirstConsumer` |
+| **StorageClass** | `gp3` with `volumeBindingMode: WaitForFirstConsumer` |
 | **Postgres PVC** | 10 Gi gp3 (~3000 IOPS included free) |
 | **SeaweedFS PVC** | 5 Gi gp3 |
-| **Container Registry** | ECR (~$0.10/GB/mes), `gratiamesh-api:[VER]` y `gratiamesh-worker:[VER]` |
+| **Container Registry** | ECR (~$0.10/GB/mo), `gratiamesh-api:[VER]` and `gratiamesh-worker:[VER]` |
 
 **Indicative cost (eu-west-1, on-demand, 2026-08):**
-- 3 × m6i.large ≈ **3 × $78 ≈ $234/mes** (compute)
-- 3 × 80 Gi gp3 ≈ **3 × ~$9 ≈ $27/mes** (disco)
-- 15 Gi PVC prod ≈ **~$5/mes**
-- NAT Gateway (1 AZ) ≈ **$33/mes** + traffic
-- **Total compute + storage ≈ $300–350/mes**
+- 3 × m6i.large ≈ **3 × $78 ≈ $234/mo** (compute)
+- 3 × 80 Gi gp3 ≈ **3 × ~$9 ≈ $27/mo** (disk)
+- 15 Gi PVC prod ≈ **~$5/mo**
+- NAT Gateway (1 AZ) ≈ **$33/mo** + traffic
+- **Total compute + storage ≈ $300–350/mo**
 
-> **Graviton (m7g.large)** cuts ~25% cost per vCPU y los ARM64 builds de `gratiamesh-{api,worker}` are already supported por el Dockerfile multi-stage. Para HA de Postgres en EKS, usa EBS gp3 en Multi-Attach **no** — Postgres needs an exclusive PVC.
+> **Graviton (m7g.large)** cuts ~25% cost per vCPU and ARM64 builds of `gratiamesh-{api,worker}` are already supported by the multi-stage Dockerfile. For Postgres HA on EKS, do **not** use EBS gp3 Multi-Attach — Postgres needs an exclusive PVC.
 
-#### HA con Karpenter (recommended para escalar bajo carga real)
+#### HA with Karpenter (recommended to scale under real load)
 
 Karpenter replaces Managed Node Groups + Cluster Autoscaler and allows on-demand family/size choice:
 
@@ -360,59 +360,59 @@ spec:
       nodeClassRef: { name: default }
 ```
 
-Minimum: **2 nodos m6i.large / m7g.large**. HA: 3 nodos. Karpenter provisions more nodes of the same type when api HPA or worker KEDA requests it.
+Minimum: **2 nodes m6i.large / m7g.large**. HA: 3 nodes. Karpenter provisions more nodes of the same type when api HPA or worker KEDA requests it.
 
-**Indicative cost HA:** ~$250–300/mes compute (Graviton, eu-west-1), ~$300–400 con Karpenter + Savings Plan 1 year.
+**Indicative cost HA:** ~$250–300/mo compute (Graviton, eu-west-1), ~$300–400 with Karpenter + 1-year Savings Plan.
 
 #### Storage
 
 - **gp3** is the modern gp2 replacement: lower price/GB, IOPS independent of size.
-- Postgres 10 Gi + 3000 IOPS incluidos ≈ **$1.15/mes**. If you need more (mass indexing), provisioned IOPS extra cuesta **$0.005/IOPS-mes** above 3000.
-- Snapshots EBS automatizados for Postgres backup: daily policy, retention 7–30 days (~$0.05/GB-mes).
+- Postgres 10 Gi + 3000 IOPS included ≈ **$1.15/mo**. If you need more (mass indexing), extra provisioned IOPS cost **$0.005/IOPS-mo** above 3000.
+- Automated EBS snapshots for Postgres backup: daily policy, 7–30 day retention (~$0.05/GB-mo).
 
 ---
 
-### Kubernetes "manual" sobre VPS (k3s single-node / multi-node)
+### Self-managed Kubernetes on VPS (k3s single-node / multi-node)
 
-Para entornos self-hosted (Hetzner Cloud, DigitalOcean, OVH, etc.) con k3s instalado a mano (`curl -sfL https://get.k3s.io | sh -`). **Restricciones oficiales k3s:**
+For self-hosted environments (Hetzner Cloud, DigitalOcean, OVH, etc.) with manually installed k3s (`curl -sfL https://get.k3s.io | sh -`). **Official k3s constraints:**
 - Server node minimum: **2 vCPU / 2 GiB RAM**; agente minimum: 1 vCPU / 512 MiB.
-- Servidor con un workload real consume ~1.6 GiB de RAM solo por el control plane (k3s + etcd embebido).
-- Storage: **SSD/NVMe obligatorio**. SD cards / eMMC no sirven para etcd.
-- HA requiere **minimum 3 server nodes** (quorum etcd).
+- A server with a real workload consumes ~1.6 GiB RAM for the control plane alone (k3s + embedded etcd).
+- Storage: **SSD/NVMe mandatory**. SD cards / eMMC are unsuitable for etcd.
+- HA requires **at least 3 server nodes** (etcd quorum).
 
-#### Baseline minimum — single-node (k3s + todo en uno)
+#### Baseline minimum — single-node (k3s all-in-one)
 
 > **Suitable for**: 1–10 active users, knowledge <50 docs, no continuous indexing. **Not critical production** (no redundancy).
 
 | Resource | Minimum | Recommended | Notes |
 |---|---|---|---|
-| **vCPU** | 2 cores | **4 cores** | Postgres + Bifrost + Tika picos |
+| **vCPU** | 2 cores | **4 cores** | Postgres + Bifrost + Tika spikes |
 | **RAM** | 4 GiB | **8 GiB** | k3s ~1.6 Gi + Postgres ~700 Mi + Tika ~700 Mi + gratia ~600 Mi |
 | **Disco** | 40 Gi SSD | **80 Gi NVMe** | OS 8 Gi + PVC 15 Gi + images 5 Gi + logs/margen |
-| **Tipo VPS** | Shared vCPU aceptable | **Dedicated vCPU** para prod | Bifrost y Tika tienen picos de CPU que en shared vCPU sufferen |
+| **VPS Type** | Shared vCPU acceptable | **Dedicated vCPU** for prod | Bifrost and Tika have CPU spikes that degrade on shared vCPU |
 
-**Ejemplo concreto Hetzner Cloud (Falkenstein/Nuremberg, 2026-08):**
-- `CX32` (4 vCPU shared, 8 GiB RAM, 80 Gi NVMe): **€14.99/mes** (~$16) — single-node GratiaMesh minimum.
-- `CCX13` (2 vCPU **dedicated** AMD Milan, 8 GiB RAM, 80 Gi NVMe): **~$18/mes** — CPU garantizada, ideal para Bifrost/Tika.
-- `CPX31` (4 vCPU shared, 8 GiB RAM, 160 Gi NVMe): **€20.99/mes** (~$22) — more disk for heavy seed.
+**Concrete example — Hetzner Cloud (Falkenstein/Nuremberg, 2026-08):**
+- `CX32` (4 vCPU shared, 8 GiB RAM, 80 Gi NVMe): **€14.99/mo** (~$16) — single-node GratiaMesh minimum.
+- `CCX13` (2 vCPU **dedicated** AMD Milan, 8 GiB RAM, 80 Gi NVMe): **~$18/mo** — Guaranteed CPU, ideal for Bifrost/Tika.
+- `CPX31` (4 vCPU shared, 8 GiB RAM, 160 Gi NVMe): **€20.99/mo** (~$22) — more disk for heavy seed.
 
-> **Shared vs dedicated:** GratiaMesh con Postgres in-cluster no tolera bien throttling de CPU sustained. Si el VPS es shared, monitorizar CPU steal con `top`/`vmstat`. Si sube >10% en picos → migrar a dedicated.
+> **Shared vs dedicated:** GratiaMesh with in-cluster Postgres does not handle sustained CPU throttling well. On a shared VPS, monitor CPU steal with `top`/`vmstat`. If it rises >10% during spikes → migrate to dedicated.
 
-#### Baseline HA — 3 nodos server + 1 nodo data
+#### Baseline HA — 3 server nodes + 1 data node
 
 For serious GratiaMesh production on VPS:
 
-| Nodo | vCPU | RAM | Disco | Role | Coste Hetzner (ej.) |
+| Node | vCPU | RAM | Disk | Role | Hetzner cost (est.) |
 |---|---|---|---|---|---|
 | k3s-server-1 | 4 | 8 GiB | 80 Gi NVMe | control plane + workloads api/worker/bifrost/tika | `CX32` €14.99 |
 | k3s-server-2 | 4 | 8 GiB | 80 Gi NVMe | control plane (etcd quorum) | `CX32` €14.99 |
 | k3s-server-3 | 4 | 8 GiB | 80 Gi NVMe | control plane (etcd quorum) | `CX32` €14.99 |
-| k3s-data-1 (opcional) | 4 | 16 GiB | 200 Gi NVMe | Postgres + SeaweedFS | `CPX41` €38.99 / `CCX23` |
-| **Total** | — | — | — | — | **~$50–90/mes** |
+| k3s-data-1 (optional) | 4 | 16 GiB | 200 Gi NVMe | Postgres + SeaweedFS | `CPX41` €38.99 / `CCX23` |
+| **Total** | — | — | — | — | **~$50–90/mo** |
 
 **Notes HA VPS:**
-- Los 3 servers deben estar en **different zones** del proveedor si are available (Hetzner: fsn1/nbg1/hel1). Si no, al menos en **different physical hosts** — verify with provider.
-- Nodo `data` separado aplica `nodeSelector` + `taint` para que solo Postgres y SeaweedFS land there. Ejemplo en `values-prod.yaml`:
+- The 3 servers should be in **different provider zones** if available (Hetzner: fsn1/nbg1/hel1). Otherwise, at least on **different physical hosts** — verify with the provider.
+- A dedicated `data` node applies `nodeSelector` + `taint` so only Postgres and SeaweedFS land there. Example in `values-prod.yaml`:
 
 ```yaml
 postgres:
@@ -425,30 +425,30 @@ postgres:
       effect: NoSchedule
 ```
 
-- **Backup outside the cluster**: snapshot semanal del PVC Postgres a S3-compatible externo (Hetzner Storage Box, Backblaze B2, etc.) — k3s no incluye snapshots automatic.
+- **Backup outside the cluster**: weekly snapshot of the Postgres PVC to an external S3-compatible store (Hetzner Storage Box, Backblaze B2, etc.) — k3s does not include automatic snapshots.
 
 #### Storage en VPS
 
-- **Hetzner Cloud Volumes** (block storage): NVMe, ~€0.05/GiB-mes, IOPS decentes para Postgres. Minimum size 10 Gi.
-- **Snapshots**: Hetzner cobra ~€0.01/GiB-mes por snapshot.
-- **DigitalOcean Volumes**: SSD, $0.10/GiB-mes, minimum 1 Gi.
-- **OVH Cloud Volumes**: HDD by default, SSD opcional, requiere seleccionar SSD para Postgres.
-- **Self-hosted**: ZFS local con lz4 compression + periodic snapshots; mejor $/GiB pero requires sysadmin.
+- **Hetzner Cloud Volumes** (block storage): NVMe, ~€0.05/GiB-mo, decent IOPS for Postgres. Minimum size 10 Gi.
+- **Snapshots**: Hetzner charges ~€0.01/GiB-mo per snapshot.
+- **DigitalOcean Volumes**: SSD, $0.10/GiB-mo, minimum 1 Gi.
+- **OVH Cloud Volumes**: HDD by default, SSD optional; select SSD for Postgres.
+- **Self-hosted**: local ZFS with lz4 compression + periodic snapshots; better $/GiB but requires sysadmin work.
 
 ---
 
-### Resumen — minimum por entorno
+### Summary — minimum per environment
 
-| Entorno | vCPU totales | RAM total | Disco total | Nodos | Coste orientativo /mes |
+| Environment | Total vCPU | Total RAM | Total Disk | Nodes | Indicative cost /mo |
 |---|---|---|---|---|---|
 | **k3s-dev (referencia)** | 4–8 | 8 Gi | 25 Gi | 1 | self-hosted |
 | **k3s-prod self-hosted HA (VPS)** | 12–16 | 32–48 Gi | 240–360 Gi | 3 (+1 data) | **~$50–90** |
 | **AKS Production Economy** | 6–8 | 24–32 Gi | ~200 Gi | 3 | **~$400–450** |
-| **AKS HA separado** | 8–12 | 32–48 Gi | ~250 Gi | 3+2+2 | **~$500–700** |
+| **AKS HA separated** | 8–12 | 32–48 Gi | ~250 Gi | 3+2+2 | **~$500–700** |
 | **EKS baseline** | 6 | 24 Gi | ~240 Gi | 3 | **~$300–350** |
 | **EKS + Karpenter + HA** | 6–16 | 24–64 Gi | ~250 Gi | 3+ | **~$250–400** (Graviton + SP) |
 
-> **Regla de dedo**: para GratiaMesh con Postgres **in-cluster**, el cuello de botella no es CPU sino **RAM del nodo** (k3s 1.6 Gi + Postgres 0.5–1 Gi + Tika 0.5 Gi + gratia 0.5 Gi ≈ 3 Gi solo de control plane/servicios) y **IOPS del disco** (Postgres con embeddings). Elige nodos con **≥8 Gi RAM** y **SSD con ≥3000 IOPS**.
+> **Rule of thumb**: for GratiaMesh with **in-cluster** Postgres, the bottleneck is not CPU but **node RAM** (k3s 1.6 Gi + Postgres 0.5–1 Gi + Tika 0.5 Gi + gratia 0.5 Gi ≈ 3 Gi for control plane/services alone) and **disk IOPS** (Postgres with embeddings). Choose nodes with **≥8 Gi RAM** and **SSD with ≥3000 IOPS**.
 
 ---
 
@@ -511,22 +511,22 @@ See “Sizing delta” table below (removing Tika ≈ **−500 m CPU / −768 Mi
 GratiaMesh couples Tika and SeaweedFS via **configurable HTTP URL**, not a proprietary SDK. That means any service that meets the contract is swappable:
 
 - **Tika** (`gratia-backend/internal/extraction/tika.go`): simple HTTP client that does `PUT {TIKA_BASE_URL}/tika` with document bytes y `Accept: text/plain`. Returns plain text.
-- **SeaweedFS** (`gratia-backend/internal/storage/`): standard S3 client con `S3_FORCE_PATH_STYLE=true` by default. Compatible with any S3-API backend.
+- **SeaweedFS** (`gratia-backend/internal/storage/`): standard S3 client with `S3_FORCE_PATH_STYLE=true` by default. Compatible with any S3-API backend.
 
 ### Document extraction candidates (Tika replacement)
 
-| Provider | Coste PAYG (referencia 2026-08) | Maturity | Replaces Tika as-is | Notes |
+| Provider | PAYG cost (2026-08 reference) | Maturity | Replaces Tika as-is | Notes |
 |---|---|---|---|---|
-| **AWS Textract** — `DetectDocumentText` | **$1.50 / 1.000 pages** (≤1 M); $0.60 / 1.000 (>1 M) | Alta (GA desde 2019) | No (proprietary API: `detect_document_text`, returns JSON blocks) | Plain OCR. Para Forms+Tables: $50–$70 / 1.000. Free tier 3 months × 1.000 pages/mes. |
-| **Azure Document Intelligence** — model `Read` | **$1.50 / 1.000 pages** (≤1 M); $0.60 / 1.000 (>1 M) | Alta (formerly Form Recognizer) | No (API REST propia: `POST /documentModels/{model}:analyze`) | Layout/Prebuilt $10/1.000; Custom Extraction $30/1.000. Commitment tiers hasta $0.45/1.000. |
-| **Google Document AI** — Enterprise Document OCR | **$1.50 / 1.000 pages** (≤5 M); $0.60 / 1.000 (>5 M) | Alta | No (proprietary API: `processDocuments`) | Form Parser $30/1.000. Note: the 1–5 M es pricier than AWS/Azure. |
-| **Unstructured.io** (SaaS) | **$0.03 / page**; primeras 15.000/mes gratis; cap de $3.000 hasta 1 M pages | Media (younger) | No (proprietary API) | More expensive per page than hyperscalers, but returns *elementos estructurados* (titles, lists, tables) ready for RAG chunking. |
+| **AWS Textract** — `DetectDocumentText` | **$1.50 / 1.000 pages** (≤1 M); $0.60 / 1.000 (>1 M) | High (GA since 2019) | No (proprietary API: `detect_document_text`, returns JSON blocks) | Plain OCR. For Forms+Tables: $50–$70 / 1,000. Free tier: 3 months × 1,000 pages/mo. |
+| **Azure Document Intelligence** — model `Read` | **$1.50 / 1.000 pages** (≤1 M); $0.60 / 1.000 (>1 M) | High (formerly Form Recognizer) | No (proprietary REST API: `POST /documentModels/{model}:analyze`) | Layout/Prebuilt $10/1,000; Custom Extraction $30/1,000. Commitment tiers down to $0.45/1,000. |
+| **Google Document AI** — Enterprise Document OCR | **$1.50 / 1.000 pages** (≤5 M); $0.60 / 1.000 (>5 M) | High | No (proprietary API: `processDocuments`) | Form Parser $30/1,000. Note: the 1–5 M tier is pricier than AWS/Azure. |
+| **Unstructured.io** (SaaS) | **$0.03 / page**; first 15,000/mo free; $3,000 cap up to 1 M pages | Medium (younger) | No (proprietary API) | More expensive per page than hyperscalers, but returns *structured elements* (titles, lists, tables) ready for RAG chunking. |
 
 **Backlog observations:**
 
 - **Plain OCR** (what Tika does today for most formats) is commodity: all three hyperscalers are at **$1.50 / 1.000 pages**. Choice should be ecosystem and compliance, not price.
 - **Tika is NOT OCR-only**: extracts text, metadata, and structure from >1,000 formats (PDF, Office, OpenDocument, EPUB, images, basic audio…). If GratiaMesh depends on that, the replacement must cover it or the admin must classify the document before calling the external service.
-- **Estimated cost for a medium organization** (10.000 docs/month, 10 pages each = 100.000 pages): **$150/mes** on any hyperscaler; **$2.850/mes** en Unstructured.io. Above 1M pages/month, cost stays ~linear on AWS/Azure but **Google stays high until 5M** without discount.
+- **Estimated cost for a medium organization** (10.000 docs/month, 10 pages each = 100.000 pages): **$150/mo** on any hyperscaler; **$2,850/mo** on Unstructured.io. Above 1M pages/month, cost stays ~linear on AWS/Azure but **Google stays high until 5M** without discount.
 - **Design implication**: el cliente Tika actual (`TikaClient.Extract`) would need replacing with an interface `Extractor` with per-provider implementations. Tika’s HTTP plain-text interface is very simple — hyperscalers return JSON, not text, so the chunker (`RecursiveChunk` en `extraction/tika.go:124`) would need to accept both formats.
 
 ### Object storage candidates (SeaweedFS replacement)
@@ -535,54 +535,54 @@ SeaweedFS is already S3-compatible, so **any S3-API fits without touching the cl
 
 | Provider | Storage $/GB-month | Egress | S3-compatible | Notes |
 |---|---|---|---|---|
-| **AWS S3 Standard** (us-east-1) | $0.023 (≤50 TB) → $0.021 (>500 TB) | $0.09/GB after 100 GB free | Native | Egress is the killer — 10 TB/mes of reads ≈ **$900**. Use CloudFront for public serving. |
+| **AWS S3 Standard** (us-east-1) | $0.023 (≤50 TB) → $0.021 (>500 TB) | $0.09/GB after 100 GB free | Native | Egress is the killer — 10 TB/mo of reads ≈ **$900**. Use CloudFront for public serving. |
 | **Cloudflare R2** | $0.015 Standard · $0.01 Infrequent Access | **$0** | Yes (full API) | 10 GB + 1 M Class A + 10 M Class B free/month. Reads $0.36/M. **Most interesting for serving attachments/branding to the frontend.** |
-| **Backblaze B2** | $0.00695 (~$7/TB) | $0.01/GB (free until 3× average storage; fully free via Bandwidth Alliance with Cloudflare) | Yes | **Cheapest storage**, ideal if fronted by Cloudflare CDN. B2 Overdrive ($15/TB-mes) adds high throughput and unlimited egress. |
-| **MinIO** (self-hosted) | node disk cost | cluster egress cost | Native (is the SDK GratiaMesh uses) | Replaces SeaweedFS 1:1 pero con mejor soporte de versioning, KMS, lifecycle. Does not apply to "external PAYG" analysis. |
-| **Hetzner Storage Box** | €3.81/TB-mes (BX/FSN) | depende del plan; 1 TB incluido en BX | Solo SFTP/WebDAV, **no S3** nativo | Descartado: needs s3proxy on top to fit. |
+| **Backblaze B2** | $0.00695 (~$7/TB) | $0.01/GB (free until 3× average storage; fully free via Bandwidth Alliance with Cloudflare) | Yes | **Cheapest storage**, ideal if fronted by Cloudflare CDN. B2 Overdrive ($15/TB-mo) adds high throughput and unlimited egress. |
+| **MinIO** (self-hosted) | node disk cost | cluster egress cost | Native (is the SDK GratiaMesh uses) | Replaces SeaweedFS 1:1 with better versioning, KMS, and lifecycle support. Does not apply to "external PAYG" analysis. |
+| **Hetzner Storage Box** | €3.81/TB-mo (BX/FSN) | depends on plan; 1 TB included in BX | SFTP/WebDAV only, **no native S3** | Ruled out: needs s3proxy on top to fit. |
 
 **Backlog observations:**
 
-- **If GratiaMesh serves files to the frontend** (logo de branding, attachments de chat, avatares de agentes, knowledge previsualizado): **R2 is the natural candidate** (egress = $0). Typical cost of 100 GB + 1 TB/mes de egress: **~$1.50/mes** en R2 vs **~$92/mes** en S3.
-- **If GratiaMesh is backend-only** (the UI does not download binaries; everything is processed server-side): **S3 + Glacier for archive** o **B2** are the cheapest options. 1 TB almacenado + 100 GB/mes egress: **~$23/mes** S3 vs **~$7/mes** B2.
+- **If GratiaMesh serves files to the frontend** (branding logo, chat attachments, agent avatars, knowledge previews): **R2 is the natural candidate** (egress = $0). Typical cost of 100 GB + 1 TB/mo egress: **~$1.50/mo** on R2 vs **~$92/mo** on S3.
+- **If GratiaMesh is backend-only** (the UI does not download binaries; everything is processed server-side): **S3 + Glacier for archive** or **B2** are the cheapest options. 1 TB stored + 100 GB/mo egress: **~$23/mo** S3 vs **~$7/mo** B2.
 - **Azure Blob is out of scope** for this analysis: its native API is not S3; requires an adapter ([s3proxy](https://github.com/gaul/s3proxy), [Azure Blob S3 adapter](https://github.com/Azure/azure-sdk-for-go)) which adds a failure point and operational complexity. If the customer is on Azure and wants native blob, the right move is **rewriting the storage client** for `azblob` SDK; that is a different story.
 - **Design implication**: today the chart mounts SeaweedFS with 5 Gi PVC. Replacing it is just `S3_ENDPOINT=<url>` + disable the Deployment (`seaweedfs.enabled: false` en `values-prod.yaml`). **No code change required**, only a Helm toggle and an admin UI entry so the operator configures endpoint/bucket/keys without editing YAML.
 
 ### Sizing delta — what changes if Tika and/or SeaweedFS are external
 
-Asumiendo el mismo baseline `values-prod.yaml` (2× api + 2× worker, postgres in-cluster):
+Assuming the same `values-prod.yaml` baseline (2× api + 2× worker, in-cluster Postgres):
 
 | Escenario | Pods removed | Resources freed (limit) | Storage freed | Cost delta vs baseline |
 |---|---|---|---|---|
-| **Solo SeaweedFS externo** (Tika interno) | 1× seaweedfs | 300 m / 384 Mi | 5 Gi PVC | **−$0–$5/mes** en compute del cluster (the PVC is small); **−$1–$50/mes** en storage externo depending on chosen tier (R2 barato, S3 caro). |
-| **Solo Tika externo** (SeaweedFS interno) | 1× tika | 500 m / 768 Mi (was heaviest on RAM) | — | **−$5–$10/mes** en compute (pods fit better on small nodes). + coste externo per page (see extraction table). |
-| **Ambos external** | 1× seaweedfs + 1× tika | **800 m / ~1.1 Gi** | 5 Gi PVC | **Nodes can be ~1 vCPU / ~1 Gi smaller** → el cluster minimum baja de "3 × D2ds_v5 / m6i.large" a "3 × B2ms / t4g.small" en AKS/EKS (~$150/mes menos in cloud compute). En VPS, el `CX22` (2 vCPU / 4 Gi) can replace `CX32` (4 vCPU / 8 Gi) si se externaliza Tika (~$10/mes menos en Hetzner). |
+| **External SeaweedFS only** (internal Tika) | 1× seaweedfs | 300 m / 384 Mi | 5 Gi PVC | **−$0–$5/mo** in cluster compute (the PVC is small); **−$1–$50/mo** in external storage depending on tier (R2 cheap, S3 pricey). |
+| **External Tika only** (internal SeaweedFS) | 1× tika | 500 m / 768 Mi (was heaviest on RAM) | — | **−$5–$10/mo** in compute (pods fit better on small nodes) + external per-page cost (see extraction table). |
+| **Both external** | 1× seaweedfs + 1× tika | **800 m / ~1.1 Gi** | 5 Gi PVC | **Nodes can be ~1 vCPU / ~1 Gi smaller** → minimum cluster drops from "3 × D2ds_v5 / m6i.large" to "3 × B2ms / t4g.small" on AKS/EKS (~$150/mo less in cloud compute). On VPS, `CX22` (2 vCPU / 4 Gi) can replace `CX32` (4 vCPU / 8 Gi) if Tika is externalized (~$10/mo less on Hetzner). |
 
-**Main implication of externalizing Tika:** el cuello de botella RAM del nodo drops from ~3 Gi to ~2 Gi of cluster services, which opens the door to nodes **2 vCPU / 4 Gi** instead of 2 vCPU / 8 Gi. Eso en AKS D2ds_v5 son los mismos $99/mes/nodo, pero en EKS m6i.large (2/8) vs t4g.small (2/2) the difference is **$78 vs ~$30/mes/nodo** → un cluster de 3 nodos saves **~$145/mes**.
+**Main implication of externalizing Tika:** the node RAM bottleneck drops from ~3 Gi to ~2 Gi of cluster services, which opens the door to **2 vCPU / 4 Gi** nodes instead of 2 vCPU / 8 Gi. On AKS D2ds_v5 that stays $99/mo/node, but on EKS m6i.large (2/8) vs t4g.small (2/2) the difference is **$78 vs ~$30/mo/node** → a 3-node cluster saves **~$145/mo**.
 
-**Main implication of externalizing SeaweedFS:** the 5 Gi PVC disappears, so minimum cluster en disco baja de **20 Gi free** a **15 Gi free**. In cloud this barely matters (OS Premium SSD v2 / gp3 is always ≥64 Gi). On VPS, allows elegir un plan con 40 Gi instead of 80 Gi si el resto cabe (Hetzner `CX21` con 40 Gi NVMe vs `CX32` con 80 Gi: €5.99 vs €14.99/mes).
+**Main implication of externalizing SeaweedFS:** the 5 Gi PVC disappears, so minimum cluster disk drops from **20 Gi free** to **15 Gi free**. In cloud this barely matters (OS Premium SSD v2 / gp3 is always ≥64 Gi). On VPS, it lets you pick a 40 Gi plan instead of 80 Gi if the rest fits (Hetzner `CX21` with 40 Gi NVMe vs `CX32` with 80 Gi: €5.99 vs €14.99/mo).
 
 ### Summary table — final sizing with external PAYG
 
-| Escenario | AKS 3 nodos | EKS 3 nodos | Hetzner 3 VPS | Notes |
+| Scenario | AKS 3 nodes | EKS 3 nodes | Hetzner 3 VPS | Notes |
 |---|---|---|---|---|
 | **All internal (reference)** | 3 × D2ds_v5 ≈ $400–450 | 3 × m6i.large ≈ $300–350 | 3 × CX32 ≈ $50 | Postgres + Bifrost + Tika + SeaweedFS inside the cluster. |
-| **Solo Tika externo** | 3 × D2ds_v5 ≈ $400; +$0.15/1k pg | 3 × m6i.large ≈ $300; +$0.15/1k pg | 3 × CX22 ≈ $30; +$0.15/1k pg | Lower CPU/RAM, but external per-page cost scales with usage. |
-| **Solo SeaweedFS externo** | 3 × D2ds_v5 ≈ $400; +storage externo | 3 × m6i.large ≈ $300; +storage externo | 3 × CX22 ≈ $30; +storage externo | You save the 5 Gi PVC. R2 ≈ $1.50/mes para 100 GB; S3 ≈ $92/mes para 100 GB. |
+| **External Tika only** | 3 × D2ds_v5 ≈ $400; +$0.15/1k pg | 3 × m6i.large ≈ $300; +$0.15/1k pg | 3 × CX22 ≈ $30; +$0.15/1k pg | Lower CPU/RAM, but external per-page cost scales with usage. |
+| **External SeaweedFS only** | 3 × D2ds_v5 ≈ $400; +external storage | 3 × m6i.large ≈ $300; +external storage | 3 × CX22 ≈ $30; +external storage | You save the 5 Gi PVC. R2 ≈ $1.50/mo for 100 GB; S3 ≈ $92/mo for 100 GB. |
 | **Ambos external** | 3 × D2pds_v5 / t4g equivalente ≈ $200–250; +uso | 3 × t4g.small ≈ $150–200; +uso | 3 × CX21 / CCX13 ≈ $25–35; +uso | Smaller nodes thanks to freeing ~1 Gi RAM and 800 m CPU. |
 
-> **Suggested backlog decision:** externalize **SeaweedFS → Cloudflare R2** is the best $/value lever (free egress, drops the PVC and keeps code intact). Externalize **Tika → AWS Textract / Azure Document Intelligence** only if operational cost of running Tika (`apache/tika:latest-full`, 1 Gi RAM, heavy OCR) outweighs per-page cost — for low volume (<10 k pages/mes) probably **not worth it**.
+> **Suggested backlog decision:** externalize **SeaweedFS → Cloudflare R2** is the best $/value lever (free egress, drops the PVC and keeps code intact). Externalize **Tika → AWS Textract / Azure Document Intelligence** only if operational cost of running Tika (`apache/tika:latest-full`, 1 Gi RAM, heavy OCR) outweighs per-page cost — for low volume (<10k pages/mo) probably **not worth it**.
 
 ### Scaling
 
 1. **Static horizontal**: `api.replicas` / `worker.replicas` en `values-prod.yaml`.
 2. **Autoscaler interno (recommended OSS / air-gapped):** `app_settings.autoscaling_config` (Settings → Autoscaling). Job `AutoscaleReconcileJob` scales **worker** (queue), **sandbox** (invokes), and **api** (HTTP p95/RPS/5xx). Default **off + dry_run**. Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md).
-3. **HPA CPU (api, legacy Helm):** `api.autoscaling.enabled: true` → `HorizontalPodAutoscaler`. **Do not combine** con `autoscaling_config.enabled` + `api.enabled` del autoscaler interno (two control loops).
-4. **KEDA (worker, legacy Helm):** `worker.autoscaling.enabled: true` → `ScaledObject` sobre `background_jobs`. **Requires KEDA.** Prefer internal autoscaler if the cluster lacks the CRD. **Do not combine** con `autoscaling_config.worker.enabled`.
+3. **HPA CPU (api, legacy Helm):** `api.autoscaling.enabled: true` → `HorizontalPodAutoscaler`. **Do not combine** with `autoscaling_config.enabled` + `api.enabled` of the internal autoscaler (two control loops).
+4. **KEDA (worker, legacy Helm):** `worker.autoscaling.enabled: true` → `ScaledObject` over `background_jobs`. **Requires KEDA.** Prefer internal autoscaler if the cluster lacks the CRD. **Do not combine** with `autoscaling_config.worker.enabled`.
 5. **Vertical**: raise `limits` de worker/bifrost before mass indexing.
 6. **Real prod**: Postgres y S3 external.
 
-> **Mutual exclusion:** si activas el autoscaler interno para un target, disable the Helm counterpart (`api.autoscaling` / `worker.autoscaling`). Sandboxes: autoscaling via `sandboxes.config.autoscaling` (no KEDA).
+> **Mutual exclusion:** if you enable the internal autoscaler for a target, disable the Helm counterpart (`api.autoscaling` / `worker.autoscaling`). Sandboxes: autoscaling via `sandboxes.config.autoscaling` (no KEDA).
 
 #### Go runtime memory (GOMEMLIMIT)
 
@@ -608,7 +608,7 @@ helm upgrade --install gratiamesh-prod deploy/k3s-dev/helm/gratiamesh \
   -f deploy/k3s-dev/helm/gratiamesh/values-prod-ha.yaml
 ```
 
-Resources the HA profile adds (verificado con `helm template`):
+Resources the HA profile adds (verified with `helm template`):
 
 | Recurso | api | worker |
 |---------|-----|--------|

@@ -118,7 +118,7 @@ make observability-down
 | Operate | Grafana button when `GRATIA_GRAFANA_PUBLIC_URL` is set |
 | API env (opt-in) | `GRATIA_PROMETHEUS_URL` (cluster DNS) + `GRATIA_GRAFANA_PUBLIC_URL` when `observability.enabled` |
 
-**Fresh install / upgrade (Official siempre desde chart):**
+**Fresh install / upgrade (always from the official chart):**
 
 ```bash
 make observability-sync-dashboards   # regenerates JSON + copies to helm/files (also runs on observability-up)
@@ -234,11 +234,11 @@ Plan: [`PLAN_INTERNAL_AUTOSCALER.md`](PLAN_INTERNAL_AUTOSCALER.md). Scales **wor
 5. Prometheus (admin): `gratiamesh_autoscaling_events_total{result="dry_run"}` should increase; `applied` = 0 while `dry_run`.
 6. Only then `dry_run=false` in a controlled environment. Kill-switch: `enabled=false`.
 7. Pause the kind: Jobs → pause `AutoscaleReconcileJob` (jobcontrol).
-8. Retention: `autoscaling_events` purge with el mismo `job_retention_days` que la cola.
+8. Retention: `autoscaling_events` is purged using the same `job_retention_days` as the job queue.
 
 ### Signals per target
 
-| Target | Primary | Nunca scale-to-zero |
+| Target | Primary | Never scale-to-zero |
 |--------|----------|---------------------|
 | Worker | queue `background_jobs` + pending age | yes (min≥1) |
 | Sandbox | invokes/min + p95 (`tool_invocations`); opt-in `config.autoscaling` | no (min=0 opt-in) |
@@ -339,7 +339,7 @@ Ver [`PLAN_CONTEXT_POLICY.md`](PLAN_CONTEXT_POLICY.md).
 4. **Assistant seed:** `gratia-assistant` has `tool_retrieval=semantic` + fixed core; review with `GET /api/v1/agents` → `contextPolicy`.
 5. **Tool RAG (large catalogs):** not all tools injected into the prompt.
    - Ranking: embeddings (`gratia.tool_embeddings`) if there is LLM `type=embeddings` reachable; else → keyword (+ aliases ES→EN).
-   - Cold start: se embebe hasta 32 tools/request (backlog on following turns); failures logged `[tool_rag]`.
+   - Cold start: embeds up to 32 tools/request (backlog on following turns); failures logged `[tool_rag]`.
    - `tool_retrieval=off` with **>40** effective tools → soft-upgrade a `semantic` (avoids dumping on the model).
    - Cap activo post-expand ≥ core+top_k (default 48 / dynamic headroom) so `gm_discover_tools` / recovery keep injecting.
    - Invocaciones `platform` (`gm_*`) also go to `tool_invocations` (like MCP).
@@ -455,7 +455,7 @@ PgBouncer (if introduced): **session** mode required — LISTEN and advisory loc
 El chart k3s-dev fija `postgres.ioMethod: worker` → contenedor `postgres -c io_method=worker` ([`PLAN_POSTGRES_18.md`](PLAN_POSTGRES_18.md)).
 
 - **`worker`** — default portable (dev/prod chart).
-- **`io_uring`** — solo bare metal / kernel reciente; cambiar `postgres.ioMethod` en values o args compose.
+- **`io_uring`** — bare metal / recent kernel only; set `postgres.ioMethod` in Helm values or Compose args.
 - **`sync`** — pre-18 behavior (diagnostic rollback).
 
 Comprobar en caliente:
@@ -489,7 +489,7 @@ This triggers `ReindexEmbeddingsJob` que regenera embeddings in background.
 
 ### JWT secret rotation
 
-1. Change `JWT_SECRET` en variables de entorno
+1. Change `JWT_SECRET` in environment variables
 2. Restart container
 3. All users must log in again
 4. Cookies antiguas will be invalid
@@ -512,7 +512,7 @@ docker logs v2-gratia-db-1 --tail 100
 
 ## 8. Usage log and tokens (chat)
 
-El dashboard (`chat_tokens_24h`, Recent Activity) y los acordeones en **Editar LLM** / **Editar usuario** read `gratia.usage_log`.
+The dashboard (`chat_tokens_24h`, Recent Activity) and the accordions in **Edit LLM** / **Edit user** read `gratia.usage_log`.
 
 ```bash
 # Per-user summary (last 24 h)
@@ -532,9 +532,9 @@ curl -s "http://localhost:8080/api/v1/llm/{llm_id}/usage?limit=20" -b /tmp/gm.tx
 
 | Symptom | Usual cause |
 |---------|----------------|
-| KPI tokens = 0 with active chat | Old requests con `stream: true` antes del fix SSE; o backend without rebuild (`make sqlc-generate` + reinicio Air) |
+| KPI tokens = 0 with active chat | Old requests with `stream: true` before the SSE fix; or backend not rebuilt (`make sqlc-generate` + Air restart) |
 | Empty user accordion / 404 | Ruta `/api/v1/users/{id}/usage` not deployed — revisar logs `gratiamesh` y rebuild |
-| Agent runs without tokens | Verify version con `llmgateway/usage_ctx.go` (accumulator in `POST /agents/{id}/run`) |
+| Agent runs without tokens | Verify version includes `llmgateway/usage_ctx.go` (accumulator in `POST /agents/{id}/run`) |
 
 Fuentes en `usage_log.source`: `raw` (API/playground), `session` (chat UI), `agent` (agent run).
 
