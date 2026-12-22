@@ -1,5 +1,10 @@
 # GratiaMesh
 
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Go 1.26](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](gratia-backend/go.mod)
+[![Version v0.21.0](https://img.shields.io/badge/version-v0.21.0-brightgreen)](CHANGELOG.md)
+[![CI](https://github.com/Guestbyte/gratiamesh/actions/workflows/ci-go.yml/badge.svg)](https://github.com/Guestbyte/gratiamesh/actions/workflows/ci-go.yml)
+
 **Connect your knowledge. Govern your AI.**
 
 GratiaMesh is an **open-source platform** you run yourself. It lets teams use AI agents on **their own documents and tools**, with clear rules for cost, access, and what the agent is allowed to do — without locking your data into someone else’s cloud.
@@ -17,7 +22,7 @@ GratiaMesh is an **open-source platform** you run yourself. It lets teams use AI
 | **Education, NGOs, SMEs** | Self-host a tutor or help desk that cites *your* materials |
 | **Platform / IT / security** | Keep knowledge and traces in **your** PostgreSQL; set quotas and audit |
 | **Product / ML teams** | Run the **same** agents in chat and in evaluation suites before go-live |
-| **Developers** | One self-hosted stack with an OpenAI-compatible API |
+| **Developers** | One self-hosted stack with an OpenAI-compatible API and CLI |
 
 It is **not** “another ChatGPT clone.” The product is **governed context**: answers grounded in your knowledge, spending under control, and evaluation on datasets you define.
 
@@ -26,15 +31,62 @@ It is **not** “another ChatGPT clone.” The product is **governed context**: 
 ## What you can do
 
 1. **Upload knowledge** (files, web, Drive, Git, …) and ask agents that **cite sources**.
-2. **Build agents** with models, tools, and guardrails (quotas, policies).
-3. **Chat** in the Console (`/admin`) or end-user app (`/app`), or call **`POST /v1/responses`**.
-4. **Evaluate** agents on your own datasets before trusting them in production.
-5. **Operate** jobs, usage, and runs from one place — same database as runtime.
-6. **External agents** install `gratia-operate` from `GET /skills/gratia-operate/SKILL.md` (CLI if present, else REST). See [`docs/OPERATOR_SKILL.md`](docs/OPERATOR_SKILL.md).
+2. **Certify business definitions** in the **Gold semantic catalog** (glossary terms + metric data products) so agents use governed definitions instead of guessing.
+3. **Build agents** with models, tools, optional persistent **AI Memory**, and guardrails (quotas, policies).
+4. **Chat** in the Console (`/admin`), end-user app (`/app`), **`gratiamesh-cli`**, or **`POST /v1/responses`**.
+5. **Evaluate** agents on your own datasets before trusting them in production.
+6. **Operate** jobs, usage, and runs from one place — same database as runtime.
+7. **External agents** install `gratia-operate` from `GET /skills/gratia-operate/SKILL.md` (CLI if present, else REST). See [`docs/OPERATOR_SKILL.md`](docs/OPERATOR_SKILL.md).
 
 More detail: [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) · [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md)
 
-![GratiaMesh architecture overview](docs/assets/c4-containers.png)
+### Architecture
+
+```mermaid
+flowchart TB
+    subgraph Clients["Clients & Integrations"]
+        C1["Console (/admin)"]
+        C2["End-User Chat (/app)"]
+        C3["CLI (gratiamesh-cli)"]
+        C4["OpenAI-Compatible API<br/>(/v1/responses)"]
+    end
+
+    Ingress["Ingress (Caddy / Traefik · TLS)"]
+
+    C1 --> Ingress
+    C2 --> Ingress
+    C3 --> Ingress
+    C4 --> Ingress
+
+    subgraph Runtime["GratiaMesh Go Binary (single codebase, two roles)"]
+        API["GRATIA_ROLE=api<br/>Embedded Astro UI · Chi REST/SSE<br/>Eino Agents · Gold Semantic Catalog"]
+        Worker["GRATIA_ROLE=worker<br/>background_jobs runner<br/>Ingest · Evals · Webhooks"]
+    end
+
+    Ingress --> API
+
+    subgraph Data["Core Data Plane"]
+        PG[("PostgreSQL 18<br/>gratia schema · pgvector + FTS hybrid RAG<br/>background_jobs queue")]
+        S3[("SeaweedFS S3<br/>Documents · Attachments · Avatars")]
+    end
+
+    subgraph Services["LLM Routing & Optional Profiles"]
+        LLM["LLM Routing<br/>Direct Providers (OpenRouter)<br/>or Optional Bifrost Gateway"]
+        Mem["AI Memory (optional)<br/>--profile memory"]
+        Sbx["Sandbox Operator + MCP (optional)<br/>--profile sandbox"]
+        Ext["Optional Integrations<br/>Apache Tika · OIDC IdP"]
+    end
+
+    API -->|"queries & enqueues"| PG
+    Worker -->|"claims jobs"| PG
+    Runtime --> S3
+    Runtime --> LLM
+    Runtime -.-> Mem
+    Runtime -.-> Sbx
+    Runtime -.-> Ext
+```
+
+Diagram source: [docs/architecture.mmd](docs/architecture.mmd) · [SVG](docs/assets/architecture.svg) · Overview: [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ---
 
@@ -85,12 +137,12 @@ docker compose --profile memory --profile public down   # stop; volumes kept
 | Understand the product (non-dev) | [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) · [docs/EDUCATION_QUICKSTART.md](docs/EDUCATION_QUICKSTART.md) |
 | Deploy / operate | [docs/DEPLOY.md](docs/DEPLOY.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) |
 | Contribute code | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) · [docs/TESTING.md](docs/TESTING.md) |
-| Security / ethics | [SECURITY.md](SECURITY.md) · [docs/ETHICAL_USE.md](docs/ETHICAL_USE.md) · [docs/INFORME_DEFENSA_TECNICA.md](docs/INFORME_DEFENSA_TECNICA.md) |
+| Security / ethics | [SECURITY.md](SECURITY.md) · [docs/ETHICAL_USE.md](docs/ETHICAL_USE.md) |
 | Strategy (OSS + services) | [docs/OPEN_SOURCE_STRATEGY.md](docs/OPEN_SOURCE_STRATEGY.md) |
 | Why the name / learn-it-all | [docs/WHY_GRATIAMESH.md](docs/WHY_GRATIAMESH.md) |
 | Full index | [docs/README.md](docs/README.md) |
 
-Architecture diagrams: [docs/C4.md](docs/C4.md). API docs appear on a running instance at `/docs` (OpenAPI).
+Architecture diagrams: [docs/architecture.mmd](docs/architecture.mmd) · [docs/C4.md](docs/C4.md). API docs appear on a running instance at `/docs` (OpenAPI).
 
 ---
 
@@ -104,6 +156,7 @@ make compose-up          # or: make bare-compose-up — see `make help`
 ```
 
 - **UI changes:** edit `gratia-frontend/`, then `make frontend-embed` (Node ≥ 22.12). The Go binary embeds the built UI.
+- **CLI:** Go module in `gratiamesh-cli/` for scripting and operator workflows.
 - **Tests:** `make test` needs Postgres; CI also runs vet/tests without a DB (DB cases skip). Details: [docs/TESTING.md](docs/TESTING.md).
 - **Advanced local cluster:** [deploy/k3s-dev/README.md](deploy/k3s-dev/README.md) (k3s + hot reload) — not required to evaluate the product.
 - **Commands:** `make help` (public) · `make help-advanced`.
@@ -118,12 +171,14 @@ You do not need this to *use* GratiaMesh. It explains why self-hosting stays ope
 
 | Piece | Role |
 |-------|------|
-| **One PostgreSQL** | App data, vectors, job queue — no Redis required for the core |
-| **Go api + worker** | Same codebase; HTTP/UI vs background jobs |
-| **Bifrost** | Multi-provider LLM gateway (OpenAI-compatible) |
+| **One PostgreSQL** | App data, vectors (`pgvector` + FTS), job queue — no Redis required for the core |
+| **Go api + worker** | Same codebase; HTTP/UI/agents vs background jobs |
+| **LLM routing** | Direct provider routing (e.g. OpenRouter) or optional **Bifrost** multi-provider gateway (OpenAI-compatible) |
+| **Gold semantic catalog** | Certified glossary + metric data products exposed via `lookup_definition` and `list_certified_objects` |
 | **RAG** | Hybrid search (vectors + text) with citation-oriented agents |
-| **Astro UI** | Console and chat embedded in the api binary |
-| **Optional** | Tika (documents), SeaweedFS (files), MCP sandboxes |
+| **AI Memory** | Optional persistent agent memory service (`--profile memory`) |
+| **Astro UI & CLI** | Console (`/admin`) and chat (`/app`) embedded in the api binary, plus `gratiamesh-cli` |
+| **Optional** | Apache Tika (documents), SeaweedFS (S3 files), Sandbox Operator + MCP (`--profile sandbox`), OIDC IdP |
 
 Stack keywords for searchers: Go, Chi, Eino, Bifrost, PostgreSQL, pgvector, Astro.  
 Deeper: [ARCHITECTURE.md](ARCHITECTURE.md).

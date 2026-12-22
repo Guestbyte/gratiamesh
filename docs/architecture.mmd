@@ -1,0 +1,41 @@
+flowchart TB
+    subgraph Clients["Clients & Integrations"]
+        C1["Console (/admin)"]
+        C2["End-User Chat (/app)"]
+        C3["CLI (gratiamesh-cli)"]
+        C4["OpenAI-Compatible API<br/>(/v1/responses)"]
+    end
+
+    Ingress["Ingress (Caddy / Traefik · TLS)"]
+
+    C1 --> Ingress
+    C2 --> Ingress
+    C3 --> Ingress
+    C4 --> Ingress
+
+    subgraph Runtime["GratiaMesh Go Binary (single codebase, two roles)"]
+        API["GRATIA_ROLE=api<br/>Embedded Astro UI · Chi REST/SSE<br/>Eino Agents · Gold Semantic Catalog"]
+        Worker["GRATIA_ROLE=worker<br/>background_jobs runner<br/>Ingest · Evals · Webhooks"]
+    end
+
+    Ingress --> API
+
+    subgraph Data["Core Data Plane"]
+        PG[("PostgreSQL 18<br/>gratia schema · pgvector + FTS hybrid RAG<br/>background_jobs queue")]
+        S3[("SeaweedFS S3<br/>Documents · Attachments · Avatars")]
+    end
+
+    subgraph Services["LLM Routing & Optional Profiles"]
+        LLM["LLM Routing<br/>Direct Providers (OpenRouter)<br/>or Optional Bifrost Gateway"]
+        Mem["AI Memory (optional)<br/>--profile memory"]
+        Sbx["Sandbox Operator + MCP (optional)<br/>--profile sandbox"]
+        Ext["Optional Integrations<br/>Apache Tika · OIDC IdP"]
+    end
+
+    API -->|"queries & enqueues"| PG
+    Worker -->|"claims jobs"| PG
+    Runtime --> S3
+    Runtime --> LLM
+    Runtime -.-> Mem
+    Runtime -.-> Sbx
+    Runtime -.-> Ext
