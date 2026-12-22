@@ -630,6 +630,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(ui): Knowledge editor folds closable; Settings open by default
 - fix(ui): DI findings search, dedupe, and card styles
 
+## [0.21.1] - 2026-12-22
+
+### Fixes
+
+- fix(landing): close JSON-LD script tag properly in index.html
+
 ## [Unreleased]
 
 ## [0.22.1] - 2026-12-07
