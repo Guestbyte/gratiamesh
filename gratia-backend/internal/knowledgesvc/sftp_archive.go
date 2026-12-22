@@ -12,7 +12,7 @@ import (
 )
 
 // runSFTPArchive applies Seaweed retention for mirror-mode collections (delete oldest).
-// ponytail: archive_action=prefix collapses to delete for now (no storage_key rewrite query).
+// archive_action=prefix collapses to delete for now (no storage_key rewrite query).
 func runSFTPArchive(ctx context.Context, q *db.Queries, k db.GratiaKnowledge, cfg *SFTPInlineConfig) (int, error) {
 	if cfg == nil || cfg.BlobMode != SFTPBlobMirror {
 		return 0, nil

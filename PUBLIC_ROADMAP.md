@@ -1,7 +1,6 @@
 # GratiaMesh — Public roadmap
 
 > Direction summary for the OSS community. Detailed status: [`STATUS.md`](STATUS.md). Installation: [`docs/ONBOARDING.md`](docs/ONBOARDING.md).
-> Internal execution plans are not published in the repository (see [`docs/private/README.md`](docs/private/README.md)).
 
 ---
 

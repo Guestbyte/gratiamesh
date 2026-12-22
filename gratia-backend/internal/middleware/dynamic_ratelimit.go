@@ -114,7 +114,7 @@ func rateConfig(enabled bool, perMinute int) dynamicRateConfig {
 // authenticatedPerMinute is the per-user ceiling. It stays at least the
 // anonymous allowance and at least 1000/min so Console polling (eval every
 // few seconds, plus the rest of the admin UI) is not limited by the
-// anonymous default of 250. ponytail: derived ceiling, no second settings column.
+// anonymous default of 250. derived ceiling, no second settings column.
 func authenticatedPerMinute(anon int) int {
 	n := anon * 4
 	if n < 1000 {

@@ -315,7 +315,7 @@ func actionSyncDataRetriever(ctx context.Context, queries *db.Queries, args json
 	if err != nil {
 		return "", err
 	}
-	// ponytail: same POC as HTTP Sync — reindex linked knowledge (avoid jobs→platform import cycle)
+	// same POC as HTTP Sync — reindex linked knowledge (avoid jobs→platform import cycle)
 	if err := knowledgesvc.EnqueueKnowledgeReindex(ctx, queries, existing.KnowledgeID, "data_retriever_sync"); err != nil {
 		return "", err
 	}

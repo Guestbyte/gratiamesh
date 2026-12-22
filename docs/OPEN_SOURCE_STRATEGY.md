@@ -245,7 +245,6 @@ Based on [`OWL.md`](OWL.md). OWL does not replace DB or LLM; it is a meaning and
 
 **Public (tracked):** README, ARCHITECTURE, STATUS, SECURITY, CONTRIBUTING, LICENSE, `OPEN_SOURCE_STRATEGY.md`, Go + frontend + deploy code.
 
-**Private (untracked, not on GitHub):** `docs/private/` on maintainer machines + copy `~/gratiamesh-private/` on ops VPS (mode `700`). Includes GTM, `PRODUCT_STRATEGY`, client plans, `ops/*`. `backup/private-*` branches **no longer** on remote. Public roadmap: [`PUBLIC_ROADMAP.md`](../PUBLIC_ROADMAP.md) without dates or pricing. Detail: [`INTERNAL_DOCUMENTATION.md`](INTERNAL_DOCUMENTATION.md).
 
 **Pending / OSS hygiene (optional):**
 - Purge mockup ZIPs from git history if `.git` size hurts clones.

@@ -802,7 +802,7 @@
       }
     },
     runInPlayground() {
-      // ponytail: legacy alias — open Try drawer instead of retired playground page
+      // legacy alias — open Try drawer instead of retired playground page
       if (typeof this.toggleTry === 'function') this.toggleTry();
     },
     async confirmDelete() {

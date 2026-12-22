@@ -85,4 +85,3 @@ Auth: JWT cookie or `Authorization: Bearer` with API key `sl_*`.
 | OSS scope | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) |
 | CLI | [`CLI.md`](CLI.md) |
 
-Internal feature plans are **not** published in this repository; see [`private/README.md`](private/README.md) (local only, gitignored).

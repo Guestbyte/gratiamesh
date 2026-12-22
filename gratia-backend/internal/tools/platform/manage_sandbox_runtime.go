@@ -119,7 +119,7 @@ func actionTestSandboxRuntime(ctx context.Context, queries *db.Queries, args jso
 	default:
 		return "", fmt.Errorf("kind must be agent|tool|model")
 	}
-	// ponytail: full invoke via HTTP API / CLI (agentrun↔platform import cycle).
+	// full invoke via HTTP API / CLI (agentrun↔platform import cycle).
 	b, err := json.Marshal(map[string]any{
 		"ok": ok, "kind": kind, "resource": resource,
 		"allowlisted": ok, "helpers_enabled": !allow.Empty(),

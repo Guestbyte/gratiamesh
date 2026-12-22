@@ -238,7 +238,7 @@ Always: `DATABASE_URL=… make test` for touched packages; `make frontend-embed`
 ## 9. Implementation notes (for the coding agent)
 
 1. **Reuse, don’t fork:** `validation_status`, soft warn, `ValidateToolArguments`, kill-switch, CertifyGate, QualityCheckJob.  
-2. **One helper for allow/refuse** — all catalog/record tools and bind validation call it (ponytail: one guard, all callers).  
+2. **One helper for allow/refuse** — all catalog/record tools and bind validation call it (one guard, all callers).  
 3. **Structured tool errors** mirror `invalid_tool_arguments` shape (`ok/error/code`) so the model can react.  
 4. **No silent omit** of feature-surface rows when shipping a phase.  
 5. **VERSION:** each shipped phase that changes product behavior → `fix:` patch bump + STATUS bullet (see `version-bump` / sofia-light-release). Docs-only commit for this plan file: no bump.  

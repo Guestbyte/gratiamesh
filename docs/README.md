@@ -1,6 +1,6 @@
 # Documentation index (public)
 
-Published documentation for GratiaMesh OSS. **Internal plans and research** are not on GitHub; maintainers keep `docs/private/` locally and/or `~/gratiamesh-private/` on the ops VPS (see [`private/README.md`](private/README.md), [`INTERNAL_DOCUMENTATION.md`](INTERNAL_DOCUMENTATION.md)).
+Published documentation for GratiaMesh OSS.
 
 ---
 
@@ -35,7 +35,6 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 |----------|-------------|
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Endpoints, workers, UI pages |
 | [`TESTING.md`](TESTING.md) | Make targets and prerequisites |
-| [`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md) | VPS HTTP/PG load benchmark (k6, reproducible) |
 | [`EXTENDING_AGENTS.md`](EXTENDING_AGENTS.md) | eino, Bifrost, boundaries |
 | [`CLI.md`](CLI.md) | gratiamesh CLI |
 | [`PLATFORM_ASSISTANT.md`](PLATFORM_ASSISTANT.md) | Admin copilot tools |
@@ -67,7 +66,6 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`WHY_GRATIAMESH.md`](WHY_GRATIAMESH.md) | Name (*gratia*), gratitude, learn-it-all |
 | [`GTM_POSITIONING.md`](GTM_POSITIONING.md) | GTM pillars + founder-tone note |
 | [`UC_08_GOVERNED_SUPPORT_HUB.md`](UC_08_GOVERNED_SUPPORT_HUB.md) | UC-08 composition lab (Strata corpus, DP, memory, public tools, eval, channel) |
-| [`UC_08_STRATA_VPS_RUNBOOK.md`](UC_08_STRATA_VPS_RUNBOOK.md) | UC-08 VPS: Strata full load waves → knowledge smoke → agent → eval |
 | [`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md) | UC-09 SQL / Data Ops (Meridian relational fixture) |
 | [`UC_10_MULTI_AGENT_RESEARCH.md`](UC_10_MULTI_AGENT_RESEARCH.md) | UC-10 Multi-Agent Research (deferred) |
 | [`UC_11_WORKFLOW_AUTOMATION.md`](UC_11_WORKFLOW_AUTOMATION.md) | UC-11 Workflow Automation (deferred) |
@@ -75,7 +73,6 @@ Published documentation for GratiaMesh OSS. **Internal plans and research** are 
 | [`brand-colors-gratia-mesh.md`](brand-colors-gratia-mesh.md) | Deep Mesh & Core Glow palette |
 | [`PLAN_CONSOLE_UX_UI.md`](PLAN_CONSOLE_UX_UI.md) | Admin Console UX/UI analysis + unification plan |
 | [`PLAN_AGENT_EDITOR_UX.md`](PLAN_AGENT_EDITOR_UX.md) | Agent editor jump-nav UX (item 1; planned) |
-| [`UAT_FIX_NOTES.md`](UAT_FIX_NOTES.md) | Living UAT notes + research (pending fixes to discuss) |
 | [`ui-components.md`](ui-components.md) | UI component catalog |
 | [`REPOSITORY_LAYOUT.md`](REPOSITORY_LAYOUT.md) | Repo tree |
 | [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md) | Bifrost optional: per-provider direct route (OpenRouter first) |

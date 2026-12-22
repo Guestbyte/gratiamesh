@@ -91,7 +91,7 @@ func sftpHostKeyCallback(cfg *SFTPInlineConfig) (ssh.HostKeyCallback, error) {
 			}
 			return nil
 		}, nil
-	default: // accept_new — ponytail: no known_hosts file; accept any (dev-friendly)
+	default: // accept_new — no known_hosts file; accept any (dev-friendly)
 		return ssh.InsecureIgnoreHostKey(), nil
 	}
 }

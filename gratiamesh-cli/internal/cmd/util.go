@@ -81,7 +81,7 @@ func formatTime(raw string) string {
 }
 
 func printValue(v any) {
-	// ponytail: yaml needs another dependency; every format prints JSON.
+	// yaml needs another dependency; every format prints JSON.
 	_ = output.PrintJSON(v)
 }
 

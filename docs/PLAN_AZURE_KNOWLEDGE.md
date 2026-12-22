@@ -1,7 +1,7 @@
 # Plan: Azure knowledge + LLM (Blob, AI Search / Foundry IQ, Azure OpenAI)
 
 > **Status:** shipped 0.16.6 (2026-11-21) · **Product home:** Proyecto 2 — internal support RAG  
-> **Sibling thread:** Análisis de proyectos Gratia (`bc-d2e64494`) · `docs/private/PLAN_SIX_PROJECTS_VIABILITY.md`  
+> **Sibling thread:** Análisis de proyectos Gratia (`bc-d2e64494`)  
 > **Ship:** single release (Blob + Search + Azure LLM)
 
 ## 1. Goal

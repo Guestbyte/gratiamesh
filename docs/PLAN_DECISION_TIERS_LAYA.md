@@ -4,7 +4,7 @@ Status: **in progress** — catalog `type=decisions` + OpenRouter Decisions prob
 
 Complexity: **M** / ~400–800 LOC (type + gateway + settings + 1 call site + UI picker) / medium risk (new HTTP surface, not Bifrost) / `llmutil`, `llmgateway`, `appsettings`, `agents` / verification: probe + golden `rag_mode` queries.
 
-Related: [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) (gap: “No intent classifier”), [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md), [`TEST_VPS_OVH.md`](TEST_VPS_OVH.md), [`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md).
+Related: [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) (gap: “No intent classifier”), [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md), [`TEST_VPS_OVH.md`](TEST_VPS_OVH.md).
 
 ---
 
@@ -99,7 +99,7 @@ Upstream refs:
 
 ## 5. VPS investigation (maintainer OVH test host)
 
-Public inventory ([`BENCHMARK_VPS_OVH.md`](BENCHMARK_VPS_OVH.md)):
+Public inventory:
 
 | Item | Value |
 |------|--------|
@@ -264,7 +264,7 @@ Settings.decision_llm_id ──► gratia.llms (type=decisions, openrouter/types
 | **6 · Next gates** | OCR path gate, materialize parser-vs-LLM | Token drop measurable |
 | **Defer** | Supervisor routing; self-hosted Laya Compose profile | After 4–6 prove value |
 
-Ponytail stop line: ship **phases 2–4** before more gates. Self-host Laya only if OpenRouter cost/latency or offline becomes a problem.
+Stop line: ship **phases 2–4** before more gates. Self-host Laya only if OpenRouter cost/latency or offline becomes a problem.
 
 ### VPS checklist (ops, no code)
 

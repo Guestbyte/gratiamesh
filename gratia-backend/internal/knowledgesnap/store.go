@@ -23,7 +23,7 @@ import (
 	"github.com/pgvector/pgvector-go"
 )
 
-// ponytail: snapshots are read fully into memory. Spill to a temp file if a
+// snapshots are read fully into memory. Spill to a temp file if a
 // collection's parquet exceeds this.
 const maxSnapshotBytes int64 = 1 << 30
 

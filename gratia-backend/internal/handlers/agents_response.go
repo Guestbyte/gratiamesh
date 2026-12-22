@@ -160,7 +160,7 @@ func effectiveToolIDsForAgent(ctx context.Context, agentID uuid.UUID) []uuid.UUI
 	return out
 }
 
-// ponytail: 30s snapshot. Cleared on agent tool bind; other tool edits wait for TTL.
+// 30s snapshot. Cleared on agent tool bind; other tool edits wait for TTL.
 const agentToolSnapTTL = 30 * time.Second
 
 type agentToolSnap struct {

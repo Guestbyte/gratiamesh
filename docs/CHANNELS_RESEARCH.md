@@ -85,7 +85,7 @@ Admin flow (like Studio):
 
 ---
 
-## 6. MVP priority (ponytail)
+## 6. MVP priority
 
 | Order | Channel | Why | Complexity |
 |-------|--------|---------|-------------|

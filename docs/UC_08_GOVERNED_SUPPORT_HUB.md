@@ -6,7 +6,6 @@
 > Aligned with [`GTM_POSITIONING.md`](GTM_POSITIONING.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5, [`UAT_GTM_USE_CASES.md`](UAT_GTM_USE_CASES.md) **L17**.
 
 **Sibling UCs:** [`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md) (SQL) · [`UC_10_MULTI_AGENT_RESEARCH.md`](UC_10_MULTI_AGENT_RESEARCH.md) (deferred) · [`UC_11_WORKFLOW_AUTOMATION.md`](UC_11_WORKFLOW_AUTOMATION.md) (deferred).  
-**VPS execution runbook (Strata full):** [`UC_08_STRATA_VPS_RUNBOOK.md`](UC_08_STRATA_VPS_RUNBOOK.md).
 
 ---
 
@@ -49,7 +48,7 @@ Do **not** use the tiny Acme Markdown FAQ as the primary hub corpus. Use **[Stra
 | Slice | Docs | Golden Q | When |
 |-------|------|----------|------|
 | **`sample/`** (GitHub) | ~79–88 multi-format | ~45 | Local/dev shortcut |
-| **Full** (HuggingFace ~70 MB) | 1.311 | 671 | **VPS UC-08 lab** — follow [`UC_08_STRATA_VPS_RUNBOOK.md`](UC_08_STRATA_VPS_RUNBOOK.md) (waves; knowledge smoke before agent) |
+| **Full** (HuggingFace ~70 MB) | 1.311 | 671 | **VPS UC-08 lab** (waves; knowledge smoke before agent) |
 
 **Families in sample:** policy (PDF/DOCX) · claim (PDF + scanned JPG) · identity (ID cards) · tabular (XLSX/CSV) · knowledge (MD/DOCX) · evidence/faces (JPG).
 

@@ -29,7 +29,7 @@ For this project that means:
 | “I understood X” | “X is now usable in GratiaMesh” (or explicitly deferred with a reason) |
 | Curiosity without a sink | Curiosity **with** a sink: this repo |
 
-Learn-it-all is not “build everything.” It pairs with YAGNI and ponytail: learn widely, **land** narrowly — the smallest functional surface that preserves the lesson.
+Learn-it-all is not “build everything.” It pairs with YAGNI: learn widely, **land** narrowly — the smallest functional surface that preserves the lesson.
 
 ---
 
@@ -50,7 +50,6 @@ Use this when writing brand voice, contributor onboarding, or deciding whether a
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | Open Max + services as the economic expression of “free software, paid help” |
 | [`ETHICAL_USE.md`](ETHICAL_USE.md) | Stewardship of people affected by AI |
 | [`brand/BRAND_GRATI.md`](brand/BRAND_GRATI.md) | Visual gratitude / gift metaphor |
-| [`private/README.md`](private/README.md) | Pointer for maintainer-only notes (do not duplicate the ethos privately) |
 
 ---
 

@@ -125,7 +125,7 @@ Load enabled agents → materialise source → DESCRIBE+COUNT → UPSERT schema
    - SQL panel (copy button).
    - Results table (first N columns scrollable).
    - Error callout if sqlValid=false or engine error.
-4. Does **not** invent natural-language “short answer” in V1 (rows + SQL are the product); optional LLM narrative is deferred (ponytail).
+4. Does **not** invent natural-language “short answer” in V1 (rows + SQL are the product); optional LLM narrative is deferred.
 
 ### E. Invocations
 - Drawer/modal: last 50 asks — question, sqlValid, duration, error, truncated.

@@ -58,7 +58,7 @@
                 <option value="off" x-text="t('knowledge.modeOff', 'off')"></option>
               </select>
             </label>
-            <!-- ponytail: DI block spans full width — nested grid inside 2-col parent was the misaligned mess -->
+            <!-- DI block spans full width — nested grid inside 2-col parent was the misaligned mess -->
             <div class="g2-field g2-field--span" x-show="form.source_type !== 'graph'" data-testid="v2-knowledge-form-di-block">
               <label class="g2-switch-row">
                 <input type="checkbox" class="g2-checkbox" x-model="form.di_enabled" data-testid="v2-knowledge-form-di-enabled" @change="onDiEnabledChange()" />

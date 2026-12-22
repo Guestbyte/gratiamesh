@@ -132,7 +132,7 @@ func CheckPII(ctx context.Context, store Store, agent db.GratiaAgent) error {
 }
 
 func redactPreview(s string, max int) string {
-	// ponytail: light scrub; full PII policy redaction can deepen later
+	// light scrub; full PII policy redaction can deepen later
 	s = strings.TrimSpace(s)
 	lower := strings.ToLower(s)
 	for _, key := range []string{"password", "secret", "token", "ssn", "dni"} {
