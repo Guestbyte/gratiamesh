@@ -189,7 +189,7 @@ Pre-ticks + preview + disclaimer: *“Apply to **all** resources of that type on
 | Template | Core permissions | Avatar / use |
 |-----------|-----------------|--------------|
 | **Agents builder** | `ui.admin_access` + `agents.*` (no quota) + `knowledge.read` + `llms.read` + `tools.read` + `chat.execute` | “Agent admin” (type) |
-| **Sandbox operator** | `ui.admin_access` + `sandboxes.read/create/update/commands/publish/deploy/runtime/invoke/logs` (**no** `security`) + `tools.read` | Demo tools ops |
+| **Sandbox operator** | `ui.admin_access` + `sandboxes.read/create/update/commands/publish/deploy/runtime/invoke/logs` (**no** `security`) + `tools.read` | Sandbox tools ops |
 | **Tools / commands only** | `ui.admin_access` + `tools.*` + `sandboxes.read/commands/invoke` | Developer tools only |
 | **Knowledge / data steward** | `ui.admin_access` + all `knowledge.*` + `datasources.*` + `data_retrievers.*` + `data_agents.*` | Data steward UC-01 |
 | **Read-only auditor** | `ui.admin_access` + all `*.read` + `metrics.view` + `jobs.read` + `audit.read` + `chat.view_all_history` | CISO / An |

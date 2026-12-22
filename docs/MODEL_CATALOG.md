@@ -53,7 +53,6 @@ OpenRouter model ids are stored in `gratia.llms.model_name` (e.g. `deepseek/deep
 | `security-guard` | `deepseek-v4-flash` | Strict JSON · `minimal` |
 | `code-assistant` | `qwen3-coder-next` | Code + RAG playbook · `high` |
 | `poc-echo*` | `deepseek-v4-flash` | MCP tool-calling PoC · `none`/`low` |
-| `demo-events` | `deepseek-v4-flash` | MCP tools · default |
 
 **Do not** use `gemini-2.5-flash-lite` as the default for supervisors or MCP PoCs.
 

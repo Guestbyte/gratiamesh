@@ -55,7 +55,7 @@ Override image via `sandboxes.config.image`. Changing language requires **redepl
 
 When **editing a command**, the UI may call `POST …/commands/validate` (dry-run) and **save/publish** revalidate server-side with the same message in `{"error":"…"}`.
 
-PoC seed (`fetch_post` / Demo RSS): `standard` + `web`.
+PoC seed (`fetch_post` / external RSS): `standard` + `web`.
 
 ### Fine-grained egress host allowlist (deferred)
 

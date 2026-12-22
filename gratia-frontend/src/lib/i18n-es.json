@@ -2158,7 +2158,7 @@
     "egressWeb": "Web — también HTTPS (puerto 443)",
     "egressHint": "NetworkPolicy de Kubernetes. Se aplica en el siguiente Deploy, no al Guardar. Interna = DNS + API; Web = también HTTPS :443.",
     "egressInternalHint": "Interna: el pod solo llega a DNS del cluster y a la API Gratia. HTTPS público (jsonplaceholder, RSS) fallará.",
-    "egressWebHint": "Web: igual que Interna más TCP 443 de salida. Necesario para fetch_post y RSS/JSON de Demo.",
+    "egressWebHint": "Web: igual que Interna más TCP 443 de salida. Necesario para fetch_post y APIs RSS/JSON externas.",
     "timeoutHint": "Máximo de segundos por ejecución (1–120). El cliente MCP también corta alrededor de este valor.",
     "cmdNameHint": "Nombre de la tool en MCP (tools/call). Debe ser único en este sandbox.",
     "cmdDescriptionHint": "Lo ven los agentes en tools/list. Corto y con los argumentos a pasar.",

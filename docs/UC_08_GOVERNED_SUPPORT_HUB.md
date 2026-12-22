@@ -37,7 +37,7 @@
 | **Public API / channels** | `/v1/responses` + `ch_*` + embed | ✅ |
 | **FinOps + audit** | Quotas, run_budget, binding-health | ✅ |
 
-**Out of scope for UC-08:** SQL NL→query (**UC-09**), supervisor research desk (**UC-10**), durable business workflows (**UC-11**), coding agents, UC-02 tutor, UC-07 Demo as hero.
+**Out of scope for UC-08:** SQL NL→query (**UC-09**), supervisor research desk (**UC-10**), durable business workflows (**UC-11**), coding agents, UC-02 tutor, UC-07 external RSS as hero.
 
 ---
 
@@ -101,7 +101,7 @@ Pattern: memory slug `support-hub-prefs` · write in session A · recall in new 
 | **`fetch_post`** (PoC Echo MCP) | JSONPlaceholder | Deterministic public-API proof |
 | **`web_search`** (optional) | Provider search | When corpus is silent; label Knowledge vs Web |
 
-Sandbox: script policy **standard** + egress **web**. Demo RSS stays UC-07, not the default UC-08 proof.
+Sandbox: script policy **standard** + egress **web**. External RSS stays UC-07, not the default UC-08 proof.
 
 ---
 
