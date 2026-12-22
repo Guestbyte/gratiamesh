@@ -31,7 +31,7 @@
 | **gratiamesh api** (×N) | `pgxpool` per process; `GRATIA_DB_POOL_MAX_CONNS` (default `NumCPU×4`) | See `docs/OPERATIONS.md` §DB pool |
 | **gratiamesh worker** (×M) | Same `pgxpool` + **1** dedicated `pgx.Conn` for `LISTEN` (outside pool) | +1 PG backend per worker always |
 | **reindex knowledge** | **1** dedicated `pgx.Conn` for advisory lock + embed duration | +1 PG backend per concurrent reindex (usually 0–1) |
-| **bifrost** | `max_open_conns: 20` in `bifrost_config.json` | Up to 20 per Bifrost instance |
+| **bifrost** | `max_open_conns: 20` in the Bifrost config (Helm templates/bifrost-configmap.yaml, Compose bifrost_config) | Up to 20 per Bifrost instance |
 | **Goose** (migrations on startup) | One-off connection | 1 per startup of each migrating pod |
 | **background_jobs** | Shares worker process `pgxpool` (claim `SKIP LOCKED`) | Not River |
 
@@ -159,7 +159,7 @@ gratiamesh:
 
 ### 5.3 Bifrost — same front door
 
-In `bifrost_config.json` (ConfigMap or init that generates the file):
+In the Bifrost config (Helm ConfigMap templates/bifrost-configmap.yaml or Compose config bifrost_config):
 
 ```json
 "config_store": {
@@ -296,7 +296,7 @@ Runbook pool: `docs/OPERATIONS.md` §DB pool. Rollback PgBouncer: volver `DATABA
 - [ ] Document HPA formula in Helm chart (repo chart or `docs/DEPLOY.md`)
 - [ ] PgBouncer manifests / subchart (`k8s/` or `helm/gratia-data/`) — **does not exist yet**
 - [ ] Job `gratia-migrate` con URL directa al primario
-- [ ] Actualizar `bifrost_config.json` ejemplo y `.env.example` con host pooler
+- [ ] Actualizar el ConfigMap de Bifrost y `.env.example` con host pooler
 - [ ] Optional integration test: compose profile with PgBouncer
 - [ ] Alerta Prometheus `too many connections` / `empty_acquire` en chart observability
 
@@ -308,7 +308,7 @@ Runbook pool: `docs/OPERATIONS.md` §DB pool. Rollback PgBouncer: volver `DATABA
 - `gratia-backend/internal/jobs/runner.go` — LISTEN dedicado
 - `gratia-backend/internal/knowledgesvc/reindex_lock.go` — advisory lock dedicado
 - `docs/OPERATIONS.md` — §DB pool
-- `bifrost_config.json` — `max_open_conns`
+- deploy/k3s-dev/helm/gratiamesh/templates/bifrost-configmap.yaml — `max_open_conns`
 - `docs/DEPLOY.md` — `DATABASE_URL`, HA
 
 ---

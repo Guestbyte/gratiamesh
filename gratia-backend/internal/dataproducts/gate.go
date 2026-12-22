@@ -58,7 +58,7 @@ type CertifyInput struct {
 	RecordsEnabled    bool
 	AttributeSchema   AttributeSchema
 	RequireAttrSchema bool
-	// Metric harden (PLAN_HARDEN_METRIC_DP): production glossary link + anchors.
+	// Metric harden: production glossary link + anchors.
 	HasGlossaryLink bool
 }
 
@@ -317,7 +317,7 @@ func countAnchors(raw any) int {
 }
 
 // ErrBlindProduction is returned when code would set production/published
-// without running CertifyGate (PLAN_HARDEN_METRIC_DP P2).
+// without running CertifyGate.
 var ErrBlindProduction = fmt.Errorf("blind production status forbidden: use CertifyGate")
 
 // RefuseBlindProduction rejects production/published status writes that bypass the gate.

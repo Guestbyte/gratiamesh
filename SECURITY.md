@@ -41,7 +41,7 @@ GratiaMesh is treated as a **single-tenant** control plane: one deployment, shar
 
 **Hardened (2026-07-21):** Bifrost provider/key routes and user CRUD are admin-only; chat sessions are owner-scoped; LLM API keys are redacted (`has_api_key` only); weak/empty `JWT_SECRET` refuses boot; access JWT TTL is 15 minutes; rate limit no longer bypasses on invalid Bearer.
 
-**Rate limit (2026-12-18):** a valid JWT, cookie, or API key is limited per user. Anonymous callers stay on an IP+path bucket. `X-Forwarded-For` is accepted only from a private or loopback proxy. Posture and open items: [docs/INFORME_DEFENSA_TECNICA.md](docs/INFORME_DEFENSA_TECNICA.md).
+**Rate limit (2026-12-18):** a valid JWT, cookie, or API key is limited per user. Anonymous callers stay on an IP+path bucket. `X-Forwarded-For` is accepted only from a private or loopback proxy.
 
 | ID | Open item |
 |----|-----------|

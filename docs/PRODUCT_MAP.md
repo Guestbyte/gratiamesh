@@ -22,7 +22,7 @@ State of features: [`STATUS.md`](../STATUS.md). Public roadmap summary: [`PUBLIC
 | Web search tools | Build → Tools (`web_search`), bind per agent | Provider keys sealed; daily UTC quota; citations Knowledge\|Web; `require_citation` |
 | End-user chat | `/app/*` | Same as agents + branding settings |
 | Admin Console | `/admin/*` | API embed static UI |
-| HTTP rate limit | Settings → Rate limit | Anonymous IP+path; valid session limited per user. See [`INFORME_DEFENSA_TECNICA.md`](INFORME_DEFENSA_TECNICA.md) |
+| HTTP rate limit | Settings → Rate limit | Anonymous IP+path; valid session limited per user. |
 | Operator agent skill | `GET /skills/gratia-operate/SKILL.md` | Embedded markdown; CLI if present, else REST |
 
 **Minimum runtime (Compose):** PostgreSQL, Bifrost, SeaweedFS (object storage), api + worker. Tika optional when using internal extraction mode.

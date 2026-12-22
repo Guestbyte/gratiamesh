@@ -1,6 +1,5 @@
 # Manual test script — GratiaMesh UI
 
-> **Value journeys (GTM):** [`UAT_GTM_USE_CASES.md`](UAT_GTM_USE_CASES.md). This file describes **screens and controls** with **replaceable** URLs.
 
 Replace everywhere in this script:
 

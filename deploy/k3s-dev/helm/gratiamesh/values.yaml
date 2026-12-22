@@ -283,7 +283,7 @@ bifrost:
     tag: "v1.5.0"
   service:
     port: 8080
-  # Alineado con bifrost_config.json + docker-compose (sin providers por env).
+  # Alineado con templates/bifrost-configmap.yaml + docker-compose (sin providers por env).
   encryptionKey: "changeme"
   # Password del usuario Postgres para config_store (por defecto = postgres.auth.password).
   dbPassword: ""

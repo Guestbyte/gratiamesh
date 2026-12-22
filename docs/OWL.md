@@ -253,7 +253,7 @@ Kanerika distinguishes:
 - * * Semantic layer: * * as * computed * a metric (PROT125). It equals PROT126 / PROT127 + gain.
 - * * Ontologia: * * that * is * the concept, as related, that rules apply. equals ProT128 Dispute and Silver / graph and ProT129 versus aculBroadcasting and ProT130 Standards.
 
-**GratiaMesh (2026-11-23):** there is **no** Cube/LookML query compiler. Domain metrics live as Gold `data_products.kind=metric` (formula + grain + anchors + glossary link, CertifyGate). Agents consume via `lookup_definition` / `list_certified_objects` — see [`PLAN_HARDEN_METRIC_DP.md`](PLAN_HARDEN_METRIC_DP.md).
+**GratiaMesh (2026-11-23):** there is **no** Cube/LookML query compiler. Domain metrics live as Gold `data_products.kind=metric` (formula + grain + anchors + glossary link, CertifyGate). Agents consume via `lookup_definition` / `list_certified_objects` — see
 
 At GM "weekly cape" (NN 21) covered both. From here:
 

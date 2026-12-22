@@ -4,7 +4,7 @@ Status: **in progress** — catalog `type=decisions` + OpenRouter Decisions prob
 
 Complexity: **M** / ~400–800 LOC (type + gateway + settings + 1 call site + UI picker) / medium risk (new HTTP surface, not Bifrost) / `llmutil`, `llmgateway`, `appsettings`, `agents` / verification: probe + golden `rag_mode` queries.
 
-Related: [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) (gap: “No intent classifier”), [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md), [`TEST_VPS_OVH.md`](TEST_VPS_OVH.md).
+Related: [`RAG_ARCHITECTURES_ANALYSIS.md`](RAG_ARCHITECTURES_ANALYSIS.md) (gap: “No intent classifier”), [`TEST_VPS_OVH.md`](TEST_VPS_OVH.md).
 
 ---
 
@@ -204,7 +204,7 @@ Operator mental model today:
    Reuse the existing **OpenRouter** provider row and its `api_key_enc` (same key as chat/embed).  
    Decision calls must use **`upstream=direct`** (or a dedicated Decisions client that always hits `https://openrouter.ai/api/alpha/decisions`). **Bifrost does not speak Decisions** — do not route Jev through Bifrost chat. If the OpenRouter provider is `bifrost` for chat models, either:
    - keep that provider as-is and resolve the key via `ResolveLLMAPIKey` while forcing the Decisions HTTP client to OpenRouter base, or  
-   - add a second provider row `openrouter-direct` (already a supported pattern in [`PLAN_DIRECT_LLM_UPSTREAM.md`](PLAN_DIRECT_LLM_UPSTREAM.md)).
+   - add a second provider row `openrouter-direct` (already a supported pattern).
 
 3. **Catalog row on VPS**  
    Create enabled LLM e.g. name `jev-decisions`, provider `openrouter`, `model_name=typesafe/jev-1.14`, `extra.gm.type=decisions`.  

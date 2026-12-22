@@ -3,7 +3,7 @@
 > **Role:** composition / validation UC for the GratiaMesh platform surface.  
 > **Not** a fourth GTM market wedge — extends **UC-01 Internal Help** into a full-harness lab.  
 > **GTM sale** still leads with UC-01; this doc is how maintainers and SOWs **prove** the platform end-to-end.  
-> Aligned with [`GTM_POSITIONING.md`](GTM_POSITIONING.md), [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5, [`UAT_GTM_USE_CASES.md`](UAT_GTM_USE_CASES.md) **L17**.
+> Aligned with [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) §0.5.
 
 **Sibling UCs:** [`UC_09_SQL_DATA_OPS.md`](UC_09_SQL_DATA_OPS.md) (SQL) · [`UC_10_MULTI_AGENT_RESEARCH.md`](UC_10_MULTI_AGENT_RESEARCH.md) (deferred) · [`UC_11_WORKFLOW_AUTOMATION.md`](UC_11_WORKFLOW_AUTOMATION.md) (deferred).  
 
@@ -150,7 +150,7 @@ Minimum evidence: Strata text suite pass + one preference write/read + one `fetc
 | H6 | Same agent via `ch_*` / `/v1` | L14 |
 | H7 | Roles / audit smoke | subset L16 |
 
-Detail: [`UAT_GTM_USE_CASES.md`](UAT_GTM_USE_CASES.md) § **L17**. Stop when H1+H3–H6 pass; do not require UC-02/07/09/10/11.
+Stop when H1+H3–H6 pass; do not require UC-02/07/09/10/11.
 
 ---
 

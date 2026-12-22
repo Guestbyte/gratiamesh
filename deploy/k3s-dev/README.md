@@ -183,7 +183,6 @@ deploy/k3s-dev/
 ├── Makefile                 # dev/prod/lite commands
 ├── install.sh               # installs k3s + configures kubectl
 ├── uninstall.sh             # destroys the cluster
-├── k3s-config.yaml          # k3s config (traefik, no servicelb)
 └── helm/
     └── gratiamesh/
         ├── Chart.yaml

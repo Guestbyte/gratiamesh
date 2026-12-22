@@ -29,7 +29,6 @@
 - **Evaluation (MVP):** datasets, suites, runs — Console `/admin/operate/eval-*`.
 - **Self-host:** Docker Compose (default) or binaries + Compose deps; k3s = advanced.
 - Core vs optional map: [`docs/PRODUCT_MAP.md`](docs/PRODUCT_MAP.md).
-- Technical defense (rate limit, Postgres ceiling, open security items): [`docs/INFORME_DEFENSA_TECNICA.md`](docs/INFORME_DEFENSA_TECNICA.md).
 
 ---
 
