@@ -332,7 +332,7 @@ func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string
 		if b.Len() > 0 && !strings.HasSuffix(b.String(), "\n") {
 			b.WriteString("\n")
 		}
-		b.WriteString("Certified catalog bindings are available. Use lookup_definition for glossary terms and list_certified_objects to introspect production data products. If lookup_definition returns found=false, declare the gap — do not invent definitions.\n")
+		b.WriteString("Certified catalog bindings are available. Use lookup_definition for glossary terms and list_certified_objects to introspect production data products and their record columns. For data products with records: use list_records (filters for exact field matches, search, offset, fields) to read rows, get_record for one row by id or natural key, and aggregate_records (count, sum, avg, min, max, group_by) for counts and totals; the total field of list_records is the real row count. If lookup_definition returns found=false, declare the gap — do not invent definitions.\n")
 	}
 	return b.String()
 }

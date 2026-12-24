@@ -10,21 +10,24 @@ import (
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
-// RecordTools returns list/get/upsert/delete_record for bound data products.
+// RecordTools returns list/get/aggregate_records for bound data products, plus
+// upsert/delete_record only when deps.AllowRecordWrite is set.
 func RecordTools(deps CatalogToolDeps) []agents.Tool {
 	if len(deps.DataProductIDs) == 0 {
 		return nil
 	}
-	return []agents.Tool{
+	out := []agents.Tool{
 		listRecordsTool(deps),
 		getRecordTool(deps),
-		upsertRecordTool(deps),
-		deleteRecordTool(deps),
+		aggregateRecordsTool(deps),
 	}
+	if deps.AllowRecordWrite {
+		out = append(out, upsertRecordTool(deps), deleteRecordTool(deps))
+	}
+	return out
 }
 
 func resolveBoundDP(ctx context.Context, deps CatalogToolDeps, idOrName string) (db.GratiaDataProduct, error) {
@@ -61,22 +64,34 @@ func storeForDP(dp db.GratiaDataProduct) (dataproducts.RecordStore, error) {
 
 func listRecordsTool(deps CatalogToolDeps) agents.Tool {
 	return agents.Tool{
-		Name:        "list_records",
-		Description: "List records of a bound data product (excludes soft-deleted). Filter by external_key or field query params.",
+		Name: "list_records",
+		Description: "List records of a bound data product (excludes soft-deleted). Use filters for exact field matches " +
+			"(e.g. {\"policy_number\": \"COM-0000053\"}), search for partial text across columns, offset to paginate. " +
+			"Returns total (real matching count), count, offset and compact items. Default limit 20, max 100.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"data_product": map[string]interface{}{"type": "string", "description": "DP id or name"},
-				"limit":        map[string]interface{}{"type": "integer"},
-				"external_key": map[string]interface{}{"type": "string"},
+				"data_product":     map[string]interface{}{"type": "string", "description": "DP id or name"},
+				"filters":          map[string]interface{}{"type": "object", "description": "Exact match per column, e.g. {\"status\": \"active\"}"},
+				"search":           map[string]interface{}{"type": "string", "description": "Partial, case-insensitive text match across columns"},
+				"external_key":     map[string]interface{}{"type": "string"},
+				"limit":            map[string]interface{}{"type": "integer", "description": "Default 20, max 100"},
+				"offset":           map[string]interface{}{"type": "integer"},
+				"fields":           map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "description": "Columns to return"},
+				"include_metadata": map[string]interface{}{"type": "boolean", "description": "Include internal columns (source, timestamps, ...)"},
 			},
 			"required": []string{"data_product"},
 		},
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 			var p struct {
-				DataProduct string `json:"data_product"`
-				Limit       int    `json:"limit"`
-				ExternalKey string `json:"external_key"`
+				DataProduct     string         `json:"data_product"`
+				Filters         map[string]any `json:"filters"`
+				Search          string         `json:"search"`
+				ExternalKey     string         `json:"external_key"`
+				Limit           int            `json:"limit"`
+				Offset          int            `json:"offset"`
+				Fields          []string       `json:"fields"`
+				IncludeMetadata bool           `json:"include_metadata"`
 			}
 			if err := json.Unmarshal(args, &p); err != nil {
 				return "", err
@@ -92,15 +107,27 @@ func listRecordsTool(deps CatalogToolDeps) agents.Tool {
 			if err != nil {
 				return "", err
 			}
-			filters := map[string]string{}
+			filters := stringFilters(p.Filters)
 			if p.ExternalKey != "" {
 				filters["external_key"] = p.ExternalKey
 			}
-			rows, err := store.ListRecords(ctx, p.Limit, 0, false, filters)
+			if p.Limit <= 0 {
+				p.Limit = 20
+			} else if p.Limit > 100 {
+				p.Limit = 100
+			}
+			if p.Offset < 0 {
+				p.Offset = 0
+			}
+			rows, total, err := store.ListRecordsPage(ctx, p.Limit, p.Offset, filters, p.Search)
 			if err != nil {
 				return "", err
 			}
-			out, _ := json.Marshal(map[string]any{"count": len(rows), "items": rows})
+			items, err := compactRows(rows, p.Fields, p.IncludeMetadata)
+			if err != nil {
+				return "", err
+			}
+			out, _ := json.Marshal(map[string]any{"total": total, "count": len(items), "offset": p.Offset, "items": items})
 			return string(out), nil
 		},
 	}
@@ -109,19 +136,21 @@ func listRecordsTool(deps CatalogToolDeps) agents.Tool {
 func getRecordTool(deps CatalogToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "get_record",
-		Description: "Get one record by id or external_key from a bound data product.",
+		Description: "Get one record from a bound data product by id, external_key, or its natural key value (e.g. policy_number).",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"data_product": map[string]interface{}{"type": "string"},
-				"id":           map[string]interface{}{"type": "string", "description": "Record id or external_key"},
+				"data_product":     map[string]interface{}{"type": "string"},
+				"id":               map[string]interface{}{"type": "string", "description": "Record id, external_key or natural key value"},
+				"include_metadata": map[string]interface{}{"type": "boolean"},
 			},
 			"required": []string{"data_product", "id"},
 		},
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 			var p struct {
-				DataProduct string `json:"data_product"`
-				ID          string `json:"id"`
+				DataProduct     string `json:"data_product"`
+				ID              string `json:"id"`
+				IncludeMetadata bool   `json:"include_metadata"`
 			}
 			if err := json.Unmarshal(args, &p); err != nil {
 				return "", err
@@ -137,7 +166,7 @@ func getRecordTool(deps CatalogToolDeps) agents.Tool {
 			if err != nil {
 				return "", err
 			}
-			row, err := store.GetRecord(ctx, p.ID, false)
+			row, err := store.GetRecordByKey(ctx, p.ID, false)
 			if err == pgx.ErrNoRows {
 				out, _ := json.Marshal(map[string]any{"found": false})
 				return string(out), nil
@@ -145,10 +174,103 @@ func getRecordTool(deps CatalogToolDeps) agents.Tool {
 			if err != nil {
 				return "", err
 			}
-			out, _ := json.Marshal(map[string]any{"found": true, "record": row})
+			rec, err := dataproducts.CompactRecord(row, nil, p.IncludeMetadata)
+			if err != nil {
+				return "", err
+			}
+			out, _ := json.Marshal(map[string]any{"found": true, "record": rec})
 			return string(out), nil
 		},
 	}
+}
+
+func aggregateRecordsTool(deps CatalogToolDeps) agents.Tool {
+	return agents.Tool{
+		Name: "aggregate_records",
+		Description: "Aggregate records of a bound data product: op=count (default), sum, avg, min, max over a numeric field; " +
+			"optional group_by column, filters and search. Use it for \"how many\" and totals instead of listing rows.",
+		Parameters: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"data_product": map[string]interface{}{"type": "string", "description": "DP id or name"},
+				"op":           map[string]interface{}{"type": "string", "enum": []string{"count", "sum", "avg", "min", "max"}},
+				"field":        map[string]interface{}{"type": "string", "description": "Numeric column (required for sum, avg, min, max)"},
+				"group_by":     map[string]interface{}{"type": "string"},
+				"filters":      map[string]interface{}{"type": "object"},
+				"search":       map[string]interface{}{"type": "string"},
+				"limit":        map[string]interface{}{"type": "integer", "description": "Max groups; default 50, max 200"},
+			},
+			"required": []string{"data_product"},
+		},
+		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var p struct {
+				DataProduct string         `json:"data_product"`
+				Op          string         `json:"op"`
+				Field       string         `json:"field"`
+				GroupBy     string         `json:"group_by"`
+				Filters     map[string]any `json:"filters"`
+				Search      string         `json:"search"`
+				Limit       int            `json:"limit"`
+			}
+			if err := json.Unmarshal(args, &p); err != nil {
+				return "", err
+			}
+			dp, err := resolveBoundDP(ctx, deps, p.DataProduct)
+			if err != nil {
+				return "", err
+			}
+			if refusal, refused := contractRefusal(dp, "aggregate_records"); refused {
+				return refusal, nil
+			}
+			store, err := storeForDP(dp)
+			if err != nil {
+				return "", err
+			}
+			rows, err := store.AggregateRecords(ctx, p.Op, p.Field, p.GroupBy, stringFilters(p.Filters), p.Search, p.Limit)
+			if err != nil {
+				return "", err
+			}
+			op := strings.ToLower(strings.TrimSpace(p.Op))
+			if op == "" {
+				op = "count"
+			}
+			res := map[string]any{"op": op}
+			if p.Field != "" && op != "count" {
+				res["field"] = strings.ToLower(p.Field)
+			}
+			if strings.TrimSpace(p.GroupBy) != "" {
+				res["group_by"] = strings.ToLower(strings.TrimSpace(p.GroupBy))
+				res["groups"] = rows
+			} else if len(rows) == 1 {
+				res["value"] = rows[0]["value"]
+			}
+			out, _ := json.Marshal(res)
+			return string(out), nil
+		},
+	}
+}
+
+// stringFilters converts JSON filter values to strings (numbers and booleans included).
+func stringFilters(in map[string]any) map[string]string {
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		if v != nil {
+			out[k] = fmt.Sprint(v)
+		}
+	}
+	return out
+}
+
+func compactRows(rows []map[string]any, fields []string, includeMetadata bool) ([]map[string]any, error) {
+	out := make([]map[string]any, 0, len(rows))
+	for _, r := range rows {
+		c, err := dataproducts.CompactRecord(r, fields, includeMetadata)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, nil
 }
 
 func upsertRecordTool(deps CatalogToolDeps) agents.Tool {
@@ -242,6 +364,3 @@ func deleteRecordTool(deps CatalogToolDeps) agents.Tool {
 		},
 	}
 }
-
-// Ensure uuid import used when parsing — keep for future.
-var _ = uuid.Nil

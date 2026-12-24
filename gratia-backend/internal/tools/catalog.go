@@ -20,6 +20,8 @@ type CatalogToolDeps struct {
 	Queries        *db.Queries
 	DataProductIDs []uuid.UUID
 	GlossaryIDs    []uuid.UUID
+	// AllowRecordWrite exposes upsert_record/delete_record to agents (off by default).
+	AllowRecordWrite bool
 }
 
 // CatalogTools returns lookup_definition and list_certified_objects when the
@@ -189,6 +191,9 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 					if m := metricContractMap(dp); m != nil {
 						item["metric"] = m
 					}
+					for k, v := range recordSchemaSummary(dp) {
+						item[k] = v
+					}
 					items = append(items, item)
 				}
 			}
@@ -224,6 +229,27 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 			return string(out), nil
 		},
 	}
+}
+
+// recordSchemaSummary exposes has_records, natural_key and compact {name,type} columns of a DP records table.
+func recordSchemaSummary(dp db.GratiaDataProduct) map[string]any {
+	if !dp.RecordsRelation.Valid || dp.RecordsRelation.String == "" {
+		return nil
+	}
+	out := map[string]any{"has_records": true}
+	schema, err := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+	if err != nil {
+		return out
+	}
+	if len(schema.NaturalKey) > 0 {
+		out["natural_key"] = schema.NaturalKey
+	}
+	cols := make([]map[string]string, 0, len(schema.Fields))
+	for _, f := range dataproducts.UserFieldsExcludingSystem(schema) {
+		cols = append(cols, map[string]string{"name": strings.ToLower(f.Name), "type": f.Type})
+	}
+	out["columns"] = cols
+	return out
 }
 
 func metricContractMap(dp db.GratiaDataProduct) map[string]any {
