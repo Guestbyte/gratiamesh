@@ -213,7 +213,7 @@ var knowledgeTestSFTPCmd = &cobra.Command{
 func resolveLLMID(ref string) string {
 	c := newClient()
 	var raw any
-	if err := c.GetJSON(context.Background(), "/api/v1/llms", &raw); err != nil {
+	if err := c.GetJSON(context.Background(), "/api/v1/llm", &raw); err != nil {
 		die(err)
 	}
 	items := normalizeList(raw, "items", "data")

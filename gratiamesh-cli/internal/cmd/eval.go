@@ -15,16 +15,17 @@ import (
 )
 
 var (
-	evalSuiteFilter string
-	evalStatusFilter string
-	evalWait         bool
-	evalWaitTimeout  time.Duration
-	evalLimit        int
+	evalSuiteFilter   string
+	evalStatusFilter  string
+	evalWait          bool
+	evalWaitTimeout   time.Duration
+	evalLimit         int
 	evalMaxCycles     int
 	evalResearcherLLM string
 	evalAcceptPrompt  string
 	evalAcceptCycle   = -1
 	evalAcceptForce   bool
+	evalRunAsUser     string
 )
 
 var evalCmd = &cobra.Command{
@@ -283,7 +284,15 @@ var evalSuitesRunCmd = &cobra.Command{
 		id := resolveEvalSuiteID(args[0])
 		c := newClient()
 		var out map[string]any
-		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/eval/suites/"+id+"/run", nil, &out); err != nil {
+		var body any
+		if evalRunAsUser != "" {
+			uid, err := resolveUserID(evalRunAsUser)
+			if err != nil {
+				die(err)
+			}
+			body = map[string]any{"run_as_user_id": uid}
+		}
+		if err := c.JSON(context.Background(), http.MethodPost, "/api/v1/eval/suites/"+id+"/run", body, &out); err != nil {
 			die(err)
 		}
 		runID := field(out, "id")
@@ -374,7 +383,7 @@ var evalRunsListCmd = &cobra.Command{
 			die(err)
 		}
 		items := normalizeList(raw, "items")
-		headers := []string{"ID", "Suite", "Status", "Tokens", "Created"}
+		headers := []string{"ID", "Suite", "Status", "Tokens", "RunAs", "Created"}
 		var rows [][]string
 		for _, it := range items {
 			m, ok := it.(map[string]any)
@@ -386,6 +395,7 @@ var evalRunsListCmd = &cobra.Command{
 				shortID(field(m, "suite_id")),
 				field(m, "status"),
 				field(m, "total_tokens"),
+				shortID(field(m, "run_as_user_id")),
 				formatTime(field(m, "created_at")),
 			})
 		}
@@ -684,6 +694,7 @@ func init() {
 	evalSuitesCmd.AddCommand(evalSuitesGetCmd)
 	evalSuitesCmd.AddCommand(evalSuitesRunCmd)
 	evalSuitesCmd.AddCommand(evalSuitesScheduleCmd)
+	evalSuitesRunCmd.Flags().StringVar(&evalRunAsUser, "run-as-user", "", "Run as this user (UUID or email) to evaluate their effective data access")
 	evalSuitesRunCmd.Flags().BoolVar(&evalWait, "wait", false, "Wait until the run reaches a terminal status")
 	evalSuitesRunCmd.Flags().DurationVar(&evalWaitTimeout, "timeout", 30*time.Minute, "Timeout for --wait / wait")
 	evalSuitesRunCmd.Flags().BoolVar(&evalFailOnRegression, "fail-on-regression", false, "With --wait: exit 1 if comparison.regression is true")

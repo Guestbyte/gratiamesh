@@ -171,7 +171,11 @@ func runGet(args []string) {
 func getDataProducts(ref string) {
 	c := newClient()
 	if strings.TrimSpace(ref) != "" {
-		path := "/api/v1/knowledge/catalog/products/" + ref
+		id, err := resolveDataProductID(ref)
+		if err != nil {
+			die(err)
+		}
+		path := "/api/v1/knowledge/catalog/products/" + id
 		var raw any
 		if err := c.GetJSON(context.Background(), path, &raw); err != nil {
 			die(err)
