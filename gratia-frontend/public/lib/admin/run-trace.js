@@ -28,6 +28,7 @@
   }
 
   function latencyMsOf(msgOrDetail) {
+    if (!msgOrDetail) return 0;
     return num(msgOrDetail.latency_ms || msgOrDetail.latencyMs || 0);
   }
 
@@ -47,28 +48,32 @@
   }
 
   function toolsOf(msgOrDetail) {
-    const tr = msgOrDetail && msgOrDetail.trace;
+    if (!msgOrDetail) return [];
+    const tr = msgOrDetail.trace;
     if (tr && Array.isArray(tr.tools)) return tr.tools;
     if (Array.isArray(msgOrDetail.tools)) return msgOrDetail.tools;
     return [];
   }
 
   function knowledgeOf(msgOrDetail) {
-    const tr = msgOrDetail && msgOrDetail.trace;
+    if (!msgOrDetail) return [];
+    const tr = msgOrDetail.trace;
     if (tr && Array.isArray(tr.knowledge_hits)) return tr.knowledge_hits;
     if (Array.isArray(msgOrDetail.knowledges)) return msgOrDetail.knowledges;
     return [];
   }
 
   function citationsOf(msgOrDetail) {
-    const tr = msgOrDetail && msgOrDetail.trace;
+    if (!msgOrDetail) return [];
+    const tr = msgOrDetail.trace;
     if (tr && Array.isArray(tr.citations)) return tr.citations;
     if (Array.isArray(msgOrDetail.citations)) return msgOrDetail.citations;
     return [];
   }
 
   function stepsOf(msgOrDetail) {
-    const tr = msgOrDetail && msgOrDetail.trace;
+    if (!msgOrDetail) return [];
+    const tr = msgOrDetail.trace;
     if (tr && Array.isArray(tr.execution_steps)) return tr.execution_steps;
     if (Array.isArray(msgOrDetail.executionSteps)) return msgOrDetail.executionSteps;
     return [];

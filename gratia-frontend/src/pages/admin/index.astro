@@ -22,12 +22,12 @@ export const prerender = true;
       </div>
     </header>
 
-    <!-- Status strip: overall + exceptions only -->
+    <!-- Status strip: services health + exceptions only -->
     <div class="g2-status-strip" data-testid="v2-home-health">
       <div class="g2-status-strip__overall">
         <span class="g2-status-strip__dot" :class="overallDot" aria-hidden="true"></span>
-        <span x-text="t('home.overall', 'Overall')"></span>
-        <span :class="overallClass" x-text="overall"></span>
+        <span x-show="!exceptionComponents.length && loaded" x-text="t('home.allHealthy', 'Services healthy')"></span>
+        <span x-show="exceptionComponents.length || !loaded" :class="overallClass" x-text="overall === 'degraded' ? t('home.servicesDegraded', 'Services degraded') : overall"></span>
       </div>
       <div class="g2-status-strip__items" x-show="exceptionComponents.length">
         <template x-for="h in exceptionComponents" :key="h.name">
@@ -38,7 +38,6 @@ export const prerender = true;
           </span>
         </template>
       </div>
-      <span class="g2-toolbar__count" x-show="!exceptionComponents.length && loaded" x-text="t('home.allHealthy', 'Services healthy')"></span>
     </div>
 
     <!-- Attention (only meaningful counts) -->

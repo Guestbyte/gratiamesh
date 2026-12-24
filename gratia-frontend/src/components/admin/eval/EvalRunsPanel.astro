@@ -165,6 +165,7 @@
                 <td class="g2-cell-muted" x-text="fmtDate(row.created_at)"></td>
                 <td>
                   <button type="button" class="g2-linkish g2-eval-suite-link" @click="openDetail(row)" x-text="suiteName(row.suite_id)" data-testid="v2-eval-runs-suite-name"></button>
+                  <span x-show="row.run_as_user_id" class="g2-badge g2-badge--neutral" style="margin-left:0.35rem" data-testid="v2-eval-runs-run-as" x-text="'as ' + runAsLabel(row.run_as_user_id)"></span>
                 </td>
                 <td>
                   <span class="g2-badge" :class="statusClass(row.status)" x-text="row.status"></span>
@@ -238,6 +239,7 @@
 
       <div class="g2-eval-ws__meta">
         <span><strong x-text="t('eval.triggeredBy', 'Triggered by')"></strong>: <span x-text="detail?.triggered_by || '—'"></span></span>
+        <span x-show="detail?.run_as_user_id"><strong x-text="t('eval.runAs', 'Run as')"></strong>: <span class="g2-badge g2-badge--neutral" data-testid="v2-eval-runs-detail-run-as" x-text="runAsLabel(detail?.run_as_user_id)"></span></span>
         <span><strong x-text="t('eval.started', 'Started')"></strong>: <span x-text="fmtDate(detail?.started_at)"></span></span>
         <span><strong x-text="t('eval.finished', 'Finished')"></strong>: <span x-text="fmtDate(detail?.finished_at)"></span></span>
         <span x-show="detail?.baseline_run_id">
@@ -351,8 +353,8 @@
               <th style="width:11%" x-text="t('common.error', 'Error')"></th>
             </tr>
           </thead>
-          <tbody>
-            <template x-for="r in filteredResults" :key="r.id">
+          <template x-for="r in filteredResults" :key="r.id">
+            <tbody>
               <tr
                 class="g2-eval-res-row"
                 :class="{ 'g2-eval-res-row--open': expandedId === r.id }"
@@ -417,8 +419,8 @@
                   </div>
                 </td>
               </tr>
-            </template>
-          </tbody>
+            </tbody>
+          </template>
         </table>
         <p x-show="!resultsLoading && results.length && !filteredResults.length" class="g2-empty" x-text="t('eval.resultsEmptyFilter', 'No cases match the current filter.')"></p>
         <p x-show="!resultsLoading && !results.length" class="g2-empty" x-text="t('eval.noResults', 'No per-case results yet.')"></p>
@@ -498,6 +500,7 @@
         limit: 50,
         offset: 0,
         suites: [],
+        usersMap: {},
         suiteFilter: '',
         statusFilter: '',
         showRegressionOnly: false,
@@ -813,7 +816,7 @@
           if (params.get('status')) this.statusFilter = params.get('status');
           const openRunId = params.get('run_id') || params.get('run') || '';
           await this.loadEvalPerms();
-          await Promise.all([this.loadSuites(), this.load()]);
+          await Promise.all([this.loadSuites(), this.loadUsers(), this.load()]);
           if (openRunId) await this.openDetail({ id: openRunId });
         },
         async loadSuites() {
@@ -823,6 +826,21 @@
             const data = await res.json();
             this.suites = data.items || [];
           } catch { this.suites = []; }
+        },
+        async loadUsers() {
+          try {
+            const res = await fetch('/api/v1/users', { credentials: 'include' });
+            if (!res.ok) return;
+            const list = await res.json();
+            const map = {};
+            (Array.isArray(list) ? list : (list.items || [])).forEach((u) => { if (u?.id) map[u.id] = u; });
+            this.usersMap = map;
+          } catch { /* optional for non-admin */ }
+        },
+        runAsLabel(uid) {
+          if (!uid) return '';
+          const u = this.usersMap[uid];
+          return (u && (u.email || u.name)) || String(uid).slice(0, 8);
         },
         setKpiFilter(kind) {
           this.showRegressionOnly = false;

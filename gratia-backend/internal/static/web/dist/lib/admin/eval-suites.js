@@ -53,6 +53,8 @@
         detailVersions: [],
         agents: [],
         llms: [],
+        users: [],
+        runAsUserId: '',
         q: '',
         msg: '',
         formOpen: false,
@@ -244,7 +246,7 @@
           const params = new URLSearchParams(window.location.search);
           const preDataset = params.get('dataset_id') || '';
           await this.loadEvalPerms();
-          await Promise.all([this.loadDatasets(), this.loadAgents(), this.loadLlms(), this.load()]);
+          await Promise.all([this.loadDatasets(), this.loadAgents(), this.loadLlms(), this.loadUsers(), this.load()]);
           if (preDataset && this.canManage) {
             this.openCreate();
             this.form.dataset_id = preDataset;
@@ -444,16 +446,32 @@
           }
         },
 
+        async loadUsers() {
+          try {
+            const res = await fetch('/api/v1/users', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            this.users = Array.isArray(data) ? data : (data.items || []);
+          } catch { this.users = []; }
+        },
+
         async runSuite(row) {
           if (!row?.id) return;
+          const targetUser = this.runAsUserId ? this.users.find((u) => u.id === this.runAsUserId) : null;
+          const runAsSuffix = targetUser ? (' (' + this.t('eval.runAs', 'Run as') + ': ' + (targetUser.email || targetUser.name) + ')') : '';
           const ok = await window.gmConfirm({
             title: this.t('eval.runTitle', 'Run evaluation'),
-            message: this.t('eval.runMsg', 'Start an eval run for suite “{name}”? Results appear under Eval runs.', { name: row.name }),
+            message: this.t('eval.runMsg', 'Start an eval run for suite “{name}”? Results appear under Eval runs.', { name: row.name }) + runAsSuffix,
             confirmText: this.t('eval.runEvaluation', 'Run evaluation'),
           });
           if (!ok) return;
           try {
-            const res = await fetch('/api/v1/eval/suites/' + row.id + '/run', { method: 'POST', credentials: 'include' });
+            const opts = { method: 'POST', credentials: 'include' };
+            if (this.runAsUserId) {
+              opts.headers = { 'Content-Type': 'application/json' };
+              opts.body = JSON.stringify({ run_as_user_id: this.runAsUserId });
+            }
+            const res = await fetch('/api/v1/eval/suites/' + row.id + '/run', opts);
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
             window.location.href = '/admin/operate/eval?tab=runs&suite_id=' + encodeURIComponent(row.id)

@@ -121,6 +121,46 @@ export const prerender = true;
               </div>
             </div>
 
+            <div class="g2-gate" style="margin-bottom:0.75rem" data-testid="v2-data-products-acl">
+              <div class="g2-gate__head" style="flex-wrap:wrap;gap:0.4rem">
+                <strong x-text="t('dataProducts.aclTitle', 'Access control (ACL)')"></strong>
+                <span class="g2-badge" :class="aclEntries.length ? 'g2-badge--warn' : 'g2-badge--neutral'"
+                  x-text="aclEntries.length ? t('dataProducts.aclRestricted', '{n} entries', { n: aclEntries.length }) : t('dataProducts.aclOpen', 'Open by role')"></span>
+              </div>
+              <div class="g2-cell-muted" style="font-size:0.8rem;margin:0.25rem 0 0.5rem"
+                x-text="t('dataProducts.aclHint', 'Empty = open to anyone with role permission. Add users (email) or groups with read or write access.')"></div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.5rem" x-show="aclEntries.length">
+                <template x-for="(entry, idx) in aclEntries" :key="idx">
+                  <span class="g2-badge g2-badge--neutral" style="display:inline-flex;align-items:center;gap:0.3rem" data-testid="v2-data-products-acl-entry">
+                    <span x-text="(entry.subject_type === 'group' ? 'group: ' + entry.group : entry.email)"></span>
+                    <select class="g2-input g2-input--select" style="padding:0.1rem 0.3rem;font-size:0.75rem;height:auto;width:auto"
+                      x-model="entry.access_level" data-testid="v2-data-products-acl-entry-level">
+                      <option value="read">read</option>
+                      <option value="write">write</option>
+                    </select>
+                    <button type="button" class="g2-linkish" style="padding:0 0.2rem" @click="removeAclEntry(idx)" aria-label="Remove">×</button>
+                  </span>
+                </template>
+              </div>
+              <div class="g2-toolbar" style="flex-wrap:wrap;gap:0.35rem;align-items:center">
+                <select class="g2-input g2-input--select" style="width:auto" x-model="aclDraft.subject_type" data-testid="v2-data-products-acl-type">
+                  <option value="user" x-text="t('common.user', 'User')"></option>
+                  <option value="group" x-text="t('common.group', 'Group')"></option>
+                </select>
+                <input class="g2-input" style="min-width:12rem;flex:1" x-model="aclDraft.value"
+                  :placeholder="aclDraft.subject_type === 'group' ? t('dataProducts.aclGroupPh', 'Group name (e.g. ops)') : t('dataProducts.aclEmailPh', 'User email (e.g. ana@example.com)')"
+                  @keydown.enter.prevent="addAclEntry()" data-testid="v2-data-products-acl-value" />
+                <select class="g2-input g2-input--select" style="width:auto" x-model="aclDraft.access_level" data-testid="v2-data-products-acl-level">
+                  <option value="read">read</option>
+                  <option value="write">write</option>
+                </select>
+                <button type="button" class="g2-btn" @click="addAclEntry()" data-testid="v2-data-products-acl-add" x-text="t('common.add', '+ Add')"></button>
+                <button type="button" class="g2-btn g2-btn--primary" @click="saveAcl(dp)" :disabled="!!aclSaving" data-testid="v2-data-products-acl-save"
+                  x-text="aclSaving ? t('common.saving', 'Saving…') : t('dataProducts.aclSave', 'Save ACL')"></button>
+              </div>
+              <div class="g2-cell-muted" style="font-size:0.8rem;margin-top:0.35rem" x-show="aclMsg" x-text="aclMsg" data-testid="v2-data-products-acl-msg"></div>
+            </div>
+
             <div class="g2-tabs" role="tablist" style="margin-bottom:0.65rem">
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'schema' }" :aria-selected="detailTab === 'schema'" @click="detailTab = 'schema'" data-testid="v2-data-products-tab-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'records' }" :aria-selected="detailTab === 'records'" @click="openRecordsTab(dp)" data-testid="v2-data-products-tab-records" x-text="t('knowledge.records', 'Records') + (recordsCountLabel(dp))"></button>
@@ -255,6 +295,10 @@ export const prerender = true;
         gateResult: null,
         ownerDraft: {},
         boundAgents: {},
+        aclEntries: [],
+        aclDraft: { subject_type: 'user', value: '', access_level: 'read' },
+        aclSaving: false,
+        aclMsg: '',
         t(key, fallback, vars) {
           try {
             if (window.gmI18n?.t) return window.gmI18n.t(key, fallback, vars) || fallback;
@@ -420,12 +464,85 @@ export const prerender = true;
           this.recordsTruncated = false;
           this.ownerDraft = { ...this.ownerDraft, [dp.id]: dp.owner_function || '' };
           this.loadBoundAgents(dp);
+          this.loadAcl(dp.id);
           if (dp.records_relation || dp.recordsRelation) {
             // Warm records in background so the Records tab is ready.
             this.loadRecords(dp);
           }
         },
-        openRecordsTab(dp) {
+        async loadAcl(dpId) {
+          this.aclEntries = [];
+          this.aclMsg = '';
+          this.aclDraft = { subject_type: 'user', value: '', access_level: 'read' };
+          if (!dpId) return;
+          try {
+            const res = await fetch('/api/v1/resource-acl?resource_type=data_product&resource_id=' + encodeURIComponent(dpId), { credentials: 'include' });
+            if (!res.ok) return;
+            const body = await res.json();
+            this.aclEntries = (body.entries || []).map((e) => ({
+              subject_type: e.subject_type === 'group' ? 'group' : 'user',
+              email: e.email || '',
+              group: e.group || '',
+              access_level: e.access_level === 'write' ? 'write' : 'read',
+            }));
+          } catch (_e) { /* keep empty */ }
+        },
+        addAclEntry() {
+          const val = String(this.aclDraft.value || '').trim();
+          if (!val) return;
+          const kind = this.aclDraft.subject_type === 'group' ? 'group' : 'user';
+          const level = this.aclDraft.access_level === 'write' ? 'write' : 'read';
+          const dup = this.aclEntries.find((e) => e.subject_type === kind && (kind === 'group' ? e.group === val : e.email === val));
+          if (dup) {
+            dup.access_level = level;
+          } else {
+            this.aclEntries.push({
+              subject_type: kind,
+              email: kind === 'user' ? val : '',
+              group: kind === 'group' ? val : '',
+              access_level: level,
+            });
+          }
+          this.aclDraft.value = '';
+          this.aclMsg = '';
+        },
+        removeAclEntry(idx) {
+          this.aclEntries.splice(idx, 1);
+          this.aclMsg = '';
+        },
+        async saveAcl(dp) {
+          if (!dp?.id) return;
+          this.aclSaving = true;
+          this.aclMsg = '';
+          try {
+            const entries = this.aclEntries.map((e) => ({
+              subject_type: e.subject_type,
+              email: e.subject_type === 'user' ? e.email : undefined,
+              group: e.subject_type === 'group' ? e.group : undefined,
+              access_level: e.access_level === 'write' ? 'write' : 'read',
+            }));
+            const res = await fetch('/api/v1/resource-acl', {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ resource_type: 'data_product', resource_id: dp.id, entries }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+            this.aclEntries = (body.entries || []).map((e) => ({
+              subject_type: e.subject_type === 'group' ? 'group' : 'user',
+              email: e.email || '',
+              group: e.group || '',
+              access_level: e.access_level === 'write' ? 'write' : 'read',
+            }));
+            this.aclMsg = this.t('dataProducts.aclSaved', 'Access control saved.');
+          } catch (e) {
+            this.aclMsg = String(e?.message || e);
+          } finally {
+            this.aclSaving = false;
+          }
+        },
+                openRecordsTab(dp) {
           this.detailTab = 'records';
           if (this.recordsDpId !== dp.id) this.loadRecords(dp);
         },

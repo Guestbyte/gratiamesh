@@ -16,6 +16,12 @@
       <div class="g2-toolbar__search">
         <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
         <input x-model="q" type="search" class="g2-input" :placeholder="t('eval.filterSuites', 'Filter by name…')" data-testid="v2-eval-suites-search" />
+        <select x-show="canManage && users.length" x-cloak x-model="runAsUserId" class="g2-input g2-input--select" style="max-width:16rem" data-testid="v2-eval-suites-run-as" :title="t('eval.runAsHint', 'Optional: run suite as a specific user to test RBAC')">
+          <option value="" x-text="t('eval.runAsDefault', 'Run as: current user')"></option>
+          <template x-for="u in users" :key="u.id">
+            <option :value="u.id" x-text="(u.name ? u.name + ' · ' : '') + u.email"></option>
+          </template>
+        </select>
       </div>
       <span class="g2-toolbar__count" x-text="t('eval.suiteCount', '{n} suites', { n: filtered.length })"></span>
     </div>
@@ -336,6 +342,12 @@
             </div>
           </div>
           <div class="g2-header-actions" style="margin-top:1rem">
+            <select x-show="canManage && users.length" x-cloak x-model="runAsUserId" class="g2-input g2-input--select" style="max-width:15rem" data-testid="v2-eval-suites-detail-run-as">
+              <option value="" x-text="t('eval.runAsDefault', 'Run as: current user')"></option>
+              <template x-for="u in users" :key="u.id">
+                <option :value="u.id" x-text="(u.name ? u.name + ' · ' : '') + u.email"></option>
+              </template>
+            </select>
             <button type="button" class="g2-btn g2-btn--primary" x-show="canManage" x-cloak @click="runSuite(detail)" data-testid="v2-eval-suites-detail-run" x-text="t('eval.runEvaluation', 'Run evaluation')"></button>
             <button type="button" class="g2-btn" x-show="canManage" x-cloak @click="openPromptImprove(detail)" data-testid="v2-eval-suites-detail-improve" x-text="t('eval.promptImprove', 'Auto-improve prompt')"></button>
             <button type="button" class="g2-btn" x-show="canManage" x-cloak @click="openSchedule(detail)" x-text="t('eval.schedule', 'Schedule')"></button>

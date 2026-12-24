@@ -284,6 +284,38 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('agents.aclGroups', 'Limit this agent to these groups')"></span>
               <input x-model="form.aclGroups" class="g2-input" @input="checkDirty()" data-testid="v2-agent-acl-groups" placeholder="ops" />
             </label>
+            <div class="g2-field" x-show="editing && editingId" data-testid="v2-agent-effective-access">
+              <span class="g2-field__label" x-text="t('agents.previewAccess', 'Preview effective access')"></span>
+              <select x-model="previewUserId" class="g2-input g2-input--select" @change="loadEffectiveAccess()" data-testid="v2-agent-preview-user">
+                <option value="" x-text="t('agents.previewSelectUser', 'Select a user to simulate access…')"></option>
+                <template x-for="u in sponsorCandidates" :key="u.id">
+                  <option :value="u.id" x-text="(u.name ? u.name + ' · ' : '') + u.email"></option>
+                </template>
+              </select>
+              <span class="g2-field__hint" x-show="previewAccessLoading" x-text="t('common.loading', 'Loading…')"></span>
+              <span class="g2-field__hint" x-show="previewAccessError" style="color:var(--g2-danger, #b91c1c)" x-text="previewAccessError"></span>
+              <div x-show="previewAccess && !previewAccessLoading" style="display:flex;flex-direction:column;gap:0.4rem;margin-top:0.45rem;padding:0.6rem 0.75rem;border:1px solid var(--g2-border);border-radius:6px;background:var(--g2-bg)" data-testid="v2-agent-preview-result">
+                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap">
+                  <strong style="font-size:0.82rem" x-text="t('agents.previewAgent', 'Agent')"></strong>:
+                  <span class="g2-badge" :class="previewAccess?.agent_allowed ? 'g2-badge--success' : 'g2-badge--danger'"
+                    x-text="previewAccess?.agent_allowed ? t('common.allowed', 'allowed') : t('common.denied', 'denied')"></span>
+                </div>
+                <div x-show="(previewAccess?.knowledge || []).length" style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+                  <strong style="font-size:0.82rem" x-text="t('common.knowledge', 'Knowledge')"></strong>:
+                  <template x-for="k in (previewAccess?.knowledge || [])" :key="k.id">
+                    <span class="g2-badge" :class="k.allowed ? 'g2-badge--success' : 'g2-badge--danger'"
+                      x-text="k.name + ': ' + (k.allowed ? 'allowed' : 'denied')"></span>
+                  </template>
+                </div>
+                <div x-show="(previewAccess?.data_products || []).length" style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
+                  <strong style="font-size:0.82rem" x-text="t('dataProducts.title', 'Data Products')"></strong>:
+                  <template x-for="d in (previewAccess?.data_products || [])" :key="d.id">
+                    <span class="g2-badge" :class="d.access_level === 'write' ? 'g2-badge--warn' : (d.allowed ? 'g2-badge--success' : 'g2-badge--danger')"
+                      x-text="d.name + ': ' + (d.allowed ? d.access_level : 'denied')"></span>
+                  </template>
+                </div>
+              </div>
+            </div>
           </div>
         </details>
 

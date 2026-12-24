@@ -231,8 +231,8 @@
         </header>
         <div class="g2-dialog__body">
           <div class="g2-header-actions" style="margin-bottom:0.75rem" x-show="rowsDatasetId && rowsVersion?.id">
-            <a class="g2-btn g2-btn--sm" :href="exportURL(rowsDatasetId, rowsVersion.id, 'csv')" download x-text="t('eval.exportCsv', 'Export CSV')"></a>
-            <a class="g2-btn g2-btn--sm" :href="exportURL(rowsDatasetId, rowsVersion.id, 'jsonl')" download x-text="t('eval.exportJsonl', 'Export JSONL')"></a>
+            <a class="g2-btn g2-btn--sm" :href="exportURL(rowsDatasetId, rowsVersion?.id, 'csv')" download x-text="t('eval.exportCsv', 'Export CSV')"></a>
+            <a class="g2-btn g2-btn--sm" :href="exportURL(rowsDatasetId, rowsVersion?.id, 'jsonl')" download x-text="t('eval.exportJsonl', 'Export JSONL')"></a>
           </div>
           <div x-show="rowsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
           <table x-show="!rowsLoading && rows.length" class="g2-table" data-testid="v2-eval-datasets-rows-table">

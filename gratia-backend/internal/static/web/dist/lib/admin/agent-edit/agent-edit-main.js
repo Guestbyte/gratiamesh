@@ -16,6 +16,10 @@
     savedFormSnapshot: '',
     agents: [],
     sponsorCandidates: [],
+    previewUserId: '',
+    previewAccess: null,
+    previewAccessLoading: false,
+    previewAccessError: '',
     llms: [],
     knowledge: [],
     sharedMemories: [],
@@ -514,7 +518,25 @@
         this.sponsorCandidates = body.items || [];
       } catch (_e) { /* the select stays empty */ }
     },
-    async loadResourceACL(type, id) {
+    async loadEffectiveAccess() {
+      this.previewAccess = null;
+      this.previewAccessError = '';
+      if (!this.editingId || !this.previewUserId) return;
+      this.previewAccessLoading = true;
+      try {
+        const url = '/api/v1/agents/' + encodeURIComponent(this.editingId)
+          + '/effective-access?user_id=' + encodeURIComponent(this.previewUserId);
+        const res = await fetch(url, { credentials: 'include' });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+        this.previewAccess = body;
+      } catch (e) {
+        this.previewAccessError = String((e && e.message) || e);
+      } finally {
+        this.previewAccessLoading = false;
+      }
+    },
+        async loadResourceACL(type, id) {
       if (!id) return;
       try {
         const res = await fetch('/api/v1/resource-acl?resource_type=' + encodeURIComponent(type) + '&resource_id=' + encodeURIComponent(id), { credentials: 'include' });

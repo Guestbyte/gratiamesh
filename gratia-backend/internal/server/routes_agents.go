@@ -172,6 +172,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodPatch, "/api/v1/agents/{id}/enabled", deps.withPerm("agents.update")(http.HandlerFunc(handlers.SetAgentEnabledHandler)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/binding-health", deps.withPerm("agents.read")(http.HandlerFunc(handlers.GetAgentBindingHealth)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/agents/{id}/effective-access", deps.withPerm("agents.read")(http.HandlerFunc(handlers.GetAgentEffectiveAccess)), nil)
 
 	s.registerRoute(http.MethodPut, "/api/v1/agents/{id}", deps.withPerm("agents.update")(http.HandlerFunc(handlers.UpdateAgent)), &docs.Route{
 		Summary:     "Actualizar agente",
