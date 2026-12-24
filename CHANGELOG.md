@@ -642,6 +642,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(console): close UX Phases A/B leftovers and add RBAC V1 UI
 
+## [0.26.0] - 2026-12-24
+
+### Features
+
+- feat(console): UX Phase D (fast sandboxes load, tools filters/pagination, agent-eval bridge)
+
 ## [Unreleased]
 
 ## [0.22.1] - 2026-12-07
