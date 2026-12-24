@@ -648,6 +648,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(console): UX Phase D (fast sandboxes load, tools filters/pagination, agent-eval bridge)
 
+## [0.27.0] - 2026-12-24
+
+### Features
+
+- feat(rbac): data-level RBAC v2 (DP RLS, PII masking, knowledge doc ACL, UI & CLI)
+- feat(cli): add data-product records, ACL and eval run-as-user commands
+
 ## [Unreleased]
 
 ## [0.22.1] - 2026-12-07
