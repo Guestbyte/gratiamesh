@@ -19,20 +19,20 @@
         <p>
           <strong x-text="t('common.status', 'Status')"></strong>:
           <span x-text="traceDetail?.status || '—'"></span>
-          <span x-show="traceDetail?.model_used"> · <span x-text="traceDetail.model_used"></span></span>
+          <span x-show="traceDetail?.model_used"> · <span x-text="traceDetail?.model_used"></span></span>
         </p>
         <p class="g2-cell-mono" x-show="traceStrip(traceDetail)" x-text="traceStrip(traceDetail)"></p>
-        <p x-show="traceDetail?.error_class"><strong>Error:</strong> <span class="g2-badge g2-badge--danger" x-text="traceDetail.error_class"></span></p>
+        <p x-show="traceDetail?.error_class"><strong>Error:</strong> <span class="g2-badge g2-badge--danger" x-text="traceDetail?.error_class"></span></p>
         <p x-show="traceDetail?.doom_loop || hasDoomLoopTool(traceDetail)">
           <span class="g2-badge g2-badge--neutral">doom-loop</span>
         </p>
         <p x-show="traceDetail?.trace?.guardrail_kind">
           <strong>Guardrail:</strong>
-          <span class="g2-badge g2-badge--warn" x-text="traceDetail.trace.guardrail_kind"></span>
+          <span class="g2-badge g2-badge--warn" x-text="traceDetail?.trace?.guardrail_kind"></span>
         </p>
         <p x-show="traceDetail?.trace?.agent_version || traceDetail?.trace?.prompt_hash" class="g2-cell-muted">
-          <span x-show="traceDetail?.trace?.agent_version">v<span x-text="traceDetail.trace.agent_version"></span></span>
-          <span x-show="traceDetail?.trace?.prompt_hash"> · prompt <code x-text="(traceDetail.trace.prompt_hash || '').slice(0,12)"></code></span>
+          <span x-show="traceDetail?.trace?.agent_version">v<span x-text="traceDetail?.trace?.agent_version"></span></span>
+          <span x-show="traceDetail?.trace?.prompt_hash"> · prompt <code x-text="(traceDetail?.trace?.prompt_hash || '').slice(0,12)"></code></span>
         </p>
       </section>
 
@@ -131,8 +131,8 @@
 
       <details class="g2-run-trace__fold" x-show="(traceDetail?.subagents || []).length || (traceDetail?.reasoning_content)" data-testid="v2-run-trace-reasoning">
         <summary class="g2-run-trace__sum" x-text="t('operate.reasoning', 'Reasoning / subagents')"></summary>
-        <p x-show="traceDetail?.reasoning_effort" class="g2-cell-muted" x-text="'effort: ' + traceDetail.reasoning_effort"></p>
-        <pre class="g2-pre" x-show="traceDetail?.reasoning_content" x-text="traceDetail.reasoning_content"></pre>
+        <p x-show="traceDetail?.reasoning_effort" class="g2-cell-muted" x-text="'effort: ' + traceDetail?.reasoning_effort"></p>
+        <pre class="g2-pre" x-show="traceDetail?.reasoning_content" x-text="traceDetail?.reasoning_content"></pre>
         <ul>
           <template x-for="(s, i) in (traceDetail?.subagents || [])" :key="i">
             <li><span x-text="s.name || s.Name || s.id"></span></li>

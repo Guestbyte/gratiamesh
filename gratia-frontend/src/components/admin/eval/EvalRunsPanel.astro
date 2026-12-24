@@ -3,293 +3,433 @@
     .g2-heat--bad { background: color-mix(in srgb, var(--g2-danger, #b91c1c) 18%, transparent); color: var(--g2-danger, #b91c1c); }
     .g2-heat--warn { background: color-mix(in srgb, var(--g2-warn, #d97706) 18%, transparent); color: var(--g2-warn, #d97706); }
     .g2-heat--good { background: color-mix(in srgb, var(--g2-success, #15803d) 18%, transparent); color: var(--g2-success, #15803d); }
+    .g2-eval-suite-link { text-align: left; }
+    .g2-eval-ws { display: flex; flex-direction: column; gap: 1rem; }
+    .g2-eval-ws__bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+      padding-bottom: 0.75rem; border-bottom: 1px solid var(--g2-border);
+    }
+    .g2-eval-ws__bar-left { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; min-width: 0; }
+    .g2-eval-ws__title { margin: 0; font-size: 1.15rem; font-weight: 600; color: var(--g2-text-1); }
+    .g2-eval-ws__meta { font-size: 0.8rem; color: var(--g2-text-3); display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .g2-eval-summary {
+      display: grid; grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.3fr); gap: 0.85rem; align-items: stretch;
+    }
+    @media (max-width: 960px) { .g2-eval-summary { grid-template-columns: 1fr; } }
+    .g2-eval-kpis {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem;
+    }
+    @media (max-width: 640px) { .g2-eval-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .g2-eval-kpi {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: var(--g2-radius-md);
+      padding: 0.65rem 0.75rem; display: flex; flex-direction: column; gap: 0.2rem;
+    }
+    .g2-eval-kpi__label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--g2-text-3); }
+    .g2-eval-kpi__val { font-size: 1.15rem; font-weight: 600; color: var(--g2-text-1); font-variant-numeric: tabular-nums; }
+    .g2-eval-judges-card {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: var(--g2-radius-md);
+      padding: 0.65rem 0.85rem; display: flex; flex-direction: column; gap: 0.45rem;
+    }
+    .g2-eval-judges-card__head {
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      font-size: 0.78rem; font-weight: 600; color: var(--g2-text-2);
+    }
+    .g2-eval-judges-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .g2-eval-judge-chip {
+      display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.55rem;
+      border-radius: 6px; border: 1px solid var(--g2-border); background: var(--g2-bg);
+      font-size: 0.78rem; color: var(--g2-text-2);
+    }
+    .g2-eval-judge-chip strong { color: var(--g2-text-1); font-weight: 600; }
+    .g2-eval-seg {
+      display: inline-flex; border: 1px solid var(--g2-border); border-radius: var(--g2-radius-md);
+      background: var(--g2-surface); overflow: hidden;
+    }
+    .g2-eval-seg__btn {
+      border: 0; background: transparent; padding: 0.4rem 0.75rem; font-size: 0.82rem; font-weight: 500;
+      color: var(--g2-text-2); cursor: pointer; border-right: 1px solid var(--g2-border);
+    }
+    .g2-eval-seg__btn:last-child { border-right: 0; }
+    .g2-eval-seg__btn.is-active { background: var(--g2-surface-3); color: var(--g2-text-1); font-weight: 600; }
+    .g2-eval-seg__btn--fail.is-active { background: color-mix(in srgb, var(--g2-danger, #b91c1c) 14%, transparent); color: var(--g2-danger, #b91c1c); }
+    .g2-eval-res-table { table-layout: fixed; width: 100%; }
+    .g2-eval-res-table tr.g2-eval-res-row { cursor: pointer; }
+    .g2-eval-res-table tr.g2-eval-res-row:hover { background: var(--g2-surface-2); }
+    .g2-eval-res-table tr.g2-eval-res-row--open { background: var(--g2-surface-2); }
+    .g2-eval-res-table td { vertical-align: middle; }
+    .g2-eval-trunc {
+      display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%;
+    }
+    .g2-eval-pill-row { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+    .g2-eval-expand-row td { background: var(--g2-bg); padding: 0.9rem 1rem; border-bottom: 1px solid var(--g2-border); }
+    .g2-eval-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
+    @media (max-width: 860px) { .g2-eval-detail-grid { grid-template-columns: 1fr; } }
+    .g2-eval-box {
+      background: var(--g2-surface); border: 1px solid var(--g2-border); border-radius: var(--g2-radius-md);
+      padding: 0.7rem 0.85rem; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0;
+    }
+    .g2-eval-box--full { grid-column: 1 / -1; }
+    .g2-eval-box--err { border-color: color-mix(in srgb, var(--g2-danger, #b91c1c) 45%, var(--g2-border)); }
+    .g2-eval-box__label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--g2-text-3); }
+    .g2-eval-pre {
+      margin: 0; white-space: pre-wrap; word-break: break-word; font-family: inherit;
+      font-size: 0.84rem; line-height: 1.5; color: var(--g2-text-1); max-height: 280px; overflow-y: auto;
+    }
+    .g2-eval-judge-detail {
+      display: flex; flex-direction: column; gap: 0.4rem;
+    }
+    .g2-eval-judge-detail__row {
+      display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap;
+      padding: 0.35rem 0.5rem; border-radius: 6px; background: var(--g2-bg); font-size: 0.82rem;
+    }
   </style>
-  <div class="g2-page" x-data="g2EvalRuns()" x-init="boot()">
-    <header class="g2-page__header">
-      <div class="g2-page__head-main">
-        <div class="g2-page__title-row">
-          <h1 class="g2-page__title" x-text="t('eval.runsTitle', 'Eval runs')"></h1>
-          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-eval-runs-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+  <div class="g2-page" x-data="g2EvalRuns()" x-init="boot()" @keydown.escape.window="detail && !helpSec && closeDetail()">
+
+    <!-- LIST VIEW -->
+    <div x-show="!detail">
+      <header class="g2-page__header">
+        <div class="g2-page__head-main">
+          <div class="g2-page__title-row">
+            <h1 class="g2-page__title" x-text="t('eval.runsTitle', 'Eval runs')"></h1>
+            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('page')" data-testid="v2-eval-runs-help" :aria-label="helpTitle('page')" :title="helpTitle('page')">ℹ</button>
+          </div>
+          <p class="g2-page__sub" x-text="t('eval.runsSubtitle', 'Batch evaluation results, pass rate, cost and regression vs baseline.')"></p>
         </div>
-        <p class="g2-page__sub" x-text="t('eval.runsSubtitle', 'Batch evaluation results, pass rate, cost and regression vs baseline.')"></p>
+        <div class="g2-header-actions">
+          <button type="button" class="g2-btn" @click="load()" :disabled="loading" data-testid="v2-eval-runs-refresh">⟳ <span x-text="t('common.refresh', 'Refresh')"></span></button>
+        </div>
+      </header>
+
+      <p class="g2-page__sub" x-show="msg" x-text="msg" data-testid="v2-eval-runs-msg"></p>
+
+      <div class="g2-kpis g2-kpis--filters" data-testid="v2-eval-runs-kpis">
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === '' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === '' && !showRegressionOnly }" @click="setKpiFilter('all')" data-testid="v2-eval-runs-kpi-all">
+          <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
+          <span class="g2-kpi__value" x-text="kpiCounts.all"></span>
+        </button>
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'completed' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === 'completed' && !showRegressionOnly }" @click="setKpiFilter('completed')" data-testid="v2-eval-runs-kpi-completed">
+          <span class="g2-kpi__label" x-text="t('common.completed', 'Completed')"></span>
+          <span class="g2-kpi__value" x-text="kpiCounts.completed"></span>
+        </button>
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'failed' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === 'failed' && !showRegressionOnly }" @click="setKpiFilter('failed')" data-testid="v2-eval-runs-kpi-failed">
+          <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
+          <span class="g2-kpi__value" x-text="kpiCounts.failed"></span>
+        </button>
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'running' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === 'running' && !showRegressionOnly }" @click="setKpiFilter('running')" data-testid="v2-eval-runs-kpi-running">
+          <span class="g2-kpi__label" x-text="t('common.running', 'Running')"></span>
+          <span class="g2-kpi__value" x-text="kpiCounts.running"></span>
+        </button>
+        <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(showRegressionOnly)" :class="{ 'g2-kpi--active': showRegressionOnly }" @click="setKpiFilter('regression')" data-testid="v2-eval-runs-kpi-regression">
+          <span class="g2-kpi__label" x-text="t('eval.regression', 'Regression')"></span>
+          <span class="g2-kpi__value" x-text="kpiCounts.regression"></span>
+        </button>
       </div>
-      <div class="g2-header-actions">
-        <button type="button" class="g2-btn" @click="load()" :disabled="loading" data-testid="v2-eval-runs-refresh">⟳ <span x-text="t('common.refresh', 'Refresh')"></span></button>
-      </div>
-    </header>
 
-    <p class="g2-page__sub" x-show="msg" x-text="msg" data-testid="v2-eval-runs-msg"></p>
-
-    <div class="g2-kpis g2-kpis--filters" data-testid="v2-eval-runs-kpis">
-      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === '' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === '' && !showRegressionOnly }" @click="setKpiFilter('all')" data-testid="v2-eval-runs-kpi-all">
-        <span class="g2-kpi__label" x-text="t('common.all', 'All')"></span>
-        <span class="g2-kpi__value" x-text="kpiCounts.all"></span>
-      </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'completed' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === 'completed' && !showRegressionOnly }" @click="setKpiFilter('completed')" data-testid="v2-eval-runs-kpi-completed">
-        <span class="g2-kpi__label" x-text="t('common.completed', 'Completed')"></span>
-        <span class="g2-kpi__value" x-text="kpiCounts.completed"></span>
-      </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'failed' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === 'failed' && !showRegressionOnly }" @click="setKpiFilter('failed')" data-testid="v2-eval-runs-kpi-failed">
-        <span class="g2-kpi__label" x-text="t('common.failed', 'Failed')"></span>
-        <span class="g2-kpi__value" x-text="kpiCounts.failed"></span>
-      </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === 'running' && !showRegressionOnly)" :class="{ 'g2-kpi--active': statusFilter === 'running' && !showRegressionOnly }" @click="setKpiFilter('running')" data-testid="v2-eval-runs-kpi-running">
-        <span class="g2-kpi__label" x-text="t('common.running', 'Running')"></span>
-        <span class="g2-kpi__value" x-text="kpiCounts.running"></span>
-      </button>
-      <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(showRegressionOnly)" :class="{ 'g2-kpi--active': showRegressionOnly }" @click="setKpiFilter('regression')" data-testid="v2-eval-runs-kpi-regression">
-        <span class="g2-kpi__label" x-text="t('eval.regression', 'Regression')"></span>
-        <span class="g2-kpi__value" x-text="kpiCounts.regression"></span>
-      </button>
-    </div>
-
-    <div class="g2-toolbar">
-      <select x-model="suiteFilter" class="g2-input g2-input--select" @change="reload()" data-testid="v2-eval-runs-suite">
-        <option value="" x-text="t('eval.allSuites', 'All suites')"></option>
-        <template x-for="s in suites" :key="s.id">
-          <option :value="s.id" x-text="s.name"></option>
-        </template>
-      </select>
-      <select x-model="statusFilter" class="g2-input g2-input--select" @change="onStatusSelect()" data-testid="v2-eval-runs-status">
-        <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
-        <option value="pending">pending</option>
-        <option value="running">running</option>
-        <option value="completed">completed</option>
-        <option value="failed">failed</option>
-        <option value="cancelled">cancelled</option>
-      </select>
-      <span class="g2-toolbar__count" x-text="t('eval.runCount', '{n} runs', { n: displayItems.length })"></span>
-    </div>
-
-    <div class="g2-table-wrap">
-      <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
-      <table x-show="!loading && displayItems.length" class="g2-table" data-testid="v2-eval-runs-table">
-        <thead>
-          <tr>
-            <th x-text="t('eval.created', 'Created')"></th>
-            <th x-text="t('eval.suite', 'Suite')"></th>
-            <th x-text="t('common.status', 'Status')"></th>
-            <th x-text="t('eval.passRate', 'Pass rate')"></th>
-            <th x-text="t('eval.deltaPp', 'Δ pp')"></th>
-            <th x-text="t('eval.regression', 'Regression')"></th>
-            <th x-text="t('eval.tokens', 'Tokens')"></th>
-            <th x-text="t('eval.cost', 'Cost')"></th>
-            <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
-          </tr>
-        </thead>
-        <tbody>
-          <template x-for="row in displayItems" :key="row.id">
-            <tr>
-              <td class="g2-cell-muted" x-text="fmtDate(row.created_at)"></td>
-              <td>
-                <button type="button" class="g2-linkish" @click="openDetail(row)" x-text="suiteName(row.suite_id)" data-testid="v2-eval-runs-suite-name"></button>
-              </td>
-              <td>
-                <span class="g2-badge" :class="statusClass(row.status)" x-text="row.status"></span>
-                <span x-show="isLiveRun(row)" class="g2-cell-muted" style="margin-left:0.35rem;font-size:0.75rem" x-text="t('eval.live', 'live')"></span>
-              </td>
-              <td class="g2-cell-mono" x-text="fmtPassRate(row)"></td>
-              <td class="g2-cell-mono" :style="deltaStyle(row)" x-text="fmtDelta(row)"></td>
-              <td>
-                <span x-show="isRegression(row)" class="g2-badge g2-badge--danger" x-text="t('eval.yes', 'Yes')"></span>
-                <span x-show="!isRegression(row)" class="g2-cell-muted">—</span>
-              </td>
-              <td class="g2-cell-mono" x-text="row.total_tokens ?? 0"></td>
-              <td class="g2-cell-mono" x-text="fmtCost(row.total_cost_usd)"></td>
-              <td class="g2-table__td-actions">
-                <button type="button" class="g2-icon-btn" :title="t('common.details', 'Details')" @click="openDetail(row)" data-testid="v2-eval-runs-detail">👁</button>
-              </td>
-            </tr>
+      <div class="g2-toolbar">
+        <select x-model="suiteFilter" class="g2-input g2-input--select" @change="reload()" data-testid="v2-eval-runs-suite">
+          <option value="" x-text="t('eval.allSuites', 'All suites')"></option>
+          <template x-for="s in suites" :key="s.id">
+            <option :value="s.id" x-text="s.name"></option>
           </template>
-        </tbody>
-      </table>
-      <p x-show="!loading && !displayItems.length && (items.length || showRegressionOnly)" class="g2-empty" x-text="t('eval.runsEmptyFilter', 'No runs match these filters.')"></p>
-      <div x-show="!loading && !items.length && !showRegressionOnly" class="g2-empty" data-testid="v2-eval-runs-empty">
-        <p x-text="t('eval.runsEmpty', 'No eval runs yet. Start one from Eval suites.')"></p>
-        <div class="g2-header-actions" style="justify-content:center;margin-top:0.75rem">
-          <a class="g2-btn g2-btn--primary" href="/admin/operate/eval?tab=suites" x-text="t('eval.evalSuites', 'Eval suites')"></a>
-        </div>
+        </select>
+        <select x-model="statusFilter" class="g2-input g2-input--select" @change="onStatusSelect()" data-testid="v2-eval-runs-status">
+          <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
+          <option value="pending">pending</option>
+          <option value="running">running</option>
+          <option value="completed">completed</option>
+          <option value="failed">failed</option>
+          <option value="cancelled">cancelled</option>
+        </select>
+        <span class="g2-toolbar__count" x-text="t('eval.runCount', '{n} runs', { n: displayItems.length })"></span>
       </div>
-      <div class="g2-pager" x-show="!loading && total > limit && !showRegressionOnly">
-        <button type="button" class="g2-btn" :disabled="offset <= 0" @click="prevPage()" x-text="t('common.prev', 'Prev')"></button>
-        <span class="g2-toolbar__count" x-text="rangeLabel"></span>
-        <button type="button" class="g2-btn" :disabled="offset + items.length >= total" @click="nextPage()" x-text="t('common.next', 'Next')"></button>
-      </div>
-    </div>
 
-    <!-- Detail -->
-    <div x-show="detail" x-cloak class="g2-overlay" @click.self="closeDetail()">
-      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" data-testid="v2-eval-runs-detail-dialog">
-        <header class="g2-dialog__header">
-          <div class="g2-dialog__title-row">
-            <h2 class="g2-dialog__title" x-text="t('eval.runDetailTitle', 'Eval run')"></h2>
-            <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('detail')" data-testid="v2-eval-runs-detail-help" :aria-label="helpTitle('detail')" :title="helpTitle('detail')">ℹ</button>
-          </div>
-          <button type="button" class="g2-icon-btn" @click="closeDetail()" :aria-label="t('common.close', 'Close')">✕</button>
-        </header>
-        <div class="g2-dialog__body" x-show="detail">
-          <div class="g2-badge-row" style="margin-bottom:0.75rem;align-items:center;flex-wrap:wrap;gap:0.4rem">
-            <span class="g2-badge" :class="statusClass(detail?.status)" x-text="detail?.status"></span>
-            <span class="g2-badge g2-badge--neutral" x-text="suiteName(detail?.suite_id)"></span>
-            <span class="g2-badge g2-badge--danger" x-show="isRegression(detail)" x-text="t('eval.regression', 'Regression')"></span>
-            <span style="flex:1"></span>
-            <a class="g2-btn g2-btn--sm"
-              x-show="detail?.id" :href="'/api/v1/eval/runs/' + detail.id + '/report.pdf'" download
-              data-testid="v2-eval-runs-export-pdf"
-              :title="t('eval.exportPdfHint', 'Download a one-page PDF summary of this run')"
-              x-text="t('eval.exportPdf', 'Export PDF')"></a>
-            <button type="button" class="g2-btn g2-btn--sm"
-              x-show="canManage && isLiveRun(detail)" @click="cancelRun()" :disabled="cancelling"
-              data-testid="v2-eval-runs-cancel"
-              x-text="cancelling ? t('eval.cancelling', 'Cancelling…') : t('eval.cancelRun', 'Cancel run')"></button>
-          </div>
-
-          <div x-show="alertFirings.length" class="g2-notice" style="margin-bottom:1rem" data-testid="v2-eval-runs-alert-banner"
-            :class="alertBannerClass()">
-            <template x-for="f in alertFirings" :key="f.id">
-              <p style="margin:0.25rem 0">
-                <strong x-text="t('eval.alertLabel', 'Alert')"></strong>
-                <span x-text="f.kind"></span>
-                <span class="g2-badge" :class="firingStatusClass(f.status)" style="margin-left:0.35rem" x-text="f.status"></span>
-                <span class="g2-cell-muted" x-show="f.skip_reason" x-text="' · ' + f.skip_reason"></span>
-                <a href="/admin/manage/settings#section-smtp" style="margin-left:0.5rem" x-show="f.status === 'skipped' && f.skip_reason === 'no_smtp'"
-                  x-text="t('eval.configureSmtp', 'Configure SMTP')"></a>
-              </p>
-            </template>
-          </div>
-
-          <div x-show="isLiveRun(detail)" style="margin-bottom:1rem" data-testid="v2-eval-runs-progress">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.75rem;margin:0 0 0.35rem">
-              <p class="g2-cell-muted" style="margin:0" x-text="progressLabel()"></p>
-              <span class="g2-badge g2-badge--brand" x-text="t('eval.liveUpdating', 'Updating…')"></span>
-            </div>
-            <div class="g2-progress" style="height:0.5rem;border-radius:0.25rem;background:var(--g2-border);overflow:hidden" role="progressbar" :aria-valuenow="progressPct()" aria-valuemin="0" aria-valuemax="100">
-              <div :style="'height:100%;width:' + progressPct() + '%;background:var(--g2-brand, #2563eb);transition:width 0.3s'"></div>
-            </div>
-          </div>
-
-          <div class="g2-card" style="padding:0.85rem 1rem;margin-bottom:1rem;border:1px solid var(--g2-border);border-radius:0.5rem;background:var(--g2-surface-2)" data-testid="v2-eval-runs-comparison">
-            <h3 style="font-size:1rem;margin:0 0 0.5rem;font-weight:600" x-text="t('eval.vsBaseline', 'vs baseline')"></h3>
-            <template x-if="hasComparison(detail)">
-              <div>
-                <div class="g2-kpis" style="margin-bottom:0.5rem">
-                  <div class="g2-kpi g2-kpi--static">
-                    <span class="g2-kpi__label" x-text="t('eval.baselinePassRate', 'Baseline pass rate')"></span>
-                    <span class="g2-kpi__value" x-text="fmtPct(comparisonOf(detail)?.baseline_pass_rate)"></span>
-                  </div>
-                  <div class="g2-kpi g2-kpi--static">
-                    <span class="g2-kpi__label" x-text="t('eval.passRate', 'Pass rate')"></span>
-                    <span class="g2-kpi__value" x-text="fmtPct(comparisonOf(detail)?.pass_rate)"></span>
-                  </div>
-                  <div class="g2-kpi g2-kpi--static">
-                    <span class="g2-kpi__label" x-text="t('eval.deltaPp', 'Δ pp')"></span>
-                    <span class="g2-kpi__value" :style="deltaStyle(detail)" x-text="fmtDelta(detail)"></span>
-                  </div>
-                </div>
-                <p x-show="isRegression(detail)" style="margin:0.35rem 0">
-                  <span class="g2-badge g2-badge--danger" x-text="t('eval.regression', 'Regression')"></span>
-                  <span class="g2-cell-muted" style="margin-left:0.5rem" x-text="t('eval.regressionExplain', 'Pass rate dropped by more than the suite regression_delta_pp vs the previous completed run.')"></span>
-                </p>
-                <p x-show="!isRegression(detail)" class="g2-cell-muted" style="margin:0.35rem 0" x-text="t('eval.noRegression', 'No regression vs baseline.')"></p>
-                <button type="button" class="g2-btn" style="margin-top:0.35rem" x-show="detail?.baseline_run_id"
-                  @click="openDetailById(detail.baseline_run_id)" data-testid="v2-eval-runs-open-baseline"
-                  x-text="t('eval.openBaseline', 'Open baseline run')"></button>
-              </div>
-            </template>
-            <p x-show="!hasComparison(detail)" class="g2-cell-muted" style="margin:0"
-              x-text="t('eval.noBaseline', 'No baseline (first completed run for this suite+dataset version)')"></p>
-          </div>
-
-          <div class="g2-kpis" data-testid="v2-eval-runs-detail-kpis">
-            <div class="g2-kpi g2-kpi--static">
-              <span class="g2-kpi__label" x-text="t('eval.passRate', 'Pass rate')"></span>
-              <span class="g2-kpi__value" x-text="fmtPassRate(detail)"></span>
-            </div>
-            <div class="g2-kpi g2-kpi--static">
-              <span class="g2-kpi__label" x-text="t('eval.deltaPp', 'Δ pp')"></span>
-              <span class="g2-kpi__value" :style="deltaStyle(detail)" x-text="fmtDelta(detail)"></span>
-            </div>
-            <div class="g2-kpi g2-kpi--static">
-              <span class="g2-kpi__label" x-text="t('eval.tokens', 'Tokens')"></span>
-              <span class="g2-kpi__value" x-text="detail?.total_tokens ?? 0"></span>
-            </div>
-            <div class="g2-kpi g2-kpi--static">
-              <span class="g2-kpi__label" x-text="t('eval.cost', 'Cost USD')"></span>
-              <span class="g2-kpi__value" x-text="fmtCost(detail?.total_cost_usd)"></span>
-            </div>
-          </div>
-
-          <div class="g2-card" style="padding:0.85rem 1rem;margin-top:1rem;border:1px solid var(--g2-border);border-radius:0.5rem;background:var(--g2-surface-2)"
-            x-show="judgeSummaryRows(detail).length" data-testid="v2-eval-runs-judge-summary">
-            <h3 style="font-size:1rem;margin:0 0 0.5rem;font-weight:600" x-text="t('eval.judgeSummary', 'Judge aggregates')"></h3>
-            <table class="g2-table g2-table--compact">
-              <thead>
-                <tr>
-                  <th x-text="t('eval.judge', 'Judge')"></th>
-                  <th x-text="t('eval.avgScore', 'Avg score')"></th>
-                  <th x-text="t('eval.passRate', 'Pass rate')"></th>
-                  <th x-text="t('eval.deltaPp', 'Δ pp')"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <template x-for="row in judgeSummaryRows(detail)" :key="row.key">
-                  <tr>
-                    <td class="g2-cell-mono" x-text="row.key"></td>
-                    <td x-text="row.avg"></td>
-                    <td x-text="row.pass"></td>
-                    <td :class="judgeDeltaHeatClass(row.delta)" x-text="row.delta"></td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
-
-          <dl class="g2-dl" style="margin-top:0.75rem">
-            <div><dt x-text="t('eval.baseline', 'Baseline run')"></dt><dd class="g2-cell-mono" x-text="detail?.baseline_run_id || '—'"></dd></div>
-            <div><dt x-text="t('eval.triggeredBy', 'Triggered by')"></dt><dd x-text="detail?.triggered_by || '—'"></dd></div>
-            <div><dt x-text="t('eval.started', 'Started')"></dt><dd x-text="fmtDate(detail?.started_at)"></dd></div>
-            <div><dt x-text="t('eval.finished', 'Finished')"></dt><dd x-text="fmtDate(detail?.finished_at)"></dd></div>
-            <div x-show="detail?.error_message"><dt x-text="t('common.error', 'Error')"></dt><dd class="g2-cell-muted" x-text="detail?.error_message"></dd></div>
-          </dl>
-
-          <h3 class="g2-dialog__title" style="font-size:1rem;margin-top:1rem"
-            x-text="isLiveRun(detail) ? t('eval.resultsLive', 'Results (live)') : t('eval.results', 'Results')"></h3>
-          <div x-show="resultsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
-          <table x-show="!resultsLoading && results.length" class="g2-table" data-testid="v2-eval-runs-results">
-            <thead>
+      <div class="g2-table-wrap">
+        <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+        <table x-show="!loading && displayItems.length" class="g2-table" data-testid="v2-eval-runs-table">
+          <thead>
+            <tr>
+              <th x-text="t('eval.created', 'Created')"></th>
+              <th x-text="t('eval.suite', 'Suite')"></th>
+              <th x-text="t('common.status', 'Status')"></th>
+              <th x-text="t('eval.passRate', 'Pass rate')"></th>
+              <th x-text="t('eval.deltaPp', 'Δ pp')"></th>
+              <th x-text="t('eval.regression', 'Regression')"></th>
+              <th x-text="t('eval.tokens', 'Tokens')"></th>
+              <th x-text="t('eval.cost', 'Cost')"></th>
+              <th class="g2-table__th-actions" x-text="t('common.actions', 'Actions')"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="row in displayItems" :key="row.id">
               <tr>
-                <th x-text="t('eval.passed', 'Passed')"></th>
-                <th x-text="t('eval.response', 'Response')"></th>
-                <th x-text="t('eval.latency', 'Latency')"></th>
-                <th x-text="t('eval.tokens', 'Tokens')"></th>
-                <th x-text="t('eval.judgeScores', 'Judge scores')"></th>
-                <th x-text="t('common.error', 'Error')"></th>
+                <td class="g2-cell-muted" x-text="fmtDate(row.created_at)"></td>
+                <td>
+                  <button type="button" class="g2-linkish g2-eval-suite-link" @click="openDetail(row)" x-text="suiteName(row.suite_id)" data-testid="v2-eval-runs-suite-name"></button>
+                </td>
+                <td>
+                  <span class="g2-badge" :class="statusClass(row.status)" x-text="row.status"></span>
+                  <span x-show="isLiveRun(row)" class="g2-cell-muted" style="margin-left:0.35rem;font-size:0.75rem" x-text="t('eval.live', 'live')"></span>
+                </td>
+                <td class="g2-cell-mono" x-text="fmtPassRate(row)"></td>
+                <td class="g2-cell-mono" :style="deltaStyle(row)" x-text="fmtDelta(row)"></td>
+                <td>
+                  <span x-show="isRegression(row)" class="g2-badge g2-badge--danger" x-text="t('eval.yes', 'Yes')"></span>
+                  <span x-show="!isRegression(row)" class="g2-cell-muted">—</span>
+                </td>
+                <td class="g2-cell-mono" x-text="row.total_tokens ?? 0"></td>
+                <td class="g2-cell-mono" x-text="fmtCost(row.total_cost_usd)"></td>
+                <td class="g2-table__td-actions">
+                  <button type="button" class="g2-icon-btn" :title="t('common.details', 'Details')" @click="openDetail(row)" data-testid="v2-eval-runs-detail">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              <template x-for="r in results" :key="r.id">
-                <tr>
-                  <td>
-                    <span class="g2-badge" :class="r.passed ? 'g2-badge--success' : 'g2-badge--danger'" x-text="r.passed ? 'pass' : 'fail'"></span>
-                  </td>
-                  <td class="g2-cell-muted g2-cell-trunc" :title="responsePreview(r)" x-text="truncate(responsePreview(r), 72)"></td>
-                  <td class="g2-cell-mono" x-text="r.latency_ms != null ? (r.latency_ms + ' ms') : '—'"></td>
-                  <td class="g2-cell-mono" x-text="r.tokens ?? 0"></td>
-                  <td class="g2-cell-muted g2-cell-trunc" :title="judgePreview(r)" x-text="truncate(judgePreview(r), 64)"></td>
-                  <td class="g2-cell-muted g2-cell-trunc" :title="r.error || ''" x-text="truncate(r.error, 40)"></td>
-                </tr>
-              </template>
-            </tbody>
-          </table>
-          <p x-show="!resultsLoading && !results.length" class="g2-empty" x-text="t('eval.noResults', 'No per-case results yet.')"></p>
-          <div class="g2-pager" x-show="resultsTotal > resultsLimit">
-            <button type="button" class="g2-btn" :disabled="resultsOffset <= 0" @click="resultsPage(-1)" x-text="t('common.prev', 'Prev')"></button>
-            <span class="g2-toolbar__count" x-text="(resultsOffset + 1) + '–' + Math.min(resultsOffset + results.length, resultsTotal) + ' / ' + resultsTotal"></span>
-            <button type="button" class="g2-btn" :disabled="resultsOffset + results.length >= resultsTotal" @click="resultsPage(1)" x-text="t('common.next', 'Next')"></button>
+            </template>
+          </tbody>
+        </table>
+        <p x-show="!loading && !displayItems.length && (items.length || showRegressionOnly)" class="g2-empty" x-text="t('eval.runsEmptyFilter', 'No runs match these filters.')"></p>
+        <div x-show="!loading && !items.length && !showRegressionOnly" class="g2-empty" data-testid="v2-eval-runs-empty">
+          <p x-text="t('eval.runsEmpty', 'No eval runs yet. Start one from Eval suites.')"></p>
+          <div class="g2-header-actions" style="justify-content:center;margin-top:0.75rem">
+            <a class="g2-btn g2-btn--primary" href="/admin/operate/eval?tab=suites" x-text="t('eval.evalSuites', 'Eval suites')"></a>
           </div>
+        </div>
+        <div class="g2-pager" x-show="!loading && total > limit && !showRegressionOnly">
+          <button type="button" class="g2-btn" :disabled="offset <= 0" @click="prevPage()" x-text="t('common.prev', 'Prev')"></button>
+          <span class="g2-toolbar__count" x-text="rangeLabel"></span>
+          <button type="button" class="g2-btn" :disabled="offset + items.length >= total" @click="nextPage()" x-text="t('common.next', 'Next')"></button>
         </div>
       </div>
     </div>
+
+    <!-- FULL-WIDTH EVAL RUN DETAIL WORKSPACE -->
+    <div x-show="detail" x-cloak class="g2-eval-ws" data-testid="v2-eval-runs-detail-workspace">
+      <div class="g2-eval-ws__bar">
+        <div class="g2-eval-ws__bar-left">
+          <button type="button" class="g2-btn" @click="closeDetail()" data-testid="v2-eval-runs-back">
+            ← <span x-text="t('eval.backToRuns', 'Back to runs')"></span>
+          </button>
+          <h2 class="g2-eval-ws__title" x-text="suiteName(detail?.suite_id)"></h2>
+          <span class="g2-badge" :class="statusClass(detail?.status)" x-text="detail?.status || ''"></span>
+          <span x-show="isRegression(detail)" class="g2-badge g2-badge--danger" x-text="t('eval.regression', 'Regression')"></span>
+          <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('detail')" data-testid="v2-eval-runs-detail-help" :aria-label="helpTitle('detail')" :title="helpTitle('detail')">ℹ</button>
+        </div>
+        <div class="g2-header-actions">
+          <button
+            type="button"
+            class="g2-btn g2-btn--danger"
+            x-show="canManage && isLiveRun(detail)"
+            :disabled="cancelling"
+            @click="cancelRun()"
+            data-testid="v2-eval-runs-cancel"
+            x-text="cancelling ? t('eval.cancelling', 'Cancelling…') : t('eval.cancelRun', 'Cancel run')"
+          ></button>
+          <a
+            x-show="detail?.id"
+            class="g2-btn"
+            :href="detail?.id ? ('/api/v1/eval/runs/' + detail.id + '/report.pdf') : '#'"
+            target="_blank"
+            rel="noopener"
+            data-testid="v2-eval-runs-export-pdf"
+            x-text="t('eval.exportPdf', 'Export PDF')"
+          ></a>
+        </div>
+      </div>
+
+      <div class="g2-eval-ws__meta">
+        <span><strong x-text="t('eval.triggeredBy', 'Triggered by')"></strong>: <span x-text="detail?.triggered_by || '—'"></span></span>
+        <span><strong x-text="t('eval.started', 'Started')"></strong>: <span x-text="fmtDate(detail?.started_at)"></span></span>
+        <span><strong x-text="t('eval.finished', 'Finished')"></strong>: <span x-text="fmtDate(detail?.finished_at)"></span></span>
+        <span x-show="detail?.baseline_run_id">
+          <strong x-text="t('eval.baseline', 'Baseline')"></strong>:
+          <button type="button" class="g2-linkish g2-cell-mono" @click="openDetailById(detail?.baseline_run_id)" x-text="(detail?.baseline_run_id || '').slice(0, 8)"></button>
+        </span>
+      </div>
+
+      <!-- Live progress bar -->
+      <div x-show="isLiveRun(detail)" class="g2-notice" data-testid="v2-eval-runs-progress">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:0.35rem">
+          <strong x-text="t('eval.liveProgress', 'Running evaluation…')"></strong>
+          <span class="g2-cell-mono" x-text="progressLabel()"></span>
+        </div>
+        <div style="height:6px;background:var(--g2-border);border-radius:3px;overflow:hidden">
+          <div style="height:100%;background:var(--g2-brand);transition:width 0.3s ease" :style="'width:' + progressPct() + '%'"></div>
+        </div>
+      </div>
+
+      <!-- Alert firings banner -->
+      <div x-show="alertFirings.length" class="g2-notice" :class="alertBannerClass()" data-testid="v2-eval-runs-alerts">
+        <strong x-text="t('eval.alertLabel', 'Alert')"></strong>:
+        <template x-for="f in alertFirings" :key="f.id">
+          <span style="margin-left:0.5rem">
+            <span class="g2-badge" :class="firingStatusClass(f.status)" x-text="f.status"></span>
+            <span class="g2-cell-muted" x-text="f.error_message || f.channel || ''"></span>
+          </span>
+        </template>
+      </div>
+
+      <!-- Error message if run failed -->
+      <div x-show="detail?.error_message" class="g2-notice g2-notice--warn" x-text="detail?.error_message"></div>
+
+      <!-- Compact Summary Strip (KPIs + Judges) -->
+      <div class="g2-eval-summary">
+        <div class="g2-eval-kpis">
+          <div class="g2-eval-kpi">
+            <span class="g2-eval-kpi__label" x-text="t('eval.passRate', 'Pass rate')"></span>
+            <span class="g2-eval-kpi__val" x-text="fmtPassRate(detail)"></span>
+          </div>
+          <div class="g2-eval-kpi">
+            <span class="g2-eval-kpi__label" x-text="t('eval.deltaPp', 'Δ pp')"></span>
+            <span class="g2-eval-kpi__val" :style="deltaStyle(detail)" x-text="fmtDelta(detail)"></span>
+          </div>
+          <div class="g2-eval-kpi">
+            <span class="g2-eval-kpi__label" x-text="t('eval.tokens', 'Tokens')"></span>
+            <span class="g2-eval-kpi__val" x-text="(detail?.total_tokens ?? 0).toLocaleString()"></span>
+          </div>
+          <div class="g2-eval-kpi">
+            <span class="g2-eval-kpi__label" x-text="t('eval.cost', 'Cost')"></span>
+            <span class="g2-eval-kpi__val" x-text="fmtCost(detail?.total_cost_usd)"></span>
+          </div>
+        </div>
+
+        <div class="g2-eval-judges-card">
+          <div class="g2-eval-judges-card__head">
+            <span x-text="t('eval.judgeAggregates', 'Judge aggregates')"></span>
+            <span class="g2-cell-muted" x-show="!hasComparison(detail)" x-text="t('eval.noBaselineShort', 'No baseline yet')"></span>
+            <span class="g2-cell-muted" x-show="hasComparison(detail)" x-text="t('eval.vsBaseline', 'vs baseline') + ': ' + fmtPct(comparisonOf(detail)?.baseline_pass_rate)"></span>
+          </div>
+          <div class="g2-eval-judges-list" x-show="judgeSummaryRows(detail).length">
+            <template x-for="j in judgeSummaryRows(detail)" :key="j.key">
+              <span class="g2-eval-judge-chip">
+                <strong x-text="j.key"></strong>
+                <span class="g2-cell-mono" x-text="j.pass"></span>
+                <span class="g2-cell-muted" x-text="'avg ' + j.avg"></span>
+                <span x-show="j.delta !== '—'" :class="judgeDeltaHeatClass(j.delta)" x-text="j.delta"></span>
+              </span>
+            </template>
+          </div>
+          <span x-show="!judgeSummaryRows(detail).length" class="g2-cell-muted" style="font-size:0.82rem">—</span>
+        </div>
+      </div>
+
+      <!-- Results Filter & Search Toolbar -->
+      <div class="g2-toolbar" data-testid="v2-eval-results-toolbar">
+        <div class="g2-eval-seg" role="group" :aria-label="t('eval.filterResults', 'Filter results')">
+          <button type="button" class="g2-eval-seg__btn" :class="{ 'is-active': resultFilter === 'all' }" @click="resultFilter = 'all'" data-testid="v2-eval-results-filter-all">
+            <span x-text="t('common.all', 'All')"></span> (<span x-text="resultCounts.all"></span>)
+          </button>
+          <button type="button" class="g2-eval-seg__btn g2-eval-seg__btn--fail" :class="{ 'is-active': resultFilter === 'fail' }" @click="resultFilter = 'fail'" data-testid="v2-eval-results-filter-failed">
+            <span x-text="t('common.failed', 'Failed')"></span> (<span x-text="resultCounts.fail"></span>)
+          </button>
+          <button type="button" class="g2-eval-seg__btn" :class="{ 'is-active': resultFilter === 'pass' }" @click="resultFilter = 'pass'" data-testid="v2-eval-results-filter-passed">
+            <span x-text="t('eval.passed', 'Passed')"></span> (<span x-text="resultCounts.pass"></span>)
+          </button>
+        </div>
+        <input
+          type="search"
+          class="g2-input"
+          style="min-width:240px;flex:1;max-width:380px"
+          x-model.debounce.150ms="resultQuery"
+          :placeholder="t('eval.searchResults', 'Search prompt, response or error…')"
+          data-testid="v2-eval-results-search"
+        />
+        <span class="g2-toolbar__count" x-text="filteredResults.length + ' / ' + results.length + ' ' + t('eval.cases', 'cases')"></span>
+      </div>
+
+      <!-- Full-Width Results Table with Expandable Case Detail -->
+      <div class="g2-table-wrap">
+        <div x-show="resultsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+        <table x-show="!resultsLoading && filteredResults.length" class="g2-table g2-eval-res-table" data-testid="v2-eval-runs-results">
+          <thead>
+            <tr>
+              <th style="width:76px" x-text="t('eval.passed', 'Status')"></th>
+              <th style="width:24%" x-text="t('eval.prompt', 'Case / Prompt')"></th>
+              <th style="width:28%" x-text="t('eval.response', 'Response')"></th>
+              <th style="width:88px" x-text="t('eval.latency', 'Latency')"></th>
+              <th style="width:76px" x-text="t('eval.tokens', 'Tokens')"></th>
+              <th style="width:19%" x-text="t('eval.judgeScores', 'Judges')"></th>
+              <th style="width:11%" x-text="t('common.error', 'Error')"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="r in filteredResults" :key="r.id">
+              <tr
+                class="g2-eval-res-row"
+                :class="{ 'g2-eval-res-row--open': expandedId === r.id }"
+                @click="toggleResult(r.id)"
+                data-testid="v2-eval-result-row"
+              >
+                <td>
+                  <span class="g2-badge" :class="r.passed ? 'g2-badge--success' : 'g2-badge--danger'" x-text="r.passed ? 'pass' : 'fail'"></span>
+                </td>
+                <td>
+                  <span class="g2-eval-trunc" :title="promptText(r)" x-text="promptText(r) || ('#' + (r.row_id || '').slice(0, 8))"></span>
+                </td>
+                <td>
+                  <span class="g2-eval-trunc g2-cell-muted" :title="responsePreview(r)" x-text="responsePreview(r)"></span>
+                </td>
+                <td class="g2-cell-mono" x-text="r.latency_ms != null ? (r.latency_ms + ' ms') : '—'"></td>
+                <td class="g2-cell-mono" x-text="r.tokens ?? 0"></td>
+                <td>
+                  <div class="g2-eval-pill-row">
+                    <template x-for="(j, ji) in judgeItems(r)" :key="r.id + '-j-' + ji">
+                      <span class="g2-badge" :class="j.passed === true ? 'g2-badge--success' : (j.passed === false ? 'g2-badge--danger' : 'g2-badge--neutral')" x-text="j.label"></span>
+                    </template>
+                    <span x-show="!judgeItems(r).length" class="g2-cell-muted">—</span>
+                  </div>
+                </td>
+                <td>
+                  <span class="g2-eval-trunc g2-cell-muted" :title="r.error || ''" x-text="r.error || '—'"></span>
+                </td>
+              </tr>
+              <tr x-show="expandedId === r.id" class="g2-eval-expand-row" data-testid="v2-eval-result-expanded">
+                <td colspan="7">
+                  <div class="g2-eval-detail-grid">
+                    <div class="g2-eval-box" x-show="promptText(r)">
+                      <span class="g2-eval-box__label" x-text="t('eval.prompt', 'Prompt / Input')"></span>
+                      <pre class="g2-eval-pre" x-text="promptText(r)"></pre>
+                    </div>
+                    <div class="g2-eval-box" x-show="expectedText(r)">
+                      <span class="g2-eval-box__label" x-text="t('eval.expected', 'Expected output')"></span>
+                      <pre class="g2-eval-pre" x-text="expectedText(r)"></pre>
+                    </div>
+                    <div class="g2-eval-box g2-eval-box--full">
+                      <span class="g2-eval-box__label" x-text="t('eval.actualResponse', 'Actual response')"></span>
+                      <pre class="g2-eval-pre" x-text="responsePreview(r)"></pre>
+                    </div>
+                    <div class="g2-eval-box g2-eval-box--full g2-eval-box--err" x-show="r.error">
+                      <span class="g2-eval-box__label" x-text="t('common.error', 'Error')"></span>
+                      <pre class="g2-eval-pre" x-text="r.error"></pre>
+                    </div>
+                    <div class="g2-eval-box g2-eval-box--full" x-show="judgeItems(r).length">
+                      <span class="g2-eval-box__label" x-text="t('eval.judgeDetails', 'Judge scores & rationale')"></span>
+                      <div class="g2-eval-judge-detail">
+                        <template x-for="(j, ji) in judgeItems(r)" :key="r.id + '-jd-' + ji">
+                          <div class="g2-eval-judge-detail__row">
+                            <span class="g2-badge" :class="j.passed === true ? 'g2-badge--success' : (j.passed === false ? 'g2-badge--danger' : 'g2-badge--neutral')" x-text="j.passed === true ? 'pass' : (j.passed === false ? 'fail' : '?')"></span>
+                            <strong x-text="j.name"></strong>
+                            <span class="g2-cell-mono" x-show="j.score !== ''" x-text="'score: ' + j.score"></span>
+                            <span class="g2-cell-muted" x-show="j.reason" x-text="j.reason"></span>
+                          </div>
+                        </template>
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <p x-show="!resultsLoading && results.length && !filteredResults.length" class="g2-empty" x-text="t('eval.resultsEmptyFilter', 'No cases match the current filter.')"></p>
+        <p x-show="!resultsLoading && !results.length" class="g2-empty" x-text="t('eval.noResults', 'No per-case results yet.')"></p>
+        <div class="g2-pager" x-show="resultsTotal > resultsLimit">
+          <button type="button" class="g2-btn" :disabled="resultsOffset <= 0" @click="resultsPage(-1)" x-text="t('common.prev', 'Prev')"></button>
+          <span class="g2-toolbar__count" x-text="(resultsOffset + 1) + '–' + Math.min(resultsOffset + results.length, resultsTotal) + ' / ' + resultsTotal"></span>
+          <button type="button" class="g2-btn" :disabled="resultsOffset + results.length >= resultsTotal" @click="resultsPage(1)" x-text="t('common.next', 'Next')"></button>
+        </div>
+      </div>
+    </div>
+
     <!-- Shared help modal -->
     <div
       x-show="helpSec"
@@ -343,7 +483,7 @@
           },
           detail: {
             titleKey: 'eval.helpRunsDetailTitle', title: 'Run detail',
-            intros: [{ key: 'eval.helpRunsDetailIntro', fallback: 'Summary card: pass rate, tokens, cost, duration, plus per-case results and any fired alerts.' }],
+            intros: [{ key: 'eval.helpRunsDetailIntro', fallback: 'Full-width run review: filter failed cases, search prompts/responses, and click any row to inspect expected vs actual output and judge rationale.' }],
             fields: [
               { labelKey: 'eval.vsBaseline', label: 'vs baseline', textKey: 'eval.helpRunsDetailBaseline', fallback: 'compares the run against the reference run of the suite.' },
               { labelKey: 'eval.alertLabel', label: 'Alert', textKey: 'eval.helpRunsDetailAlerts', fallback: 'fired notifications when thresholds or budgets are exceeded.' },
@@ -369,6 +509,10 @@
         resultsLimit: 100,
         resultsOffset: 0,
         resultsLoading: false,
+        resultFilter: 'all',
+        resultQuery: '',
+        expandedId: null,
+        datasetRowsMap: {},
         _refreshTimer: null,
         _detailPollTimer: null,
         progress: null,
@@ -405,6 +549,71 @@
         get displayItems() {
           if (!this.showRegressionOnly) return this.items;
           return (this.items || []).filter((r) => this.isRegression(r));
+        },
+        get resultCounts() {
+          const list = this.results || [];
+          const pass = list.filter((r) => r.passed === true).length;
+          return { all: list.length, pass, fail: list.length - pass };
+        },
+        get filteredResults() {
+          let list = this.results || [];
+          if (this.resultFilter === 'fail') list = list.filter((r) => !r.passed);
+          else if (this.resultFilter === 'pass') list = list.filter((r) => !!r.passed);
+          const q = (this.resultQuery || '').trim().toLowerCase();
+          if (!q) return list;
+          return list.filter((r) => {
+            const hay = [
+              this.promptText(r),
+              this.expectedText(r),
+              this.responsePreview(r),
+              r.error || '',
+            ].join(' ').toLowerCase();
+            return hay.includes(q);
+          });
+        },
+        toggleResult(id) {
+          this.expandedId = this.expandedId === id ? null : id;
+        },
+        formatField(raw) {
+          const v = this.parseJson(raw) ?? raw;
+          if (v == null || v === '') return '';
+          if (typeof v === 'string') return v;
+          if (typeof v === 'object') {
+            if (typeof v.prompt === 'string') return v.prompt;
+            if (typeof v.question === 'string') return v.question;
+            if (typeof v.query === 'string') return v.query;
+            if (typeof v.input === 'string') return v.input;
+            if (typeof v.answer === 'string') return v.answer;
+            if (typeof v.expected === 'string') return v.expected;
+            if (typeof v.text === 'string') return v.text;
+            try { return JSON.stringify(v, null, 2); } catch { return String(v); }
+          }
+          return String(v);
+        },
+        promptText(r) {
+          const row = r?.row_id ? this.datasetRowsMap[r.row_id] : null;
+          return row ? this.formatField(row.input) : '';
+        },
+        expectedText(r) {
+          const row = r?.row_id ? this.datasetRowsMap[r.row_id] : null;
+          return row ? this.formatField(row.expected) : '';
+        },
+        judgeItems(r) {
+          const scores = this.parseJson(r?.judge_scores);
+          if (!Array.isArray(scores) || !scores.length) return [];
+          return scores.map((j) => {
+            const name = j.name || j.kind || 'judge';
+            const mark = j.passed === true ? '✓' : (j.passed === false ? '✗' : '?');
+            const score = j.score != null ? String(j.score) : '';
+            const reason = j.reason || j.rationale || j.explanation || j.detail || j.message || '';
+            return {
+              name,
+              passed: j.passed,
+              score,
+              reason: typeof reason === 'string' ? reason : JSON.stringify(reason),
+              label: name + ' ' + mark + (score ? (' ' + score) : ''),
+            };
+          });
         },
         truncate(s, n) {
           if (!s) return '—';
@@ -505,14 +714,8 @@
           }
         },
         judgePreview(r) {
-          const scores = this.parseJson(r?.judge_scores);
-          if (!Array.isArray(scores) || !scores.length) return '—';
-          return scores.map((j) => {
-            const name = j.name || j.kind || 'judge';
-            const pass = j.passed === true ? '✓' : (j.passed === false ? '✗' : '?');
-            const score = j.score != null ? (' ' + j.score) : '';
-            return name + pass + score;
-          }).join(', ');
+          const items = this.judgeItems(r);
+          return items.length ? items.map((j) => j.label).join(', ') : '—';
         },
         responsePreview(r) {
           const resp = this.parseJson(r?.response);
@@ -672,21 +875,44 @@
           }
         },
 
+        async loadDatasetRows(run) {
+          this.datasetRowsMap = {};
+          const suite = this.suites.find((s) => s.id === run?.suite_id);
+          const datasetId = suite?.dataset_id;
+          const versionId = run?.dataset_version_id;
+          if (!datasetId || !versionId) return;
+          try {
+            const res = await fetch('/api/v1/eval/datasets/' + datasetId + '/versions/' + versionId + '/rows?limit=500&offset=0', { credentials: 'include' });
+            if (!res.ok) return;
+            const data = await res.json();
+            const map = {};
+            for (const row of (data.items || [])) {
+              if (row?.id) map[row.id] = row;
+            }
+            this.datasetRowsMap = map;
+          } catch { /* non-blocking */ }
+        },
         async openDetail(row) {
           if (!row?.id) return;
           this.resultsOffset = 0;
           this.results = [];
+          this.resultFilter = 'all';
+          this.resultQuery = '';
+          this.expandedId = null;
           this.progress = null;
           try {
             const res = await fetch('/api/v1/eval/runs/' + row.id, { credentials: 'include' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             this.detail = await res.json();
-            await this.loadAlertFirings(this.detail.id);
+            await Promise.all([
+              this.loadAlertFirings(this.detail.id),
+              this.loadDatasetRows(this.detail),
+              this.loadResults(),
+            ]);
             if (this.isLiveRun(this.detail)) {
               const progRes = await fetch('/api/v1/eval/runs/' + this.detail.id + '/progress', { credentials: 'include' });
               if (progRes.ok) this.progress = await progRes.json();
             }
-            await this.loadResults();
             this.syncDetailPoll();
           } catch (e) {
             this.msg = String(e?.message || e);
@@ -722,6 +948,8 @@
           this.detail = null;
           this.alertFirings = [];
           this.results = [];
+          this.datasetRowsMap = {};
+          this.expandedId = null;
           this.progress = null;
           this.cancelling = false;
         },

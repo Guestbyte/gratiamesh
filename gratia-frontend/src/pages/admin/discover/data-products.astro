@@ -70,10 +70,10 @@ export const prerender = true;
           <div x-show="selectedId === dp.id" class="g2-dp-detail" style="margin-top:0.75rem" data-testid="v2-data-products-detail">
             <div x-show="gateResult && selectedId === dp.id" class="g2-gate" style="margin-bottom:0.75rem" data-testid="v2-data-products-gate">
               <div class="g2-gate__head">
-                <span class="g2-badge" :class="gateResult.passed ? 'g2-badge--success' : 'g2-badge--danger'" x-text="gateResult.passed ? 'PASS' : 'FAIL'"></span>
-                <span class="g2-cell-muted" x-text="t('knowledge.gateSummary', '{passed}/{total} checks passed', { passed: ((gateResult.items || []).filter(i => i.passed).length), total: (gateResult.items || []).length })"></span>
+                <span class="g2-badge" :class="gateResult?.passed ? 'g2-badge--success' : 'g2-badge--danger'" x-text="gateResult?.passed ? 'PASS' : 'FAIL'"></span>
+                <span class="g2-cell-muted" x-text="t('knowledge.gateSummary', '{passed}/{total} checks passed', { passed: ((gateResult?.items || []).filter(i => i.passed).length), total: (gateResult?.items || []).length })"></span>
               </div>
-              <template x-for="item in (gateResult.items || [])" :key="item.key">
+              <template x-for="item in (gateResult?.items || [])" :key="item.key">
                 <div class="g2-gate__item">
                   <span class="g2-badge" :class="item.passed ? 'g2-badge--success' : 'g2-badge--danger'" x-text="item.passed ? '✓' : '✗'"></span>
                   <span class="g2-gate__label" x-text="item.label"></span>

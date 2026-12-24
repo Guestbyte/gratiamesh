@@ -107,10 +107,10 @@ export const prerender = true;
       },
       async init() { await this.load(); },
       async load() {
-        const res = await fetch('/api/v1/oidc/providers', { credentials: 'same-origin' });
+        const res = await fetch('/api/v1/admin/oidc/providers', { credentials: 'include' });
         if (!res.ok) return;
         const body = await res.json();
-        this.items = body.items || [];
+        this.items = Array.isArray(body) ? body : (body.items || []);
       },
       edit(row) {
         this.editingId = row.id;
@@ -146,10 +146,10 @@ export const prerender = true;
           allowed_email_domains: domains,
           group_sync_mode: 'off',
         };
-        const url = this.editingId ? '/api/v1/oidc/providers/' + encodeURIComponent(this.editingId) : '/api/v1/oidc/providers';
+        const url = this.editingId ? '/api/v1/admin/oidc/providers/' + encodeURIComponent(this.editingId) : '/api/v1/admin/oidc/providers';
         const res = await fetch(url, {
           method: this.editingId ? 'PUT' : 'POST',
-          credentials: 'same-origin',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         });
@@ -170,9 +170,9 @@ export const prerender = true;
           danger: true,
         });
         if (!ok) return;
-        const res = await fetch('/api/v1/oidc/providers/' + encodeURIComponent(row.id), {
+        const res = await fetch('/api/v1/admin/oidc/providers/' + encodeURIComponent(row.id), {
           method: 'DELETE',
-          credentials: 'same-origin',
+          credentials: 'include',
         });
         if (!res.ok) {
           window.gmToast && window.gmToast({ message: 'Could not delete the provider', type: 'error' });

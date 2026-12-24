@@ -373,14 +373,14 @@
           </label>
           <div x-show="improveJob" style="margin-top:0.25rem" data-testid="v2-eval-suites-improve-status">
             <div class="g2-badge-row" style="align-items:center;flex-wrap:wrap;margin-bottom:0.5rem">
-              <span class="g2-badge" :class="improveStatusClass(improveJob.status)" x-text="improveJob.status"></span>
+              <span class="g2-badge" :class="improveStatusClass(improveJob?.status)" x-text="improveJob?.status"></span>
               <span class="g2-cell-muted" style="font-size:0.8rem"
-                x-text="t('eval.bestPassRate', 'best pass rate') + ': ' + Number(improveJob.best_pass_rate || 0).toFixed(3)"></span>
-              <span class="g2-badge g2-badge--brand" x-show="improveJob.accepted" x-text="t('eval.promptAccepted', 'Accepted and applied to target')"></span>
+                x-text="t('eval.bestPassRate', 'best pass rate') + ': ' + Number(improveJob?.best_pass_rate || 0).toFixed(3)"></span>
+              <span class="g2-badge g2-badge--brand" x-show="improveJob?.accepted" x-text="t('eval.promptAccepted', 'Accepted and applied to target')"></span>
             </div>
-            <label class="g2-field" x-show="improveJob.best_prompt">
+            <label class="g2-field" x-show="improveJob?.best_prompt">
               <span class="g2-field__label" x-text="t('eval.bestPrompt', 'Best prompt (advisory)')"></span>
-              <textarea class="g2-input" rows="8" readonly x-model="improveJob.best_prompt" data-testid="v2-eval-suites-improve-best"></textarea>
+              <textarea class="g2-input" rows="8" readonly :value="improveJob?.best_prompt || ''" data-testid="v2-eval-suites-improve-best"></textarea>
             </label>
             <ul class="g2-list" style="margin-top:0.5rem" x-show="parseImproveCycles(improveJob).length">
               <template x-for="c in parseImproveCycles(improveJob)" :key="c.index">
@@ -412,7 +412,7 @@
         </div>
         <footer class="g2-dialog__footer">
           <button type="button" class="g2-btn" @click="improveOpen = false" x-text="t('common.close', 'Close')"></button>
-          <button type="button" class="g2-btn" x-show="canManage && improveJob && (improveJob.status === 'pending' || improveJob.status === 'running')"
+          <button type="button" class="g2-btn" x-show="canManage && improveJob && (improveJob?.status === 'pending' || improveJob?.status === 'running')"
             @click="cancelPromptImprove()" data-testid="v2-eval-suites-improve-cancel" x-text="t('eval.cancelImprove', 'Cancel job')"></button>
           <button type="button" class="g2-btn" x-show="canManage" x-cloak
             :class="{ 'g2-btn--primary': !canAcceptImprove() }"

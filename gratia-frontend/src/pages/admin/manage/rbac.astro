@@ -338,7 +338,7 @@ export const prerender = true;
           return window.t(key, fallback, params);
         },
         gmRequiresTitle(code) {
-          return (this.gmRequiresTitle && this.gmRequiresTitle(code)) || ('Requires `' + code + '`');
+          return (window.gmRequiresTitle && window.gmRequiresTitle(code)) || ('Requires `' + code + '`');
         },
         openHelp(sec) { this.helpSec = sec; },
         closeHelp() { this.helpSec = null; },

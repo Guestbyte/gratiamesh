@@ -152,9 +152,9 @@ export const prerender = true;
           <div class="g2-ie-result" x-show="exportJob" x-cloak data-testid="v2-ie-export-result">
             <p>
               <span class="g2-cell-muted" x-text="t('importExport.exportId', 'Export')"></span>
-              <code class="g2-cell-mono" x-text="exportJob.id"></code>
+              <code class="g2-cell-mono" x-text="exportJob?.id || ''"></code>
               ·
-              <span class="g2-badge" :class="statusClass(exportJob.status)" x-text="exportJob.status"></span>
+              <span class="g2-badge" :class="statusClass(exportJob?.status)" x-text="exportJob?.status || ''"></span>
               <span
                 x-show="mirrorStatus(exportJob)"
                 class="g2-badge"
@@ -162,9 +162,9 @@ export const prerender = true;
                 x-text="mirrorStatus(exportJob)"
               ></span>
             </p>
-            <p x-show="exportJob.error_message" class="g2-error" x-text="exportJob.error_message"></p>
+            <p x-show="exportJob?.error_message" class="g2-error" x-text="exportJob?.error_message || ''"></p>
             <a
-              x-show="exportJob.status === 'completed'"
+              x-show="exportJob?.status === 'completed'"
               class="g2-btn g2-btn--sm g2-btn--primary"
               href="#"
               @click.prevent="downloadExport(exportJob.id)"

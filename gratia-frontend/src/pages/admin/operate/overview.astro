@@ -42,15 +42,15 @@ export const prerender = true;
           </span>
         </template>
       </div>
-      <span class="g2-toolbar__count" x-show="!exceptionComponents.length && loaded" x-text="t('operateOverview.allHealthy', 'All components healthy')"></span>
+      <span class="g2-toolbar__count" x-show="!exceptionComponents.length && loaded" x-text="t('operateOverview.allHealthy', 'Services healthy')"></span>
     </div>
 
     <!-- Attention hero -->
     <h3 class="g2-section-title" x-text="t('operateOverview.attention', 'Attention')"></h3>
     <div class="g2-kpis g2-kpis--hero" data-testid="v2-operate-jobs">
       <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/jobs?status=failed">
-        <span class="g2-kpi__label" x-text="t('operateOverview.failed', 'Failed jobs')"></span>
-        <span class="g2-kpi__value" :class="Number(platform.failed_jobs || 0) > 0 ? 'g2-status off' : 'g2-status ok'" x-text="fmtNum(platform.failed_jobs)"></span>
+        <span class="g2-kpi__label" x-text="t('operateOverview.failedHistory', 'Failed jobs (history)')"></span>
+        <span class="g2-kpi__value" :class="Number(platform.failed_jobs || 0) > 0 ? 'g2-status warn' : 'g2-status ok'" x-text="fmtNum(platform.failed_jobs)"></span>
       </a>
       <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/jobs">
         <span class="g2-kpi__label" x-text="t('operateOverview.pending', 'Pending')"></span>

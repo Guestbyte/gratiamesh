@@ -38,15 +38,15 @@ export const prerender = true;
           </span>
         </template>
       </div>
-      <span class="g2-toolbar__count" x-show="!exceptionComponents.length && loaded" x-text="t('home.allHealthy', 'All components healthy')"></span>
+      <span class="g2-toolbar__count" x-show="!exceptionComponents.length && loaded" x-text="t('home.allHealthy', 'Services healthy')"></span>
     </div>
 
     <!-- Attention (only meaningful counts) -->
     <h3 class="g2-section-title" x-text="t('home.attention', 'Attention')"></h3>
     <div class="g2-kpis g2-kpis--hero" data-testid="v2-home-attention">
       <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/jobs?status=failed">
-        <span class="g2-kpi__label" x-text="t('common.failedJobs', 'Failed jobs')"></span>
-        <span class="g2-kpi__value" :class="stats.failed_jobs > 0 ? 'g2-status off' : 'g2-status ok'" x-text="fmtNum(stats.failed_jobs)"></span>
+        <span class="g2-kpi__label" x-text="t('common.failedJobsHistory', 'Failed jobs (history)')"></span>
+        <span class="g2-kpi__value" :class="stats.failed_jobs > 0 ? 'g2-status warn' : 'g2-status ok'" x-text="fmtNum(stats.failed_jobs)"></span>
       </a>
       <a class="g2-kpi g2-kpi--hero g2-kpi--link" href="/admin/operate/approvals">
         <span class="g2-kpi__label" x-text="t('common.approvals', 'Approvals')"></span>
