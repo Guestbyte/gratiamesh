@@ -636,6 +636,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(landing): close JSON-LD script tag properly in index.html
 
+## [0.25.0] - 2026-12-24
+
+### Features
+
+- feat(console): close UX Phases A/B leftovers and add RBAC V1 UI
+
 ## [Unreleased]
 
 ## [0.22.1] - 2026-12-07
