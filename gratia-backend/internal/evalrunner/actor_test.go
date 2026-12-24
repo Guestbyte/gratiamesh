@@ -21,6 +21,19 @@ func TestWithEvalActor_InjectsCreatedBy(t *testing.T) {
 	}
 }
 
+func TestWithEvalActor_PrefersRunAsUserID(t *testing.T) {
+	creator := uuid.New()
+	runAs := uuid.New()
+	ctx := withEvalActor(context.Background(), db.GratiaEvalRun{
+		CreatedBy:   uuid.NullUUID{UUID: creator, Valid: true},
+		RunAsUserID: uuid.NullUUID{UUID: runAs, Valid: true},
+	})
+	got, err := auth.CurrentUserID(ctx)
+	if err != nil || got != runAs.String() {
+		t.Fatalf("CurrentUserID=%q err=%v want run_as %s", got, err, runAs)
+	}
+}
+
 func TestWithEvalActor_NoCreatedBy(t *testing.T) {
 	ctx := withEvalActor(context.Background(), db.GratiaEvalRun{})
 	if _, err := auth.CurrentUserID(ctx); err == nil {

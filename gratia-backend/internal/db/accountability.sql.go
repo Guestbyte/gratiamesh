@@ -47,14 +47,19 @@ func (q *Queries) DeleteResourceACL(ctx context.Context, arg DeleteResourceACLPa
 }
 
 const insertResourceACL = `-- name: InsertResourceACL :exec
-INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id)
+INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id, access_level)
 VALUES (
     $1,
     $2,
     $3,
-    $4
+    $4,
+    COALESCE(NULLIF($5::text, ''), 'read')
 )
-ON CONFLICT DO NOTHING
+ON CONFLICT (resource_type, resource_id, subject_type, subject_id)
+DO UPDATE SET access_level = CASE
+    WHEN gratia.resource_acl.access_level = 'write' OR EXCLUDED.access_level = 'write' THEN 'write'
+    ELSE 'read'
+END
 `
 
 type InsertResourceACLParams struct {
@@ -62,6 +67,7 @@ type InsertResourceACLParams struct {
 	ResourceID   uuid.UUID `db:"resource_id" json:"resourceId"`
 	SubjectType  string    `db:"subject_type" json:"subjectType"`
 	SubjectID    uuid.UUID `db:"subject_id" json:"subjectId"`
+	AccessLevel  string    `db:"access_level" json:"accessLevel"`
 }
 
 func (q *Queries) InsertResourceACL(ctx context.Context, arg InsertResourceACLParams) error {
@@ -70,6 +76,7 @@ func (q *Queries) InsertResourceACL(ctx context.Context, arg InsertResourceACLPa
 		arg.ResourceID,
 		arg.SubjectType,
 		arg.SubjectID,
+		arg.AccessLevel,
 	)
 	return err
 }
@@ -109,7 +116,7 @@ func (q *Queries) ListEnabledUsersBrief(ctx context.Context) ([]ListEnabledUsers
 }
 
 const listResourceACL = `-- name: ListResourceACL :many
-SELECT id, resource_type, resource_id, subject_type, subject_id, created_at FROM gratia.resource_acl
+SELECT id, resource_type, resource_id, subject_type, subject_id, created_at, access_level FROM gratia.resource_acl
 WHERE resource_type = $1
   AND resource_id = $2
 ORDER BY subject_type, created_at
@@ -136,6 +143,7 @@ func (q *Queries) ListResourceACL(ctx context.Context, arg ListResourceACLParams
 			&i.SubjectType,
 			&i.SubjectID,
 			&i.CreatedAt,
+			&i.AccessLevel,
 		); err != nil {
 			return nil, err
 		}
@@ -186,6 +194,38 @@ type ResourceACLAllowsUserParams struct {
 
 func (q *Queries) ResourceACLAllowsUser(ctx context.Context, arg ResourceACLAllowsUserParams) (bool, error) {
 	row := q.db.QueryRow(ctx, resourceACLAllowsUser, arg.ResourceType, arg.ResourceID, arg.UserID)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
+const resourceACLAllowsUserWrite = `-- name: ResourceACLAllowsUserWrite :one
+SELECT EXISTS (
+    SELECT 1
+    FROM gratia.resource_acl a
+    WHERE a.resource_type = $1
+      AND a.resource_id = $2
+      AND a.access_level = 'write'
+      AND (
+          (a.subject_type = 'user' AND a.subject_id = $3)
+          OR (
+              a.subject_type = 'group'
+              AND a.subject_id IN (
+                  SELECT group_id FROM gratia.user_group_members WHERE user_id = $3
+              )
+          )
+      )
+) AS allowed
+`
+
+type ResourceACLAllowsUserWriteParams struct {
+	ResourceType string    `db:"resource_type" json:"resourceType"`
+	ResourceID   uuid.UUID `db:"resource_id" json:"resourceId"`
+	UserID       uuid.UUID `db:"user_id" json:"userId"`
+}
+
+func (q *Queries) ResourceACLAllowsUserWrite(ctx context.Context, arg ResourceACLAllowsUserWriteParams) (bool, error) {
+	row := q.db.QueryRow(ctx, resourceACLAllowsUserWrite, arg.ResourceType, arg.ResourceID, arg.UserID)
 	var allowed bool
 	err := row.Scan(&allowed)
 	return allowed, err

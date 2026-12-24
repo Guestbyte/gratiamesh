@@ -1,5 +1,6 @@
-// Package resourceacl is an optional allow-list on agents and knowledge.
+// Package resourceacl is an optional allow-list on agents, knowledge, and data products.
 // No rows means the caller's existing role permission is enough.
+// When rows exist and no caller user is present in context, access is denied (fail-closed).
 package resourceacl
 
 import (
@@ -13,22 +14,23 @@ import (
 )
 
 const (
-	TypeAgent     = "agent"
-	TypeKnowledge = "knowledge"
+	TypeAgent       = "agent"
+	TypeKnowledge   = "knowledge"
+	TypeDataProduct = "data_product"
+
+	LevelRead  = "read"
+	LevelWrite = "write"
 )
 
 // Visible reports whether the caller may use this resource.
-// A request with no user (jobs, cron) is allowed.
-// rbac.manage bypasses the list. The agent sponsor and the knowledge owner always pass.
+// Unrestricted resources (0 ACL rows) remain open even when no user is in context.
+// Restricted resources (>0 ACL rows) fail closed when no user is in context.
+// rbac.manage bypasses the list. The resource principal (sponsor/owner) always passes.
 func Visible(ctx context.Context, q *db.Queries, resourceType string, resourceID, principal uuid.UUID) (bool, error) {
 	if q == nil || resourceID == uuid.Nil {
 		return true, nil
 	}
-	uid, ok := userID(ctx)
-	if !ok {
-		return true, nil
-	}
-	manage, err := rbac.Shared(q).HasPermission(ctx, uid, "rbac.manage")
+	uid, manage, err := callerScope(ctx, q)
 	if err != nil {
 		return false, err
 	}
@@ -38,13 +40,25 @@ func Visible(ctx context.Context, q *db.Queries, resourceType string, resourceID
 	return visibleFor(ctx, q, uid, resourceType, resourceID, principal)
 }
 
-// FilterAgents drops agents the caller cannot use. No user in context keeps the full list.
+// HasACL reports whether the resource has any allow-list rows configured.
+func HasACL(ctx context.Context, q *db.Queries, resourceType string, resourceID uuid.UUID) (bool, error) {
+	if q == nil || resourceID == uuid.Nil {
+		return false, nil
+	}
+	n, err := aclRowCount(ctx, q, resourceType, resourceID)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// FilterAgents drops agents the caller cannot use.
 func FilterAgents(ctx context.Context, q *db.Queries, agents []db.GratiaAgent) ([]db.GratiaAgent, error) {
 	if q == nil || len(agents) == 0 {
 		return agents, nil
 	}
-	uid, _, open, err := callerScope(ctx, q)
-	if err != nil || open {
+	uid, manage, err := callerScope(ctx, q)
+	if err != nil || manage {
 		return agents, err
 	}
 	out := make([]db.GratiaAgent, 0, len(agents))
@@ -65,8 +79,8 @@ func FilterKnowledge(ctx context.Context, q *db.Queries, items []db.GratiaKnowle
 	if q == nil || len(items) == 0 {
 		return items, nil
 	}
-	uid, _, open, err := callerScope(ctx, q)
-	if err != nil || open {
+	uid, manage, err := callerScope(ctx, q)
+	if err != nil || manage {
 		return items, err
 	}
 	out := make([]db.GratiaKnowledge, 0, len(items))
@@ -83,13 +97,13 @@ func FilterKnowledge(ctx context.Context, q *db.Queries, items []db.GratiaKnowle
 }
 
 // FilterKnowledgeIDs keeps the knowledge ids the caller may retrieve.
-// Missing rows are dropped. No user in context keeps every id.
+// Missing rows are dropped. Restricted rows fail closed when no user is in context.
 func FilterKnowledgeIDs(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]uuid.UUID, error) {
 	if q == nil || len(ids) == 0 {
 		return ids, nil
 	}
-	uid, _, open, err := callerScope(ctx, q)
-	if err != nil || open {
+	uid, manage, err := callerScope(ctx, q)
+	if err != nil || manage {
 		return ids, err
 	}
 	out := make([]uuid.UUID, 0, len(ids))
@@ -109,20 +123,86 @@ func FilterKnowledgeIDs(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]
 	return out, nil
 }
 
-func callerScope(ctx context.Context, q *db.Queries) (uuid.UUID, bool, bool, error) {
+// FilterDataProductIDs keeps the data product ids visible to the caller.
+// Missing rows are dropped. Restricted rows fail closed when no user is in context.
+func FilterDataProductIDs(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]uuid.UUID, error) {
+	if q == nil || len(ids) == 0 {
+		return ids, nil
+	}
+	uid, manage, err := callerScope(ctx, q)
+	if err != nil || manage {
+		return ids, err
+	}
+	out := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		dp, err := q.GetDataProductByID(ctx, id)
+		if err != nil {
+			continue
+		}
+		ok, err := visibleFor(ctx, q, uid, TypeDataProduct, id, uuidOrNil(dp.OwnerUserID))
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+// CanWriteDataProduct reports whether the caller has an explicit access_level='write'
+// grant in resource_acl for dpID (directly or via group). Fails closed without a user.
+func CanWriteDataProduct(ctx context.Context, q *db.Queries, dpID uuid.UUID) (bool, error) {
+	if q == nil || dpID == uuid.Nil {
+		return false, nil
+	}
 	uid, ok := userID(ctx)
 	if !ok {
-		return uuid.Nil, false, true, nil
+		return false, nil
 	}
-	manage, err := rbac.Shared(q).HasPermission(ctx, uid, "rbac.manage")
+	return q.ResourceACLAllowsUserWrite(ctx, db.ResourceACLAllowsUserWriteParams{
+		ResourceType: TypeDataProduct,
+		ResourceID:   dpID,
+		UserID:       uid,
+	})
+}
+
+// WritableDataProductIDs returns the subset of ids for which the caller holds an
+// explicit access_level='write' grant in resource_acl.
+func WritableDataProductIDs(ctx context.Context, q *db.Queries, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	if q == nil || len(ids) == 0 {
+		return nil, nil
+	}
+	var out map[uuid.UUID]bool
+	for _, id := range ids {
+		ok, err := CanWriteDataProduct(ctx, q, id)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			if out == nil {
+				out = make(map[uuid.UUID]bool)
+			}
+			out[id] = true
+		}
+	}
+	return out, nil
+}
+
+func callerScope(ctx context.Context, q *db.Queries) (uid uuid.UUID, manage bool, err error) {
+	uid, ok := userID(ctx)
+	if !ok {
+		return uuid.Nil, false, nil
+	}
+	manage, err = rbac.Shared(q).HasPermission(ctx, uid, "rbac.manage")
 	if err != nil {
-		return uuid.Nil, false, false, err
+		return uuid.Nil, false, err
 	}
-	return uid, manage, manage, nil
+	return uid, manage, nil
 }
 
 func visibleFor(ctx context.Context, q *db.Queries, uid uuid.UUID, resourceType string, resourceID, principal uuid.UUID) (bool, error) {
-	if principal != uuid.Nil && principal == uid {
+	if uid != uuid.Nil && principal != uuid.Nil && principal == uid {
 		return true, nil
 	}
 	n, err := aclRowCount(ctx, q, resourceType, resourceID)
@@ -131,6 +211,9 @@ func visibleFor(ctx context.Context, q *db.Queries, uid uuid.UUID, resourceType 
 	}
 	if n == 0 {
 		return true, nil
+	}
+	if uid == uuid.Nil {
+		return false, nil
 	}
 	return q.ResourceACLAllowsUser(ctx, db.ResourceACLAllowsUserParams{
 		ResourceType: resourceType,

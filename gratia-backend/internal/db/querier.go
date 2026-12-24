@@ -613,6 +613,7 @@ type Querier interface {
 	ResetKnowledgeDocumentForIngest(ctx context.Context, arg ResetKnowledgeDocumentForIngestParams) error
 	ResetWebhookOutboundDeliveryForRetry(ctx context.Context, id uuid.UUID) (GratiaWebhookOutboundDelivery, error)
 	ResourceACLAllowsUser(ctx context.Context, arg ResourceACLAllowsUserParams) (bool, error)
+	ResourceACLAllowsUserWrite(ctx context.Context, arg ResourceACLAllowsUserWriteParams) (bool, error)
 	RevokeToolHTTPKey(ctx context.Context, arg RevokeToolHTTPKeyParams) (GratiaToolHTTPKey, error)
 	RevokeUserRole(ctx context.Context, arg RevokeUserRoleParams) error
 	// Legacy direct updates keep the current live version honest (plan §5).

@@ -3,6 +3,7 @@ package handlers
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -36,6 +37,7 @@ type evalRunResponse struct {
 	StartedAt        string          `json:"started_at,omitempty"`
 	FinishedAt       string          `json:"finished_at,omitempty"`
 	CreatedBy        string          `json:"created_by,omitempty"`
+	RunAsUserID      string          `json:"run_as_user_id,omitempty"`
 	CreatedAt        string          `json:"created_at"`
 }
 
@@ -92,6 +94,9 @@ func evalRunToResponse(row db.GratiaEvalRun) evalRunResponse {
 	}
 	if row.CreatedBy.Valid {
 		out.CreatedBy = row.CreatedBy.UUID.String()
+	}
+	if row.RunAsUserID.Valid {
+		out.RunAsUserID = row.RunAsUserID.UUID.String()
 	}
 	return out
 }
@@ -190,12 +195,36 @@ func StartEvalSuiteRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var runAsUserID uuid.NullUUID
+	if r.Body != nil {
+		var body struct {
+			RunAsUserID string `json:"run_as_user_id"`
+		}
+		if derr := json.NewDecoder(r.Body).Decode(&body); derr != nil && !errors.Is(derr, io.EOF) {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid json body")
+			return
+		}
+		if raw := strings.TrimSpace(body.RunAsUserID); raw != "" {
+			uid, perr := uuid.Parse(raw)
+			if perr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "invalid run_as_user_id")
+				return
+			}
+			if _, uerr := queries.GetUserByID(r.Context(), uid); uerr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, "run_as_user_id not found")
+				return
+			}
+			runAsUserID = uuid.NullUUID{UUID: uid, Valid: true}
+		}
+	}
+
 	run, err := queries.CreateEvalRun(r.Context(), db.CreateEvalRunParams{
 		SuiteID:          suite.ID,
 		DatasetVersionID: versionID,
 		TriggeredBy:      "manual",
 		CreatedBy:        uuid.NullUUID{UUID: user.ID, Valid: true},
 		TargetSnapshot:   snapshot,
+		RunAsUserID:      runAsUserID,
 	})
 	if err != nil {
 		httpx.WriteError(w, http.StatusInternalServerError, "create run failed")

@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
+	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/hitlgate"
 	"gratia/internal/jobqueue"
@@ -89,6 +90,9 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 	run, err := q.GetAgentRunByID(ctx, runID)
 	if err != nil {
 		return fmt.Errorf("get run: %w", err)
+	}
+	if run.UserID != uuid.Nil {
+		ctx = auth.ContextWithUserID(ctx, run.UserID)
 	}
 	if run.Status != "waiting_approval" {
 		return nil

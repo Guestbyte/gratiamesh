@@ -56,12 +56,35 @@ WHERE resource_type = sqlc.arg('resource_type')
   AND resource_id = sqlc.arg('resource_id');
 
 -- name: InsertResourceACL :exec
-INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id)
+INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id, access_level)
 VALUES (
     sqlc.arg('resource_type'),
     sqlc.arg('resource_id'),
     sqlc.arg('subject_type'),
-    sqlc.arg('subject_id')
+    sqlc.arg('subject_id'),
+    COALESCE(NULLIF(sqlc.arg('access_level')::text, ''), 'read')
 )
-ON CONFLICT DO NOTHING;
+ON CONFLICT (resource_type, resource_id, subject_type, subject_id)
+DO UPDATE SET access_level = CASE
+    WHEN gratia.resource_acl.access_level = 'write' OR EXCLUDED.access_level = 'write' THEN 'write'
+    ELSE 'read'
+END;
+
+-- name: ResourceACLAllowsUserWrite :one
+SELECT EXISTS (
+    SELECT 1
+    FROM gratia.resource_acl a
+    WHERE a.resource_type = sqlc.arg('resource_type')
+      AND a.resource_id = sqlc.arg('resource_id')
+      AND a.access_level = 'write'
+      AND (
+          (a.subject_type = 'user' AND a.subject_id = sqlc.arg('user_id'))
+          OR (
+              a.subject_type = 'group'
+              AND a.subject_id IN (
+                  SELECT group_id FROM gratia.user_group_members WHERE user_id = sqlc.arg('user_id')
+              )
+          )
+      )
+) AS allowed;
 

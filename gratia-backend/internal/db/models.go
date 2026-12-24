@@ -774,7 +774,8 @@ type GratiaEvalRun struct {
 	CreatedBy        uuid.NullUUID      `db:"created_by" json:"createdBy"`
 	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	// Agent live_version_number at run creation (null for llm targets / legacy rows).
-	TargetAgentVersion pgtype.Int4 `db:"target_agent_version" json:"targetAgentVersion"`
+	TargetAgentVersion pgtype.Int4   `db:"target_agent_version" json:"targetAgentVersion"`
+	RunAsUserID        uuid.NullUUID `db:"run_as_user_id" json:"runAsUserId"`
 }
 
 // Per-case agent response and judge scores for an eval run.
@@ -1502,6 +1503,7 @@ type GratiaResourceAcl struct {
 	SubjectType  string             `db:"subject_type" json:"subjectType"`
 	SubjectID    uuid.UUID          `db:"subject_id" json:"subjectId"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	AccessLevel  string             `db:"access_level" json:"accessLevel"`
 }
 
 type GratiaResponseRecord struct {

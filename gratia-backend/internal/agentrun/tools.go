@@ -12,6 +12,7 @@ import (
 	"gratia/internal/guardrails"
 	"gratia/internal/observability"
 	"gratia/internal/repository/graphrepo"
+	"gratia/internal/resourceacl"
 	"gratia/internal/tools"
 
 	"github.com/cloudwego/eino/components/retriever"
@@ -98,25 +99,40 @@ func BuildToolset(
 		toolList = append(toolList, tools.DefaultSearchTool(queries, retriever))
 	}
 
-	_, graphIDs, _, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, primary.KnowledgeIds)
-	if err == nil && len(graphIDs) > 0 && db.Pool != nil {
-		write := anyGraphWriteEnabled(ctx, queries, graphIDs)
-		repo := graphrepo.New(db.Pool)
-		toolList = append(toolList, tools.GraphTools(tools.GraphToolDeps{
-			Queries:    queries,
-			Repo:       repo,
-			AgentID:    primary.ID,
-			RunID:      runID,
-			GraphIDs:   graphIDs,
-			WriteGraph: write,
-		})...)
+	if visibleKnowledgeIDs, kerr := resourceacl.FilterKnowledgeIDs(ctx, queries, primary.KnowledgeIds); kerr == nil && len(visibleKnowledgeIDs) > 0 {
+		_, graphIDs, _, err := graphsvc.PartitionKnowledgeIDs(ctx, queries, visibleKnowledgeIDs)
+		if err == nil && len(graphIDs) > 0 && db.Pool != nil {
+			write := anyGraphWriteEnabled(ctx, queries, graphIDs)
+			repo := graphrepo.New(db.Pool)
+			toolList = append(toolList, tools.GraphTools(tools.GraphToolDeps{
+				Queries:    queries,
+				Repo:       repo,
+				AgentID:    primary.ID,
+				RunID:      runID,
+				GraphIDs:   graphIDs,
+				WriteGraph: write,
+			})...)
+		}
 	}
 
-	if len(primary.DataProductIds) > 0 || len(primary.GlossaryIds) > 0 {
+	visibleDPIDs := primary.DataProductIds
+	var writableDPIDs map[uuid.UUID]bool
+	if len(primary.DataProductIds) > 0 && queries != nil {
+		var derr error
+		visibleDPIDs, derr = resourceacl.FilterDataProductIDs(ctx, queries, primary.DataProductIds)
+		if derr != nil {
+			visibleDPIDs = nil
+		}
+		if len(visibleDPIDs) > 0 {
+			writableDPIDs, _ = resourceacl.WritableDataProductIDs(ctx, queries, visibleDPIDs)
+		}
+	}
+	if len(visibleDPIDs) > 0 || len(primary.GlossaryIds) > 0 {
 		catDeps := tools.CatalogToolDeps{
-			Queries:        queries,
-			DataProductIDs: primary.DataProductIds,
-			GlossaryIDs:    primary.GlossaryIds,
+			Queries:                queries,
+			DataProductIDs:         visibleDPIDs,
+			GlossaryIDs:            primary.GlossaryIds,
+			WritableDataProductIDs: writableDPIDs,
 		}
 		toolList = append(toolList, tools.CatalogTools(catDeps)...)
 		toolList = append(toolList, tools.RecordTools(catDeps)...)

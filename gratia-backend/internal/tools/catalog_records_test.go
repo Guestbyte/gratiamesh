@@ -25,7 +25,7 @@ func toolByName(t *testing.T, list []agents.Tool, name string) agents.Tool {
 			return tl
 		}
 	}
-		t.Fatalf("tool %s not registered", name)
+	t.Fatalf("tool %s not registered", name)
 	return agents.Tool{}
 }
 
@@ -94,7 +94,9 @@ func TestRecordToolsQueryDB(t *testing.T) {
 	if err := dataproducts.CreateRecordsTable(ctx, pool, rel, parsed); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), fmt.Sprintf(`DROP TABLE IF EXISTS gratia_records.%q`, rel)) })
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), fmt.Sprintf(`DROP TABLE IF EXISTS gratia_records.%q`, rel))
+	})
 	store := dataproducts.RecordStore{Pool: pool, Relation: rel, Schema: parsed}
 	for i := 1; i <= 25; i++ {
 		st := "active"
@@ -180,5 +182,22 @@ func TestRecordToolsQueryDB(t *testing.T) {
 	}
 	if out := run("aggregate_records", "{"+dpn+"}"); !strings.Contains(out, `"code":"data_contract_failed"`) {
 		t.Fatalf("aggregate must honor contract refusal: %s", out)
+	}
+}
+
+func TestRecordToolsWritableDataProductIDs(t *testing.T) {
+	dpWritable := uuid.New()
+	dpReadOnly := uuid.New()
+	deps := CatalogToolDeps{
+		DataProductIDs:         []uuid.UUID{dpWritable, dpReadOnly},
+		WritableDataProductIDs: map[uuid.UUID]bool{dpWritable: true},
+	}
+	got := toolNames(RecordTools(deps))
+	want := []string{"list_records", "get_record", "aggregate_records", "upsert_record", "delete_record"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("tools=%v want=%v", got, want)
+	}
+	if !canWriteDP(deps, dpWritable) || canWriteDP(deps, dpReadOnly) {
+		t.Fatalf("canWriteDP mismatch: writable=%v readonly=%v", canWriteDP(deps, dpWritable), canWriteDP(deps, dpReadOnly))
 	}
 }

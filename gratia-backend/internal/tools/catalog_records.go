@@ -10,6 +10,7 @@ import (
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -24,10 +25,14 @@ func RecordTools(deps CatalogToolDeps) []agents.Tool {
 		getRecordTool(deps),
 		aggregateRecordsTool(deps),
 	}
-	if deps.AllowRecordWrite {
+	if deps.AllowRecordWrite || len(deps.WritableDataProductIDs) > 0 {
 		out = append(out, upsertRecordTool(deps), deleteRecordTool(deps))
 	}
 	return out
+}
+
+func canWriteDP(deps CatalogToolDeps, id uuid.UUID) bool {
+	return deps.AllowRecordWrite || deps.WritableDataProductIDs[id]
 }
 
 func resolveBoundDP(ctx context.Context, deps CatalogToolDeps, idOrName string) (db.GratiaDataProduct, error) {
@@ -299,6 +304,9 @@ func upsertRecordTool(deps CatalogToolDeps) agents.Tool {
 			if err != nil {
 				return "", err
 			}
+			if !canWriteDP(deps, dp.ID) {
+				return "", fmt.Errorf("write access denied for data product %q", dp.Name)
+			}
 			if refusal, refused := contractRefusal(dp, "upsert_record"); refused {
 				return refusal, nil
 			}
@@ -347,6 +355,9 @@ func deleteRecordTool(deps CatalogToolDeps) agents.Tool {
 			dp, err := resolveBoundDP(ctx, deps, p.DataProduct)
 			if err != nil {
 				return "", err
+			}
+			if !canWriteDP(deps, dp.ID) {
+				return "", fmt.Errorf("write access denied for data product %q", dp.Name)
 			}
 			if refusal, refused := contractRefusal(dp, "delete_record"); refused {
 				return refusal, nil

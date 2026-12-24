@@ -15,11 +15,28 @@ import (
 	"github.com/google/uuid"
 )
 
+type resourceACLEntryInput struct {
+	SubjectType string `json:"subject_type"`
+	Email       string `json:"email,omitempty"`
+	Group       string `json:"group,omitempty"`
+	AccessLevel string `json:"access_level,omitempty"`
+}
+
 type resourceACLRequest struct {
-	ResourceType string   `json:"resource_type"`
-	ResourceID   string   `json:"resource_id"`
-	Emails       []string `json:"emails"`
-	Groups       []string `json:"groups"`
+	ResourceType string                  `json:"resource_type"`
+	ResourceID   string                  `json:"resource_id"`
+	Emails       []string                `json:"emails"`
+	Groups       []string                `json:"groups"`
+	AccessLevel  string                  `json:"access_level,omitempty"`
+	Entries      []resourceACLEntryInput `json:"entries,omitempty"`
+}
+
+type resourceACLEntryResponse struct {
+	SubjectType string `json:"subject_type"`
+	SubjectID   string `json:"subject_id"`
+	Email       string `json:"email,omitempty"`
+	Group       string `json:"group,omitempty"`
+	AccessLevel string `json:"access_level"`
 }
 
 // GetResourceACL returns the allow-list. An empty list means the resource is still open.
@@ -32,7 +49,7 @@ func GetResourceACL(w http.ResponseWriter, r *http.Request) {
 	}
 	queries := db.New(db.Pool)
 	perm := "agents.read"
-	if resourceType == resourceacl.TypeKnowledge {
+	if resourceType == resourceacl.TypeKnowledge || resourceType == resourceacl.TypeDataProduct {
 		perm = "knowledge.read"
 	}
 	if !callerCan(w, r, queries, perm) {
@@ -44,7 +61,7 @@ func GetResourceACL(w http.ResponseWriter, r *http.Request) {
 	writeACL(w, r, queries, resourceType, resourceID)
 }
 
-// PutResourceACL replaces the allow-list. Empty emails and groups make the resource open again.
+// PutResourceACL replaces the allow-list. Empty emails, groups, and entries make the resource open again.
 func PutResourceACL(w http.ResponseWriter, r *http.Request) {
 	var req resourceACLRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -56,10 +73,15 @@ func PutResourceACL(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "resource_type and resource_id required")
 		return
 	}
+	defaultLevel, ok := normalizeAccessLevel(req.AccessLevel)
+	if !ok {
+		httpx.WriteError(w, http.StatusBadRequest, "access_level must be 'read' or 'write'")
+		return
+	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 	perm := "agents.update"
-	if req.ResourceType == resourceacl.TypeKnowledge {
+	if req.ResourceType == resourceacl.TypeKnowledge || req.ResourceType == resourceacl.TypeDataProduct {
 		perm = "knowledge.update"
 	}
 	if !callerCan(w, r, queries, perm) {
@@ -70,34 +92,68 @@ func PutResourceACL(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type subject struct {
-		kind string
-		id   uuid.UUID
+		kind  string
+		id    uuid.UUID
+		level string
 	}
 	var subjects []subject
 	var unknown []string
-	for _, email := range req.Emails {
+	addUser := func(email, level string) {
 		email = strings.TrimSpace(email)
 		if email == "" {
-			continue
+			return
 		}
 		user, err := queries.GetUserByEmail(ctx, email)
 		if err != nil {
 			unknown = append(unknown, email)
-			continue
+			return
 		}
-		subjects = append(subjects, subject{kind: "user", id: user.ID})
+		subjects = append(subjects, subject{kind: "user", id: user.ID, level: level})
 	}
-	for _, name := range req.Groups {
+	addGroup := func(name, level string) {
 		name = strings.TrimSpace(name)
 		if name == "" {
-			continue
+			return
 		}
 		group, err := queries.GetUserGroupByName(ctx, name)
 		if err != nil {
 			unknown = append(unknown, name)
-			continue
+			return
 		}
-		subjects = append(subjects, subject{kind: "group", id: group.ID})
+		subjects = append(subjects, subject{kind: "group", id: group.ID, level: level})
+	}
+
+	for _, email := range req.Emails {
+		addUser(email, defaultLevel)
+	}
+	for _, name := range req.Groups {
+		addGroup(name, defaultLevel)
+	}
+	for _, entry := range req.Entries {
+		lvl := defaultLevel
+		if strings.TrimSpace(entry.AccessLevel) != "" {
+			var valid bool
+			lvl, valid = normalizeAccessLevel(entry.AccessLevel)
+			if !valid {
+				httpx.WriteError(w, http.StatusBadRequest, "access_level must be 'read' or 'write'")
+				return
+			}
+		}
+		switch strings.TrimSpace(entry.SubjectType) {
+		case "user":
+			addUser(entry.Email, lvl)
+		case "group":
+			addGroup(entry.Group, lvl)
+		default:
+			if strings.TrimSpace(entry.Email) != "" {
+				addUser(entry.Email, lvl)
+			} else if strings.TrimSpace(entry.Group) != "" {
+				addGroup(entry.Group, lvl)
+			} else {
+				httpx.WriteError(w, http.StatusBadRequest, "entry requires subject_type user or group")
+				return
+			}
+		}
 	}
 	if len(unknown) > 0 {
 		httpx.WriteError(w, http.StatusBadRequest, "unknown email or group: "+strings.Join(unknown, ", "))
@@ -121,6 +177,7 @@ func PutResourceACL(w http.ResponseWriter, r *http.Request) {
 			ResourceID:   resourceID,
 			SubjectType:  s.kind,
 			SubjectID:    s.id,
+			AccessLevel:  s.level,
 		}); err != nil {
 			httpx.WriteInternalError(w, "handlers/acl", err)
 			return
@@ -148,18 +205,31 @@ func writeACL(w http.ResponseWriter, r *http.Request, queries *db.Queries, resou
 	}
 	emails := []string{}
 	groups := []string{}
+	entries := make([]resourceACLEntryResponse, 0, len(rows))
 	for _, row := range rows {
+		level := row.AccessLevel
+		if level == "" {
+			level = resourceacl.LevelRead
+		}
+		entry := resourceACLEntryResponse{
+			SubjectType: row.SubjectType,
+			SubjectID:   row.SubjectID.String(),
+			AccessLevel: level,
+		}
 		switch row.SubjectType {
 		case "user":
 			if user, err := queries.GetUserByID(ctx, row.SubjectID); err == nil {
 				emails = append(emails, user.Email)
+				entry.Email = user.Email
 			}
 		case "group":
 			var name string
 			if err := db.Pool.QueryRow(ctx, `SELECT name FROM gratia.user_groups WHERE id = $1`, row.SubjectID).Scan(&name); err == nil && name != "" {
 				groups = append(groups, name)
+				entry.Group = name
 			}
 		}
+		entries = append(entries, entry)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"resourceType": resourceType,
@@ -167,11 +237,23 @@ func writeACL(w http.ResponseWriter, r *http.Request, queries *db.Queries, resou
 		"restricted":   len(rows) > 0,
 		"emails":       emails,
 		"groups":       groups,
+		"entries":      entries,
 	})
 }
 
 func validACLType(t string) bool {
-	return t == resourceacl.TypeAgent || t == resourceacl.TypeKnowledge
+	return t == resourceacl.TypeAgent || t == resourceacl.TypeKnowledge || t == resourceacl.TypeDataProduct
+}
+
+func normalizeAccessLevel(raw string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", resourceacl.LevelRead:
+		return resourceacl.LevelRead, true
+	case resourceacl.LevelWrite:
+		return resourceacl.LevelWrite, true
+	default:
+		return "", false
+	}
 }
 
 func callerCan(w http.ResponseWriter, r *http.Request, q *db.Queries, perm string) bool {
@@ -214,6 +296,17 @@ func ensureACLResource(w http.ResponseWriter, r *http.Request, q *db.Queries, re
 			owner = row.OwnerUserID.UUID
 		}
 		return writeIfRestricted(w, r, q, resourceacl.TypeKnowledge, row.ID, owner)
+	case resourceacl.TypeDataProduct:
+		dp, err := q.GetDataProductByID(r.Context(), resourceID)
+		if err != nil {
+			httpx.WriteError(w, http.StatusNotFound, "not found")
+			return false
+		}
+		owner := uuid.Nil
+		if dp.OwnerUserID.Valid {
+			owner = dp.OwnerUserID.UUID
+		}
+		return writeIfRestricted(w, r, q, resourceacl.TypeDataProduct, dp.ID, owner)
 	default:
 		httpx.WriteError(w, http.StatusBadRequest, "resource_type and resource_id required")
 		return false

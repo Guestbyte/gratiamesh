@@ -11,6 +11,7 @@ import (
 	"gratia/internal/agents"
 	"gratia/internal/agents/memory"
 	"gratia/internal/alerts"
+	"gratia/internal/auth"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
@@ -101,6 +102,9 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 	run, err := q.GetAgentRunByID(ctx, runID)
 	if err != nil {
 		return fmt.Errorf("get agent run: %w", err)
+	}
+	if run.UserID != uuid.Nil {
+		ctx = auth.ContextWithUserID(ctx, run.UserID)
 	}
 	if run.Status == "pending" || run.Status == "running" {
 		if gateErr := runtimeconfig.Check(ctx); gateErr != nil {

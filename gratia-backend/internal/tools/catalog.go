@@ -20,8 +20,10 @@ type CatalogToolDeps struct {
 	Queries        *db.Queries
 	DataProductIDs []uuid.UUID
 	GlossaryIDs    []uuid.UUID
-	// AllowRecordWrite exposes upsert_record/delete_record to agents (off by default).
+	// AllowRecordWrite exposes upsert_record/delete_record for all bound DPs (tests/override; off by default).
 	AllowRecordWrite bool
+	// WritableDataProductIDs grants upsert_record/delete_record per data product from resource_acl access_level='write'.
+	WritableDataProductIDs map[uuid.UUID]bool
 }
 
 // CatalogTools returns lookup_definition and list_certified_objects when the

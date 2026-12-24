@@ -1,10 +1,10 @@
 -- name: CreateEvalRun :one
 INSERT INTO gratia.eval_runs (
     suite_id, status, dataset_version_id, target_snapshot,
-    triggered_by, created_by
+    triggered_by, created_by, run_as_user_id
 ) VALUES (
     $1, 'pending', $2, COALESCE(sqlc.narg('target_snapshot')::jsonb, '{}'::jsonb),
-    $3, $4
+    $3, $4, sqlc.narg('run_as_user_id')
 )
 RETURNING *;
 

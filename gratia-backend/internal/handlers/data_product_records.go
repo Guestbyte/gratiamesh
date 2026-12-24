@@ -16,6 +16,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/metrics"
+	"gratia/internal/resourceacl"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -216,6 +217,46 @@ func ensureRecordsRelation(ctx context.Context, q *db.Queries, dp db.GratiaDataP
 	return true, nil
 }
 
+func dpOwnerID(dp db.GratiaDataProduct) uuid.UUID {
+	if dp.OwnerUserID.Valid {
+		return dp.OwnerUserID.UUID
+	}
+	return uuid.Nil
+}
+
+func requireDPReadAccess(w http.ResponseWriter, r *http.Request, q *db.Queries, dp db.GratiaDataProduct) bool {
+	return writeIfRestricted(w, r, q, resourceacl.TypeDataProduct, dp.ID, dpOwnerID(dp))
+}
+
+func requireDPWriteAccess(w http.ResponseWriter, r *http.Request, q *db.Queries, dp db.GratiaDataProduct) bool {
+	if !requireDPReadAccess(w, r, q, dp) {
+		return false
+	}
+	hasACL, err := resourceacl.HasACL(r.Context(), q, resourceacl.TypeDataProduct, dp.ID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/acl", err)
+		return false
+	}
+	if !hasACL || hasManage(r, q) {
+		return true
+	}
+	if owner := dpOwnerID(dp); owner != uuid.Nil {
+		if raw, err := auth.CurrentUserID(r.Context()); err == nil && raw == owner.String() {
+			return true
+		}
+	}
+	ok, err := resourceacl.CanWriteDataProduct(r.Context(), q, dp.ID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/acl", err)
+		return false
+	}
+	if !ok {
+		httpx.WriteError(w, http.StatusForbidden, "data product write restricted")
+		return false
+	}
+	return true
+}
+
 // ListDataProductRecords GET /api/v1/data-products/{id}/records
 func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -228,6 +269,9 @@ func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
 	dp, err := q.GetDataProductByID(ctx, id)
 	if err != nil {
 		http.NotFound(w, r)
+		return
+	}
+	if !requireDPReadAccess(w, r, q, dp) {
 		return
 	}
 	store, err := recordStoreFor(dp)
@@ -270,6 +314,9 @@ func GetDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if !requireDPReadAccess(w, r, q, dp) {
+		return
+	}
 	store, err := recordStoreFor(dp)
 	if err != nil {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
@@ -299,6 +346,9 @@ func UpsertDataProductRecord(w http.ResponseWriter, r *http.Request) {
 	dp, err := q.GetDataProductByID(ctx, id)
 	if err != nil {
 		http.NotFound(w, r)
+		return
+	}
+	if !requireDPWriteAccess(w, r, q, dp) {
 		return
 	}
 	if !dataproducts.IsProductionStatus(dp.Status) {
@@ -373,6 +423,9 @@ func PatchDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if !requireDPWriteAccess(w, r, q, dp) {
+		return
+	}
 	store, err := recordStoreFor(dp)
 	if err != nil {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
@@ -439,6 +492,9 @@ func DeleteDataProductRecord(w http.ResponseWriter, r *http.Request) {
 	dp, err := q.GetDataProductByID(ctx, id)
 	if err != nil {
 		http.NotFound(w, r)
+		return
+	}
+	if !requireDPWriteAccess(w, r, q, dp) {
 		return
 	}
 	store, err := recordStoreFor(dp)
@@ -582,11 +638,11 @@ func PublishGlossary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Definition    *string `json:"definition"`
+		Definition    *string  `json:"definition"`
 		Synonyms      []string `json:"synonyms"`
-		OwnerFunction *string `json:"owner_function"`
-		Context       *string `json:"context"`
-		DataProductID *string `json:"data_product_id"`
+		OwnerFunction *string  `json:"owner_function"`
+		Context       *string  `json:"context"`
+		DataProductID *string  `json:"data_product_id"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
 	params := db.UpdateGlossaryPublishParams{
