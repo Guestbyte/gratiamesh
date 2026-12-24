@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
+	"os"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -214,24 +216,132 @@ var aclEffectiveAccessCmd = &cobra.Command{
 			}
 			return "denied"
 		}
-		rows := [][]string{{"agent", shortID(agentID), args[0], yn(raw["agent_allowed"])}}
+		rows := [][]string{{"agent", shortID(agentID), args[0], yn(raw["agent_allowed"]), ""}}
 		for _, it := range normalizeList(raw["knowledge"]) {
 			if m, ok := it.(map[string]any); ok {
-				rows = append(rows, []string{"knowledge", shortID(field(m, "id")), field(m, "name"), yn(m["allowed"])})
+				detail := ""
+				if n, ok := m["restricted_documents"].(float64); ok && n > 0 {
+					detail = fmt.Sprintf("restricted_docs=%d", int(n))
+				}
+				rows = append(rows, []string{"knowledge", shortID(field(m, "id")), field(m, "name"), yn(m["allowed"]), detail})
 			}
 		}
 		for _, it := range normalizeList(raw["data_products"]) {
 			if m, ok := it.(map[string]any); ok {
-				rows = append(rows, []string{"data_product", shortID(field(m, "id")), field(m, "name"), field(m, "access_level")})
+				var parts []string
+				if denied, _ := m["row_access_denied"].(bool); denied {
+					parts = append(parts, "rls=denied")
+				} else if rr := normalizeList(m["row_rules"]); len(rr) > 0 {
+					parts = append(parts, fmt.Sprintf("rls=%d", len(rr)))
+				}
+				if mc, ok := m["masked_columns"].(map[string]any); ok && len(mc) > 0 {
+					var cols []string
+					for k, v := range mc {
+						cols = append(cols, fmt.Sprintf("%s:%v", k, v))
+					}
+					parts = append(parts, "pii="+strings.Join(cols, ","))
+				}
+				rows = append(rows, []string{"data_product", shortID(field(m, "id")), field(m, "name"), field(m, "access_level"), strings.Join(parts, " ")})
 			}
 		}
-		printTableOrJSON([]string{"Kind", "ID", "Name", "Access"}, rows, raw)
+		printTableOrJSON([]string{"Kind", "ID", "Name", "Access", "V2"}, rows, raw)
+	},
+}
+
+var (
+	aclRLSFile  string
+	aclRLSClear bool
+)
+
+var aclRLSCmd = &cobra.Command{
+	Use:   "rls",
+	Short: "Row-level security rules on a data product",
+}
+
+func printRLSRules(raw any) {
+	items := normalizeList(raw, "rules")
+	rows := make([][]string, 0, len(items))
+	for _, it := range items {
+		m, ok := it.(map[string]any)
+		if !ok {
+			continue
+		}
+		subj := field(m, "subject_type")
+		if g := field(m, "group"); g != "" {
+			subj += ":" + g
+		} else if e := field(m, "email"); e != "" {
+			subj += ":" + e
+		} else if sid := field(m, "subject_id"); sid != "" {
+			subj += ":" + shortID(sid)
+		}
+		val := field(m, "value_ref")
+		if val == "" {
+			val = field(m, "value")
+		}
+		rows = append(rows, []string{subj, field(m, "column_name"), field(m, "operator"), val})
+	}
+	printTableOrJSON([]string{"Subject", "Column", "Op", "Value"}, rows, raw)
+}
+
+var aclRLSGetCmd = &cobra.Command{
+	Use:   "get DP",
+	Short: "Show RLS row rules for a data product",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		dpID := dpIDArg(args[0])
+		var raw any
+		if err := newClient().GetJSON(context.Background(), "/api/v1/data-products/"+dpID+"/row-rules", &raw); err != nil {
+			die(err)
+		}
+		printRLSRules(raw)
+	},
+}
+
+var aclRLSSetCmd = &cobra.Command{
+	Use:   "set DP",
+	Short: "Replace RLS row rules for a data product (--file rules.json or --clear)",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		if aclRLSClear && aclRLSFile != "" {
+			dief("--clear cannot be combined with --file")
+		}
+		if !aclRLSClear && aclRLSFile == "" {
+			dief("provide --file rules.json or --clear")
+		}
+		dpID := dpIDArg(args[0])
+		var rules []any
+		if !aclRLSClear {
+			b, err := os.ReadFile(aclRLSFile)
+			if err != nil {
+				die(err)
+			}
+			var wrapper struct {
+				Rules []any `json:"rules"`
+			}
+			if err := json.Unmarshal(b, &rules); err != nil {
+				if err2 := json.Unmarshal(b, &wrapper); err2 != nil {
+					dief("invalid rules JSON: %v", err)
+				}
+				rules = wrapper.Rules
+			}
+		}
+		if rules == nil {
+			rules = []any{}
+		}
+		var raw any
+		if err := newClient().JSON(context.Background(), http.MethodPut, "/api/v1/data-products/"+dpID+"/row-rules", map[string]any{"rules": rules}, &raw); err != nil {
+			die(err)
+		}
+		printRLSRules(raw)
 	},
 }
 
 func init() {
 	rootCmd.AddCommand(aclCmd)
-	aclCmd.AddCommand(aclGetCmd, aclSetCmd, aclEffectiveAccessCmd)
+	aclCmd.AddCommand(aclGetCmd, aclSetCmd, aclEffectiveAccessCmd, aclRLSCmd)
+	aclRLSCmd.AddCommand(aclRLSGetCmd, aclRLSSetCmd)
+	aclRLSSetCmd.Flags().StringVar(&aclRLSFile, "file", "", "Path to JSON file containing rules array or {rules: [...]}")
+	aclRLSSetCmd.Flags().BoolVar(&aclRLSClear, "clear", false, "Remove all RLS rules (all rows visible)")
 	aclSetCmd.Flags().StringArrayVar(&aclUsers, "user", nil, "User EMAIL|UUID[:read|write] (repeatable)")
 	aclSetCmd.Flags().StringArrayVar(&aclGroups, "group", nil, "Group NAME|UUID[:read|write] (repeatable)")
 	aclSetCmd.Flags().BoolVar(&aclClear, "clear", false, "Remove all ACL entries (resource becomes open)")

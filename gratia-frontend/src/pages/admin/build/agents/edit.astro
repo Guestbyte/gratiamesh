@@ -303,15 +303,15 @@ export const prerender = true;
                 <div x-show="(previewAccess?.knowledge || []).length" style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
                   <strong style="font-size:0.82rem" x-text="t('common.knowledge', 'Knowledge')"></strong>:
                   <template x-for="k in (previewAccess?.knowledge || [])" :key="k.id">
-                    <span class="g2-badge" :class="k.allowed ? 'g2-badge--success' : 'g2-badge--danger'"
-                      x-text="k.name + ': ' + (k.allowed ? 'allowed' : 'denied')"></span>
+                    <span class="g2-badge" :class="k.allowed ? (k.restricted_documents ? 'g2-badge--warn' : 'g2-badge--success') : 'g2-badge--danger'"
+                      x-text="k.name + ': ' + (k.allowed ? ('allowed' + (k.restricted_documents ? ' (' + k.restricted_documents + ' restricted docs)' : '')) : 'denied')"></span>
                   </template>
                 </div>
                 <div x-show="(previewAccess?.data_products || []).length" style="display:flex;align-items:center;gap:0.35rem;flex-wrap:wrap">
                   <strong style="font-size:0.82rem" x-text="t('dataProducts.title', 'Data Products')"></strong>:
                   <template x-for="d in (previewAccess?.data_products || [])" :key="d.id">
-                    <span class="g2-badge" :class="d.access_level === 'write' ? 'g2-badge--warn' : (d.allowed ? 'g2-badge--success' : 'g2-badge--danger')"
-                      x-text="d.name + ': ' + (d.allowed ? d.access_level : 'denied')"></span>
+                    <span class="g2-badge" :class="d.row_access_denied ? 'g2-badge--danger' : (d.access_level === 'write' ? 'g2-badge--warn' : (d.allowed ? 'g2-badge--success' : 'g2-badge--danger'))"
+                      x-text="d.name + ': ' + (!d.allowed ? 'denied' : (d.access_level + (d.row_access_denied ? ' · RLS: 0 rows' : ((d.row_rules || []).length ? ' · RLS(' + d.row_rules.length + ')' : '')) + (Object.keys(d.masked_columns || {}).length ? ' · PII: ' + Object.keys(d.masked_columns).join(',') : '')))"></span>
                   </template>
                 </div>
               </div>

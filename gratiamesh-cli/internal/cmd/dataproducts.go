@@ -279,9 +279,87 @@ var dpCertifyCmd = &cobra.Command{
 	},
 }
 
+var (
+	dpPIIHandling     string
+	dpPIIType         string
+	dpPIIUnmaskGroups string
+)
+
+var dpPIICmd = &cobra.Command{
+	Use:   "pii",
+	Short: "Manage PII masking policy on a data product",
+}
+
+func printPIIEntries(raw any) {
+	items := normalizeList(raw, "entries")
+	rows := make([][]string, 0, len(items))
+	for _, it := range items {
+		m, ok := it.(map[string]any)
+		if !ok {
+			continue
+		}
+		var ugs []string
+		for _, g := range normalizeList(m["unmask_group_names"]) {
+			ugs = append(ugs, fmt.Sprintf("%v", g))
+		}
+		if len(ugs) == 0 {
+			for _, g := range normalizeList(m["unmask_groups"]) {
+				ugs = append(ugs, fmt.Sprintf("%v", g))
+			}
+		}
+		rows = append(rows, []string{field(m, "column_name"), field(m, "handling"), field(m, "pii_type"), strings.Join(ugs, ",")})
+	}
+	printTableOrJSON([]string{"Column", "Handling", "Type", "UnmaskGroups"}, rows, raw)
+}
+
+var dpPIIListCmd = &cobra.Command{
+	Use:   "list DP",
+	Short: "List effective PII rules for a data product",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		var raw any
+		if err := newClient().GetJSON(context.Background(), "/api/v1/data-products/"+dpIDArg(args[0])+"/pii", &raw); err != nil {
+			die(err)
+		}
+		printPIIEntries(raw)
+	},
+}
+
+var dpPIISetCmd = &cobra.Command{
+	Use:   "set DP COLUMN",
+	Short: "Set PII handling and optional unmask groups for a column",
+	Args:  cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		groups := []string{}
+		for _, part := range strings.Split(dpPIIUnmaskGroups, ",") {
+			if p := strings.TrimSpace(part); p != "" {
+				groups = append(groups, p)
+			}
+		}
+		body := map[string]any{
+			"merge": true,
+			"entries": []map[string]any{{
+				"column_name":   args[1],
+				"pii_type":      dpPIIType,
+				"handling":      dpPIIHandling,
+				"unmask_groups": groups,
+			}},
+		}
+		var raw any
+		if err := newClient().JSON(context.Background(), http.MethodPut, "/api/v1/data-products/"+dpIDArg(args[0])+"/pii", body, &raw); err != nil {
+			die(err)
+		}
+		printPIIEntries(raw)
+	},
+}
+
 func init() {
 	rootCmd.AddCommand(dataProductsCmd)
-	dataProductsCmd.AddCommand(dpRecordsCmd, dpMaterializeCmd, dpMetricContractCmd, dpCertifyCmd)
+	dataProductsCmd.AddCommand(dpRecordsCmd, dpMaterializeCmd, dpMetricContractCmd, dpCertifyCmd, dpPIICmd)
+	dpPIICmd.AddCommand(dpPIIListCmd, dpPIISetCmd)
+	dpPIISetCmd.Flags().StringVar(&dpPIIHandling, "handling", "mask", "PII handling: allow|mask|redact|block")
+	dpPIISetCmd.Flags().StringVar(&dpPIIType, "pii-type", "custom", "PII type label")
+	dpPIISetCmd.Flags().StringVar(&dpPIIUnmaskGroups, "unmask-groups", "", "Comma-separated group names or UUIDs allowed to see unmasked values")
 	dpRecordsCmd.AddCommand(dpRecordsListCmd, dpRecordsGetCmd, dpRecordsUpsertCmd, dpRecordsDeleteCmd)
 
 	dpRecordsListCmd.Flags().IntVar(&dpRecLimit, "limit", 0, "Maximum number of records (server default when 0)")

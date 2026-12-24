@@ -255,3 +255,51 @@ func uuidOrNil(id uuid.NullUUID) uuid.UUID {
 	}
 	return id.UUID
 }
+
+// DocACLScope returns the caller's group IDs and whether they bypass document-level ACL
+// (rbac.manage permission or matching resource owner). Fails closed (empty groups, no bypass)
+// when no user is present in ctx.
+func DocACLScope(ctx context.Context, q *db.Queries, ownerID uuid.UUID) ([]uuid.UUID, bool, error) {
+	if q == nil {
+		return nil, true, nil
+	}
+	uid, manage, err := callerScope(ctx, q)
+	if err != nil {
+		return nil, false, err
+	}
+	if manage || (uid != uuid.Nil && ownerID != uuid.Nil && uid == ownerID) {
+		return nil, true, nil
+	}
+	if uid == uuid.Nil {
+		return []uuid.UUID{}, false, nil
+	}
+	groups, err := q.ListGroupsForUser(ctx, uid)
+	if err != nil {
+		return nil, false, err
+	}
+	out := make([]uuid.UUID, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, g.ID)
+	}
+	return out, false, nil
+}
+
+// DocAllowed reports whether a document with allowedGroups is visible to a caller with userGroups.
+func DocAllowed(allowedGroups, userGroups []uuid.UUID, bypass bool) bool {
+	if bypass || len(allowedGroups) == 0 {
+		return true
+	}
+	if len(userGroups) == 0 {
+		return false
+	}
+	set := make(map[uuid.UUID]struct{}, len(userGroups))
+	for _, g := range userGroups {
+		set[g] = struct{}{}
+	}
+	for _, g := range allowedGroups {
+		if _, ok := set[g]; ok {
+			return true
+		}
+	}
+	return false
+}

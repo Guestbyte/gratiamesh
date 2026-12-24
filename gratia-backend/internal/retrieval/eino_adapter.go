@@ -38,16 +38,20 @@ type EinoHybridRetriever struct {
 	defaultTopK    int
 	candidateK     int
 	embeddingModel string
-	knowledgeIDs   []uuid.UUID
-	reranker       Reranker
+	knowledgeIDs    []uuid.UUID
+	allowedGroupIDs []uuid.UUID
+	bypassDocACL    bool
+	reranker        Reranker
 }
 
 type HybridRetrieverOptions struct {
 	Vectors        *vectorrepo.VectorRepo
 	Embedder       Embedder
 	EmbeddingModel string
-	KnowledgeIDs   []uuid.UUID
-	TopK           int
+	KnowledgeIDs    []uuid.UUID
+	AllowedGroupIDs []uuid.UUID
+	BypassDocACL    bool
+	TopK            int
 	// CandidateK is the wider pre-rerank pool. Defaults to 2× TopK when
 	// Reranker is nil and to 5× TopK when Reranker is set, capped at 100.
 	CandidateK int
@@ -86,8 +90,10 @@ func NewEinoHybridRetrieverWithOptions(opts HybridRetrieverOptions) (*EinoHybrid
 		defaultTopK:    topK,
 		candidateK:     candidateK,
 		embeddingModel: opts.EmbeddingModel,
-		knowledgeIDs:   opts.KnowledgeIDs,
-		reranker:       opts.Reranker,
+		knowledgeIDs:    opts.KnowledgeIDs,
+		allowedGroupIDs: opts.AllowedGroupIDs,
+		bypassDocACL:    opts.BypassDocACL,
+		reranker:        opts.Reranker,
 	}, nil
 }
 
@@ -150,7 +156,7 @@ func (e *EinoHybridRetriever) Retrieve(ctx context.Context, query string, opts .
 		knowledgeFilter = e.knowledgeIDs
 	}
 
-	chunks, err := e.vectors.SearchHybridChunks(ctx, emb, e.embeddingModel, knowledgeFilter, query, candidateK)
+	chunks, err := e.vectors.SearchHybridChunksWithDocACL(ctx, emb, e.embeddingModel, knowledgeFilter, query, candidateK, e.allowedGroupIDs, e.bypassDocACL)
 	if err != nil {
 		metrics.AddRetrievalError()
 		return nil, fmt.Errorf("search hybrid: %w", err)

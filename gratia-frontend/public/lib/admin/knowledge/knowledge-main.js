@@ -31,6 +31,9 @@
         detail: null,
         docs: [],
         docsLoading: false,
+        docAclTarget: null,
+        docAclInput: '',
+        docAclMsg: '',
         docQ: '',
         docPage: 1,
         docLimit: 10,
@@ -1139,6 +1142,34 @@
           this.snapshots = [];
         },
 
+        openDocAcl(d) {
+          this.docAclTarget = d;
+          this.docAclInput = (d?.allowed_groups || []).join(', ');
+          this.docAclMsg = '';
+        },
+        async saveDocAcl() {
+          if (!this.detail?.id || !this.docAclTarget?.id) return;
+          this.saving = true;
+          this.docAclMsg = '';
+          try {
+            const groups = String(this.docAclInput || '').split(',').map((s) => s.trim()).filter(Boolean);
+            const res = await fetch(`/api/v1/knowledge/${this.detail.id}/documents/${this.docAclTarget.id}/acl`, {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ allowed_groups: groups }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+            this.docAclMsg = 'Saved.';
+            await this.loadDocs();
+            this.docAclTarget = null;
+          } catch (e) {
+            this.docAclMsg = String(e?.message || e);
+          } finally {
+            this.saving = false;
+          }
+        },
         async retryDoc(d) {
           if (!this.detail?.id || !d?.id) return;
           const ok = await window.gmConfirm({

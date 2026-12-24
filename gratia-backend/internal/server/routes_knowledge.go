@@ -40,6 +40,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledgeDocuments)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/file", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.DownloadKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/documents/{docId}/preview", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.PreviewKnowledgeDocument)), nil)
+	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/documents/{docId}/acl", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.PutKnowledgeDocumentACL)), nil)
 	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/documents/{docId}", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.DeleteKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/documents/{docId}/retry", deps.withPerm("knowledge.upload")(http.HandlerFunc(handlers.RetryKnowledgeDocument)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/index-runs", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledgeIndexRuns)), nil)
@@ -71,6 +72,10 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/data-products/{pid}", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.UpsertKnowledgeDataProductLink)), nil)
 	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/data-products/{pid}", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.DeleteKnowledgeDataProductLink)), nil)
 
+	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/row-rules", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDataProductRowRules)), nil)
+	s.registerRoute(http.MethodPut, "/api/v1/data-products/{id}/row-rules", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.PutDataProductRowRules)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/pii", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDataProductPII)), nil)
+	s.registerRoute(http.MethodPut, "/api/v1/data-products/{id}/pii", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.PutDataProductPII)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/records", deps.withPerm("data_products.records_read")(http.HandlerFunc(handlers.ListDataProductRecords)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/data-products/{id}/records", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.UpsertDataProductRecord)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/records/{rid}", deps.withPerm("data_products.records_read")(http.HandlerFunc(handlers.GetDataProductRecord)), nil)

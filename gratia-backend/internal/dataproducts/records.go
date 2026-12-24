@@ -19,6 +19,7 @@ type RecordStore struct {
 	Pool     *pgxpool.Pool
 	Relation string
 	Schema   AttributeSchema
+	Scope    *RecordScope
 }
 
 func (s RecordStore) table() (string, error) {
@@ -96,10 +97,18 @@ func (s RecordStore) ListRecords(ctx context.Context, limit, offset int, include
 		if !allowed || !isPGIdent(kn) {
 			continue
 		}
+		if s.Scope.IsMasked(kn) {
+			return nil, fmt.Errorf("%w: %s", ErrMaskedColumnQuery, kn)
+		}
 		qi, _ := quoteIdent(kn)
 		where = append(where, fmt.Sprintf("%s::text = $%d", qi, argN))
 		args = append(args, v)
 		argN++
+	}
+	if rlsSQL, rlsArgs := s.Scope.WhereSQL(argN); rlsSQL != "" {
+		where = append(where, rlsSQL)
+		args = append(args, rlsArgs...)
+		argN += len(rlsArgs)
 	}
 	sql := fmt.Sprintf(`SELECT %s FROM %s`, joinQuoted(selectCols), tbl)
 	if len(where) > 0 {
@@ -113,11 +122,23 @@ func (s RecordStore) ListRecords(ctx context.Context, limit, offset int, include
 		return nil, fmt.Errorf("list records: %w", err)
 	}
 	defer rows.Close()
-	return scanRecordMaps(rows, selectCols)
+	out, err := scanRecordMaps(rows, selectCols)
+	if err != nil {
+		return nil, err
+	}
+	return s.Scope.MaskRecords(out), nil
 }
 
 // GetRecord by id or external_key.
 func (s RecordStore) GetRecord(ctx context.Context, idOrKey string, includeDeleted bool) (map[string]any, error) {
+	row, err := s.getRecordInternal(ctx, idOrKey, includeDeleted, true)
+	if err != nil {
+		return nil, err
+	}
+	return s.Scope.MaskRecord(row), nil
+}
+
+func (s RecordStore) getRecordInternal(ctx context.Context, idOrKey string, includeDeleted, applyRLS bool) (map[string]any, error) {
 	tbl, err := s.table()
 	if err != nil {
 		return nil, err
@@ -125,12 +146,19 @@ func (s RecordStore) GetRecord(ctx context.Context, idOrKey string, includeDelet
 	userCols := s.userColNames()
 	selectCols := []string{"id", "external_key", "document_id", "source", "source_missing", "override_fields", "deleted_at", "created_at", "updated_at", "created_by"}
 	selectCols = append(selectCols, userCols...)
-	where := "id::text = $1 OR external_key = $1"
+	where := "(id::text = $1 OR external_key = $1)"
 	if !includeDeleted {
-		where = "(" + where + ") AND deleted_at IS NULL"
+		where += " AND deleted_at IS NULL"
+	}
+	args := []any{idOrKey}
+	if applyRLS {
+		if rlsSQL, rlsArgs := s.Scope.WhereSQL(2); rlsSQL != "" {
+			where += " AND " + rlsSQL
+			args = append(args, rlsArgs...)
+		}
 	}
 	sql := fmt.Sprintf(`SELECT %s FROM %s WHERE %s LIMIT 1`, joinQuoted(selectCols), tbl, where)
-	rows, err := s.Pool.Query(ctx, sql, idOrKey)
+	rows, err := s.Pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -155,9 +183,24 @@ func (s RecordStore) UpsertRecord(ctx context.Context, externalKey string, value
 	if externalKey == "" {
 		return nil, fmt.Errorf("external_key required")
 	}
-	existing, err := s.GetRecord(ctx, externalKey, true)
+	existing, err := s.getRecordInternal(ctx, externalKey, true, false)
 	if err != nil && err != pgx.ErrNoRows {
 		return nil, err
+	}
+	if s.Scope != nil && s.Scope.HasRowRules {
+		if existing != nil && !s.Scope.MatchesRow(existing, externalKey) {
+			return nil, ErrRowForbidden
+		}
+		merged := map[string]any{}
+		for k, v := range existing {
+			merged[k] = v
+		}
+		for k, v := range values {
+			merged[k] = v
+		}
+		if !s.Scope.MatchesRow(merged, externalKey) {
+			return nil, ErrRowForbidden
+		}
 	}
 	userCols := s.userColNames()
 	overrides := map[string]struct{}{}
@@ -261,9 +304,15 @@ func (s RecordStore) SoftDelete(ctx context.Context, idOrKey string) error {
 	if err != nil {
 		return err
 	}
+	where := "(id::text = $1 OR external_key = $1) AND deleted_at IS NULL"
+	args := []any{idOrKey}
+	if rlsSQL, rlsArgs := s.Scope.WhereSQL(2); rlsSQL != "" {
+		where += " AND " + rlsSQL
+		args = append(args, rlsArgs...)
+	}
 	tag, err := s.Pool.Exec(ctx,
-		fmt.Sprintf(`UPDATE %s SET deleted_at = now(), updated_at = now() WHERE (id::text = $1 OR external_key = $1) AND deleted_at IS NULL`, tbl),
-		idOrKey,
+		fmt.Sprintf(`UPDATE %s SET deleted_at = now(), updated_at = now() WHERE %s`, tbl, where),
+		args...,
 	)
 	if err != nil {
 		return err

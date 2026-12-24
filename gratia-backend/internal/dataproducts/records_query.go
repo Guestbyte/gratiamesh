@@ -36,22 +36,37 @@ func (s RecordStore) recordWhere(filters map[string]string, search string, inclu
 			}
 			continue
 		}
+		if s.Scope.IsMasked(kn) {
+			return "", nil, fmt.Errorf("%w: %s", ErrMaskedColumnQuery, kn)
+		}
 		qi, _ := quoteIdent(kn)
 		args = append(args, v)
 		where = append(where, fmt.Sprintf("%s::text = $%d", qi, len(args)))
 	}
 	if search = strings.TrimSpace(search); search != "" {
 		esc := strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search)
-		args = append(args, "%"+esc+"%")
 		var ors []string
+		argIdx := len(args) + 1
 		for _, c := range append([]string{"external_key"}, userCols...) {
+			if s.Scope.IsMasked(c) {
+				continue
+			}
 			qi, err := quoteIdent(c)
 			if err != nil {
 				continue
 			}
-			ors = append(ors, fmt.Sprintf("%s::text ILIKE $%d", qi, len(args)))
+			ors = append(ors, fmt.Sprintf("%s::text ILIKE $%d", qi, argIdx))
 		}
-		where = append(where, "("+strings.Join(ors, " OR ")+")")
+		if len(ors) == 0 {
+			where = append(where, "FALSE")
+		} else {
+			args = append(args, "%"+esc+"%")
+			where = append(where, "("+strings.Join(ors, " OR ")+")")
+		}
+	}
+	if rlsSQL, rlsArgs := s.Scope.WhereSQL(len(args) + 1); rlsSQL != "" {
+		where = append(where, rlsSQL)
+		args = append(args, rlsArgs...)
 	}
 	if len(where) == 0 {
 		return "", args, nil
@@ -84,7 +99,10 @@ func (s RecordStore) ListRecordsPage(ctx context.Context, limit, offset int, fil
 	}
 	defer rows.Close()
 	out, err := scanRecordMaps(rows, cols)
-	return out, total, err
+	if err != nil {
+		return nil, 0, err
+	}
+	return s.Scope.MaskRecords(out), total, nil
 }
 
 // CompactRecord keeps id, external_key and business columns (or only the requested fields).
@@ -128,7 +146,7 @@ func (s RecordStore) GetRecordByKey(ctx context.Context, idOrKey string, include
 		return row, err
 	}
 	nk := strings.ToLower(strings.TrimSpace(s.Schema.NaturalKey[0]))
-	if !isPGIdent(nk) || !containsStr(s.userColNames(), nk) {
+	if !isPGIdent(nk) || !containsStr(s.userColNames(), nk) || s.Scope.IsMasked(nk) {
 		return nil, err
 	}
 	tbl, terr := s.table()
@@ -140,8 +158,13 @@ func (s RecordStore) GetRecordByKey(ctx context.Context, idOrKey string, include
 	if !includeDeleted {
 		where += " AND deleted_at IS NULL"
 	}
+	args := []any{idOrKey}
+	if rlsSQL, rlsArgs := s.Scope.WhereSQL(2); rlsSQL != "" {
+		where += " AND " + rlsSQL
+		args = append(args, rlsArgs...)
+	}
 	cols := append(append([]string{}, recordSelectCols...), s.userColNames()...)
-	rows, qerr := s.Pool.Query(ctx, fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY updated_at DESC LIMIT 1", joinQuoted(cols), tbl, where), idOrKey)
+	rows, qerr := s.Pool.Query(ctx, fmt.Sprintf("SELECT %s FROM %s WHERE %s ORDER BY updated_at DESC LIMIT 1", joinQuoted(cols), tbl, where), args...)
 	if qerr != nil {
 		return nil, qerr
 	}
@@ -153,7 +176,7 @@ func (s RecordStore) GetRecordByKey(ctx context.Context, idOrKey string, include
 	if len(list) == 0 {
 		return nil, pgx.ErrNoRows
 	}
-	return list[0], nil
+	return s.Scope.MaskRecord(list[0]), nil
 }
 
 func containsStr(list []string, v string) bool {
@@ -192,6 +215,9 @@ func (s RecordStore) AggregateRecords(ctx context.Context, op, field, groupBy st
 		if !containsStr(userCols, fn) {
 			return nil, fmt.Errorf("%s requires a valid field (use list_certified_objects to see columns)", op)
 		}
+		if s.Scope.IsMasked(fn) {
+			return nil, fmt.Errorf("%w: %s", ErrMaskedColumnQuery, fn)
+		}
 		qi, _ := quoteIdent(fn)
 		valueExpr = op + "(" + fmt.Sprintf(numericText, qi, qi) + ")"
 		if op == "min" || op == "max" {
@@ -207,6 +233,9 @@ func (s RecordStore) AggregateRecords(ctx context.Context, op, field, groupBy st
 	if groupBy = strings.ToLower(strings.TrimSpace(groupBy)); groupBy != "" {
 		if !containsStr(userCols, groupBy) {
 			return nil, fmt.Errorf("unknown group_by column %q", groupBy)
+		}
+		if s.Scope.IsMasked(groupBy) {
+			return nil, fmt.Errorf("%w: %s", ErrMaskedColumnQuery, groupBy)
 		}
 		qi, _ := quoteIdent(groupBy)
 		cols = append([]string{qi + `::text AS "group"`}, cols...)

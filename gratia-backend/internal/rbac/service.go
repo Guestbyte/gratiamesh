@@ -67,6 +67,9 @@ func resetShared() {
 	sharedMu.Unlock()
 }
 
+// ResetShared clears the process-wide RBAC cache (for tests that swap db.Pool).
+func ResetShared() { resetShared() }
+
 // Querier is the subset of db.Querier used by the RBAC service.
 type Querier interface {
 	ListEffectivePermissionCodes(ctx context.Context, userID uuid.UUID) ([]string, error)

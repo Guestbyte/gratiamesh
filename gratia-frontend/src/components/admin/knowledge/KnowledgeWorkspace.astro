@@ -59,11 +59,13 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                       <tr>
                         <td>
                           <span class="g2-cell-mono" x-text="docName(d)"></span>
+                          <span class="g2-badge g2-badge--warn" style="margin-left:0.35rem" x-show="(d.allowed_groups || []).length" x-text="'🔒 ' + (d.allowed_groups || []).length + ' grp'" data-testid="v2-knowledge-doc-acl-badge"></span>
                           <span class="g2-cell-muted g2-cell-sub" x-show="docContentType(d)" x-text="docContentType(d)"></span>
                         </td>
                         <td class="g2-cell-muted" x-text="docSizeLabel(d)" data-testid="v2-knowledge-doc-size"></td>
                         <td><span class="g2-status" :class="statusClass(pgText(d.status) || 'pending')" x-text="pgText(d.status) || '—'"></span></td>
                         <td class="g2-table__td-actions">
+                          <button type="button" class="g2-icon-btn" :title="t('knowledge.docAcl', 'Document groups ACL')" @click="openDocAcl(d)" data-testid="v2-knowledge-doc-acl">🔒</button>
                           <button type="button" class="g2-icon-btn" :title="t('knowledge.preview', 'Preview')" @click="openDocPreview(d)" data-testid="v2-knowledge-doc-preview">👁</button>
                           <button type="button" class="g2-icon-btn" :title="t('common.retry', 'Retry')" @click="retryDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-retry">⟳</button>
                           <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="deleteDoc(d)" :disabled="!!saving" data-testid="v2-knowledge-doc-delete">🗑</button>
@@ -72,6 +74,17 @@ import AlertRulesForResource from '@components/ui/AlertRulesForResource.astro';
                     </template>
                   </tbody>
                 </table>
+                <div class="g2-gate" style="margin-top:0.6rem" x-show="docAclTarget" data-testid="v2-knowledge-doc-acl-editor">
+                  <div class="g2-gate__head">
+                    <strong x-text="t('knowledge.docAclTitle', 'Document access groups') + ': ' + (docAclTarget ? docName(docAclTarget) : '')"></strong>
+                    <button type="button" class="g2-icon-btn" @click="docAclTarget = null" aria-label="Close">×</button>
+                  </div>
+                  <div class="g2-toolbar" style="gap:0.35rem;flex-wrap:wrap">
+                    <input class="g2-input" style="min-width:14rem;flex:1" x-model="docAclInput" placeholder="Group names or UUIDs (comma-sep; empty = inherit collection)" @keydown.enter.prevent="saveDocAcl()" data-testid="v2-knowledge-doc-acl-input" />
+                    <button type="button" class="g2-btn g2-btn--primary" @click="saveDocAcl()" :disabled="!!saving" data-testid="v2-knowledge-doc-acl-save" x-text="t('common.save', 'Save')"></button>
+                  </div>
+                  <div class="g2-cell-muted" style="font-size:0.8rem;margin-top:0.25rem" x-show="docAclMsg" x-text="docAclMsg"></div>
+                </div>
                 <p x-show="!docsLoading && !filteredDocs.length" class="g2-empty" x-text="t('knowledge.noDocuments', 'No documents yet. Use Upload in the side panel.')"></p>
                 <div class="g2-pager" x-show="!docsLoading && filteredDocs.length > docLimit" data-testid="v2-knowledge-docs-pager">
                   <button type="button" class="g2-btn g2-btn--ghost" @click="docPage = Math.max(1, docPage - 1)" :disabled="!!(docPage <= 1)" data-testid="v2-knowledge-docs-prev" x-text="t('common.prev', 'Prev')"></button>

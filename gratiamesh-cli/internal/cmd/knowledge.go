@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -127,8 +128,9 @@ var knowledgeReindexCmd = &cobra.Command{
 }
 
 var knowledgeDocsCmd = &cobra.Command{
-	Use:   "documents NAME|ID",
-	Short: "List documents in a knowledge collection",
+	Use:     "documents NAME|ID",
+	Aliases: []string{"docs"},
+	Short:   "List documents in a knowledge collection (or manage document ACL)",
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		id := resolveKnowledgeID(args[0])
@@ -222,8 +224,45 @@ var knowledgeRediscoverSchemaCmd = &cobra.Command{
 	},
 }
 
+var (
+	knowledgeDocACLGroups string
+	knowledgeDocACLClear  bool
+)
+
+var knowledgeDocACLCmd = &cobra.Command{
+	Use:   "acl KNOWLEDGE DOC",
+	Short: "Set allowed groups on a knowledge document (--groups g1,g2 or --clear)",
+	Args:  cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		if knowledgeDocACLClear && knowledgeDocACLGroups != "" {
+			dief("--clear cannot be combined with --groups")
+		}
+		if !knowledgeDocACLClear && knowledgeDocACLGroups == "" {
+			dief("provide --groups g1,g2 or --clear")
+		}
+		kid := resolveKnowledgeID(args[0])
+		docID := strings.TrimSpace(args[1])
+		groups := []string{}
+		if !knowledgeDocACLClear {
+			for _, g := range strings.Split(knowledgeDocACLGroups, ",") {
+				if p := strings.TrimSpace(g); p != "" {
+					groups = append(groups, p)
+				}
+			}
+		}
+		var out any
+		if err := newClient().JSON(context.Background(), http.MethodPut, "/api/v1/knowledge/"+kid+"/documents/"+docID+"/acl", map[string]any{"allowed_groups": groups}, &out); err != nil {
+			die(err)
+		}
+		printValue(out)
+	},
+}
+
 func init() {
 	rootCmd.AddCommand(knowledgeCmd)
+	knowledgeDocsCmd.AddCommand(knowledgeDocACLCmd)
+	knowledgeDocACLCmd.Flags().StringVar(&knowledgeDocACLGroups, "groups", "", "Comma-separated group names or UUIDs")
+	knowledgeDocACLCmd.Flags().BoolVar(&knowledgeDocACLClear, "clear", false, "Clear document allowed_groups (inherit collection ACL)")
 	knowledgeCmd.AddCommand(knowledgeListCmd)
 	knowledgeCmd.AddCommand(knowledgeUploadCmd)
 	knowledgeCmd.AddCommand(knowledgeReindexCmd)

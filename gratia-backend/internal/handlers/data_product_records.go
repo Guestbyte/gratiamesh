@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"errors"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -37,6 +38,19 @@ func recordStoreFor(dp db.GratiaDataProduct) (dataproducts.RecordStore, error) {
 		return dataproducts.RecordStore{}, err
 	}
 	return dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema}, nil
+}
+
+func recordStoreForScoped(ctx context.Context, q *db.Queries, dp db.GratiaDataProduct) (dataproducts.RecordStore, error) {
+	store, err := recordStoreFor(dp)
+	if err != nil {
+		return store, err
+	}
+	scope, err := dataproducts.BuildRecordScope(ctx, db.Pool, q, dp, store.Schema)
+	if err != nil {
+		return store, err
+	}
+	store.Scope = scope
+	return store, nil
 }
 
 // PutDataProductAttributeSchema PUT /api/v1/knowledge/catalog/products/{pid}/attribute-schema
@@ -274,7 +288,7 @@ func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
 	if !requireDPReadAccess(w, r, q, dp) {
 		return
 	}
-	store, err := recordStoreFor(dp)
+	store, err := recordStoreForScoped(ctx, q, dp)
 	if err != nil {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
 		return
@@ -293,6 +307,10 @@ func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := store.ListRecords(ctx, limit, offset, includeDeleted, filters)
 	if err != nil {
+		if errors.Is(err, dataproducts.ErrMaskedColumnQuery) {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		httpx.WriteInternalError(w, "handlers/records-list", err)
 		return
 	}
@@ -317,7 +335,7 @@ func GetDataProductRecord(w http.ResponseWriter, r *http.Request) {
 	if !requireDPReadAccess(w, r, q, dp) {
 		return
 	}
-	store, err := recordStoreFor(dp)
+	store, err := recordStoreForScoped(ctx, q, dp)
 	if err != nil {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
 		return
@@ -355,7 +373,7 @@ func UpsertDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusConflict, "data product not in production")
 		return
 	}
-	store, err := recordStoreFor(dp)
+	store, err := recordStoreForScoped(ctx, q, dp)
 	if err != nil {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
 		return
@@ -397,6 +415,10 @@ func UpsertDataProductRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	row, err := store.UpsertRecord(ctx, ek, norm, "api", req.DocumentID, uid)
 	if err != nil {
+		if errors.Is(err, dataproducts.ErrRowForbidden) {
+			httpx.WriteError(w, http.StatusForbidden, err.Error())
+			return
+		}
 		httpx.WriteInternalError(w, "handlers/records-upsert", err)
 		return
 	}
@@ -426,7 +448,7 @@ func PatchDataProductRecord(w http.ResponseWriter, r *http.Request) {
 	if !requireDPWriteAccess(w, r, q, dp) {
 		return
 	}
-	store, err := recordStoreFor(dp)
+	store, err := recordStoreForScoped(ctx, q, dp)
 	if err != nil {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
 		return
@@ -473,6 +495,10 @@ func PatchDataProductRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	row, err := store.UpsertRecord(ctx, ek, norm, "api", nil, uid)
 	if err != nil {
+		if errors.Is(err, dataproducts.ErrRowForbidden) {
+			httpx.WriteError(w, http.StatusForbidden, err.Error())
+			return
+		}
 		httpx.WriteInternalError(w, "handlers/records-patch", err)
 		return
 	}
@@ -497,7 +523,7 @@ func DeleteDataProductRecord(w http.ResponseWriter, r *http.Request) {
 	if !requireDPWriteAccess(w, r, q, dp) {
 		return
 	}
-	store, err := recordStoreFor(dp)
+	store, err := recordStoreForScoped(ctx, q, dp)
 	if err != nil {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
 		return

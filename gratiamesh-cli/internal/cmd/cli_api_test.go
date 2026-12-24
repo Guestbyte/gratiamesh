@@ -73,7 +73,15 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case p == "/api/v1/resource-acl":
 		fmt.Fprint(w, `{"restricted":false,"entries":[]}`)
 	case p == "/api/v1/agents/"+agentUUID+"/effective-access":
-		fmt.Fprintf(w, `{"user_id":%q,"agent_allowed":true,"knowledge":[{"id":%q,"name":"kb","allowed":false}],"data_products":[{"id":%q,"name":"Sales DP","allowed":true,"access_level":"read"}]}`, userUUID, llmUUID, dpUUID)
+		fmt.Fprintf(w, `{"user_id":%q,"agent_allowed":true,"knowledge":[{"id":%q,"name":"kb","allowed":false,"restricted_documents":2}],"data_products":[{"id":%q,"name":"Sales DP","allowed":true,"access_level":"read","row_rules":[{"column_name":"region"}],"masked_columns":{"email":"mask"}}]}`, userUUID, llmUUID, dpUUID)
+	case p == "/api/v1/data-products/"+dpUUID+"/row-rules":
+		fmt.Fprintf(w, `{"data_product_id":%q,"rules":[{"subject_type":"group","group":"finance","column_name":"region","operator":"eq","value":"ES"}]}`, dpUUID)
+	case p == "/api/v1/data-products/"+dpUUID+"/pii":
+		fmt.Fprintf(w, `{"data_product_id":%q,"entries":[{"column_name":"email","pii_type":"email","handling":"mask","unmask_group_names":["finance"]}]}`, dpUUID)
+	case p == "/api/v1/knowledge":
+		fmt.Fprintf(w, `[{"id":%q,"name":"hr-docs"}]`, llmUUID)
+	case strings.HasPrefix(p, "/api/v1/knowledge/"+llmUUID+"/documents/") && strings.HasSuffix(p, "/acl"):
+		fmt.Fprintf(w, `{"knowledge_id":%q,"allowed_groups":["finance"]}`, llmUUID)
 	case p == "/api/v1/data-products/"+dpUUID+"/records" && r.Method == http.MethodGet:
 		fmt.Fprint(w, `{"items":[{"id":"r1","external_key":"COM-1","amount":5}],"count":1}`)
 	case strings.HasPrefix(p, "/api/v1/data-products/"+dpUUID+"/records"):
@@ -263,4 +271,50 @@ func TestDataProductRecordsCommands(t *testing.T) {
 		t.Fatalf("certify: code=%d out=%s", code, out)
 	}
 	mustCall(t, f, "POST", "/api/v1/knowledge/catalog/products/"+dpUUID+"/certify")
+}
+
+func TestRBACV2CLICommands(t *testing.T) {
+	// 1. acl rls get & set --clear
+	out, code, f := runCLI(t, "acl", "rls", "get", "sales_dp")
+	if code != 0 || !strings.Contains(out, "region") {
+		t.Fatalf("acl rls get: code=%d out=%s", code, out)
+	}
+	mustCall(t, f, "GET", "/api/v1/data-products/"+dpUUID+"/row-rules")
+
+	out, code, f = runCLI(t, "acl", "rls", "set", "sales_dp", "--clear")
+	if code != 0 {
+		t.Fatalf("acl rls set --clear: code=%d out=%s", code, out)
+	}
+	mustCall(t, f, "PUT", "/api/v1/data-products/"+dpUUID+"/row-rules")
+
+	// 2. dp pii list & set
+	out, code, f = runCLI(t, "dp", "pii", "list", "sales_dp")
+	if code != 0 || !strings.Contains(out, "email") {
+		t.Fatalf("dp pii list: code=%d out=%s", code, out)
+	}
+	mustCall(t, f, "GET", "/api/v1/data-products/"+dpUUID+"/pii")
+
+	out, code, f = runCLI(t, "dp", "pii", "set", "sales_dp", "email", "--handling", "mask", "--unmask-groups", "finance")
+	if code != 0 {
+		t.Fatalf("dp pii set: code=%d out=%s", code, out)
+	}
+	c := mustCall(t, f, "PUT", "/api/v1/data-products/"+dpUUID+"/pii")
+	if c.Body["merge"] != true {
+		t.Fatalf("expected merge=true in dp pii set body: %+v", c.Body)
+	}
+
+	// 3. knowledge docs acl
+	docID := "77777777-7777-4777-8777-777777777777"
+	out, code, f = runCLI(t, "knowledge", "docs", "acl", "hr-docs", docID, "--groups", "finance")
+	if code != 0 {
+		t.Fatalf("knowledge docs acl: code=%d out=%s", code, out)
+	}
+	mustCall(t, f, "PUT", "/api/v1/knowledge/"+llmUUID+"/documents/"+docID+"/acl")
+
+	// 4. acl effective-access V2 details
+	out, code, f = runCLI(t, "acl", "effective-access", "support-bot", "--user", "ana@example.com")
+	if code != 0 || !strings.Contains(out, "restricted_docs=2") || !strings.Contains(out, "rls=1") || !strings.Contains(out, "pii=email:mask") {
+		t.Fatalf("acl effective-access V2 output missing details: code=%d out=%s", code, out)
+	}
+	mustCall(t, f, "GET", "/api/v1/agents/"+agentUUID+"/effective-access")
 }

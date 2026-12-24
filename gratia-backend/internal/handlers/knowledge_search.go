@@ -8,6 +8,7 @@ import (
 	"gratia/internal/embedding"
 	"gratia/internal/httpx"
 	"gratia/internal/repository/vectorrepo"
+	"gratia/internal/resourceacl"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -44,6 +45,10 @@ func SearchKnowledge(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	ownerID, allowed := requireKnowledgeReadAccess(w, r, queries, knowledgeID)
+	if !allowed {
+		return
+	}
 	spec, err := embedding.ResolveForKnowledgeID(ctx, queries, knowledgeID)
 	if err != nil {
 		httpx.WriteErrorFromErr(w, http.StatusBadRequest, err)
@@ -63,8 +68,13 @@ func SearchKnowledge(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/knowledge_search", err)
 		return
 	}
+	docGroups, bypassDocACL, err := resourceacl.DocACLScope(ctx, queries, ownerID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_search", err)
+		return
+	}
 	vec := vectorrepo.NewVectorRepo(db.Pool)
-	chunks, err := vec.SearchHybridChunks(ctx, qvec, spec.StorageKey, []uuid.UUID{knowledgeID}, req.Query, topK)
+	chunks, err := vec.SearchHybridChunksWithDocACL(ctx, qvec, spec.StorageKey, []uuid.UUID{knowledgeID}, req.Query, topK, docGroups, bypassDocACL)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_search", err)
 		return

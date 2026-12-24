@@ -41,7 +41,11 @@ func actionListDPRecords(ctx context.Context, queries *db.Queries, args json.Raw
 		rel = rel[i+1:]
 	}
 	schema, _ := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
-	store := dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema}
+	scope, serr := dataproducts.BuildRecordScope(ctx, db.Pool, queries, dp, schema)
+	if serr != nil {
+		return "", serr
+	}
+	store := dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema, Scope: scope}
 	limit := params.Limit
 	if limit <= 0 {
 		limit = 30
@@ -83,7 +87,11 @@ func actionUpsertDPRecord(ctx context.Context, queries *db.Queries, args json.Ra
 		rel = rel[i+1:]
 	}
 	schema, _ := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
-	store := dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema}
+	scope, serr := dataproducts.BuildRecordScope(ctx, db.Pool, queries, dp, schema)
+	if serr != nil {
+		return "", serr
+	}
+	store := dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema, Scope: scope}
 	norm := map[string]any{}
 	for k, v := range params.Values {
 		norm[strings.ToLower(k)] = v

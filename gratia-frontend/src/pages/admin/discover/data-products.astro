@@ -161,6 +161,74 @@ export const prerender = true;
               <div class="g2-cell-muted" style="font-size:0.8rem;margin-top:0.35rem" x-show="aclMsg" x-text="aclMsg" data-testid="v2-data-products-acl-msg"></div>
             </div>
 
+            <div class="g2-gate" style="margin-bottom:0.75rem" data-testid="v2-data-products-rls">
+              <div class="g2-gate__head" style="flex-wrap:wrap;gap:0.4rem">
+                <strong x-text="t('dataProducts.rlsTitle', 'Row-level security (RLS)')"></strong>
+                <span class="g2-badge" :class="rlsRules.length ? 'g2-badge--warn' : 'g2-badge--neutral'"
+                  x-text="rlsRules.length ? (rlsRules.length + ' ' + t('dataProducts.rlsRules', 'rules')) : t('dataProducts.rlsOpen', 'All rows visible')"></span>
+              </div>
+              <div class="g2-cell-muted" style="font-size:0.8rem;margin-bottom:0.5rem"
+                x-text="t('dataProducts.rlsHint', 'Empty = all rows visible. Rules combine with OR for matching users/groups. Use $user.email, $user.id, or $user.groups for dynamic values.')"></div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.5rem" x-show="rlsRules.length">
+                <template x-for="(rule, idx) in rlsRules" :key="idx">
+                  <span class="g2-badge g2-badge--neutral" style="display:inline-flex;align-items:center;gap:0.3rem" data-testid="v2-data-products-rls-entry">
+                    <span x-text="(rule.subject_type === 'any' ? 'any' : (rule.subject_type + ':' + (rule.group || rule.email || rule.subject_id))) + ' · ' + rule.column_name + ' ' + rule.operator + ' ' + (rule.value_ref || rule.value || '')"></span>
+                    <button type="button" class="g2-icon-btn" style="padding:0 0.2rem" @click="rlsRules.splice(idx, 1)" aria-label="Remove">×</button>
+                  </span>
+                </template>
+              </div>
+              <div class="g2-toolbar" style="flex-wrap:wrap;gap:0.35rem;align-items:center">
+                <select class="g2-input g2-input--select" style="width:auto" x-model="rlsDraft.subject_type" data-testid="v2-data-products-rls-subject-type">
+                  <option value="any">any</option>
+                  <option value="group">group</option>
+                  <option value="user">user</option>
+                </select>
+                <input class="g2-input" style="min-width:9rem;flex:1" x-show="rlsDraft.subject_type !== 'any'" x-model="rlsDraft.subject"
+                  :placeholder="rlsDraft.subject_type === 'group' ? 'Group name or UUID' : 'User email or UUID'" data-testid="v2-data-products-rls-subject" />
+                <input class="g2-input" style="min-width:8rem;flex:1" x-model="rlsDraft.column_name" placeholder="column (e.g. region)" data-testid="v2-data-products-rls-col" />
+                <select class="g2-input g2-input--select" style="width:auto" x-model="rlsDraft.operator" data-testid="v2-data-products-rls-op">
+                  <option value="eq">eq</option>
+                  <option value="neq">neq</option>
+                  <option value="in">in</option>
+                </select>
+                <input class="g2-input" style="min-width:9rem;flex:1" x-model="rlsDraft.value" placeholder="value or $user.email" @keydown.enter.prevent="addRlsRule()" data-testid="v2-data-products-rls-val" />
+                <button type="button" class="g2-btn" @click="addRlsRule()" data-testid="v2-data-products-rls-add" x-text="t('common.add', '+ Add')"></button>
+                <button type="button" class="g2-btn g2-btn--primary" @click="saveRls(dp)" :disabled="!!rlsSaving" data-testid="v2-data-products-rls-save"
+                  x-text="rlsSaving ? t('common.saving', 'Saving…') : t('dataProducts.rlsSave', 'Save RLS')"></button>
+              </div>
+              <div class="g2-cell-muted" style="font-size:0.8rem;margin-top:0.35rem" x-show="rlsMsg" x-text="rlsMsg" data-testid="v2-data-products-rls-msg"></div>
+            </div>
+
+            <div class="g2-gate" style="margin-bottom:0.75rem" data-testid="v2-data-products-pii">
+              <div class="g2-gate__head" style="flex-wrap:wrap;gap:0.4rem">
+                <strong x-text="t('dataProducts.piiTitle', 'PII masking')"></strong>
+                <span class="g2-badge" :class="piiEntries.length ? 'g2-badge--warn' : 'g2-badge--neutral'"
+                  x-text="piiEntries.length ? (piiEntries.length + ' ' + t('dataProducts.piiCols', 'columns')) : t('dataProducts.piiNone', 'No PII rules')"></span>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:0.5rem" x-show="piiEntries.length">
+                <template x-for="(entry, idx) in piiEntries" :key="idx">
+                  <span class="g2-badge g2-badge--neutral" style="display:inline-flex;align-items:center;gap:0.3rem" data-testid="v2-data-products-pii-entry">
+                    <span x-text="entry.column_name + ': ' + entry.handling + ((entry.unmask_group_names || entry.unmask_groups || []).length ? (' (unmask: ' + (entry.unmask_group_names?.length ? entry.unmask_group_names : entry.unmask_groups).join(', ') + ')') : '')"></span>
+                    <button type="button" class="g2-icon-btn" style="padding:0 0.2rem" @click="piiEntries.splice(idx, 1)" aria-label="Remove">×</button>
+                  </span>
+                </template>
+              </div>
+              <div class="g2-toolbar" style="flex-wrap:wrap;gap:0.35rem;align-items:center">
+                <input class="g2-input" style="min-width:8rem;flex:1" x-model="piiDraft.column_name" placeholder="column (e.g. email)" data-testid="v2-data-products-pii-col" />
+                <select class="g2-input g2-input--select" style="width:auto" x-model="piiDraft.handling" data-testid="v2-data-products-pii-handling">
+                  <option value="mask">mask</option>
+                  <option value="redact">redact</option>
+                  <option value="block">block</option>
+                  <option value="allow">allow</option>
+                </select>
+                <input class="g2-input" style="min-width:10rem;flex:1" x-model="piiDraft.unmask_groups" placeholder="Unmask groups (comma-sep)" @keydown.enter.prevent="addPiiEntry()" data-testid="v2-data-products-pii-unmask" />
+                <button type="button" class="g2-btn" @click="addPiiEntry()" data-testid="v2-data-products-pii-add" x-text="t('common.add', '+ Add')"></button>
+                <button type="button" class="g2-btn g2-btn--primary" @click="savePii(dp)" :disabled="!!piiSaving" data-testid="v2-data-products-pii-save"
+                  x-text="piiSaving ? t('common.saving', 'Saving…') : t('dataProducts.piiSave', 'Save PII')"></button>
+              </div>
+              <div class="g2-cell-muted" style="font-size:0.8rem;margin-top:0.35rem" x-show="piiMsg" x-text="piiMsg" data-testid="v2-data-products-pii-msg"></div>
+            </div>
+
             <div class="g2-tabs" role="tablist" style="margin-bottom:0.65rem">
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'schema' }" :aria-selected="detailTab === 'schema'" @click="detailTab = 'schema'" data-testid="v2-data-products-tab-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'records' }" :aria-selected="detailTab === 'records'" @click="openRecordsTab(dp)" data-testid="v2-data-products-tab-records" x-text="t('knowledge.records', 'Records') + (recordsCountLabel(dp))"></button>
@@ -297,6 +365,14 @@ export const prerender = true;
         boundAgents: {},
         aclEntries: [],
         aclDraft: { subject_type: 'user', value: '', access_level: 'read' },
+        rlsRules: [],
+        rlsDraft: { subject_type: 'group', subject: '', column_name: '', operator: 'eq', value: '' },
+        rlsSaving: false,
+        rlsMsg: '',
+        piiEntries: [],
+        piiDraft: { column_name: '', handling: 'mask', unmask_groups: '' },
+        piiSaving: false,
+        piiMsg: '',
         aclSaving: false,
         aclMsg: '',
         t(key, fallback, vars) {
@@ -465,6 +541,7 @@ export const prerender = true;
           this.ownerDraft = { ...this.ownerDraft, [dp.id]: dp.owner_function || '' };
           this.loadBoundAgents(dp);
           this.loadAcl(dp.id);
+          this.loadRlsAndPii(dp.id);
           if (dp.records_relation || dp.recordsRelation) {
             // Warm records in background so the Records tab is ready.
             this.loadRecords(dp);
@@ -509,6 +586,101 @@ export const prerender = true;
         removeAclEntry(idx) {
           this.aclEntries.splice(idx, 1);
           this.aclMsg = '';
+        },
+        async loadRlsAndPii(dpId) {
+          this.rlsRules = [];
+          this.rlsMsg = '';
+          this.piiEntries = [];
+          this.piiMsg = '';
+          if (!dpId) return;
+          try {
+            const [rRes, pRes] = await Promise.all([
+              fetch('/api/v1/data-products/' + encodeURIComponent(dpId) + '/row-rules', { credentials: 'include' }),
+              fetch('/api/v1/data-products/' + encodeURIComponent(dpId) + '/pii', { credentials: 'include' }),
+            ]);
+            if (rRes.ok) {
+              const rb = await rRes.json();
+              this.rlsRules = rb.rules || [];
+            }
+            if (pRes.ok) {
+              const pb = await pRes.json();
+              this.piiEntries = pb.entries || [];
+            }
+          } catch (_e) { /* keep empty */ }
+        },
+        addRlsRule() {
+          const col = String(this.rlsDraft.column_name || '').trim().toLowerCase();
+          const rawVal = String(this.rlsDraft.value || '').trim();
+          const st = this.rlsDraft.subject_type || 'any';
+          const subj = String(this.rlsDraft.subject || '').trim();
+          if (!col || !rawVal) return;
+          if (st !== 'any' && !subj) return;
+          const isRef = rawVal === '$user.email' || rawVal === '$user.id' || rawVal === '$user.groups';
+          this.rlsRules.push({
+            subject_type: st,
+            email: st === 'user' ? subj : '',
+            group: st === 'group' ? subj : '',
+            column_name: col,
+            operator: this.rlsDraft.operator || 'eq',
+            value: isRef ? null : rawVal,
+            value_ref: isRef ? rawVal : null,
+          });
+          this.rlsDraft.value = '';
+          this.rlsMsg = '';
+        },
+        async saveRls(dp) {
+          if (!dp?.id) return;
+          this.rlsSaving = true;
+          this.rlsMsg = '';
+          try {
+            const res = await fetch('/api/v1/data-products/' + encodeURIComponent(dp.id) + '/row-rules', {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ rules: this.rlsRules }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+            this.rlsRules = body.rules || [];
+            this.rlsMsg = this.t('dataProducts.rlsSaved', 'RLS rules saved.');
+          } catch (e) {
+            this.rlsMsg = String(e?.message || e);
+          } finally {
+            this.rlsSaving = false;
+          }
+        },
+        addPiiEntry() {
+          const col = String(this.piiDraft.column_name || '').trim().toLowerCase();
+          if (!col) return;
+          const groups = String(this.piiDraft.unmask_groups || '').split(',').map((s) => s.trim()).filter(Boolean);
+          const idx = this.piiEntries.findIndex((e) => e.column_name === col);
+          const item = { column_name: col, pii_type: 'custom', handling: this.piiDraft.handling || 'mask', unmask_groups: groups };
+          if (idx >= 0) this.piiEntries[idx] = item;
+          else this.piiEntries.push(item);
+          this.piiDraft.column_name = '';
+          this.piiDraft.unmask_groups = '';
+          this.piiMsg = '';
+        },
+        async savePii(dp) {
+          if (!dp?.id) return;
+          this.piiSaving = true;
+          this.piiMsg = '';
+          try {
+            const res = await fetch('/api/v1/data-products/' + encodeURIComponent(dp.id) + '/pii', {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ entries: this.piiEntries }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(body.error || ('HTTP ' + res.status));
+            this.piiEntries = body.entries || [];
+            this.piiMsg = this.t('dataProducts.piiSaved', 'PII policy saved.');
+          } catch (e) {
+            this.piiMsg = String(e?.message || e);
+          } finally {
+            this.piiSaving = false;
+          }
         },
         async saveAcl(dp) {
           if (!dp?.id) return;

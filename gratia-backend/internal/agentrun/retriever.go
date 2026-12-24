@@ -71,13 +71,25 @@ func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 		if err != nil || emb == nil {
 			return nil, ErrEmbedderUnavailable
 		}
+		var ownerID uuid.UUID
+		if len(vectorIDs) == 1 && queries != nil {
+			if k, kerr := queries.GetKnowledgeByID(ctx, vectorIDs[0]); kerr == nil && k.OwnerUserID.Valid {
+				ownerID = k.OwnerUserID.UUID
+			}
+		}
+		docGroups, bypassDocACL, err := resourceacl.DocACLScope(ctx, queries, ownerID)
+		if err != nil {
+			return nil, err
+		}
 		vecRepo := vectorrepo.NewVectorRepo(db.Pool)
 		opts := retrieval.HybridRetrieverOptions{
-			Vectors:        vecRepo,
-			Embedder:       emb,
-			EmbeddingModel: spec.StorageKey,
-			KnowledgeIDs:   vectorIDs,
-			TopK:           10,
+			Vectors:         vecRepo,
+			Embedder:        emb,
+			EmbeddingModel:  spec.StorageKey,
+			KnowledgeIDs:    vectorIDs,
+			AllowedGroupIDs: docGroups,
+			BypassDocACL:    bypassDocACL,
+			TopK:            10,
 		}
 		if strings.TrimSpace(os.Getenv("COHERE_API_KEY")) != "" {
 			opts.Reranker = llmgateway.NewCohereRerankerFromEnv()

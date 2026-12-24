@@ -31,6 +31,12 @@ type Chunk struct {
 }
 
 func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.Vector, embeddingModel string, knowledgeIDs []uuid.UUID, query string, k int) ([]Chunk, error) {
+	return r.SearchHybridChunksWithDocACL(ctx, embedding, embeddingModel, knowledgeIDs, query, k, nil, false)
+}
+
+// SearchHybridChunksWithDocACL runs hybrid search with document-level allowed_groups pre-filtering
+// applied before each branch's LIMIT (unless bypassDocACL is true).
+func (r *VectorRepo) SearchHybridChunksWithDocACL(ctx context.Context, embedding pgvector.Vector, embeddingModel string, knowledgeIDs []uuid.UUID, query string, k int, allowedGroupIDs []uuid.UUID, bypassDocACL bool) ([]Chunk, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -57,6 +63,15 @@ func (r *VectorRepo) SearchHybridChunks(ctx context.Context, embedding pgvector.
 		kcFilter = `kc.knowledge_id = $6 AND ($3::uuid[] IS NULL OR kc.knowledge_id = ANY($3))`
 		ceFilter = `ce.knowledge_id = $6 AND ($3::uuid[] IS NULL OR ce.knowledge_id = ANY($3))`
 		args = append(args, knowledgeIDs[0])
+	}
+	if !bypassDocACL {
+		if allowedGroupIDs == nil {
+			allowedGroupIDs = []uuid.UUID{}
+		}
+		args = append(args, allowedGroupIDs)
+		docClause := fmt.Sprintf(" AND (kc.document_id IS NULL OR EXISTS (SELECT 1 FROM gratia.knowledge_documents d WHERE d.id = kc.document_id AND (cardinality(d.allowed_groups) = 0 OR d.allowed_groups && $%d::uuid[])))", len(args))
+		kcFilter += docClause
+		ceFilter += docClause
 	}
 
 	rows, err := tx.Query(ctx, fmt.Sprintf(`

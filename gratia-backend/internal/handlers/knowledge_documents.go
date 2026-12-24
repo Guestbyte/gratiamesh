@@ -11,7 +11,9 @@ import (
 	"strings"
 
 	"gratia/internal/dataproducts"
+	"gratia/internal/audit"
 	"gratia/internal/db"
+	"gratia/internal/resourceacl"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/storage"
@@ -216,6 +218,28 @@ func DeleteKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func requireKnowledgeReadAccess(w http.ResponseWriter, r *http.Request, queries *db.Queries, knowledgeID uuid.UUID) (uuid.UUID, bool) {
+	k, err := queries.GetKnowledgeByID(r.Context(), knowledgeID)
+	if err != nil {
+		http.NotFound(w, r)
+		return uuid.Nil, false
+	}
+	var ownerID uuid.UUID
+	if k.OwnerUserID.Valid {
+		ownerID = k.OwnerUserID.UUID
+	}
+	if !writeIfRestricted(w, r, queries, resourceacl.TypeKnowledge, k.ID, ownerID) {
+		return uuid.Nil, false
+	}
+	return ownerID, true
+}
+
+func loadDocAllowedGroups(ctx context.Context, docID uuid.UUID) ([]uuid.UUID, error) {
+	var groups []uuid.UUID
+	err := db.Pool.QueryRow(ctx, "SELECT COALESCE(allowed_groups, '{}') FROM gratia.knowledge_documents WHERE id = $1", docID).Scan(&groups)
+	return groups, err
+}
+
 func DownloadKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	knowledgeID, docID, ok := parseKnowledgeDocumentIDs(w, r)
 	if !ok {
@@ -223,10 +247,21 @@ func DownloadKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	ownerID, allowed := requireKnowledgeReadAccess(w, r, queries, knowledgeID)
+	if !allowed {
+		return
+	}
 	doc, err := getKnowledgeDocument(ctx, queries, knowledgeID, docID)
 	if err != nil {
 		http.NotFound(w, r)
 		return
+	}
+	if docGroups, derr := loadDocAllowedGroups(ctx, doc.ID); derr == nil && len(docGroups) > 0 {
+		userGroups, bypass, serr := resourceacl.DocACLScope(ctx, queries, ownerID)
+		if serr != nil || !resourceacl.DocAllowed(docGroups, userGroups, bypass) {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	raw, contentType, err := knowledgesvc.LoadDocumentBytes(ctx, doc)
 	if err != nil {
@@ -257,10 +292,21 @@ func PreviewKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	ownerID, allowed := requireKnowledgeReadAccess(w, r, queries, knowledgeID)
+	if !allowed {
+		return
+	}
 	doc, err := getKnowledgeDocument(ctx, queries, knowledgeID, docID)
 	if err != nil {
 		http.NotFound(w, r)
 		return
+	}
+	if docGroups, derr := loadDocAllowedGroups(ctx, doc.ID); derr == nil && len(docGroups) > 0 {
+		userGroups, bypass, serr := resourceacl.DocACLScope(ctx, queries, ownerID)
+		if serr != nil || !resourceacl.DocAllowed(docGroups, userGroups, bypass) {
+			http.NotFound(w, r)
+			return
+		}
 	}
 	text, note, truncated, err := knowledgesvc.PreviewDocument(ctx, doc)
 	if err != nil {
@@ -303,13 +349,106 @@ func ListKnowledgeDocuments(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	ownerID, allowed := requireKnowledgeReadAccess(w, r, queries, knowledgeID)
+	if !allowed {
+		return
+	}
 	docs, err := knowledgesvc.EnrichedKnowledgeDocuments(ctx, queries, knowledgeID)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/knowledge_documents", err)
 		return
 	}
+	docGroupsMap := map[string][]uuid.UUID{}
+	if rows, qerr := db.Pool.Query(ctx, "SELECT id, COALESCE(allowed_groups, '{}') FROM gratia.knowledge_documents WHERE knowledge_id = $1", knowledgeID); qerr == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var did uuid.UUID
+			var gs []uuid.UUID
+			if rows.Scan(&did, &gs) == nil {
+				docGroupsMap[did.String()] = gs
+			}
+		}
+	}
+	userGroups, bypass, err := resourceacl.DocACLScope(ctx, queries, ownerID)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge_documents", err)
+		return
+	}
+	filtered := make([]map[string]interface{}, 0, len(docs))
+	for _, m := range docs {
+		idStr, _ := m["id"].(string)
+		ag := docGroupsMap[idStr]
+		if !resourceacl.DocAllowed(ag, userGroups, bypass) {
+			continue
+		}
+		agStrs := make([]string, 0, len(ag))
+		for _, g := range ag {
+			agStrs = append(agStrs, g.String())
+		}
+		m["allowed_groups"] = agStrs
+		filtered = append(filtered, m)
+	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(docs)
+	_ = json.NewEncoder(w).Encode(filtered)
+}
+
+// PutKnowledgeDocumentACL PUT /api/v1/knowledge/{id}/documents/{docId}/acl
+func PutKnowledgeDocumentACL(w http.ResponseWriter, r *http.Request) {
+	knowledgeID, docID, ok := parseKnowledgeDocumentIDs(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	if _, allowed := requireKnowledgeReadAccess(w, r, queries, knowledgeID); !allowed {
+		return
+	}
+	if _, err := getKnowledgeDocument(ctx, queries, knowledgeID, docID); err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	var req struct {
+		AllowedGroups []string `json:"allowed_groups"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	groups := make([]uuid.UUID, 0, len(req.AllowedGroups))
+	seen := map[uuid.UUID]bool{}
+	for _, raw := range req.AllowedGroups {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			continue
+		}
+		gid, gerr := resolveGroupRef(ctx, queries, raw, raw)
+		if gerr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, gerr.Error())
+			return
+		}
+		if !seen[gid] {
+			seen[gid] = true
+			groups = append(groups, gid)
+		}
+	}
+	if _, err := db.Pool.Exec(ctx, "UPDATE gratia.knowledge_documents SET allowed_groups = $1, updated_at = now() WHERE id = $2 AND knowledge_id = $3", groups, docID, knowledgeID); err != nil {
+		httpx.WriteInternalError(w, "handlers/knowledge-doc-acl", err)
+		return
+	}
+	audit.Record(ctx, queries, audit.Event{
+		Action: "knowledge.document.acl.update", ResourceType: "knowledge_document",
+		ResourceID: docID.String(), Summary: "updated document allowed_groups",
+		Detail: map[string]any{"knowledge_id": knowledgeID.String(), "count": len(groups)},
+	})
+	out := make([]string, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, g.String())
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"knowledge_id":   knowledgeID.String(),
+		"document_id":    docID.String(),
+		"allowed_groups": out,
+	})
 }
 
 func markRecordsSourceMissing(ctx context.Context, knowledgeID, docID uuid.UUID) {
