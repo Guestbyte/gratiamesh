@@ -7,6 +7,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"gratia/internal/alerts"
 	"gratia/internal/audit"
@@ -415,6 +417,32 @@ type sandboxRuntimeItem struct {
 	operator.RuntimeStats
 }
 
+// runtimeStatsProbeTimeout bounds each live operator probe so one slow or hung
+// sandbox cannot hold the sandboxes console for the operator's 120s client timeout.
+const runtimeStatsProbeTimeout = 3 * time.Second
+
+// collectRuntimeStats probes every sandbox in parallel. A failed or timed-out
+// probe yields empty stats for that sandbox instead of failing the whole list.
+func collectRuntimeStats(ctx context.Context, op operator.Operator, names []string) []operator.RuntimeStats {
+	out := make([]operator.RuntimeStats, len(names))
+	var wg sync.WaitGroup
+	for i, name := range names {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			pctx, cancel := context.WithTimeout(ctx, runtimeStatsProbeTimeout)
+			defer cancel()
+			st, err := op.RuntimeStats(pctx, name)
+			if err != nil {
+				st = operator.RuntimeStats{K8sName: name}
+			}
+			out[i] = st
+		}()
+	}
+	wg.Wait()
+	return out
+}
+
 func ListSandboxesRuntimeStats(w http.ResponseWriter, r *http.Request) {
 	op := operator.Default()
 	if !op.Enabled() {
@@ -427,15 +455,14 @@ func ListSandboxesRuntimeStats(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
 		return
 	}
+	names := make([]string, len(sandboxes))
+	for i, sb := range sandboxes {
+		names[i] = deployConfigForSandbox(sb).K8sName
+	}
+	stats := collectRuntimeStats(ctx, op, names)
 	out := make([]sandboxRuntimeItem, 0, len(sandboxes))
-	for _, sb := range sandboxes {
-		cfg := deployConfigForSandbox(sb)
-		stats, err := op.RuntimeStats(ctx, cfg.K8sName)
-		if err != nil {
-			httpx.WriteInternalError(w, "handlers/sandbox_operator", err)
-			return
-		}
-		out = append(out, sandboxRuntimeItem{SandboxID: sb.ID, RuntimeStats: stats})
+	for i, sb := range sandboxes {
+		out = append(out, sandboxRuntimeItem{SandboxID: sb.ID, RuntimeStats: stats[i]})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)

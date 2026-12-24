@@ -43,29 +43,30 @@ export const prerender = true;
     <div class="g2-toolbar">
       <div class="g2-toolbar__search">
         <span class="g2-toolbar__icon" aria-hidden="true">🔍</span>
-        <input x-model="q" type="search" :placeholder="t('tools.filterPlaceholder', 'Filter by name, type or description…')" class="g2-input" data-testid="v2-tools-search" />
+        <input x-model="q" @input="page = 1" type="search" :placeholder="t('tools.filterPlaceholder', 'Filter by name, type or description…')" class="g2-input" data-testid="v2-tools-search" />
       </div>
-      <select x-model="typeFilter" class="g2-input g2-input--select" data-testid="v2-tools-type">
+      <select x-model="typeFilter" @change="page = 1" class="g2-input g2-input--select" data-testid="v2-tools-type">
         <option value="" x-text="t('common.allTypes', 'All types')"></option>
         <option value="mcp" x-text="t('tools.typeMcp', 'MCP')"></option>
+        <option value="platform" x-text="t('tools.typePlatform', 'Platform (gm_*)')"></option>
         <option value="api" x-text="t('tools.typeApi', 'API')"></option>
         <option value="sql" x-text="t('tools.typeSql', 'SQL')"></option>
         <option value="rag" x-text="t('tools.typeRag', 'RAG')"></option>
         <option value="web_search" x-text="t('tools.typeWebSearch', 'Web search')"></option>
       </select>
-      <select x-model="sandboxFilter" class="g2-input g2-input--select" data-testid="v2-tools-sandbox">
-        <option value="" x-text="t('tools.allSandboxes', 'All sandboxes')"></option>
+      <select x-model="sandboxFilter" @change="page = 1" class="g2-input g2-input--select" data-testid="v2-tools-sandbox">
+        <option value="" x-text="t('tools.allSandboxesMcp', 'All sandboxes / MCP servers')"></option>
         <template x-for="s in sandboxFilterOptions" :key="s">
           <option :value="s" x-text="s"></option>
         </template>
       </select>
-      <select x-model="groupFilter" class="g2-input g2-input--select" data-testid="v2-tools-group">
+      <select x-model="groupFilter" @change="page = 1" class="g2-input g2-input--select" data-testid="v2-tools-group">
         <option value="" x-text="t('tools.allGroups', 'All groups')"></option>
         <template x-for="g in toolGroups" :key="g.id">
           <option :value="g.id" x-text="g.name"></option>
         </template>
       </select>
-      <select x-model="statusFilter" class="g2-input g2-input--select" data-testid="v2-tools-status">
+      <select x-model="statusFilter" @change="page = 1" class="g2-input g2-input--select" data-testid="v2-tools-status">
         <option value="" x-text="t('common.anyStatus', 'Any status')"></option>
         <option value="enabled" x-text="t('common.enabled', 'Enabled')"></option>
         <option value="disabled" x-text="t('common.disabled', 'Disabled')"></option>
@@ -98,7 +99,7 @@ export const prerender = true;
           </tr>
         </thead>
         <tbody>
-          <template x-for="tool in filteredTools" :key="tool.id">
+          <template x-for="tool in pagedTools" :key="tool.id">
             <tr>
               <td>
                 <input type="checkbox" class="g2-checkbox" :checked="selectedIds.includes(tool.id)" @change="toggleSelect(tool.id)" :aria-label="`Select ${tool.name}`" />
@@ -128,6 +129,16 @@ export const prerender = true;
         </tbody>
       </table>
       <p x-show="!loading && !filteredTools.length" class="g2-empty" x-text="t('tools.noMatch', 'No tools match the current filters.')"></p>
+      <div class="g2-pager" x-show="!loading && filteredTools.length" data-testid="v2-tools-pager">
+        <span class="g2-toolbar__count" x-text="pageRange" data-testid="v2-tools-pager-range"></span>
+        <select x-model.number="pageSize" @change="page = 1" class="g2-input g2-input--select" :aria-label="t('common.pageSize', 'Rows per page')" data-testid="v2-tools-page-size">
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="page = currentPage - 1" :disabled="currentPage <= 1" x-text="t('common.prev', 'Prev')" data-testid="v2-tools-prev"></button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="page = currentPage + 1" :disabled="currentPage >= pageCount" x-text="t('common.next', 'Next')" data-testid="v2-tools-next"></button>
+      </div>
     </div>
 
     <div x-show="modalOpen" x-cloak class="g2-overlay" @click.self="closeModal()">
@@ -462,6 +473,8 @@ export const prerender = true;
         statusFilter: '',
         sandboxFilter: '',
         groupFilter: '',
+        page: 1,
+        pageSize: 25,
         selectedIds: [],
         modalOpen: false,
         editing: false,
@@ -717,7 +730,7 @@ export const prerender = true;
           return this.tools.filter((t) => {
             const tt = this.typeOf(t);
             const desc = this.descOf(t);
-            const hay = `${t.name} ${tt} ${desc}`.toLowerCase();
+            const hay = `${t.name} ${tt} ${desc} ${this.sandboxName(t)} ${this.groupName(t)}`.toLowerCase();
             if (query && !hay.includes(query)) return false;
             if (this.typeFilter && tt !== this.typeFilter) return false;
             if (this.statusFilter === 'enabled' && !t.enabled) return false;
@@ -727,9 +740,21 @@ export const prerender = true;
             return true;
           });
         },
-        setTypeFilter(v) { this.typeFilter = v; this.selectedIds = []; },
-        setStatusFilter(v) { this.statusFilter = v; this.selectedIds = []; },
-        clearFilters() { this.typeFilter = ''; this.statusFilter = ''; this.sandboxFilter = ''; this.groupFilter = ''; this.selectedIds = []; },
+        get pageCount() { return Math.max(1, Math.ceil(this.filteredTools.length / this.pageSize)); },
+        get currentPage() { return Math.min(Math.max(1, this.page), this.pageCount); },
+        get pagedTools() {
+          const start = (this.currentPage - 1) * this.pageSize;
+          return this.filteredTools.slice(start, start + this.pageSize);
+        },
+        get pageRange() {
+          const n = this.filteredTools.length;
+          const start = n ? (this.currentPage - 1) * this.pageSize + 1 : 0;
+          const end = Math.min(n, this.currentPage * this.pageSize);
+          return this.t('common.showingRange', 'Showing {a}–{b} of {n}', { a: start, b: end, n });
+        },
+        setTypeFilter(v) { this.typeFilter = v; this.selectedIds = []; this.page = 1; },
+        setStatusFilter(v) { this.statusFilter = v; this.selectedIds = []; this.page = 1; },
+        clearFilters() { this.typeFilter = ''; this.statusFilter = ''; this.sandboxFilter = ''; this.groupFilter = ''; this.selectedIds = []; this.page = 1; },
         toggleSelect(id) {
           this.selectedIds = this.selectedIds.includes(id)
             ? this.selectedIds.filter((x) => x !== id)

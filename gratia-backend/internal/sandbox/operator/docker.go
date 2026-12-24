@@ -308,13 +308,8 @@ func (o *dockerOperator) RuntimeStats(ctx context.Context, k8sName string) (Runt
 			out.MemoryLimitBytes = c.HostConfig.Memory
 		}
 	}
-	stats, err := o.cli.ContainerStats(ctx, k8sName, false)
-	if err != nil {
-		return out, nil
-	}
-	defer stats.Body.Close()
-	// Best-effort: docker stats stream one JSON frame; skip detailed parse for MVP.
-	out.MetricsAvailable = false
+	// No ContainerStats call: without one-shot it waits ~1s per container for the
+	// CPU priming sample, and the payload was discarded (MetricsAvailable=false).
 	return out, nil
 }
 

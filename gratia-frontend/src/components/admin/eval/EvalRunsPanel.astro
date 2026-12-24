@@ -165,6 +165,7 @@
                 <td class="g2-cell-muted" x-text="fmtDate(row.created_at)"></td>
                 <td>
                   <button type="button" class="g2-linkish g2-eval-suite-link" @click="openDetail(row)" x-text="suiteName(row.suite_id)" data-testid="v2-eval-runs-suite-name"></button>
+                  <a x-show="runAgent(row)" class="g2-cell-muted g2-cell-sub" :href="runAgent(row)?.href" x-text="runAgent(row)?.name" @click.stop data-testid="v2-eval-runs-agent-link"></a>
                   <span x-show="row.run_as_user_id" class="g2-badge g2-badge--neutral" style="margin-left:0.35rem" data-testid="v2-eval-runs-run-as" x-text="'as ' + runAsLabel(row.run_as_user_id)"></span>
                 </td>
                 <td>
@@ -212,6 +213,7 @@
           </button>
           <h2 class="g2-eval-ws__title" x-text="suiteName(detail?.suite_id)"></h2>
           <span class="g2-badge" :class="statusClass(detail?.status)" x-text="detail?.status || ''"></span>
+          <a x-show="runAgent(detail)" class="g2-badge g2-badge--neutral" :href="runAgent(detail)?.href" x-text="t('eval.targetKindAgent', 'Agent') + ': ' + (runAgent(detail)?.name || '')" data-testid="v2-eval-runs-detail-agent-link"></a>
           <span x-show="isRegression(detail)" class="g2-badge g2-badge--danger" x-text="t('eval.regression', 'Regression')"></span>
           <button type="button" class="g2-icon-btn g2-help-btn" @click="openHelp('detail')" data-testid="v2-eval-runs-detail-help" :aria-label="helpTitle('detail')" :title="helpTitle('detail')">ℹ</button>
         </div>
@@ -700,6 +702,11 @@
               delta,
             };
           });
+        },
+        runAgent(row) {
+          const snap = this.parseJson(row?.target_snapshot);
+          if (!snap || !snap.agent_id) return null;
+          return { name: snap.agent_name || snap.agent_id.slice(0, 8), href: '/admin/build/agents/edit?id=' + encodeURIComponent(snap.agent_id) };
         },
         suiteName(id) {
           if (!id) return '—';

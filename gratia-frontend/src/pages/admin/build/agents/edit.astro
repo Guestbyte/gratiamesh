@@ -600,6 +600,42 @@ export const prerender = true;
           </div>
         </details>
 
+        <!-- Eval suites targeting this agent -->
+        <section class="g2-sec" x-show="editing && editingId" x-cloak data-aedit-sec="evals" data-testid="v2-agent-edit-evals">
+          <div class="g2-sec__head">
+            <div class="g2-sec__title-row">
+              <h2 class="g2-sec__title" x-text="t('eval.evalSuites', 'Eval suites')"></h2>
+            </div>
+          </div>
+          <p class="g2-field__hint" x-show="evalSuitesLoading" x-text="t('common.loading', 'Loading…')"></p>
+          <p class="g2-field__hint" x-show="!evalSuitesLoading && !agentEvalSuites.length" x-text="t('agentEdit.noEvalSuites', 'No eval suites target this agent.')"></p>
+          <div class="g2-table-wrap" x-show="agentEvalSuites.length">
+            <table class="g2-table">
+              <thead>
+                <tr>
+                  <th x-text="t('eval.suite', 'Suite')"></th>
+                  <th x-text="t('eval.dataset', 'Dataset')"></th>
+                  <th x-text="t('eval.passRate', 'Pass rate')"></th>
+                  <th x-text="t('common.status', 'Status')"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="row in agentEvalSuites" :key="row.suite.id">
+                  <tr>
+                    <td><a class="g2-cell-name" :href="'/admin/operate/eval?tab=runs&suite_id=' + encodeURIComponent(row.suite.id)" x-text="row.suite.name" data-testid="v2-agent-edit-eval-suite"></a></td>
+                    <td class="g2-cell-muted" x-text="row.dataset"></td>
+                    <td class="g2-cell-mono" x-text="row.passRate"></td>
+                    <td>
+                      <span x-show="row.run" class="g2-badge" :class="evalRunStatusClass(row.run?.status)" x-text="row.run?.status"></span>
+                      <span x-show="!row.run" class="g2-cell-muted" x-text="t('agentEdit.noEvalRuns', 'No runs yet')"></span>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
         <!-- Orchestration avanzada (plegada por defecto) -->
         <details class="g2-sec g2-aedit__fold g2-aedit__advanced" data-aedit-sec="advanced" data-testid="v2-agent-edit-advanced">
           <summary class="g2-sec__head g2-aedit__fold-sum g2-aedit__advanced-sum">

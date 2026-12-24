@@ -42,7 +42,10 @@
           <template x-for="row in filtered" :key="row.id">
             <tr>
               <td><button type="button" class="g2-linkish" @click="openDetail(row)" x-text="row.name" data-testid="v2-eval-suites-name"></button></td>
-              <td class="g2-cell-muted" x-text="targetLabel(row)"></td>
+              <td class="g2-cell-muted">
+                <a x-show="row.target_kind === 'agent' && row.target_agent_id" :href="'/admin/build/agents/edit?id=' + encodeURIComponent(row.target_agent_id)" x-text="targetLabel(row)" data-testid="v2-eval-suites-agent-link"></a>
+                <span x-show="!(row.target_kind === 'agent' && row.target_agent_id)" x-text="targetLabel(row)"></span>
+              </td>
               <td>
                 <span class="g2-badge" :class="row.schedule_enabled ? 'g2-badge--success' : 'g2-badge--neutral'"
                   x-text="row.schedule_enabled ? scheduleLabel(row.schedule_cron) : t('common.disabled', 'Disabled')"></span>
@@ -297,7 +300,10 @@
               </div>
               <div>
                 <dt x-text="t('eval.target', 'Target')"></dt>
-                <dd x-text="targetLabel(detail)"></dd>
+                <dd>
+                  <a x-show="detail?.target_kind === 'agent' && detail?.target_agent_id" :href="'/admin/build/agents/edit?id=' + encodeURIComponent(detail?.target_agent_id || '')" x-text="targetLabel(detail)" data-testid="v2-eval-suites-detail-agent-link"></a>
+                  <span x-show="!(detail?.target_kind === 'agent' && detail?.target_agent_id)" x-text="targetLabel(detail)"></span>
+                </dd>
               </div>
               <div>
                 <dt x-text="t('eval.judges', 'Judges')"></dt>

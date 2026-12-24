@@ -581,7 +581,6 @@
           fetch('/api/v1/mcp/servers', { credentials: 'include' }),
           fetch('/api/v1/agents', { credentials: 'include' }),
           fetch('/api/v1/tools', { credentials: 'include' }),
-          fetch('/api/v1/sandboxes/runtime-stats', { credentials: 'include' }),
         ]);
         if (gen !== this.loadGen) return;
         this.runtimeContract = rtRes.ok ? (await rtRes.json()) : null;
@@ -593,15 +592,8 @@
         if (!Array.isArray(this.agents)) this.agents = [];
         this.tools = tr.ok ? (await tr.json()) || [] : [];
         if (!Array.isArray(this.tools)) this.tools = [];
-        const stats = rr.ok ? await rr.json() : [];
-        const rt = {};
-        if (Array.isArray(stats)) {
-          for (const row of stats) {
-            const id = row.sandboxId || row.sandbox_id;
-            if (id) rt[id] = row;
-          }
-        }
-        this.runtimeBySandbox = rt;
+        // Live Load/Pods come from the operator; fetch them after the table renders.
+        this.refreshRuntime();
         const cmds = {};
         await Promise.all(this.sandboxes.map(async (s) => {
           try {

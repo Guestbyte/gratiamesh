@@ -10,6 +10,8 @@
     editing: false,
     editingId: '',
     editEvalWarning: null,
+    agentEvalSuites: [],
+    evalSuitesLoading: false,
     dataContractWarning: '',
     dirty: false,
     // Snapshot of the last saved form (JSON) for dirty comparison.
@@ -70,6 +72,7 @@
       } else {
         await this.openEditById(id);
       }
+      if (this.editing && this.editingId) this.loadAgentEvalSuites();
       this.savedFormSnapshot = this.snapshot();
       this.dirty = false;
       this.loading = false;
@@ -517,6 +520,45 @@
         const body = await res.json();
         this.sponsorCandidates = body.items || [];
       } catch (_e) { /* the select stays empty */ }
+    },
+    evalRunStatusClass(s) {
+      if (s === 'completed') return 'g2-badge--success';
+      if (s === 'failed') return 'g2-badge--danger';
+      if (s === 'running') return 'g2-badge--brand';
+      return 'g2-badge--neutral';
+    },
+    async loadAgentEvalSuites() {
+      this.agentEvalSuites = [];
+      this.evalSuitesLoading = true;
+      const getJSON = async (url) => {
+        const res = await fetch(url, { credentials: 'include' });
+        return res.ok ? res.json() : null;
+      };
+      try {
+        const [suites, datasets] = await Promise.all([
+          getJSON('/api/v1/eval/suites?limit=500&offset=0'),
+          getJSON('/api/v1/eval/datasets?limit=500&offset=0'),
+        ]);
+        const mine = ((suites && suites.items) || []).filter((s) => s.target_kind === 'agent' && String(s.target_agent_id) === String(this.editingId));
+        const dsName = (id) => (((datasets && datasets.items) || []).find((d) => d.id === id) || {}).name || (id ? id.slice(0, 8) : '—');
+        this.agentEvalSuites = await Promise.all(mine.map(async (suite) => {
+          const runs = await getJSON('/api/v1/eval/runs?limit=1&offset=0&suite_id=' + encodeURIComponent(suite.id));
+          const run = ((runs && runs.items) || [])[0] || null;
+          let summary = run && run.summary;
+          if (typeof summary === 'string') { try { summary = JSON.parse(summary); } catch (_e) { summary = null; } }
+          const pr = summary && summary.pass_rate;
+          return {
+            suite,
+            run,
+            dataset: dsName(suite.dataset_id),
+            passRate: pr == null ? '—' : (Number(pr) * 100).toFixed(1) + '%',
+          };
+        }));
+      } catch (_e) {
+        this.agentEvalSuites = [];
+      } finally {
+        this.evalSuitesLoading = false;
+      }
     },
     async loadEffectiveAccess() {
       this.previewAccess = null;
