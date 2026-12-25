@@ -655,6 +655,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(rbac): data-level RBAC v2 (DP RLS, PII masking, knowledge doc ACL, UI & CLI)
 - feat(cli): add data-product records, ACL and eval run-as-user commands
 
+## [0.27.1] - 2026-12-25
+
+### Fixes
+
+- fix(agentrun): harden red-team guardrails, empty-lookup synthesis, and content-filter handling
+
 ## [Unreleased]
 
 ## [0.22.1] - 2026-12-07
