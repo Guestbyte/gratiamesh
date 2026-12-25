@@ -34,6 +34,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(agents,console): neutral synthesis hints against content_filter and fix data-agents LLM list route
 
+## [0.31.1] - 2026-12-25
+
+### Fixes
+
+- fix(ui,assistant): residual admin mobile fixes and gratia-assistant defaults
+
 ## [Unreleased]
 
 ## [0.28.0] - 2026-12-25
