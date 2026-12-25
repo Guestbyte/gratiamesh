@@ -425,7 +425,7 @@ window.__i18nData = {
           this.llmsLoading = true;
           this.llms = [];
           try {
-            const res = await fetch('/api/v1/llms', { credentials: 'include' });
+            const res = await fetch('/api/v1/llm', { credentials: 'include' });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             this.llms = (await res.json()) || [];
           } catch (_e) {

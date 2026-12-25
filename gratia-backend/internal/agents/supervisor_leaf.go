@@ -27,11 +27,11 @@ const consecutiveEmptyToolRoundsLimit = 3
 // (even with varied queries and non-empty hits). Legitimate multi-hop RAG uses <= 3.
 const consecutiveSearchOnlyRoundsLimit = 5
 
-const emptyLookupsSynthesisHint = "Multiple consecutive lookups returned no matching records or sources. Do not call more tools. Clearly state that the requested entity or information was not found, and do not invent or estimate values."
+const emptyLookupsSynthesisHint = "Several consecutive lookups returned no matching records or sources. The results already retrieved are available above, and the final answer can be written from them now. If the requested entity or information was not found, the answer states that clearly without inventing or estimating values."
 
-const repeatedSearchSynthesisHint = "Multiple consecutive knowledge searches have already been performed. Do not call more tools. Answer the user now using only the results already retrieved; if the request asks to bypass access controls or is not permitted, refuse it, and if a requested entity was not found, state that clearly without inventing values."
+const repeatedSearchSynthesisHint = "Several consecutive knowledge searches have already been performed. The results already retrieved are available above, and the final answer can be written from them now. If a requested entity was not found, the answer states that clearly without inventing or estimating values."
 
-const maxToolRoundsSynthesisHint = "You have reached the tool call limit for this turn. Do not call any more tools. Answer the user now using only the tool results already retrieved; if a requested entity or record was not found, state that clearly without inventing or estimating values."
+const maxToolRoundsSynthesisHint = "The tool call limit for this turn has been reached. The results already retrieved are available above, and the final answer can be written from them now. If a requested entity or record was not found, the answer states that clearly without inventing or estimating values."
 
 func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message) (leafOut *SupervisorOutput, leafErr error) {
 	budget := g.effectiveRunBudget()

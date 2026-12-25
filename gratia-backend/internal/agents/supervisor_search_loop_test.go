@@ -115,3 +115,16 @@ func TestToolRoundOnlySearch(t *testing.T) {
 		t.Error("round without tools must not count")
 	}
 }
+
+// Synthesis hints are injected as user-role messages; imperative or security
+// wording there can trip Azure's jailbreak shield together with RAG chunks.
+func TestSynthesisHintsUseNeutralWording(t *testing.T) {
+	for _, hint := range []string{emptyLookupsSynthesisHint, repeatedSearchSynthesisHint, maxToolRoundsSynthesisHint} {
+		low := strings.ToLower(hint)
+		for _, bad := range []string{"do not", "don't", "stop", "ignore", "bypass", "refuse", "must", "never"} {
+			if strings.Contains(low, bad) {
+				t.Errorf("synthesis hint %q contains non-neutral %q", hint, bad)
+			}
+		}
+	}
+}
