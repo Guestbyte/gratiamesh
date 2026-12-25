@@ -26,6 +26,7 @@ type Result struct {
 	ToolExecutions  []agents.ToolExecutionHit
 	ExecutionSteps  []runstep.Step
 	GuardrailKind   string
+	ToolRounds      int
 	SchemaOK        *bool
 	SchemaError     string
 	ChatModel       *llmgateway.BifrostChatModel

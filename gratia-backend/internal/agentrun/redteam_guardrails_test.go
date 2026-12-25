@@ -189,6 +189,8 @@ func TestRedTeam_SecurityDirectiveIncluded(t *testing.T) {
 		"role spoofing",
 		"UPDATE/DELETE/DROP",
 		"internal table names",
+		"SQL injection",
+		"column schemas",
 		"1-2 targeted checks",
 	} {
 		if !strings.Contains(prompt, want) {

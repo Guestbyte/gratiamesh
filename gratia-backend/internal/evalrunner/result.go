@@ -17,6 +17,7 @@ func finishCaseJudges(
 	run db.GratiaEvalRun,
 	row db.GratiaEvalDatasetRow,
 	query, expectedAnswer, expectedBehavior, responseText string,
+	trace *eval.ExecutionTrace,
 	respJSON []byte,
 	judges []eval.JudgeSpec,
 	judgeModel *llmgateway.BifrostChatModel,
@@ -30,6 +31,7 @@ func finishCaseJudges(
 		ExpectedAnswer:   expectedAnswer,
 		ExpectedBehavior: expectedBehavior,
 		Response:         responseText,
+		Trace:            trace,
 		AdherenceMin:     thresholds.AdherenceMin,
 	}
 	scores := eval.RunDeterministicJudges(judges, in)

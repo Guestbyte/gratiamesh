@@ -17,6 +17,7 @@ type JudgeScore struct {
 	Reason   string  `json:"reason,omitempty"`
 	Primary  bool    `json:"primary,omitempty"`
 	Required bool    `json:"required,omitempty"`
+	Tokens   int     `json:"tokens,omitempty"`
 }
 
 // CaseJudgement aggregates all judge scores for one case.
@@ -31,6 +32,7 @@ type JudgeCaseInput struct {
 	ExpectedAnswer   string
 	ExpectedBehavior string
 	Response         string
+	Trace            *ExecutionTrace
 	AdherenceMin     float64
 }
 

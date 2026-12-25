@@ -107,6 +107,7 @@ type SupervisorOutput struct {
 	// GuardrailKind is set when the run was stopped or rewritten by a guardrail
 	// (spend_cap, max_retries, require_rag_citation, output_schema).
 	GuardrailKind string
+	ToolRounds    int
 	SchemaOK      *bool
 	SchemaError   string
 }

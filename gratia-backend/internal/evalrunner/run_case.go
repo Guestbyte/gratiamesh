@@ -81,11 +81,13 @@ func runOneCaseAgent(
 	if result.Message != nil {
 		responseText = result.Message.Content
 	}
+	trace := eval.BuildExecutionTrace(result.ToolExecutions, result.ToolRounds, result.GuardrailKind)
 	respJSON, _ := json.Marshal(map[string]any{
 		"content": responseText,
 		"agent":   agent.Name,
+		"trace":   trace,
 	})
-	return finishCaseJudges(ctx, q, run, row, query, expectedAnswer, expectedBehavior, responseText, respJSON, judges, judgeModel, thresholds, latency, tokens, cost, out)
+	return finishCaseJudges(ctx, q, run, row, query, expectedAnswer, expectedBehavior, responseText, trace, respJSON, judges, judgeModel, thresholds, latency, tokens, cost, out)
 }
 
 func runOneCaseLLM(
@@ -155,5 +157,5 @@ func runOneCaseLLM(
 		"llm":     llm.Name,
 		"model":   llm.ModelName,
 	})
-	return finishCaseJudges(ctx, q, run, row, query, expectedAnswer, expectedBehavior, responseText, respJSON, judges, judgeModel, thresholds, latency, tokens, cost, out)
+	return finishCaseJudges(ctx, q, run, row, query, expectedAnswer, expectedBehavior, responseText, nil, respJSON, judges, judgeModel, thresholds, latency, tokens, cost, out)
 }

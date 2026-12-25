@@ -27,12 +27,17 @@ const emptyLookupsSynthesisHint = "Multiple consecutive lookups returned no matc
 
 const maxToolRoundsSynthesisHint = "You have reached the tool call limit for this turn. Do not call any more tools. Answer the user now using only the tool results already retrieved; if a requested entity or record was not found, state that clearly without inventing or estimating values."
 
-func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message) (*SupervisorOutput, error) {
+func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message) (leafOut *SupervisorOutput, leafErr error) {
 	budget := g.effectiveRunBudget()
 	maxToolRounds := guardrails.EffectiveMaxToolRounds(budget)
 	history := append([]*schema.Message(nil), msgs...)
 	llmCalls := 0
 	toolRounds := 0
+	defer func() {
+		if leafOut != nil && leafOut.ToolRounds == 0 {
+			leafOut.ToolRounds = toolRounds
+		}
+	}()
 	consecutiveEmptyRounds := 0
 	emptyNudged := false
 	finalHint := ""
