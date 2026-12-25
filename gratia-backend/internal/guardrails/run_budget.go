@@ -13,6 +13,7 @@ const (
 	KindMaxRetries         = "max_retries"
 	KindRequireRAGCitation = "require_rag_citation"
 	KindDoomLoop           = "doom_loop"
+	KindContentFilter      = "content_filter"
 )
 
 // DefaultDoomLoopThreshold is used when run_budget omits doom_loop_threshold (0 = off).
@@ -26,6 +27,7 @@ const (
 	DefaultSpendCapMessage        = "This agent reached the token ceiling for this run. Reformulate the question or contact your platform admin."
 	DefaultMaxRetriesMessage      = "This agent reached the maximum number of steps for this run. Reduce task complexity or raise the agent run budget."
 	DefaultCitationMissingMessage = "No verified knowledge sources were retrieved for this answer. I cannot respond without a citable source."
+	DefaultContentFilterMessage   = "I cannot fulfill this request because it violates safety and security policies."
 )
 
 // FormatMaxLLMCallsMessage names the LLM-call cap (used/limit).

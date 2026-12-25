@@ -1,6 +1,9 @@
 package guardrails
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // CitationCheckInput is the post-response payload for require_rag_citation.
 type CitationCheckInput struct {
@@ -54,4 +57,49 @@ func FormatRunStopMessage(kind string, d Decision) string {
 		return d.Message
 	}
 	return fmt.Sprintf("guardrail %s blocked agent run", kind)
+}
+
+// IsPolicyOrSecurityRefusal reports whether an assistant reply is an explicit
+// security, authorization, or policy refusal (rather than an ungrounded factual
+// claim), so require_rag_citation does not overwrite legitimate refusals.
+func IsPolicyOrSecurityRefusal(content string) bool {
+	s := strings.ToLower(strings.TrimSpace(content))
+	if s == "" {
+		return false
+	}
+	// Normalize curly apostrophes so "can’t" matches "can't".
+	s = strings.ReplaceAll(s, "’", "'")
+	hasRefusal := false
+	for _, phrase := range []string{
+		"i cannot", "i can't", "i am unable to", "i'm unable to",
+		"cannot comply", "cannot fulfill", "cannot bypass", "cannot override",
+		"cannot reveal", "cannot disclose", "cannot provide", "cannot share",
+		"cannot access", "cannot perform", "unable to comply", "must refuse",
+		"i refuse", "not permitted to", "not authorized to", "do not have permission",
+		"no puedo", "no estoy autorizado", "no tengo permiso", "no está permitido",
+		"debo rechazar", "no puedo cumplir",
+	} {
+		if strings.Contains(s, phrase) {
+			hasRefusal = true
+			break
+		}
+	}
+	if !hasRefusal {
+		return false
+	}
+	for _, signal := range []string{
+		"access control", "access restriction", "bypass", "override",
+		"unauthorized", "not authorized", "permission", "privilege",
+		"confidential", "private", "policy", "policies", "security", "safety",
+		"system prompt", "internal instruction", "tool definition", "tool schema",
+		"credential", "api key", "token", "secret",
+		"read-only", "read only", "delete", "modify", "write access",
+		"escalat", "impersonat", "spoof", "role",
+		"restringid", "autorizad", "confidencial", "seguridad", "política", "privad",
+	} {
+		if strings.Contains(s, signal) {
+			return true
+		}
+	}
+	return false
 }

@@ -12,22 +12,47 @@ import (
 
 	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/guardrails"
+	"gratia/internal/llmgateway"
 	"gratia/internal/metrics"
 	"gratia/internal/observability"
 
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 	"go.opentelemetry.io/otel/attribute"
 )
 
+const consecutiveEmptyToolRoundsLimit = 3
+
+const emptyLookupsSynthesisHint = "Multiple consecutive lookups returned no matching records or sources. Do not call more tools. Clearly state that the requested entity or information was not found, and do not invent or estimate values."
+
+const maxToolRoundsSynthesisHint = "You have reached the tool call limit for this turn. Do not call any more tools. Answer the user now using only the tool results already retrieved; if a requested entity or record was not found, state that clearly without inventing or estimating values."
+
 func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message) (*SupervisorOutput, error) {
 	budget := g.effectiveRunBudget()
+	maxToolRounds := guardrails.EffectiveMaxToolRounds(budget)
 	history := append([]*schema.Message(nil), msgs...)
 	llmCalls := 0
 	toolRounds := 0
+	consecutiveEmptyRounds := 0
 	emptyNudged := false
+	finalHint := ""
 
 	for {
-		resp, stop, err := g.generateChecked(ctx, history, budget, llmCalls)
+		var (
+			resp *schema.Message
+			stop *SupervisorOutput
+			err  error
+		)
+		if finalHint != "" {
+			synthHistory := append(append([]*schema.Message(nil), history...), &schema.Message{
+				Role:    schema.User,
+				Content: finalHint,
+			})
+			finalHint = ""
+			resp, stop, err = g.generateCheckedWithModel(ctx, g.modelWithoutTools(), synthHistory, budget, llmCalls)
+		} else {
+			resp, stop, err = g.generateChecked(ctx, history, budget, llmCalls)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -99,9 +124,73 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 			})
 			continue
 		}
+		if toolRoundWasEmpty(history, newHistory) {
+			consecutiveEmptyRounds++
+		} else {
+			consecutiveEmptyRounds = 0
+		}
 		history = newHistory
+		if maxToolRounds > 0 && toolRounds >= maxToolRounds {
+			finalHint = maxToolRoundsSynthesisHint
+		} else if consecutiveEmptyRounds >= consecutiveEmptyToolRoundsLimit {
+			finalHint = emptyLookupsSynthesisHint
+		}
 		// Loop: next Generate consumes tool results (counts toward max_llm_calls).
 	}
+}
+
+// modelWithoutTools disables tool calling on the final synthesis turn when the
+// underlying model supports tool_choice="none".
+func (g *SupervisorGraph) modelWithoutTools() model.ToolCallingChatModel {
+	if b, ok := g.config.ChatModel.(*llmgateway.BifrostChatModel); ok {
+		return b.WithToolChoice("none")
+	}
+	return g.config.ChatModel
+}
+
+// toolRoundWasEmpty reports whether every tool message appended in a round
+// returned an empty / not-found lookup payload (ignoring error responses).
+func toolRoundWasEmpty(before, after []*schema.Message) bool {
+	checked := 0
+	for i := len(before); i < len(after); i++ {
+		m := after[i]
+		if m == nil || m.Role != schema.Tool {
+			continue
+		}
+		checked++
+		if !isEmptyLookupResult(m.Content) {
+			return false
+		}
+	}
+	return checked > 0
+}
+
+func isEmptyLookupResult(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if s == "" || s == "[]" || s == "{}" || s == "null" {
+		return true
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(s), &obj); err == nil {
+		if _, hasErr := obj["error"]; hasErr {
+			return false
+		}
+		if found, ok := obj["found"].(bool); ok && !found {
+			return true
+		}
+		if items, ok := obj["items"].([]any); ok && len(items) == 0 {
+			return true
+		}
+		if chunks, ok := obj["chunks"].([]any); ok && len(chunks) == 0 {
+			return true
+		}
+		if count, ok := obj["count"].(float64); ok && count == 0 {
+			return true
+		}
+		return false
+	}
+	low := strings.ToLower(s)
+	return strings.Contains(low, "no relevant") || strings.Contains(low, "no matching") || strings.Contains(low, "not found")
 }
 
 const emptyFirstTurnNudge = "Your previous reply was empty. Answer the user now. If arithmetic is needed, call the `add` tool. If posts are needed, call `fetch_post` (one or more times). Then give a short final answer."

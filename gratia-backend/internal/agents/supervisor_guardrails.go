@@ -5,16 +5,21 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"strings"
 
 	"gratia/internal/guardrails"
 	"gratia/internal/llmgateway"
 
+	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 )
 
 func applyRequireRAGCitation(out *SupervisorOutput, require bool, toolExecs []ToolExecutionHit) {
-	if out == nil || !require {
+	if out == nil || !require || out.GuardrailKind != "" {
+		return
+	}
+	if out.Message != nil && guardrails.IsPolicyOrSecurityRefusal(out.Message.Content) {
 		return
 	}
 	// require_citation: knowledge OR web OR successful memory/MCP tool grounding.
@@ -128,9 +133,45 @@ func guardrailStopOutput(kind string, d guardrails.Decision) *SupervisorOutput {
 	}
 }
 
+// IsContentFilterError reports whether an upstream LLM error is a provider
+// safety/content-filter block (e.g. Azure OpenAI 400 content_filter /
+// ResponsibleAIPolicyViolation), rather than an infrastructure failure.
+func IsContentFilterError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	for _, marker := range []string{
+		"content_filter",
+		"responsibleaipolicyviolation",
+		"content_management_policy",
+		"content management policy",
+	} {
+		if strings.Contains(msg, marker) {
+			return true
+		}
+	}
+	return strings.Contains(msg, "jailbreak") && strings.Contains(msg, "status 400")
+}
+
+func contentFilterStopOutput(agentID fmt.Stringer, err error) *SupervisorOutput {
+	log.Printf("[agents/supervisor] upstream content_filter blocked prompt agent=%s: %v", agentID, err)
+	return &SupervisorOutput{
+		Message: &schema.Message{
+			Role:    schema.Assistant,
+			Content: guardrails.DefaultContentFilterMessage,
+		},
+		GuardrailKind: guardrails.KindContentFilter,
+	}
+}
+
 // generateChecked runs one ChatModel.Generate after max_llm_calls / spend_cap checks.
 // llmCalls is the number of Generate calls already completed before this one.
 func (g *SupervisorGraph) generateChecked(ctx context.Context, msgs []*schema.Message, budget *guardrails.RunBudget, llmCalls int) (*schema.Message, *SupervisorOutput, error) {
+	return g.generateCheckedWithModel(ctx, g.config.ChatModel, msgs, budget, llmCalls)
+}
+
+func (g *SupervisorGraph) generateCheckedWithModel(ctx context.Context, chatModel model.ToolCallingChatModel, msgs []*schema.Message, budget *guardrails.RunBudget, llmCalls int) (*schema.Message, *SupervisorOutput, error) {
 	if d := guardrails.CheckMaxLLMCalls(budget, llmCalls); !d.Allow {
 		return nil, guardrailStopOutput(guardrails.KindMaxRetries, d), nil
 	}
@@ -138,8 +179,11 @@ func (g *SupervisorGraph) generateChecked(ctx context.Context, msgs []*schema.Me
 		return nil, guardrailStopOutput(guardrails.KindSpendCap, d), nil
 	}
 	if g.config.StreamEmit != nil {
-		resp, err := g.generateStream(ctx, msgs)
+		resp, err := g.generateStreamWithModel(ctx, chatModel, msgs)
 		if err != nil {
+			if IsContentFilterError(err) {
+				return nil, contentFilterStopOutput(g.config.AgentID, err), nil
+			}
 			return nil, nil, err
 		}
 		if d := guardrails.CheckSpendCap(budget, usedTokensFromCtx(ctx)); !d.Allow {
@@ -147,8 +191,11 @@ func (g *SupervisorGraph) generateChecked(ctx context.Context, msgs []*schema.Me
 		}
 		return resp, nil, nil
 	}
-	resp, err := g.config.ChatModel.Generate(ctx, msgs)
+	resp, err := chatModel.Generate(ctx, msgs)
 	if err != nil {
+		if IsContentFilterError(err) {
+			return nil, contentFilterStopOutput(g.config.AgentID, err), nil
+		}
 		return nil, nil, fmt.Errorf("model generate: %w", err)
 	}
 	if d := guardrails.CheckSpendCap(budget, usedTokensFromCtx(ctx)); !d.Allow {
@@ -158,19 +205,19 @@ func (g *SupervisorGraph) generateChecked(ctx context.Context, msgs []*schema.Me
 	return resp, nil, nil
 }
 
-// generateStream reads model deltas. Assistant text is forwarded live until a
+// generateStreamWithModel reads model deltas. Assistant text is forwarded live until a
 // tool call appears; tool-call chunks stay internal so the ReAct loop can run.
 // A nil stream reader falls back to Generate without emitting deltas.
-func (g *SupervisorGraph) generateStream(ctx context.Context, msgs []*schema.Message) (*schema.Message, error) {
-	if g.config.ChatModel == nil {
+func (g *SupervisorGraph) generateStreamWithModel(ctx context.Context, chatModel model.ToolCallingChatModel, msgs []*schema.Message) (*schema.Message, error) {
+	if chatModel == nil {
 		return nil, fmt.Errorf("model stream: no chat model")
 	}
-	reader, err := g.config.ChatModel.Stream(ctx, msgs)
+	reader, err := chatModel.Stream(ctx, msgs)
 	if err != nil {
 		return nil, fmt.Errorf("model stream: %w", err)
 	}
 	if reader == nil {
-		resp, genErr := g.config.ChatModel.Generate(ctx, msgs)
+		resp, genErr := chatModel.Generate(ctx, msgs)
 		if genErr != nil {
 			return nil, fmt.Errorf("model generate: %w", genErr)
 		}
