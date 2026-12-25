@@ -421,7 +421,7 @@ func PutKnowledgeDocumentACL(w http.ResponseWriter, r *http.Request) {
 		if raw == "" {
 			continue
 		}
-		gid, gerr := resolveGroupRef(ctx, queries, raw, raw)
+		gid, gerr := dataproducts.ResolveGroupRef(ctx, queries, raw, raw)
 		if gerr != nil {
 			httpx.WriteError(w, http.StatusBadRequest, gerr.Error())
 			return

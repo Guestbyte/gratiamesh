@@ -21,13 +21,13 @@ type effectiveAccessKnowledge struct {
 }
 
 type effectiveAccessDataProduct struct {
-	ID              string            `json:"id"`
-	Name            string            `json:"name"`
-	Allowed         bool              `json:"allowed"`
-	AccessLevel     string            `json:"access_level"`
-	RowRules        []rowRuleDTO      `json:"row_rules,omitempty"`
-	RowAccessDenied bool              `json:"row_access_denied,omitempty"`
-	MaskedColumns   map[string]string `json:"masked_columns,omitempty"`
+	ID              string                    `json:"id"`
+	Name            string                    `json:"name"`
+	Allowed         bool                      `json:"allowed"`
+	AccessLevel     string                    `json:"access_level"`
+	RowRules        []dataproducts.RowRuleDTO `json:"row_rules,omitempty"`
+	RowAccessDenied bool                      `json:"row_access_denied,omitempty"`
+	MaskedColumns   map[string]string         `json:"masked_columns,omitempty"`
 }
 
 // GetAgentEffectiveAccess simulates what a target user can access through an agent
@@ -150,7 +150,7 @@ func GetAgentEffectiveAccess(w http.ResponseWriter, r *http.Request) {
 		}
 		allowed := dpAllowedSet[dpid]
 		level := "none"
-		var rowRules []rowRuleDTO
+		var rowRules []dataproducts.RowRuleDTO
 		var rowDenied bool
 		var maskedCols map[string]string
 		if allowed {
@@ -162,7 +162,7 @@ func GetAgentEffectiveAccess(w http.ResponseWriter, r *http.Request) {
 				schema, _ := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
 				if scope, serr := dataproducts.BuildRecordScope(targetCtx, db.Pool, q, dp, schema); serr == nil && scope != nil {
 					if len(scope.AppliedRules) > 0 {
-						rowRules = enrichRowRules(ctx, q, scope.AppliedRules)
+						rowRules = dataproducts.EnrichRowRules(ctx, q, scope.AppliedRules)
 					}
 					rowDenied = scope.DenyAll
 					if len(scope.MaskedCols) > 0 {

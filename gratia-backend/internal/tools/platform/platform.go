@@ -243,8 +243,10 @@ func actionRequiredPerm(action string) string {
 		return "knowledge.findings_manage"
 	case strings.HasPrefix(action, "data_products."):
 		switch action {
-		case "data_products.list", "data_products.get":
+		case "data_products.list", "data_products.get", "data_products.pii.get", "data_products.rls.get":
 			return "knowledge.read"
+		case "data_products.pii.set", "data_products.rls.set":
+			return "knowledge.update"
 		case "data_products.certify", "data_products.reject":
 			return "knowledge.findings_manage"
 		case "data_products.records.list":

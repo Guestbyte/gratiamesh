@@ -5239,6 +5239,180 @@
           ]
         }
       }
+    },
+    {
+      "name": "gm_get_data_product_pii",
+      "description": "Get the effective PII masking policy of a data product (attribute_schema + pii_registry: column_name, pii_type, handling, unmask_groups).",
+      "enabled": true,
+      "config": {
+        "action": "data_products.pii.get",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Data product UUID (or pass data_product_id)"
+            },
+            "data_product_id": {
+              "type": "string",
+              "description": "Alias of id"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_set_data_product_pii",
+      "description": "Replace the PII masking rules (pii_registry) of a data product with entries (column_name, handling allow|mask|redact|block, pii_type, unmask_groups); pass entries=[] to clear, or merge=true to update only the listed columns. Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.pii.set",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Data product UUID (or pass data_product_id)"
+            },
+            "data_product_id": {
+              "type": "string",
+              "description": "Alias of id"
+            },
+            "entries": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "column_name": {
+                    "type": "string"
+                  },
+                  "pii_type": {
+                    "type": "string",
+                    "description": "e.g. email, phone, custom (default custom)"
+                  },
+                  "handling": {
+                    "type": "string",
+                    "description": "allow|mask|redact|block"
+                  },
+                  "unmask_groups": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Group UUIDs or names allowed to see the column unmasked"
+                  }
+                }
+              }
+            },
+            "merge": {
+              "type": "boolean"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "entries",
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_get_data_product_rls",
+      "description": "Get the RLS row rules of a data product (subject_type, subject, column_name, operator, value or value_ref).",
+      "enabled": true,
+      "config": {
+        "action": "data_products.rls.get",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Data product UUID (or pass data_product_id)"
+            },
+            "data_product_id": {
+              "type": "string",
+              "description": "Alias of id"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_set_data_product_rls",
+      "description": "Replace all RLS row rules of a data product with rules (subject_type any|user|group, column_name, operator eq|neq|in, value or value_ref); pass rules=[] to clear. Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.rls.set",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "description": "Data product UUID (or pass data_product_id)"
+            },
+            "data_product_id": {
+              "type": "string",
+              "description": "Alias of id"
+            },
+            "rules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "subject_type": {
+                    "type": "string",
+                    "description": "any|user|group"
+                  },
+                  "subject_id": {
+                    "type": "string",
+                    "description": "User or group UUID (empty for any)"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "User email (alternative to subject_id for user)"
+                  },
+                  "group": {
+                    "type": "string",
+                    "description": "Group name (alternative to subject_id for group)"
+                  },
+                  "column_name": {
+                    "type": "string"
+                  },
+                  "operator": {
+                    "type": "string",
+                    "description": "eq|neq|in"
+                  },
+                  "value": {
+                    "type": "string",
+                    "description": "Literal value (exactly one of value or value_ref)"
+                  },
+                  "value_ref": {
+                    "type": "string",
+                    "description": "$user.email|$user.id|$user.groups"
+                  }
+                }
+              }
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "rules",
+            "confirm"
+          ]
+        }
+      }
     }
   ],
   "agent": {
