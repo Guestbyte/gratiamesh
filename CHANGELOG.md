@@ -661,6 +661,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(agentrun): harden red-team guardrails, empty-lookup synthesis, and content-filter handling
 
+## [0.28.0] - 2026-12-25
+
+### Features
+
+- feat(eval): pass tool execution trace to LLM judge, handle content_filter retries, and harden SQLi refusals
+
 ## [Unreleased]
 
 ## [0.22.1] - 2026-12-07
