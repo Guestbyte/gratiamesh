@@ -20,10 +20,11 @@ WHERE id = $1
 RETURNING *;
 
 -- name: UpsertKnowledgeDataProductLink :one
-INSERT INTO gratia.knowledge_data_products (knowledge_id, data_product_id, materialize_on_reindex)
-VALUES ($1, $2, $3)
+INSERT INTO gratia.knowledge_data_products (knowledge_id, data_product_id, materialize_on_reindex, extract_config)
+VALUES ($1, $2, $3, COALESCE(sqlc.narg('extract_config')::jsonb, '{}'::jsonb))
 ON CONFLICT (knowledge_id, data_product_id) DO UPDATE SET
-    materialize_on_reindex = EXCLUDED.materialize_on_reindex
+    materialize_on_reindex = EXCLUDED.materialize_on_reindex,
+    extract_config = COALESCE(sqlc.narg('extract_config')::jsonb, gratia.knowledge_data_products.extract_config)
 RETURNING *;
 
 -- name: DeleteKnowledgeDataProductLink :exec
@@ -31,19 +32,19 @@ DELETE FROM gratia.knowledge_data_products
 WHERE knowledge_id = $1 AND data_product_id = $2;
 
 -- name: ListKnowledgeDataProductLinks :many
-SELECT knowledge_id, data_product_id, materialize_on_reindex, created_at
+SELECT knowledge_id, data_product_id, materialize_on_reindex, created_at, extract_config
 FROM gratia.knowledge_data_products
 WHERE knowledge_id = $1
 ORDER BY created_at ASC;
 
 -- name: ListDataProductKnowledgeLinks :many
-SELECT knowledge_id, data_product_id, materialize_on_reindex, created_at
+SELECT knowledge_id, data_product_id, materialize_on_reindex, created_at, extract_config
 FROM gratia.knowledge_data_products
 WHERE data_product_id = $1
 ORDER BY created_at ASC;
 
 -- name: ListMaterializeLinksForKnowledge :many
-SELECT kdp.knowledge_id, kdp.data_product_id, kdp.materialize_on_reindex, kdp.created_at
+SELECT kdp.knowledge_id, kdp.data_product_id, kdp.materialize_on_reindex, kdp.created_at, kdp.extract_config
 FROM gratia.knowledge_data_products kdp
 JOIN gratia.data_products dp ON dp.id = kdp.data_product_id
 WHERE kdp.knowledge_id = $1

@@ -998,6 +998,8 @@ type GratiaKnowledgeDataProduct struct {
 	DataProductID        uuid.UUID          `db:"data_product_id" json:"dataProductId"`
 	MaterializeOnReindex bool               `db:"materialize_on_reindex" json:"materializeOnReindex"`
 	CreatedAt            pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	// Per-link extraction contract: {target_fields, file_globs, filename_regex, extract_mode, match_hint, mode, key_normalize}.
+	ExtractConfig []byte `db:"extract_config" json:"extractConfig"`
 }
 
 type GratiaKnowledgeDiRejectedKey struct {

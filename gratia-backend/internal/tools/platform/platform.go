@@ -247,7 +247,7 @@ func actionRequiredPerm(action string) string {
 			return "knowledge.read"
 		case "data_products.pii.set", "data_products.rls.set":
 			return "knowledge.update"
-		case "data_products.certify", "data_products.reject":
+		case "data_products.certify", "data_products.reject", "data_products.create":
 			return "knowledge.findings_manage"
 		case "data_products.records.list":
 			return "data_products.records_read"

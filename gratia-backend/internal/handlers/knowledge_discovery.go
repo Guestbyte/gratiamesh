@@ -701,10 +701,10 @@ func CertifyDataProduct(w http.ResponseWriter, r *http.Request) {
 				DataProductID:        dp.ID,
 				MaterializeOnReindex: true,
 			})
-			// Fill rows now; later reindexes refresh when mat:on.
-			if _, merr := enqueueMaterializeRecords(ctx, q, dp.ID, &dp.KnowledgeID.UUID); merr != nil {
-				log.Printf("[certify] enqueue materialize dp=%s: %v", dp.ID, merr)
-			}
+		}
+		// Fill rows now across all linked KBs; later reindexes refresh links with mat:on.
+		if _, merr := enqueueMaterializeRecordsAll(ctx, q, dp.ID, nil); merr != nil {
+			log.Printf("[certify] enqueue materialize dp=%s: %v", dp.ID, merr)
 		}
 	}
 	if gate.Passed && dp.KnowledgeID.Valid {

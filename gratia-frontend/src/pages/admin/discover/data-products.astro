@@ -15,12 +15,16 @@ export const prerender = true;
         </div>
         <p class="g2-page__sub" x-text="t('dataProducts.subtitle', 'Candidates and certified products from Data Intelligence. Agents bind production only.')"></p>
       </div>
-      <button type="button" class="g2-btn g2-btn--ghost" @click="load()" :disabled="!!loading" data-testid="v2-data-products-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+      <div style="display:flex;gap:0.5rem;align-items:center">
+        <button type="button" class="g2-btn g2-btn--primary" @click="openCreateDp()" data-testid="v2-data-products-new-btn" x-text="t('dataProducts.new', '+ New DP')"></button>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="load()" :disabled="!!loading" data-testid="v2-data-products-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+      </div>
     </header>
 
     <div class="g2-toolbar" style="margin-bottom:1rem;flex-wrap:wrap;gap:0.5rem">
       <select x-model="statusFilter" @change="load()" class="g2-input g2-input--select" data-testid="v2-data-products-filter-status">
         <option value="" x-text="t('common.allStatuses', 'All statuses')"></option>
+        <option value="draft">draft</option>
         <option value="in_review" x-text="t('dataProducts.candidate', 'Candidate')"></option>
         <option value="production">production</option>
         <option value="rejected">rejected</option>
@@ -37,7 +41,69 @@ export const prerender = true;
       </label>
     </div>
 
-    <div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')" data-testid="v2-data-products-loading"></div>
+    
+    <div x-show="createOpen" class="g2-finding-card" style="margin-bottom:1rem" data-testid="v2-data-products-create-form">
+      <div class="g2-finding-card__head" style="justify-content:space-between">
+        <strong x-text="t('dataProducts.createTitle', 'New custom data product (schema-first)')"></strong>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="createOpen = false" x-text="t('common.cancel', 'Cancel')"></button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:0.5rem;margin-top:0.5rem">
+        <input class="g2-input" x-model="createDraft.name" placeholder="name (slug, e.g. policies_claims)" data-testid="v2-dp-create-name" />
+        <input class="g2-input" x-model="createDraft.display_name" placeholder="Display name" data-testid="v2-dp-create-display" />
+        <select class="g2-input g2-input--select" x-model="createDraft.kind" data-testid="v2-dp-create-kind">
+          <option value="entity">entity</option>
+          <option value="event">event</option>
+          <option value="tabular">tabular</option>
+          <option value="document">document</option>
+          <option value="metric">metric</option>
+        </select>
+        <input class="g2-input" x-model="createDraft.owner_function" placeholder="Owner function (e.g. Underwriting)" />
+        <input class="g2-input" x-model="createDraft.natural_key" placeholder="natural_key (comma-sep, e.g. policy_number)" data-testid="v2-dp-create-nk" />
+      </div>
+      <div style="margin-top:0.65rem">
+        <div class="g2-cell-muted" style="font-size:0.8rem;margin-bottom:0.35rem" x-text="t('dataProducts.createKbs', 'Initial knowledge bases (optional, multi-KB requires natural_key):')"></div>
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem">
+          <template x-for="k in knowledges" :key="k.id">
+            <label class="g2-switch-row" style="font-size:0.85rem">
+              <input type="checkbox" class="g2-checkbox" :value="k.id" @change="toggleCreateKb(k.id)" :checked="createDraft.knowledge_ids.includes(k.id)" />
+              <span x-text="k.name"></span>
+            </label>
+          </template>
+        </div>
+      </div>
+      <div style="margin-top:0.75rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.35rem">
+          <span class="g2-cell-muted" style="font-size:0.8rem" x-text="t('dataProducts.createFields', 'Attribute schema fields:')"></span>
+          <button type="button" class="g2-btn" @click="addCreateField()" data-testid="v2-dp-create-add-field">+ Field</button>
+        </div>
+        <template x-for="(f, idx) in createDraft.fields" :key="idx">
+          <div style="display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;margin-bottom:0.35rem">
+            <input class="g2-input" style="flex:1;min-width:9rem" x-model="f.name" placeholder="field_name" />
+            <select class="g2-input g2-input--select" x-model="f.type">
+              <option value="text">text</option>
+              <option value="numeric">numeric</option>
+              <option value="int">int</option>
+              <option value="bigint">bigint</option>
+              <option value="boolean">boolean</option>
+              <option value="date">date</option>
+              <option value="timestamptz">timestamptz</option>
+              <option value="uuid">uuid</option>
+              <option value="jsonb">jsonb</option>
+            </select>
+            <label class="g2-switch-row" style="font-size:0.8rem"><input type="checkbox" class="g2-checkbox" x-model="f.required" /> required</label>
+            <label class="g2-switch-row" style="font-size:0.8rem"><input type="checkbox" class="g2-checkbox" x-model="f.verbatim" /> verbatim</label>
+            <button type="button" class="g2-btn g2-btn--ghost" @click="createDraft.fields.splice(idx, 1)">×</button>
+          </div>
+        </template>
+      </div>
+      <div class="g2-cell-muted" style="color:var(--g2-danger,#dc2626);font-size:0.85rem;margin-top:0.4rem" x-show="createError" x-text="createError"></div>
+      <div style="margin-top:0.65rem;display:flex;gap:0.5rem">
+        <button type="button" class="g2-btn g2-btn--primary" @click="submitCreateDp()" :disabled="!!createSaving" data-testid="v2-dp-create-submit"
+          x-text="createSaving ? t('common.saving', 'Saving…') : t('dataProducts.createSubmit', 'Create draft DP')"></button>
+      </div>
+    </div>
+
+<div x-show="loading" class="g2-empty" x-text="t('common.loading', 'Loading…')" data-testid="v2-data-products-loading"></div>
     <div x-show="!loading && error" class="g2-empty" x-text="error" data-testid="v2-data-products-error"></div>
     <div x-show="!loading && !error && !rows.length" class="g2-empty" data-testid="v2-data-products-empty">
       <div x-text="t('dataProducts.empty', 'No data products yet.')"></div>
@@ -232,7 +298,71 @@ export const prerender = true;
             <div class="g2-tabs" role="tablist" style="margin-bottom:0.65rem">
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'schema' }" :aria-selected="detailTab === 'schema'" @click="detailTab = 'schema'" data-testid="v2-data-products-tab-schema" x-text="t('knowledge.schemaEdit', 'Schema')"></button>
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'records' }" :aria-selected="detailTab === 'records'" @click="openRecordsTab(dp)" data-testid="v2-data-products-tab-records" x-text="t('knowledge.records', 'Records') + (recordsCountLabel(dp))"></button>
+              <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'sources' }" :aria-selected="detailTab === 'sources'" @click="openSourcesTab(dp)" data-testid="v2-data-products-tab-sources" x-text="t('dataProducts.sources', 'Sources') + (dpLinks.length ? ' (' + dpLinks.length + ')' : '')"></button>
               <button type="button" role="tab" class="g2-tab" x-show="pendingCount(dp) > 0" :class="{ 'g2-tab--active': detailTab === 'pending' }" :aria-selected="detailTab === 'pending'" @click="detailTab = 'pending'" data-testid="v2-data-products-tab-pending" x-text="t('dataProducts.pendingFields', 'Pending') + ' (' + pendingCount(dp) + ')'"></button>
+            </div>
+
+            <div x-show="detailTab === 'sources'" data-testid="v2-data-products-sources">
+              <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.65rem">
+                <select class="g2-input g2-input--select" x-model="newLinkKbId" data-testid="v2-dp-sources-add-kb">
+                  <option value="" x-text="t('dataProducts.selectKb', 'Select knowledge base…')"></option>
+                  <template x-for="k in knowledges" :key="k.id">
+                    <option :value="k.id" x-text="k.name"></option>
+                  </template>
+                </select>
+                <button type="button" class="g2-btn" @click="addDpLink(dp)" :disabled="!newLinkKbId || !!linksSaving" data-testid="v2-dp-sources-add-btn" x-text="t('dataProducts.linkKb', '+ Link KB')"></button>
+                <button type="button" class="g2-btn g2-btn--ghost" @click="runDryRun(dp, null)" :disabled="!!dryRunLoading" data-testid="v2-dp-sources-dryrun" x-text="dryRunLoading ? t('common.loading', 'Running…') : t('dataProducts.dryRun', 'Dry-run preview')"></button>
+              </div>
+              <div x-show="linksLoading" class="g2-cell-muted" x-text="t('common.loading', 'Loading…')"></div>
+              <div x-show="!linksLoading && !dpLinks.length" class="g2-empty" x-text="t('dataProducts.noSources', 'No knowledge bases linked yet.')"></div>
+              <template x-for="lk in dpLinks" :key="lk.knowledge_id">
+                <div style="border:1px solid var(--g2-border,#e5e7eb);border-radius:0.5rem;padding:0.65rem;margin-bottom:0.6rem" data-testid="v2-dp-source-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem">
+                    <strong x-text="lk.knowledge_name || knowledgeName(lk.knowledge_id) || lk.knowledge_id"></strong>
+                    <div style="display:flex;gap:0.4rem;align-items:center">
+                      <label class="g2-switch-row" style="font-size:0.8rem">
+                        <input type="checkbox" class="g2-checkbox" x-model="lk.materialize_on_reindex" />
+                        <span>mat:on</span>
+                      </label>
+                      <button type="button" class="g2-btn g2-btn--primary" @click="saveDpLink(dp, lk)" :disabled="!!linksSaving" x-text="t('common.save', 'Save')"></button>
+                      <button type="button" class="g2-btn g2-btn--ghost" @click="runDryRun(dp, lk.knowledge_id)" :disabled="!!dryRunLoading">Dry-run</button>
+                      <button type="button" class="g2-btn g2-btn--ghost" @click="removeDpLink(dp, lk.knowledge_id)" :disabled="!!linksSaving">×</button>
+                    </div>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:0.4rem">
+                    <input class="g2-input" x-model="lk._target_fields" placeholder="target_fields (comma-sep, empty=all)" />
+                    <input class="g2-input" x-model="lk._file_globs" placeholder="file_globs (e.g. claims_*.xlsx)" />
+                    <input class="g2-input" x-model="lk._filename_regex" placeholder="filename_regex (optional)" />
+                    <select class="g2-input g2-input--select" x-model="lk._mode">
+                      <option value="">mode: upsert (default)</option>
+                      <option value="upsert">upsert</option>
+                      <option value="enrich_only">enrich_only</option>
+                    </select>
+                    <select class="g2-input g2-input--select" x-model="lk._extract_mode">
+                      <option value="">extract_mode: auto</option>
+                      <option value="auto">auto</option>
+                      <option value="tabular_strict">tabular_strict</option>
+                      <option value="llm_structured">llm_structured</option>
+                    </select>
+                    <select class="g2-input g2-input--select" x-model="lk._key_normalize">
+                      <option value="">key_normalize: auto</option>
+                      <option value="none">none</option>
+                      <option value="trim_upper">trim_upper</option>
+                      <option value="trim_lower">trim_lower</option>
+                    </select>
+                  </div>
+                  <input class="g2-input" style="width:100%;margin-top:0.4rem" x-model="lk._match_hint" placeholder="match_hint (optional LLM extraction guidance)" />
+                </div>
+              </template>
+              <div x-show="dryRunResult" style="margin-top:0.65rem;padding:0.6rem;border-radius:0.5rem;background:var(--g2-surface-subtle,#f8fafc)" data-testid="v2-dp-dryrun-result">
+                <div style="font-weight:600;margin-bottom:0.35rem" x-text="t('dataProducts.dryRunTitle', 'Dry-run preview (no data written)')"></div>
+                <template x-for="lr in (dryRunResult?.links || [])" :key="lr.knowledge_id">
+                  <div style="font-size:0.82rem;margin-bottom:0.35rem">
+                    <strong x-text="knowledgeName(lr.knowledge_id) || lr.knowledge_id"></strong>:
+                    <span x-text="'docs ' + lr.docs_matched + '/' + lr.docs_total + ' (filtered ' + lr.docs_filtered + ') · insert ' + lr.inserted + ' · update ' + lr.updated + ' · no_match ' + lr.skipped_no_match + ' · fail ' + lr.fail"></span>
+                  </div>
+                </template>
+              </div>
             </div>
 
             <div x-show="detailTab === 'schema'" data-testid="v2-data-products-schema">
@@ -468,6 +598,16 @@ export const prerender = true;
         recordsLoading: false,
         recordsTruncated: false,
         detailTab: 'schema',
+        createOpen: false,
+        createSaving: false,
+        createError: '',
+        createDraft: { name: '', display_name: '', kind: 'entity', owner_function: '', natural_key: '', knowledge_ids: [], fields: [{ name: '', type: 'text', required: false, verbatim: false }] },
+        dpLinks: [],
+        linksLoading: false,
+        linksSaving: false,
+        newLinkKbId: '',
+        dryRunLoading: false,
+        dryRunResult: null,
         gateResult: null,
         ownerDraft: {},
         boundAgents: {},
@@ -658,6 +798,7 @@ export const prerender = true;
           this.loadBoundAgents(dp);
           this.loadAcl(dp.id);
           this.loadRlsAndPii(dp.id);
+          this.loadDpLinks(dp.id);
           if (dp.records_relation || dp.recordsRelation) {
             // Warm records in background so the Records tab is ready.
             this.loadRecords(dp);
@@ -1204,6 +1345,165 @@ export const prerender = true;
             await this.loadGlossary();
           } finally {
             this.glossarySaving = false;
+          }
+        },
+        openCreateDp() {
+          this.createError = '';
+          this.createDraft = { name: '', display_name: '', kind: 'entity', owner_function: '', natural_key: '', knowledge_ids: [], fields: [{ name: '', type: 'text', required: false, verbatim: false }] };
+          this.createOpen = true;
+        },
+        addCreateField() {
+          this.createDraft.fields.push({ name: '', type: 'text', required: false, verbatim: false });
+        },
+        toggleCreateKb(kbId) {
+          const idx = this.createDraft.knowledge_ids.indexOf(kbId);
+          if (idx >= 0) this.createDraft.knowledge_ids.splice(idx, 1);
+          else this.createDraft.knowledge_ids.push(kbId);
+        },
+        async submitCreateDp() {
+          this.createError = '';
+          const name = String(this.createDraft.name || '').trim();
+          if (!name) { this.createError = 'name is required'; return; }
+          const fields = (this.createDraft.fields || [])
+            .filter((f) => String(f.name || '').trim() !== '')
+            .map((f) => ({
+              name: String(f.name).trim().toLowerCase(),
+              type: f.type || 'text',
+              required: !!f.required,
+              ...(f.verbatim && (f.type || 'text') === 'text' ? { coerce: false } : {}),
+            }));
+          const nk = String(this.createDraft.natural_key || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+          const payload = {
+            name,
+            display_name: String(this.createDraft.display_name || '').trim() || name,
+            kind: this.createDraft.kind || 'entity',
+            owner_function: String(this.createDraft.owner_function || '').trim(),
+            knowledge_ids: this.createDraft.knowledge_ids,
+            records_enabled: (this.createDraft.kind || 'entity') !== 'metric',
+            attribute_schema: { version: 1, natural_key: nk, fields },
+          };
+          this.createSaving = true;
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) { this.createError = body.error || ('HTTP ' + res.status); return; }
+            this.createOpen = false;
+            window.gmToast?.({ message: this.t('dataProducts.created', 'Data product created'), type: 'success' });
+            await this.load();
+          } finally {
+            this.createSaving = false;
+          }
+        },
+        async openSourcesTab(dp) {
+          this.detailTab = 'sources';
+          this.dryRunResult = null;
+          await this.loadDpLinks(dp.id);
+        },
+        async loadDpLinks(dpId) {
+          this.linksLoading = true;
+          this.dpLinks = [];
+          this.dryRunResult = null;
+          try {
+            const res = await fetch('/api/v1/knowledge/catalog/products/' + encodeURIComponent(dpId) + '/knowledge-links', { credentials: 'include' });
+            if (!res.ok) return;
+            const body = await res.json();
+            this.dpLinks = (body.items || []).map((lk) => {
+              const cfg = lk.extract_config || {};
+              return {
+                ...lk,
+                _target_fields: (cfg.target_fields || []).join(', '),
+                _file_globs: (cfg.file_globs || []).join(', '),
+                _filename_regex: cfg.filename_regex || '',
+                _mode: cfg.mode || '',
+                _extract_mode: cfg.extract_mode || '',
+                _key_normalize: cfg.key_normalize || '',
+                _match_hint: cfg.match_hint || '',
+              };
+            });
+          } finally {
+            this.linksLoading = false;
+          }
+        },
+        async addDpLink(dp) {
+          if (!this.newLinkKbId) return;
+          this.linksSaving = true;
+          try {
+            const res = await fetch('/api/v1/knowledge/' + encodeURIComponent(this.newLinkKbId) + '/data-products/' + encodeURIComponent(dp.id), {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ materialize_on_reindex: false }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) { window.gmToast?.({ message: body.error || ('HTTP ' + res.status), type: 'error' }); return; }
+            this.newLinkKbId = '';
+            await this.loadDpLinks(dp.id);
+          } finally {
+            this.linksSaving = false;
+          }
+        },
+        async saveDpLink(dp, lk) {
+          this.linksSaving = true;
+          try {
+            const splitCsv = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
+            const extract_config = {
+              target_fields: splitCsv(lk._target_fields),
+              file_globs: splitCsv(lk._file_globs),
+              filename_regex: String(lk._filename_regex || '').trim(),
+              mode: lk._mode || '',
+              extract_mode: lk._extract_mode || '',
+              key_normalize: lk._key_normalize || '',
+              match_hint: String(lk._match_hint || '').trim(),
+            };
+            const res = await fetch('/api/v1/knowledge/' + encodeURIComponent(lk.knowledge_id) + '/data-products/' + encodeURIComponent(dp.id), {
+              method: 'PUT',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ materialize_on_reindex: !!lk.materialize_on_reindex, extract_config }),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) { window.gmToast?.({ message: body.error || ('HTTP ' + res.status), type: 'error' }); return; }
+            const warn = (body.warnings || []).join('; ');
+            window.gmToast?.({ message: warn ? ('Saved (warning: ' + warn + ')') : this.t('common.saved', 'Saved'), type: warn ? 'warn' : 'success' });
+            await this.loadDpLinks(dp.id);
+          } finally {
+            this.linksSaving = false;
+          }
+        },
+        async removeDpLink(dp, kbId) {
+          this.linksSaving = true;
+          try {
+            const res = await fetch('/api/v1/knowledge/' + encodeURIComponent(kbId) + '/data-products/' + encodeURIComponent(dp.id), {
+              method: 'DELETE',
+              credentials: 'include',
+            });
+            if (!res.ok) { window.gmToast?.({ message: 'HTTP ' + res.status, type: 'error' }); return; }
+            await this.loadDpLinks(dp.id);
+          } finally {
+            this.linksSaving = false;
+          }
+        },
+        async runDryRun(dp, kbId) {
+          this.dryRunLoading = true;
+          this.dryRunResult = null;
+          try {
+            const payload = kbId ? { knowledge_id: kbId } : {};
+            const res = await fetch('/api/v1/data-products/' + encodeURIComponent(dp.id) + '/materialize?dry_run=true', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) { window.gmToast?.({ message: body.error || ('HTTP ' + res.status), type: 'error' }); return; }
+            this.dryRunResult = body;
+          } finally {
+            this.dryRunLoading = false;
           }
         },
       };

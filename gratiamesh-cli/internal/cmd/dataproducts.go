@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -219,13 +220,127 @@ var dpRecordsDeleteCmd = &cobra.Command{
 	},
 }
 
-var dpMaterializeCmd = &cobra.Command{
-	Use:   "materialize DP",
-	Short: "Enqueue record materialization for a data product",
+var (
+	dpCreateFile      string
+	dpCreateData      string
+	dpLinkKnowledge   string
+	dpLinkMatOn       bool
+	dpLinkExtractCfg  string
+	dpLinkForce       bool
+	dpMatKnowledge    string
+	dpMatDryRun       bool
+)
+
+var dpCreateCmd = &cobra.Command{
+	Use:   "create",
+	Short: "Create a custom schema-first data product (draft)",
+	Run: func(cmd *cobra.Command, args []string) {
+		var raw []byte
+		var err error
+		if dpCreateFile != "" {
+			raw, err = os.ReadFile(dpCreateFile)
+			if err != nil {
+				die(err)
+			}
+		} else if dpCreateData != "" {
+			raw = []byte(dpCreateData)
+		} else {
+			dief("provide --file or --data with the data product JSON payload")
+		}
+		var body any
+		if err := json.Unmarshal(raw, &body); err != nil {
+			dief("invalid json: %v", err)
+		}
+		var out any
+		if err := newClient().JSON(context.Background(), http.MethodPost, "/api/v1/knowledge/catalog/products", body, &out); err != nil {
+			die(err)
+		}
+		printValue(out)
+	},
+}
+
+var dpLinksCmd = &cobra.Command{
+	Use:   "links DP",
+	Short: "List knowledge bases linked to a data product",
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		var out any
-		if err := newClient().JSON(context.Background(), http.MethodPost, "/api/v1/data-products/"+dpIDArg(args[0])+"/materialize", map[string]any{}, &out); err != nil {
+		if err := newClient().GetJSON(context.Background(), "/api/v1/knowledge/catalog/products/"+dpIDArg(args[0])+"/knowledge-links", &out); err != nil {
+			die(err)
+		}
+		printValue(out)
+	},
+}
+
+var dpLinkCmd = &cobra.Command{
+	Use:   "link DP",
+	Short: "Link a knowledge base to a data product (and optionally set extract_config)",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		if strings.TrimSpace(dpLinkKnowledge) == "" {
+			dief("--knowledge is required")
+		}
+		body := map[string]any{
+			"materialize_on_reindex": dpLinkMatOn,
+		}
+		if dpLinkForce {
+			body["force"] = true
+		}
+		if strings.TrimSpace(dpLinkExtractCfg) != "" {
+			rawCfg := []byte(dpLinkExtractCfg)
+			if strings.HasPrefix(dpLinkExtractCfg, "@") {
+				var err error
+				rawCfg, err = os.ReadFile(strings.TrimPrefix(dpLinkExtractCfg, "@"))
+				if err != nil {
+					die(err)
+				}
+			}
+			var cfgObj any
+			if err := json.Unmarshal(rawCfg, &cfgObj); err != nil {
+				dief("invalid --extract-config json: %v", err)
+			}
+			body["extract_config"] = cfgObj
+		}
+		var out any
+		path := "/api/v1/knowledge/" + dpLinkKnowledge + "/data-products/" + dpIDArg(args[0])
+		if err := newClient().JSON(context.Background(), http.MethodPut, path, body, &out); err != nil {
+			die(err)
+		}
+		printValue(out)
+	},
+}
+
+var dpUnlinkCmd = &cobra.Command{
+	Use:   "unlink DP",
+	Short: "Remove a knowledge base link from a data product",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		if strings.TrimSpace(dpLinkKnowledge) == "" {
+			dief("--knowledge is required")
+		}
+		path := "/api/v1/knowledge/" + dpLinkKnowledge + "/data-products/" + dpIDArg(args[0])
+		if err := newClient().JSON(context.Background(), http.MethodDelete, path, nil, nil); err != nil {
+			die(err)
+		}
+		printValue(map[string]any{"unlinked": true})
+	},
+}
+
+var dpMaterializeCmd = &cobra.Command{
+	Use:   "materialize DP",
+	Short: "Enqueue record materialization (or --dry-run preview) for a data product",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		body := map[string]any{}
+		if strings.TrimSpace(dpMatKnowledge) != "" {
+			body["knowledge_id"] = strings.TrimSpace(dpMatKnowledge)
+		}
+		path := "/api/v1/data-products/" + dpIDArg(args[0]) + "/materialize"
+		if dpMatDryRun {
+			path += "?dry_run=true"
+		}
+		var out any
+		if err := newClient().JSON(context.Background(), http.MethodPost, path, body, &out); err != nil {
 			die(err)
 		}
 		printValue(out)
@@ -355,7 +470,16 @@ var dpPIISetCmd = &cobra.Command{
 
 func init() {
 	rootCmd.AddCommand(dataProductsCmd)
-	dataProductsCmd.AddCommand(dpRecordsCmd, dpMaterializeCmd, dpMetricContractCmd, dpCertifyCmd, dpPIICmd)
+	dataProductsCmd.AddCommand(dpCreateCmd, dpLinksCmd, dpLinkCmd, dpUnlinkCmd, dpRecordsCmd, dpMaterializeCmd, dpMetricContractCmd, dpCertifyCmd, dpPIICmd)
+	dpCreateCmd.Flags().StringVarP(&dpCreateFile, "file", "f", "", "Path to JSON payload for custom data product")
+	dpCreateCmd.Flags().StringVarP(&dpCreateData, "data", "d", "", "Inline JSON payload for custom data product")
+	dpLinkCmd.Flags().StringVar(&dpLinkKnowledge, "knowledge", "", "Knowledge base UUID")
+	dpLinkCmd.Flags().BoolVar(&dpLinkMatOn, "mat-on", false, "Enable materialize_on_reindex")
+	dpLinkCmd.Flags().StringVar(&dpLinkExtractCfg, "extract-config", "", "JSON object or @file path for extract_config")
+	dpLinkCmd.Flags().BoolVar(&dpLinkForce, "force", false, "Override key_normalize conflict check")
+	dpUnlinkCmd.Flags().StringVar(&dpLinkKnowledge, "knowledge", "", "Knowledge base UUID")
+	dpMaterializeCmd.Flags().StringVar(&dpMatKnowledge, "knowledge", "", "Optional knowledge base UUID (omit to target all linked KBs)")
+	dpMaterializeCmd.Flags().BoolVar(&dpMatDryRun, "dry-run", false, "Preview matched docs and projected row actions without writing")
 	dpPIICmd.AddCommand(dpPIIListCmd, dpPIISetCmd)
 	dpPIISetCmd.Flags().StringVar(&dpPIIHandling, "handling", "mask", "PII handling: allow|mask|redact|block")
 	dpPIISetCmd.Flags().StringVar(&dpPIIType, "pii-type", "custom", "PII type label")

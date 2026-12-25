@@ -86,7 +86,8 @@ func TestLoadCatalog(t *testing.T) {
 	}
 	if !seen["gm_list_data_products"] || !seen["gm_get_data_product"] || !seen["gm_certify_data_product"] ||
 		!seen["gm_reject_data_product"] || !seen["gm_run_knowledge_di"] ||
-		!seen["gm_accept_data_product_pending_field"] || !seen["gm_reject_data_product_pending_field"] {
+		!seen["gm_accept_data_product_pending_field"] || !seen["gm_reject_data_product_pending_field"] ||
+		!seen["gm_create_data_product"] || !seen["gm_link_knowledge_data_product"] || !seen["gm_materialize_data_product"] {
 		t.Fatal("expected Data Intelligence / data product gm_* tools in catalog")
 	}
 	if !seen["gm_runtime_snapshot"] || !seen["gm_prometheus_query"] {

@@ -54,7 +54,7 @@ func TestExtractRecordsViaLLMStub(t *testing.T) {
 		},
 	}
 	stub := &stubLLM{content: `{"records":[{"party_name":"Beta SA","amount_eur":42}]}`}
-	rows := extractRecordsViaLLM(context.Background(), stub, "test-model", schema, "contract.pdf", "Party: Beta SA. Total: 42 EUR.")
+	rows := extractRecordsViaLLM(context.Background(), stub, "test-model", schema, "contract.pdf", "Party: Beta SA. Total: 42 EUR.", "")
 	if len(rows) != 1 || rows[0]["party_name"] != "Beta SA" {
 		t.Fatalf("%#v", rows)
 	}
@@ -117,7 +117,7 @@ func TestMaterializeCoerceFalsePreservesIdentifiers(t *testing.T) {
 	if err != nil || len(llm) != 1 || llm[0]["sku"] != "7" {
 		t.Fatalf("llm=%#v err=%v", llm, err)
 	}
-	sys, user := buildMaterializeExtractPrompts(schema, "f.txt", "x")
+	sys, user := buildMaterializeExtractPrompts(schema, "f.txt", "x", "")
 	if !strings.Contains(sys, "verbatim") || !strings.Contains(user, `"verbatim":true`) {
 		t.Fatal("prompt must flag verbatim fields")
 	}

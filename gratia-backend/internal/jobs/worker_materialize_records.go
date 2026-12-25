@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -13,19 +14,51 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/metrics"
 	"gratia/internal/textgraphsvc"
+	platformtools "gratia/internal/tools/platform"
 
 	"github.com/google/uuid"
 )
 
+func init() {
+	platformtools.MaterializeLinkPreview = func(ctx context.Context, q *db.Queries, dp db.GratiaDataProduct, kid uuid.UUID) (any, error) {
+		return MaterializeLink(ctx, q, dp, kid, true, nil)
+	}
+}
+
 const (
 	materializeLLMTextMaxRunes = 12000
 	materializeLLMMaxRecords   = 50
+	dryRunMaxSample            = 10
+	dryRunMaxMatchedFiles      = 50
 )
 
 // MaterializeRecordsJobArgs is the background_jobs payload.
 type MaterializeRecordsJobArgs struct {
 	DataProductID string `json:"data_product_id"`
 	KnowledgeID   string `json:"knowledge_id"`
+}
+
+// MaterializeSample is one projected row returned by dry-run.
+type MaterializeSample struct {
+	ExternalKey string   `json:"external_key"`
+	Action      string   `json:"action"`
+	Fields      []string `json:"fields,omitempty"`
+}
+
+// MaterializeLinkResult summarizes one knowledge→DP materialization (real or dry-run).
+type MaterializeLinkResult struct {
+	KnowledgeID    string              `json:"knowledge_id"`
+	DocsTotal      int                 `json:"docs_total"`
+	DocsMatched    int                 `json:"docs_matched"`
+	DocsFiltered   int                 `json:"docs_filtered"`
+	MatchedFiles   []string            `json:"matched_files,omitempty"`
+	Inserted       int                 `json:"inserted"`
+	Updated        int                 `json:"updated"`
+	Unchanged      int                 `json:"unchanged"`
+	SkippedNoMatch int                 `json:"skipped_no_match"`
+	Skipped        int                 `json:"skipped"`
+	Fail           int                 `json:"fail"`
+	Sample         []MaterializeSample `json:"sample,omitempty"`
 }
 
 type materializeRecordsWorker struct {
@@ -64,67 +97,35 @@ func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
 	if err != nil {
 		return fmt.Errorf("%w: schema: %v", ErrPermanent, err)
 	}
+	res, err := MaterializeLink(ctx, w.q, dp, kid, false, w.llmClient())
+	if err != nil {
+		return err
+	}
 	rel := dp.RecordsRelation.String
 	if i := strings.LastIndex(rel, "."); i >= 0 {
 		rel = rel[i+1:]
 	}
 	store := dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema}
+	incomplete, _ := store.CountIncompleteRows(ctx)
 
-	docs, err := w.q.ListKnowledgeDocuments(ctx, kid)
-	if err != nil {
-		return fmt.Errorf("list docs: %w", err)
+	sum := materializeSummary{
+		KnowledgeID:    kid.String(),
+		OK:             res.Inserted + res.Updated,
+		Fail:           res.Fail,
+		Skipped:        res.Skipped + res.DocsFiltered + res.SkippedNoMatch,
+		FailClosed:     dp.FailClosed,
+		Inserted:       res.Inserted,
+		Updated:        res.Updated,
+		Unchanged:      res.Unchanged,
+		SkippedNoMatch: res.SkippedNoMatch,
+		SkippedFilter:  res.DocsFiltered,
+		IncompleteRows: incomplete,
 	}
-
-	llmClient := w.llmClient()
-	modelID := resolveEntityExtractionModel(ctx, w.q, "")
-
-	var sum materializeSummary
-	for _, doc := range docs {
-		if doc.Status != "ready" {
-			sum.Skipped++
-			continue
-		}
-		text := ""
-		if doc.ExtractedText.Valid {
-			text = doc.ExtractedText.String
-		}
-		if strings.TrimSpace(text) == "" {
-			sum.Skipped++
-			continue
-		}
-		records := extractRecordsFromDoc(doc, schema, text)
-		if records == nil && needsLLMExtract(doc.FileName) {
-			records = extractRecordsViaLLM(ctx, llmClient, modelID, schema, doc.FileName, text)
-		}
-		if len(records) == 0 {
-			sum.Fail++
-			continue
-		}
-		if len(records) > materializeLLMMaxRecords {
-			log.Printf("[MaterializeRecordsJob] truncate doc=%s records=%d→%d", doc.ID, len(records), materializeLLMMaxRecords)
-			records = records[:materializeLLMMaxRecords]
-		}
-		docID := doc.ID
-		for i, vals := range records {
-			ek := dataproducts.ExternalKeyFromValues(schema, vals, docID.String(), i)
-			if ek == "" {
-				sum.Skipped++
-				continue
-			}
-			if _, uerr := store.UpsertRecord(ctx, ek, vals, "ingest", &docID, nil); uerr != nil {
-				log.Printf("[MaterializeRecordsJob] upsert ek=%s: %v", ek, uerr)
-				sum.Fail++
-				continue
-			}
-			sum.OK++
-			metrics.IncDataProductRecordsWrite("ingest")
-		}
-	}
-	sum.FailClosed = dp.FailClosed
 	if raw, merr := json.Marshal(sum.withTime()); merr == nil {
 		_ = w.q.UpdateDataProductLastMaterialize(ctx, db.UpdateDataProductLastMaterializeParams{ID: dpID, LastMaterialize: raw})
 	}
-	log.Printf("[MaterializeRecordsJob] dp=%s knowledge=%s ok=%d fail=%d skipped=%d", dpID, kid, sum.OK, sum.Fail, sum.Skipped)
+	log.Printf("[MaterializeRecordsJob] dp=%s knowledge=%s inserted=%d updated=%d unchanged=%d skipped_no_match=%d skipped_filter=%d fail=%d incomplete=%d",
+		dpID, kid, res.Inserted, res.Updated, res.Unchanged, res.SkippedNoMatch, res.DocsFiltered, res.Fail, incomplete)
 	if verr := sum.verdict(); verr != nil {
 		metrics.IncDataProductMaterialize("fail")
 		return verr
@@ -133,14 +134,232 @@ func (w *materializeRecordsWorker) Work(ctx context.Context, job *Job) error {
 	return nil
 }
 
+// MaterializeLink runs extraction and upsert (or dry-run preview) for one knowledge→DP link.
+// When llmClient is nil, defaultExtractLLMClient() is used.
+func MaterializeLink(
+	ctx context.Context,
+	q *db.Queries,
+	dp db.GratiaDataProduct,
+	kid uuid.UUID,
+	dryRun bool,
+	llmClient textgraphsvc.LLMClient,
+) (MaterializeLinkResult, error) {
+	out := MaterializeLinkResult{KnowledgeID: kid.String()}
+	schema, err := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+	if err != nil {
+		return out, fmt.Errorf("%w: schema: %v", ErrPermanent, err)
+	}
+
+	var cfg dataproducts.ExtractConfig
+	multiKB := false
+	if links, lerr := q.ListDataProductKnowledgeLinks(ctx, dp.ID); lerr == nil {
+		multiKB = len(links) > 1
+		for _, l := range links {
+			if l.KnowledgeID == kid {
+				if parsed, perr := dataproducts.ParseExtractConfig(l.ExtractConfig); perr == nil {
+					cfg = parsed
+				}
+				break
+			}
+		}
+	}
+
+	scopedSchema := cfg.ScopedSchema(schema)
+	allowedFields := cfg.AllowedFieldSet(schema)
+	reqFields := cfg.RequiredFieldsForLink(schema)
+	keyNorm := cfg.EffectiveKeyNormalize(multiKB)
+	extractMode := cfg.EffectiveExtractMode()
+	enrichOnly := cfg.EffectiveMode() == dataproducts.LinkModeEnrichOnly
+
+	hasRelation := dp.RecordsRelation.Valid && strings.TrimSpace(dp.RecordsRelation.String) != ""
+	var store dataproducts.RecordStore
+	if hasRelation {
+		rel := dp.RecordsRelation.String
+		if i := strings.LastIndex(rel, "."); i >= 0 {
+			rel = rel[i+1:]
+		}
+		store = dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema}
+	} else if !dryRun {
+		return out, fmt.Errorf("%w: records relation not created", ErrPermanent)
+	}
+
+	docs, err := q.ListKnowledgeDocuments(ctx, kid)
+	if err != nil {
+		return out, fmt.Errorf("list docs: %w", err)
+	}
+	if llmClient == nil {
+		llmClient = defaultExtractLLMClient()
+	}
+	modelID := resolveEntityExtractionModel(ctx, q, "")
+
+	for _, doc := range docs {
+		out.DocsTotal++
+		if !cfg.MatchesDocFilter(doc.FileName) {
+			out.DocsFiltered++
+			continue
+		}
+		if doc.Status != "ready" {
+			out.Skipped++
+			continue
+		}
+		text := ""
+		if doc.ExtractedText.Valid {
+			text = doc.ExtractedText.String
+		}
+		if strings.TrimSpace(text) == "" {
+			out.Skipped++
+			continue
+		}
+		out.DocsMatched++
+		if len(out.MatchedFiles) < dryRunMaxMatchedFiles {
+			out.MatchedFiles = append(out.MatchedFiles, doc.FileName)
+		}
+
+		records := extractRecordsWithMode(ctx, llmClient, modelID, doc, scopedSchema, text, extractMode, cfg.MatchHint)
+		if len(records) == 0 {
+			out.Fail++
+			continue
+		}
+		if len(records) > materializeLLMMaxRecords {
+			log.Printf("[MaterializeRecordsJob] truncate doc=%s records=%d→%d", doc.ID, len(records), materializeLLMMaxRecords)
+			records = records[:materializeLLMMaxRecords]
+		}
+		docID := doc.ID
+		for i, rawVals := range records {
+			vals := filterAllowedValues(rawVals, allowedFields)
+			ek := dataproducts.ExternalKeyFromValuesNormalized(schema, vals, docID.String(), i, keyNorm)
+			if ek == "" {
+				out.Skipped++
+				continue
+			}
+			if missingRequired(vals, reqFields) {
+				out.Fail++
+				continue
+			}
+			var action string
+			if !hasRelation && dryRun {
+				if enrichOnly {
+					action = "skipped_no_match"
+				} else {
+					action = "inserted"
+				}
+			} else {
+				var uerr error
+				action, uerr = store.UpsertRecordIngest(ctx, ek, vals, &docID, dataproducts.IngestOpts{
+					AllowedFields: allowedFields,
+					EnrichOnly:    enrichOnly,
+					DryRun:        dryRun,
+				})
+				if uerr != nil {
+					log.Printf("[MaterializeRecordsJob] upsert ek=%s: %v", ek, uerr)
+					out.Fail++
+					continue
+				}
+			}
+			switch action {
+			case "inserted":
+				out.Inserted++
+				if !dryRun {
+					metrics.IncDataProductRecordsWrite("ingest")
+				}
+			case "updated":
+				out.Updated++
+				if !dryRun {
+					metrics.IncDataProductRecordsWrite("ingest")
+				}
+			case "skipped_no_match":
+				out.SkippedNoMatch++
+			default:
+				out.Unchanged++
+			}
+			if dryRun && len(out.Sample) < dryRunMaxSample {
+				out.Sample = append(out.Sample, MaterializeSample{
+					ExternalKey: ek,
+					Action:      action,
+					Fields:      sortedKeys(vals),
+				})
+			}
+		}
+	}
+	return out, nil
+}
+
+func extractRecordsWithMode(
+	ctx context.Context,
+	llmClient textgraphsvc.LLMClient,
+	modelID string,
+	doc db.GratiaKnowledgeDocument,
+	schema dataproducts.AttributeSchema,
+	text, extractMode, matchHint string,
+) []map[string]any {
+	switch extractMode {
+	case dataproducts.ExtractModeTabularStrict:
+		return extractRecordsFromDoc(doc, schema, text)
+	case dataproducts.ExtractModeLLMStructured:
+		return extractRecordsViaLLM(ctx, llmClient, modelID, schema, doc.FileName, text, matchHint)
+	default:
+		records := extractRecordsFromDoc(doc, schema, text)
+		if records == nil && needsLLMExtract(doc.FileName) {
+			records = extractRecordsViaLLM(ctx, llmClient, modelID, schema, doc.FileName, text, matchHint)
+		}
+		return records
+	}
+}
+
+func filterAllowedValues(vals map[string]any, allowed map[string]struct{}) map[string]any {
+	if allowed == nil {
+		return vals
+	}
+	out := make(map[string]any, len(vals))
+	for k, v := range vals {
+		kn := strings.ToLower(strings.TrimSpace(k))
+		if _, ok := allowed[kn]; ok {
+			out[kn] = v
+		}
+	}
+	return out
+}
+
+func missingRequired(vals map[string]any, reqFields []string) bool {
+	for _, f := range reqFields {
+		v, ok := vals[f]
+		if !ok || v == nil {
+			return true
+		}
+		if s, isStr := v.(string); isStr {
+			t := strings.TrimSpace(s)
+			if t == "" || t == "-" || t == "—" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func sortedKeys(m map[string]any) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // materializeSummary counts one run: OK upserts, Fail (upsert errors + ready docs yielding no
-// records), Skipped (not ready / empty text). Persisted to data_products.last_materialize.
+// records), Skipped (not ready / empty text / filtered / no_match). Persisted to data_products.last_materialize.
 type materializeSummary struct {
-	At         string `json:"at,omitempty"`
-	OK         int    `json:"ok"`
-	Fail       int    `json:"fail"`
-	Skipped    int    `json:"skipped"`
-	FailClosed bool   `json:"fail_closed"`
+	At             string `json:"at,omitempty"`
+	KnowledgeID    string `json:"knowledge_id,omitempty"`
+	OK             int    `json:"ok"`
+	Fail           int    `json:"fail"`
+	Skipped        int    `json:"skipped"`
+	FailClosed     bool   `json:"fail_closed"`
+	Inserted       int    `json:"inserted,omitempty"`
+	Updated        int    `json:"updated,omitempty"`
+	Unchanged      int    `json:"unchanged,omitempty"`
+	SkippedNoMatch int    `json:"skipped_no_match,omitempty"`
+	SkippedFilter  int    `json:"skipped_filter,omitempty"`
+	IncompleteRows int64  `json:"incomplete_rows,omitempty"`
 }
 
 func (m materializeSummary) withTime() materializeSummary {
@@ -194,7 +413,7 @@ func extractRecordsViaLLM(
 	client textgraphsvc.LLMClient,
 	modelID string,
 	schema dataproducts.AttributeSchema,
-	fileName, text string,
+	fileName, text, matchHint string,
 ) []map[string]any {
 	if client == nil {
 		log.Printf("[MaterializeRecordsJob] skip LLM extract file=%s: nil client", fileName)
@@ -205,7 +424,7 @@ func extractRecordsViaLLM(
 		return nil
 	}
 	trimmed := truncateRunes(text, materializeLLMTextMaxRunes)
-	sys, user := buildMaterializeExtractPrompts(schema, fileName, trimmed)
+	sys, user := buildMaterializeExtractPrompts(schema, fileName, trimmed, matchHint)
 	resp, err := client.Complete(ctx, textgraphsvc.CompletionRequest{
 		SystemPrompt: sys,
 		UserPrompt:   user,
@@ -225,7 +444,7 @@ func extractRecordsViaLLM(
 	return rows
 }
 
-func buildMaterializeExtractPrompts(schema dataproducts.AttributeSchema, fileName, text string) (system, user string) {
+func buildMaterializeExtractPrompts(schema dataproducts.AttributeSchema, fileName, text, matchHint string) (system, user string) {
 	type fieldSpec struct {
 		Name        string `json:"name"`
 		Type        string `json:"type"`
@@ -251,7 +470,11 @@ Return ONLY JSON: {"records":[ {...}, ... ]} with at most 50 objects.
 Each object may ONLY use the field names from the schema. Omit unknown keys.
 Do not invent values; skip a field if not present in the text. Use null only when required and truly unknown.
 Fields marked "verbatim" are identifiers: return them as JSON strings exactly as written (keep leading zeros).`
-	user = fmt.Sprintf("File: %s\nSchema fields:\n%s\n\nDocument text:\n%s", fileName, string(schemaJSON), text)
+	hintBlock := ""
+	if h := strings.TrimSpace(matchHint); h != "" {
+		hintBlock = "\nExtraction hint: " + h
+	}
+	user = fmt.Sprintf("File: %s%s\nSchema fields:\n%s\n\nDocument text:\n%s", fileName, hintBlock, string(schemaJSON), text)
 	return system, user
 }
 
@@ -261,7 +484,6 @@ func parseMaterializeLLMRecords(raw string, schema dataproducts.AttributeSchema)
 		Records []map[string]any `json:"records"`
 	}
 	if err := decodeUseNumber(stripped, &parsed); err != nil {
-		// Tolerate a bare array.
 		var arr []map[string]any
 		if err2 := decodeUseNumber(stripped, &arr); err2 != nil {
 			return nil, fmt.Errorf("json: %w", err)

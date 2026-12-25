@@ -28,7 +28,7 @@ func (q *Queries) DeleteKnowledgeDataProductLink(ctx context.Context, arg Delete
 }
 
 const listDataProductKnowledgeLinks = `-- name: ListDataProductKnowledgeLinks :many
-SELECT knowledge_id, data_product_id, materialize_on_reindex, created_at
+SELECT knowledge_id, data_product_id, materialize_on_reindex, created_at, extract_config
 FROM gratia.knowledge_data_products
 WHERE data_product_id = $1
 ORDER BY created_at ASC
@@ -48,6 +48,7 @@ func (q *Queries) ListDataProductKnowledgeLinks(ctx context.Context, dataProduct
 			&i.DataProductID,
 			&i.MaterializeOnReindex,
 			&i.CreatedAt,
+			&i.ExtractConfig,
 		); err != nil {
 			return nil, err
 		}
@@ -102,7 +103,7 @@ func (q *Queries) ListGlossaryByKnowledgeAnyStatus(ctx context.Context, knowledg
 }
 
 const listKnowledgeDataProductLinks = `-- name: ListKnowledgeDataProductLinks :many
-SELECT knowledge_id, data_product_id, materialize_on_reindex, created_at
+SELECT knowledge_id, data_product_id, materialize_on_reindex, created_at, extract_config
 FROM gratia.knowledge_data_products
 WHERE knowledge_id = $1
 ORDER BY created_at ASC
@@ -122,6 +123,7 @@ func (q *Queries) ListKnowledgeDataProductLinks(ctx context.Context, knowledgeID
 			&i.DataProductID,
 			&i.MaterializeOnReindex,
 			&i.CreatedAt,
+			&i.ExtractConfig,
 		); err != nil {
 			return nil, err
 		}
@@ -134,7 +136,7 @@ func (q *Queries) ListKnowledgeDataProductLinks(ctx context.Context, knowledgeID
 }
 
 const listMaterializeLinksForKnowledge = `-- name: ListMaterializeLinksForKnowledge :many
-SELECT kdp.knowledge_id, kdp.data_product_id, kdp.materialize_on_reindex, kdp.created_at
+SELECT kdp.knowledge_id, kdp.data_product_id, kdp.materialize_on_reindex, kdp.created_at, kdp.extract_config
 FROM gratia.knowledge_data_products kdp
 JOIN gratia.data_products dp ON dp.id = kdp.data_product_id
 WHERE kdp.knowledge_id = $1
@@ -158,6 +160,7 @@ func (q *Queries) ListMaterializeLinksForKnowledge(ctx context.Context, knowledg
 			&i.DataProductID,
 			&i.MaterializeOnReindex,
 			&i.CreatedAt,
+			&i.ExtractConfig,
 		); err != nil {
 			return nil, err
 		}
@@ -353,27 +356,35 @@ func (q *Queries) UpdateGlossaryPublish(ctx context.Context, arg UpdateGlossaryP
 }
 
 const upsertKnowledgeDataProductLink = `-- name: UpsertKnowledgeDataProductLink :one
-INSERT INTO gratia.knowledge_data_products (knowledge_id, data_product_id, materialize_on_reindex)
-VALUES ($1, $2, $3)
+INSERT INTO gratia.knowledge_data_products (knowledge_id, data_product_id, materialize_on_reindex, extract_config)
+VALUES ($1, $2, $3, COALESCE($4::jsonb, '{}'::jsonb))
 ON CONFLICT (knowledge_id, data_product_id) DO UPDATE SET
-    materialize_on_reindex = EXCLUDED.materialize_on_reindex
-RETURNING knowledge_id, data_product_id, materialize_on_reindex, created_at
+    materialize_on_reindex = EXCLUDED.materialize_on_reindex,
+    extract_config = COALESCE($4::jsonb, gratia.knowledge_data_products.extract_config)
+RETURNING knowledge_id, data_product_id, materialize_on_reindex, created_at, extract_config
 `
 
 type UpsertKnowledgeDataProductLinkParams struct {
 	KnowledgeID          uuid.UUID `db:"knowledge_id" json:"knowledgeId"`
 	DataProductID        uuid.UUID `db:"data_product_id" json:"dataProductId"`
 	MaterializeOnReindex bool      `db:"materialize_on_reindex" json:"materializeOnReindex"`
+	ExtractConfig        []byte    `db:"extract_config" json:"extractConfig"`
 }
 
 func (q *Queries) UpsertKnowledgeDataProductLink(ctx context.Context, arg UpsertKnowledgeDataProductLinkParams) (GratiaKnowledgeDataProduct, error) {
-	row := q.db.QueryRow(ctx, upsertKnowledgeDataProductLink, arg.KnowledgeID, arg.DataProductID, arg.MaterializeOnReindex)
+	row := q.db.QueryRow(ctx, upsertKnowledgeDataProductLink,
+		arg.KnowledgeID,
+		arg.DataProductID,
+		arg.MaterializeOnReindex,
+		arg.ExtractConfig,
+	)
 	var i GratiaKnowledgeDataProduct
 	err := row.Scan(
 		&i.KnowledgeID,
 		&i.DataProductID,
 		&i.MaterializeOnReindex,
 		&i.CreatedAt,
+		&i.ExtractConfig,
 	)
 	return i, err
 }

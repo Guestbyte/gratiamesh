@@ -41,6 +41,11 @@ func (s RecordStore) userColNames() []string {
 // ExternalKeyFromValues builds upsert key per plan: natural_key hash or document:index.
 // Empty string when natural_key is set but all parts are blank (caller should skip).
 func ExternalKeyFromValues(schema AttributeSchema, values map[string]any, documentID string, index int) string {
+	return ExternalKeyFromValuesNormalized(schema, values, documentID, index, KeyNormalizeNone)
+}
+
+// ExternalKeyFromValuesNormalized builds the upsert key applying keyNormalize to each natural_key part.
+func ExternalKeyFromValuesNormalized(schema AttributeSchema, values map[string]any, documentID string, index int, keyNormalize string) string {
 	if len(schema.NaturalKey) > 0 {
 		parts := make([]string, 0, len(schema.NaturalKey))
 		anySet := false
@@ -49,7 +54,7 @@ func ExternalKeyFromValues(schema AttributeSchema, values map[string]any, docume
 			if !isEmptyValue(v) {
 				anySet = true
 			}
-			parts = append(parts, fmt.Sprintf("%v", v))
+			parts = append(parts, NormalizeNaturalKey(v, keyNormalize))
 		}
 		if !anySet {
 			return ""
@@ -298,6 +303,154 @@ func (s RecordStore) UpsertRecord(ctx context.Context, externalKey string, value
 	return s.GetRecord(ctx, id, true)
 }
 
+// IngestOpts configures RecordStore.UpsertRecordIngest for multi-KB links.
+type IngestOpts struct {
+	AllowedFields map[string]struct{} // nil = all user fields allowed
+	EnrichOnly    bool                // true = never insert new rows or resurrect soft-deleted rows
+	DryRun        bool                // true = compute action without writing to DB
+}
+
+// UpsertRecordIngest performs an ingest-scoped upsert enforcing target_fields, enrich_only,
+// fill-empty, and override_fields. Returns "inserted" | "updated" | "skipped_no_match" | "unchanged".
+func (s RecordStore) UpsertRecordIngest(ctx context.Context, externalKey string, values map[string]any, documentID *uuid.UUID, opts IngestOpts) (string, error) {
+	tbl, err := s.table()
+	if err != nil {
+		return "", err
+	}
+	if externalKey == "" {
+		return "", fmt.Errorf("external_key required")
+	}
+	existing, err := s.getRecordInternal(ctx, externalKey, true, false)
+	if err != nil && err != pgx.ErrNoRows {
+		return "", err
+	}
+	userCols := s.userColNames()
+
+	if existing == nil {
+		if opts.EnrichOnly {
+			return "skipped_no_match", nil
+		}
+		if opts.DryRun {
+			return "inserted", nil
+		}
+		cols := []string{"external_key", "source", "created_by", "document_id"}
+		args := []any{externalKey, "ingest", nil, documentID}
+		for _, c := range userCols {
+			if opts.AllowedFields != nil {
+				if _, ok := opts.AllowedFields[c]; !ok {
+					continue
+				}
+			}
+			cols = append(cols, c)
+			args = append(args, values[c])
+		}
+		placeholders := make([]string, len(args))
+		for i := range args {
+			placeholders[i] = fmt.Sprintf("$%d", i+1)
+		}
+		sql := fmt.Sprintf(`INSERT INTO %s (%s) VALUES (%s)`, tbl, joinQuoted(cols), strings.Join(placeholders, ","))
+		if _, err := s.Pool.Exec(ctx, sql, args...); err != nil {
+			return "", fmt.Errorf("insert record: %w", err)
+		}
+		return "inserted", nil
+	}
+
+	if opts.EnrichOnly && existing["deleted_at"] != nil {
+		return "skipped_no_match", nil
+	}
+
+	overrides := map[string]struct{}{}
+	if arr, ok := existing["override_fields"].([]string); ok {
+		for _, o := range arr {
+			overrides[o] = struct{}{}
+		}
+	} else if arr, ok := existing["override_fields"].([]any); ok {
+		for _, o := range arr {
+			if str, ok := o.(string); ok {
+				overrides[str] = struct{}{}
+			}
+		}
+	}
+
+	setParts := []string{`updated_at = now()`, `source = 'ingest'`}
+	args := []any{}
+	argN := 1
+	wroteCol := false
+	for _, c := range userCols {
+		if opts.AllowedFields != nil {
+			if _, ok := opts.AllowedFields[c]; !ok {
+				continue
+			}
+		}
+		v, has := values[c]
+		if !has || isEmptyValue(v) {
+			continue
+		}
+		if _, locked := overrides[c]; locked {
+			continue
+		}
+		qi, _ := quoteIdent(c)
+		setParts = append(setParts, fmt.Sprintf("%s = $%d", qi, argN))
+		args = append(args, v)
+		argN++
+		wroteCol = true
+	}
+	reactivate := existing["deleted_at"] != nil && !opts.EnrichOnly
+	if !wroteCol && !reactivate {
+		return "unchanged", nil
+	}
+	if opts.DryRun {
+		return "updated", nil
+	}
+	if documentID != nil {
+		setParts = append(setParts, fmt.Sprintf("document_id = $%d", argN))
+		args = append(args, *documentID)
+		argN++
+		setParts = append(setParts, "source_missing = false")
+	}
+	if reactivate {
+		setParts = append(setParts, "deleted_at = NULL")
+	}
+	args = append(args, externalKey)
+	sql := fmt.Sprintf(`UPDATE %s SET %s WHERE external_key = $%d`, tbl, strings.Join(setParts, ", "), argN)
+	if _, err := s.Pool.Exec(ctx, sql, args...); err != nil {
+		return "", fmt.Errorf("update record: %w", err)
+	}
+	return "updated", nil
+}
+
+// CountIncompleteRows returns the number of alive rows missing any required user field.
+func (s RecordStore) CountIncompleteRows(ctx context.Context) (int64, error) {
+	tbl, err := s.table()
+	if err != nil {
+		return 0, err
+	}
+	var checks []string
+	for _, f := range UserFieldsExcludingSystem(s.Schema) {
+		if !f.Required {
+			continue
+		}
+		qi, qerr := quoteIdent(strings.ToLower(f.Name))
+		if qerr != nil {
+			continue
+		}
+		canon, _, _ := NormalizeType(f.Type)
+		if canon == "text" {
+			checks = append(checks, fmt.Sprintf("(%s IS NULL OR btrim(%s) = '')", qi, qi))
+		} else {
+			checks = append(checks, fmt.Sprintf("%s IS NULL", qi))
+		}
+	}
+	if len(checks) == 0 {
+		return 0, nil
+	}
+	var n int64
+	sql := fmt.Sprintf(`SELECT COUNT(*) FROM %s WHERE deleted_at IS NULL AND (%s)`, tbl, strings.Join(checks, " OR "))
+	if err := s.Pool.QueryRow(ctx, sql).Scan(&n); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
 // SoftDelete sets deleted_at.
 func (s RecordStore) SoftDelete(ctx context.Context, idOrKey string) error {
 	tbl, err := s.table()

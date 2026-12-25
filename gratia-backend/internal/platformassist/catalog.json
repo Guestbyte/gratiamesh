@@ -5413,6 +5413,122 @@
           ]
         }
       }
+    },
+    {
+      "name": "gm_create_data_product",
+      "description": "Create a custom schema-first data product in draft status with attribute_schema and optional knowledge_ids. Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.create",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Unique slug/name of the data product"
+            },
+            "display_name": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "description": "entity|event|tabular|document|metric|relationship|rule (default entity)"
+            },
+            "owner_function": {
+              "type": "string"
+            },
+            "knowledge_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Knowledge base UUIDs to link"
+            },
+            "records_enabled": {
+              "type": "boolean"
+            },
+            "attribute_schema": {
+              "type": "object",
+              "description": "{version, natural_key, fields:[{name,type,required,coerce,...}]}"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_link_knowledge_data_product",
+      "description": "Link a knowledge base to a data product and configure materialize_on_reindex and extract_config (target_fields, file_globs, filename_regex, extract_mode, match_hint, mode, key_normalize). Requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.link",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "knowledge_id": {
+              "type": "string"
+            },
+            "data_product_id": {
+              "type": "string"
+            },
+            "materialize_on_reindex": {
+              "type": "boolean"
+            },
+            "extract_config": {
+              "type": "object",
+              "description": "{target_fields, file_globs, filename_regex, extract_mode, match_hint, mode, key_normalize}"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "knowledge_id",
+            "data_product_id",
+            "confirm"
+          ]
+        }
+      }
+    },
+    {
+      "name": "gm_materialize_data_product",
+      "description": "Preview (dry_run=true, default) or enqueue record materialization for a data product across one or all linked knowledge bases. Setting dry_run=false requires confirm=true.",
+      "enabled": true,
+      "config": {
+        "action": "data_products.materialize",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "data_product_id": {
+              "type": "string"
+            },
+            "knowledge_id": {
+              "type": "string",
+              "description": "Optional KB UUID; omit to target all linked KBs"
+            },
+            "dry_run": {
+              "type": "boolean",
+              "description": "Default true (preview without writing)"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Required when dry_run=false"
+            }
+          },
+          "required": [
+            "data_product_id"
+          ]
+        }
+      }
     }
   ],
   "agent": {

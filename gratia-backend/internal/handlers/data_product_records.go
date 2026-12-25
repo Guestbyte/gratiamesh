@@ -15,6 +15,7 @@ import (
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/jobs"
 	"gratia/internal/metrics"
 	"gratia/internal/resourceacl"
 
@@ -558,13 +559,58 @@ func UpsertKnowledgeDataProductLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		MaterializeOnReindex bool `json:"materialize_on_reindex"`
+		MaterializeOnReindex bool             `json:"materialize_on_reindex"`
+		ExtractConfig        *json.RawMessage `json:"extract_config,omitempty"`
+		Force                bool             `json:"force,omitempty"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
+
+	var cfgBytes []byte
+	var warnings []string
+	if req.ExtractConfig != nil {
+		dp, derr := q.GetDataProductByID(ctx, pid)
+		if derr != nil {
+			http.NotFound(w, r)
+			return
+		}
+		schema, _ := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+		cfg, perr := dataproducts.ParseExtractConfig(*req.ExtractConfig)
+		if perr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, perr.Error())
+			return
+		}
+		if verr := dataproducts.ValidateExtractConfig(cfg, schema); verr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+			return
+		}
+		if existingLinks, lerr := q.ListDataProductKnowledgeLinks(ctx, pid); lerr == nil {
+			for _, other := range existingLinks {
+				if other.KnowledgeID == kid {
+					continue
+				}
+				otherCfg, _ := dataproducts.ParseExtractConfig(other.ExtractConfig)
+				if cfg.KeyNormalize != "" && otherCfg.KeyNormalize != "" && cfg.KeyNormalize != otherCfg.KeyNormalize && !req.Force {
+					httpx.WriteError(w, http.StatusConflict, "key_normalize conflicts with another linked knowledge base; pass force=true to override")
+					return
+				}
+				if overlaps := dataproducts.FindFieldOverlaps(cfg, otherCfg, schema.NaturalKey); len(overlaps) > 0 {
+					warnings = append(warnings, "overlapping target_fields with knowledge "+other.KnowledgeID.String()+": "+strings.Join(overlaps, ", "))
+				}
+			}
+		}
+		var merr error
+		cfgBytes, merr = dataproducts.MarshalExtractConfig(cfg)
+		if merr != nil {
+			httpx.WriteInternalError(w, "handlers/kdp-link-cfg", merr)
+			return
+		}
+	}
+
 	row, err := q.UpsertKnowledgeDataProductLink(ctx, db.UpsertKnowledgeDataProductLinkParams{
 		KnowledgeID:          kid,
 		DataProductID:        pid,
 		MaterializeOnReindex: req.MaterializeOnReindex,
+		ExtractConfig:        cfgBytes,
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/kdp-link", err)
@@ -575,12 +621,25 @@ func UpsertKnowledgeDataProductLink(w http.ResponseWriter, r *http.Request) {
 		ResourceID: kid.String(), Summary: "linked data product",
 		Detail: map[string]any{"data_product_id": pid, "materialize_on_reindex": req.MaterializeOnReindex},
 	})
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+	resp := kdpLinkToMap(row)
+	if len(warnings) > 0 {
+		resp["warnings"] = warnings
+	}
+	httpx.WriteJSON(w, http.StatusOK, resp)
+}
+
+func kdpLinkToMap(row db.GratiaKnowledgeDataProduct) map[string]any {
+	var cfg any = map[string]any{}
+	if len(row.ExtractConfig) > 0 {
+		_ = json.Unmarshal(row.ExtractConfig, &cfg)
+	}
+	return map[string]any{
 		"knowledge_id":           row.KnowledgeID,
 		"data_product_id":        row.DataProductID,
 		"materialize_on_reindex": row.MaterializeOnReindex,
+		"extract_config":         cfg,
 		"created_at":             pgJSONTime(row.CreatedAt),
-	})
+	}
 }
 
 // DeleteKnowledgeDataProductLink DELETE
@@ -606,7 +665,7 @@ func DeleteKnowledgeDataProductLink(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// ListKnowledgeDataProductLinks GET
+// ListKnowledgeDataProductLinks GET /api/v1/knowledge/{id}/data-products
 func ListKnowledgeDataProductLinks(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := db.New(db.Pool)
@@ -622,17 +681,37 @@ func ListKnowledgeDataProductLinks(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]map[string]any, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, map[string]any{
-			"knowledge_id":           row.KnowledgeID,
-			"data_product_id":        row.DataProductID,
-			"materialize_on_reindex": row.MaterializeOnReindex,
-			"created_at":             pgJSONTime(row.CreatedAt),
-		})
+		items = append(items, kdpLinkToMap(row))
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-// MaterializeDataProductNow POST /api/v1/data-products/{id}/materialize
+// ListDataProductKnowledgeLinks GET /api/v1/knowledge/catalog/products/{pid}/knowledge-links
+func ListDataProductKnowledgeLinks(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	pid, err := uuid.Parse(chi.URLParam(r, "pid"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid product id")
+		return
+	}
+	rows, err := q.ListDataProductKnowledgeLinks(ctx, pid)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/dp-kdp-list", err)
+		return
+	}
+	items := make([]map[string]any, 0, len(rows))
+	for _, row := range rows {
+		m := kdpLinkToMap(row)
+		if kb, kerr := q.GetKnowledgeByID(ctx, row.KnowledgeID); kerr == nil {
+			m["knowledge_name"] = kb.Name
+		}
+		items = append(items, m)
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+// MaterializeDataProductNow POST /api/v1/data-products/{id}/materialize[?dry_run=true]
 func MaterializeDataProductNow(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := db.New(db.Pool)
@@ -643,14 +722,52 @@ func MaterializeDataProductNow(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		KnowledgeID *uuid.UUID `json:"knowledge_id"`
+		DryRun      bool       `json:"dry_run,omitempty"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&req)
-	jobID, err := enqueueMaterializeRecords(ctx, q, id, req.KnowledgeID)
+	dryRun := req.DryRun || strings.EqualFold(r.URL.Query().Get("dry_run"), "true")
+	if dryRun {
+		dp, derr := q.GetDataProductByID(ctx, id)
+		if derr != nil {
+			http.NotFound(w, r)
+			return
+		}
+		var targets []uuid.UUID
+		if req.KnowledgeID != nil {
+			targets = []uuid.UUID{*req.KnowledgeID}
+		} else {
+			if links, lerr := q.ListDataProductKnowledgeLinks(ctx, id); lerr == nil {
+				for _, l := range links {
+					targets = append(targets, l.KnowledgeID)
+				}
+			}
+			if len(targets) == 0 && dp.KnowledgeID.Valid {
+				targets = []uuid.UUID{dp.KnowledgeID.UUID}
+			}
+		}
+		if len(targets) == 0 {
+			httpx.WriteError(w, http.StatusBadRequest, "knowledge_id required for dry-run")
+			return
+		}
+		results := make([]jobs.MaterializeLinkResult, 0, len(targets))
+		for _, kid := range targets {
+			res, merr := jobs.MaterializeLink(ctx, q, dp, kid, true, nil)
+			if merr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, merr.Error())
+				return
+			}
+			results = append(results, res)
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"dry_run": true, "links": results})
+		return
+	}
+
+	jobIDs, err := enqueueMaterializeRecordsAll(ctx, q, id, req.KnowledgeID)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{"job_id": jobID})
+	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{"job_id": jobIDs[0], "job_ids": jobIDs})
 }
 
 func relationLeaf(rel string) string {
