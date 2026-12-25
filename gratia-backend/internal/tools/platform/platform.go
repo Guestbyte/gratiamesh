@@ -236,6 +236,11 @@ func actionRequiredPerm(action string) string {
 			return rbac.PermEvalRead
 		}
 		return rbac.PermEvalManage
+	case strings.HasPrefix(action, "glossary."):
+		if action == "glossary.list" || action == "glossary.get" {
+			return "knowledge.read"
+		}
+		return "knowledge.findings_manage"
 	case strings.HasPrefix(action, "data_products."):
 		switch action {
 		case "data_products.list", "data_products.get":

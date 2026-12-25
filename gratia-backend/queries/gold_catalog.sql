@@ -227,3 +227,43 @@ FROM gratia.data_lineage dl
 JOIN gratia.data_products dp ON dp.id = dl.data_product_id
 WHERE dp.knowledge_id = $1
 ORDER BY dl.created_at DESC;
+
+-- name: ListGlossaryFiltered :many
+SELECT * FROM gratia.glossary
+WHERE (sqlc.narg('status')::text IS NULL OR status = sqlc.narg('status'))
+  AND (sqlc.narg('knowledge_id')::uuid IS NULL OR knowledge_id = sqlc.narg('knowledge_id'))
+ORDER BY term ASC;
+
+-- name: InsertGlossaryTerm :one
+INSERT INTO gratia.glossary (
+    term, definition, synonyms, context, knowledge_id, data_product_id,
+    owner_function, status, approved_by, approved_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+)
+RETURNING *;
+
+-- name: UpdateGlossaryTerm :one
+UPDATE gratia.glossary
+SET term = COALESCE(sqlc.narg('term'), term),
+    definition = COALESCE(sqlc.narg('definition'), definition),
+    synonyms = COALESCE(sqlc.narg('synonyms'), synonyms),
+    context = CASE WHEN sqlc.arg('clear_context')::boolean THEN NULL ELSE COALESCE(sqlc.narg('context'), context) END,
+    knowledge_id = CASE WHEN sqlc.arg('clear_knowledge')::boolean THEN NULL ELSE COALESCE(sqlc.narg('knowledge_id'), knowledge_id) END,
+    data_product_id = CASE WHEN sqlc.arg('clear_data_product')::boolean THEN NULL ELSE COALESCE(sqlc.narg('data_product_id'), data_product_id) END,
+    owner_function = CASE WHEN sqlc.arg('clear_owner_function')::boolean THEN NULL ELSE COALESCE(sqlc.narg('owner_function'), owner_function) END,
+    status = COALESCE(sqlc.narg('status'), status),
+    approved_by = COALESCE(sqlc.narg('approved_by'), approved_by),
+    approved_at = COALESCE(sqlc.narg('approved_at'), approved_at),
+    updated_at = now()
+WHERE id = sqlc.arg('id')
+RETURNING *;
+
+-- name: DeleteGlossaryTerm :execrows
+DELETE FROM gratia.glossary WHERE id = $1;
+
+-- name: ListAgentsByGlossary :many
+SELECT id, name, enabled FROM gratia.agents
+WHERE $1::uuid = ANY(glossary_ids)
+   OR (draft_config IS NOT NULL AND draft_config->'glossary_ids' ? $1::uuid::text)
+ORDER BY name;

@@ -599,6 +599,18 @@ type GratiaDataProductReconciliation struct {
 	Notes         pgtype.Text        `db:"notes" json:"notes"`
 }
 
+type GratiaDataProductRowRule struct {
+	ID            uuid.UUID          `db:"id" json:"id"`
+	DataProductID uuid.UUID          `db:"data_product_id" json:"dataProductId"`
+	SubjectType   string             `db:"subject_type" json:"subjectType"`
+	SubjectID     uuid.NullUUID      `db:"subject_id" json:"subjectId"`
+	ColumnName    string             `db:"column_name" json:"columnName"`
+	Operator      string             `db:"operator" json:"operator"`
+	Value         pgtype.Text        `db:"value" json:"value"`
+	ValueRef      pgtype.Text        `db:"value_ref" json:"valueRef"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 // Product retention in days. 0 keeps the rows. Jobs stay on app_settings.job_retention_days.
 type GratiaDataRetention struct {
 	ID         bool               `db:"id" json:"id"`
@@ -774,8 +786,9 @@ type GratiaEvalRun struct {
 	CreatedBy        uuid.NullUUID      `db:"created_by" json:"createdBy"`
 	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	// Agent live_version_number at run creation (null for llm targets / legacy rows).
-	TargetAgentVersion pgtype.Int4   `db:"target_agent_version" json:"targetAgentVersion"`
-	RunAsUserID        uuid.NullUUID `db:"run_as_user_id" json:"runAsUserId"`
+	TargetAgentVersion pgtype.Int4 `db:"target_agent_version" json:"targetAgentVersion"`
+	// Optional user impersonated during eval execution instead of created_by (for RBAC verification).
+	RunAsUserID uuid.NullUUID `db:"run_as_user_id" json:"runAsUserId"`
 }
 
 // Per-case agent response and judge scores for an eval run.
@@ -1002,12 +1015,13 @@ type GratiaKnowledgeDocument struct {
 	StorageKey    pgtype.Text `db:"storage_key" json:"storageKey"`
 	ExtractedText pgtype.Text `db:"extracted_text" json:"extractedText"`
 	// pending|extracting|embedding|ready|error|skipped. skipped = omitted (e.g. auto + Tika off + MIME not internal-capable).
-	Status     string             `db:"status" json:"status"`
-	SourceURI  pgtype.Text        `db:"source_uri" json:"sourceUri"`
-	ErrorCount int32              `db:"error_count" json:"errorCount"`
-	LastError  pgtype.Text        `db:"last_error" json:"lastError"`
-	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	UpdatedAt  pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	Status        string             `db:"status" json:"status"`
+	SourceURI     pgtype.Text        `db:"source_uri" json:"sourceUri"`
+	ErrorCount    int32              `db:"error_count" json:"errorCount"`
+	LastError     pgtype.Text        `db:"last_error" json:"lastError"`
+	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt     pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+	AllowedGroups []uuid.UUID        `db:"allowed_groups" json:"allowedGroups"`
 }
 
 type GratiaKnowledgeGraphChunkLink struct {
@@ -1493,6 +1507,7 @@ type GratiaPiiRegistry struct {
 	Confidence    float32            `db:"confidence" json:"confidence"`
 	Handling      string             `db:"handling" json:"handling"`
 	CreatedAt     pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UnmaskGroups  []uuid.UUID        `db:"unmask_groups" json:"unmaskGroups"`
 }
 
 // Optional allow-list. No rows means the existing role permission is enough.
@@ -1503,7 +1518,8 @@ type GratiaResourceAcl struct {
 	SubjectType  string             `db:"subject_type" json:"subjectType"`
 	SubjectID    uuid.UUID          `db:"subject_id" json:"subjectId"`
 	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	AccessLevel  string             `db:"access_level" json:"accessLevel"`
+	// Access level granted by this allow-list entry: read (default) or write (implies read).
+	AccessLevel string `db:"access_level" json:"accessLevel"`
 }
 
 type GratiaResponseRecord struct {

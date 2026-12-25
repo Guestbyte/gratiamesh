@@ -219,6 +219,7 @@ type Querier interface {
 	DeleteEvalDataset(ctx context.Context, id uuid.UUID) error
 	DeleteEvalSuite(ctx context.Context, id uuid.UUID) error
 	DeleteFailedJob(ctx context.Context, id uuid.UUID) error
+	DeleteGlossaryTerm(ctx context.Context, id uuid.UUID) (int64, error)
 	DeleteGraphEdge(ctx context.Context, arg DeleteGraphEdgeParams) error
 	DeleteGraphNode(ctx context.Context, arg DeleteGraphNodeParams) error
 	DeleteInactiveVaultSecretVersions(ctx context.Context, secretID uuid.UUID) error
@@ -393,6 +394,7 @@ type Querier interface {
 	InsertDataLineage(ctx context.Context, arg InsertDataLineageParams) (GratiaDataLineage, error)
 	InsertDataProduct(ctx context.Context, arg InsertDataProductParams) (GratiaDataProduct, error)
 	InsertFailedJob(ctx context.Context, arg InsertFailedJobParams) (GratiaFailedJob, error)
+	InsertGlossaryTerm(ctx context.Context, arg InsertGlossaryTermParams) (GratiaGlossary, error)
 	InsertGraphChunkLink(ctx context.Context, arg InsertGraphChunkLinkParams) error
 	InsertGraphEdge(ctx context.Context, arg InsertGraphEdgeParams) (GratiaKnowledgeGraphEdge, error)
 	InsertGraphMutation(ctx context.Context, arg InsertGraphMutationParams) (GratiaKnowledgeGraphMutation, error)
@@ -425,6 +427,7 @@ type Querier interface {
 	ListAgentVersions(ctx context.Context, agentID uuid.UUID) ([]GratiaAgentVersion, error)
 	ListAgents(ctx context.Context, arg ListAgentsParams) ([]GratiaAgent, error)
 	ListAgentsByDataProduct(ctx context.Context, dollar_1 uuid.UUID) ([]ListAgentsByDataProductRow, error)
+	ListAgentsByGlossary(ctx context.Context, dollar_1 uuid.UUID) ([]ListAgentsByGlossaryRow, error)
 	ListAgentsForLLM(ctx context.Context, llmID uuid.NullUUID) ([]ListAgentsForLLMRow, error)
 	ListAlertFirings(ctx context.Context, arg ListAlertFiringsParams) ([]GratiaAlertFiring, error)
 	ListAlertFiringsForResource(ctx context.Context, arg ListAlertFiringsForResourceParams) ([]GratiaAlertFiring, error)
@@ -496,6 +499,7 @@ type Querier interface {
 	ListFeedbackByUserAndMessageIDs(ctx context.Context, arg ListFeedbackByUserAndMessageIDsParams) ([]GratiaFeedback, error)
 	ListGlossaryByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GratiaGlossary, error)
 	ListGlossaryByKnowledgeAnyStatus(ctx context.Context, knowledgeID uuid.NullUUID) ([]GratiaGlossary, error)
+	ListGlossaryFiltered(ctx context.Context, arg ListGlossaryFilteredParams) ([]GratiaGlossary, error)
 	ListGraphEdges(ctx context.Context, arg ListGraphEdgesParams) ([]GratiaKnowledgeGraphEdge, error)
 	ListGraphEdgesForRender(ctx context.Context, knowledgeID uuid.UUID) ([]ListGraphEdgesForRenderRow, error)
 	ListGraphKnowledgeIDsLinkedTo(ctx context.Context, sourceID uuid.UUID) ([]uuid.UUID, error)
@@ -723,6 +727,7 @@ type Querier interface {
 	UpdateEvalSuiteSchedule(ctx context.Context, arg UpdateEvalSuiteScheduleParams) (GratiaEvalSuite, error)
 	UpdateEvalSuiteTargetOverrides(ctx context.Context, arg UpdateEvalSuiteTargetOverridesParams) (GratiaEvalSuite, error)
 	UpdateGlossaryPublish(ctx context.Context, arg UpdateGlossaryPublishParams) (GratiaGlossary, error)
+	UpdateGlossaryTerm(ctx context.Context, arg UpdateGlossaryTermParams) (GratiaGlossary, error)
 	UpdateGraphKnowledgeSettings(ctx context.Context, arg UpdateGraphKnowledgeSettingsParams) (GratiaKnowledge, error)
 	UpdateGraphMutationStatus(ctx context.Context, arg UpdateGraphMutationStatusParams) error
 	UpdateGraphNode(ctx context.Context, arg UpdateGraphNodeParams) (GratiaKnowledgeGraphNode, error)

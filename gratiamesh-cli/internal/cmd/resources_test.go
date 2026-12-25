@@ -35,3 +35,24 @@ func TestLookupConnectionsAndSQLIngest(t *testing.T) {
 		t.Fatalf("sql-ingest path=%q", spec.ListPath)
 	}
 }
+
+func TestLookupGlossaryResource(t *testing.T) {
+	for _, alias := range []string{"glossary", "glossaries"} {
+		spec, err := lookupResource(alias)
+		if err != nil {
+			t.Fatalf("%s: %v", alias, err)
+		}
+		if spec.ListPath != "/api/v1/knowledge/catalog/glossary?status=all" {
+			t.Fatalf("listPath=%q", spec.ListPath)
+		}
+		if spec.createPath() != "/api/v1/knowledge/catalog/glossary" {
+			t.Fatalf("createPath=%q", spec.createPath())
+		}
+		if spec.idPath("abc") != "/api/v1/knowledge/catalog/glossary/abc" {
+			t.Fatalf("idPath=%q", spec.idPath("abc"))
+		}
+		if spec.updateMethod() != "PATCH" {
+			t.Fatalf("updateMethod=%q", spec.updateMethod())
+		}
+	}
+}

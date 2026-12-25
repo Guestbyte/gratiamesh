@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"gratia/internal/audit"
 	"gratia/internal/auth"
@@ -652,76 +651,6 @@ func MaterializeDataProductNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusAccepted, map[string]any{"job_id": jobID})
-}
-
-// PublishGlossary POST /api/v1/knowledge/catalog/glossary/{gid}/publish
-func PublishGlossary(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	q := db.New(db.Pool)
-	gid, err := uuid.Parse(chi.URLParam(r, "gid"))
-	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
-		return
-	}
-	var req struct {
-		Definition    *string  `json:"definition"`
-		Synonyms      []string `json:"synonyms"`
-		OwnerFunction *string  `json:"owner_function"`
-		Context       *string  `json:"context"`
-		DataProductID *string  `json:"data_product_id"`
-	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
-	params := db.UpdateGlossaryPublishParams{
-		ID:     gid,
-		Status: "production",
-	}
-	if req.Definition != nil {
-		params.Definition = pgtype.Text{String: *req.Definition, Valid: true}
-	}
-	if req.Synonyms != nil {
-		params.Synonyms = req.Synonyms
-	}
-	if req.OwnerFunction != nil {
-		params.OwnerFunction = pgtype.Text{String: *req.OwnerFunction, Valid: true}
-	}
-	if req.Context != nil {
-		params.Context = pgtype.Text{String: *req.Context, Valid: true}
-	}
-	if req.DataProductID != nil {
-		raw := strings.TrimSpace(*req.DataProductID)
-		if raw == "" {
-			params.DataProductID = uuid.NullUUID{}
-		} else if dpID, perr := uuid.Parse(raw); perr == nil {
-			params.DataProductID = uuid.NullUUID{UUID: dpID, Valid: true}
-		} else {
-			httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_id")
-			return
-		}
-	}
-	if us, err := auth.CurrentUserID(ctx); err == nil {
-		if uid, perr := uuid.Parse(us); perr == nil {
-			params.ApprovedBy = uuid.NullUUID{UUID: uid, Valid: true}
-			params.ApprovedAt = pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
-		}
-	}
-	row, err := q.UpdateGlossaryPublish(ctx, params)
-	if err != nil {
-		httpx.WriteInternalError(w, "handlers/glossary-publish", err)
-		return
-	}
-	audit.Record(ctx, q, audit.Event{
-		Action: "glossary.publish", ResourceType: "glossary",
-		ResourceID: gid.String(), Summary: "published glossary term",
-	})
-	out := map[string]any{
-		"id": row.ID, "term": row.Term, "definition": row.Definition,
-		"status": row.Status, "synonyms": row.Synonyms,
-		"owner_function": pgJSONText(row.OwnerFunction),
-	}
-	if row.DataProductID.Valid {
-		out["data_product_id"] = row.DataProductID.UUID.String()
-	}
-	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func relationLeaf(rel string) string {

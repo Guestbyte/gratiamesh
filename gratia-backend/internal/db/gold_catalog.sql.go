@@ -25,6 +25,18 @@ func (q *Queries) CountProductionGlossaryByDataProduct(ctx context.Context, data
 	return count, err
 }
 
+const deleteGlossaryTerm = `-- name: DeleteGlossaryTerm :execrows
+DELETE FROM gratia.glossary WHERE id = $1
+`
+
+func (q *Queries) DeleteGlossaryTerm(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteGlossaryTerm, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getDataProductByID = `-- name: GetDataProductByID :one
 SELECT id, name, display_name, description, version, status, kind, owner_function, owner_user_id, formula, grain, anchors, source_type, source_config, knowledge_id, pii_handling, created_at, updated_at, quality_rules, last_checked_at, validation_status, attribute_schema, records_enabled, records_relation, product_key, pending_fields, consumption_policy, fail_closed, last_materialize FROM gratia.data_products WHERE id = $1
 `
@@ -141,7 +153,7 @@ func (q *Queries) GetGlossaryByID(ctx context.Context, id uuid.UUID) (GratiaGlos
 }
 
 const getPiiRegistryByID = `-- name: GetPiiRegistryByID :one
-SELECT id, knowledge_id, data_product_id, column_name, pii_type, detected_by, confidence, handling, created_at FROM gratia.pii_registry WHERE id = $1
+SELECT id, knowledge_id, data_product_id, column_name, pii_type, detected_by, confidence, handling, created_at, unmask_groups FROM gratia.pii_registry WHERE id = $1
 `
 
 func (q *Queries) GetPiiRegistryByID(ctx context.Context, id uuid.UUID) (GratiaPiiRegistry, error) {
@@ -157,6 +169,7 @@ func (q *Queries) GetPiiRegistryByID(ctx context.Context, id uuid.UUID) (GratiaP
 		&i.Confidence,
 		&i.Handling,
 		&i.CreatedAt,
+		&i.UnmaskGroups,
 	)
 	return i, err
 }
@@ -277,6 +290,61 @@ func (q *Queries) InsertDataProduct(ctx context.Context, arg InsertDataProductPa
 	return i, err
 }
 
+const insertGlossaryTerm = `-- name: InsertGlossaryTerm :one
+INSERT INTO gratia.glossary (
+    term, definition, synonyms, context, knowledge_id, data_product_id,
+    owner_function, status, approved_by, approved_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+)
+RETURNING id, term, definition, synonyms, context, knowledge_id, data_product_id, owner_function, status, approved_by, approved_at, created_at, updated_at
+`
+
+type InsertGlossaryTermParams struct {
+	Term          string             `db:"term" json:"term"`
+	Definition    string             `db:"definition" json:"definition"`
+	Synonyms      []string           `db:"synonyms" json:"synonyms"`
+	Context       pgtype.Text        `db:"context" json:"context"`
+	KnowledgeID   uuid.NullUUID      `db:"knowledge_id" json:"knowledgeId"`
+	DataProductID uuid.NullUUID      `db:"data_product_id" json:"dataProductId"`
+	OwnerFunction pgtype.Text        `db:"owner_function" json:"ownerFunction"`
+	Status        string             `db:"status" json:"status"`
+	ApprovedBy    uuid.NullUUID      `db:"approved_by" json:"approvedBy"`
+	ApprovedAt    pgtype.Timestamptz `db:"approved_at" json:"approvedAt"`
+}
+
+func (q *Queries) InsertGlossaryTerm(ctx context.Context, arg InsertGlossaryTermParams) (GratiaGlossary, error) {
+	row := q.db.QueryRow(ctx, insertGlossaryTerm,
+		arg.Term,
+		arg.Definition,
+		arg.Synonyms,
+		arg.Context,
+		arg.KnowledgeID,
+		arg.DataProductID,
+		arg.OwnerFunction,
+		arg.Status,
+		arg.ApprovedBy,
+		arg.ApprovedAt,
+	)
+	var i GratiaGlossary
+	err := row.Scan(
+		&i.ID,
+		&i.Term,
+		&i.Definition,
+		&i.Synonyms,
+		&i.Context,
+		&i.KnowledgeID,
+		&i.DataProductID,
+		&i.OwnerFunction,
+		&i.Status,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const insertPiiRegistry = `-- name: InsertPiiRegistry :one
 INSERT INTO gratia.pii_registry (
     knowledge_id, data_product_id, column_name, pii_type,
@@ -284,7 +352,7 @@ INSERT INTO gratia.pii_registry (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7
 )
-RETURNING id, knowledge_id, data_product_id, column_name, pii_type, detected_by, confidence, handling, created_at
+RETURNING id, knowledge_id, data_product_id, column_name, pii_type, detected_by, confidence, handling, created_at, unmask_groups
 `
 
 type InsertPiiRegistryParams struct {
@@ -318,6 +386,7 @@ func (q *Queries) InsertPiiRegistry(ctx context.Context, arg InsertPiiRegistryPa
 		&i.Confidence,
 		&i.Handling,
 		&i.CreatedAt,
+		&i.UnmaskGroups,
 	)
 	return i, err
 }
@@ -343,6 +412,39 @@ func (q *Queries) ListAgentsByDataProduct(ctx context.Context, dollar_1 uuid.UUI
 	items := []ListAgentsByDataProductRow{}
 	for rows.Next() {
 		var i ListAgentsByDataProductRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Enabled); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAgentsByGlossary = `-- name: ListAgentsByGlossary :many
+SELECT id, name, enabled FROM gratia.agents
+WHERE $1::uuid = ANY(glossary_ids)
+   OR (draft_config IS NOT NULL AND draft_config->'glossary_ids' ? $1::uuid::text)
+ORDER BY name
+`
+
+type ListAgentsByGlossaryRow struct {
+	ID      uuid.UUID `db:"id" json:"id"`
+	Name    string    `db:"name" json:"name"`
+	Enabled bool      `db:"enabled" json:"enabled"`
+}
+
+func (q *Queries) ListAgentsByGlossary(ctx context.Context, dollar_1 uuid.UUID) ([]ListAgentsByGlossaryRow, error) {
+	rows, err := q.db.Query(ctx, listAgentsByGlossary, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAgentsByGlossaryRow{}
+	for rows.Next() {
+		var i ListAgentsByGlossaryRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.Enabled); err != nil {
 			return nil, err
 		}
@@ -706,8 +808,54 @@ func (q *Queries) ListGlossaryByIDs(ctx context.Context, dollar_1 []uuid.UUID) (
 	return items, nil
 }
 
+const listGlossaryFiltered = `-- name: ListGlossaryFiltered :many
+SELECT id, term, definition, synonyms, context, knowledge_id, data_product_id, owner_function, status, approved_by, approved_at, created_at, updated_at FROM gratia.glossary
+WHERE ($1::text IS NULL OR status = $1)
+  AND ($2::uuid IS NULL OR knowledge_id = $2)
+ORDER BY term ASC
+`
+
+type ListGlossaryFilteredParams struct {
+	Status      pgtype.Text   `db:"status" json:"status"`
+	KnowledgeID uuid.NullUUID `db:"knowledge_id" json:"knowledgeId"`
+}
+
+func (q *Queries) ListGlossaryFiltered(ctx context.Context, arg ListGlossaryFilteredParams) ([]GratiaGlossary, error) {
+	rows, err := q.db.Query(ctx, listGlossaryFiltered, arg.Status, arg.KnowledgeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GratiaGlossary{}
+	for rows.Next() {
+		var i GratiaGlossary
+		if err := rows.Scan(
+			&i.ID,
+			&i.Term,
+			&i.Definition,
+			&i.Synonyms,
+			&i.Context,
+			&i.KnowledgeID,
+			&i.DataProductID,
+			&i.OwnerFunction,
+			&i.Status,
+			&i.ApprovedBy,
+			&i.ApprovedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPiiRegistryByKnowledge = `-- name: ListPiiRegistryByKnowledge :many
-SELECT id, knowledge_id, data_product_id, column_name, pii_type, detected_by, confidence, handling, created_at FROM gratia.pii_registry
+SELECT id, knowledge_id, data_product_id, column_name, pii_type, detected_by, confidence, handling, created_at, unmask_groups FROM gratia.pii_registry
 WHERE knowledge_id = $1
 ORDER BY created_at DESC
 `
@@ -731,6 +879,7 @@ func (q *Queries) ListPiiRegistryByKnowledge(ctx context.Context, knowledgeID uu
 			&i.Confidence,
 			&i.Handling,
 			&i.CreatedAt,
+			&i.UnmaskGroups,
 		); err != nil {
 			return nil, err
 		}
@@ -1385,6 +1534,78 @@ func (q *Queries) UpdateDiscoveryFindingPromoted(ctx context.Context, arg Update
 		&i.PiiHandling,
 		&i.PromotedTo,
 		&i.Fingerprint,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const updateGlossaryTerm = `-- name: UpdateGlossaryTerm :one
+UPDATE gratia.glossary
+SET term = COALESCE($1, term),
+    definition = COALESCE($2, definition),
+    synonyms = COALESCE($3, synonyms),
+    context = CASE WHEN $4::boolean THEN NULL ELSE COALESCE($5, context) END,
+    knowledge_id = CASE WHEN $6::boolean THEN NULL ELSE COALESCE($7, knowledge_id) END,
+    data_product_id = CASE WHEN $8::boolean THEN NULL ELSE COALESCE($9, data_product_id) END,
+    owner_function = CASE WHEN $10::boolean THEN NULL ELSE COALESCE($11, owner_function) END,
+    status = COALESCE($12, status),
+    approved_by = COALESCE($13, approved_by),
+    approved_at = COALESCE($14, approved_at),
+    updated_at = now()
+WHERE id = $15
+RETURNING id, term, definition, synonyms, context, knowledge_id, data_product_id, owner_function, status, approved_by, approved_at, created_at, updated_at
+`
+
+type UpdateGlossaryTermParams struct {
+	Term               pgtype.Text        `db:"term" json:"term"`
+	Definition         pgtype.Text        `db:"definition" json:"definition"`
+	Synonyms           []string           `db:"synonyms" json:"synonyms"`
+	ClearContext       bool               `db:"clear_context" json:"clearContext"`
+	Context            pgtype.Text        `db:"context" json:"context"`
+	ClearKnowledge     bool               `db:"clear_knowledge" json:"clearKnowledge"`
+	KnowledgeID        uuid.NullUUID      `db:"knowledge_id" json:"knowledgeId"`
+	ClearDataProduct   bool               `db:"clear_data_product" json:"clearDataProduct"`
+	DataProductID      uuid.NullUUID      `db:"data_product_id" json:"dataProductId"`
+	ClearOwnerFunction bool               `db:"clear_owner_function" json:"clearOwnerFunction"`
+	OwnerFunction      pgtype.Text        `db:"owner_function" json:"ownerFunction"`
+	Status             pgtype.Text        `db:"status" json:"status"`
+	ApprovedBy         uuid.NullUUID      `db:"approved_by" json:"approvedBy"`
+	ApprovedAt         pgtype.Timestamptz `db:"approved_at" json:"approvedAt"`
+	ID                 uuid.UUID          `db:"id" json:"id"`
+}
+
+func (q *Queries) UpdateGlossaryTerm(ctx context.Context, arg UpdateGlossaryTermParams) (GratiaGlossary, error) {
+	row := q.db.QueryRow(ctx, updateGlossaryTerm,
+		arg.Term,
+		arg.Definition,
+		arg.Synonyms,
+		arg.ClearContext,
+		arg.Context,
+		arg.ClearKnowledge,
+		arg.KnowledgeID,
+		arg.ClearDataProduct,
+		arg.DataProductID,
+		arg.ClearOwnerFunction,
+		arg.OwnerFunction,
+		arg.Status,
+		arg.ApprovedBy,
+		arg.ApprovedAt,
+		arg.ID,
+	)
+	var i GratiaGlossary
+	err := row.Scan(
+		&i.ID,
+		&i.Term,
+		&i.Definition,
+		&i.Synonyms,
+		&i.Context,
+		&i.KnowledgeID,
+		&i.DataProductID,
+		&i.OwnerFunction,
+		&i.Status,
+		&i.ApprovedBy,
+		&i.ApprovedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)

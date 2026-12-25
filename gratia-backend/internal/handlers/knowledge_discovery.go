@@ -576,22 +576,6 @@ func parseDataProductFilter(r *http.Request) (db.ListDataProductsFilteredParams,
 	return p, nil
 }
 
-// ListAllGlossaryForPicker GET /api/v1/knowledge/catalog/glossary
-// Lists production glossary terms for agent binding.
-func ListAllGlossaryForPicker(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	q := db.New(db.Pool)
-	rows, err := q.ListProductionGlossary(ctx)
-	if err != nil {
-		httpx.WriteInternalError(w, "handlers/catalog", err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"glossary": rows,
-		"items":    rows,
-	})
-}
-
 // GetDataProduct GET /api/v1/knowledge/catalog/products/{id}
 func GetDataProduct(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

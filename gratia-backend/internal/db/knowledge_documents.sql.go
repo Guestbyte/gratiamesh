@@ -84,7 +84,7 @@ INSERT INTO gratia.knowledge_documents (
     $7,
     $8
 )
-RETURNING id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at
+RETURNING id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at, allowed_groups
 `
 
 type CreateKnowledgeDocumentParams struct {
@@ -124,6 +124,7 @@ func (q *Queries) CreateKnowledgeDocument(ctx context.Context, arg CreateKnowled
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowedGroups,
 	)
 	return i, err
 }
@@ -140,7 +141,7 @@ func (q *Queries) DeleteKnowledgeDocument(ctx context.Context, id uuid.UUID) (pg
 }
 
 const getKnowledgeDocumentByID = `-- name: GetKnowledgeDocumentByID :one
-SELECT id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at FROM gratia.knowledge_documents WHERE id = $1
+SELECT id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at, allowed_groups FROM gratia.knowledge_documents WHERE id = $1
 `
 
 func (q *Queries) GetKnowledgeDocumentByID(ctx context.Context, id uuid.UUID) (GratiaKnowledgeDocument, error) {
@@ -160,12 +161,13 @@ func (q *Queries) GetKnowledgeDocumentByID(ctx context.Context, id uuid.UUID) (G
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowedGroups,
 	)
 	return i, err
 }
 
 const getKnowledgeDocumentBySourceURI = `-- name: GetKnowledgeDocumentBySourceURI :one
-SELECT id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at FROM gratia.knowledge_documents
+SELECT id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at, allowed_groups FROM gratia.knowledge_documents
 WHERE knowledge_id = $1 AND source_uri = $2
 `
 
@@ -191,12 +193,13 @@ func (q *Queries) GetKnowledgeDocumentBySourceURI(ctx context.Context, arg GetKn
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowedGroups,
 	)
 	return i, err
 }
 
 const listKnowledgeDocuments = `-- name: ListKnowledgeDocuments :many
-SELECT id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at FROM gratia.knowledge_documents
+SELECT id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at, allowed_groups FROM gratia.knowledge_documents
 WHERE knowledge_id = $1
 ORDER BY created_at DESC
 `
@@ -224,6 +227,7 @@ func (q *Queries) ListKnowledgeDocuments(ctx context.Context, knowledgeID uuid.U
 			&i.LastError,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.AllowedGroups,
 		); err != nil {
 			return nil, err
 		}
@@ -236,7 +240,7 @@ func (q *Queries) ListKnowledgeDocuments(ctx context.Context, knowledgeID uuid.U
 }
 
 const listKnowledgeDocumentsWithSourceURI = `-- name: ListKnowledgeDocumentsWithSourceURI :many
-SELECT id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at FROM gratia.knowledge_documents
+SELECT id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at, allowed_groups FROM gratia.knowledge_documents
 WHERE knowledge_id = $1
   AND source_uri IS NOT NULL AND source_uri <> ''
 `
@@ -264,6 +268,7 @@ func (q *Queries) ListKnowledgeDocumentsWithSourceURI(ctx context.Context, knowl
 			&i.LastError,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.AllowedGroups,
 		); err != nil {
 			return nil, err
 		}
@@ -305,7 +310,7 @@ SET file_name = $2,
     last_error = $8,
     updated_at = now()
 WHERE id = $1
-RETURNING id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at
+RETURNING id, knowledge_id, file_name, content_type, file_size, storage_key, extracted_text, status, source_uri, error_count, last_error, created_at, updated_at, allowed_groups
 `
 
 type UpdateKnowledgeDocumentParams struct {
@@ -345,6 +350,7 @@ func (q *Queries) UpdateKnowledgeDocument(ctx context.Context, arg UpdateKnowled
 		&i.LastError,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowedGroups,
 	)
 	return i, err
 }

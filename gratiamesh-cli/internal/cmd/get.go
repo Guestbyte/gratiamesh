@@ -96,6 +96,8 @@ func runGet(args []string) {
 				})
 		case "data-products", "data_products", "dataproducts":
 			getDataProducts(name)
+		case "glossary", "glossaries":
+			getGlossary(name)
 		case "datasources", "datasource", "connections", "connection":
 			getSimpleList("/api/v1/datasources", name, []string{"name", "slug"},
 				[]string{"ID", "Name", "Kind", "Status"},
@@ -164,7 +166,7 @@ func runGet(args []string) {
 					}
 				})
 		default:
-			dief("Unknown resource: %s\nSupported: agents agent-channels llms llm-providers knowledge data-products datasources|connections data-retrievers|sql-ingest tools mcp sandboxes users jobs", resource)
+			dief("Unknown resource: %s\nSupported: agents agent-channels llms llm-providers knowledge data-products glossary datasources|connections data-retrievers|sql-ingest tools mcp sandboxes users jobs", resource)
 		}
 }
 

@@ -27,6 +27,7 @@ var resourceCatalog = []resourceSpec{
 	{Aliases: []string{"mcp", "mcp-servers", "mcpserver"}, ListPath: "/api/v1/mcp/servers", ListKeys: []string{"items", "servers", "data"}, NameKeys: []string{"name"}},
 	{Aliases: []string{"sandboxes", "sandbox"}, ListPath: "/api/v1/sandboxes", ListKeys: []string{"items", "sandboxes", "data"}, NameKeys: []string{"name"}},
 	{Aliases: []string{"users", "user"}, ListPath: "/api/v1/users", ListKeys: []string{"items", "users", "data"}, NameKeys: []string{"email", "name"}},
+	{Aliases: []string{"glossary", "glossaries"}, ListPath: "/api/v1/knowledge/catalog/glossary?status=all", CreatePath: "/api/v1/knowledge/catalog/glossary", IDPath: "/api/v1/knowledge/catalog/glossary/%s", ListKeys: []string{"items", "glossary", "data"}, NameKeys: []string{"term"}, UpdateVerb: "PATCH"},
 }
 
 func lookupResource(name string) (resourceSpec, error) {
@@ -38,7 +39,7 @@ func lookupResource(name string) (resourceSpec, error) {
 			}
 		}
 	}
-	return resourceSpec{}, fmt.Errorf("unknown resource %q (try: agents llms llm-providers knowledge datasources|connections data-retrievers|sql-ingest tools mcp sandboxes users)", name)
+	return resourceSpec{}, fmt.Errorf("unknown resource %q (try: agents llms llm-providers knowledge datasources|connections data-retrievers|sql-ingest tools mcp sandboxes users glossary)", name)
 }
 
 func (r resourceSpec) createPath() string {

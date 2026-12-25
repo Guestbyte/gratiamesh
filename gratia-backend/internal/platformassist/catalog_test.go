@@ -80,6 +80,10 @@ func TestLoadCatalog(t *testing.T) {
 		!seen["gm_delete_alert_firings"] || !seen["gm_test_alert_channel"] {
 		t.Fatal("expected alert gm_* tools in catalog")
 	}
+	if !seen["gm_list_glossary"] || !seen["gm_get_glossary"] || !seen["gm_create_glossary"] ||
+		!seen["gm_update_glossary"] || !seen["gm_publish_glossary"] || !seen["gm_delete_glossary"] {
+		t.Fatal("expected glossary gm_* tools in catalog")
+	}
 	if !seen["gm_list_data_products"] || !seen["gm_get_data_product"] || !seen["gm_certify_data_product"] ||
 		!seen["gm_reject_data_product"] || !seen["gm_run_knowledge_di"] ||
 		!seen["gm_accept_data_product_pending_field"] || !seen["gm_reject_data_product_pending_field"] {
