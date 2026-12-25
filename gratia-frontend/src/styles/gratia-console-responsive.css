@@ -87,6 +87,11 @@ select.g2-input {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Audit timestamps must not break mid-value */
+.g2-table-wrap .g2-cell-nowrap {
+  white-space: nowrap;
+}
+
 /* Safety net for any unwrapped table at all viewport widths */
 .g2-card:has(> table.g2-table),
 .g2-sec__body:has(> table.g2-table),
@@ -339,6 +344,23 @@ select.g2-input {
   .g2-body .g2-app .g2-field--row {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+@media (max-width: 640px) {
+  /* DP detail ACL / RLS / PII rows: stack controls full width */
+  .g2-body .g2-app :is([data-testid="v2-data-products-acl"], [data-testid="v2-data-products-rls"], [data-testid="v2-data-products-pii"]) .g2-toolbar > :is(input, select) {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100%;
+  }
+
+  /* Dialog form controls fill the dialog (flex rows otherwise keep the ~180px default) */
+  .g2-body .g2-app .g2-dialog :is(input, select, textarea).g2-input {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 }
 

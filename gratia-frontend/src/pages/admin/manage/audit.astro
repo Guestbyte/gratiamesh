@@ -44,7 +44,7 @@ export const prerender = true;
         <tbody>
           <template x-for="ev in events" :key="ev.id">
             <tr>
-              <td x-text="ev.createdAt"></td>
+              <td class="g2-cell-nowrap" x-text="ev.createdAt"></td>
               <td x-text="ev.actorEmail || '—'"></td>
               <td x-text="ev.action"></td>
               <td x-text="(ev.resourceType || '') + (ev.resourceName ? ' · ' + ev.resourceName : '')"></td>

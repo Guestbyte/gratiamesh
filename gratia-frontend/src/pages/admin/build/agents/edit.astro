@@ -777,7 +777,7 @@ export const prerender = true;
             <p class="g2-notice__text" x-text="dataContractWarning"></p>
           </div>
         </div>
-        <div class="g2-notice" :class="health.healthy ? 'g2-notice--ok' : 'g2-notice--warn'" x-show="editing && health" x-cloak role="status" data-testid="v2-agent-edit-health">
+        <div class="g2-notice" :class="health?.healthy ? 'g2-notice--ok' : 'g2-notice--warn'" x-show="editing && health" x-cloak role="status" data-testid="v2-agent-edit-health">
           <div class="g2-notice__body">
             <p class="g2-notice__title" style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center">
               <span x-text="t('agentEdit.healthTitle', 'Binding health')"></span>

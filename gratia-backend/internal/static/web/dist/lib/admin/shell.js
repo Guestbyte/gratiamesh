@@ -261,3 +261,8 @@ document.addEventListener('alpine:initialized', () => {
     })
     .catch(() => {});
 });
+
+// Mobile: the rail is a horizontal scroller; bring the active link into view.
+if (window.matchMedia('(max-width: 960px)').matches) {
+  document.querySelector('aside.g2-rail .g2-rail__item--active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
