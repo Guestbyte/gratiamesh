@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Connect your knowledge. Govern your AI.</strong><br/>
-  <a href="LICENSE">Apache-2.0</a> · <a href="CHANGELOG.md">v0.21.0</a> · Self-hosted · <a href="https://gratiamesh.com">gratiamesh.com</a> · <a href="docs/ONBOARDING.md">Quickstart</a>
+  <a href="LICENSE">Apache-2.0</a> · <a href="CHANGELOG.md">v0.31.0</a> · Self-hosted · <a href="https://gratiamesh.com">gratiamesh.com</a> · <a href="docs/ONBOARDING.md">Quickstart</a>
 </p>
 
 > **Gratia** is gratitude made concrete. **Mesh** is connected knowledge under your control. Everything learned along the way, left as free working software.
@@ -52,11 +52,12 @@ It is **not** “another ChatGPT clone.” The product is **governed context**: 
 ## What you can do
 
 1. **Upload knowledge** (files, web, Drive, Git, …) and ask agents that **cite sources**.
-2. **Certify business definitions** in the **Gold semantic catalog** (glossary terms + metric data products) so agents use governed definitions instead of guessing.
+2. **Certify business definitions** in the **Gold semantic catalog** (glossary terms with full CRUD + metric data products with `CertifyGate`) so agents use governed definitions instead of guessing. Create **custom schema-first data products** and let several knowledge bases fill the same product through per-link `extract_config` (field ownership, file filters, `upsert`/`enrich_only`, key normalization, dry-run preview).
+   **Data-level RBAC V2** adds row-level security and column PII masking (`mask|redact|block`, with anti-inference) on data products, plus per-document ACLs on knowledge.
 3. **Build agents** with models, tools, optional persistent **AI Memory**, and guardrails (quotas, policies).
 4. **Chat** in the Console (`/admin`), end-user app (`/app`), **`gratiamesh-cli`**, or **`POST /v1/responses`**.
 5. **Evaluate** agents on your own datasets before trusting them in production.
-6. **Operate** jobs, usage, and runs from one place — same database as runtime.
+6. **Operate** jobs, usage, and runs from one place — same database as runtime — including the built-in `gratia-assistant` admin copilot (195 `gm_*` platform tools). The Admin Console is usable on mobile.
 7. **External agents** install `gratia-operate` from `GET /skills/gratia-operate/SKILL.md` (CLI if present, else REST). See [`docs/OPERATOR_SKILL.md`](docs/OPERATOR_SKILL.md).
 
 More detail: [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) · [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md)

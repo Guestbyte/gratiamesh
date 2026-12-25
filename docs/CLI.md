@@ -66,7 +66,33 @@ gratiamesh health --deep --watch
 
 `get agent-channels <agent>` lists API/`web_embed` channels for the agent (no secrets). CRUD/rotate: `gratiamesh api`.
 
-Data product **records** (typed rows): use `gratiamesh api` — e.g. `GET /api/v1/data-products/{id}/records`, `POST …/records`, `PUT /api/v1/knowledge/catalog/products/{id}/attribute-schema`, `POST …/materialize`.
+### Glossary, data products and data-level RBAC
+
+```bash
+gratiamesh get glossary [TERM|ID]                 # status=all by default
+gratiamesh create glossary -d '{"term":"…","definition":"…"}'
+gratiamesh update glossary TERM|ID -d '{"definition":"…"}'   # PATCH
+gratiamesh glossary publish TERM|ID
+gratiamesh delete glossary TERM|ID --yes
+
+gratiamesh data-products create -f dp.json        # custom schema-first DP (draft); or -d JSON
+gratiamesh data-products links DP
+gratiamesh data-products link DP --knowledge KB_UUID [--extract-config JSON|@file] [--mat-on] [--force]
+gratiamesh data-products unlink DP --knowledge KB_UUID
+gratiamesh data-products materialize DP [--knowledge KB_UUID] [--dry-run]
+gratiamesh data-products records …               # list/get/upsert/patch/delete records
+gratiamesh data-products metric-contract DP …
+gratiamesh data-products certify DP
+
+gratiamesh acl rls get|set DP                    # row-level security rules
+gratiamesh data-products pii list DP
+gratiamesh data-products pii set DP COLUMN --handling allow|mask|redact|block [--unmask-groups a,b]
+gratiamesh acl get|set|effective-access …        # resource ACL
+```
+
+`extract_config` keys: `target_fields`, `file_globs`, `filename_regex`, `extract_mode` (`auto|tabular_strict|llm_structured`), `match_hint`, `mode` (`upsert|enrich_only`), `key_normalize` (`none|trim_upper|trim_lower`).
+
+Data product **records** over raw REST: use `gratiamesh api` — e.g. `GET /api/v1/data-products/{id}/records`, `POST …/records`, `PUT /api/v1/knowledge/catalog/products/{id}/attribute-schema`, `POST …/materialize`.
 
 ## CRUD + apply
 

@@ -2,7 +2,7 @@
 name: gratia-operate
 description: >-
   Connect an external agent to a running GratiaMesh instance and operate it
-  (health, agents, knowledge, jobs, users, eval). Use when the user wants to
+  (health, agents, knowledge, glossary, data products, data-level RBAC, jobs, users, eval). Use when the user wants to
   administer or inspect a deployed Gratia environment. Prefer the gratiamesh
   CLI when it is on PATH; otherwise use REST. Do not use this skill to change
   the GratiaMesh source tree.
@@ -10,7 +10,7 @@ license: Apache-2.0
 compatibility: Requires network access to the target GratiaMesh URL. Optional gratiamesh CLI.
 metadata:
   author: gratiamesh
-  version: "0.24.0"
+  version: "0.31.0"
 ---
 
 # Operate a GratiaMesh instance

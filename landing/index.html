@@ -40,7 +40,7 @@
     "name": "GratiaMesh",
     "description": "Open-source, self-hosted platform that turns your documents, data and internal tools into governed AI agents: cited knowledge, certified metrics, AI Memory, MCP sandboxes. Single Go binary + PostgreSQL. Apache-2.0.",
     "url": "https://gratiamesh.com",
-    "softwareVersion": "0.21.0",
+    "softwareVersion": "0.31.0",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Linux",
     "license": "https://www.apache.org/licenses/LICENSE-2.0"
@@ -104,7 +104,7 @@
             <li data-i18n="chip.api">OpenAI-compatible API</li>
             <li data-i18n="chip.local">Local models supported</li>
             <li data-i18n="chip.self">Self-host · no cloud</li>
-            <li><a href="https://github.com/Guestbyte/gratiamesh/blob/main/CHANGELOG.md" target="_blank" rel="noopener">v0.21.0</a></li>
+            <li><a href="https://github.com/Guestbyte/gratiamesh/blob/main/CHANGELOG.md" target="_blank" rel="noopener">v0.31.0</a></li>
           </ul>
         </div>
         <div class="hero-visual reveal">
@@ -169,8 +169,8 @@
           </article>
           <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 2v10h10"/><path d="M19 5l3-3"/></svg>
-            <h3 data-i18n="cap2.title">Certified Gold semantic catalog</h3>
-            <p data-i18n="cap2.body">Glossary terms and metric data products with formula, grain, anchors and owner. CertifyGate enforces governed definitions so agents never invent KPIs.</p>
+            <h3 data-i18n="cap2.title">Certified semantic layer &amp; multi-KB data products</h3>
+            <p data-i18n="cap2.body">Governed glossary CRUD and metric data products with formula, grain, anchors and owner, enforced by CertifyGate. Create custom schema-first data products and let several knowledge bases fill the same product deterministically, with a dry-run preview before materializing.</p>
           </article>
           <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
@@ -184,8 +184,8 @@
           </article>
           <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="19" cy="16" r="3"/></svg>
-            <h3 data-i18n="cap5.title">Pre-production evaluation suites</h3>
-            <p data-i18n="cap5.body">Benchmark prompts, models and retrieval against your own golden datasets before release — running the exact same agent definition in eval and production.</p>
+            <h3 data-i18n="cap5.title">Evaluation suites &amp; platform assistant</h3>
+            <p data-i18n="cap5.body">Benchmark prompts, models and retrieval against your own golden datasets before release — running the exact same agent definition in eval and production. The built-in <code>gratia-assistant</code> operates the platform through 195 admin tools.</p>
           </article>
           <article class="card pillar reveal">
             <svg class="card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
@@ -218,7 +218,7 @@
             <div class="step-art"><picture><source type="image/webp" srcset="assets/grati/guide-480.webp"><img src="assets/grati/guide-480.png" alt="Grati delivering an answer with citations" width="180" height="144" loading="lazy"></picture></div>
             <span class="step-num" aria-hidden="true">3</span>
             <h3 data-i18n="step3.title">Deliver answers with citations</h3>
-            <p data-i18n="step3.body">Streaming chat (SSE), OpenAI-compatible API and evaluable agents. The mesh is ready.</p>
+            <p data-i18n="step3.body">Streaming chat (SSE), OpenAI-compatible API, evaluable agents and a mobile-ready Admin Console. The mesh is ready.</p>
           </li>
         </ol>
       </div>
@@ -271,7 +271,7 @@ docker compose --profile memory up -d" aria-label="Copy command">Copy</button>
           <li class="principle reveal"><span class="p-ico" aria-hidden="true">◔</span><div><h3 data-i18n="pr2.title">Budgets, quotas &amp; kill-switch</h3><p data-i18n="pr2.body">Daily and monthly spend/token caps per user, team or agent, rate limiting and instant shutoff controls.</p></div></li>
           <li class="principle reveal"><span class="p-ico" aria-hidden="true">⛨</span><div><h3 data-i18n="pr3.title">Approvals &amp; sandbox isolation</h3><p data-i18n="pr3.body">Human-in-the-loop approvals for sensitive actions, plus isolated MCP sandboxes so tool execution never touches the host.</p></div></li>
           <li class="principle reveal"><span class="p-ico" aria-hidden="true">≣</span><div><h3 data-i18n="pr4.title">Certified metric gates (CertifyGate)</h3><p data-i18n="pr4.body">Production metric products require formula, grain, anchors and a glossary link before certification, preventing silent KPI drift.</p></div></li>
-          <li class="principle reveal"><span class="p-ico" aria-hidden="true">✓</span><div><h3 data-i18n="pr5.title">Security hardening by default</h3><p data-i18n="pr5.body">Argon2id passwords, HTTP-only <code>SameSite=Strict</code> cookies, API key rotation, fail-closed auth and a production guard against default credentials.</p></div></li>
+          <li class="principle reveal"><span class="p-ico" aria-hidden="true">✓</span><div><h3 data-i18n="pr5.title">Security hardening &amp; data-level RBAC V2</h3><p data-i18n="pr5.body">Argon2id passwords, HTTP-only <code>SameSite=Strict</code> cookies, API key rotation, fail-closed auth and a production guard against default credentials. Data-level RBAC V2 adds row-level security, column PII masking (<code>mask</code>, <code>redact</code>, <code>block</code>) with anti-inference, and per-document access control on knowledge.</p></div></li>
           <li class="principle reveal"><span class="p-ico" aria-hidden="true">⚿</span><div><h3 data-i18n="pr6.title">Full audit trail &amp; pre-prod eval</h3><p data-i18n="pr6.body">Exportable usage, login and graph-mutation logs, paired with dataset-based evaluation before any agent goes live.</p></div></li>
         </ul>
       </div>
@@ -331,7 +331,7 @@ curl -fsSL &quot;$GRATIA_URL/skills/gratia-operate/SKILL.md&quot; -o ~/.agents/s
         </details>
         <details class="reveal">
           <summary data-i18n="faq5.q">Is it production-ready?</summary>
-          <p data-i18n="faq5.a">Gateway, RAG, agents, the Gold catalog, AI Memory and evaluation work today (v0.21.0). See the <a href="https://github.com/Guestbyte/gratiamesh/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a> and the <a href="https://github.com/Guestbyte/gratiamesh/blob/main/PUBLIC_ROADMAP.md" target="_blank" rel="noopener">public roadmap</a> for what's next.</p>
+          <p data-i18n="faq5.a">Gateway, RAG, agents, the Gold catalog, AI Memory and evaluation work today (v0.31.0). See the <a href="https://github.com/Guestbyte/gratiamesh/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a> and the <a href="https://github.com/Guestbyte/gratiamesh/blob/main/PUBLIC_ROADMAP.md" target="_blank" rel="noopener">public roadmap</a> for what's next.</p>
         </details>
         <details class="reveal">
           <summary data-i18n="faq6.q">Which LLM models are supported? Can I run local models?</summary>

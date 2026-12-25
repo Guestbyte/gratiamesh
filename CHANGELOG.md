@@ -5,24 +5,6 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [0.28.2] - 2026-12-25
-
-### Fixes
-
-- fix(agents,console): neutral synthesis hints against content_filter and fix data-agents LLM list route
-
-## [0.29.0] - 2026-12-25
-
-### Features
-
-- feat(catalog,cli,console,assistant): add full glossary CRUD and platform assistant tools
-
-## [0.30.0] - 2026-12-25
-
-### Features
-
-- feat(assistant): add data product PII and RLS policy tools
-
 ## [0.31.0] - 2026-12-25
 
 ### Features
@@ -32,6 +14,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixes
 
 - fix(ui): fix responsive layout across admin console views
+- fix(ui,assistant): residual admin mobile fixes (dialogs, DP RLS/PII inputs, audit dates, rail scroll, + New agent) and `gratia-assistant` defaults (`max_tool_result_chars: 24000`, glossary/data product tools in `tool_core`, prefer `gm_*` catalog tools)
+
+## [0.30.0] - 2026-12-25
+
+### Features
+
+- feat(assistant): add data product PII and RLS policy tools
+
+## [0.29.0] - 2026-12-25
+
+### Features
+
+- feat(catalog,cli,console,assistant): add full glossary CRUD and platform assistant tools
+
+## [0.28.2] - 2026-12-25
+
+### Fixes
+
+- fix(agents,console): neutral synthesis hints against content_filter and fix data-agents LLM list route
 
 ## [Unreleased]
 

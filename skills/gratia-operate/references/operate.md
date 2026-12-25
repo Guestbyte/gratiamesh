@@ -32,6 +32,26 @@ Writes need the matching `*.create` / `*.update` / `*.delete` / `jobs.manage` / 
 2. Create/update from user-supplied JSON
 3. Optional smoke: one `/v1/responses` turn
 
+**Glossary**
+
+1. List/get terms (`status=all` includes drafts)
+2. Create, update, publish or delete only after confirm; a metric data product needs a glossary link to certify in production
+
+**Data products (custom, multi-KB)**
+
+1. Create a draft DP with its `attribute_schema` (schema-first), or start from discovery
+2. Link each KB with its own `extract_config`: `target_fields` it owns (keep them disjoint across KBs), file filters, `mode` (`enrich_only` never creates rows), `key_normalize`
+3. Preview with `materialize --dry-run`; then materialize. Rows merge on the normalized natural key; conflicts are last-write-wins
+4. Certify separately; the physical records table is created at certification
+
+**Data-level RBAC V2**
+
+Row rules (RLS) and column PII rules (`mask|redact|block`) on data products, plus per-document ACL on knowledge. Read before changing; writes need confirm. Results a caller sees depend on their identity — do not treat a filtered result as the full dataset.
+
+**Platform assistant**
+
+`gratia-assistant` (`agent:gratia-assistant`) is the in-product admin copilot with the `gm_*` platform tools (glossary CRUD, data products, PII/RLS). This skill drives the instance from outside; do not confuse the two.
+
 **Jobs**
 
 1. List failed

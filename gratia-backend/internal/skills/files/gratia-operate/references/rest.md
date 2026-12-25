@@ -50,6 +50,39 @@ Uploads are multipart (`POST /api/v1/knowledge/upload`). Do not invent field nam
 
 Deletes and user/RBAC changes need an explicit user confirmation in the conversation.
 
+## Glossary, data products and data-level RBAC
+
+```bash
+# Glossary
+curl -fsS "$BASE/api/v1/knowledge/catalog/glossary?status=all" -H "$AUTH"
+curl -fsS "$BASE/api/v1/knowledge/catalog/glossary/GID" -H "$AUTH"
+curl -fsS -X POST  "$BASE/api/v1/knowledge/catalog/glossary" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"term":"Annual Premium","definition":"…"}'
+curl -fsS -X PATCH "$BASE/api/v1/knowledge/catalog/glossary/GID" -H "$AUTH" -H 'Content-Type: application/json' -d '{"definition":"…"}'
+curl -fsS -X POST  "$BASE/api/v1/knowledge/catalog/glossary/GID/publish" -H "$AUTH"
+curl -fsS -X DELETE "$BASE/api/v1/knowledge/catalog/glossary/GID" -H "$AUTH"
+
+# Custom schema-first data product (draft) and KB links
+curl -fsS -X POST "$BASE/api/v1/knowledge/catalog/products" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"name":"policies_claims","kind":"tabular","attribute_schema":{…}}'
+curl -fsS "$BASE/api/v1/knowledge/catalog/products/PID/knowledge-links" -H "$AUTH"
+curl -fsS -X PUT "$BASE/api/v1/knowledge/KB_ID/data-products/PID" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"materialize_on_reindex":true,"extract_config":{"target_fields":["reserve_amount"],"mode":"enrich_only"}}'
+curl -fsS -X DELETE "$BASE/api/v1/knowledge/KB_ID/data-products/PID" -H "$AUTH"
+curl -fsS -X POST "$BASE/api/v1/data-products/PID/materialize?dry_run=true" -H "$AUTH"   # preview; optional {"knowledge_id":"…"}
+curl -fsS -X POST "$BASE/api/v1/data-products/PID/materialize" -H "$AUTH"               # one job per linked KB unless knowledge_id given
+curl -fsS -X PATCH "$BASE/api/v1/knowledge/catalog/products/PID/metric-contract" -H "$AUTH" -H 'Content-Type: application/json' -d '{…}'
+
+# Data-level RBAC V2
+curl -fsS "$BASE/api/v1/data-products/PID/row-rules" -H "$AUTH"
+curl -fsS -X PUT "$BASE/api/v1/data-products/PID/row-rules" -H "$AUTH" -H 'Content-Type: application/json' -d '{"rules":[…]}'
+curl -fsS "$BASE/api/v1/data-products/PID/pii" -H "$AUTH"
+curl -fsS -X PUT "$BASE/api/v1/data-products/PID/pii" -H "$AUTH" -H 'Content-Type: application/json' -d '{"entries":[…]}'
+curl -fsS -X PUT "$BASE/api/v1/knowledge/KB_ID/documents/DOC_ID/acl" -H "$AUTH" -H 'Content-Type: application/json' -d '{…}'
+```
+
+`extract_config` keys: `target_fields`, `file_globs`, `filename_regex`, `extract_mode` (`auto|tabular_strict|llm_structured`), `match_hint`, `mode` (`upsert|enrich_only`), `key_normalize` (`none|trim_upper|trim_lower`). PII `handling` per column: `allow|mask|redact|block`; masked columns also reject filters, prefix search, grouping and min/max on that column (anti-inference). Confirm exact bodies in OpenAPI.
+
 ## Chat (operator users)
 
 End-user chat uses `/v1/responses` (preferred) or `/v1/chat/completions` with the same Bearer `sl_*` or JWT, `model` = agent indicator or LLM name.

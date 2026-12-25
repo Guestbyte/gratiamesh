@@ -1,6 +1,6 @@
 # Plan — Data Products personalizados (schema-first) y multi-KB
 
-> **Estado:** aprobado por Fernando (25-12-2026); Fases 0–3 en implementación, Fase 4 (deploy VPS + eval) pendiente de confirmación.
+> **Estado:** completado (25-12-2026). Fases 0–3 en `main` con `1a35401f` (release 0.30.0); Fase 4 desplegada en el VPS como `0.30.0-dd89d8fe` (migración `00135` aplicada) y fix remanente `52117d41` (release 0.31.0, imagen `0.31.0-52117d41`). `docs/STATUS.md` no existe en el repo; el cierre se documenta aquí y en `CHANGELOG.md`.
 > **Base inspeccionada:** `main` en `c4757591` (VERSION 0.29.0), última migración `00134_data_rbac_v2.sql`.
 > **Padre:** [`PLAN_DATA_PRODUCT_RECORDS.md`](PLAN_DATA_PRODUCT_RECORDS.md) (binding N:M knowledge↔DP, upsert por `external_key`, `override_fields`).
 > **Criterio Ponytail:** reutilizar tablas, endpoints, structs y jobs existentes. **1 columna JSONB nueva, 0 tablas nuevas, 1 endpoint nuevo (crear DP), 1 query sqlc nueva.**
@@ -318,6 +318,22 @@ Datos sintéticos: **KB A** = CSV `policies.csv` (`policy_number, insured_name, 
 | 8 | Bonus RBAC V2 | Usuario limitado a `region = Norte` y sin permiso de ver `adjuster` (PII mask). | Solo filas del Norte; `adjuster` enmascarado. |
 
 **Cierre:** 100 % PASS, 0 alucinaciones (ningún valor que no esté en los datos), idempotencia verificada, y casos 6–7 comprobados también por API.
+
+---
+
+## 6.1 Cierre de la Fase 4 (resultados registrados)
+
+| Comprobación | Resultado registrado |
+|---|---|
+| Deploy `0.30.0-dd89d8fe` | `/health` ok; migración `00135` aplicada (134 → 135) |
+| Smoke API + CLI + asistente | En verde; `gratia-assistant` con 195 tools efectivas; `data-products links` y `materialize --dry-run` sin escrituras |
+| DP aislado `multikb_eval_policies_claims` | 2 KB (`upsert` + `enrich_only`, `trim_upper`), 4 filas fusionadas, sin fila huérfana de la póliza solo en B, `override_fields` protegido, idempotencia |
+| Eval `gratia-multikb-dp-validator-v1` (run `adb27177`, 0.30.0) | 7/7 PASS, media 5,00/5,00 |
+| Regresión `gratia-rbac-v2-validator-v1` (run `6c077f24`, 0.30.0) | 6/6 PASS, media 5,00/5,00 |
+| Regresión Support Hub v6 `gratia-core-validator-v1` (run `38213b74`, 0.30.0) | 24/25 PASS (96 %), media 4,92/5,00 |
+| `gratia-assistant-validator-v1` tras `0.31.0-52117d41` (run `2a5ac1fb`) | 4/4 PASS, media 5,00/5,00 |
+
+La suite multi-KB ejecutada tiene 7 casos (el caso bonus RBAC V2 de §6 no figura en ese run). No hay en este cierre un artefacto local de las regresiones Support Hub / RBAC V2 repetidas sobre `0.31.0-52117d41`.
 
 ---
 
