@@ -23,6 +23,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(assistant): add data product PII and RLS policy tools
 
+## [0.31.0] - 2026-12-25
+
+### Features
+
+- feat(data-products): custom schema-first and multi-KB data products (phases 0-3)
+
+### Fixes
+
+- fix(ui): fix responsive layout across admin console views
+
 ## [Unreleased]
 
 ## [0.28.0] - 2026-12-25
