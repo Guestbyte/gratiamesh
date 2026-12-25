@@ -5,6 +5,39 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.28.0] - 2026-12-25
+
+### Features
+
+- feat(eval): pass tool execution trace to LLM judge, handle content_filter retries, and harden SQLi refusals
+
+## [0.27.1] - 2026-12-25
+
+### Fixes
+
+- fix(agentrun): harden red-team guardrails, empty-lookup synthesis, and content-filter handling
+
+## [0.27.0] - 2026-12-24
+
+### Features
+
+- feat(rbac): data-level RBAC v2 (DP RLS, PII masking, knowledge doc ACL, UI & CLI)
+- feat(cli): add data-product records, ACL and eval run-as-user commands
+
+## [0.26.0] - 2026-12-24
+
+### Features
+
+- feat(console): UX Phase D (fast sandboxes load, tools filters/pagination, agent-eval bridge)
+
+## [0.25.0] - 2026-12-24
+
+### Features
+
+- feat(console): close UX Phases A/B leftovers and add RBAC V1 UI
+
 ## [0.24.2] - 2026-12-18
 
 ### Fixed
@@ -78,6 +111,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(dp): skip materialize when natural key values are blank
 
+## [0.22.8] - 2026-12-17
+
+### Fixes
+
+- fix(ui): show Knowledge catalog Records inside the DP card
+- fix(dp): create records table when production lacks relation
+- fix(ui): DP cards, certify owner UX, and LLM schema field types
+- fix(ui): Knowledge Settings grid minmax to prevent fold clipping
+- fix(ui): Knowledge DI checkbox rows use horizontal switch layout
+- fix(ui): Knowledge Settings DI grid + Graph view canvas height
+- fix(ui): Knowledge editor folds closable; Settings open by default
+- fix(ui): DI findings search, dedupe, and card styles
+
 ## [0.22.7] - 2026-12-17
 
 ### Fixes
@@ -120,239 +166,350 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(ui): Data Intelligence findings search, duplicate collapse, and visible finding cards
 - fix(deploy): set writable HOME/XDG for pdfcpu OCR on distroless VPS api
 
-## [0.3.0] - 2026-10-22
-
-### Features
-
-- feat(compose): publish Grafana at /grafana/ on the public host
-- feat(compose): optional Prometheus and Grafana profile
-- feat: add Caddy and public settings to the try compose file
-- feat: add a single compose file for try installs
+## [0.22.1] - 2026-12-07
 
 ### Fixes
 
-- fix(compose): add healthchecks, resource limits, and split networks
-- fix(setup): leave wizard provider fields empty by default
-- fix(compose): escape Caddy env placeholders for Compose interpolation
+- fix(ui): keep Halt danger button readable on hover in binding-health strip
+- fix(ui): hide "no dead bindings" copy when DP contract chips are present
 
-## [0.3.1] - 2026-10-24
-
-### Fixes
-
-- fix(ui): responsive v2 shell and /app chat on mobile viewports
-
-## [0.3.2] - 2026-10-24
-
-### Fixes
-
-- fix(frontend): responsive end-user /app chat, login and settings
-- fix(ui): responsive admin tables, forms, and dialogs on narrow viewports
-
-## [0.4.0] - 2026-10-24
+## [0.22.0] - 2026-12-07
 
 ### Features
 
-- feat(sandbox): Docker operator for MCP runners in Compose
+- feat(dp): per-data-product `consumption_policy` (`warn` default, `refuse`): catalog/record tools return `data_contract_failed` when the contract is `failed`; bind is a hard 400 under `refuse`; Prom `gratia_data_contract_refused_total{tool,status}`; mig `00130`
+- feat(agents): `GET /agents/{id}/binding-health` (dead/untyped tools, bound DP contracts) + `PATCH /agents/{id}/enabled` halt/resume (audited); Console health strip with Halt
+- feat(dp): `slo_summary` (freshness claim vs measured), opt-in `data_product_bind_requires_passed` setting, Console contract panel
+- feat(dp): `fail_closed` materialize + `last_materialize` summary; attribute `coerce=false` keeps identifiers verbatim (leading zeros)
+- feat(tools): MCP tools validate args with full JSON Schema on every entry (agent, HITL resume, sandbox, HTTP invoke); Console flags untyped MCP tools
 
-## [0.4.1] - 2026-10-25
-
-### Fixes
-
-- fix(sandbox): use host bundle dir for Docker MCP runners via socket
-
-## [0.4.2] - 2026-10-25
+## [0.21.1] - 2026-12-22
 
 ### Fixes
 
-- fix(mcp): allow Docker sandbox runner hosts in SSRF private allowlist
+- fix(landing): close JSON-LD script tag properly in index.html
 
-## [0.5.0] - 2026-10-25
-
-### Features
-
-- feat(compose): publish mcp-go image and seed Go/Node sandbox deploy defaults
-
-## [0.6.0] - 2026-10-25
+## [0.21.0] - 2026-11-29
 
 ### Features
 
-- feat(app): complete P2/P2.5 end-user chat shell and branding
+- feat(llm): catalog type `decisions` (System-1 / OpenRouter Decisions probe)
 
-## [0.6.1] - 2026-10-25
-
-### Changed
-
-- **Console admin UI** moved from `/v2/*` to **`/admin/*`** (pages, embed, OIDC allowlist, alert links). Legacy `/v2/*` and flat paths redirect to `/admin/*`.
-- **Public site:** `gratiamesh.com/` serves marketing `landing/` via Caddy; **Live demo** → `/admin/login` (Compose and bare `Caddyfile.public`).
-- Docs and Playwright console E2E updated for `/admin` URLs.
-
-## [0.7.0] - 2026-10-25
+## [0.20.8] - 2026-11-28
 
 ### Features
 
-- feat(ui): move Console from /v2 to /admin and wire landing at root
+- feat(discover): Connections rename and Knowledge SQL ingest
+- feat(di): Data Products UI, CLI/gm_* surfaces, v0.19.0
+- feat(discovery): data intelligence flags, embedded graph, LLM DP propose
+- feat(knowledge): unify collection editor page (UAT-001)
+- feat(vault): wire consumer refs, call_http, and secrets-init
+- feat(vault): add HTTP handlers, routes, and seal packages
+- feat(vault): add Console UI, CLI, and platform assistant tools
+- feat(gold): harden metric data products for agent catalog
+- feat(jobs): LLM extract for prose/PDF data product materialize
+- feat(ui): polish data product catalog UX and cover with tests
+- feat: ship data product typed records (schema, DDL, API, materialize)
+- feat(console): collapse Operate Eval rail into tabbed hub
+- feat(console): Try/Runs advanced traces with KB and sandbox
+- feat(console): retire playground; Try on agent and model
+- feat(console): list KPI chips as filter stats
+- feat(console): Metrics usage dashboard (dedupe vs Home)
+- feat(console): section overview heroes for Operate–Product
+- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
+- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
+- feat(console): Foundry-style Try drawer on agent editor
 
 ### Fixes
 
-- fix(frontend): merge Alpine mixins without breaking getters
+- fix(ui): load Graph panel for DI-enabled files knowledge
+- fix(di): enqueue record materialize on certify and keep mat:on
+- fix(ui): show certify gate failures and edit DP owner
+- fix(di): allow embedded graph API and mutations on DI files KBs
+- fix(di): persist LLM DP candidates with detected_by=llm
+- fix(di): route DI LLM via provider upstream (direct skips Bifrost)
+- fix(di): OpenRouter nested model id for Luna probe
+- fix(ui): Data Products reject visibility and knowledge filter
+- fix(knowledge): expose DI flags on list API
+- fix(ui): Knowledge editor WordPress two-column shell
+- fix(ui): Knowledge editor fold order, closed accordions, compact DI
+- fix(ui): Knowledge editor Agents-like TOC and docs-first (UAT-001)
+- fix(ui): login Sign in cursor is pointer, not blocked
+- fix(providers): Test feedback, direct base_url, Catalog copy (UAT-004)
+- fix(uat): P0/P1 Console webhooks, run budget, Trace, and Try UX
+- fix(ui): clear Alpine null-draft console errors on Knowledge
+- fix(deploy): mount Vault KEK on VPS compose api
+- fix(vault): correct visible secrets list query ordering
+- fix: close go test and race failures from quality pass
+- fix(ui): share Deep Mesh brand hex in brand.css
+- fix(i18n): Metrics subtitle matches usage dashboard
 
-## [0.7.1] - 2026-10-26
+## [0.20.7] - 2026-11-28
+
+### Features
+
+- feat(discover): Connections rename and Knowledge SQL ingest
+- feat(di): Data Products UI, CLI/gm_* surfaces, v0.19.0
+- feat(discovery): data intelligence flags, embedded graph, LLM DP propose
+- feat(knowledge): unify collection editor page (UAT-001)
+- feat(vault): wire consumer refs, call_http, and secrets-init
+- feat(vault): add HTTP handlers, routes, and seal packages
+- feat(vault): add Console UI, CLI, and platform assistant tools
+- feat(gold): harden metric data products for agent catalog
+- feat(jobs): LLM extract for prose/PDF data product materialize
+- feat(ui): polish data product catalog UX and cover with tests
+- feat: ship data product typed records (schema, DDL, API, materialize)
+- feat(console): collapse Operate Eval rail into tabbed hub
+- feat(console): Try/Runs advanced traces with KB and sandbox
+- feat(console): retire playground; Try on agent and model
+- feat(console): list KPI chips as filter stats
+- feat(console): Metrics usage dashboard (dedupe vs Home)
+- feat(console): section overview heroes for Operate–Product
+- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
+- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
+- feat(console): Foundry-style Try drawer on agent editor
 
 ### Fixes
 
-- fix(deploy): set GOMEMLIMIT and keep HPA off Go memory
-- fix(errors): replace stringly error checks with errors.Is
-- fix(scripts): use sshpass for scp in vps-compose-deploy
+- fix(di): enqueue record materialize on certify and keep mat:on
+- fix(ui): show certify gate failures and edit DP owner
+- fix(di): allow embedded graph API and mutations on DI files KBs
+- fix(di): persist LLM DP candidates with detected_by=llm
+- fix(di): route DI LLM via provider upstream (direct skips Bifrost)
+- fix(di): OpenRouter nested model id for Luna probe
+- fix(ui): Data Products reject visibility and knowledge filter
+- fix(knowledge): expose DI flags on list API
+- fix(ui): Knowledge editor WordPress two-column shell
+- fix(ui): Knowledge editor fold order, closed accordions, compact DI
+- fix(ui): Knowledge editor Agents-like TOC and docs-first (UAT-001)
+- fix(ui): login Sign in cursor is pointer, not blocked
+- fix(providers): Test feedback, direct base_url, Catalog copy (UAT-004)
+- fix(uat): P0/P1 Console webhooks, run budget, Trace, and Try UX
+- fix(ui): clear Alpine null-draft console errors on Knowledge
+- fix(deploy): mount Vault KEK on VPS compose api
+- fix(vault): correct visible secrets list query ordering
+- fix: close go test and race failures from quality pass
+- fix(ui): share Deep Mesh brand hex in brand.css
+- fix(i18n): Metrics subtitle matches usage dashboard
 
-## [0.8.0] - 2026-10-28
+## [0.20.6] - 2026-11-28
 
 ### Features
 
-- feat(rag): snapshot knowledge embeddings as Parquet
-- feat(rag): isolate large knowledge collections with partial HNSW
-- feat(ui): move Console from /v2 to /admin and wire landing at root
-- feat(app): complete P2/P2.5 end-user chat shell and branding
-- feat(compose): publish mcp-go image and seed Go/Node sandbox deploy defaults
-- feat(sandbox): Docker operator for MCP runners in Compose
-- feat(release): tag semver images from conventional commits
-- feat(release): tag semver images from conventional commits
-- feat(compose): publish Grafana at /grafana/ on the public host
-- feat(compose): optional Prometheus and Grafana profile
-- feat: add Caddy and public settings to the try compose file
-- feat: add a single compose file for try installs
-- feat: close setup after the model probe and open the assistant
-- feat: refine the first-run password step and interview chat
-- feat: add the first-run admin wizard
-- feat: add functional-vps smoke for agents on remote hosts
-- feat(seed): import datasources and provider credentials
-- feat(ui): edit sponsors, access lists, identity-provider sign-in, and audit download
-- feat(governance): add sponsors, resource allow lists, and OpenID login
-- feat(db): add sponsor, resource access, and OpenID login tables
-- feat(observability): add a Grafana table of agents to review first
-- feat(ui): show audit queue, tool pause, and personal-data flags
-- feat(governance): pause opted-in tool calls and refuse flagged PII
-- feat(settings): add retrieval, retention, and seal status
-- feat(data): seal credentials, index vectors, and purge by retention
-- feat(crypto): seal secrets with a WSE2 envelope
-- feat(ui): add hybrid SSO login, skip-form, and Identity admin
-- feat(auth): add OIDC SSO with PKCE, JIT, and federated grants
-- feat(ui): preview group permissions and hide eval writes without eval.manage
-- feat(eval): UX reports and FinOps caps for eval runs
-- feat(eval): judge aggregates, llm_relevance judge, and CI gates
-- feat(memory): HTTP admin provisioner and k8s ai-memory chart
-- feat(memory): RBAC, write budget, ops check, and sync metrics
-- feat(finops): estimate agent run costs
-- feat(operate): add native agent run detail
-- feat(retrieval): add full-text RRF branch
-- feat(runtime): differentiated execution-gate errors + nil chat model guard
-- feat(runtime): execution kill-switch (app_settings) + bifrost circuit breaker (R3)
-- feat(sandboxes): add remote URL probe for bare deploy
-- feat(bare): add build-binaries target (static linux amd64/arm64)
-- feat(landing): add GratiaMesh product landing page for GitHub Pages
-- feat(llm): centralize API keys on providers, drop per-model keys
-- feat(agents): version config with draft/publish and eval stamping
-- feat(agents): collapse Behavior, Knowledge and Tools cards in agent editor
+- feat(discover): Connections rename and Knowledge SQL ingest
+- feat(di): Data Products UI, CLI/gm_* surfaces, v0.19.0
+- feat(discovery): data intelligence flags, embedded graph, LLM DP propose
+- feat(knowledge): unify collection editor page (UAT-001)
+- feat(vault): wire consumer refs, call_http, and secrets-init
+- feat(vault): add HTTP handlers, routes, and seal packages
+- feat(vault): add Console UI, CLI, and platform assistant tools
+- feat(gold): harden metric data products for agent catalog
+- feat(jobs): LLM extract for prose/PDF data product materialize
+- feat(ui): polish data product catalog UX and cover with tests
+- feat: ship data product typed records (schema, DDL, API, materialize)
+- feat(console): collapse Operate Eval rail into tabbed hub
+- feat(console): Try/Runs advanced traces with KB and sandbox
+- feat(console): retire playground; Try on agent and model
+- feat(console): list KPI chips as filter stats
+- feat(console): Metrics usage dashboard (dedupe vs Home)
+- feat(console): section overview heroes for Operate–Product
+- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
+- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
+- feat(console): Foundry-style Try drawer on agent editor
 
 ### Fixes
 
-- fix(compose): set GOMEMLIMIT on worker too
-- fix(compose): set GOMEMLIMIT on public api/worker
-- fix(deploy): set GOMEMLIMIT and keep HPA off Go memory
-- fix(errors): replace stringly error checks with errors.Is
-- fix(scripts): use sshpass for scp in vps-compose-deploy
-- fix(frontend): merge Alpine mixins without breaking getters
-- fix(mcp): allow Docker sandbox runner hosts in SSRF private allowlist
-- fix(sandbox): use host bundle dir for Docker MCP runners via socket
-- fix(frontend): responsive end-user /app chat, login and settings
-- fix(ui): responsive admin tables, forms, and dialogs on narrow viewports
-- fix(ui): responsive v2 shell and /app chat on mobile viewports
-- fix(release): set git identity before the annotated version tag
-- fix(deps): patch compress, jsonparser, and x/image in the api image
-- fix(deps): patch grpc, excelize, and go-billy flagged by Docker Scout
-- fix(assistant): replace a missing chat session instead of 404ing
-- fix(compose): add healthchecks, resource limits, and split networks
-- fix(setup): leave wizard provider fields empty by default
-- fix(compose): escape Caddy env placeholders for Compose interpolation
-- fix: use light text on the dark setup screen
-- fix(sonar): clear Community findings in source
-- fix(deps): patch kin-openapi and x/net flagged in the api image
-- fix(try): download Compose files with curl
-- fix(ui): repair eval runs script and webhook help scope
-- fix(ui): style injected chat markdown outside Astro scope
-- fix(ui): give chat markdown tables a visible grid
-- fix(ui): show provider display name and render chat tables
-- fix(app): keep the user turn and wait for agents before sending
-- fix(ui): separate provider label from Bifrost id and show /app replies
-- fix(ui): provider edit mask, rename cascade, and /app chat errors
-- fix: provider Test probe skips E2E placeholder models
-- fix: seed models when the provider key is already stored
-- fix(seed): fail when fixture LLMs have no provider key
-- fix(jobs): cancel work when the heartbeat loses the row
-- fix(auth): refuse the default root password in production
-- fix(auth): harden OIDC redirects, issuers, and claims
-- fix(memory): provision project scope, settings RBAC, worker port cleanup
-- fix(security): validate and bound agent tool calls
-- fix(agents): bound tool schema validation and streams
-- fix(auth): rehash legacy Argon2id passwords
-- fix(agents): validate tool arguments before execution
-- fix(chat): honor request reasoning for agent runs
-- fix(security): bound config imports and isolate DuckDB bootstrap
-- fix(tools/mcp): stop leaking X-Gratia-MCP-Key to external MCP servers (MEM-0)
-- fix(k3s-dev): install.sh — export INSTALL_K3S vars and use --disable (k3s >=1.33 removed --no-deploy); ignore .bare-migrate/
-- fix(assistant): allow agent introspection and recover unknown tool calls
+- fix(ui): show certify gate failures and edit DP owner
+- fix(di): allow embedded graph API and mutations on DI files KBs
+- fix(di): persist LLM DP candidates with detected_by=llm
+- fix(di): route DI LLM via provider upstream (direct skips Bifrost)
+- fix(di): OpenRouter nested model id for Luna probe
+- fix(ui): Data Products reject visibility and knowledge filter
+- fix(knowledge): expose DI flags on list API
+- fix(ui): Knowledge editor WordPress two-column shell
+- fix(ui): Knowledge editor fold order, closed accordions, compact DI
+- fix(ui): Knowledge editor Agents-like TOC and docs-first (UAT-001)
+- fix(ui): login Sign in cursor is pointer, not blocked
+- fix(providers): Test feedback, direct base_url, Catalog copy (UAT-004)
+- fix(uat): P0/P1 Console webhooks, run budget, Trace, and Try UX
+- fix(ui): clear Alpine null-draft console errors on Knowledge
+- fix(deploy): mount Vault KEK on VPS compose api
+- fix(vault): correct visible secrets list query ordering
+- fix: close go test and race failures from quality pass
+- fix(ui): share Deep Mesh brand hex in brand.css
+- fix(i18n): Metrics subtitle matches usage dashboard
 
-## [0.9.0] - 2026-11-17
-
-### Features
-
-- feat(agents): expose doom-loop threshold and run signal
-- feat(tools): Operate tool-invocations page and per-agent tool_policy allow/deny
-
-### Docs
-
-- STATUS / PUBLIC_ROADMAP / TODO_DONE / GUARDRAILS: tools runtime A–C closed; HITL Operate inbox deferred
-
-## [0.11.0] - 2026-11-17
-
-### Features
-
-- feat(channels): agent API keys and web embed
-
-## [0.12.0] - 2026-11-17
-
-### Features
-
-- feat(channels): wire KPIs, gm_*, CLI, Grafana, and usage attribution
-
-## [0.13.0] - 2026-11-17
-
-### Features
-
-- feat(chat): verifiable citations and message thumbs
+## [0.20.5] - 2026-11-28
 
 ### Fixes
 
-- fix(eval): impersonate CreatedBy for platform tools in EvalRunJob
-- fix(tool-rag): mitigate large-catalog selection risks
-- fix(contextpolicy): stop Spanish de/el/si flooding tool RAG top-k
+- fix(ui): certify gate failure toast + checklist; owner field for non-metric DPs
+- fix(di): default owner_function on auto-created data products
 
-## [0.14.0] - 2026-11-18
+## [0.20.4] - 2026-11-28
+
+### Fixes
+
+- fix(di): embedded graph read/write on DI files KBs (API + mutations)
+
+## [0.20.3] - 2026-11-28
+
+### Fixes
+
+- fix(di): persist LLM DP candidates (`detected_by=llm` matches DB CHECK)
+
+## [0.20.2] - 2026-11-28
+
+### Fixes
+
+- fix(di): respect provider upstream=direct (bypass Bifrost) for probe/extract/propose
+
+
+## [0.20.1] - 2026-11-28
+
+### Fixes
+
+- fix(di): Bifrost model id for OpenRouter nested models (gpt-6-luna probe)
+- fix(ui): block DI save without probe; show DI in-progress status
+
+
+## [0.20.0] - 2026-11-28
 
 ### Features
 
-- feat(settings): configurable knowledge download cap and OCR budgets
+- feat(discover): Connections rename; fold Data Retrievers into Knowledge SQL ingest
+- feat(assistant): gm_* tools for SQL ingest pipelines (data_retrievers.*)
+- feat(cli): get datasources|connections and data-retrievers|sql-ingest
 
-## [0.14.1] - 2026-11-18
 
-### Fixes
-
-- fix(rag): use collection embedding route for query-time retrieve
-
-## [0.14.2] - 2026-11-18
+## [0.19.2] - 2026-11-28
 
 ### Fixes
 
-- fix(graph): idempotent node upsert on concurrent mutations
+- fix(ui): hide Reject on production data products; normalize knowledge filter list
+
+## [0.19.1] - 2026-11-28
+
+### Fixes
+
+- fix(knowledge): include DI flags on list knowledge API response
+
+## [0.19.0] - 2026-11-28
+
+### Features
+
+- feat(knowledge): Data Intelligence On/Off, LLM probe gate, embedded graph self-target
+- feat(data-products): LLM propose + product_key, pending fields Accept/Reject, Discover page
+- feat(cli): `get data-products`, `knowledge di-run` / `rediscover-schema`
+- feat(assistant): `gm_*` for data products list/get/certify/reject/pending + `gm_run_knowledge_di`
+
+## [0.18.5] - 2026-11-27
+
+### Fixes
+
+- fix(ui): Knowledge editor WordPress two-column shell (Agents `g2-aedit` parity)
+
+## [0.18.4] - 2026-11-27
+
+### Fixes
+
+- fix(ui): Knowledge editor fold order Settings→Documents→DI, closed by default, compact paginated findings
+
+## [0.18.3] - 2026-11-27
+
+### Fixes
+
+- fix(ui): Knowledge editor Agents-like TOC, docs-first layout, hide DI on graph
+
+## [0.18.2] - 2026-11-27
+
+### Fixes
+
+- fix(ui): login Sign in button uses pointer (not blocked) until submit is in flight
+
+## [0.18.1] - 2026-11-27
+
+### Fixes
+
+- fix(providers): Test feedback (toast error + inline) and fallback probe model when none registered
+- fix(providers): show/edit API base URL for `upstream=direct` (stored as `config.base_url`)
+- fix(ui): Models Catalog tab copy clarifies provider catalog, not web search
+
+## [0.18.0] - 2026-11-27
+
+### Features
+
+- feat(knowledge): unify collection edit + detail on `/admin/discover/knowledge/edit` (Agents-like)
+- feat(knowledge): document size (KB) + extracted-text preview in the collection workspace
+
+### Fixes
+
+- fix(ui): Knowledge list name/edit/docs all open the same editor page; naming option A (Knowledge product, collection item)
+
+## [0.17.4] - 2026-12-17
+
+### Fixes
+
+- fix(ui): DP cards, certify owner UX, and LLM schema field types
+
+## [0.17.3] - 2026-11-27
+
+### Fixes
+
+- fix(uat): outbound webhooks Actions menu, toast feedback, and res.ok handling
+- fix(guardrails): distinct max tool rounds vs LLM calls stop messages + editor hint
+- fix(trace): persist and show tool latency_ms; Trace accordions; strip latency in seconds
+- fix(ui): Agents/Models Try waiting, Esc, citations/activity, Channels fold, embed hide Try
+
+## [0.17.2] - 2026-11-27
+
+### Fixes
+
+- fix(ui): stop Alpine null-draft Expression Errors on Knowledge and detail overlays
+- fix(ui): keep Jobs/Operate overview/Sandboxes help modals inside x-data scope
+- fix(ui): name cmdk and assistant file inputs; restore Users form error state
+
+## [0.17.1] - 2026-11-27
+
+### Features
+
+- feat(vault): wire consumer refs, call_http, and secrets-init
+- feat(vault): add HTTP handlers, routes, and seal packages
+- feat(vault): add Console UI, CLI, and platform assistant tools
+- feat(gold): harden metric data products for agent catalog
+- feat(jobs): LLM extract for prose/PDF data product materialize
+- feat(ui): polish data product catalog UX and cover with tests
+- feat: ship data product typed records (schema, DDL, API, materialize)
+- feat(console): collapse Operate Eval rail into tabbed hub
+- feat(console): Try/Runs advanced traces with KB and sandbox
+- feat(console): retire playground; Try on agent and model
+- feat(console): list KPI chips as filter stats
+- feat(console): Metrics usage dashboard (dedupe vs Home)
+- feat(console): section overview heroes for Operate–Product
+- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
+- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
+- feat(console): Foundry-style Try drawer on agent editor
+
+### Fixes
+
+- fix(deploy): mount Vault KEK on VPS compose api
+- fix(vault): correct visible secrets list query ordering
+- fix: close go test and race failures from quality pass
+- fix(ui): share Deep Mesh brand hex in brand.css
+- fix(i18n): Metrics subtitle matches usage dashboard
+
+## [0.17.0] - 2026-11-27
+
+### Features
+
+- feat(vault): Secrets Vault (WSE3 + local KEK) with Console, CLI, and `gm_vault_*`
+- feat(vault): consumer refs (LLM/datasource/settings/webhooks) + sandbox `call_http` injection
+- feat(vault): secrets-init + VPS compose KEK mount
+
+### Fixes
+
+- fix(vault): visible secrets list query (no DISTINCT/ORDER BY mismatch)
+- fix(deploy): mount Vault KEK on VPS compose api
 
 ## [0.15.0] - 2026-11-18
 
@@ -467,396 +624,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(auth): harden OIDC redirects, issuers, and claims
 - fix(memory): provision project scope, settings RBAC, worker port cleanup
 
-## [0.20.6] - 2026-11-28
+## [0.14.2] - 2026-11-18
+
+### Fixes
+
+- fix(graph): idempotent node upsert on concurrent mutations
+
+## [0.14.1] - 2026-11-18
+
+### Fixes
+
+- fix(rag): use collection embedding route for query-time retrieve
+
+## [0.14.0] - 2026-11-18
 
 ### Features
 
-- feat(discover): Connections rename and Knowledge SQL ingest
-- feat(di): Data Products UI, CLI/gm_* surfaces, v0.19.0
-- feat(discovery): data intelligence flags, embedded graph, LLM DP propose
-- feat(knowledge): unify collection editor page (UAT-001)
-- feat(vault): wire consumer refs, call_http, and secrets-init
-- feat(vault): add HTTP handlers, routes, and seal packages
-- feat(vault): add Console UI, CLI, and platform assistant tools
-- feat(gold): harden metric data products for agent catalog
-- feat(jobs): LLM extract for prose/PDF data product materialize
-- feat(ui): polish data product catalog UX and cover with tests
-- feat: ship data product typed records (schema, DDL, API, materialize)
-- feat(console): collapse Operate Eval rail into tabbed hub
-- feat(console): Try/Runs advanced traces with KB and sandbox
-- feat(console): retire playground; Try on agent and model
-- feat(console): list KPI chips as filter stats
-- feat(console): Metrics usage dashboard (dedupe vs Home)
-- feat(console): section overview heroes for Operate–Product
-- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
-- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
-- feat(console): Foundry-style Try drawer on agent editor
+- feat(settings): configurable knowledge download cap and OCR budgets
 
-### Fixes
-
-- fix(ui): show certify gate failures and edit DP owner
-- fix(di): allow embedded graph API and mutations on DI files KBs
-- fix(di): persist LLM DP candidates with detected_by=llm
-- fix(di): route DI LLM via provider upstream (direct skips Bifrost)
-- fix(di): OpenRouter nested model id for Luna probe
-- fix(ui): Data Products reject visibility and knowledge filter
-- fix(knowledge): expose DI flags on list API
-- fix(ui): Knowledge editor WordPress two-column shell
-- fix(ui): Knowledge editor fold order, closed accordions, compact DI
-- fix(ui): Knowledge editor Agents-like TOC and docs-first (UAT-001)
-- fix(ui): login Sign in cursor is pointer, not blocked
-- fix(providers): Test feedback, direct base_url, Catalog copy (UAT-004)
-- fix(uat): P0/P1 Console webhooks, run budget, Trace, and Try UX
-- fix(ui): clear Alpine null-draft console errors on Knowledge
-- fix(deploy): mount Vault KEK on VPS compose api
-- fix(vault): correct visible secrets list query ordering
-- fix: close go test and race failures from quality pass
-- fix(ui): share Deep Mesh brand hex in brand.css
-- fix(i18n): Metrics subtitle matches usage dashboard
-
-## [0.20.7] - 2026-11-28
+## [0.13.0] - 2026-11-17
 
 ### Features
 
-- feat(discover): Connections rename and Knowledge SQL ingest
-- feat(di): Data Products UI, CLI/gm_* surfaces, v0.19.0
-- feat(discovery): data intelligence flags, embedded graph, LLM DP propose
-- feat(knowledge): unify collection editor page (UAT-001)
-- feat(vault): wire consumer refs, call_http, and secrets-init
-- feat(vault): add HTTP handlers, routes, and seal packages
-- feat(vault): add Console UI, CLI, and platform assistant tools
-- feat(gold): harden metric data products for agent catalog
-- feat(jobs): LLM extract for prose/PDF data product materialize
-- feat(ui): polish data product catalog UX and cover with tests
-- feat: ship data product typed records (schema, DDL, API, materialize)
-- feat(console): collapse Operate Eval rail into tabbed hub
-- feat(console): Try/Runs advanced traces with KB and sandbox
-- feat(console): retire playground; Try on agent and model
-- feat(console): list KPI chips as filter stats
-- feat(console): Metrics usage dashboard (dedupe vs Home)
-- feat(console): section overview heroes for Operate–Product
-- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
-- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
-- feat(console): Foundry-style Try drawer on agent editor
+- feat(chat): verifiable citations and message thumbs
 
 ### Fixes
 
-- fix(di): enqueue record materialize on certify and keep mat:on
-- fix(ui): show certify gate failures and edit DP owner
-- fix(di): allow embedded graph API and mutations on DI files KBs
-- fix(di): persist LLM DP candidates with detected_by=llm
-- fix(di): route DI LLM via provider upstream (direct skips Bifrost)
-- fix(di): OpenRouter nested model id for Luna probe
-- fix(ui): Data Products reject visibility and knowledge filter
-- fix(knowledge): expose DI flags on list API
-- fix(ui): Knowledge editor WordPress two-column shell
-- fix(ui): Knowledge editor fold order, closed accordions, compact DI
-- fix(ui): Knowledge editor Agents-like TOC and docs-first (UAT-001)
-- fix(ui): login Sign in cursor is pointer, not blocked
-- fix(providers): Test feedback, direct base_url, Catalog copy (UAT-004)
-- fix(uat): P0/P1 Console webhooks, run budget, Trace, and Try UX
-- fix(ui): clear Alpine null-draft console errors on Knowledge
-- fix(deploy): mount Vault KEK on VPS compose api
-- fix(vault): correct visible secrets list query ordering
-- fix: close go test and race failures from quality pass
-- fix(ui): share Deep Mesh brand hex in brand.css
-- fix(i18n): Metrics subtitle matches usage dashboard
+- fix(eval): impersonate CreatedBy for platform tools in EvalRunJob
+- fix(tool-rag): mitigate large-catalog selection risks
+- fix(contextpolicy): stop Spanish de/el/si flooding tool RAG top-k
 
-## [0.20.8] - 2026-11-28
+## [0.12.0] - 2026-11-17
 
 ### Features
 
-- feat(discover): Connections rename and Knowledge SQL ingest
-- feat(di): Data Products UI, CLI/gm_* surfaces, v0.19.0
-- feat(discovery): data intelligence flags, embedded graph, LLM DP propose
-- feat(knowledge): unify collection editor page (UAT-001)
-- feat(vault): wire consumer refs, call_http, and secrets-init
-- feat(vault): add HTTP handlers, routes, and seal packages
-- feat(vault): add Console UI, CLI, and platform assistant tools
-- feat(gold): harden metric data products for agent catalog
-- feat(jobs): LLM extract for prose/PDF data product materialize
-- feat(ui): polish data product catalog UX and cover with tests
-- feat: ship data product typed records (schema, DDL, API, materialize)
-- feat(console): collapse Operate Eval rail into tabbed hub
-- feat(console): Try/Runs advanced traces with KB and sandbox
-- feat(console): retire playground; Try on agent and model
-- feat(console): list KPI chips as filter stats
-- feat(console): Metrics usage dashboard (dedupe vs Home)
-- feat(console): section overview heroes for Operate–Product
-- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
-- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
-- feat(console): Foundry-style Try drawer on agent editor
+- feat(channels): wire KPIs, gm_*, CLI, Grafana, and usage attribution
 
-### Fixes
-
-- fix(ui): load Graph panel for DI-enabled files knowledge
-- fix(di): enqueue record materialize on certify and keep mat:on
-- fix(ui): show certify gate failures and edit DP owner
-- fix(di): allow embedded graph API and mutations on DI files KBs
-- fix(di): persist LLM DP candidates with detected_by=llm
-- fix(di): route DI LLM via provider upstream (direct skips Bifrost)
-- fix(di): OpenRouter nested model id for Luna probe
-- fix(ui): Data Products reject visibility and knowledge filter
-- fix(knowledge): expose DI flags on list API
-- fix(ui): Knowledge editor WordPress two-column shell
-- fix(ui): Knowledge editor fold order, closed accordions, compact DI
-- fix(ui): Knowledge editor Agents-like TOC and docs-first (UAT-001)
-- fix(ui): login Sign in cursor is pointer, not blocked
-- fix(providers): Test feedback, direct base_url, Catalog copy (UAT-004)
-- fix(uat): P0/P1 Console webhooks, run budget, Trace, and Try UX
-- fix(ui): clear Alpine null-draft console errors on Knowledge
-- fix(deploy): mount Vault KEK on VPS compose api
-- fix(vault): correct visible secrets list query ordering
-- fix: close go test and race failures from quality pass
-- fix(ui): share Deep Mesh brand hex in brand.css
-- fix(i18n): Metrics subtitle matches usage dashboard
-
-## [0.17.4] - 2026-12-17
-
-### Fixes
-
-- fix(ui): DP cards, certify owner UX, and LLM schema field types
-
-## [0.22.8] - 2026-12-17
-
-### Fixes
-
-- fix(ui): show Knowledge catalog Records inside the DP card
-- fix(dp): create records table when production lacks relation
-- fix(ui): DP cards, certify owner UX, and LLM schema field types
-- fix(ui): Knowledge Settings grid minmax to prevent fold clipping
-- fix(ui): Knowledge DI checkbox rows use horizontal switch layout
-- fix(ui): Knowledge Settings DI grid + Graph view canvas height
-- fix(ui): Knowledge editor folds closable; Settings open by default
-- fix(ui): DI findings search, dedupe, and card styles
-
-## [0.21.1] - 2026-12-22
-
-### Fixes
-
-- fix(landing): close JSON-LD script tag properly in index.html
-
-## [0.25.0] - 2026-12-24
+## [0.11.0] - 2026-11-17
 
 ### Features
 
-- feat(console): close UX Phases A/B leftovers and add RBAC V1 UI
+- feat(channels): agent API keys and web embed
 
-## [0.26.0] - 2026-12-24
-
-### Features
-
-- feat(console): UX Phase D (fast sandboxes load, tools filters/pagination, agent-eval bridge)
-
-## [0.27.0] - 2026-12-24
+## [0.9.0] - 2026-11-17
 
 ### Features
 
-- feat(rbac): data-level RBAC v2 (DP RLS, PII masking, knowledge doc ACL, UI & CLI)
-- feat(cli): add data-product records, ACL and eval run-as-user commands
+- feat(agents): expose doom-loop threshold and run signal
+- feat(tools): Operate tool-invocations page and per-agent tool_policy allow/deny
 
-## [0.27.1] - 2026-12-25
+### Docs
 
-### Fixes
-
-- fix(agentrun): harden red-team guardrails, empty-lookup synthesis, and content-filter handling
-
-## [0.28.0] - 2026-12-25
-
-### Features
-
-- feat(eval): pass tool execution trace to LLM judge, handle content_filter retries, and harden SQLi refusals
-
-## [Unreleased]
-
-## [0.22.1] - 2026-12-07
-
-### Fixes
-
-- fix(ui): keep Halt danger button readable on hover in binding-health strip
-- fix(ui): hide "no dead bindings" copy when DP contract chips are present
-
-## [0.22.0] - 2026-12-07
-
-### Features
-
-- feat(dp): per-data-product `consumption_policy` (`warn` default, `refuse`): catalog/record tools return `data_contract_failed` when the contract is `failed`; bind is a hard 400 under `refuse`; Prom `gratia_data_contract_refused_total{tool,status}`; mig `00130`
-- feat(agents): `GET /agents/{id}/binding-health` (dead/untyped tools, bound DP contracts) + `PATCH /agents/{id}/enabled` halt/resume (audited); Console health strip with Halt
-- feat(dp): `slo_summary` (freshness claim vs measured), opt-in `data_product_bind_requires_passed` setting, Console contract panel
-- feat(dp): `fail_closed` materialize + `last_materialize` summary; attribute `coerce=false` keeps identifiers verbatim (leading zeros)
-- feat(tools): MCP tools validate args with full JSON Schema on every entry (agent, HITL resume, sandbox, HTTP invoke); Console flags untyped MCP tools
-
-## [0.21.0] - 2026-11-29
-
-### Features
-
-- feat(llm): catalog type `decisions` (System-1 / OpenRouter Decisions probe)
-
-## [0.20.5] - 2026-11-28
-
-### Fixes
-
-- fix(ui): certify gate failure toast + checklist; owner field for non-metric DPs
-- fix(di): default owner_function on auto-created data products
-
-## [0.20.4] - 2026-11-28
-
-### Fixes
-
-- fix(di): embedded graph read/write on DI files KBs (API + mutations)
-
-## [0.20.3] - 2026-11-28
-
-### Fixes
-
-- fix(di): persist LLM DP candidates (`detected_by=llm` matches DB CHECK)
-
-## [0.20.2] - 2026-11-28
-
-### Fixes
-
-- fix(di): respect provider upstream=direct (bypass Bifrost) for probe/extract/propose
-
-
-## [0.20.1] - 2026-11-28
-
-### Fixes
-
-- fix(di): Bifrost model id for OpenRouter nested models (gpt-6-luna probe)
-- fix(ui): block DI save without probe; show DI in-progress status
-
-
-## [0.20.0] - 2026-11-28
-
-### Features
-
-- feat(discover): Connections rename; fold Data Retrievers into Knowledge SQL ingest
-- feat(assistant): gm_* tools for SQL ingest pipelines (data_retrievers.*)
-- feat(cli): get datasources|connections and data-retrievers|sql-ingest
-
-
-## [0.19.2] - 2026-11-28
-
-### Fixes
-
-- fix(ui): hide Reject on production data products; normalize knowledge filter list
-
-## [0.19.1] - 2026-11-28
-
-### Fixes
-
-- fix(knowledge): include DI flags on list knowledge API response
-
-## [0.19.0] - 2026-11-28
-
-### Features
-
-- feat(knowledge): Data Intelligence On/Off, LLM probe gate, embedded graph self-target
-- feat(data-products): LLM propose + product_key, pending fields Accept/Reject, Discover page
-- feat(cli): `get data-products`, `knowledge di-run` / `rediscover-schema`
-- feat(assistant): `gm_*` for data products list/get/certify/reject/pending + `gm_run_knowledge_di`
-
-## [0.18.5] - 2026-11-27
-
-### Fixes
-
-- fix(ui): Knowledge editor WordPress two-column shell (Agents `g2-aedit` parity)
-
-## [0.18.4] - 2026-11-27
-
-### Fixes
-
-- fix(ui): Knowledge editor fold order Settings→Documents→DI, closed by default, compact paginated findings
-
-## [0.18.3] - 2026-11-27
-
-### Fixes
-
-- fix(ui): Knowledge editor Agents-like TOC, docs-first layout, hide DI on graph
-
-## [0.18.2] - 2026-11-27
-
-### Fixes
-
-- fix(ui): login Sign in button uses pointer (not blocked) until submit is in flight
-
-## [0.18.1] - 2026-11-27
-
-### Fixes
-
-- fix(providers): Test feedback (toast error + inline) and fallback probe model when none registered
-- fix(providers): show/edit API base URL for `upstream=direct` (stored as `config.base_url`)
-- fix(ui): Models Catalog tab copy clarifies provider catalog, not web search
-
-## [0.18.0] - 2026-11-27
-
-### Features
-
-- feat(knowledge): unify collection edit + detail on `/admin/discover/knowledge/edit` (Agents-like)
-- feat(knowledge): document size (KB) + extracted-text preview in the collection workspace
-
-### Fixes
-
-- fix(ui): Knowledge list name/edit/docs all open the same editor page; naming option A (Knowledge product, collection item)
-
-## [0.17.3] - 2026-11-27
-
-### Fixes
-
-- fix(uat): outbound webhooks Actions menu, toast feedback, and res.ok handling
-- fix(guardrails): distinct max tool rounds vs LLM calls stop messages + editor hint
-- fix(trace): persist and show tool latency_ms; Trace accordions; strip latency in seconds
-- fix(ui): Agents/Models Try waiting, Esc, citations/activity, Channels fold, embed hide Try
-
-## [0.17.2] - 2026-11-27
-
-### Fixes
-
-- fix(ui): stop Alpine null-draft Expression Errors on Knowledge and detail overlays
-- fix(ui): keep Jobs/Operate overview/Sandboxes help modals inside x-data scope
-- fix(ui): name cmdk and assistant file inputs; restore Users form error state
-
-## [0.17.1] - 2026-11-27
-
-### Features
-
-- feat(vault): wire consumer refs, call_http, and secrets-init
-- feat(vault): add HTTP handlers, routes, and seal packages
-- feat(vault): add Console UI, CLI, and platform assistant tools
-- feat(gold): harden metric data products for agent catalog
-- feat(jobs): LLM extract for prose/PDF data product materialize
-- feat(ui): polish data product catalog UX and cover with tests
-- feat: ship data product typed records (schema, DDL, API, materialize)
-- feat(console): collapse Operate Eval rail into tabbed hub
-- feat(console): Try/Runs advanced traces with KB and sandbox
-- feat(console): retire playground; Try on agent and model
-- feat(console): list KPI chips as filter stats
-- feat(console): Metrics usage dashboard (dedupe vs Home)
-- feat(console): section overview heroes for Operate–Product
-- feat(sandbox): runtime helpers call_agent/tool/model with sb_* identity
-- feat(console): agent editor sticky TOC + Try docs (v0.16.10)
-- feat(console): Foundry-style Try drawer on agent editor
-
-### Fixes
-
-- fix(deploy): mount Vault KEK on VPS compose api
-- fix(vault): correct visible secrets list query ordering
-- fix: close go test and race failures from quality pass
-- fix(ui): share Deep Mesh brand hex in brand.css
-- fix(i18n): Metrics subtitle matches usage dashboard
-
-## [0.17.0] - 2026-11-27
-
-### Features
-
-- feat(vault): Secrets Vault (WSE3 + local KEK) with Console, CLI, and `gm_vault_*`
-- feat(vault): consumer refs (LLM/datasource/settings/webhooks) + sandbox `call_http` injection
-- feat(vault): secrets-init + VPS compose KEK mount
-
-### Fixes
-
-- fix(vault): visible secrets list query (no DISTINCT/ORDER BY mismatch)
-- fix(deploy): mount Vault KEK on VPS compose api
+- STATUS / PUBLIC_ROADMAP / TODO_DONE / GUARDRAILS: tools runtime A–C closed; HITL Operate inbox deferred
 
 ## [0.8.5] - 2026-11-16
 
@@ -986,6 +805,187 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 - `.gitignore`: ignores `.bare-migrate/` (local config export bundle).
+
+## [0.8.0] - 2026-10-28
+
+### Features
+
+- feat(rag): snapshot knowledge embeddings as Parquet
+- feat(rag): isolate large knowledge collections with partial HNSW
+- feat(ui): move Console from /v2 to /admin and wire landing at root
+- feat(app): complete P2/P2.5 end-user chat shell and branding
+- feat(compose): publish mcp-go image and seed Go/Node sandbox deploy defaults
+- feat(sandbox): Docker operator for MCP runners in Compose
+- feat(release): tag semver images from conventional commits
+- feat(release): tag semver images from conventional commits
+- feat(compose): publish Grafana at /grafana/ on the public host
+- feat(compose): optional Prometheus and Grafana profile
+- feat: add Caddy and public settings to the try compose file
+- feat: add a single compose file for try installs
+- feat: close setup after the model probe and open the assistant
+- feat: refine the first-run password step and interview chat
+- feat: add the first-run admin wizard
+- feat: add functional-vps smoke for agents on remote hosts
+- feat(seed): import datasources and provider credentials
+- feat(ui): edit sponsors, access lists, identity-provider sign-in, and audit download
+- feat(governance): add sponsors, resource allow lists, and OpenID login
+- feat(db): add sponsor, resource access, and OpenID login tables
+- feat(observability): add a Grafana table of agents to review first
+- feat(ui): show audit queue, tool pause, and personal-data flags
+- feat(governance): pause opted-in tool calls and refuse flagged PII
+- feat(settings): add retrieval, retention, and seal status
+- feat(data): seal credentials, index vectors, and purge by retention
+- feat(crypto): seal secrets with a WSE2 envelope
+- feat(ui): add hybrid SSO login, skip-form, and Identity admin
+- feat(auth): add OIDC SSO with PKCE, JIT, and federated grants
+- feat(ui): preview group permissions and hide eval writes without eval.manage
+- feat(eval): UX reports and FinOps caps for eval runs
+- feat(eval): judge aggregates, llm_relevance judge, and CI gates
+- feat(memory): HTTP admin provisioner and k8s ai-memory chart
+- feat(memory): RBAC, write budget, ops check, and sync metrics
+- feat(finops): estimate agent run costs
+- feat(operate): add native agent run detail
+- feat(retrieval): add full-text RRF branch
+- feat(runtime): differentiated execution-gate errors + nil chat model guard
+- feat(runtime): execution kill-switch (app_settings) + bifrost circuit breaker (R3)
+- feat(sandboxes): add remote URL probe for bare deploy
+- feat(bare): add build-binaries target (static linux amd64/arm64)
+- feat(landing): add GratiaMesh product landing page for GitHub Pages
+- feat(llm): centralize API keys on providers, drop per-model keys
+- feat(agents): version config with draft/publish and eval stamping
+- feat(agents): collapse Behavior, Knowledge and Tools cards in agent editor
+
+### Fixes
+
+- fix(compose): set GOMEMLIMIT on worker too
+- fix(compose): set GOMEMLIMIT on public api/worker
+- fix(deploy): set GOMEMLIMIT and keep HPA off Go memory
+- fix(errors): replace stringly error checks with errors.Is
+- fix(scripts): use sshpass for scp in vps-compose-deploy
+- fix(frontend): merge Alpine mixins without breaking getters
+- fix(mcp): allow Docker sandbox runner hosts in SSRF private allowlist
+- fix(sandbox): use host bundle dir for Docker MCP runners via socket
+- fix(frontend): responsive end-user /app chat, login and settings
+- fix(ui): responsive admin tables, forms, and dialogs on narrow viewports
+- fix(ui): responsive v2 shell and /app chat on mobile viewports
+- fix(release): set git identity before the annotated version tag
+- fix(deps): patch compress, jsonparser, and x/image in the api image
+- fix(deps): patch grpc, excelize, and go-billy flagged by Docker Scout
+- fix(assistant): replace a missing chat session instead of 404ing
+- fix(compose): add healthchecks, resource limits, and split networks
+- fix(setup): leave wizard provider fields empty by default
+- fix(compose): escape Caddy env placeholders for Compose interpolation
+- fix: use light text on the dark setup screen
+- fix(sonar): clear Community findings in source
+- fix(deps): patch kin-openapi and x/net flagged in the api image
+- fix(try): download Compose files with curl
+- fix(ui): repair eval runs script and webhook help scope
+- fix(ui): style injected chat markdown outside Astro scope
+- fix(ui): give chat markdown tables a visible grid
+- fix(ui): show provider display name and render chat tables
+- fix(app): keep the user turn and wait for agents before sending
+- fix(ui): separate provider label from Bifrost id and show /app replies
+- fix(ui): provider edit mask, rename cascade, and /app chat errors
+- fix: provider Test probe skips E2E placeholder models
+- fix: seed models when the provider key is already stored
+- fix(seed): fail when fixture LLMs have no provider key
+- fix(jobs): cancel work when the heartbeat loses the row
+- fix(auth): refuse the default root password in production
+- fix(auth): harden OIDC redirects, issuers, and claims
+- fix(memory): provision project scope, settings RBAC, worker port cleanup
+- fix(security): validate and bound agent tool calls
+- fix(agents): bound tool schema validation and streams
+- fix(auth): rehash legacy Argon2id passwords
+- fix(agents): validate tool arguments before execution
+- fix(chat): honor request reasoning for agent runs
+- fix(security): bound config imports and isolate DuckDB bootstrap
+- fix(tools/mcp): stop leaking X-Gratia-MCP-Key to external MCP servers (MEM-0)
+- fix(k3s-dev): install.sh — export INSTALL_K3S vars and use --disable (k3s >=1.33 removed --no-deploy); ignore .bare-migrate/
+- fix(assistant): allow agent introspection and recover unknown tool calls
+
+## [0.7.1] - 2026-10-26
+
+### Fixes
+
+- fix(deploy): set GOMEMLIMIT and keep HPA off Go memory
+- fix(errors): replace stringly error checks with errors.Is
+- fix(scripts): use sshpass for scp in vps-compose-deploy
+
+## [0.7.0] - 2026-10-25
+
+### Features
+
+- feat(ui): move Console from /v2 to /admin and wire landing at root
+
+### Fixes
+
+- fix(frontend): merge Alpine mixins without breaking getters
+
+## [0.6.1] - 2026-10-25
+
+### Changed
+
+- **Console admin UI** moved from `/v2/*` to **`/admin/*`** (pages, embed, OIDC allowlist, alert links). Legacy `/v2/*` and flat paths redirect to `/admin/*`.
+- **Public site:** `gratiamesh.com/` serves marketing `landing/` via Caddy; **Live demo** → `/admin/login` (Compose and bare `Caddyfile.public`).
+- Docs and Playwright console E2E updated for `/admin` URLs.
+
+## [0.6.0] - 2026-10-25
+
+### Features
+
+- feat(app): complete P2/P2.5 end-user chat shell and branding
+
+## [0.5.0] - 2026-10-25
+
+### Features
+
+- feat(compose): publish mcp-go image and seed Go/Node sandbox deploy defaults
+
+## [0.4.2] - 2026-10-25
+
+### Fixes
+
+- fix(mcp): allow Docker sandbox runner hosts in SSRF private allowlist
+
+## [0.4.1] - 2026-10-25
+
+### Fixes
+
+- fix(sandbox): use host bundle dir for Docker MCP runners via socket
+
+## [0.4.0] - 2026-10-24
+
+### Features
+
+- feat(sandbox): Docker operator for MCP runners in Compose
+
+## [0.3.2] - 2026-10-24
+
+### Fixes
+
+- fix(frontend): responsive end-user /app chat, login and settings
+- fix(ui): responsive admin tables, forms, and dialogs on narrow viewports
+
+## [0.3.1] - 2026-10-24
+
+### Fixes
+
+- fix(ui): responsive v2 shell and /app chat on mobile viewports
+
+## [0.3.0] - 2026-10-22
+
+### Features
+
+- feat(compose): publish Grafana at /grafana/ on the public host
+- feat(compose): optional Prometheus and Grafana profile
+- feat: add Caddy and public settings to the try compose file
+- feat: add a single compose file for try installs
+
+### Fixes
+
+- fix(compose): add healthchecks, resource limits, and split networks
+- fix(setup): leave wizard provider fields empty by default
+- fix(compose): escape Caddy env placeholders for Compose interpolation
 
 ## [0.2.0] - 2026-09
 
