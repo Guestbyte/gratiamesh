@@ -97,7 +97,7 @@
     .g2-row__label span { font-size: 0.85rem; font-weight: 500; color: var(--g2-text-1); }
     .g2-row__label small { font-size: 0.75rem; color: var(--g2-text-3); line-height: 1.35; }
     .g2-row__control { display: flex; align-items: center; min-width: 0; }
-    .g2-row__control--inline { gap: 0.6rem; }
+    .g2-row__control--inline { gap: 0.6rem; flex-wrap: wrap; }
     .g2-row__control--stack { flex-direction: column; align-items: flex-start; gap: 0.55rem; }
     .g2-row__control--avatar { gap: 0.85rem; flex-wrap: wrap; }
     .g2-switch-row { display: flex; align-items: center; gap: 0.65rem; }
@@ -210,4 +210,9 @@
       .g2-nav-item--active { border-bottom-color: var(--g2-brand); border-left: none; }
       .g2-row { grid-template-columns: 1fr; gap: 0.4rem; }
       .g2-page__head { flex-direction: column; align-items: flex-start; }
+    }
+    @media (max-width: 640px) {
+      .g2-settings__nav { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+      .g2-input--select,
+      .g2-input--num { min-width: 0; width: 100%; max-width: 100%; }
     }

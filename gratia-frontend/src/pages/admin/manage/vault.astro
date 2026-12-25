@@ -193,6 +193,7 @@ export const prerender = true;
             <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" x-show="canManage" x-cloak @click="deleteSecret(detail)" data-testid="v2-vault-detail-delete">Delete</button>
           </div>
           <h3 style="font-size:0.9rem;margin:1rem 0 0.5rem" data-i18n="vault.bindings">Bindings</h3>
+          <div class="g2-table-wrap">
           <table class="g2-table" x-show="(detailBindings || []).length" data-testid="v2-vault-bindings-table">
             <thead>
               <tr>
@@ -215,6 +216,7 @@ export const prerender = true;
               </template>
             </tbody>
           </table>
+          </div>
           <p class="g2-empty" x-show="!(detailBindings || []).length" data-testid="v2-vault-bindings-empty">No bindings.</p>
         </div>
       </div>

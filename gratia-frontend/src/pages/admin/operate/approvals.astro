@@ -18,6 +18,7 @@ export const prerender = true;
 
     <section class="g2-card">
       <p x-show="items.length === 0" class="g2-field__hint" x-text="t('approvals.empty', 'No tools waiting for approval.')"></p>
+      <div class="g2-table-wrap">
       <table class="g2-table" x-show="items.length" data-testid="v2-approvals-table">
         <thead>
           <tr>
@@ -48,6 +49,7 @@ export const prerender = true;
           </template>
         </tbody>
       </table>
+      </div>
     </section>
   </div>
 </AdminLayout>

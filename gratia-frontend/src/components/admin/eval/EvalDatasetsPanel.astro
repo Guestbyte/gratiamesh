@@ -110,6 +110,7 @@
           <p class="g2-field__hint" x-text="t('eval.importExportHint', 'Import opens a new immutable version from CSV/JSONL. Export downloads an existing version.')"></p>
           <h3 class="g2-dialog__title" style="font-size:1rem" x-text="t('eval.versions', 'Versions')"></h3>
           <div x-show="!(detail?.versions || []).length" class="g2-empty" x-text="t('eval.noVersions', 'No versions yet. Publish JSONL rows to create v1.')"></div>
+          <div class="g2-table-wrap">
           <table x-show="(detail?.versions || []).length" class="g2-table" data-testid="v2-eval-datasets-versions">
             <thead>
               <tr>
@@ -140,6 +141,7 @@
               </template>
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </div>
@@ -191,6 +193,7 @@
           </label>
           <p class="g2-cell-muted" x-show="parsedRows.length" x-text="t('eval.parsedRows', '{n} rows ready to publish', { n: parsedRows.length })"></p>
           <p class="g2-field__hint" x-show="!parsedRows.length && !publishError" x-text="t('eval.publishNeedRows', 'Add cases to enable Publish.')"></p>
+          <div class="g2-table-wrap">
           <table x-show="parsedRows.length" class="g2-table" style="margin-top:0.5rem" data-testid="v2-eval-datasets-preview">
             <thead>
               <tr>
@@ -209,6 +212,7 @@
               </template>
             </tbody>
           </table>
+          </div>
           <p x-show="parsedRows.length > 5" class="g2-field__hint" x-text="t('eval.previewMore', 'Showing first 5 of {n} rows.', { n: parsedRows.length })"></p>
         </div>
         <footer class="g2-dialog__footer">
@@ -235,6 +239,7 @@
             <a class="g2-btn g2-btn--sm" :href="exportURL(rowsDatasetId, rowsVersion?.id, 'jsonl')" download x-text="t('eval.exportJsonl', 'Export JSONL')"></a>
           </div>
           <div x-show="rowsLoading" class="g2-empty" x-text="t('common.loading', 'Loading…')"></div>
+          <div class="g2-table-wrap">
           <table x-show="!rowsLoading && rows.length" class="g2-table" data-testid="v2-eval-datasets-rows-table">
             <thead>
               <tr>
@@ -253,6 +258,7 @@
               </template>
             </tbody>
           </table>
+          </div>
           <div class="g2-pager" x-show="rowsTotal > rowsLimit">
             <button type="button" class="g2-btn" :disabled="rowsOffset <= 0" @click="rowsPage(-1)" x-text="t('common.prev', 'Prev')"></button>
             <span class="g2-toolbar__count" x-text="(rowsOffset + 1) + '–' + Math.min(rowsOffset + rows.length, rowsTotal) + ' / ' + rowsTotal"></span>

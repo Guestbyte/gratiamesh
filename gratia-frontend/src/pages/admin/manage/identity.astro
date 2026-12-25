@@ -192,6 +192,7 @@ export const prerender = true;
         </header>
         <div class="g2-dialog__body">
           <p class="g2-field__hint">Map IdP claim values (app role or group path) to a GratiaMesh role or group. Superadmin cannot be mapped. Create custom roles on RBAC and groups on Groups first.</p>
+          <div class="g2-table-wrap">
           <table class="g2-table">
             <thead><tr><th>IdP value</th><th>Kind</th><th>Target</th><th></th></tr></thead>
             <tbody>
@@ -210,6 +211,7 @@ export const prerender = true;
               </template>
             </tbody>
           </table>
+          </div>
           <button type="button" class="g2-btn" @click="maps.push({idp_value:'', map_kind:'role', target:''})">+ Row</button>
         </div>
         <footer class="g2-dialog__footer">

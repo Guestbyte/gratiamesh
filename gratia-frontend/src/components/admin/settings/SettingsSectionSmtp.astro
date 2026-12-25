@@ -93,6 +93,7 @@
               </div>
               <div data-testid="v2-settings-alert-firings">
                 <p class="g2-cell-muted" x-show="!alertFirings.length" x-text="t('settings.noFirings', 'No deliveries yet.')"></p>
+                <div class="g2-table-wrap">
                 <table class="g2-table" x-show="alertFirings.length" style="width:100%;font-size:0.875rem">
                   <thead>
                     <tr>
@@ -116,6 +117,7 @@
                     </template>
                   </tbody>
                 </table>
+                </div>
               </div>
             </div>
           </div>

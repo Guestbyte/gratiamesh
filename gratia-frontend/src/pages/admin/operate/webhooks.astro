@@ -586,6 +586,7 @@ export const prerender = true;
             <button type="button" class="g2-btn" @click="loadOutboundDeliveries()" x-text="t('common.refresh', 'Refresh')"></button>
           </div>
           <h3 class="g2-section-title" x-text="t('webhooks.deliveries', 'Deliveries')"></h3>
+          <div class="g2-table-wrap">
           <table class="g2-table" x-show="outboundDeliveries.length">
             <thead><tr>
               <th x-text="t('common.status', 'Status')"></th>
@@ -606,6 +607,7 @@ export const prerender = true;
               </template>
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </div>
