@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(catalog,cli,console,assistant): add full glossary CRUD and platform assistant tools
 
+## [0.30.0] - 2026-12-25
+
+### Features
+
+- feat(assistant): add data product PII and RLS policy tools
+
 ## [Unreleased]
 
 ## [0.28.0] - 2026-12-25
