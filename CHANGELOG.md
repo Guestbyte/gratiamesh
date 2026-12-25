@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(agents,console): neutral synthesis hints against content_filter and fix data-agents LLM list route
 
+## [0.29.0] - 2026-12-25
+
+### Features
+
+- feat(catalog,cli,console,assistant): add full glossary CRUD and platform assistant tools
+
 ## [Unreleased]
 
 ## [0.28.0] - 2026-12-25
