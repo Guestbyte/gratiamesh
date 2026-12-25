@@ -273,6 +273,15 @@
       tryActivitySteps(m) {
         return window.gmAgentRunSSE ? window.gmAgentRunSSE.activitySteps(m) : (m && (m.steps || m.executionSteps)) || [];
       },
+      tryProgressStyle() {
+        return this.form && this.form.cpProgressStyle === 'timeline' ? 'timeline' : 'chat_bubbles';
+      },
+      tryProgressBubbles(m) {
+        return window.gmAgentRunSSE ? window.gmAgentRunSSE.progressBubbles(m, this.tryProgressStyle()) : [];
+      },
+      tryTimelineSteps(m) {
+        return window.gmAgentRunSSE ? window.gmAgentRunSSE.timelineSteps(m, this.tryProgressStyle()) : this.tryActivitySteps(m);
+      },
       tryCitations(m) {
         return window.gmRunTrace ? window.gmRunTrace.citationsOf(m) : (m && m.citations) || [];
       },

@@ -802,15 +802,22 @@
             ? window.gmAgentRunSSE.activitySteps(m)
             : (m && (m.steps || m.executionSteps)) || [];
         },
+        agentProgressStyle() {
+          const cp = this.defaultAgent && (this.defaultAgent.contextPolicy || this.defaultAgent.context_policy);
+          const st = cp && cp.progress_narration && cp.progress_narration.style;
+          return st === 'timeline' ? 'timeline' : 'chat_bubbles';
+        },
         progressBubbles(m) {
+          const fb = this.agentProgressStyle();
           return window.gmAgentRunSSE
-            ? window.gmAgentRunSSE.progressBubbles(m)
-            : this.activitySteps(m).filter((s) => s && s.kind === 'progress' && (s.style || 'chat_bubbles') === 'chat_bubbles');
+            ? window.gmAgentRunSSE.progressBubbles(m, fb)
+            : this.activitySteps(m).filter((s) => s && s.kind === 'progress' && (s.style || fb) === 'chat_bubbles');
         },
         timelineSteps(m) {
+          const fb = this.agentProgressStyle();
           return window.gmAgentRunSSE
-            ? window.gmAgentRunSSE.timelineSteps(m)
-            : this.activitySteps(m).filter((s) => !(s && s.kind === 'progress' && (s.style || 'chat_bubbles') === 'chat_bubbles'));
+            ? window.gmAgentRunSSE.timelineSteps(m, fb)
+            : this.activitySteps(m).filter((s) => !(s && s.kind === 'progress' && (s.style || fb) === 'chat_bubbles'));
         },
         applyActivityStep(ai, payload) {
           const msg = this.messages[ai];

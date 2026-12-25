@@ -76,3 +76,20 @@ func TestProgressNarrationParseAndValidate(t *testing.T) {
 		}
 	})
 }
+
+func TestParsePartialJSONKeepsPruneDefault(t *testing.T) {
+	p, err := Parse([]byte(`{"progress_narration":{"mode":"conversational"}}`))
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if p.PruneToolResultsAfterRounds != 2 {
+		t.Fatalf("omitted prune_tool_results_after_rounds = %d, want default 2", p.PruneToolResultsAfterRounds)
+	}
+	explicit, err := Parse([]byte(`{"prune_tool_results_after_rounds":0,"progress_narration":{"mode":"conversational"}}`))
+	if err != nil {
+		t.Fatalf("Parse explicit 0: %v", err)
+	}
+	if explicit.PruneToolResultsAfterRounds != 0 {
+		t.Fatalf("explicit prune 0 became %d", explicit.PruneToolResultsAfterRounds)
+	}
+}

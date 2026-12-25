@@ -89,6 +89,7 @@ type ExecutionStep struct {
 	Agent  string `json:"agent,omitempty"`
 	Label  string `json:"label"`
 	Detail string `json:"detail,omitempty"`
+	Style  string `json:"style,omitempty"`
 }
 
 type EnhancedMessage struct {
@@ -189,6 +190,9 @@ func parseExecutionSteps(metadata []byte) []ExecutionStep {
 		}
 		if v, ok := m["detail"].(string); ok {
 			step.Detail = v
+		}
+		if v, ok := m["style"].(string); ok {
+			step.Style = v
 		}
 		switch v := m["seq"].(type) {
 		case float64:

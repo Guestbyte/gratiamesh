@@ -61,6 +61,7 @@ type persistedStep struct {
 	Agent  string `json:"agent,omitempty"`
 	Label  string `json:"label,omitempty"`
 	Detail string `json:"detail,omitempty"`
+	Style  string `json:"style,omitempty"`
 }
 
 // TraceMeta is optional audit metadata folded into agent_run_traces JSONB.
@@ -155,6 +156,7 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 			Agent:  truncateTraceText(s.Agent, maxTraceName),
 			Label:  truncateTraceText(s.Label, maxTraceName),
 			Detail: truncateTraceText(redactTraceText(s.Detail), maxTraceText),
+			Style:  truncateTraceText(s.Style, maxTraceName),
 		})
 	}
 	if runErr != nil {

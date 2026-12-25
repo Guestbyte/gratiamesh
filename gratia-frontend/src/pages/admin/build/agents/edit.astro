@@ -1029,14 +1029,19 @@ export const prerender = true;
           <div class="g2-aedit__try-msg" :data-role="m.role">
             <span class="g2-aedit__try-role"
               x-text="m.role === 'user' ? t('playground.you', 'You') : t('common.agent', 'Agent')"></span>
-            <div class="g2-try-activity" x-show="m.role === 'assistant' && tryActivitySteps(m).length" x-cloak>
+            <div class="g2-try-progress" x-show="m.role === 'assistant' && tryProgressBubbles(m).length" x-cloak aria-live="polite" data-testid="v2-agent-edit-try-progress-list">
+              <template x-for="s in tryProgressBubbles(m)" :key="s.id || s.seq">
+                <div class="g2-try-progress__bubble" data-testid="v2-agent-edit-try-progress" x-text="s.label"></div>
+              </template>
+            </div>
+            <div class="g2-aedit__try-content" x-show="m.content" x-text="m.content || ''"></div>
+            <div class="g2-try-activity" x-show="m.role === 'assistant' && tryTimelineSteps(m).length" x-cloak>
               <div class="g2-try-activity__title">Activity</div>
-              <template x-for="s in tryActivitySteps(m)" :key="s.id || s.seq">
+              <template x-for="s in tryTimelineSteps(m)" :key="s.id || s.seq">
                 <div class="g2-try-activity__item" :class="{ 'g2-try-activity__item--running': s.status === 'running' }"
                   data-testid="v2-agent-edit-try-activity" x-text="s.label"></div>
               </template>
             </div>
-            <div class="g2-aedit__try-content" x-text="m.content || ''"></div>
             <div class="g2-aedit__try-atts" x-show="tryMsgAttachments(m).length">
               <template x-for="att in tryMsgAttachments(m)" :key="att.id || att.file_name">
                 <a :href="tryAttachmentURL(att)" target="_blank" rel="noopener" class="g2-aedit__try-att">

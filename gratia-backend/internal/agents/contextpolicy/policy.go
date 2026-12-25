@@ -62,7 +62,9 @@ func Parse(raw []byte) (*Policy, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return Defaults(), nil
 	}
-	var p Policy
+	// Start from defaults so omitted fields keep their baseline (e.g. prune=2).
+	// An explicit 0 in JSON still overwrites the default.
+	p := *Defaults()
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return nil, fmt.Errorf("parse context_policy: %w", err)
 	}

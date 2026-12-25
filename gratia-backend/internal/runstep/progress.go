@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-const maxProgressRunes = 220
+const maxProgressRunes = 260
 
 // SanitizeProgress normalizes an LLM preamble into a clean, short user-facing
 // progress update. It strips markdown prefixes/backticks, removes leaked raw
@@ -40,17 +40,30 @@ func SanitizeProgress(raw string, toolNames []string) string {
 		return ""
 	}
 	if utf8.RuneCountInString(s) > maxProgressRunes {
-		runes := []rune(s)
-		cut := maxProgressRunes
-		for i := maxProgressRunes; i > maxProgressRunes-40 && i > 0; i-- {
-			if runes[i] == ' ' {
-				cut = i
-				break
-			}
-		}
-		s = strings.TrimRight(string(runes[:cut]), " ,;:-") + "…"
+		s = capProgress(s)
 	}
 	return s
+}
+
+func capProgress(s string) string {
+	runes := []rune(s)
+	window := runes[:maxProgressRunes]
+	lastSent := -1
+	for i := len(window) - 1; i >= 0; i-- {
+		if window[i] == '.' || window[i] == '!' || window[i] == '?' {
+			lastSent = i
+			break
+		}
+	}
+	if lastSent+1 >= 40 {
+		return strings.TrimSpace(string(window[:lastSent+1]))
+	}
+	for i := len(window) - 1; i > 0; i-- {
+		if window[i] == ' ' {
+			return strings.TrimRight(string(window[:i]), " ,;:-") + "…"
+		}
+	}
+	return string(window) + "…"
 }
 
 func stripRawToolNames(s string, toolNames []string) string {

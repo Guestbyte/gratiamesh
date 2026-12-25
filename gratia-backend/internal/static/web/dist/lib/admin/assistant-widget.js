@@ -5,6 +5,7 @@ document.addEventListener('alpine:init', () => {
     ready: false,
     agentId: '',
     llmId: '',
+    progressStyle: 'chat_bubbles',
     gateReason: '',
 
     // Panel
@@ -209,6 +210,14 @@ document.addEventListener('alpine:init', () => {
       }
 
       this.visible = this.ready && !!this.agentId;
+      if (this.agentId) {
+        try {
+          const ag = await this.fetchJSON('/api/v1/agents/' + this.agentId);
+          const cp = ag && (ag.contextPolicy || ag.context_policy);
+          const st = cp && cp.progress_narration && cp.progress_narration.style;
+          if (st === 'timeline') this.progressStyle = 'timeline';
+        } catch (_e) { /* keep default style */ }
+      }
     },
 
     async fetchJSON(url, options) {
@@ -583,10 +592,10 @@ document.addEventListener('alpine:init', () => {
     },
 
     progressBubbles(m) {
-      return window.gmAgentRunSSE ? window.gmAgentRunSSE.progressBubbles(m) : [];
+      return window.gmAgentRunSSE ? window.gmAgentRunSSE.progressBubbles(m, this.progressStyle) : [];
     },
     timelineSteps(m) {
-      return window.gmAgentRunSSE ? window.gmAgentRunSSE.timelineSteps(m) : ((m && (m.steps || m.executionSteps)) || []);
+      return window.gmAgentRunSSE ? window.gmAgentRunSSE.timelineSteps(m, this.progressStyle) : ((m && (m.steps || m.executionSteps)) || []);
     },
     applyActivityStep(ai, payload) {
       const msg = this.messages[ai];

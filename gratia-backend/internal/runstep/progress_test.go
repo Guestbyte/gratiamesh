@@ -37,3 +37,45 @@ func TestFallbackProgressLabel(t *testing.T) {
 		t.Fatalf("bad en delegate label: %q", en)
 	}
 }
+
+func TestSanitizeProgressSentenceBoundary(t *testing.T) {
+	first := "Ya tengo los datos de la póliza y voy a revisar las condiciones."
+	rest := strings.Repeat(" Después continúo con más detalle sobre el siguiente paso", 8)
+	got := SanitizeProgress(first+" "+rest, nil)
+	if got != first {
+		t.Fatalf("expected sentence cut %q, got %q", first, got)
+	}
+	if strings.Contains(got, "…") {
+		t.Fatalf("sentence cut should not add ellipsis: %q", got)
+	}
+}
+
+func TestSanitizeProgressWordBoundary(t *testing.T) {
+	long := strings.Repeat("palabra ", 80)
+	got := SanitizeProgress(long, nil)
+	if !strings.HasSuffix(got, "…") {
+		t.Fatalf("expected ellipsis: %q", got)
+	}
+	body := strings.TrimSuffix(got, "…")
+	if strings.HasSuffix(body, "palab") || strings.Contains(body, "palabr") && !strings.HasSuffix(strings.TrimSpace(body), "palabra") {
+		t.Fatalf("cut mid-word: %q", got)
+	}
+	for _, w := range strings.Fields(body) {
+		if w != "palabra" {
+			t.Fatalf("cut mid-word token %q in %q", w, got)
+		}
+	}
+	if len([]rune(got)) > maxProgressRunes+1 {
+		t.Fatalf("too long: %d", len([]rune(got)))
+	}
+}
+
+func TestMetaKeepsProgressStyle(t *testing.T) {
+	meta := Meta([]Step{{
+		Seq: 1, ID: "progress:1", Kind: KindProgress, Status: "done",
+		Label: "Buscando en la base de conocimiento…", Style: "timeline",
+	}})
+	if len(meta) != 1 || meta[0]["style"] != "timeline" {
+		t.Fatalf("style lost in Meta: %#v", meta)
+	}
+}

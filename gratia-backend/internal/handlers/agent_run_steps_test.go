@@ -35,3 +35,11 @@ func TestParseExecutionStepsFromMetadata(t *testing.T) {
 		t.Fatal("empty")
 	}
 }
+
+func TestParseExecutionStepsKeepsStyle(t *testing.T) {
+	raw := []byte(`{"execution_steps":[{"seq":1,"id":"progress:1","kind":"progress","status":"done","label":"Voy a buscar esa información.","style":"timeline"}]}`)
+	steps := parseExecutionSteps(raw)
+	if len(steps) != 1 || steps[0].Style != "timeline" {
+		t.Fatalf("style lost on read: %+v", steps)
+	}
+}

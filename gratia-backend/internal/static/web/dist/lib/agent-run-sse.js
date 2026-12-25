@@ -15,16 +15,21 @@
     return m.steps || m.executionSteps || [];
   }
 
-  function isProgressBubble(s) {
-    return !!(s && s.kind === 'progress' && (s.style || 'chat_bubbles') === 'chat_bubbles');
+  function progressStyle(s, fallback) {
+    if (s && s.style) return s.style;
+    return fallback === 'timeline' ? 'timeline' : 'chat_bubbles';
   }
 
-  function progressBubbles(m) {
-    return activitySteps(m).filter(isProgressBubble);
+  function isProgressBubble(s, fallback) {
+    return !!(s && s.kind === 'progress' && progressStyle(s, fallback) === 'chat_bubbles');
   }
 
-  function timelineSteps(m) {
-    return activitySteps(m).filter((s) => !isProgressBubble(s));
+  function progressBubbles(m, fallback) {
+    return activitySteps(m).filter((step) => isProgressBubble(step, fallback));
+  }
+
+  function timelineSteps(m, fallback) {
+    return activitySteps(m).filter((step) => !isProgressBubble(step, fallback));
   }
 
   function applyActivityStep(msg, payload) {
