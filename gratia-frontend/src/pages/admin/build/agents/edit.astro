@@ -194,6 +194,37 @@ export const prerender = true;
               </label>
               <span class="g2-field__label" x-text="t('agents.showExecutionSteps', 'Show execution steps while tools run')"></span>
             </div>
+            <div class="g2-field" data-testid="v2-agent-edit-progress-section">
+              <span class="g2-field__label" x-text="t('agents.progressNarration', 'Progress narration')"></span>
+              <div class="g2-form-row">
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.progressMode', 'Narration mode')"></span>
+                  <select x-model="form.cpProgressMode" class="g2-input" @change="checkDirty()" data-testid="v2-agent-edit-progress-mode">
+                    <option value="off" x-text="t('agents.progressModeOff', 'Off')"></option>
+                    <option value="deterministic" x-text="t('agents.progressModeDeterministic', 'Deterministic (friendly steps)')"></option>
+                    <option value="conversational" x-text="t('agents.progressModeConversational', 'Conversational (LLM + fallback)')"></option>
+                  </select>
+                </label>
+                <label class="g2-field" x-show="form.cpProgressMode !== 'off'" x-cloak>
+                  <span class="g2-field__label" x-text="t('agents.progressStyle', 'Display style')"></span>
+                  <select x-model="form.cpProgressStyle" class="g2-input" @change="checkDirty()" data-testid="v2-agent-edit-progress-style">
+                    <option value="chat_bubbles" x-text="t('agents.progressStyleBubbles', 'Chat bubbles (above answer)')"></option>
+                    <option value="timeline" x-text="t('agents.progressStyleTimeline', 'Timeline (Activity list)')"></option>
+                  </select>
+                </label>
+              </div>
+              <div class="g2-form-row" x-show="form.cpProgressMode !== 'off'" x-cloak>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.progressMinDelay', 'Min delay (ms)')"></span>
+                  <input x-model="form.cpProgressMinDelayMs" type="number" min="0" max="10000" placeholder="800" class="g2-input" @input="checkDirty()" data-testid="v2-agent-edit-progress-delay" />
+                </label>
+                <label class="g2-field">
+                  <span class="g2-field__label" x-text="t('agents.progressMaxUpdates', 'Max updates')"></span>
+                  <input x-model="form.cpProgressMaxUpdates" type="number" min="1" max="12" placeholder="4" class="g2-input" @input="checkDirty()" data-testid="v2-agent-edit-progress-max" />
+                </label>
+              </div>
+              <span class="g2-field__hint" x-text="t('agents.progressNarrationHint', 'Narrate intermediate milestones in natural language while tools run without affecting final answers or evals.')"></span>
+            </div>
             <div class="g2-switch-row">
               <label class="g2-switch">
                 <input x-model="form.requireRag" type="checkbox" @change="if (!form.requireRag) form.requireLiteralQuotes = false; checkDirty()" />

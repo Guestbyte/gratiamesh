@@ -5,6 +5,7 @@ import (
 
 	"gratia/internal/agentmemory"
 	"gratia/internal/agents"
+	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/agents/memory"
 	"gratia/internal/db"
 	"gratia/internal/hitlgate"
@@ -49,8 +50,13 @@ func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Op
 	ctx, trace := agents.WithRunTrace(ctx)
 	ctx = agentmemory.WithWriteBudget(ctx)
 	var steps []runstep.Step
-	if agent.ShowExecutionSteps && opts.EmitStep != nil {
+	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
+	progressEnabled := pol != nil && pol.ProgressEnabled()
+	if (agent.ShowExecutionSteps || progressEnabled) && opts.EmitStep != nil {
 		ctx = runstep.Bind(ctx, opts.StepLocale, func(s runstep.Step) {
+			if !agent.ShowExecutionSteps && s.Kind != runstep.KindProgress {
+				return
+			}
 			steps = append(steps, s)
 			opts.EmitStep(s)
 		})

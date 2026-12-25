@@ -15,6 +15,18 @@
     return m.steps || m.executionSteps || [];
   }
 
+  function isProgressBubble(s) {
+    return !!(s && s.kind === 'progress' && (s.style || 'chat_bubbles') === 'chat_bubbles');
+  }
+
+  function progressBubbles(m) {
+    return activitySteps(m).filter(isProgressBubble);
+  }
+
+  function timelineSteps(m) {
+    return activitySteps(m).filter((s) => !isProgressBubble(s));
+  }
+
   function applyActivityStep(msg, payload) {
     let step;
     try {
@@ -87,6 +99,8 @@
   global.gmAgentRunSSE = {
     sseTextPayload: sseTextPayload,
     activitySteps: activitySteps,
+    progressBubbles: progressBubbles,
+    timelineSteps: timelineSteps,
     applyActivityStep: applyActivityStep,
     consumeAgentRunSSE: consumeAgentRunSSE,
   };

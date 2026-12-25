@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.32.0] - 2026-12-25
+
+### Features
+
+- feat(agents,ui): configurable conversational agent progress narration (`context_policy.progress_narration` with `off`/`deterministic`/`conversational` modes and `chat_bubbles`/`timeline` styles), streaming preamble diversion without polluting `Message.Content` or Evals, visible persisted progress bubbles in chat/widget/embed, and default `conversational` narration for `gratia-assistant`
+
 ## [0.31.0] - 2026-12-25
 
 ### Features

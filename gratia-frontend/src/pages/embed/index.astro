@@ -60,7 +60,17 @@ export const prerender = true;
         </template>
         <template x-for="(m, i) in messages" :key="i">
           <div class="embed__bubble" :data-role="m.role">
-            <div class="embed__bubble-body" x-html="renderMd(m.content)"></div>
+            <div class="app-progress" x-show="m.role !== 'user' && progressBubbles(m).length" x-cloak aria-live="polite" data-testid="embed-progress-list">
+              <template x-for="s in progressBubbles(m)" :key="s.id || s.seq">
+                <div class="app-progress__bubble" data-testid="embed-progress-step" x-text="s.label"></div>
+              </template>
+            </div>
+            <div class="embed__bubble-body" x-show="m.content" x-html="renderMd(m.content)"></div>
+            <div class="app-activity" x-show="m.role !== 'user' && timelineSteps(m).length" x-cloak>
+              <template x-for="s in timelineSteps(m)" :key="s.id || s.seq">
+                <div class="app-activity__item" :class="{ 'app-activity__item--running': s.status === 'running' }" data-testid="embed-activity-step" x-text="s.label"></div>
+              </template>
+            </div>
           </div>
         </template>
         <div class="embed__busy" x-show="streaming" x-cloak>…</div>

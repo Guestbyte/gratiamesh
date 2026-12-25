@@ -802,6 +802,16 @@
             ? window.gmAgentRunSSE.activitySteps(m)
             : (m && (m.steps || m.executionSteps)) || [];
         },
+        progressBubbles(m) {
+          return window.gmAgentRunSSE
+            ? window.gmAgentRunSSE.progressBubbles(m)
+            : this.activitySteps(m).filter((s) => s && s.kind === 'progress' && (s.style || 'chat_bubbles') === 'chat_bubbles');
+        },
+        timelineSteps(m) {
+          return window.gmAgentRunSSE
+            ? window.gmAgentRunSSE.timelineSteps(m)
+            : this.activitySteps(m).filter((s) => !(s && s.kind === 'progress' && (s.style || 'chat_bubbles') === 'chat_bubbles'));
+        },
         applyActivityStep(ai, payload) {
           const msg = this.messages[ai];
           if (!msg || !window.gmAgentRunSSE) return;

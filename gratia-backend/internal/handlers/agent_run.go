@@ -10,6 +10,7 @@ import (
 
 	"gratia/internal/agentrun"
 	"gratia/internal/agents"
+	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/agents/memory"
 	"gratia/internal/alerts"
 	"gratia/internal/auth"
@@ -180,7 +181,8 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	// Token deltas follow stream_responses. Execution steps can stream on
 	// their own when show_execution_steps is on.
 	tokenStream := req.Stream && agent.StreamResponses
-	stepStream := req.Stream && agent.ShowExecutionSteps && !req.Async
+	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
+	stepStream := req.Stream && (agent.ShowExecutionSteps || (pol != nil && pol.ProgressEnabled())) && !req.Async
 	sse := tokenStream || stepStream
 	if sse {
 		writeAgentStreamHeaders(w)

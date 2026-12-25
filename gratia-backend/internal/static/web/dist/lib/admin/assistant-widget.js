@@ -582,6 +582,12 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
+    progressBubbles(m) {
+      return window.gmAgentRunSSE ? window.gmAgentRunSSE.progressBubbles(m) : [];
+    },
+    timelineSteps(m) {
+      return window.gmAgentRunSSE ? window.gmAgentRunSSE.timelineSteps(m) : ((m && (m.steps || m.executionSteps)) || []);
+    },
     applyActivityStep(ai, payload) {
       const msg = this.messages[ai];
       if (!msg || !window.gmAgentRunSSE) return;

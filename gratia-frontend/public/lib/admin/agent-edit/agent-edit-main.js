@@ -54,7 +54,7 @@
     avatarError: '',
     editingAgentIndicator: '',
 
-    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', cpProgressMode: 'off', cpProgressStyle: 'chat_bubbles', cpProgressMinDelayMs: '800', cpProgressMaxUpdates: '4', requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
     /* ── Init: resolve mode from URL and load everything ────────────── */
     async init() {
@@ -232,7 +232,7 @@
 
     /* ── Form population ────────────────────────────────────────────── */
     emptyForm() {
-      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', cpProgressMode: 'off', cpProgressStyle: 'chat_bubbles', cpProgressMinDelayMs: '800', cpProgressMaxUpdates: '4', requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
     },
     formatOutputSchema(raw) {
       if (raw == null || raw === '' || raw === 'null') return '';
@@ -296,6 +296,10 @@
         cpToolRetrieval: cp?.tool_retrieval || 'off',
         cpToolTopK: cp?.tool_top_k != null ? String(cp.tool_top_k) : '',
         cpToolCore: Array.isArray(cp?.tool_core) ? cp.tool_core.join(', ') : '',
+        cpProgressMode: cp?.progress_narration?.mode || 'off',
+        cpProgressStyle: cp?.progress_narration?.style || 'chat_bubbles',
+        cpProgressMinDelayMs: cp?.progress_narration?.min_delay_ms != null ? String(cp.progress_narration.min_delay_ms) : '800',
+        cpProgressMaxUpdates: cp?.progress_narration?.max_updates != null ? String(cp.progress_narration.max_updates) : '4',
         requireRag: !!a.requireRagCitation,
         requireLiteralQuotes: !!(a.requireLiteralQuotes),
 
@@ -701,25 +705,39 @@
         }
         if (Object.keys(tq).length) body.token_quota = tq;
       }
-      if (f.hasContextPolicy) {
+      {
         const cp = {};
-        const mt = parseInt(f.cpMaxToolResultChars, 10);
-        if (!isNaN(mt) && mt >= 0) cp.max_tool_result_chars = mt;
-        const pr = parseInt(f.cpPruneToolRounds, 10);
-        if (!isNaN(pr) && pr >= 0) cp.prune_tool_results_after_rounds = pr;
-        const sw = parseInt(f.cpSummarizeWhenGt, 10);
-        if (!isNaN(sw) && sw > 0) cp.summarize_when_messages_gt = sw;
-        const kr = parseInt(f.cpKeepRecent, 10);
-        if (!isNaN(kr) && kr > 0) cp.keep_recent_messages = kr;
-        const mr = parseInt(f.cpMaxRagChars, 10);
-        if (!isNaN(mr) && mr > 0) cp.max_rag_chars = mr;
-        if (f.cpSummarizeMode === 'llm') cp.summarize_mode = 'llm';
-        if (f.cpToolRetrieval && f.cpToolRetrieval !== 'off') cp.tool_retrieval = f.cpToolRetrieval;
-        const tk = parseInt(f.cpToolTopK, 10);
-        if (!isNaN(tk) && tk > 0) cp.tool_top_k = tk;
-        const core = (f.cpToolCore || '').split(',').map((s) => s.trim()).filter(Boolean);
-        if (core.length) cp.tool_core = core;
+        if (f.hasContextPolicy) {
+          const mt = parseInt(f.cpMaxToolResultChars, 10);
+          if (!isNaN(mt) && mt >= 0) cp.max_tool_result_chars = mt;
+          const pr = parseInt(f.cpPruneToolRounds, 10);
+          if (!isNaN(pr) && pr >= 0) cp.prune_tool_results_after_rounds = pr;
+          const sw = parseInt(f.cpSummarizeWhenGt, 10);
+          if (!isNaN(sw) && sw > 0) cp.summarize_when_messages_gt = sw;
+          const kr = parseInt(f.cpKeepRecent, 10);
+          if (!isNaN(kr) && kr > 0) cp.keep_recent_messages = kr;
+          const mr = parseInt(f.cpMaxRagChars, 10);
+          if (!isNaN(mr) && mr > 0) cp.max_rag_chars = mr;
+          if (f.cpSummarizeMode === 'llm') cp.summarize_mode = 'llm';
+          if (f.cpToolRetrieval && f.cpToolRetrieval !== 'off') cp.tool_retrieval = f.cpToolRetrieval;
+          const tk = parseInt(f.cpToolTopK, 10);
+          if (!isNaN(tk) && tk > 0) cp.tool_top_k = tk;
+          const core = (f.cpToolCore || '').split(',').map((s) => s.trim()).filter(Boolean);
+          if (core.length) cp.tool_core = core;
+        }
+        if (f.cpProgressMode && f.cpProgressMode !== 'off') {
+          const pn = {
+            mode: f.cpProgressMode,
+            style: f.cpProgressStyle === 'timeline' ? 'timeline' : 'chat_bubbles',
+          };
+          const md = parseInt(f.cpProgressMinDelayMs, 10);
+          if (!isNaN(md) && md >= 0) pn.min_delay_ms = md;
+          const mu = parseInt(f.cpProgressMaxUpdates, 10);
+          if (!isNaN(mu) && mu >= 1) pn.max_updates = mu;
+          cp.progress_narration = pn;
+        }
         if (Object.keys(cp).length) body.context_policy = cp;
+        else if (this.editing) body.context_policy = null;
       }
       return body;
     },

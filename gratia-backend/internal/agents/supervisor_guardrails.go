@@ -179,7 +179,8 @@ func (g *SupervisorGraph) generateCheckedWithModel(ctx context.Context, chatMode
 		return nil, guardrailStopOutput(guardrails.KindSpendCap, d), nil
 	}
 	if g.config.StreamEmit != nil {
-		resp, err := g.generateStreamWithModel(ctx, chatModel, msgs)
+		bufferForTools := g.shouldBufferStreamForProgress(chatModel)
+		resp, err := g.generateStreamWithModel(ctx, chatModel, msgs, bufferForTools)
 		if err != nil {
 			if IsContentFilterError(err) {
 				return nil, contentFilterStopOutput(g.config.AgentID, err), nil
@@ -205,10 +206,21 @@ func (g *SupervisorGraph) generateCheckedWithModel(ctx context.Context, chatMode
 	return resp, nil, nil
 }
 
-// generateStreamWithModel reads model deltas. Assistant text is forwarded live until a
-// tool call appears; tool-call chunks stay internal so the ReAct loop can run.
-// A nil stream reader falls back to Generate without emitting deltas.
-func (g *SupervisorGraph) generateStreamWithModel(ctx context.Context, chatModel model.ToolCallingChatModel, msgs []*schema.Message) (*schema.Message, error) {
+func (g *SupervisorGraph) shouldBufferStreamForProgress(chatModel model.ToolCallingChatModel) bool {
+	if g.config.ContextPolicy == nil || !g.config.ContextPolicy.ProgressEnabled() {
+		return false
+	}
+	if len(g.config.Tools) == 0 && len(g.config.SubAgents) == 0 {
+		return false
+	}
+	return chatModel == g.config.ChatModel
+}
+
+// generateStreamWithModel reads model deltas. When bufferForTools is true (progress
+// narration enabled on a tool-capable round), text is buffered until EOF so preambles
+// before tool calls never leak into the answer bubble; final answers (no tool calls)
+// are flushed once EOF is reached.
+func (g *SupervisorGraph) generateStreamWithModel(ctx context.Context, chatModel model.ToolCallingChatModel, msgs []*schema.Message, bufferForTools bool) (*schema.Message, error) {
 	if chatModel == nil {
 		return nil, fmt.Errorf("model stream: no chat model")
 	}
@@ -247,9 +259,12 @@ func (g *SupervisorGraph) generateStreamWithModel(ctx context.Context, chatModel
 			continue
 		}
 		content.WriteString(chunk.Content)
-		if !sawTool && g.config.StreamEmit != nil {
+		if !bufferForTools && !sawTool && g.config.StreamEmit != nil {
 			g.config.StreamEmit(&schema.Message{Role: schema.Assistant, Content: chunk.Content})
 		}
+	}
+	if bufferForTools && len(tools) == 0 && content.Len() > 0 && g.config.StreamEmit != nil {
+		g.config.StreamEmit(&schema.Message{Role: schema.Assistant, Content: content.String()})
 	}
 	return &schema.Message{
 		Role:      schema.Assistant,

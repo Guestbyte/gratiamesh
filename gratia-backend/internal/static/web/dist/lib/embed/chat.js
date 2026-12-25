@@ -147,6 +147,10 @@ document.addEventListener('alpine:init', () => {
         try {
           await sse.consumeAgentRunSSE(runRes, {
             signal: this.aborter.signal,
+            onStep: (payload) => {
+              this.messages[ai] = sse.applyActivityStep(this.messages[ai], payload);
+              this.scrollBottom();
+            },
             onDelta: (piece) => {
               this.messages[ai].content = (this.messages[ai].content || '') + piece;
               this.scrollBottom();
@@ -165,6 +169,13 @@ document.addEventListener('alpine:init', () => {
         this.busy = false;
         this.scrollBottom();
       }
+    },
+
+    progressBubbles(m) {
+      return window.gmAgentRunSSE ? window.gmAgentRunSSE.progressBubbles(m) : [];
+    },
+    timelineSteps(m) {
+      return window.gmAgentRunSSE ? window.gmAgentRunSSE.timelineSteps(m) : [];
     },
 
     scrollBottom() {

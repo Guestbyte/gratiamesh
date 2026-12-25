@@ -357,6 +357,7 @@ type toolRoundResult struct {
 }
 
 func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Message, baseHistory []*schema.Message) (*toolRoundResult, []*schema.Message, error) {
+	g.emitRoundProgress(ctx, resp)
 	output := &SupervisorOutput{
 		Message:   resp,
 		ToolCalls: resp.ToolCalls,

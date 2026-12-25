@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/cloudwego/eino/schema"
@@ -19,6 +20,29 @@ const (
 	ToolRetrievalSemantic = "semantic" // keyword/score V1; embeddings later
 )
 
+// ProgressNarration modes and styles for conversational progress updates.
+const (
+	ProgressModeOff            = "off"
+	ProgressModeDeterministic  = "deterministic"
+	ProgressModeConversational = "conversational"
+
+	ProgressStyleChatBubbles = "chat_bubbles"
+	ProgressStyleTimeline    = "timeline"
+
+	DefaultProgressMinDelayMS = 800
+	DefaultProgressMaxUpdates = 4
+	MaxProgressMinDelayMS     = 10000
+	MaxProgressMaxUpdates     = 12
+)
+
+// ProgressNarration configures user-facing progress updates while tools run.
+type ProgressNarration struct {
+	Mode       string `json:"mode,omitempty"`
+	Style      string `json:"style,omitempty"`
+	MinDelayMS int    `json:"min_delay_ms,omitempty"`
+	MaxUpdates int    `json:"max_updates,omitempty"`
+}
+
 // Policy is stored in agents.context_policy JSONB.
 type Policy struct {
 	MaxToolResultChars          int      `json:"max_tool_result_chars,omitempty"`
@@ -29,7 +53,8 @@ type Policy struct {
 	ToolRetrieval               string   `json:"tool_retrieval,omitempty"` // off|core_only|semantic
 	ToolCore                    []string `json:"tool_core,omitempty"`
 	ToolTopK                    int      `json:"tool_top_k,omitempty"`
-	SummarizeMode               string   `json:"summarize_mode,omitempty"` // extractive|llm
+	SummarizeMode               string             `json:"summarize_mode,omitempty"` // extractive|llm
+	ProgressNarration           *ProgressNarration `json:"progress_narration,omitempty"`
 }
 
 // Parse decodes JSONB. Empty/null → defaults with retrieval off.
@@ -106,7 +131,88 @@ func Normalize(p *Policy) (*Policy, error) {
 	default:
 		return nil, fmt.Errorf("tool_retrieval must be off|core_only|semantic")
 	}
+	if out.ProgressNarration != nil {
+		pn := *out.ProgressNarration
+		pMode := strings.ToLower(strings.TrimSpace(pn.Mode))
+		switch pMode {
+		case "", ProgressModeOff:
+			out.ProgressNarration = nil
+		case ProgressModeDeterministic, ProgressModeConversational:
+			pn.Mode = pMode
+			pStyle := strings.ToLower(strings.TrimSpace(pn.Style))
+			switch pStyle {
+			case "", ProgressStyleChatBubbles:
+				pn.Style = ProgressStyleChatBubbles
+			case ProgressStyleTimeline:
+				pn.Style = ProgressStyleTimeline
+			default:
+				return nil, fmt.Errorf("progress_narration.style must be chat_bubbles|timeline")
+			}
+			if pn.MinDelayMS < 0 || pn.MinDelayMS > MaxProgressMinDelayMS {
+				return nil, fmt.Errorf("progress_narration.min_delay_ms must be between 0 and %d", MaxProgressMinDelayMS)
+			}
+			if pn.MinDelayMS == 0 {
+				pn.MinDelayMS = DefaultProgressMinDelayMS
+			}
+			if pn.MaxUpdates < 0 || pn.MaxUpdates > MaxProgressMaxUpdates {
+				return nil, fmt.Errorf("progress_narration.max_updates must be between 1 and %d", MaxProgressMaxUpdates)
+			}
+			if pn.MaxUpdates == 0 {
+				pn.MaxUpdates = DefaultProgressMaxUpdates
+			}
+			out.ProgressNarration = &pn
+		default:
+			return nil, fmt.Errorf("progress_narration.mode must be off|deterministic|conversational")
+		}
+	}
 	return &out, nil
+}
+
+// ProgressMode returns the effective progress narration mode (default "off").
+func (p *Policy) ProgressMode() string {
+	if p == nil || p.ProgressNarration == nil {
+		return ProgressModeOff
+	}
+	switch strings.ToLower(strings.TrimSpace(p.ProgressNarration.Mode)) {
+	case ProgressModeDeterministic:
+		return ProgressModeDeterministic
+	case ProgressModeConversational:
+		return ProgressModeConversational
+	default:
+		return ProgressModeOff
+	}
+}
+
+// ProgressEnabled reports whether deterministic or conversational narration is active.
+func (p *Policy) ProgressEnabled() bool {
+	return p.ProgressMode() != ProgressModeOff
+}
+
+// ProgressStyle returns the configured visual style (default "chat_bubbles").
+func (p *Policy) ProgressStyle() string {
+	if p == nil || p.ProgressNarration == nil {
+		return ProgressStyleChatBubbles
+	}
+	if strings.ToLower(strings.TrimSpace(p.ProgressNarration.Style)) == ProgressStyleTimeline {
+		return ProgressStyleTimeline
+	}
+	return ProgressStyleChatBubbles
+}
+
+// ProgressMinDelay returns the minimum interval between subsequent progress updates.
+func (p *Policy) ProgressMinDelay() time.Duration {
+	if p == nil || p.ProgressNarration == nil || p.ProgressNarration.MinDelayMS <= 0 {
+		return time.Duration(DefaultProgressMinDelayMS) * time.Millisecond
+	}
+	return time.Duration(p.ProgressNarration.MinDelayMS) * time.Millisecond
+}
+
+// ProgressMaxUpdates returns the maximum number of progress updates per turn.
+func (p *Policy) ProgressMaxUpdates() int {
+	if p == nil || p.ProgressNarration == nil || p.ProgressNarration.MaxUpdates <= 0 {
+		return DefaultProgressMaxUpdates
+	}
+	return p.ProgressNarration.MaxUpdates
 }
 
 // TruncateToolResult caps a single tool body.

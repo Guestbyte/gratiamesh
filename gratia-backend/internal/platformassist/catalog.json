@@ -5587,7 +5587,13 @@
         "gm_link_knowledge_data_product",
         "gm_materialize_data_product"
       ],
-      "tool_top_k": 8
+      "tool_top_k": 8,
+      "progress_narration": {
+        "mode": "conversational",
+        "style": "chat_bubbles",
+        "min_delay_ms": 800,
+        "max_updates": 4
+      }
     }
   },
   "tool_groups": [

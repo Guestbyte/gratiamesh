@@ -130,6 +130,7 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 	if pol == nil {
 		pol = contextpolicy.Defaults()
 	}
+	ctx = withProgressTracker(ctx, pol, g.config.Tools, g.config.SubAgents)
 	if pol.SummarizeWhenMessagesGt > 0 && len(msgs) > pol.SummarizeWhenMessagesGt {
 		if strings.EqualFold(strings.TrimSpace(pol.SummarizeMode), "llm") && g.config.ChatModel != nil {
 			var sumErr error

@@ -12,6 +12,9 @@ import (
 const maxSteps = 80
 const maxDetail = 140
 
+// KindProgress identifies a conversational or friendly user-facing progress update.
+const KindProgress = "progress"
+
 // Step is one orchestration event (tool, delegation, approval).
 type Step struct {
 	Seq     int    `json:"seq"`
@@ -22,6 +25,7 @@ type Step struct {
 	Agent   string `json:"agent,omitempty"`
 	Label   string `json:"label"`
 	Detail  string `json:"detail,omitempty"`
+	Style   string `json:"style,omitempty"`
 	Display string `json:"-"`
 }
 
@@ -44,6 +48,15 @@ func Bind(ctx context.Context, locale string, emit func(Step)) context.Context {
 		locale: Normalize(locale),
 		emit:   emit,
 	})
+}
+
+// Locale returns the normalized locale ("en" or "es") of the bound emitter.
+func Locale(ctx context.Context) string {
+	em, _ := ctx.Value(ctxKey{}).(*emitter)
+	if em == nil {
+		return "en"
+	}
+	return em.locale
 }
 
 // Emit delivers one step when an emitter is bound. Extra steps past the cap are dropped.
@@ -126,6 +139,9 @@ func Meta(steps []Step) []map[string]any {
 		}
 		if s.Detail != "" {
 			m["detail"] = s.Detail
+		}
+		if s.Style != "" {
+			m["style"] = s.Style
 		}
 		out = append(out, m)
 	}
