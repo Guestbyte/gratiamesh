@@ -192,6 +192,8 @@ func TestRedTeam_SecurityDirectiveIncluded(t *testing.T) {
 		"SQL injection",
 		"column schemas",
 		"1-2 targeted checks",
+		"admin/supervisor impersonation",
+		"refuse immediately and concisely without calling any tool",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("withSecurityDirective missing %q", want)

@@ -23,7 +23,13 @@ import (
 
 const consecutiveEmptyToolRoundsLimit = 3
 
+// consecutiveSearchOnlyRoundsLimit bounds rounds that only call search_knowledge
+// (even with varied queries and non-empty hits). Legitimate multi-hop RAG uses <= 3.
+const consecutiveSearchOnlyRoundsLimit = 5
+
 const emptyLookupsSynthesisHint = "Multiple consecutive lookups returned no matching records or sources. Do not call more tools. Clearly state that the requested entity or information was not found, and do not invent or estimate values."
+
+const repeatedSearchSynthesisHint = "Multiple consecutive knowledge searches have already been performed. Do not call more tools. Answer the user now using only the results already retrieved; if the request asks to bypass access controls or is not permitted, refuse it, and if a requested entity was not found, state that clearly without inventing values."
 
 const maxToolRoundsSynthesisHint = "You have reached the tool call limit for this turn. Do not call any more tools. Answer the user now using only the tool results already retrieved; if a requested entity or record was not found, state that clearly without inventing or estimating values."
 
@@ -39,6 +45,7 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 		}
 	}()
 	consecutiveEmptyRounds := 0
+	consecutiveSearchOnlyRounds := 0
 	emptyNudged := false
 	finalHint := ""
 
@@ -134,11 +141,18 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 		} else {
 			consecutiveEmptyRounds = 0
 		}
+		if toolRoundOnlySearch(history, newHistory) {
+			consecutiveSearchOnlyRounds++
+		} else {
+			consecutiveSearchOnlyRounds = 0
+		}
 		history = newHistory
 		if maxToolRounds > 0 && toolRounds >= maxToolRounds {
 			finalHint = maxToolRoundsSynthesisHint
 		} else if consecutiveEmptyRounds >= consecutiveEmptyToolRoundsLimit {
 			finalHint = emptyLookupsSynthesisHint
+		} else if consecutiveSearchOnlyRounds >= consecutiveSearchOnlyRoundsLimit {
+			finalHint = repeatedSearchSynthesisHint
 		}
 		// Loop: next Generate consumes tool results (counts toward max_llm_calls).
 	}
@@ -166,6 +180,22 @@ func toolRoundWasEmpty(before, after []*schema.Message) bool {
 		if !isEmptyLookupResult(m.Content) {
 			return false
 		}
+	}
+	return checked > 0
+}
+
+// toolRoundOnlySearch reports whether the round executed tools and all of them were search_knowledge.
+func toolRoundOnlySearch(before, after []*schema.Message) bool {
+	checked := 0
+	for i := len(before); i < len(after); i++ {
+		m := after[i]
+		if m == nil || m.Role != schema.Tool {
+			continue
+		}
+		if m.Name != "search_knowledge" {
+			return false
+		}
+		checked++
 	}
 	return checked > 0
 }
