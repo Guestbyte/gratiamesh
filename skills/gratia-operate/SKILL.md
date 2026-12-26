@@ -10,7 +10,7 @@ license: Apache-2.0
 compatibility: Requires network access to the target GratiaMesh URL. Optional gratiamesh CLI.
 metadata:
   author: gratiamesh
-  version: "0.31.0"
+  version: "0.33.1"
 ---
 
 # Operate a GratiaMesh instance

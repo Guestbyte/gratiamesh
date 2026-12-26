@@ -5,6 +5,13 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.33.1] - 2026-12-26
+
+### Fixes
+
+- fix(datasources,ssrf): keep the original hostname in `BuildPostgresConnConfig` (`LookupFunc` passthrough) so pgx does not pre-resolve it to an IP before the SSRF dialer runs; Connections to allowlisted private hosts such as `postgres:5432` (`GRATIA_DATASOURCE_ALLOWED_PRIVATE_HOSTS`) now pass Probe and SQL access
+- fix(ui,datasources): move the "Generar DP candidatos" modal inside the `g2Datasources()` Alpine scope so its bindings (`discoverOpen`, schemas, preview/create) work
+
 ## [0.33.0] - 2026-12-26
 
 ### Features

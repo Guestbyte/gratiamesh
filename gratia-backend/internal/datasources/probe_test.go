@@ -46,6 +46,21 @@ func TestPostgresConnectionConfigPinsSafeDialer(t *testing.T) {
 	}
 }
 
+func TestPostgresConnectionConfigLookupKeepsHostname(t *testing.T) {
+	cfg := sqlConfig{Host: "postgres", Database: "app", User: "reader", Password: "secret"}
+	parsed, err := postgresConnectionConfig(cfg, 5432, "disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := parsed.LookupFunc(context.Background(), "postgres")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != "postgres" {
+		t.Fatalf("LookupFunc must return the hostname unchanged, got %v", got)
+	}
+}
+
 func TestPostgresDSNEscapesConnectionFields(t *testing.T) {
 	cfg := sqlConfig{
 		Host:     "db.example",

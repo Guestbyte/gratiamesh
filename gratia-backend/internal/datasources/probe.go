@@ -219,6 +219,10 @@ func BuildPostgresConnConfig(params PostgresConnParams, connectTimeout time.Dura
 		parsed.ConnectTimeout = connectTimeout
 	}
 	parsed.DialFunc = ssrf.SafeDialContextWithAllowedPrivateHosts(allowed)
+	// Keep the original hostname so the SSRF dialer resolves, pins and checks the allowlist itself.
+	parsed.LookupFunc = func(ctx context.Context, host string) ([]string, error) {
+		return []string{host}, nil
+	}
 	return parsed, nil
 }
 
