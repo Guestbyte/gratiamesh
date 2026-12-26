@@ -15,10 +15,9 @@ Security fixes are published for the **current minor release** of GratiaMesh v2 
 
 **Do not** open a public GitHub issue for security-sensitive reports.
 
-1. Preferred: open a private report through [GitHub Private Vulnerability Reporting](https://github.com/Guestbyte/gratiamesh/security/advisories/new).
-2. Alternatively, email `https://github.com/Guestbyte/gratiamesh/security/advisories/new` (the contact published at `/.well-known/security.txt`) with subject `GratiaMesh Security`.
-3. Include: affected version, component (GratiaMesh api/worker, embedded UI, CLI, MCP sandbox, Bifrost, PostgreSQL config, Tika), steps to reproduce, and impact assessment.
-4. Allow up to **5 business days** for an initial acknowledgment.
+1. Open a private report through [GitHub Private Vulnerability Reporting](https://github.com/Guestbyte/gratiamesh/security/advisories/new) (also published at `/.well-known/security.txt`).
+2. Include: affected version, component (GratiaMesh api/worker, embedded UI, CLI, MCP sandbox, Bifrost, PostgreSQL config, Tika), steps to reproduce, and impact assessment.
+3. Allow up to **5 business days** for an initial acknowledgment.
 
 We will coordinate disclosure after a fix or mitigation is available.
 
