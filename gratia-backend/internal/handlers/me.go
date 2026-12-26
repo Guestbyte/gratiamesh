@@ -146,6 +146,7 @@ func PatchCurrentUser(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteInternalError(w, "handlers/me", err)
 			return
 		}
+		_ = auth.BumpUserTokenVersion(ctx, user.ID)
 	}
 
 	if prefs != nil {
@@ -223,6 +224,12 @@ func meAPIResponse(ctx context.Context, queries *db.Queries, u db.GratiaUser) ma
 			}
 			break
 		}
+	}
+	if scopes, ok := auth.TokenScopes(ctx); ok {
+		out["scopes"] = scopes
+	}
+	if cid := auth.OAuthClientID(ctx); cid != "" {
+		out["client_id"] = cid
 	}
 	return out
 }

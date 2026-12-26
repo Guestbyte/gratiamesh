@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -33,6 +34,9 @@ type Claims struct {
 	Use            string `json:"use,omitempty"` // "access" | "refresh" | "embed"
 	EmbedChannelID string `json:"emb,omitempty"`
 	EmbedAgentID   string `json:"aid,omitempty"`
+	Scope          string `json:"scope,omitempty"`
+	ClientID       string `json:"client_id,omitempty"`
+	TokenVersion   int    `json:"tv,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -141,6 +145,39 @@ func (s *TokenService) GenerateEmbedToken(ownerID uuid.UUID, email, role, channe
 		EmbedAgentID:   agentID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   ownerID.String(),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl)),
+		},
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	return token.SignedString(s.secret)
+}
+
+
+// OAuthAccessTokenTTL returns the configured OAuth Bearer JWT lifetime (default 15m).
+func OAuthAccessTokenTTL() time.Duration {
+	if raw := strings.TrimSpace(os.Getenv("GRATIA_OAUTH_ACCESS_TOKEN_TTL")); raw != "" {
+		if d, err := time.ParseDuration(raw); err == nil && d >= time.Minute && d <= time.Hour {
+			return d
+		}
+	}
+	return 15 * time.Minute
+}
+
+// GenerateOAuthAccessToken mints a short-lived Bearer JWT for an OAuth 2.0 client.
+func (s *TokenService) GenerateOAuthAccessToken(userID uuid.UUID, email, role, scope, clientID string, tokenVersion int, ttl time.Duration) (string, error) {
+	if ttl <= 0 {
+		ttl = OAuthAccessTokenTTL()
+	}
+	claims := &Claims{
+		Email:        email,
+		Role:         role,
+		Use:          tokenUseAccess,
+		Scope:        strings.TrimSpace(scope),
+		ClientID:     strings.TrimSpace(clientID),
+		TokenVersion: tokenVersion,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   userID.String(),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl)),
 		},

@@ -63,16 +63,16 @@ func CreateRecordsTable(ctx context.Context, pool *pgxpool.Pool, relation string
 		return err
 	}
 	cols := []string{
-		`id UUID PRIMARY KEY DEFAULT gen_random_uuid()`,
-		`external_key TEXT NOT NULL`,
-		`document_id UUID`,
-		`source TEXT NOT NULL DEFAULT 'api'`,
-		`source_missing BOOLEAN NOT NULL DEFAULT false`,
-		`override_fields TEXT[] NOT NULL DEFAULT '{}'`,
-		`deleted_at TIMESTAMPTZ`,
-		`created_at TIMESTAMPTZ NOT NULL DEFAULT now()`,
-		`updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`,
-		`created_by UUID`,
+		"id UUID PRIMARY KEY DEFAULT gen_random_uuid()",
+		"external_key TEXT NOT NULL",
+		"document_id UUID",
+		"source TEXT NOT NULL DEFAULT 'api'",
+		"source_missing BOOLEAN NOT NULL DEFAULT false",
+		"override_fields TEXT[] NOT NULL DEFAULT '{}'",
+		"deleted_at TIMESTAMPTZ",
+		"created_at TIMESTAMPTZ NOT NULL DEFAULT now()",
+		"updated_at TIMESTAMPTZ NOT NULL DEFAULT now()",
+		"created_by UUID",
 	}
 	for _, f := range UserFieldsExcludingSystem(schema) {
 		_, pgType, err := NormalizeType(f.Type)
@@ -86,32 +86,104 @@ func CreateRecordsTable(ctx context.Context, pool *pgxpool.Pool, relation string
 		cols = append(cols, fmt.Sprintf("%s %s", cname, pgType))
 	}
 	sql := fmt.Sprintf(
-		`CREATE TABLE IF NOT EXISTS gratia_records.%s (%s, CONSTRAINT %s UNIQUE (external_key))`,
+		"CREATE TABLE IF NOT EXISTS gratia_records.%s (%s, CONSTRAINT %s UNIQUE (external_key))",
 		rel, strings.Join(cols, ", "), quoteConstraint(relation+"_external_key_key"),
 	)
 	if _, err := pool.Exec(ctx, sql); err != nil {
 		return fmt.Errorf("create records table: %w", err)
 	}
-	idxSQL := []string{
-		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (document_id) WHERE document_id IS NOT NULL`, quoteConstraint(relation+"_document_id_idx"), rel),
-		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (updated_at)`, quoteConstraint(relation+"_updated_at_idx"), rel),
-		fmt.Sprintf(`CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (external_key) WHERE deleted_at IS NULL`, quoteConstraint(relation+"_alive_ek_idx"), rel),
-	}
-	for _, f := range UserFieldsExcludingSystem(schema) {
-		if strings.EqualFold(f.Index, "btree") || f.Unique {
-			cname, err := quoteIdent(strings.ToLower(f.Name))
-			if err != nil {
-				return err
-			}
-			idxSQL = append(idxSQL, fmt.Sprintf(
-				`CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (%s) WHERE deleted_at IS NULL`,
-				quoteConstraint(relation+"_"+strings.ToLower(f.Name)+"_idx"), rel, cname,
-			))
-		}
+	idxSQL, err := BuildRecordsIndexSQL(relation, schema)
+	if err != nil {
+		return err
 	}
 	for _, q := range idxSQL {
 		if _, err := pool.Exec(ctx, q); err != nil {
+			// pg_trgm may be unavailable in restricted Postgres environments; skip only gin_trgm_ops errors.
+			if strings.Contains(q, "gin_trgm_ops") && strings.Contains(err.Error(), "gin_trgm_ops") {
+				continue
+			}
 			return fmt.Errorf("create index: %w", err)
+		}
+	}
+	return nil
+}
+
+// BuildRecordsIndexSQL returns the CREATE INDEX DDL statements for a DP records table.
+func BuildRecordsIndexSQL(relation string, schema AttributeSchema) ([]string, error) {
+	rel, err := quoteIdent(relation)
+	if err != nil {
+		return nil, err
+	}
+	idxSQL := []string{
+		fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (document_id) WHERE document_id IS NOT NULL", quoteConstraint(relation+"_document_id_idx"), rel),
+		fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (updated_at)", quoteConstraint(relation+"_updated_at_idx"), rel),
+		fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (updated_at DESC, id DESC) WHERE deleted_at IS NULL", quoteConstraint(relation+"_alive_updated_id_idx"), rel),
+		fmt.Sprintf("CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (external_key) WHERE deleted_at IS NULL", quoteConstraint(relation+"_alive_ek_idx"), rel),
+	}
+	for _, f := range UserFieldsExcludingSystem(schema) {
+		lname := strings.ToLower(f.Name)
+		cname, err := quoteIdent(lname)
+		if err != nil {
+			return nil, err
+		}
+		canon, _, _ := NormalizeType(f.Type)
+		idx := strings.ToLower(strings.TrimSpace(f.Index))
+		if f.Unique {
+			idxSQL = append(idxSQL, fmt.Sprintf(
+				"CREATE UNIQUE INDEX IF NOT EXISTS %s ON gratia_records.%s (%s) WHERE deleted_at IS NULL",
+				quoteConstraint(relation+"_"+lname+"_uniq_idx"), rel, cname,
+			))
+		} else if idx == "btree" {
+			idxSQL = append(idxSQL, fmt.Sprintf(
+				"CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (%s) WHERE deleted_at IS NULL",
+				quoteConstraint(relation+"_"+lname+"_idx"), rel, cname,
+			))
+		}
+		if idx == "gin" && canon == "jsonb" {
+			idxSQL = append(idxSQL, fmt.Sprintf(
+				"CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s USING GIN (%s jsonb_path_ops) WHERE deleted_at IS NULL",
+				quoteConstraint(relation+"_"+lname+"_gin_idx"), rel, cname,
+			))
+		}
+		if idx == "trgm" && canon == "text" {
+			idxSQL = append(idxSQL, fmt.Sprintf(
+				"CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s USING GIN (%s gin_trgm_ops) WHERE deleted_at IS NULL",
+				quoteConstraint(relation+"_"+lname+"_trgm_idx"), rel, cname,
+			))
+		}
+	}
+	return idxSQL, nil
+}
+
+// EnsureRowRuleIndexes ensures partial B-tree indexes exist for columns referenced by RLS row rules.
+func EnsureRowRuleIndexes(ctx context.Context, pool *pgxpool.Pool, relation string, cols []string) error {
+	if pool == nil || strings.TrimSpace(relation) == "" {
+		return nil
+	}
+	if i := strings.LastIndex(relation, "."); i >= 0 {
+		relation = relation[i+1:]
+	}
+	rel, err := quoteIdent(relation)
+	if err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	for _, c := range cols {
+		lc := strings.ToLower(strings.TrimSpace(c))
+		if lc == "" || seen[lc] || lc == "external_key" {
+			continue
+		}
+		seen[lc] = true
+		cname, err := quoteIdent(lc)
+		if err != nil {
+			continue
+		}
+		q := fmt.Sprintf(
+			"CREATE INDEX IF NOT EXISTS %s ON gratia_records.%s (%s) WHERE deleted_at IS NULL",
+			quoteConstraint(relation+"_"+lc+"_rls_idx"), rel, cname,
+		)
+		if _, err := pool.Exec(ctx, q); err != nil {
+			return fmt.Errorf("create rls index on %s: %w", lc, err)
 		}
 	}
 	return nil
@@ -131,7 +203,7 @@ func AddColumn(ctx context.Context, pool *pgxpool.Pool, relation, fieldName, fie
 	if err != nil {
 		return err
 	}
-	sql := fmt.Sprintf(`ALTER TABLE gratia_records.%s ADD COLUMN IF NOT EXISTS %s %s`, rel, cname, pgType)
+	sql := fmt.Sprintf("ALTER TABLE gratia_records.%s ADD COLUMN IF NOT EXISTS %s %s", rel, cname, pgType)
 	if _, err := pool.Exec(ctx, sql); err != nil {
 		return fmt.Errorf("add column: %w", err)
 	}
@@ -151,7 +223,7 @@ func DropColumn(ctx context.Context, pool *pgxpool.Pool, relation, fieldName str
 	if _, sys := reservedSystemCols[strings.ToLower(fieldName)]; sys {
 		return fmt.Errorf("cannot drop system column %q", fieldName)
 	}
-	sql := fmt.Sprintf(`ALTER TABLE gratia_records.%s DROP COLUMN IF EXISTS %s`, rel, cname)
+	sql := fmt.Sprintf("ALTER TABLE gratia_records.%s DROP COLUMN IF EXISTS %s", rel, cname)
 	if _, err := pool.Exec(ctx, sql); err != nil {
 		return fmt.Errorf("drop column: %w", err)
 	}
@@ -162,9 +234,6 @@ func DropColumn(ctx context.Context, pool *pgxpool.Pool, relation, fieldName str
 func RelationExists(ctx context.Context, pool *pgxpool.Pool, relation string) (bool, error) {
 	var ok bool
 	err := pool.QueryRow(ctx,
-		`SELECT EXISTS (
-			SELECT 1 FROM information_schema.tables
-			WHERE table_schema = 'gratia_records' AND table_name = $1
-		)`, relation).Scan(&ok)
+		"SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'gratia_records' AND table_name = $1)", relation).Scan(&ok)
 	return ok, err
 }

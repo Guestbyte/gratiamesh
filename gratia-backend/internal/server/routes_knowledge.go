@@ -5,6 +5,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 
+	"gratia/internal/auth"
 	"gratia/internal/docs"
 	"gratia/internal/handlers"
 )
@@ -53,11 +54,37 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/catalog", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledgeCatalog)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListAllDataProductsForPicker)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/catalog/products", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.CreateDataProduct)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/glossary", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListGlossary)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/knowledge/catalog/glossary", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.CreateGlossary)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/glossary/{gid}", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetGlossary)), nil)
-	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/catalog/glossary/{gid}", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.UpdateGlossary)), nil)
-	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/catalog/glossary/{gid}", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.DeleteGlossary)), nil)
+	glossaryIDParam := docs.PathParam("gid", "Glossary term UUID")
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/glossary", deps.withPerm("knowledge.read")(auth.RequireScope("glossary:read")(http.HandlerFunc(handlers.ListGlossary))), &docs.Route{
+		Summary: "List glossary terms", OperationID: "listGlossary", Tags: []string{"Glossary"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Glossary terms", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/catalog/glossary", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.CreateGlossary)), &docs.Route{
+		Summary: "Create glossary term", OperationID: "createGlossary", Tags: []string{"Glossary"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "Glossary term", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{http.StatusCreated: {Description: "Created", Value: docs.GenericObject()}, http.StatusBadRequest: docs.BadRequest()},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/glossary/{gid}", deps.withPerm("knowledge.read")(auth.RequireScope("glossary:read")(http.HandlerFunc(handlers.GetGlossary))), &docs.Route{
+		Summary: "Get glossary term", OperationID: "getGlossary", Tags: []string{"Glossary"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters: openapi3.Parameters{glossaryIDParam},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Glossary term", Value: docs.GenericObject()}, http.StatusNotFound: {Description: "Not found", Value: docs.ErrorSchema()}},
+	})
+	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/catalog/glossary/{gid}", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.UpdateGlossary)), &docs.Route{
+		Summary: "Update glossary term", OperationID: "updateGlossary", Tags: []string{"Glossary"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters: openapi3.Parameters{glossaryIDParam},
+		RequestBody: &docs.RequestBody{Description: "Fields to update", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Updated", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/catalog/glossary/{gid}", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.DeleteGlossary)), &docs.Route{
+		Summary: "Delete glossary term", OperationID: "deleteGlossary", Tags: []string{"Glossary"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters: openapi3.Parameters{glossaryIDParam},
+		Responses: map[int]docs.Response{http.StatusNoContent: {Description: "Deleted"}},
+	})
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products/{pid}", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDataProduct)), nil)
 	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/catalog/products/{pid}", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.PatchDataProductStatus)), nil)
 	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/catalog/products/{pid}/status", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.PatchDataProductStatus)), nil)
@@ -79,16 +106,80 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/data-products/{pid}", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.UpsertKnowledgeDataProductLink)), nil)
 	s.registerRoute(http.MethodDelete, "/api/v1/knowledge/{id}/data-products/{pid}", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.DeleteKnowledgeDataProductLink)), nil)
 
-	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/row-rules", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDataProductRowRules)), nil)
-	s.registerRoute(http.MethodPut, "/api/v1/data-products/{id}/row-rules", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.PutDataProductRowRules)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/pii", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDataProductPII)), nil)
-	s.registerRoute(http.MethodPut, "/api/v1/data-products/{id}/pii", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.PutDataProductPII)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/records", deps.withPerm("data_products.records_read")(http.HandlerFunc(handlers.ListDataProductRecords)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/data-products/{id}/records", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.UpsertDataProductRecord)), nil)
-	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/records/{rid}", deps.withPerm("data_products.records_read")(http.HandlerFunc(handlers.GetDataProductRecord)), nil)
-	s.registerRoute(http.MethodPatch, "/api/v1/data-products/{id}/records/{rid}", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.PatchDataProductRecord)), nil)
-	s.registerRoute(http.MethodDelete, "/api/v1/data-products/{id}/records/{rid}", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.DeleteDataProductRecord)), nil)
-	s.registerRoute(http.MethodPost, "/api/v1/data-products/{id}/materialize", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.MaterializeDataProductNow)), nil)
+	dpIDParam := docs.PathParam("id", "Data Product UUID")
+	recIDParam := docs.PathParam("rid", "Record UUID or external_key")
+	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/row-rules", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDataProductRowRules)), &docs.Route{
+		Summary: "Get Data Product RLS row rules", OperationID: "getDataProductRowRules", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Row rules", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/data-products/{id}/row-rules", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.PutDataProductRowRules)), &docs.Route{
+		Summary: "Replace Data Product RLS row rules", OperationID: "putDataProductRowRules", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam},
+		RequestBody: &docs.RequestBody{Description: "RLS rules", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Updated rules", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/pii", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.GetDataProductPII)), &docs.Route{
+		Summary: "Get Data Product PII rules", OperationID: "getDataProductPII", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "PII rules", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/data-products/{id}/pii", deps.withPerm("knowledge.update")(http.HandlerFunc(handlers.PutDataProductPII)), &docs.Route{
+		Summary: "Update Data Product PII rules", OperationID: "putDataProductPII", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam},
+		RequestBody: &docs.RequestBody{Description: "PII entries", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Updated PII", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/records", deps.withPerm("data_products.records_read")(http.HandlerFunc(handlers.ListDataProductRecords)), &docs.Route{
+		Summary: "List Data Product records (keyset & typed filters)", OperationID: "listDataProductRecords", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Records page", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/data-products/{id}/records", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.UpsertDataProductRecord)), &docs.Route{
+		Summary: "Upsert Data Product record", OperationID: "upsertDataProductRecord", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam},
+		RequestBody: &docs.RequestBody{Description: "Record payload", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Record", Value: docs.GenericObject()}, http.StatusBadRequest: docs.BadRequest(), http.StatusForbidden: docs.AdminRequired()},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/data-products/{id}/records/{rid}", deps.withPerm("data_products.records_read")(http.HandlerFunc(handlers.GetDataProductRecord)), &docs.Route{
+		Summary: "Get Data Product record", OperationID: "getDataProductRecord", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam, recIDParam},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Record", Value: docs.GenericObject()}, http.StatusNotFound: {Description: "Not found", Value: docs.ErrorSchema()}},
+	})
+	s.registerRoute(http.MethodPatch, "/api/v1/data-products/{id}/records/{rid}", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.PatchDataProductRecord)), &docs.Route{
+		Summary: "Patch Data Product record", OperationID: "patchDataProductRecord", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam, recIDParam},
+		RequestBody: &docs.RequestBody{Description: "Partial record values", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Updated record", Value: docs.GenericObject()}, http.StatusBadRequest: docs.BadRequest()},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/data-products/{id}/records/{rid}", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.DeleteDataProductRecord)), &docs.Route{
+		Summary: "Soft-delete Data Product record", OperationID: "deleteDataProductRecord", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam, recIDParam},
+		Responses: map[int]docs.Response{http.StatusNoContent: {Description: "Deleted"}},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/data-products/{id}/aggregate", deps.withPerm("data_products.records_read")(http.HandlerFunc(handlers.AggregateDataProductRecords)), &docs.Route{
+		Summary: "Aggregate Data Product records", OperationID: "aggregateDataProductRecords", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam},
+		RequestBody: &docs.RequestBody{Description: "Aggregation spec", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Aggregated rows", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/data-products/{id}/query", deps.withPerm("data_products.records_read")(http.HandlerFunc(handlers.QuerySQLDataProduct)), &docs.Route{
+		Summary: "Query SQL Data Product (read-only)", OperationID: "querySQLDataProduct", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam},
+		RequestBody: &docs.RequestBody{Description: "SQL query", Required: false, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Query result", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/data-products/{id}/materialize", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.MaterializeDataProductNow)), &docs.Route{
+		Summary: "Materialize Data Product now", OperationID: "materializeDataProductNow", Tags: []string{"Data Products"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()}, Parameters: openapi3.Parameters{dpIDParam},
+		Responses: map[int]docs.Response{http.StatusAccepted: {Description: "Enqueued", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/mcp", deps.withAuth(http.HandlerFunc(handlers.GovernedMCPServerHandler)), &docs.Route{
+		Summary: "Governed MCP Server (Streamable HTTP JSON-RPC 2.0)", OperationID: "governedMCPServer", Tags: []string{"MCP"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		RequestBody: &docs.RequestBody{Description: "JSON-RPC 2.0 payload", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "JSON-RPC response", Value: docs.GenericObject()}, http.StatusUnauthorized: docs.AuthRequired()},
+	})
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/lineage", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListDataLineageByKnowledge)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-s3", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeS3)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/{id}/sync-drive", deps.withPerm("knowledge.sync")(http.HandlerFunc(handlers.SyncKnowledgeDrive)), nil)

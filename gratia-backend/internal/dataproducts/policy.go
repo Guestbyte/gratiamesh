@@ -261,6 +261,13 @@ func ReplaceDPRowRules(ctx context.Context, pool *pgxpool.Pool, q *db.Queries, i
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
+	if dp.RecordsRelation.Valid && dp.RecordsRelation.String != "" && len(validated) > 0 {
+		rlsCols := make([]string, 0, len(validated))
+		for _, r := range validated {
+			rlsCols = append(rlsCols, r.col)
+		}
+		_ = EnsureRowRuleIndexes(ctx, pool, dp.RecordsRelation.String, rlsCols)
+	}
 	audit.Record(ctx, q, audit.Event{
 		Action: "data_product.row_rules.update", ResourceType: "data_product",
 		ResourceID: dp.ID.String(), Summary: "updated RLS row rules",

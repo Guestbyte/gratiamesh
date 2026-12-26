@@ -245,12 +245,15 @@ func TestRecordsScope_DB_RLS_PII_AntiInference(t *testing.T) {
 	if _, err := scoped.UpsertRecord(ctx, "r1", map[string]any{"region": "US"}, "api", nil, nil); !errors.Is(err, ErrRowForbidden) {
 		t.Fatalf("expected ErrRowForbidden moving r1 out of scope, got %v", err)
 	}
-	upserted, err := scoped.UpsertRecord(ctx, "r5", map[string]any{"region": "ES", "email": "fresh@acme.com", "phone": "+34600123456", "amount": 50}, "api", nil, nil)
-	if err != nil {
-		t.Fatalf("in-scope upsert failed: %v", err)
+	if _, err := scoped.UpsertRecord(ctx, "r5", map[string]any{"region": "ES", "email": "fresh@acme.com", "amount": 50}, "api", nil, nil); !errors.Is(err, ErrMaskedColumnWrite) {
+		t.Fatalf("expected ErrMaskedColumnWrite writing masked email, got %v", err)
 	}
-	if upserted["email"] != "f***@acme.com" || upserted["phone"] != "[REDACTED]" {
-		t.Fatalf("upsert response not masked: %v", upserted)
+	upserted, err := scoped.UpsertRecord(ctx, "r5", map[string]any{"region": "ES", "amount": 50}, "api", nil, nil)
+	if err != nil {
+		t.Fatalf("in-scope non-PII upsert failed: %v", err)
+	}
+	if upserted["region"] != "ES" {
+		t.Fatalf("unexpected upserted row: %v", upserted)
 	}
 	if err := scoped.SoftDelete(ctx, "r3"); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("expected ErrNoRows deleting hidden r3, got %v", err)

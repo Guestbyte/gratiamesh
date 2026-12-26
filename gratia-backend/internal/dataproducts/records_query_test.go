@@ -28,7 +28,7 @@ func TestRecordWhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(where, "deleted_at IS NULL") || !strings.Contains(where, `"policy_number"::text = $1`) ||
+	if !strings.Contains(where, "deleted_at IS NULL") || !strings.Contains(where, `"policy_number" = $1`) ||
 		!strings.Contains(where, `"external_key"::text ILIKE $2`) || !strings.Contains(where, " OR ") {
 		t.Fatalf("where=%s", where)
 	}

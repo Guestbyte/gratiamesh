@@ -27,28 +27,54 @@ const defaultAPIKeyName = "default"
 // 30s in-process cache. InvalidateAPIKeyCache on key rotate / user disable.
 const apiKeyCacheTTL = 30 * time.Second
 
+// APIKeyMeta holds the resolved user and optional scope/DP restrictions for an sl_* key.
+type APIKeyMeta struct {
+	KeyID        uuid.UUID
+	User         db.GratiaUser
+	Scopes       []string
+	HasScopes    bool
+	AllowedDPIDs []uuid.UUID
+	HasDPFilter  bool
+	ExpiresAt    *time.Time
+}
+
 type apiKeyHit struct {
-	user db.GratiaUser
+	meta APIKeyMeta
 	exp  time.Time
 }
 
 var apiKeyCache sync.Map
 
-func cachedAPIUser(hash string) (db.GratiaUser, bool) {
+func cachedAPIKey(hash string) (APIKeyMeta, bool) {
 	v, ok := apiKeyCache.Load(hash)
 	if !ok {
-		return db.GratiaUser{}, false
+		return APIKeyMeta{}, false
 	}
 	hit := v.(apiKeyHit)
-	if time.Now().After(hit.exp) {
+	now := time.Now()
+	if now.After(hit.exp) || (hit.meta.ExpiresAt != nil && !hit.meta.ExpiresAt.After(now)) {
 		apiKeyCache.Delete(hash)
-		return db.GratiaUser{}, false
+		return APIKeyMeta{}, false
 	}
-	return hit.user, true
+	return hit.meta, true
+}
+
+func storeAPIKey(hash string, meta APIKeyMeta) {
+	exp := time.Now().Add(apiKeyCacheTTL)
+	if meta.ExpiresAt != nil && meta.ExpiresAt.Before(exp) {
+		exp = *meta.ExpiresAt
+	}
+	apiKeyCache.Store(hash, apiKeyHit{meta: meta, exp: exp})
+}
+
+
+func cachedAPIUser(hash string) (db.GratiaUser, bool) {
+	meta, ok := cachedAPIKey(hash)
+	return meta.User, ok
 }
 
 func storeAPIUser(hash string, user db.GratiaUser) {
-	apiKeyCache.Store(hash, apiKeyHit{user: user, exp: time.Now().Add(apiKeyCacheTTL)})
+	storeAPIKey(hash, APIKeyMeta{User: user})
 }
 
 // InvalidateAPIKeyCache drops every cached sl_* lookup.
@@ -137,33 +163,76 @@ func EnsureAllUsersHaveAPIKeys(ctx context.Context, queries *db.Queries) error {
 	return nil
 }
 
-// UserFromAPIKey resuelve el usuario asociado a un Bearer sl_*.
-func UserFromAPIKey(ctx context.Context, queries *db.Queries, apiKey string) (db.GratiaUser, error) {
+// APIKeyAuth resolves the user and optional scopes/allowed_dp_ids for an sl_* key,
+// enforcing enabled status and expires_at.
+func APIKeyAuth(ctx context.Context, queries *db.Queries, apiKey string) (APIKeyMeta, error) {
 	key := strings.TrimSpace(apiKey)
 	if key == "" || !strings.HasPrefix(key, UserAPIKeyPrefix) {
-		return db.GratiaUser{}, errors.New("invalid api key format")
+		return APIKeyMeta{}, errors.New("invalid api key format")
 	}
 	hash := HashAPIKey(key)
-	if user, ok := cachedAPIUser(hash); ok {
-		if !user.Enabled {
-			return db.GratiaUser{}, errors.New("user disabled")
+	if meta, ok := cachedAPIKey(hash); ok {
+		if !meta.User.Enabled {
+			return APIKeyMeta{}, errors.New("user disabled")
 		}
-		return user, nil
+		return meta, nil
 	}
 	row, err := queries.GetAPIKeyByHash(ctx, hash)
 	if err != nil {
-		return db.GratiaUser{}, errors.New("invalid api key")
+		return APIKeyMeta{}, errors.New("invalid api key")
+	}
+	if !row.Enabled {
+		return APIKeyMeta{}, errors.New("api key disabled")
+	}
+	var expiresAt *time.Time
+	if row.ExpiresAt.Valid {
+		t := row.ExpiresAt.Time
+		if !t.After(time.Now()) {
+			return APIKeyMeta{}, errors.New("api key expired")
+		}
+		expiresAt = &t
 	}
 	user, err := queries.GetUserByID(ctx, row.UserID)
 	if err != nil {
-		return db.GratiaUser{}, errors.New("invalid api key")
+		return APIKeyMeta{}, errors.New("invalid api key")
 	}
-	if !user.Enabled || !row.Enabled {
-		return db.GratiaUser{}, errors.New("user disabled")
+	if !user.Enabled {
+		return APIKeyMeta{}, errors.New("user disabled")
 	}
 	_ = subtle.ConstantTimeCompare([]byte(row.KeyHash), []byte(hash))
-	storeAPIUser(hash, user)
-	return user, nil
+
+	meta := APIKeyMeta{
+		KeyID:     row.ID,
+		User:      user,
+		ExpiresAt: expiresAt,
+	}
+	if db.Pool != nil {
+		var scopes []string
+		var dpIDs []uuid.UUID
+		if serr := db.Pool.QueryRow(ctx,
+			"SELECT scopes, allowed_dp_ids FROM gratia.api_keys WHERE id = $1", row.ID,
+		).Scan(&scopes, &dpIDs); serr == nil {
+			if scopes != nil {
+				meta.Scopes = scopes
+				meta.HasScopes = true
+			}
+			if dpIDs != nil {
+				meta.AllowedDPIDs = dpIDs
+				meta.HasDPFilter = true
+			}
+		}
+	}
+	storeAPIKey(hash, meta)
+	return meta, nil
+}
+
+// UserFromAPIKey resuelve el usuario asociado a un Bearer sl_*.
+func UserFromAPIKey(ctx context.Context, queries *db.Queries, apiKey string) (db.GratiaUser, error) {
+	meta, err := APIKeyAuth(ctx, queries, apiKey)
+	if err != nil {
+		return db.GratiaUser{}, err
+	}
+	return meta.User, nil
 }
 
 // ResolveBearer autentica JWT o API key de usuario y devuelve el ID de usuario.

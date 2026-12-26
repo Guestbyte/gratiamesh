@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -13,6 +14,49 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+
+// ErrPreconditionFailed is returned when If-Match does not match the current record ETag.
+var ErrPreconditionFailed = errors.New("precondition_failed")
+
+// ErrRecordDeleted is returned when PATCH targets a soft-deleted record.
+var ErrRecordDeleted = errors.New("record_deleted")
+
+// UpsertOpts configures strict validation, ETag optimistic locking, and soft-delete handling.
+type UpsertOpts struct {
+	IfMatch      string
+	NoResurrect  bool
+	StrictSchema bool
+}
+
+// RecordETag computes a strong ETag from the record's id and updated_at timestamp.
+func RecordETag(row map[string]any) string {
+	id, _ := row["id"].(string)
+	updated, _ := row["updated_at"].(string)
+	if id == "" && updated == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(id + "|" + updated))
+	return fmt.Sprintf("\"%s\"", hex.EncodeToString(sum[:12]))
+}
+
+// ETagMatches reports whether an If-Match header value matches the current strong ETag.
+func ETagMatches(ifMatch, current string) bool {
+	ifMatch = strings.TrimSpace(ifMatch)
+	if ifMatch == "" {
+		return true
+	}
+	if ifMatch == "*" {
+		return current != ""
+	}
+	for _, part := range strings.Split(ifMatch, ",") {
+		p := strings.TrimSpace(part)
+		if p == current {
+			return true
+		}
+	}
+	return false
+}
 
 // RecordStore reads/writes typed rows in gratia_records.<relation>.
 type RecordStore struct {
@@ -70,68 +114,16 @@ func ExternalKeyFromValuesNormalized(schema AttributeSchema, values map[string]a
 
 // ListRecords returns rows (excludes soft-deleted unless includeDeleted).
 func (s RecordStore) ListRecords(ctx context.Context, limit, offset int, includeDeleted bool, filters map[string]string) ([]map[string]any, error) {
-	tbl, err := s.table()
+	res, err := s.ListRecordsKeyset(ctx, ListRecordsOpts{
+		Limit:          limit,
+		Offset:         offset,
+		IncludeDeleted: includeDeleted,
+		Filters:        filters,
+	})
 	if err != nil {
 		return nil, err
 	}
-	if limit <= 0 || limit > 500 {
-		limit = 50
-	}
-	if offset < 0 {
-		offset = 0
-	}
-	userCols := s.userColNames()
-	selectCols := []string{"id", "external_key", "document_id", "source", "source_missing", "override_fields", "deleted_at", "created_at", "updated_at", "created_by"}
-	selectCols = append(selectCols, userCols...)
-
-	args := []any{}
-	where := []string{}
-	if !includeDeleted {
-		where = append(where, "deleted_at IS NULL")
-	}
-	argN := 1
-	for k, v := range filters {
-		kn := strings.ToLower(k)
-		allowed := kn == "external_key" || kn == "source" || kn == "document_id"
-		for _, c := range userCols {
-			if c == kn {
-				allowed = true
-				break
-			}
-		}
-		if !allowed || !isPGIdent(kn) {
-			continue
-		}
-		if s.Scope.IsMasked(kn) {
-			return nil, fmt.Errorf("%w: %s", ErrMaskedColumnQuery, kn)
-		}
-		qi, _ := quoteIdent(kn)
-		where = append(where, fmt.Sprintf("%s::text = $%d", qi, argN))
-		args = append(args, v)
-		argN++
-	}
-	if rlsSQL, rlsArgs := s.Scope.WhereSQL(argN); rlsSQL != "" {
-		where = append(where, rlsSQL)
-		args = append(args, rlsArgs...)
-		argN += len(rlsArgs)
-	}
-	sql := fmt.Sprintf(`SELECT %s FROM %s`, joinQuoted(selectCols), tbl)
-	if len(where) > 0 {
-		sql += " WHERE " + strings.Join(where, " AND ")
-	}
-	sql += fmt.Sprintf(` ORDER BY updated_at DESC LIMIT $%d OFFSET $%d`, argN, argN+1)
-	args = append(args, limit, offset)
-
-	rows, err := s.Pool.Query(ctx, sql, args...)
-	if err != nil {
-		return nil, fmt.Errorf("list records: %w", err)
-	}
-	defer rows.Close()
-	out, err := scanRecordMaps(rows, selectCols)
-	if err != nil {
-		return nil, err
-	}
-	return s.Scope.MaskRecords(out), nil
+	return res.Items, nil
 }
 
 // GetRecord by id or external_key.
@@ -143,7 +135,15 @@ func (s RecordStore) GetRecord(ctx context.Context, idOrKey string, includeDelet
 	return s.Scope.MaskRecord(row), nil
 }
 
+type rowQueryer interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
 func (s RecordStore) getRecordInternal(ctx context.Context, idOrKey string, includeDeleted, applyRLS bool) (map[string]any, error) {
+	return s.getRecordInternalQ(ctx, s.Pool, idOrKey, includeDeleted, applyRLS, false)
+}
+
+func (s RecordStore) getRecordInternalQ(ctx context.Context, q rowQueryer, idOrKey string, includeDeleted, applyRLS, forUpdate bool) (map[string]any, error) {
 	tbl, err := s.table()
 	if err != nil {
 		return nil, err
@@ -162,8 +162,11 @@ func (s RecordStore) getRecordInternal(ctx context.Context, idOrKey string, incl
 			args = append(args, rlsArgs...)
 		}
 	}
-	sql := fmt.Sprintf(`SELECT %s FROM %s WHERE %s LIMIT 1`, joinQuoted(selectCols), tbl, where)
-	rows, err := s.Pool.Query(ctx, sql, args...)
+	sql := fmt.Sprintf("SELECT %s FROM %s WHERE %s LIMIT 1", joinQuoted(selectCols), tbl, where)
+	if forUpdate {
+		sql += " FOR UPDATE"
+	}
+	rows, err := q.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -181,17 +184,49 @@ func (s RecordStore) getRecordInternal(ctx context.Context, idOrKey string, incl
 // UpsertRecord inserts or updates. writer=api|agent|ingest.
 // Ingest skips columns listed in existing override_fields.
 func (s RecordStore) UpsertRecord(ctx context.Context, externalKey string, values map[string]any, writer string, documentID *uuid.UUID, createdBy *uuid.UUID) (map[string]any, error) {
+	return s.UpsertRecordWithOpts(ctx, externalKey, values, writer, documentID, createdBy, UpsertOpts{})
+}
+
+// UpsertRecordWithOpts runs a transactional upsert with PII masked-column write protection,
+// optional strict attribute_schema validation, optional ETag If-Match locking, and RLS enforcement.
+func (s RecordStore) UpsertRecordWithOpts(ctx context.Context, externalKey string, values map[string]any, writer string, documentID *uuid.UUID, createdBy *uuid.UUID, opts UpsertOpts) (map[string]any, error) {
 	tbl, err := s.table()
 	if err != nil {
 		return nil, err
 	}
 	if externalKey == "" {
-		return nil, fmt.Errorf("external_key required")
+		return nil, invalidValue("external_key required")
 	}
-	existing, err := s.getRecordInternal(ctx, externalKey, true, false)
+	if s.Pool == nil {
+		return nil, fmt.Errorf("record store: nil pool")
+	}
+	tx, err := s.Pool.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin upsert tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	existing, err := s.getRecordInternalQ(ctx, tx, externalKey, true, false, true)
 	if err != nil && err != pgx.ErrNoRows {
 		return nil, err
 	}
+	if opts.NoResurrect && existing != nil && existing["deleted_at"] != nil {
+		return nil, ErrRecordDeleted
+	}
+	if opts.IfMatch != "" {
+		if existing == nil || !ETagMatches(opts.IfMatch, RecordETag(existing)) {
+			return nil, ErrPreconditionFailed
+		}
+	}
+
+	writeVals := values
+	if opts.StrictSchema {
+		writeVals, err = ValidateRecordValues(s.Schema, values, existing == nil)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	if s.Scope != nil && s.Scope.HasRowRules {
 		if existing != nil && !s.Scope.MatchesRow(existing, externalKey) {
 			return nil, ErrRowForbidden
@@ -200,13 +235,21 @@ func (s RecordStore) UpsertRecord(ctx context.Context, externalKey string, value
 		for k, v := range existing {
 			merged[k] = v
 		}
-		for k, v := range values {
+		for k, v := range writeVals {
 			merged[k] = v
 		}
 		if !s.Scope.MatchesRow(merged, externalKey) {
 			return nil, ErrRowForbidden
 		}
 	}
+	// Block writes touching any column masked by PII policy (prevents masked round-trip overwrite).
+	for k := range writeVals {
+		kn := strings.ToLower(strings.TrimSpace(k))
+		if s.Scope.IsMasked(kn) {
+			return nil, fmt.Errorf("%w: %s", ErrMaskedColumnWrite, kn)
+		}
+	}
+
 	userCols := s.userColNames()
 	overrides := map[string]struct{}{}
 	if existing != nil {
@@ -223,84 +266,91 @@ func (s RecordStore) UpsertRecord(ctx context.Context, externalKey string, value
 		}
 	}
 
+	var id string
 	if existing == nil {
 		cols := []string{"external_key", "source", "created_by", "document_id"}
 		args := []any{externalKey, writer, createdBy, documentID}
 		for _, c := range userCols {
 			cols = append(cols, c)
-			args = append(args, values[c])
+			args = append(args, writeVals[c])
 		}
 		placeholders := make([]string, len(args))
 		for i := range args {
 			placeholders[i] = fmt.Sprintf("$%d", i+1)
 		}
 		sql := fmt.Sprintf(
-			`INSERT INTO %s (%s) VALUES (%s) RETURNING id::text`,
+			"INSERT INTO %s (%s) VALUES (%s) RETURNING id::text",
 			tbl, joinQuoted(cols), strings.Join(placeholders, ","),
 		)
-		var id string
-		if err := s.Pool.QueryRow(ctx, sql, args...).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, sql, args...).Scan(&id); err != nil {
 			return nil, fmt.Errorf("insert record: %w", err)
 		}
-		return s.GetRecord(ctx, id, true)
-	}
-
-	// Update
-	setParts := []string{`updated_at = now()`, `source = $1`}
-	args := []any{writer}
-	argN := 2
-	newOverrides := overrides
-	if writer == "api" || writer == "agent" {
-		newOverrides = map[string]struct{}{}
-		for k := range overrides {
-			newOverrides[k] = struct{}{}
+	} else {
+		setParts := []string{"updated_at = now()", "source = $1"}
+		args := []any{writer}
+		argN := 2
+		newOverrides := overrides
+		if writer == "api" || writer == "agent" {
+			newOverrides = map[string]struct{}{}
+			for k := range overrides {
+				newOverrides[k] = struct{}{}
+			}
+			for _, c := range userCols {
+				if _, has := writeVals[c]; has {
+					newOverrides[c] = struct{}{}
+				}
+			}
 		}
 		for _, c := range userCols {
-			if _, has := values[c]; has {
-				newOverrides[c] = struct{}{}
-			}
-		}
-	}
-	for _, c := range userCols {
-		v, has := values[c]
-		if !has {
-			continue
-		}
-		if writer == "ingest" {
-			if _, locked := overrides[c]; locked {
+			v, has := writeVals[c]
+			if !has {
 				continue
 			}
-			// Fill-empty: never wipe a cell with blank/null from extract.
-			if isEmptyValue(v) {
-				continue
+			if writer == "ingest" {
+				if _, locked := overrides[c]; locked {
+					continue
+				}
+				// Fill-empty: never wipe a cell with blank/null from extract.
+				if isEmptyValue(v) {
+					continue
+				}
 			}
+			qi, _ := quoteIdent(c)
+			setParts = append(setParts, fmt.Sprintf("%s = $%d", qi, argN))
+			args = append(args, v)
+			argN++
 		}
-		qi, _ := quoteIdent(c)
-		setParts = append(setParts, fmt.Sprintf("%s = $%d", qi, argN))
-		args = append(args, v)
+		if documentID != nil && writer == "ingest" {
+			setParts = append(setParts, fmt.Sprintf("document_id = $%d", argN))
+			args = append(args, *documentID)
+			argN++
+			setParts = append(setParts, "source_missing = false")
+		}
+		ov := make([]string, 0, len(newOverrides))
+		for k := range newOverrides {
+			ov = append(ov, k)
+		}
+		setParts = append(setParts, fmt.Sprintf("override_fields = $%d", argN))
+		args = append(args, ov)
 		argN++
+		if !opts.NoResurrect {
+			setParts = append(setParts, "deleted_at = NULL")
+		}
+		args = append(args, externalKey)
+		sql := fmt.Sprintf("UPDATE %s SET %s WHERE external_key = $%d RETURNING id::text", tbl, strings.Join(setParts, ", "), argN)
+		if err := tx.QueryRow(ctx, sql, args...).Scan(&id); err != nil {
+			return nil, fmt.Errorf("update record: %w", err)
+		}
 	}
-	if documentID != nil && writer == "ingest" {
-		setParts = append(setParts, fmt.Sprintf("document_id = $%d", argN))
-		args = append(args, *documentID)
-		argN++
-		setParts = append(setParts, "source_missing = false")
+
+	row, err := s.getRecordInternalQ(ctx, tx, id, true, true, false)
+	if err != nil {
+		return nil, err
 	}
-	ov := make([]string, 0, len(newOverrides))
-	for k := range newOverrides {
-		ov = append(ov, k)
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("commit upsert tx: %w", err)
 	}
-	setParts = append(setParts, fmt.Sprintf("override_fields = $%d", argN))
-	args = append(args, ov)
-	argN++
-	setParts = append(setParts, "deleted_at = NULL")
-	args = append(args, externalKey)
-	sql := fmt.Sprintf(`UPDATE %s SET %s WHERE external_key = $%d RETURNING id::text`, tbl, strings.Join(setParts, ", "), argN)
-	var id string
-	if err := s.Pool.QueryRow(ctx, sql, args...).Scan(&id); err != nil {
-		return nil, fmt.Errorf("update record: %w", err)
-	}
-	return s.GetRecord(ctx, id, true)
+	return s.Scope.MaskRecord(row), nil
 }
 
 // IngestOpts configures RecordStore.UpsertRecordIngest for multi-KB links.
@@ -510,11 +560,23 @@ func (s RecordStore) ClearOverrides(ctx context.Context, idOrKey string, fields 
 			}
 		}
 	}
-	_, err = s.Pool.Exec(ctx,
-		fmt.Sprintf(`UPDATE %s SET override_fields = $1, updated_at = now() WHERE id::text = $2 OR external_key = $2`, tbl),
-		next, idOrKey,
+	where := "(id::text = $2 OR external_key = $2)"
+	args := []any{next, idOrKey}
+	if rlsSQL, rlsArgs := s.Scope.WhereSQL(3); rlsSQL != "" {
+		where += " AND " + rlsSQL
+		args = append(args, rlsArgs...)
+	}
+	tag, err := s.Pool.Exec(ctx,
+		fmt.Sprintf("UPDATE %s SET override_fields = $1, updated_at = now() WHERE %s", tbl, where),
+		args...,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
 }
 
 // MarkSourceMissing for document delete soft-orphan.

@@ -238,12 +238,45 @@ func dpOwnerID(dp db.GratiaDataProduct) uuid.UUID {
 	return uuid.Nil
 }
 
+const maxRecordBodyBytes int64 = 1 << 20 // 1 MiB
+
+func decodeRecordJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxRecordBodyBytes)
+	dec := json.NewDecoder(r.Body)
+	if err := dec.Decode(dst); err != nil {
+		var mbe *http.MaxBytesError
+		if errors.As(err, &mbe) {
+			httpx.WriteError(w, http.StatusRequestEntityTooLarge, "request body too large (max 1 MiB)")
+			return false
+		}
+		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
+		return false
+	}
+	return true
+}
+
 func requireDPReadAccess(w http.ResponseWriter, r *http.Request, q *db.Queries, dp db.GratiaDataProduct) bool {
+	if !auth.HasScope(r.Context(), "dp:read") {
+		httpx.WriteError(w, http.StatusForbidden, "insufficient_scope: dp:read")
+		return false
+	}
+	if !auth.IsDPAllowed(r.Context(), dp.ID) {
+		httpx.WriteError(w, http.StatusForbidden, "data product not in token allowlist")
+		return false
+	}
 	return writeIfRestricted(w, r, q, resourceacl.TypeDataProduct, dp.ID, dpOwnerID(dp))
 }
 
 func requireDPWriteAccess(w http.ResponseWriter, r *http.Request, q *db.Queries, dp db.GratiaDataProduct) bool {
-	if !requireDPReadAccess(w, r, q, dp) {
+	if !auth.HasScope(r.Context(), "dp:write") {
+		httpx.WriteError(w, http.StatusForbidden, "insufficient_scope: dp:write")
+		return false
+	}
+	if !auth.IsDPAllowed(r.Context(), dp.ID) {
+		httpx.WriteError(w, http.StatusForbidden, "data product not in token allowlist")
+		return false
+	}
+	if !writeIfRestricted(w, r, q, resourceacl.TypeDataProduct, dp.ID, dpOwnerID(dp)) {
 		return false
 	}
 	hasACL, err := resourceacl.HasACL(r.Context(), q, resourceacl.TypeDataProduct, dp.ID)
@@ -271,6 +304,46 @@ func requireDPWriteAccess(w http.ResponseWriter, r *http.Request, q *db.Queries,
 	return true
 }
 
+func requireDPConsumptionAllowed(w http.ResponseWriter, dp db.GratiaDataProduct) bool {
+	if allow, code := dataproducts.ConsumptionAllowed(dp.ValidationStatus, dp.ConsumptionPolicy); !allow {
+		httpx.WriteJSON(w, http.StatusConflict, map[string]any{
+			"error":             "data contract is failing and consumption_policy=refuse",
+			"code":              code,
+			"validation_status": dp.ValidationStatus,
+			"data_product":      dp.Name,
+		})
+		return false
+	}
+	return true
+}
+
+func writeRecordWriteErr(w http.ResponseWriter, where string, err error) {
+	var ve *dataproducts.ValidationError
+	switch {
+	case errors.Is(err, dataproducts.ErrMaskedColumnWrite):
+		httpx.WriteJSON(w, http.StatusForbidden, map[string]any{
+			"error": err.Error(),
+			"code":  "masked_column_write_forbidden",
+		})
+	case errors.Is(err, dataproducts.ErrRowForbidden):
+		httpx.WriteError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, dataproducts.ErrPreconditionFailed):
+		httpx.WriteError(w, http.StatusPreconditionFailed, "etag mismatch (If-Match)")
+	case errors.Is(err, dataproducts.ErrRecordDeleted):
+		httpx.WriteError(w, http.StatusNotFound, "record not found")
+	case errors.As(err, &ve):
+		httpx.WriteError(w, http.StatusBadRequest, ve.Msg)
+	default:
+		httpx.WriteInternalError(w, where, err)
+	}
+}
+
+func setRecordETag(w http.ResponseWriter, row map[string]any) {
+	if etag := dataproducts.RecordETag(row); etag != "" {
+		w.Header().Set("ETag", etag)
+	}
+}
+
 // ListDataProductRecords GET /api/v1/data-products/{id}/records
 func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -285,7 +358,7 @@ func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !requireDPReadAccess(w, r, q, dp) {
+	if !requireDPReadAccess(w, r, q, dp) || !requireDPConsumptionAllowed(w, dp) {
 		return
 	}
 	store, err := recordStoreForScoped(ctx, q, dp)
@@ -293,21 +366,39 @@ func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
 		return
 	}
-	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	includeDeleted := r.URL.Query().Get("include_deleted") == "true"
+	qv := r.URL.Query()
+	limit, _ := strconv.Atoi(qv.Get("limit"))
+	offset, _ := strconv.Atoi(qv.Get("offset"))
+	includeDeleted := qv.Get("include_deleted") == "true"
+	includeTotal := qv.Get("include_total") == "true"
+	cursor := strings.TrimSpace(qv.Get("cursor"))
+	sort := strings.TrimSpace(qv.Get("sort"))
+	search := strings.TrimSpace(qv.Get("search"))
+
+	reserved := map[string]bool{
+		"limit": true, "offset": true, "include_deleted": true,
+		"include_total": true, "cursor": true, "sort": true, "search": true,
+	}
 	filters := map[string]string{}
-	for k, vs := range r.URL.Query() {
-		if k == "limit" || k == "offset" || k == "include_deleted" {
+	for k, vs := range qv {
+		if reserved[k] || len(vs) == 0 {
 			continue
 		}
-		if len(vs) > 0 {
-			filters[k] = vs[0]
-		}
+		filters[k] = vs[0]
 	}
-	rows, err := store.ListRecords(ctx, limit, offset, includeDeleted, filters)
+	res, err := store.ListRecordsKeyset(ctx, dataproducts.ListRecordsOpts{
+		Limit:          limit,
+		Offset:         offset,
+		Cursor:         cursor,
+		Sort:           sort,
+		Filters:        filters,
+		Search:         search,
+		IncludeDeleted: includeDeleted,
+		IncludeTotal:   includeTotal,
+	})
 	if err != nil {
-		if errors.Is(err, dataproducts.ErrMaskedColumnQuery) {
+		var ve *dataproducts.ValidationError
+		if errors.Is(err, dataproducts.ErrMaskedColumnQuery) || errors.As(err, &ve) {
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -315,7 +406,18 @@ func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	metrics.IncDataProductRecordsRead()
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": rows, "count": len(rows)})
+	body := map[string]any{
+		"items":    res.Items,
+		"count":    len(res.Items),
+		"has_more": res.HasMore,
+	}
+	if res.NextCursor != "" {
+		body["next_cursor"] = res.NextCursor
+	}
+	if res.Total != nil {
+		body["total"] = *res.Total
+	}
+	httpx.WriteJSON(w, http.StatusOK, body)
 }
 
 // GetDataProductRecord GET /api/v1/data-products/{id}/records/{rid}
@@ -332,7 +434,7 @@ func GetDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !requireDPReadAccess(w, r, q, dp) {
+	if !requireDPReadAccess(w, r, q, dp) || !requireDPConsumptionAllowed(w, dp) {
 		return
 	}
 	store, err := recordStoreForScoped(ctx, q, dp)
@@ -349,6 +451,7 @@ func GetDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/records-get", err)
 		return
 	}
+	setRecordETag(w, row)
 	httpx.WriteJSON(w, http.StatusOK, row)
 }
 
@@ -384,8 +487,7 @@ func UpsertDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		Values      map[string]any `json:"values"`
 		Fields      map[string]any `json:"fields"` // alias
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
+	if !decodeRecordJSON(w, r, &req) {
 		return
 	}
 	values := req.Values
@@ -413,13 +515,12 @@ func UpsertDataProductRecord(w http.ResponseWriter, r *http.Request) {
 			uid = &u
 		}
 	}
-	row, err := store.UpsertRecord(ctx, ek, norm, "api", req.DocumentID, uid)
+	row, err := store.UpsertRecordWithOpts(ctx, ek, norm, "api", req.DocumentID, uid, dataproducts.UpsertOpts{
+		IfMatch:      r.Header.Get("If-Match"),
+		StrictSchema: true,
+	})
 	if err != nil {
-		if errors.Is(err, dataproducts.ErrRowForbidden) {
-			httpx.WriteError(w, http.StatusForbidden, err.Error())
-			return
-		}
-		httpx.WriteInternalError(w, "handlers/records-upsert", err)
+		writeRecordWriteErr(w, "handlers/records-upsert", err)
 		return
 	}
 	metrics.IncDataProductRecordsWrite("api")
@@ -428,6 +529,7 @@ func UpsertDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		ResourceID: id.String(), Summary: "upsert record",
 		Detail: map[string]any{"external_key": ek},
 	})
+	setRecordETag(w, row)
 	httpx.WriteJSON(w, http.StatusOK, row)
 }
 
@@ -448,13 +550,17 @@ func PatchDataProductRecord(w http.ResponseWriter, r *http.Request) {
 	if !requireDPWriteAccess(w, r, q, dp) {
 		return
 	}
+	if !dataproducts.IsProductionStatus(dp.Status) {
+		httpx.WriteError(w, http.StatusConflict, "data product not in production")
+		return
+	}
 	store, err := recordStoreForScoped(ctx, q, dp)
 	if err != nil {
 		httpx.WriteError(w, http.StatusConflict, err.Error())
 		return
 	}
 	rid := chi.URLParam(r, "rid")
-	existing, err := store.GetRecord(ctx, rid, true)
+	existing, err := store.GetRecord(ctx, rid, false)
 	if err == pgx.ErrNoRows {
 		http.NotFound(w, r)
 		return
@@ -468,8 +574,7 @@ func PatchDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		ClearOverrides bool           `json:"clear_overrides"`
 		ClearFields    []string       `json:"clear_override_fields"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, "invalid json")
+	if !decodeRecordJSON(w, r, &req) {
 		return
 	}
 	if req.ClearOverrides || len(req.ClearFields) > 0 {
@@ -478,6 +583,10 @@ func PatchDataProductRecord(w http.ResponseWriter, r *http.Request) {
 			fields = nil
 		}
 		if err := store.ClearOverrides(ctx, rid, fields); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				http.NotFound(w, r)
+				return
+			}
 			httpx.WriteInternalError(w, "handlers/records-clear-ov", err)
 			return
 		}
@@ -493,20 +602,26 @@ func PatchDataProductRecord(w http.ResponseWriter, r *http.Request) {
 			uid = &u
 		}
 	}
-	row, err := store.UpsertRecord(ctx, ek, norm, "api", nil, uid)
+	row, err := store.UpsertRecordWithOpts(ctx, ek, norm, "api", nil, uid, dataproducts.UpsertOpts{
+		IfMatch:      r.Header.Get("If-Match"),
+		NoResurrect:  true,
+		StrictSchema: true,
+	})
 	if err != nil {
-		if errors.Is(err, dataproducts.ErrRowForbidden) {
-			httpx.WriteError(w, http.StatusForbidden, err.Error())
-			return
-		}
-		httpx.WriteInternalError(w, "handlers/records-patch", err)
+		writeRecordWriteErr(w, "handlers/records-patch", err)
 		return
 	}
 	metrics.IncDataProductRecordsWrite("api")
+	audit.Record(ctx, q, audit.Event{
+		Action: "data_product.record.patch", ResourceType: "data_product",
+		ResourceID: id.String(), Summary: "patch record",
+		Detail: map[string]any{"rid": rid, "external_key": ek},
+	})
+	setRecordETag(w, row)
 	httpx.WriteJSON(w, http.StatusOK, row)
 }
 
-// DeleteDataProductRecord DELETE soft
+// DeleteDataProductRecord DELETE /api/v1/data-products/{id}/records/{rid}
 func DeleteDataProductRecord(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := db.New(db.Pool)
@@ -521,6 +636,10 @@ func DeleteDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !requireDPWriteAccess(w, r, q, dp) {
+		return
+	}
+	if !dataproducts.IsProductionStatus(dp.Status) {
+		httpx.WriteError(w, http.StatusConflict, "data product not in production")
 		return
 	}
 	store, err := recordStoreForScoped(ctx, q, dp)
@@ -542,6 +661,56 @@ func DeleteDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		Detail: map[string]any{"rid": chi.URLParam(r, "rid")},
 	})
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// AggregateDataProductRecords POST /api/v1/data-products/{id}/aggregate
+func AggregateDataProductRecords(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	q := db.New(db.Pool)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	dp, err := q.GetDataProductByID(ctx, id)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !requireDPReadAccess(w, r, q, dp) || !requireDPConsumptionAllowed(w, dp) {
+		return
+	}
+	store, err := recordStoreForScoped(ctx, q, dp)
+	if err != nil {
+		httpx.WriteError(w, http.StatusConflict, err.Error())
+		return
+	}
+	var req struct {
+		Op      string            `json:"op"`
+		Field   string            `json:"field"`
+		GroupBy string            `json:"group_by"`
+		Filters map[string]string `json:"filters"`
+		Search  string            `json:"search"`
+		Limit   int               `json:"limit"`
+	}
+	if !decodeRecordJSON(w, r, &req) {
+		return
+	}
+	rows, err := store.AggregateRecords(ctx, req.Op, req.Field, req.GroupBy, req.Filters, req.Search, req.Limit)
+	if err != nil {
+		var ve *dataproducts.ValidationError
+		if errors.Is(err, dataproducts.ErrMaskedColumnQuery) || errors.As(err, &ve) ||
+			strings.Contains(err.Error(), "unsupported op") ||
+			strings.Contains(err.Error(), "unknown ") ||
+			strings.Contains(err.Error(), "requires a valid field") {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		httpx.WriteInternalError(w, "handlers/records-aggregate", err)
+		return
+	}
+	metrics.IncDataProductRecordsRead()
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": rows, "count": len(rows)})
 }
 
 // UpsertKnowledgeDataProductLink PUT /api/v1/knowledge/{id}/data-products/{pid}

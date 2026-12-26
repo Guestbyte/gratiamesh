@@ -34,13 +34,19 @@ func (s *TokenService) Middleware(queries *db.Queries) func(http.Handler) http.H
 			}
 
 			if strings.HasPrefix(token, UserAPIKeyPrefix) {
-				user, err := UserFromAPIKey(r.Context(), queries, token)
+				meta, err := APIKeyAuth(r.Context(), queries, token)
 				if err != nil {
 					httpx.WriteErrorFromErr(w, http.StatusUnauthorized, err)
 					return
 				}
-				ctx := context.WithValue(r.Context(), userIDContextKey, user.ID.String())
-				ctx = context.WithValue(ctx, emailContextKey, user.Email)
+				ctx := context.WithValue(r.Context(), userIDContextKey, meta.User.ID.String())
+				ctx = context.WithValue(ctx, emailContextKey, meta.User.Email)
+				if meta.HasScopes {
+					ctx = ContextWithScopes(ctx, meta.Scopes)
+				}
+				if meta.HasDPFilter {
+					ctx = ContextWithAllowedDPIDs(ctx, meta.AllowedDPIDs)
+				}
 				next.ServeHTTP(w, r.WithContext(ctx))
 				return
 			}
@@ -84,9 +90,23 @@ func (s *TokenService) Middleware(queries *db.Queries) func(http.Handler) http.H
 				return
 			}
 
+			if claims.TokenVersion > 0 && db.Pool != nil {
+				var dbTV int
+				if err := db.Pool.QueryRow(r.Context(), "SELECT token_version FROM gratia.users WHERE id = $1", userID).Scan(&dbTV); err == nil && dbTV != claims.TokenVersion {
+					httpx.WriteError(w, http.StatusUnauthorized, "token revoked")
+					return
+				}
+			}
+
 			ctx := context.WithValue(r.Context(), userIDContextKey, claims.Subject)
 			ctx = context.WithValue(ctx, emailContextKey, claims.Email)
 			ctx = attachEmbedClaims(ctx, claims)
+			if strings.TrimSpace(claims.Scope) != "" {
+				ctx = ContextWithScopes(ctx, strings.Fields(claims.Scope))
+			}
+			if strings.TrimSpace(claims.ClientID) != "" {
+				ctx = ContextWithOAuthClientID(ctx, claims.ClientID)
+			}
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
@@ -176,4 +196,27 @@ func extractTokenFromRequest(r *http.Request) string {
 		return cookie.Value
 	}
 	return ""
+}
+
+// RequireScope enforces an OAuth/API-key scope (intersected with RBAC).
+// Unrestricted sessions pass through; scoped tokens without the required scope get 403.
+func RequireScope(scope string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !HasScope(r.Context(), scope) {
+				httpx.WriteError(w, http.StatusForbidden, "insufficient_scope: "+scope)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// BumpUserTokenVersion increments gratia.users.token_version so existing OAuth JWTs are rejected.
+func BumpUserTokenVersion(ctx context.Context, userID uuid.UUID) error {
+	if db.Pool == nil {
+		return nil
+	}
+	_, err := db.Pool.Exec(ctx, "UPDATE gratia.users SET token_version = token_version + 1 WHERE id = $1", userID)
+	return err
 }

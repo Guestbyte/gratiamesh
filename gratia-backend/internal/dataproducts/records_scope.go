@@ -21,6 +21,9 @@ var ErrRowForbidden = errors.New("row access forbidden by RLS policy")
 // ErrMaskedColumnQuery is returned when a query filters, groups, or aggregates on a masked PII column.
 var ErrMaskedColumnQuery = errors.New("cannot filter, group, or aggregate by masked PII column")
 
+// ErrMaskedColumnWrite is returned when a caller tries to write a column masked by PII policy.
+var ErrMaskedColumnWrite = errors.New("masked_column_write_forbidden")
+
 // RowRule is one declarative RLS rule from gratia.data_product_row_rules.
 type RowRule struct {
 	ID            uuid.UUID  `json:"id,omitempty"`
