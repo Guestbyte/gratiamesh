@@ -1,0 +1,153 @@
+<div x-data="g2IdentityConnections()" @hashchange.window="scrollToAnchor()" class="g2-connections" style="margin-top:1.5rem">
+  <section id="oauth-clients" class="g2-card" data-testid="v2-identity-oauth-clients">
+    <div class="g2-card__header">
+      <h2 class="g2-sec__title">OAuth Clients (External SPAs &amp; Apps — Gratia as IdP)</h2>
+      <button type="button" class="g2-btn g2-btn--sm g2-btn--primary" x-show="canManageClients" x-cloak @click="clientOpen = !clientOpen" :aria-expanded="clientOpen" data-testid="v2-identity-oauth-new">+ New OAuth client</button>
+    </div>
+    <p class="g2-field__hint">Public SPA clients use OAuth 2.0 Authorization Code with PKCE S256 and do not have a client secret.</p>
+    <p class="g2-callout" role="alert" x-show="clientError" x-text="clientError"></p>
+    <p class="g2-field__hint" x-show="!canManageClients && !clientsLoading">Managing OAuth clients requires <code>settings.manage</code>.</p>
+
+    <div class="g2-callout" x-show="createdClient" x-cloak role="status" data-testid="v2-identity-oauth-created">
+      <div class="g2-achan__row-main">
+        <strong>OAuth client created.</strong> Client ID:
+        <code class="g2-achan__code" x-text="createdClient"></code>
+        <button type="button" class="g2-btn g2-btn--sm" @click="copyText(createdClient)">Copy</button>
+        <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="createdClient = ''">Close</button>
+      </div>
+    </div>
+
+    <form class="g2-achan__embed-form" x-show="clientOpen && canManageClients" x-cloak @submit.prevent="createClient()" data-testid="v2-identity-oauth-form">
+      <label class="g2-field"><span class="g2-field__label">Name</span>
+        <input class="g2-input" x-model="clientDraft.name" required data-testid="v2-identity-oauth-name" />
+      </label>
+      <div class="g2-form-grid">
+        <label class="g2-field"><span class="g2-field__label">Redirect URIs (comma or newline separated)</span>
+          <textarea class="g2-input" rows="2" x-model="clientDraft.redirect_uris" required placeholder="https://app.example.com/callback" data-testid="v2-identity-oauth-redirects"></textarea>
+        </label>
+        <label class="g2-field"><span class="g2-field__label">Allowed Origins — CORS (comma or newline separated)</span>
+          <textarea class="g2-input" rows="2" x-model="clientDraft.allowed_origins" placeholder="https://app.example.com" data-testid="v2-identity-oauth-origins"></textarea>
+        </label>
+      </div>
+      <fieldset class="g2-field"><legend>Scopes</legend>
+        <div class="g2-radio-row">
+          <label class="g2-radio"><input type="checkbox" value="openid" x-model="clientDraft.allowed_scopes" /> <code>openid</code></label>
+          <label class="g2-radio"><input type="checkbox" value="profile" x-model="clientDraft.allowed_scopes" /> <code>profile</code></label>
+          <label class="g2-radio"><input type="checkbox" value="dp:read" x-model="clientDraft.allowed_scopes" /> <code>dp:read</code></label>
+          <label class="g2-radio"><input type="checkbox" value="dp:write" x-model="clientDraft.allowed_scopes" /> <code>dp:write</code></label>
+          <label class="g2-radio"><input type="checkbox" value="glossary:read" x-model="clientDraft.allowed_scopes" /> <code>glossary:read</code></label>
+          <label class="g2-radio"><input type="checkbox" value="mcp" x-model="clientDraft.allowed_scopes" /> <code>mcp</code></label>
+        </div>
+      </fieldset>
+      <div class="g2-achan__row-actions">
+        <button type="submit" class="g2-btn g2-btn--primary" :disabled="busy" data-testid="v2-identity-oauth-create">Create client</button>
+        <button type="button" class="g2-btn" @click="clientOpen = false">Cancel</button>
+      </div>
+    </form>
+
+    <div class="g2-table-wrap" x-show="canManageClients" x-cloak>
+      <table class="g2-table" data-testid="v2-identity-oauth-table">
+        <thead><tr><th>Name</th><th>Client ID</th><th>Redirect URIs</th><th>Allowed Origins (CORS)</th><th>Scopes</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <template x-for="c in clients" :key="c.id">
+            <tr>
+              <td><strong x-text="c.name"></strong></td>
+              <td style="white-space:nowrap"><code class="g2-cell-mono" x-text="c.client_id"></code> <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="copyText(c.client_id)" aria-label="Copy client ID">Copy</button></td>
+              <td class="g2-cell-mono g2-connections__wrap" x-text="(c.redirect_uris || []).join(', ')"></td>
+              <td class="g2-cell-mono g2-connections__wrap" x-text="(c.allowed_origins || []).join(', ') || '—'"></td>
+              <td class="g2-cell-mono" x-text="(c.allowed_scopes || []).join(', ')"></td>
+              <td><span class="g2-badge" :class="c.enabled ? 'g2-badge--success' : 'g2-badge--neutral'" x-text="c.enabled ? 'Enabled' : 'Disabled'"></span></td>
+              <td class="g2-table__td-actions"><button type="button" class="g2-btn g2-btn--sm g2-btn--danger" :disabled="busy" @click="deleteClient(c)" data-testid="v2-identity-oauth-delete">Delete</button></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p class="g2-empty" x-show="clientsLoading">Loading…</p>
+      <p class="g2-empty" x-show="!clientsLoading && !clients.length">No OAuth clients yet.</p>
+    </div>
+  </section>
+
+  <section id="api-keys" class="g2-card" data-testid="v2-identity-api-keys">
+    <div class="g2-card__header">
+      <h2 class="g2-sec__title">API Keys</h2>
+      <button type="button" class="g2-btn g2-btn--sm g2-btn--primary" @click="keyOpen = !keyOpen" :disabled="busy || !!revealedKey" :aria-expanded="keyOpen" data-testid="v2-identity-api-keys-new">+ New API key</button>
+    </div>
+    <p class="g2-field__hint">Your personal API keys. Keys inherit your permissions, limited by their scopes and allowed Data Products.</p>
+    <p class="g2-callout" role="alert" x-show="error" x-text="error"></p>
+
+  <div class="g2-achan__reveal" x-show="revealedKey" x-cloak role="status" data-testid="v2-connections-key-reveal">
+    <p class="g2-achan__reveal-title" x-text="t('agentChannels.keyReveal', 'Copy this key now — it will not be shown again.')"></p>
+    <code class="g2-achan__code g2-achan__code--lg" x-text="revealedKey"></code>
+    <div class="g2-achan__row-actions">
+      <button type="button" class="g2-btn g2-btn--primary" @click="copyAndClose()" x-text="t('agentChannels.copyAndClose', 'Copy & close')"></button>
+      <button type="button" class="g2-btn" @click="clearKey()" x-text="t('common.close', 'Close')"></button>
+    </div>
+  </div>
+    <form class="g2-achan__embed-form" x-show="keyOpen" x-cloak @submit.prevent="createKey()" data-testid="v2-identity-api-keys-form">
+      <div class="g2-form-grid">
+        <label class="g2-field"><span class="g2-field__label">Name</span>
+          <input class="g2-input" x-model="keyDraft.name" required maxlength="100" data-testid="v2-connections-key-name" />
+        </label>
+
+      <label class="g2-field"><span class="g2-field__label" x-text="t('connections.expiration', 'Expiration')"></span>
+        <select class="g2-input" x-model="keyDraft.days" data-testid="v2-connections-key-expiry">
+          <option value="30">30 days</option>
+          <option value="90">90 days</option>
+          <option value="365">1 year</option>
+          <option value="">No expiry</option>
+        </select>
+      </label>
+      </div>
+      <fieldset class="g2-field"><legend>Scopes</legend>
+        <div class="g2-radio-row">
+          <label class="g2-radio"><input type="checkbox" value="dp:read" x-model="keyDraft.scopes" /> <code>dp:read</code></label>
+          <label class="g2-radio"><input type="checkbox" value="dp:write" x-model="keyDraft.scopes" /> <code>dp:write</code></label>
+          <label class="g2-radio"><input type="checkbox" value="glossary:read" x-model="keyDraft.scopes" /> <code>glossary:read</code></label>
+          <label class="g2-radio"><input type="checkbox" value="mcp" x-model="keyDraft.scopes" /> <code>mcp</code></label>
+        </div>
+      </fieldset>
+      <label class="g2-field" x-show="productsAvailable"><span class="g2-field__label">Allowed Data Products (optional — none selected allows all)</span>
+        <select class="g2-input" multiple size="4" x-model="keyDraft.dps" data-testid="v2-identity-api-keys-dps">
+          <template x-for="p in products" :key="p.id">
+            <option :value="p.id" x-text="(p.display_name || p.name) + ' (' + p.status + ')'"></option>
+          </template>
+        </select>
+        <span class="g2-field__hint">Use Ctrl / Cmd to select multiple Data Products.</span>
+      </label>
+      <label class="g2-field" x-show="!productsAvailable"><span class="g2-field__label">Allowed Data Product IDs (optional — empty allows all)</span>
+        <input class="g2-input" x-model="keyDraft.dpText" placeholder="Comma-separated Data Product IDs" />
+      </label>
+      <div class="g2-achan__row-actions">
+        <button type="submit" class="g2-btn g2-btn--primary" :disabled="busy || !!revealedKey" data-testid="v2-connections-key-create">Create key</button>
+        <button type="button" class="g2-btn" @click="keyOpen = false">Cancel</button>
+      </div>
+    </form>
+
+    <div class="g2-table-wrap">
+      <table class="g2-table" data-testid="v2-identity-api-keys-table">
+        <thead><tr><th>Name</th><th>Key prefix</th><th>Scopes</th><th>Allowed Data Products</th><th>Expires At</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          <template x-for="k in keys" :key="k.id">
+            <tr>
+              <td><strong x-text="k.name || '—'"></strong></td>
+              <td><code class="g2-cell-mono" title="Only the key type prefix is available; the secret is shown once">sl_…</code></td>
+              <td class="g2-cell-mono" x-text="scopeText(k)"></td>
+              <td class="g2-connections__wrap" x-text="dpNames(k)"></td>
+              <td x-text="dateText(k.expires_at)"></td>
+              <td><span class="g2-badge" :class="statusBadge(k)" x-text="keyStatus(k)"></span></td>
+              <td class="g2-table__td-actions"><button type="button" class="g2-btn g2-btn--sm g2-btn--danger" x-show="k.enabled" :disabled="busy" @click="revokeKey(k)" data-testid="v2-identity-api-keys-revoke">Revoke</button></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p class="g2-empty" x-show="keysLoading">Loading…</p>
+      <p class="g2-empty" x-show="!keysLoading && !keys.length">No API keys yet.</p>
+    </div>
+  </section>
+</div>
+
+<style is:global>
+  .g2-connections { display: flex; flex-direction: column; gap: 0.85rem; }
+  .g2-connections__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.65rem; }
+  .g2-connections__wrap { overflow-wrap: anywhere; }
+</style>

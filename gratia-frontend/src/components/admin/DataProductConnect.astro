@@ -1,0 +1,132 @@
+<div class="g2-connections" x-data="g2DPConnect(dp)" x-effect="product = dp" x-show="detailTab === 'connect'" role="tabpanel" data-testid="v2-data-products-connect">
+  <div class="g2-achan__row-main">
+    <span class="g2-field__label">Data Product ID</span>
+    <code class="g2-achan__code" x-text="product.id"></code>
+    <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="copyText(product.id)" x-text="t('common.copy', 'Copy')"></button>
+    <span class="g2-badge g2-badge--brand" x-text="modeLabel" data-testid="v2-data-products-connect-mode"></span>
+    <span class="g2-badge g2-badge--neutral" x-text="product.status"></span>
+  </div>
+  <p class="g2-callout" role="status" x-show="product.status !== 'production' && product.status !== 'published'" data-testid="v2-data-products-connect-warning">
+    This Data Product is not in production. Certify it before using it through the external API or MCP.
+  </p>
+  <p class="g2-callout" role="status" x-show="product.consumption_policy === 'refuse'" data-testid="v2-data-products-connect-refuse">
+    Consumption policy is <code>refuse</code>: the API and MCP block access when the data contract fails.
+  </p>
+  <p class="g2-callout" role="alert" x-show="error" x-text="error"></p>
+
+  <div class="g2-achan__reveal" x-show="revealedKey" x-cloak role="status" data-testid="v2-connections-key-reveal">
+    <p class="g2-achan__reveal-title" x-text="t('agentChannels.keyReveal', 'Copy this key now — it will not be shown again.')"></p>
+    <code class="g2-achan__code g2-achan__code--lg" x-text="revealedKey"></code>
+    <div class="g2-achan__row-actions">
+      <button type="button" class="g2-btn g2-btn--primary" @click="copyAndClose()" x-text="t('agentChannels.copyAndClose', 'Copy & close')"></button>
+      <button type="button" class="g2-btn" @click="clearKey()" x-text="t('common.close', 'Close')"></button>
+    </div>
+  </div>
+
+  <section class="g2-card">
+    <h3 class="g2-sec__title">REST API</h3>
+    <div class="g2-achan__meta">
+      <template x-for="ep in endpoints" :key="ep.method + ep.url">
+        <div class="g2-achan__row-main">
+          <span class="g2-badge g2-badge--neutral" x-text="ep.method"></span>
+          <code class="g2-achan__code" x-text="ep.url"></code>
+          <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="copyText(ep.url)" x-text="t('common.copy', 'Copy')"></button>
+        </div>
+      </template>
+    </div>
+    <p class="g2-field__hint" x-show="mode === 'crud'">Use <code>next_cursor</code> as the <code>cursor</code> query parameter while <code>has_more</code> is true. Writes support <code>If-Match</code> with the record's <code>ETag</code>.</p>
+    <pre class="g2-achan__snippet" x-text="curlSnippet" data-testid="v2-data-products-connect-curl"></pre>
+    <div class="g2-achan__row-actions">
+      <button type="button" class="g2-btn g2-btn--sm" @click="copyText(curlSnippet)" x-text="t('common.copy', 'Copy')"></button>
+    </div>
+    <details x-show="mode === 'crud'">
+      <summary class="g2-field__label">More cURL examples</summary>
+      <template x-for="s in extraSnippets" :key="s.title">
+        <div class="g2-achan__row">
+          <p class="g2-field__hint" x-text="s.title"></p>
+          <pre class="g2-achan__snippet" x-text="s.text"></pre>
+          <div class="g2-achan__row-actions"><button type="button" class="g2-btn g2-btn--sm" @click="copyText(s.text)" x-text="t('common.copy', 'Copy')"></button></div>
+        </div>
+      </template>
+    </details>
+
+    <div class="g2-achan__row">
+      <div class="g2-card__header">
+        <h4 class="g2-sec__title">API keys for this Data Product</h4>
+        <button type="button" class="g2-btn g2-btn--sm g2-btn--primary" @click="keyOpen = !keyOpen" :disabled="busy || !!revealedKey" :aria-expanded="keyOpen" data-testid="v2-data-products-connect-new-key">Create API key for this DP</button>
+      </div>
+      <form class="g2-achan__embed-form" x-show="keyOpen" x-cloak @submit.prevent="createKey()" data-testid="v2-data-products-connect-key-form">
+        <div class="g2-connections__grid">
+          <label class="g2-field"><span class="g2-field__label">Name</span>
+            <input class="g2-input" x-model="keyDraft.name" required maxlength="100" data-testid="v2-connections-key-name" />
+          </label>
+          <label class="g2-field"><span class="g2-field__label">Access</span>
+            <select class="g2-input" x-model="keyDraft.access" data-testid="v2-connections-key-access">
+              <option value="read">Read-only (dp:read)</option>
+              <template x-if="mode === 'crud'"><option value="write">Read + write (dp:read, dp:write)</option></template>
+            </select>
+          </label>
+
+      <label class="g2-field"><span class="g2-field__label" x-text="t('connections.expiration', 'Expiration')"></span>
+        <select class="g2-input" x-model="keyDraft.days" data-testid="v2-connections-key-expiry">
+          <option value="30">30 days</option>
+          <option value="90">90 days</option>
+          <option value="365">1 year</option>
+          <option value="">No expiry</option>
+        </select>
+      </label>
+        </div>
+        <label class="g2-radio"><input type="checkbox" x-model="keyDraft.mcp" data-testid="v2-connections-key-mcp" /> Also allow MCP (adds the <code>mcp</code> scope)</label>
+        <div class="g2-achan__row-actions">
+          <button type="submit" class="g2-btn g2-btn--primary" :disabled="busy || !!revealedKey" data-testid="v2-connections-key-create">Create key</button>
+          <button type="button" class="g2-btn" @click="keyOpen = false">Cancel</button>
+        </div>
+      </form>
+      <p class="g2-field__hint" x-show="keysLoading">Loading…</p>
+      <p class="g2-field__hint" x-show="!keysLoading && !dpKeys.length">No API keys scoped to this Data Product.</p>
+      <template x-for="k in dpKeys" :key="k.id">
+        <div class="g2-achan__row" :data-disabled="!k.enabled" data-testid="v2-data-products-connect-key">
+          <div class="g2-card__header">
+            <div class="g2-achan__row-main">
+              <strong x-text="k.name || '—'"></strong>
+              <span class="g2-badge" :class="statusBadge(k)" x-text="keyStatus(k)"></span>
+              <code class="g2-cell-mono" x-text="scopeText(k)"></code>
+              <span class="g2-field__hint" x-text="'Expires: ' + dateText(k.expires_at)"></span>
+            </div>
+            <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" x-show="k.enabled" :disabled="busy" @click="revokeKey(k)">Revoke</button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </section>
+
+  <section class="g2-card">
+    <h3 class="g2-sec__title">MCP — Cursor, Claude and external AI agents</h3>
+    <div class="g2-achan__row-main">
+      <span class="g2-badge g2-badge--neutral">POST</span>
+      <code class="g2-achan__code" x-text="origin + '/api/v1/mcp'"></code>
+      <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="copyText(origin + '/api/v1/mcp')">Copy</button>
+      <span class="g2-field__hint">Streamable HTTP · 2025-03-26</span>
+    </div>
+    <pre class="g2-achan__snippet" x-text="mcpSnippet" data-testid="v2-data-products-connect-mcp"></pre>
+    <div class="g2-achan__row-actions"><button type="button" class="g2-btn g2-btn--sm" @click="copyText(mcpSnippet)">Copy</button></div>
+    <p class="g2-field__hint">MCP requires the <code>mcp</code> scope in addition to <code>dp:read</code> (and <code>dp:write</code> for writes). It enforces the same RBAC, row-level security and PII masking as REST.</p>
+    <p class="g2-warning" x-show="revealedKey && !revealedScopes.includes('mcp')">The key above does not include <code>mcp</code>. Create a key with MCP access to use this configuration.</p>
+  </section>
+
+  <section class="g2-card">
+    <h3 class="g2-sec__title">External SPA / App — OAuth 2.0 + PKCE</h3>
+    <div class="g2-achan__row-main">
+      <span class="g2-field__label">Discovery URL</span>
+      <code class="g2-achan__code" x-text="origin + '/.well-known/oauth-authorization-server'"></code>
+      <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="copyText(origin + '/.well-known/oauth-authorization-server')">Copy</button>
+    </div>
+    <div class="g2-achan__row-main">
+      <span class="g2-field__label">Recommended scopes</span>
+      <code class="g2-achan__code" x-text="oauthScopes"></code>
+      <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="copyText(oauthScopes)">Copy</button>
+    </div>
+    <p class="g2-field__hint">Public clients use PKCE S256 without a client secret. Register <code>redirect_uris</code> and <code>allowed_origins</code> (CORS) for your application.</p>
+    <div><a class="g2-btn g2-btn--sm" href="/admin/manage/identity#oauth-clients">Manage OAuth clients</a></div>
+  </section>
+</div>

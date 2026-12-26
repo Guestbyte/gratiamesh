@@ -1,6 +1,7 @@
 ---
 import AdminLayout from '@layouts/AdminLayout.astro';
 import PageStyles from '@components/admin/PageStyles.astro';
+import DataProductConnect from '@components/admin/DataProductConnect.astro';
 
 export const prerender = true;
 ---
@@ -360,7 +361,12 @@ export const prerender = true;
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'records' }" :aria-selected="detailTab === 'records'" @click="openRecordsTab(dp)" data-testid="v2-data-products-tab-records" x-text="t('knowledge.records', 'Records') + (recordsCountLabel(dp))"></button>
               <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'sources' }" :aria-selected="detailTab === 'sources'" @click="openSourcesTab(dp)" data-testid="v2-data-products-tab-sources" x-text="t('dataProducts.sources', 'Sources') + (dpLinks.length ? ' (' + dpLinks.length + ')' : '')"></button>
               <button type="button" role="tab" class="g2-tab" x-show="pendingCount(dp) > 0" :class="{ 'g2-tab--active': detailTab === 'pending' }" :aria-selected="detailTab === 'pending'" @click="detailTab = 'pending'" data-testid="v2-data-products-tab-pending" x-text="t('dataProducts.pendingFields', 'Pending') + ' (' + pendingCount(dp) + ')'"></button>
+              <button type="button" role="tab" class="g2-tab" :class="{ 'g2-tab--active': detailTab === 'connect' }" :aria-selected="detailTab === 'connect'" @click="detailTab = 'connect'; connectId = dp.id" data-testid="v2-data-products-tab-connect" x-text="t('dataProducts.connect', 'Connect')"></button>
             </div>
+
+            <template x-if="selectedId === dp.id && connectId === dp.id">
+              <DataProductConnect />
+            </template>
 
             <div x-show="detailTab === 'sources'" data-testid="v2-data-products-sources">
               <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.65rem">
@@ -650,6 +656,7 @@ export const prerender = true;
     </div>
   </div>
 
+  <script src="/lib/admin/connections.js" is:inline></script>
   <script is:inline>
     function g2DataProductsPage() {
       return {
@@ -675,6 +682,7 @@ export const prerender = true;
         recordsLoading: false,
         recordsTruncated: false,
         detailTab: 'schema',
+        connectId: '',
         createOpen: false,
         createSaving: false,
         createError: '',
@@ -927,6 +935,7 @@ export const prerender = true;
           }
         },
         openDetail(dp) {
+          this.connectId = '';
           if (this.selectedId === dp.id) {
             this.selectedId = '';
             this.recordsDpId = '';

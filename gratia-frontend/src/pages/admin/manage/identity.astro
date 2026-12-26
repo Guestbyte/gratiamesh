@@ -1,6 +1,7 @@
 ---
 import AdminLayout from '@layouts/AdminLayout.astro';
 import PageStyles from '@components/admin/PageStyles.astro';
+import IdentityConnections from '@components/admin/IdentityConnections.astro';
 
 export const prerender = true;
 ---
@@ -220,8 +221,11 @@ export const prerender = true;
         </footer>
       </div>
     </div>
+
+    <IdentityConnections />
   </div>
 
+  <script src="/lib/admin/connections.js" is:inline></script>
   <script is:inline>
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2Identity', () => ({
