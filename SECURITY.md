@@ -6,7 +6,7 @@ Security fixes are published for the **current minor release** of GratiaMesh v2 
 
 | Version | Supported |
 |---------|-----------|
-| `0.33.x` (current minor release) | Yes |
+| `0.34.x` (current minor release) | Yes |
 | Development `main` / default branch | Best effort |
 | Older `0.x` minor lines | No |
 | Historical Python stack (removed from this tree) | **Not supported** |

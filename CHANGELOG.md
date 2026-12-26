@@ -5,6 +5,15 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.34.0] - 2026-12-26
+
+### Features
+
+- feat(dp-api,security): harden Data Product record writes (403 on masked PII columns, transactional `FOR UPDATE` upserts, strict `attribute_schema` validation, `ETag`/`If-Match` optimistic concurrency, `production` guard & audit on `PATCH`/`DELETE`, `WhereSQL` in `ClearOverrides`, 1 MiB body limit, `consumption_policy=refuse`)
+- feat(pg18,dp-api,openapi): typed record filters without `::text` casts, keyset pagination with partial `(updated_at DESC, id DESC)` index, real `UNIQUE INDEX`, opt-in `gin`/`trgm` and RLS indexes, `statement_timeout=10s`, `POST /api/v1/data-products/{id}/aggregate` & `/query` (read-only SQL DPs), OpenAPI documentation, and `api_keys` expiration + `scopes`/`allowed_dp_ids` CRUD
+- feat(oauth,cors): Gratia as OAuth 2.0 Authorization Code + PKCE (`S256`) IdP (`/.well-known/oauth-authorization-server`, `/api/v1/oauth/{authorize,token,revoke}`, rotating refresh tokens with reuse detection, `token_version` revocation, admin OAuth clients CRUD, `permissions` in `/api/v1/auth/me`) and allowlist CORS middleware
+- feat(mcp): governed stateless JSON-RPC 2.0 Streamable HTTP MCP server at `POST /api/v1/mcp` with `Origin` check, 8 read tools, 3 write tools (`data_products.records_write` + `dp:write` + `resource_acl.write`), schema/glossary resources, and `channel: "mcp"` audit logging
+
 ## [0.33.1] - 2026-12-26
 
 ### Fixes
