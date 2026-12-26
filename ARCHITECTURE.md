@@ -52,6 +52,7 @@ Contributors: clone + `make bare-compose-up` or advanced [`deploy/k3s-dev/`](dep
 - Auth: `/api/v1/auth/*`
 - Domain CRUD: `/api/v1/agents`, `knowledge`, `tools`, `users`, …
 - Chat: agent sessions, `/v1/responses`, `/v1/chat/completions`
+- Data Products: `/api/v1/data-products/*` (governed records, SQL, hybrid Knowledge search), `/api/v1/mcp`, OAuth 2.0 + PKCE
 - OpenAPI: `/openapi.json` · Swagger: `/docs`
 
 Details: root [`README.md`](README.md).

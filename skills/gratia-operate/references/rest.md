@@ -73,6 +73,14 @@ curl -fsS -X POST "$BASE/api/v1/data-products/PID/materialize?dry_run=true" -H "
 curl -fsS -X POST "$BASE/api/v1/data-products/PID/materialize" -H "$AUTH"               # one job per linked KB unless knowledge_id given
 curl -fsS -X PATCH "$BASE/api/v1/knowledge/catalog/products/PID/metric-contract" -H "$AUTH" -H 'Content-Type: application/json' -d '{…}'
 
+# Consume production/published data products (otherwise 409)
+curl -fsS "$BASE/api/v1/data-products/PID/records?limit=10" -H "$AUTH"
+curl -fsS -X POST "$BASE/api/v1/data-products/PID/aggregate" -H "$AUTH" -H 'Content-Type: application/json' -d '{"op":"count"}'
+curl -fsS -X POST "$BASE/api/v1/data-products/PID/query" -H "$AUTH" -H 'Content-Type: application/json' -d '{"limit":10}'
+# Hybrid search over linked Knowledge; optional "sql" and "limit" for sql_query data products
+curl -fsS -X POST "$BASE/api/v1/data-products/PID/search" -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"query":"cancellation policy","top_k":5}'
+
 # Data-level RBAC V2
 curl -fsS "$BASE/api/v1/data-products/PID/row-rules" -H "$AUTH"
 curl -fsS -X PUT "$BASE/api/v1/data-products/PID/row-rules" -H "$AUTH" -H 'Content-Type: application/json' -d '{"rules":[…]}'

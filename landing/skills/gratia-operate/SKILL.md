@@ -10,7 +10,7 @@ license: Apache-2.0
 compatibility: Requires network access to the target GratiaMesh URL. Optional gratiamesh CLI.
 metadata:
   author: gratiamesh
-  version: "0.34.1"
+  version: "0.36.0"
 ---
 
 # Operate a GratiaMesh instance
@@ -64,3 +64,11 @@ Then authenticate and `GET /api/v1/auth/me` (CLI: `gratiamesh auth whoami`). Rep
 - **Mode A (recommended):** Configure `config.sql_access` on a Postgres Connection (`enabled: true`, `allowed_schemas`), run `gratiamesh connections discover-dp <conn> --schemas <schema>` to create candidate `sql_query` Data Products (`in_review`), review PII/Glossary/RLS, certify to `production`, and bind to an agent via `data_product_ids`. The agent queries live via `list_certified_objects` + `query_data_products`.
 - **Mode B (direct SQL without DP):** Bind a Postgres Connection in `agents.context_policy.sql_connections` (`gratiamesh agents sql-connections set <agent> --datasource <conn> --schemas <schema>`). Exposes `inspect_sql_schema_<conn>` and `query_sql_connection_<conn>`. Tables that already have a certified SQL DP inherit its PII/RLS automatically; others apply heuristic PII masking by default.
 - **Traces:** Every SQL execution records structured `sql` metadata (`mode`, normalized SQL, `sql_sha256`, `row_count`, `truncated`, `duration_ms`, `pii_masked_cols`, `rls_applied`, `error_code`) inside `GET /api/v1/agent-runs/{id}/trace`.
+
+## Consuming Data Products (REST, MCP, OAuth)
+
+- REST: `GET /api/v1/data-products/{id}/records`, `GET …/records/{rid}`, `POST …/aggregate`, and `POST …/query` (read-only SQL). Materialized Data Products also support governed record writes.
+- **Production gate:** external REST and MCP data reads require `production` or `published`; otherwise REST returns `409` and MCP returns an error. Preview draft SQL Data Products with `POST /api/v1/knowledge/catalog/products/{pid}/test-query`.
+- **Hybrid SQL + RAG:** link Knowledge collections to a Data Product, then `POST /api/v1/data-products/{id}/search` with `{"query":"...","top_k":5}` and optional `sql` + `limit` for SQL Data Products. Results require access to both the Data Product and the Knowledge collection/document. Do not materialize SQL Data Products.
+- MCP `POST /api/v1/mcp` offers `search_data_product` and `describe_data_product` (includes `knowledge_sources`). Internal agents use the dedicated `search_data_product` tool; `search_knowledge` is unchanged.
+- External apps use OAuth 2.0 + PKCE (`/.well-known/oauth-authorization-server`) or scoped API keys. The console's Data Product **Connect** tab and **Manage → Identity** configure these connections.

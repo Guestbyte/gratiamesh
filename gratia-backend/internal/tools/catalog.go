@@ -193,6 +193,11 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 					if m := metricContractMap(dp); m != nil {
 						item["metric"] = m
 					}
+					sources, err := dataproducts.DPKnowledgeSources(ctx, deps.Queries, dp.ID)
+					if err != nil {
+						return "", err
+					}
+					item["knowledge_sources"] = sources
 					for k, v := range recordSchemaSummary(dp) {
 						item[k] = v
 					}

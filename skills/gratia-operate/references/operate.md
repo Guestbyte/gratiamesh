@@ -43,6 +43,8 @@ Writes need the matching `*.create` / `*.update` / `*.delete` / `jobs.manage` / 
 2. Link each KB with its own `extract_config`: `target_fields` it owns (keep them disjoint across KBs), file filters, `mode` (`enrich_only` never creates rows), `key_normalize`
 3. Preview with `materialize --dry-run`; then materialize. Rows merge on the normalized natural key; conflicts are last-write-wins
 4. Certify separately; the physical records table is created at certification
+5. For a SQL Data Product, link Knowledge collections to enable semantic search through `POST /api/v1/data-products/{id}/search` or `search_data_product` (MCP and agents). Do not dry-run or materialize SQL Data Products
+6. External REST and MCP reads require `production` or `published`. Use the admin catalog and `test-query` to inspect drafts
 
 **Data-level RBAC V2**
 

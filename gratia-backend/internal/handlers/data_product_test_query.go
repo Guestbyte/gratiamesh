@@ -210,7 +210,7 @@ func QuerySQLDataProduct(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "data product not found")
 		return
 	}
-	if !requireDPReadAccess(w, r, q, dp) || !requireDPConsumptionAllowed(w, dp) {
+	if !requireDPReadAccess(w, r, q, dp) || !requireDPProduction(w, dp) || !requireDPConsumptionAllowed(w, dp) {
 		return
 	}
 	if dp.SourceType != "sql_query" {

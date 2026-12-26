@@ -369,6 +369,7 @@ export const prerender = true;
             </template>
 
             <div x-show="detailTab === 'sources'" data-testid="v2-data-products-sources">
+              <p class="g2-callout" x-show="isSqlDp(dp)" data-testid="v2-dp-sources-rag-hint">Linked Knowledge collections power semantic search over this SQL Data Product through <code x-text="'POST /api/v1/data-products/' + dp.id + '/search'"></code>, the MCP tool <code>search_data_product</code>, and the agent tool <code>search_data_product</code>. Collection and document permissions still apply.</p>
               <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;margin-bottom:0.65rem">
                 <select class="g2-input g2-input--select" x-model="newLinkKbId" data-testid="v2-dp-sources-add-kb">
                   <option value="" x-text="t('dataProducts.selectKb', 'Select knowledge base…')"></option>
@@ -377,7 +378,7 @@ export const prerender = true;
                   </template>
                 </select>
                 <button type="button" class="g2-btn" @click="addDpLink(dp)" :disabled="!newLinkKbId || !!linksSaving" data-testid="v2-dp-sources-add-btn" x-text="t('dataProducts.linkKb', '+ Link KB')"></button>
-                <button type="button" class="g2-btn g2-btn--ghost" @click="runDryRun(dp, null)" :disabled="!!dryRunLoading" data-testid="v2-dp-sources-dryrun" x-text="dryRunLoading ? t('common.loading', 'Running…') : t('dataProducts.dryRun', 'Dry-run preview')"></button>
+                <button type="button" class="g2-btn g2-btn--ghost" x-show="!isSqlDp(dp)" @click="runDryRun(dp, null)" :disabled="!!dryRunLoading" data-testid="v2-dp-sources-dryrun" x-text="dryRunLoading ? t('common.loading', 'Running…') : t('dataProducts.dryRun', 'Dry-run preview')"></button>
               </div>
               <div x-show="linksLoading" class="g2-cell-muted" x-text="t('common.loading', 'Loading…')"></div>
               <div x-show="!linksLoading && !dpLinks.length" class="g2-empty" x-text="t('dataProducts.noSources', 'No knowledge bases linked yet.')"></div>
@@ -386,16 +387,16 @@ export const prerender = true;
                   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.45rem">
                     <strong x-text="lk.knowledge_name || knowledgeName(lk.knowledge_id) || lk.knowledge_id"></strong>
                     <div style="display:flex;gap:0.4rem;align-items:center">
-                      <label class="g2-switch-row" style="font-size:0.8rem">
+                      <label class="g2-switch-row" style="font-size:0.8rem" x-show="!isSqlDp(dp)">
                         <input type="checkbox" class="g2-checkbox" x-model="lk.materialize_on_reindex" />
                         <span>mat:on</span>
                       </label>
-                      <button type="button" class="g2-btn g2-btn--primary" @click="saveDpLink(dp, lk)" :disabled="!!linksSaving" x-text="t('common.save', 'Save')"></button>
-                      <button type="button" class="g2-btn g2-btn--ghost" @click="runDryRun(dp, lk.knowledge_id)" :disabled="!!dryRunLoading">Dry-run</button>
+                      <button type="button" class="g2-btn g2-btn--primary" x-show="!isSqlDp(dp)" @click="saveDpLink(dp, lk)" :disabled="!!linksSaving" x-text="t('common.save', 'Save')"></button>
+                      <button type="button" class="g2-btn g2-btn--ghost" x-show="!isSqlDp(dp)" @click="runDryRun(dp, lk.knowledge_id)" :disabled="!!dryRunLoading">Dry-run</button>
                       <button type="button" class="g2-btn g2-btn--ghost" @click="removeDpLink(dp, lk.knowledge_id)" :disabled="!!linksSaving">×</button>
                     </div>
                   </div>
-                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:0.4rem">
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:0.4rem" x-show="!isSqlDp(dp)">
                     <input class="g2-input" x-model="lk._target_fields" placeholder="target_fields (comma-sep, empty=all)" />
                     <input class="g2-input" x-model="lk._file_globs" placeholder="file_globs (e.g. claims_*.xlsx)" />
                     <input class="g2-input" x-model="lk._filename_regex" placeholder="filename_regex (optional)" />
@@ -417,10 +418,10 @@ export const prerender = true;
                       <option value="trim_lower">trim_lower</option>
                     </select>
                   </div>
-                  <input class="g2-input" style="width:100%;margin-top:0.4rem" x-model="lk._match_hint" placeholder="match_hint (optional LLM extraction guidance)" />
+                  <input class="g2-input" style="width:100%;margin-top:0.4rem" x-show="!isSqlDp(dp)" x-model="lk._match_hint" placeholder="match_hint (optional LLM extraction guidance)" />
                 </div>
               </template>
-              <div x-show="dryRunResult" style="margin-top:0.65rem;padding:0.6rem;border-radius:0.5rem;background:var(--g2-surface-subtle,#f8fafc)" data-testid="v2-dp-dryrun-result">
+              <div x-show="dryRunResult && !isSqlDp(dp)" style="margin-top:0.65rem;padding:0.6rem;border-radius:0.5rem;background:var(--g2-surface-subtle,#f8fafc)" data-testid="v2-dp-dryrun-result">
                 <div style="font-weight:600;margin-bottom:0.35rem" x-text="t('dataProducts.dryRunTitle', 'Dry-run preview (no data written)')"></div>
                 <template x-for="lr in (dryRunResult?.links || [])" :key="lr.knowledge_id">
                   <div style="font-size:0.82rem;margin-bottom:0.35rem">

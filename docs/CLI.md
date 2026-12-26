@@ -92,7 +92,7 @@ gratiamesh acl get|set|effective-access …        # resource ACL
 
 `extract_config` keys: `target_fields`, `file_globs`, `filename_regex`, `extract_mode` (`auto|tabular_strict|llm_structured`), `match_hint`, `mode` (`upsert|enrich_only`), `key_normalize` (`none|trim_upper|trim_lower`).
 
-Data product **records** over raw REST: use `gratiamesh api` — e.g. `GET /api/v1/data-products/{id}/records`, `POST …/records`, `PUT /api/v1/knowledge/catalog/products/{id}/attribute-schema`, `POST …/materialize`.
+Data product **records** over raw REST: use `gratiamesh api` — e.g. `GET /api/v1/data-products/{id}/records`, `POST …/records`, `POST …/search` (hybrid Knowledge search), `PUT /api/v1/knowledge/catalog/products/{id}/attribute-schema`, `POST …/materialize`. External reads require a `production` or `published` Data Product.
 
 ## CRUD + apply
 

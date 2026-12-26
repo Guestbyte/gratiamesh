@@ -310,7 +310,7 @@ Prefer: add correctly typed column → backfill via API/ingest/agent → DROP ol
 | GET/PATCH | `/api/v1/knowledge/catalog/products/{id}` | Include `attribute_schema`, `records_enabled`, `records_relation` |
 | PUT | `/api/v1/knowledge/catalog/products/{id}/attribute-schema` | Only non-production |
 | POST | `/api/v1/knowledge/catalog/products/{id}/certify` | Gate includes schema (+ DDL create) |
-| GET | `/api/v1/data-products/{id}/records` | Filter/sort/pagination on typed columns |
+| GET | `/api/v1/data-products/{id}/records` | Filter/sort/pagination on typed columns; `production`/`published` only (otherwise `409`) |
 | GET | `/api/v1/data-products/{id}/records/{rid}` | |
 | POST | `/api/v1/data-products/{id}/records` | Upsert by `external_key` supported |
 | PATCH/DELETE | `/api/v1/data-products/{id}/records/{rid}` | DELETE = soft (`deleted_at`); list hides deleted unless `include_deleted=true` |

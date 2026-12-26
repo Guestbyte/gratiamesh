@@ -1,5 +1,7 @@
 # Plan Técnico: Data Products (+ PII y Glosario) por API CRUD Gobernada, Gratia como IdP (OAuth 2.0 + PKCE) y Servidor MCP
 
+> Actualización 0.36.0: las lecturas externas REST y MCP exigen estado `production`/`published`. La búsqueda híbrida SQL + RAG se describe en [PLAN_HYBRID_SQL_RAG_DP.md](PLAN_HYBRID_SQL_RAG_DP.md).
+
 ## 1. Decisiones cerradas
 
 1. **Gratia como IdP para frontends externos (SPA o SSR):** OAuth 2.0 Authorization Code + PKCE (RFC 7636, `S256` obligatorio para clientes públicos). El usuario interno de Gratia (admin o estándar) se autentica en Gratia, autoriza la aplicación registrada y el frontend obtiene un Bearer JWT de acceso corto (`15m` por defecto, configurable con `GRATIA_OAUTH_ACCESS_TOKEN_TTL`) + refresh token rotatorio opaco con detección de reuso. La cookie `SameSite=Strict` de la consola interna no se relaja; las llamadas cross-origin usan `Authorization: Bearer` (inmune a CSRF) con CORS por allowlist explícita.

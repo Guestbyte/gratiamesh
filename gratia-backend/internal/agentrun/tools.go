@@ -138,6 +138,7 @@ func BuildToolset(
 		}
 		toolList = append(toolList, tools.CatalogTools(catDeps)...)
 		toolList = append(toolList, tools.RecordTools(catDeps)...)
+		toolList = append(toolList, tools.SearchDataProductTool(ctx, catDeps, primary.PiiPolicy)...)
 		if sqlModeATools := tools.SQLDataProductTools(ctx, tools.SQLDataProductToolDeps{
 			Queries:        queries,
 			AgentID:        primary.ID,

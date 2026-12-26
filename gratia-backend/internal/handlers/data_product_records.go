@@ -1,9 +1,9 @@
 package handlers
 
 import (
-	"errors"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -358,7 +358,7 @@ func ListDataProductRecords(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !requireDPReadAccess(w, r, q, dp) || !requireDPConsumptionAllowed(w, dp) {
+	if !requireDPReadAccess(w, r, q, dp) || !requireDPProduction(w, dp) || !requireDPConsumptionAllowed(w, dp) {
 		return
 	}
 	store, err := recordStoreForScoped(ctx, q, dp)
@@ -434,7 +434,7 @@ func GetDataProductRecord(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !requireDPReadAccess(w, r, q, dp) || !requireDPConsumptionAllowed(w, dp) {
+	if !requireDPReadAccess(w, r, q, dp) || !requireDPProduction(w, dp) || !requireDPConsumptionAllowed(w, dp) {
 		return
 	}
 	store, err := recordStoreForScoped(ctx, q, dp)
@@ -677,7 +677,7 @@ func AggregateDataProductRecords(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !requireDPReadAccess(w, r, q, dp) || !requireDPConsumptionAllowed(w, dp) {
+	if !requireDPReadAccess(w, r, q, dp) || !requireDPProduction(w, dp) || !requireDPConsumptionAllowed(w, dp) {
 		return
 	}
 	store, err := recordStoreForScoped(ctx, q, dp)

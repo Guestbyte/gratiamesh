@@ -136,6 +136,7 @@
     const c = {
       ...shared(),
       product: dp,
+      knowledgeLinks: [],
       init() {
         this.keyDraft.name = 'dp-' + (slug || String(dp.id).slice(0, 8));
         this.loadKeys();
@@ -149,18 +150,40 @@
         if (p.kind !== 'metric' && (p.records_relation || p.recordsRelation)) return 'crud';
         return 'contract';
       },
+      get hasKnowledge() {
+        return this.knowledgeLinks.some((lk) => lk.data_product_id === this.product.id);
+      },
+      get searchCurl() {
+        const p = this.product;
+        const body = { query: 'cancellation policy', top_k: 5 };
+        if (this.mode === 'sql') {
+          let sc = p.source_config || {};
+          if (typeof sc === 'string') { try { sc = JSON.parse(sc); } catch (_e) { sc = {}; } }
+          let schema = p.attribute_schema || p.attributeSchema || {};
+          if (typeof schema === 'string') { try { schema = JSON.parse(schema); } catch (_e) { schema = {}; } }
+          const fields = (Array.isArray(schema.fields) ? schema.fields : []).filter((f) => f && f.name).filter((f) => !f.pii_handling || f.pii_handling === 'none' || f.pii_handling === 'allow');
+          const q = (v) => '`' + v + '`';
+          const col = fields.length ? q(fields[0].name) : 'COUNT(*)';
+          body.sql = 'SELECT ' + col + ' FROM ' + q(sc.schema || 'schema') + '.' + q(sc.relation || 'table') + ' LIMIT 10';
+          body.limit = 10;
+        }
+        return this.curl('POST', this.origin + '/api/v1/data-products/' + p.id + '/search', body);
+      },
       get modeLabel() {
         return { sql: 'SQL Read-Only', crud: 'CRUD', contract: 'Read-Only Contract' }[this.mode];
       },
       get endpoints() {
         const base = this.origin + '/api/v1/data-products/' + this.product.id;
-        if (this.mode === 'sql') return [{ method: 'POST', url: base + '/query' }];
-        if (this.mode === 'crud') return [
+        let list;
+        if (this.mode === 'sql') list = [{ method: 'POST', url: base + '/query' }];
+        else if (this.mode === 'crud') list = [
           { method: 'GET', url: base + '/records' },
           { method: 'POST', url: base + '/records' },
           { method: 'POST', url: base + '/aggregate' },
         ];
-        return [{ method: 'GET', url: this.origin + '/api/v1/knowledge/catalog/products/' + this.product.id }];
+        else list = [{ method: 'GET', url: this.origin + '/api/v1/knowledge/catalog/products/' + this.product.id }];
+        if (this.hasKnowledge) list.push({ method: 'POST', url: base + '/search' });
+        return list;
       },
       curl(method, url, body) {
         let s = 'curl -sS ' + (method === 'GET' ? '' : '-X ' + method + ' ') + '"' + url + '" \\\n  -H "Authorization: Bearer ' + (this.revealedKey || 'sl_YOUR_KEY') + '"';

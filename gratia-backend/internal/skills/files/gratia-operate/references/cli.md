@@ -62,6 +62,7 @@ gratiamesh data-products unlink DP --knowledge KB_UUID --server "$BASE"
 gratiamesh data-products materialize DP --dry-run --server "$BASE"   # preview, writes nothing
 gratiamesh data-products materialize DP [--knowledge KB_UUID] --server "$BASE"
 gratiamesh data-products certify DP --server "$BASE"
+# Hybrid Knowledge search (production/published DPs): use gratiamesh api with POST /api/v1/data-products/{id}/search
 
 # Data-level RBAC V2
 gratiamesh acl rls get|set DP --server "$BASE"                       # row-level rules

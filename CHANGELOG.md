@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.36.0] - 2026-12-26
+
+### Features
+
+- feat(dp-api,mcp,agents): hybrid SQL + RAG search over Knowledge linked to a Data Product via `POST /api/v1/data-products/{id}/search` and the `search_data_product` MCP and agent tools, with collection and document ACLs
+- feat(ui): show hybrid search in the Data Product **Sources** and **Connect** tabs
+
+### Changed
+
+- **Breaking:** external REST and MCP Data Product reads now require `production` or `published` status (`409` otherwise). Admin catalog and `test-query` still work for drafts.
+
 ## [0.34.1] - 2026-12-26
 
 ### Features

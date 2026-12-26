@@ -25,6 +25,8 @@ State of features: [`CHANGELOG.md`](../CHANGELOG.md). Public roadmap summary: [`
 | HTTP rate limit | Settings → Rate limit | Anonymous IP+path; valid session limited per user. |
 | Operator agent skill | `GET /skills/gratia-operate/SKILL.md` | Embedded markdown; CLI if present, else REST |
 
+External consumers use the governed Data Products API, OAuth 2.0 + PKCE, and `POST /api/v1/mcp`; the admin **Connect** tab and **Manage → Identity** configure these connections. Hybrid SQL + RAG search is available through `POST /api/v1/data-products/{id}/search` ([details](PLAN_HYBRID_SQL_RAG_DP.md)).
+
 **Minimum runtime (Compose):** PostgreSQL, Bifrost, SeaweedFS (object storage), api + worker. Tika optional when using internal extraction mode.
 
 ---

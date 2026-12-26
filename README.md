@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Connect your knowledge. Govern your AI.</strong><br/>
-  <a href="LICENSE">Apache-2.0</a> · <a href="CHANGELOG.md">v0.31.0</a> · Self-hosted · <a href="https://gratiamesh.com">gratiamesh.com</a> · <a href="docs/ONBOARDING.md">Quickstart</a>
+  <a href="LICENSE">Apache-2.0</a> · <a href="CHANGELOG.md">v0.36.0</a> · Self-hosted · <a href="https://gratiamesh.com">gratiamesh.com</a> · <a href="docs/ONBOARDING.md">Quickstart</a>
 </p>
 
 > **Gratia** is gratitude made concrete. **Mesh** is connected knowledge under your control. Everything learned along the way, left as free working software.
@@ -157,6 +157,7 @@ docker compose --profile memory --profile public down   # stop; volumes kept
 |------------|---------|
 | Install / try the product | [docs/ONBOARDING.md](docs/ONBOARDING.md) · [deploy/compose/README.md](deploy/compose/README.md) |
 | Understand the product (non-dev) | [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) · [docs/EDUCATION_QUICKSTART.md](docs/EDUCATION_QUICKSTART.md) |
+| Connect apps to Data Products | [docs/PLAN_GOVERNED_DP_API_MCP.md](docs/PLAN_GOVERNED_DP_API_MCP.md) · [docs/PLAN_HYBRID_SQL_RAG_DP.md](docs/PLAN_HYBRID_SQL_RAG_DP.md) |
 | Deploy / operate | [docs/DEPLOY.md](docs/DEPLOY.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) |
 | Contribute code | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) · [docs/TESTING.md](docs/TESTING.md) |
 | Security / ethics | [SECURITY.md](SECURITY.md) · [docs/ETHICAL_USE.md](docs/ETHICAL_USE.md) |
@@ -232,6 +233,16 @@ Optional paid offerings are **services** (install, hardening, support, managed h
 ## Status
 
 GratiaMesh is under active development. See what works today and what is next in [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) and [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md).
+
+## Connect applications and external agents to Data Products
+
+- **Governed Data Products API:** `/api/v1/data-products/{id}` exposes record CRUD (`/records`, with keyset pagination and `ETag` concurrency), aggregations (`POST /aggregate`), and read-only SQL (`POST /query`). Materialized Data Products support record writes; SQL Data Products are read-only. Every call enforces RBAC, resource ACLs, row-level security, and PII masking. External data reads require a `production` or `published` Data Product.
+- **Hybrid SQL + RAG:** Link Knowledge collections in a Data Product's **Sources** tab, then call `POST /api/v1/data-products/{id}/search` or the `search_data_product` MCP/agent tool. The response contains permission-filtered document chunks and, optionally, governed SQL rows. See [docs/PLAN_HYBRID_SQL_RAG_DP.md](docs/PLAN_HYBRID_SQL_RAG_DP.md).
+- **OAuth 2.0 + PKCE:** GratiaMesh acts as an identity provider for external apps using Authorization Code + PKCE (`S256`), rotating refresh tokens, and allowlisted CORS. Discovery: `/.well-known/oauth-authorization-server`. Scoped `sl_*` API keys can be limited to specific Data Products.
+- **MCP server:** `POST /api/v1/mcp` is a stateless Streamable HTTP MCP server for Cursor, Claude, and other clients, with the same governance as REST.
+- **Admin UI:** **Discover → Data Products → Connect** provides copyable REST, MCP, and OAuth instructions and creates scoped API keys. **Manage → Identity** manages OAuth clients and API keys.
+
+See [docs/PLAN_GOVERNED_DP_API_MCP.md](docs/PLAN_GOVERNED_DP_API_MCP.md) and the runtime API reference at `/docs`.
 
 ## Live SQL Access (SQL Data Products & Direct SQL)
 

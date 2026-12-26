@@ -141,7 +141,7 @@ func mcpToolCatalog(canReadDP, canWriteDP, canReadGlossary bool) []mcpToolDef {
 			},
 			mcpToolDef{
 				Name:        "describe_data_product",
-				Description: "Return schema, metric contract, effective PII rules, and linked glossary terms for a Data Product.",
+				Description: "Return schema, metric contract, effective PII rules, linked Knowledge sources, and linked glossary terms for a Data Product.",
 				InputSchema: map[string]any{
 					"type":       "object",
 					"properties": map[string]any{"data_product_id": map[string]any{"type": "string"}},
@@ -190,6 +190,21 @@ func mcpToolCatalog(canReadDP, canWriteDP, canReadGlossary bool) []mcpToolDef {
 						"limit":           map[string]any{"type": "integer"},
 					},
 					"required": []string{"data_product_id"},
+				},
+			},
+			mcpToolDef{
+				Name:        "search_data_product",
+				Description: "Search Knowledge collections linked to a production Data Product (hybrid vector + lexical search, ACL-filtered). Optionally run a governed read-only SQL query on a sql_query Data Product.",
+				InputSchema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"data_product_id": map[string]any{"type": "string"},
+						"query":           map[string]any{"type": "string"},
+						"top_k":           map[string]any{"type": "integer", "description": "Default 10, max 50"},
+						"sql":             map[string]any{"type": "string"},
+						"limit":           map[string]any{"type": "integer"},
+					},
+					"required": []string{"data_product_id", "query"},
 				},
 			},
 			mcpToolDef{
@@ -481,7 +496,12 @@ func executeMCPTool(ctx context.Context, q *db.Queries, uid uuid.UUID, name stri
 		}
 		schema, _ := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
 		pii, _ := dataproducts.GetDPMergedPII(ctx, db.Pool, q, dp.ID)
-		return map[string]any{
+		sources, err := dataproducts.DPKnowledgeSources(ctx, q, dp.ID)
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true
+		}
+		out := map[string]any{
+			"knowledge_sources":  sources,
 			"id":                 dp.ID.String(),
 			"name":               dp.Name,
 			"status":             dp.Status,
@@ -491,7 +511,21 @@ func executeMCPTool(ctx context.Context, q *db.Queries, uid uuid.UUID, name stri
 			"validation_status":  dp.ValidationStatus,
 			"attribute_schema":   schema,
 			"pii":                pii,
-		}, false
+		}
+		if canReadGlossary {
+			terms, err := q.ListProductionGlossary(ctx)
+			if err != nil {
+				return map[string]any{"error": err.Error()}, true
+			}
+			linked := []map[string]any{}
+			for _, g := range terms {
+				if g.DataProductID.Valid && g.DataProductID.UUID == dp.ID {
+					linked = append(linked, map[string]any{"id": g.ID.String(), "term": g.Term, "definition": g.Definition})
+				}
+			}
+			out["glossary_terms"] = linked
+		}
+		return out, false
 
 	case "list_records":
 		if !canReadDP {
@@ -500,6 +534,9 @@ func executeMCPTool(ctx context.Context, q *db.Queries, uid uuid.UUID, name stri
 		dp, err := loadMCPDP(ctx, q, strArg(args, "data_product_id"))
 		if err != nil {
 			return map[string]any{"error": err.Error()}, true
+		}
+		if !dataproducts.IsProductionStatus(dp.Status) {
+			return map[string]any{"error": "data product not in production", "code": "data_product_not_in_production"}, true
 		}
 		if allow, code := dataproducts.ConsumptionAllowed(dp.ValidationStatus, dp.ConsumptionPolicy); !allow {
 			return map[string]any{"error": "data contract failing", "code": code}, true
@@ -528,6 +565,9 @@ func executeMCPTool(ctx context.Context, q *db.Queries, uid uuid.UUID, name stri
 		if err != nil {
 			return map[string]any{"error": err.Error()}, true
 		}
+		if !dataproducts.IsProductionStatus(dp.Status) {
+			return map[string]any{"error": "data product not in production", "code": "data_product_not_in_production"}, true
+		}
 		if allow, code := dataproducts.ConsumptionAllowed(dp.ValidationStatus, dp.ConsumptionPolicy); !allow {
 			return map[string]any{"error": "data contract failing", "code": code}, true
 		}
@@ -552,6 +592,9 @@ func executeMCPTool(ctx context.Context, q *db.Queries, uid uuid.UUID, name stri
 		if err != nil {
 			return map[string]any{"error": err.Error()}, true
 		}
+		if !dataproducts.IsProductionStatus(dp.Status) {
+			return map[string]any{"error": "data product not in production", "code": "data_product_not_in_production"}, true
+		}
 		if allow, code := dataproducts.ConsumptionAllowed(dp.ValidationStatus, dp.ConsumptionPolicy); !allow {
 			return map[string]any{"error": "data contract failing", "code": code}, true
 		}
@@ -573,6 +616,9 @@ func executeMCPTool(ctx context.Context, q *db.Queries, uid uuid.UUID, name stri
 		if err != nil {
 			return map[string]any{"error": err.Error()}, true
 		}
+		if !dataproducts.IsProductionStatus(dp.Status) {
+			return map[string]any{"error": "data product not in production", "code": "data_product_not_in_production"}, true
+		}
 		if allow, code := dataproducts.ConsumptionAllowed(dp.ValidationStatus, dp.ConsumptionPolicy); !allow {
 			return map[string]any{"error": "data contract failing", "code": code}, true
 		}
@@ -588,6 +634,26 @@ func executeMCPTool(ctx context.Context, q *db.Queries, uid uuid.UUID, name stri
 			return map[string]any{"error": errMsg, "result": parsed, "trace": meta}, true
 		}
 		return map[string]any{"result": parsed, "trace": meta}, false
+
+	case "search_data_product":
+		if !canReadDP {
+			return map[string]any{"error": "forbidden: dp:read required"}, true
+		}
+		dp, err := loadMCPDP(ctx, q, strArg(args, "data_product_id"))
+		if err != nil {
+			return map[string]any{"error": err.Error()}, true
+		}
+		if !dataproducts.IsProductionStatus(dp.Status) {
+			return map[string]any{"error": "data product not in production", "code": "data_product_not_in_production"}, true
+		}
+		if allow, code := dataproducts.ConsumptionAllowed(dp.ValidationStatus, dp.ConsumptionPolicy); !allow {
+			return map[string]any{"error": "data contract failing", "code": code}, true
+		}
+		out, status := runDPSearch(ctx, q, dp, dpSearchRequest{
+			Query: strArg(args, "query"), TopK: intArg(args, "top_k"),
+			SQL: strArg(args, "sql"), Limit: intArg(args, "limit"),
+		}, "mcp")
+		return out, status >= 400
 
 	case "list_glossary":
 		if !canReadGlossary {

@@ -1,4 +1,4 @@
-<div class="g2-connections" x-data="g2DPConnect(dp)" x-effect="product = dp" x-show="detailTab === 'connect'" role="tabpanel" data-testid="v2-data-products-connect">
+<div class="g2-connections" x-data="g2DPConnect(dp)" x-effect="product = dp; knowledgeLinks = dpLinks" x-show="detailTab === 'connect'" role="tabpanel" data-testid="v2-data-products-connect">
   <div class="g2-achan__row-main">
     <span class="g2-field__label">Data Product ID</span>
     <code class="g2-achan__code" x-text="product.id"></code>
@@ -7,7 +7,7 @@
     <span class="g2-badge g2-badge--neutral" x-text="product.status"></span>
   </div>
   <p class="g2-callout" role="status" x-show="product.status !== 'production' && product.status !== 'published'" data-testid="v2-data-products-connect-warning">
-    This Data Product is not in production. Certify it before using it through the external API or MCP.
+    This Data Product is not in production. External REST and MCP reads return an error until it is certified; use the admin console to test it.
   </p>
   <p class="g2-callout" role="status" x-show="product.consumption_policy === 'refuse'" data-testid="v2-data-products-connect-refuse">
     Consumption policy is <code>refuse</code>: the API and MCP block access when the data contract fails.
@@ -49,6 +49,17 @@
         </div>
       </template>
     </details>
+
+    <div class="g2-achan__row" data-testid="v2-data-products-connect-search">
+      <template x-if="hasKnowledge">
+        <div>
+          <p class="g2-field__hint">Search linked Knowledge collections<span x-show="mode === 'sql'">. The optional <code>sql</code> field also runs a governed read-only SQL query and returns its rows alongside the document chunks</span>.</p>
+          <pre class="g2-achan__snippet" x-text="searchCurl"></pre>
+          <div class="g2-achan__row-actions"><button type="button" class="g2-btn g2-btn--sm" @click="copyText(searchCurl)">Copy</button></div>
+        </div>
+      </template>
+      <p class="g2-field__hint" x-show="!hasKnowledge">Link a Knowledge collection in <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="openSourcesTab(product)">Sources</button> to enable <span x-text="mode === 'sql' ? 'hybrid SQL + RAG search' : 'semantic search'"></span>.</p>
+    </div>
 
     <div class="g2-achan__row">
       <div class="g2-card__header">
@@ -111,6 +122,7 @@
     <pre class="g2-achan__snippet" x-text="mcpSnippet" data-testid="v2-data-products-connect-mcp"></pre>
     <div class="g2-achan__row-actions"><button type="button" class="g2-btn g2-btn--sm" @click="copyText(mcpSnippet)">Copy</button></div>
     <p class="g2-field__hint">MCP requires the <code>mcp</code> scope in addition to <code>dp:read</code> (and <code>dp:write</code> for writes). It enforces the same RBAC, row-level security and PII masking as REST.</p>
+    <p class="g2-field__hint" x-show="hasKnowledge">Use the MCP tool <code>search_data_product</code> with this Data Product ID to search linked Knowledge<span x-show="mode === 'sql'">, optionally combined with <code>sql</code></span>. Knowledge collection and document permissions apply.</p>
     <p class="g2-warning" x-show="revealedKey && !revealedScopes.includes('mcp')">The key above does not include <code>mcp</code>. Create a key with MCP access to use this configuration.</p>
   </section>
 
