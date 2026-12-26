@@ -71,6 +71,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(ui,assistant): residual admin mobile fixes and gratia-assistant defaults
 
+## [0.33.2] - 2026-12-26
+
+### Fixes
+
+- fix(data-products): quote default test-query preview identifiers with backticks
+
 ## [Unreleased]
 
 ## [0.28.0] - 2026-12-25
