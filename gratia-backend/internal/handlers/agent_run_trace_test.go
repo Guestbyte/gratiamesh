@@ -87,7 +87,7 @@ func TestGetAgentRunTraceRequiresRunOwnership(t *testing.T) {
 	request = request.WithContext(auth.ContextWithUserID(request.Context(), other.ID))
 	response = httptest.NewRecorder()
 	router.ServeHTTP(response, request)
-	if response.Code != http.StatusForbidden {
-		t.Fatalf("non-owner status = %d, want %d", response.Code, http.StatusForbidden)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("non-owner status = %d, want %d", response.Code, http.StatusNotFound)
 	}
 }

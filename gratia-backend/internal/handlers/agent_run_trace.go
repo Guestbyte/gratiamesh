@@ -25,7 +25,7 @@ func GetAgentRunTrace(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
 		return
 	}
-	userID, err := authenticatedRunUserID(r)
+	_, err = authenticatedRunUserID(r)
 	if err != nil {
 		httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
 		return
@@ -36,8 +36,7 @@ func GetAgentRunTrace(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "run not found")
 		return
 	}
-	if run.UserID != userID {
-		httpx.WriteError(w, http.StatusForbidden, "forbidden")
+	if !authorizeRunRead(w, r, run, "agent_run.trace.read_other") {
 		return
 	}
 
@@ -77,6 +76,11 @@ func GetAgentRunTrace(w http.ResponseWriter, r *http.Request) {
 	}
 	if run.StartedAt.Valid && run.CompletedAt.Valid {
 		out["latency_ms"] = run.CompletedAt.Time.Sub(run.StartedAt.Time).Milliseconds()
+	}
+	out["user_id"] = run.UserID
+	if err := addRunCost(r.Context(), run.ID, out); err != nil {
+		httpx.WriteInternalError(w, "handlers/agent_run_trace", err)
+		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
@@ -154,45 +158,103 @@ func ListAgentRuns(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	limit := parseRunListParam(r.URL.Query().Get("limit"), 50, maxAgentRunListPageSize)
-	offset := parseRunListParam(r.URL.Query().Get("offset"), 0, 1<<30)
+	query := r.URL.Query()
+	limit := parseRunListParam(query.Get("limit"), 50, maxAgentRunListPageSize)
+	offset := parseRunListParam(query.Get("offset"), 0, 1<<30)
+	readAll := canReadAllRuns(r.Context(), userID)
+
+	args := []any{}
+	where := []string{"TRUE"}
+	add := func(cond string, value any) {
+		args = append(args, value)
+		where = append(where, cond+"$"+strconv.Itoa(len(args)))
+	}
+	scope := uuid.NullUUID{UUID: userID, Valid: true}
+	if readAll && query.Get("mine") != "true" {
+		scope = uuid.NullUUID{}
+	}
+	if raw := query.Get("user_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid user_id")
+			return
+		}
+		if !readAll && id != userID {
+			httpx.WriteError(w, http.StatusNotFound, "run not found")
+			return
+		}
+		if query.Get("mine") != "true" {
+			scope = uuid.NullUUID{UUID: id, Valid: true}
+		}
+	}
+	if scope.Valid {
+		add("r.user_id=", scope.UUID)
+	}
+	if raw := query.Get("agent_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid agent_id")
+			return
+		}
+		add("r.agent_id=", id)
+	}
+	if cc := strings.TrimSpace(query.Get("cost_center")); cc != "" {
+		args = append(args, cc)
+		where = append(where, "EXISTS (SELECT 1 FROM gratia.usage_log f WHERE f.run_id=r.id AND f.cost_center=$"+strconv.Itoa(len(args))+")")
+	}
+	filter := strings.Join(where, " AND ")
+
 	var total int
-	if err := db.Pool.QueryRow(r.Context(), `SELECT count(*) FROM gratia.agent_runs WHERE user_id=$1`, userID).Scan(&total); err != nil {
+	if err := db.Pool.QueryRow(r.Context(), "SELECT count(*) FROM gratia.agent_runs r WHERE "+filter, args...).Scan(&total); err != nil {
 		httpx.WriteInternalError(w, "handlers/agent_run_trace", err)
 		return
 	}
+	args = append(args, limit, offset)
 	rows, err := db.Pool.Query(r.Context(), `
 		SELECT r.id, r.agent_id, COALESCE(a.name, ''), r.status, r.tokens_in, r.tokens_out,
 		       r.started_at, r.completed_at, r.created_at, COALESCE(t.error_class, ''),
-		       COALESCE((t.trace->>'doom_loop')::boolean, false)
+		       COALESCE((t.trace->>'doom_loop')::boolean, false),
+		       r.user_id, COALESCE(u.email, ''), c.cost_estimate, c.cost_center, COALESCE(c.unpriced, 0)
 		FROM gratia.agent_runs r
 		LEFT JOIN gratia.agents a ON a.id = r.agent_id
 		LEFT JOIN gratia.agent_run_traces t ON t.run_id = r.id
-		WHERE r.user_id=$1
+		LEFT JOIN gratia.users u ON u.id = r.user_id
+		LEFT JOIN LATERAL (
+			SELECT SUM(ul.cost_estimate)::float8 AS cost_estimate, MAX(ul.cost_center) AS cost_center,
+			       COUNT(*) FILTER (WHERE ul.cost_estimate IS NULL) AS unpriced
+			FROM gratia.usage_log ul WHERE ul.run_id = r.id
+		) c ON true
+		WHERE `+filter+`
 		ORDER BY r.created_at DESC, r.id DESC
-		LIMIT $2 OFFSET $3`, userID, limit, offset)
+		LIMIT $`+strconv.Itoa(len(args)-1)+` OFFSET $`+strconv.Itoa(len(args)), args...)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/agent_run_trace", err)
 		return
 	}
 	defer rows.Close()
 	type runItem struct {
-		ID          uuid.UUID `json:"id"`
-		AgentID     uuid.UUID `json:"agent_id"`
-		AgentName   string    `json:"agent_name"`
-		Status      string    `json:"status"`
-		TokensIn    *int32    `json:"tokens_in"`
-		TokensOut   *int32    `json:"tokens_out"`
-		StartedAt   any       `json:"started_at"`
-		CompletedAt any       `json:"completed_at"`
-		CreatedAt   any       `json:"created_at"`
-		ErrorClass  string    `json:"error_class"`
-		DoomLoop    bool      `json:"doom_loop"`
+		ID               uuid.UUID `json:"id"`
+		AgentID          uuid.UUID `json:"agent_id"`
+		AgentName        string    `json:"agent_name"`
+		Status           string    `json:"status"`
+		TokensIn         *int32    `json:"tokens_in"`
+		TokensOut        *int32    `json:"tokens_out"`
+		StartedAt        any       `json:"started_at"`
+		CompletedAt      any       `json:"completed_at"`
+		CreatedAt        any       `json:"created_at"`
+		ErrorClass       string    `json:"error_class"`
+		DoomLoop         bool      `json:"doom_loop"`
+		UserID           uuid.UUID `json:"user_id"`
+		UserEmail        string    `json:"user_email"`
+		CostEstimate     *float64  `json:"cost_estimate"`
+		CostCenter       *string   `json:"cost_center"`
+		UnpricedRequests int64     `json:"unpriced_requests"`
 	}
 	items := make([]runItem, 0, limit)
 	for rows.Next() {
 		var item runItem
-		if err := rows.Scan(&item.ID, &item.AgentID, &item.AgentName, &item.Status, &item.TokensIn, &item.TokensOut, &item.StartedAt, &item.CompletedAt, &item.CreatedAt, &item.ErrorClass, &item.DoomLoop); err != nil {
+		if err := rows.Scan(&item.ID, &item.AgentID, &item.AgentName, &item.Status, &item.TokensIn, &item.TokensOut, &item.StartedAt, &item.CompletedAt, &item.CreatedAt, &item.ErrorClass, &item.DoomLoop,
+			&item.UserID, &item.UserEmail, &item.CostEstimate, &item.CostCenter, &item.UnpricedRequests); err != nil {
 			httpx.WriteInternalError(w, "handlers/agent_run_trace", err)
 			return
 		}
@@ -203,7 +265,7 @@ func ListAgentRuns(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"items": items, "total": total, "limit": limit, "offset": offset})
+	_ = json.NewEncoder(w).Encode(map[string]any{"items": items, "total": total, "limit": limit, "offset": offset, "can_read_all": readAll})
 }
 
 func authenticatedRunUserID(r *http.Request) (uuid.UUID, error) {

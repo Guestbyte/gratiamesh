@@ -70,3 +70,6 @@ RETURNING *;
 
 -- name: SetAgentEnabled :one
 UPDATE gratia.agents SET enabled = $2, updated_at = now() WHERE id = $1 RETURNING *;
+
+-- name: SetAgentCostCenter :one
+UPDATE gratia.agents SET cost_center = $2, updated_at = now() WHERE id = $1 RETURNING *;

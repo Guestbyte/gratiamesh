@@ -18,7 +18,7 @@ SET avatar_storage_key = NULL,
     avatar_url = NULL,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center
 `
 
 func (q *Queries) ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -65,6 +65,7 @@ func (q *Queries) ClearAgentAvatarStorageKey(ctx context.Context, id uuid.UUID) 
 		&i.ToolPolicy,
 		&i.OutputSchema,
 		&i.RequireLiteralQuotes,
+		&i.CostCenter,
 	)
 	return i, err
 }
@@ -452,7 +453,7 @@ SET avatar_storage_key = $2,
     avatar_url = $3,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center
 `
 
 type SetAgentAvatarStorageKeyParams struct {
@@ -505,6 +506,7 @@ func (q *Queries) SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvat
 		&i.ToolPolicy,
 		&i.OutputSchema,
 		&i.RequireLiteralQuotes,
+		&i.CostCenter,
 	)
 	return i, err
 }

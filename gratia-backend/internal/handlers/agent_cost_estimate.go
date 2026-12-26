@@ -44,13 +44,13 @@ func EstimateAgentCost(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid llm_id")
 		return
 	}
-	var modelName string
+	var modelName, provider string
 	var pricesJSON []byte
 	err = db.Pool.QueryRow(r.Context(), `
-		SELECT l.model_name, s.model_prices
+		SELECT l.model_name, l.provider, s.model_prices
 		FROM gratia.llms l CROSS JOIN gratia.app_settings s
 		WHERE l.id = $1
-		LIMIT 1`, llmID).Scan(&modelName, &pricesJSON)
+		LIMIT 1`, llmID).Scan(&modelName, &provider, &pricesJSON)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.WriteError(w, http.StatusNotFound, "llm not found")
 		return
@@ -66,6 +66,7 @@ func EstimateAgentCost(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := costestimate.Estimate(costestimate.Input{
 		ModelName:       modelName,
+		Provider:        provider,
 		SystemPrompt:    req.SystemPrompt,
 		Description:     req.Description,
 		MaxTokensPerRun: req.RunBudget.MaxTokensPerRun,

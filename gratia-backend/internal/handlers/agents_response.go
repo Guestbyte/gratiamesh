@@ -23,6 +23,7 @@ type agentOrchestrationJSON struct {
 
 // agentResponse serializes agents with orchestration_config as JSON object (not base64 []byte).
 type agentResponse struct {
+	CostCenter           string                 `json:"cost_center"`
 	ID                   uuid.UUID              `json:"id"`
 	Indicator            string                 `json:"indicator"`
 	Name                 string                 `json:"name"`
@@ -97,6 +98,7 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		UpdatedAt:            a.UpdatedAt,
 		LLMID:                a.LLMID,
 		Description:          a.Description,
+		CostCenter:           a.CostCenter,
 		Temperature:          a.Temperature,
 		ReasoningEffort:      a.ReasoningEffort,
 		AvatarStorageKey:     a.AvatarStorageKey,

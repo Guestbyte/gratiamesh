@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	"gratia/internal/agentversions"
 	"gratia/internal/audit"
@@ -45,6 +47,11 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 	params, err := buildCreateAgentParams(indicator, req)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	req.CostCenter = strings.TrimSpace(req.CostCenter)
+	if utf8.RuneCountInString(req.CostCenter) > 100 {
+		httpx.WriteError(w, http.StatusBadRequest, "cost_center must be at most 100 characters")
 		return
 	}
 
@@ -122,6 +129,14 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		})
 		if berr != nil {
 			httpx.WriteInternalError(w, "handlers/agents", berr)
+			return
+		}
+	}
+
+	if req.CostCenter != "" {
+		agent, err = queries.SetAgentCostCenter(ctx, db.SetAgentCostCenterParams{ID: agent.ID, CostCenter: req.CostCenter})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
 			return
 		}
 	}
@@ -236,6 +251,14 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if req.CostCenter != nil {
+		cc := strings.TrimSpace(*req.CostCenter)
+		if utf8.RuneCountInString(cc) > 100 {
+			httpx.WriteError(w, http.StatusBadRequest, "cost_center must be at most 100 characters")
+			return
+		}
+		req.CostCenter = &cc
 	}
 
 	// avatar_url is managed exclusively by the dedicated avatar endpoints
@@ -372,6 +395,14 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 			ID:                   agent.ID,
 			RequireLiteralQuotes: literal,
 		})
+		if err != nil {
+			httpx.WriteInternalError(w, "handlers/agents", err)
+			return
+		}
+	}
+
+	if req.CostCenter != nil && *req.CostCenter != agent.CostCenter {
+		agent, err = queries.SetAgentCostCenter(ctx, db.SetAgentCostCenterParams{ID: id, CostCenter: *req.CostCenter})
 		if err != nil {
 			httpx.WriteInternalError(w, "handlers/agents", err)
 			return

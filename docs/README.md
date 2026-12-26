@@ -61,6 +61,7 @@ Published documentation for GratiaMesh OSS.
 | [`../ARCHITECTURE.md`](../ARCHITECTURE.md) | Stack and structure (summary) |
 | [`PLAN_GOVERNED_DP_API_MCP.md`](PLAN_GOVERNED_DP_API_MCP.md) | Governed Data Products API, OAuth 2.0 + PKCE, and MCP server |
 | [`PLAN_HYBRID_SQL_RAG_DP.md`](PLAN_HYBRID_SQL_RAG_DP.md) | Hybrid SQL + RAG Data Products and production read gate |
+| [`PLAN_FINOPS_AND_ADMIN_TRACES.md`](PLAN_FINOPS_AND_ADMIN_TRACES.md) | FinOps costs, cost centers and audited admin access to agent runs |
 | [`C4.md`](C4.md) | C4 diagrams |
 | [`FLOWS.md`](FLOWS.md) | Sequence diagrams |
 | [`OPEN_SOURCE_STRATEGY.md`](OPEN_SOURCE_STRATEGY.md) | OSS scope |

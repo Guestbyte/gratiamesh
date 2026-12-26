@@ -22,16 +22,12 @@ func ParsePriceTable(raw []byte) PriceTable {
 }
 
 // UsageCostUSD returns USD from token usage when model_name is priced.
-func UsageCostUSD(modelName string, prices PriceTable, promptTokens, completionTokens int64) (float64, bool) {
-	if prices == nil || modelName == "" {
-		return 0, false
-	}
-	p, ok := prices[modelName]
+func UsageCostUSD(provider, modelName string, prices PriceTable, promptTokens, completionTokens int64) (float64, bool) {
+	p, ok := costestimate.Lookup(prices, provider, modelName)
 	if !ok {
 		return 0, false
 	}
-	usd := (float64(promptTokens)*p.InputUSDPerMillionTokens + float64(completionTokens)*p.OutputUSDPerMillionTokens) / 1_000_000
-	return round3(usd), true
+	return round3(p.Cost(promptTokens, completionTokens)), true
 }
 
 // FallbackTokenCost is the legacy flat estimate when model_prices miss.

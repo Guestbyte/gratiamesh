@@ -165,6 +165,8 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		EmitStep:   func(runstep.Step) {},
 		StepLocale: runstep.ResolveLocale(in.Message, "", ""),
 	})
+	recordStoredRunUsage(ctx, q, run, agent, usageAcc, started, err)
+
 	if err != nil {
 		if parked, ok := agents.AsToolParked(err); ok {
 			return parkRun(ctx, q, runID, in.SessionID, parked)

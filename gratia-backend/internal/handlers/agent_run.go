@@ -699,6 +699,10 @@ func jsonEscape(s string) string {
 
 // GetAgentRun handles GET /api/v1/agent-runs/{id} for async run status polling.
 func GetAgentRun(w http.ResponseWriter, r *http.Request) {
+	if _, err := authenticatedRunUserID(r); err != nil {
+		httpx.WriteError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
 	runID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid id")
@@ -710,14 +714,11 @@ func GetAgentRun(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusNotFound, "run not found")
 		return
 	}
-	if userIDStr, err := auth.CurrentUserID(r.Context()); err == nil {
-		if uid, parseErr := uuid.Parse(userIDStr); parseErr == nil && uid != run.UserID {
-			httpx.WriteError(w, http.StatusForbidden, "forbidden")
-			return
-		}
+	if !authorizeRunRead(w, r, run, "agent_run.read_other") {
+		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	out := map[string]any{
+		"user_id":      run.UserID,
 		"id":           run.ID,
 		"agent_id":     run.AgentID,
 		"status":       run.Status,
@@ -729,5 +730,12 @@ func GetAgentRun(w http.ResponseWriter, r *http.Request) {
 		"started_at":   run.StartedAt,
 		"completed_at": run.CompletedAt,
 		"created_at":   run.CreatedAt,
-	})
+	}
+	if err := addRunCost(r.Context(), run.ID, out); err != nil {
+		httpx.WriteInternalError(w, "handlers/agent_run", err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
 }

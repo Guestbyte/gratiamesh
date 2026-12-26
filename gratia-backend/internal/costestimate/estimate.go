@@ -18,6 +18,7 @@ type ModelPrice struct {
 
 type Input struct {
 	ModelName       string
+	Provider        string
 	SystemPrompt    string
 	Description     string
 	MaxTokensPerRun int64
@@ -54,7 +55,7 @@ func Estimate(in Input) (Result, error) {
 	if err := ValidatePrices(in.ModelPrices); err != nil {
 		return Result{}, err
 	}
-	price, ok := in.ModelPrices[in.ModelName]
+	price, ok := Lookup(in.ModelPrices, in.Provider, in.ModelName)
 	if !ok {
 		result.PricingMessage = "No price is configured for this exact model name in app_settings.model_prices; no cost estimate is available."
 		return result, nil
@@ -68,7 +69,7 @@ func Estimate(in Input) (Result, error) {
 	if result.EstimatedInputTokens < budget {
 		result.EstimatedOutputTokens = budget - result.EstimatedInputTokens
 	}
-	result.EstimatedCostUSD = (float64(result.EstimatedInputTokens)*price.InputUSDPerMillionTokens + float64(result.EstimatedOutputTokens)*price.OutputUSDPerMillionTokens) / 1_000_000
+	result.EstimatedCostUSD = price.Cost(result.EstimatedInputTokens, result.EstimatedOutputTokens)
 	result.PricingAvailable = true
 	return result, nil
 }

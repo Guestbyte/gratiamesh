@@ -10,7 +10,7 @@ func TestUsageCostUSD(t *testing.T) {
 	prices := eval.PriceTable{
 		"gpt-test": {InputUSDPerMillionTokens: 1, OutputUSDPerMillionTokens: 2},
 	}
-	usd, ok := eval.UsageCostUSD("gpt-test", prices, 1_000_000, 500_000)
+	usd, ok := eval.UsageCostUSD("", "gpt-test", prices, 1_000_000, 500_000)
 	if !ok || usd != 2 {
 		t.Fatalf("usd=%v ok=%v", usd, ok)
 	}

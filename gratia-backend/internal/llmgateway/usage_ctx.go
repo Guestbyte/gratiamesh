@@ -1,6 +1,10 @@
 package llmgateway
 
-import "context"
+import (
+	"context"
+
+	"github.com/google/uuid"
+)
 
 type usageAccumulatorKey struct{}
 
@@ -8,6 +12,11 @@ type usageAccumulatorKey struct{}
 type UsageAccumulator struct {
 	PromptTokens     int32
 	CompletionTokens int32
+
+	captured   bool
+	runID      uuid.UUID
+	agentID    uuid.UUID
+	costCenter string
 }
 
 // WithUsageAccumulator attaches a per-request usage accumulator to ctx.

@@ -26,7 +26,7 @@ func (q *Queries) CountAPIKeysByUser(ctx context.Context, userID uuid.UUID) (int
 const createAPIKey = `-- name: CreateAPIKey :one
 INSERT INTO gratia.api_keys (user_id, key_hash, name, enabled)
 VALUES ($1, $2, $3, true)
-RETURNING id, user_id, key_hash, name, enabled, last_used_at, created_at, expires_at
+RETURNING id, user_id, key_hash, name, enabled, last_used_at, created_at, expires_at, scopes, allowed_dp_ids
 `
 
 type CreateAPIKeyParams struct {
@@ -47,6 +47,8 @@ func (q *Queries) CreateAPIKey(ctx context.Context, arg CreateAPIKeyParams) (Gra
 		&i.LastUsedAt,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.Scopes,
+		&i.AllowedDpIds,
 	)
 	return i, err
 }
@@ -61,7 +63,7 @@ func (q *Queries) DisableAPIKeysByUser(ctx context.Context, userID uuid.UUID) er
 }
 
 const getAPIKeyByHash = `-- name: GetAPIKeyByHash :one
-SELECT id, user_id, key_hash, name, enabled, last_used_at, created_at, expires_at FROM gratia.api_keys
+SELECT id, user_id, key_hash, name, enabled, last_used_at, created_at, expires_at, scopes, allowed_dp_ids FROM gratia.api_keys
 WHERE key_hash = $1 AND enabled = true
 LIMIT 1
 `
@@ -78,6 +80,8 @@ func (q *Queries) GetAPIKeyByHash(ctx context.Context, keyHash string) (GratiaAP
 		&i.LastUsedAt,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.Scopes,
+		&i.AllowedDpIds,
 	)
 	return i, err
 }
@@ -94,7 +98,7 @@ func (q *Queries) LastAPIKeyUsedAtByUser(ctx context.Context, userID uuid.UUID) 
 }
 
 const listUsersWithoutAPIKeys = `-- name: ListUsersWithoutAPIKeys :many
-SELECT u.id, u.email, u.name, u.password_hash, u.role, u.enabled, u.created_at, u.updated_at, u.token_quota, u.preferences, u.auth_method
+SELECT u.id, u.email, u.name, u.password_hash, u.role, u.enabled, u.created_at, u.updated_at, u.token_quota, u.preferences, u.auth_method, u.token_version
 FROM gratia.users u
 WHERE NOT EXISTS (
     SELECT 1 FROM gratia.api_keys k WHERE k.user_id = u.id
@@ -123,6 +127,7 @@ func (q *Queries) ListUsersWithoutAPIKeys(ctx context.Context) ([]GratiaUser, er
 			&i.TokenQuota,
 			&i.Preferences,
 			&i.AuthMethod,
+			&i.TokenVersion,
 		); err != nil {
 			return nil, err
 		}

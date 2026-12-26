@@ -145,6 +145,11 @@ export const prerender = true;
               <span class="g2-field__label" x-text="t('common.description', 'Description')"></span>
               <textarea x-model="form.description" rows="2" :placeholder="t('agents.descriptionPlaceholder', 'Short summary for the UI')" class="g2-input" data-testid="v2-agent-edit-description" @input="checkDirty()"></textarea>
             </label>
+            <label class="g2-field">
+              <span class="g2-field__label" x-text="t('agents.costCenter', 'Cost center (optional)')"></span>
+              <input x-model="form.cost_center" type="text" maxlength="100" placeholder="Finance" class="g2-input" data-testid="v2-agent-edit-cost-center" aria-describedby="agent-cost-center-hint" @input="checkDirty()" />
+              <span id="agent-cost-center-hint" class="g2-cell-muted" x-text="t('agents.costCenterHint', 'For FinOps reporting only. Does not affect permissions.')"></span>
+            </label>
           </div>
         </section>
 

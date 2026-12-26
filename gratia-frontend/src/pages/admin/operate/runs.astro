@@ -19,20 +19,45 @@ export const prerender = true;
       </div>
     </header>
 
+    <form x-show="canReadAll" x-cloak @submit.prevent="applyFilters()" data-testid="v2-operate-runs-filters" style="display:flex; gap:.75rem; flex-wrap:wrap; align-items:end; margin-bottom:1rem;">
+      <label class="g2-field"><span class="g2-field__label">User</span>
+        <select class="g2-input" x-model="filters.user_id" data-testid="v2-operate-runs-user-filter">
+          <option value="">All users</option>
+          <template x-for="u in Object.entries(users)" :key="u[0]"><option :value="u[0]" x-text="u[1]" :selected="filters.user_id === u[0]"></option></template>
+        </select>
+      </label>
+      <label class="g2-field"><span class="g2-field__label">Agent</span>
+        <select class="g2-input" x-model="filters.agent_id" data-testid="v2-operate-runs-agent-filter">
+          <option value="">All agents</option>
+          <template x-for="a in Object.entries(agents)" :key="a[0]"><option :value="a[0]" x-text="a[1]" :selected="filters.agent_id === a[0]"></option></template>
+        </select>
+      </label>
+      <label class="g2-field"><span class="g2-field__label">Cost center</span>
+        <input class="g2-input" type="text" maxlength="100" x-model="filters.cost_center" data-testid="v2-operate-runs-cost-center-filter" />
+      </label>
+      <label><input type="checkbox" x-model="filters.mine" /> Only my runs</label>
+      <button type="submit" class="g2-btn">Filter</button>
+      <button type="button" class="g2-btn" @click="filters = { user_id: '', agent_id: '', cost_center: '', mine: false }; applyFilters()">Clear</button>
+    </form>
+
     <p class="g2-notice" x-show="error" x-text="error" role="alert" data-testid="v2-operate-runs-error"></p>
     <div class="g2-table-wrap">
       <div x-show="loading" class="g2-empty">Loading agent runs…</div>
       <table x-show="!loading && items.length" class="g2-table" data-testid="v2-operate-runs-table">
         <thead>
-          <tr><th>Created</th><th>Agent</th><th>Status</th><th>Tokens</th><th>Signals</th><th>Actions</th></tr>
+          <tr><th>Created</th><th x-show="canReadAll">User</th><th>Agent</th><th>Status</th><th>Tokens</th><th>Cost (USD)</th><th>Signals</th><th>Actions</th></tr>
         </thead>
         <tbody>
           <template x-for="run in items" :key="run.id">
             <tr>
               <td class="g2-cell-muted" x-text="fmtDate(run.created_at)"></td>
+              <td x-show="canReadAll" x-text="run.user_email || run.user_id" data-testid="v2-operate-runs-user"></td>
               <td x-text="run.agent_name || run.agent_id"></td>
               <td><span class="g2-badge" :class="run.status === 'failed' ? 'g2-badge--danger' : 'g2-badge--neutral'" x-text="run.status"></span></td>
               <td class="g2-cell-mono" x-text="Number(run.tokens_in || 0) + Number(run.tokens_out || 0)"></td>
+              <td class="g2-cell-mono" data-testid="v2-operate-runs-cost" :title="run.cost_center ? 'Cost center: ' + run.cost_center : ''">
+                <span x-text="run.cost_estimate == null ? '—' : '$' + Number(run.cost_estimate).toFixed(6) + (run.unpriced_requests > 0 ? ' (partial)' : '')"></span>
+              </td>
               <td>
                 <span class="g2-badge g2-badge--danger" x-show="run.error_class" x-text="run.error_class" data-testid="v2-operate-runs-error-class"></span>
                 <span class="g2-badge g2-badge--neutral" x-show="run.doom_loop" data-testid="v2-operate-runs-doom-loop">doom-loop</span>
@@ -60,6 +85,9 @@ export const prerender = true;
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2OperateRuns', () => ({
         items: [], total: 0, limit: 50, offset: 0, loading: true, error: '',
+        canReadAll: false, users: {}, agents: {},
+        filters: { user_id: '', agent_id: '', cost_center: '', mine: false },
+        applyFilters() { this.offset = 0; return this.load(); },
         traceDetail: null,
         sandboxes: [],
         sandboxLogsText: '',
@@ -74,11 +102,26 @@ export const prerender = true;
           this.loading = true;
           this.error = '';
           try {
-            const response = await fetch(`/api/v1/agent-runs?limit=${this.limit}&offset=${this.offset}`);
+            const params = new URLSearchParams({ limit: String(this.limit), offset: String(this.offset) });
+            if (this.canReadAll) {
+              for (const key of ['user_id', 'agent_id', 'cost_center']) {
+                const value = (this.filters[key] || '').trim();
+                if (value) params.set(key, value);
+              }
+              if (this.filters.mine) params.set('mine', 'true');
+            }
+            const response = await fetch('/api/v1/agent-runs?' + params.toString());
             if (!response.ok) throw new Error(`Unable to load agent runs (${response.status})`);
             const data = await response.json();
             this.items = Array.isArray(data.items) ? data.items : [];
             this.total = Number(data.total || 0);
+            this.canReadAll = data.can_read_all === true;
+            if (this.canReadAll) {
+              for (const run of this.items) {
+                if (run.user_id) this.users[run.user_id] = run.user_email || run.user_id;
+                if (run.agent_id) this.agents[run.agent_id] = run.agent_name || run.agent_id;
+              }
+            }
           } catch (err) {
             this.items = [];
             this.error = err?.message || 'Unable to load agent runs';

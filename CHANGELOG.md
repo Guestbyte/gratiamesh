@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Features
+
+- feat(finops): record estimated USD costs from `model_prices`, run IDs and agent cost center snapshots in usage logs; add cost breakdowns to Operate → Metrics
+- feat(rbac): add `runs.read_all` for `superadmin` and `admin`, with audited access to other users' agent runs and traces
+
+### Fixes
+
+- fix(finops): record usage for asynchronous and resumed agent runs and for the Responses API
+
 ## [0.36.0] - 2026-12-26
 
 ### Features

@@ -25,7 +25,7 @@ func (q *Queries) CountUsageLogChatSince(ctx context.Context, createdAt pgtype.T
 }
 
 const getUsageLogByID = `-- name: GetUsageLogByID :one
-SELECT ul.id, ul.user_id, ul.provider_id, ul.model, ul.operation, ul.tokens_in, ul.tokens_out, ul.latency_ms, ul.cost_estimate, ul.metadata, ul.created_at, ul.llm_id, ul.status_code, ul.source, ul.agent_id, u.email AS user_email, u.name AS user_name
+SELECT ul.id, ul.user_id, ul.provider_id, ul.model, ul.operation, ul.tokens_in, ul.tokens_out, ul.latency_ms, ul.cost_estimate, ul.metadata, ul.created_at, ul.llm_id, ul.status_code, ul.source, ul.agent_id, ul.run_id, ul.cost_center, u.email AS user_email, u.name AS user_name
 FROM gratia.usage_log ul
 JOIN gratia.users u ON u.id = ul.user_id
 WHERE ul.id = $1
@@ -47,6 +47,8 @@ type GetUsageLogByIDRow struct {
 	StatusCode   pgtype.Int4        `db:"status_code" json:"statusCode"`
 	Source       string             `db:"source" json:"source"`
 	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	RunID        uuid.NullUUID      `db:"run_id" json:"runId"`
+	CostCenter   pgtype.Text        `db:"cost_center" json:"costCenter"`
 	UserEmail    string             `db:"user_email" json:"userEmail"`
 	UserName     string             `db:"user_name" json:"userName"`
 }
@@ -70,8 +72,48 @@ func (q *Queries) GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLo
 		&i.StatusCode,
 		&i.Source,
 		&i.AgentID,
+		&i.RunID,
+		&i.CostCenter,
 		&i.UserEmail,
 		&i.UserName,
+	)
+	return i, err
+}
+
+const getUsagePricingContext = `-- name: GetUsagePricingContext :one
+SELECT
+    COALESCE(a.cost_center, '')::text AS cost_center,
+    COALESCE(l.provider, '')::text AS provider,
+    COALESCE(l.model_name, '')::text AS model_name,
+    COALESCE(l.name, '')::text AS llm_name,
+    COALESCE((SELECT s.model_prices FROM gratia.app_settings s LIMIT 1), '{}'::jsonb)::jsonb AS model_prices
+FROM (SELECT 1) one
+LEFT JOIN gratia.agents a ON a.id = $1::uuid
+LEFT JOIN gratia.llms l ON l.id = COALESCE($2::uuid, a.llm_id)
+`
+
+type GetUsagePricingContextParams struct {
+	AgentID uuid.NullUUID `db:"agent_id" json:"agentId"`
+	LLMID   uuid.NullUUID `db:"llm_id" json:"llmId"`
+}
+
+type GetUsagePricingContextRow struct {
+	CostCenter  string `db:"cost_center" json:"costCenter"`
+	Provider    string `db:"provider" json:"provider"`
+	ModelName   string `db:"model_name" json:"modelName"`
+	LLMName     string `db:"llm_name" json:"llmName"`
+	ModelPrices []byte `db:"model_prices" json:"modelPrices"`
+}
+
+func (q *Queries) GetUsagePricingContext(ctx context.Context, arg GetUsagePricingContextParams) (GetUsagePricingContextRow, error) {
+	row := q.db.QueryRow(ctx, getUsagePricingContext, arg.AgentID, arg.LLMID)
+	var i GetUsagePricingContextRow
+	err := row.Scan(
+		&i.CostCenter,
+		&i.Provider,
+		&i.ModelName,
+		&i.LLMName,
+		&i.ModelPrices,
 	)
 	return i, err
 }
@@ -79,25 +121,28 @@ func (q *Queries) GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLo
 const insertUsageLog = `-- name: InsertUsageLog :one
 INSERT INTO gratia.usage_log (
     user_id, llm_id, provider_id, model, operation, tokens_in, tokens_out,
-    latency_ms, metadata, status_code, source, agent_id
+    latency_ms, metadata, status_code, source, agent_id, cost_estimate, run_id, cost_center
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-RETURNING id, user_id, provider_id, model, operation, tokens_in, tokens_out, latency_ms, cost_estimate, metadata, created_at, llm_id, status_code, source, agent_id
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+RETURNING id, user_id, provider_id, model, operation, tokens_in, tokens_out, latency_ms, cost_estimate, metadata, created_at, llm_id, status_code, source, agent_id, run_id, cost_center
 `
 
 type InsertUsageLogParams struct {
-	UserID     uuid.UUID     `db:"user_id" json:"userId"`
-	LLMID      uuid.NullUUID `db:"llm_id" json:"llmId"`
-	ProviderID uuid.NullUUID `db:"provider_id" json:"providerId"`
-	Model      string        `db:"model" json:"model"`
-	Operation  string        `db:"operation" json:"operation"`
-	TokensIn   int32         `db:"tokens_in" json:"tokensIn"`
-	TokensOut  int32         `db:"tokens_out" json:"tokensOut"`
-	LatencyMs  pgtype.Int4   `db:"latency_ms" json:"latencyMs"`
-	Metadata   []byte        `db:"metadata" json:"metadata"`
-	StatusCode pgtype.Int4   `db:"status_code" json:"statusCode"`
-	Source     string        `db:"source" json:"source"`
-	AgentID    uuid.NullUUID `db:"agent_id" json:"agentId"`
+	UserID       uuid.UUID      `db:"user_id" json:"userId"`
+	LLMID        uuid.NullUUID  `db:"llm_id" json:"llmId"`
+	ProviderID   uuid.NullUUID  `db:"provider_id" json:"providerId"`
+	Model        string         `db:"model" json:"model"`
+	Operation    string         `db:"operation" json:"operation"`
+	TokensIn     int32          `db:"tokens_in" json:"tokensIn"`
+	TokensOut    int32          `db:"tokens_out" json:"tokensOut"`
+	LatencyMs    pgtype.Int4    `db:"latency_ms" json:"latencyMs"`
+	Metadata     []byte         `db:"metadata" json:"metadata"`
+	StatusCode   pgtype.Int4    `db:"status_code" json:"statusCode"`
+	Source       string         `db:"source" json:"source"`
+	AgentID      uuid.NullUUID  `db:"agent_id" json:"agentId"`
+	CostEstimate pgtype.Numeric `db:"cost_estimate" json:"costEstimate"`
+	RunID        uuid.NullUUID  `db:"run_id" json:"runId"`
+	CostCenter   pgtype.Text    `db:"cost_center" json:"costCenter"`
 }
 
 func (q *Queries) InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) (GratiaUsageLog, error) {
@@ -114,6 +159,9 @@ func (q *Queries) InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) 
 		arg.StatusCode,
 		arg.Source,
 		arg.AgentID,
+		arg.CostEstimate,
+		arg.RunID,
+		arg.CostCenter,
 	)
 	var i GratiaUsageLog
 	err := row.Scan(
@@ -132,12 +180,14 @@ func (q *Queries) InsertUsageLog(ctx context.Context, arg InsertUsageLogParams) 
 		&i.StatusCode,
 		&i.Source,
 		&i.AgentID,
+		&i.RunID,
+		&i.CostCenter,
 	)
 	return i, err
 }
 
 const listRecentUsageLog = `-- name: ListRecentUsageLog :many
-SELECT ul.id, ul.user_id, ul.provider_id, ul.model, ul.operation, ul.tokens_in, ul.tokens_out, ul.latency_ms, ul.cost_estimate, ul.metadata, ul.created_at, ul.llm_id, ul.status_code, ul.source, ul.agent_id, u.email AS user_email, u.name AS user_name
+SELECT ul.id, ul.user_id, ul.provider_id, ul.model, ul.operation, ul.tokens_in, ul.tokens_out, ul.latency_ms, ul.cost_estimate, ul.metadata, ul.created_at, ul.llm_id, ul.status_code, ul.source, ul.agent_id, ul.run_id, ul.cost_center, u.email AS user_email, u.name AS user_name
 FROM gratia.usage_log ul
 JOIN gratia.users u ON u.id = ul.user_id
 WHERE ul.operation = 'chat'
@@ -161,6 +211,8 @@ type ListRecentUsageLogRow struct {
 	StatusCode   pgtype.Int4        `db:"status_code" json:"statusCode"`
 	Source       string             `db:"source" json:"source"`
 	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	RunID        uuid.NullUUID      `db:"run_id" json:"runId"`
+	CostCenter   pgtype.Text        `db:"cost_center" json:"costCenter"`
 	UserEmail    string             `db:"user_email" json:"userEmail"`
 	UserName     string             `db:"user_name" json:"userName"`
 }
@@ -190,6 +242,8 @@ func (q *Queries) ListRecentUsageLog(ctx context.Context, limit int32) ([]ListRe
 			&i.StatusCode,
 			&i.Source,
 			&i.AgentID,
+			&i.RunID,
+			&i.CostCenter,
 			&i.UserEmail,
 			&i.UserName,
 		); err != nil {
@@ -204,7 +258,7 @@ func (q *Queries) ListRecentUsageLog(ctx context.Context, limit int32) ([]ListRe
 }
 
 const listUsageLogByLLM = `-- name: ListUsageLogByLLM :many
-SELECT ul.id, ul.user_id, ul.provider_id, ul.model, ul.operation, ul.tokens_in, ul.tokens_out, ul.latency_ms, ul.cost_estimate, ul.metadata, ul.created_at, ul.llm_id, ul.status_code, ul.source, ul.agent_id, u.email AS user_email, u.name AS user_name
+SELECT ul.id, ul.user_id, ul.provider_id, ul.model, ul.operation, ul.tokens_in, ul.tokens_out, ul.latency_ms, ul.cost_estimate, ul.metadata, ul.created_at, ul.llm_id, ul.status_code, ul.source, ul.agent_id, ul.run_id, ul.cost_center, u.email AS user_email, u.name AS user_name
 FROM gratia.usage_log ul
 JOIN gratia.users u ON u.id = ul.user_id
 WHERE ul.llm_id = $1
@@ -233,6 +287,8 @@ type ListUsageLogByLLMRow struct {
 	StatusCode   pgtype.Int4        `db:"status_code" json:"statusCode"`
 	Source       string             `db:"source" json:"source"`
 	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	RunID        uuid.NullUUID      `db:"run_id" json:"runId"`
+	CostCenter   pgtype.Text        `db:"cost_center" json:"costCenter"`
 	UserEmail    string             `db:"user_email" json:"userEmail"`
 	UserName     string             `db:"user_name" json:"userName"`
 }
@@ -262,6 +318,8 @@ func (q *Queries) ListUsageLogByLLM(ctx context.Context, arg ListUsageLogByLLMPa
 			&i.StatusCode,
 			&i.Source,
 			&i.AgentID,
+			&i.RunID,
+			&i.CostCenter,
 			&i.UserEmail,
 			&i.UserName,
 		); err != nil {
@@ -276,7 +334,7 @@ func (q *Queries) ListUsageLogByLLM(ctx context.Context, arg ListUsageLogByLLMPa
 }
 
 const listUsageLogByUser = `-- name: ListUsageLogByUser :many
-SELECT ul.id, ul.user_id, ul.provider_id, ul.model, ul.operation, ul.tokens_in, ul.tokens_out, ul.latency_ms, ul.cost_estimate, ul.metadata, ul.created_at, ul.llm_id, ul.status_code, ul.source, ul.agent_id, u.email AS user_email, u.name AS user_name
+SELECT ul.id, ul.user_id, ul.provider_id, ul.model, ul.operation, ul.tokens_in, ul.tokens_out, ul.latency_ms, ul.cost_estimate, ul.metadata, ul.created_at, ul.llm_id, ul.status_code, ul.source, ul.agent_id, ul.run_id, ul.cost_center, u.email AS user_email, u.name AS user_name
 FROM gratia.usage_log ul
 JOIN gratia.users u ON u.id = ul.user_id
 WHERE ul.user_id = $1 AND ul.operation = 'chat'
@@ -305,6 +363,8 @@ type ListUsageLogByUserRow struct {
 	StatusCode   pgtype.Int4        `db:"status_code" json:"statusCode"`
 	Source       string             `db:"source" json:"source"`
 	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	RunID        uuid.NullUUID      `db:"run_id" json:"runId"`
+	CostCenter   pgtype.Text        `db:"cost_center" json:"costCenter"`
 	UserEmail    string             `db:"user_email" json:"userEmail"`
 	UserName     string             `db:"user_name" json:"userName"`
 }
@@ -334,6 +394,8 @@ func (q *Queries) ListUsageLogByUser(ctx context.Context, arg ListUsageLogByUser
 			&i.StatusCode,
 			&i.Source,
 			&i.AgentID,
+			&i.RunID,
+			&i.CostCenter,
 			&i.UserEmail,
 			&i.UserName,
 		); err != nil {

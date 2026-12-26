@@ -11,14 +11,16 @@ import (
 )
 
 type GratiaAPIKey struct {
-	ID         uuid.UUID          `db:"id" json:"id"`
-	UserID     uuid.UUID          `db:"user_id" json:"userId"`
-	KeyHash    string             `db:"key_hash" json:"keyHash"`
-	Name       pgtype.Text        `db:"name" json:"name"`
-	Enabled    bool               `db:"enabled" json:"enabled"`
-	LastUsedAt pgtype.Timestamptz `db:"last_used_at" json:"lastUsedAt"`
-	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"createdAt"`
-	ExpiresAt  pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+	ID           uuid.UUID          `db:"id" json:"id"`
+	UserID       uuid.UUID          `db:"user_id" json:"userId"`
+	KeyHash      string             `db:"key_hash" json:"keyHash"`
+	Name         pgtype.Text        `db:"name" json:"name"`
+	Enabled      bool               `db:"enabled" json:"enabled"`
+	LastUsedAt   pgtype.Timestamptz `db:"last_used_at" json:"lastUsedAt"`
+	CreatedAt    pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	ExpiresAt    pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+	Scopes       []string           `db:"scopes" json:"scopes"`
+	AllowedDpIds []uuid.UUID        `db:"allowed_dp_ids" json:"allowedDpIds"`
 }
 
 type GratiaAgent struct {
@@ -78,6 +80,8 @@ type GratiaAgent struct {
 	OutputSchema []byte `db:"output_schema" json:"outputSchema"`
 	// G7: when true (and require_rag_citation), verify assistant quotes against knowledge chunks (soft badges; no refuse).
 	RequireLiteralQuotes bool `db:"require_literal_quotes" json:"requireLiteralQuotes"`
+	// Informational FinOps reporting label only. Never used for RBAC or security.
+	CostCenter string `db:"cost_center" json:"costCenter"`
 }
 
 // Admin-managed exposure channels per agent (API keys ch_* and web embed guests).
@@ -1492,6 +1496,46 @@ type GratiaOIDCUserLink struct {
 	CreatedAt   pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 }
 
+type GratiaOauthAuthCode struct {
+	CodeHash            string             `db:"code_hash" json:"codeHash"`
+	ClientID            string             `db:"client_id" json:"clientId"`
+	UserID              uuid.UUID          `db:"user_id" json:"userId"`
+	RedirectURI         string             `db:"redirect_uri" json:"redirectUri"`
+	Scope               string             `db:"scope" json:"scope"`
+	CodeChallenge       string             `db:"code_challenge" json:"codeChallenge"`
+	CodeChallengeMethod string             `db:"code_challenge_method" json:"codeChallengeMethod"`
+	FamilyID            uuid.UUID          `db:"family_id" json:"familyId"`
+	ExpiresAt           pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+	UsedAt              pgtype.Timestamptz `db:"used_at" json:"usedAt"`
+	CreatedAt           pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
+type GratiaOauthClient struct {
+	ID             uuid.UUID          `db:"id" json:"id"`
+	ClientID       string             `db:"client_id" json:"clientId"`
+	Name           string             `db:"name" json:"name"`
+	RedirectUris   []string           `db:"redirect_uris" json:"redirectUris"`
+	AllowedOrigins []string           `db:"allowed_origins" json:"allowedOrigins"`
+	AllowedScopes  []string           `db:"allowed_scopes" json:"allowedScopes"`
+	IsPublic       bool               `db:"is_public" json:"isPublic"`
+	Enabled        bool               `db:"enabled" json:"enabled"`
+	CreatedBy      uuid.NullUUID      `db:"created_by" json:"createdBy"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	UpdatedAt      pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaOauthRefreshToken struct {
+	TokenHash      string             `db:"token_hash" json:"tokenHash"`
+	FamilyID       uuid.UUID          `db:"family_id" json:"familyId"`
+	ClientID       string             `db:"client_id" json:"clientId"`
+	UserID         uuid.UUID          `db:"user_id" json:"userId"`
+	Scope          string             `db:"scope" json:"scope"`
+	ExpiresAt      pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+	RevokedAt      pgtype.Timestamptz `db:"revoked_at" json:"revokedAt"`
+	ReplacedByHash pgtype.Text        `db:"replaced_by_hash" json:"replacedByHash"`
+	CreatedAt      pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+}
+
 type GratiaPermission struct {
 	ID           uuid.UUID `db:"id" json:"id"`
 	Code         string    `db:"code" json:"code"`
@@ -1713,6 +1757,8 @@ type GratiaUsageLog struct {
 	StatusCode   pgtype.Int4        `db:"status_code" json:"statusCode"`
 	Source       string             `db:"source" json:"source"`
 	AgentID      uuid.NullUUID      `db:"agent_id" json:"agentId"`
+	RunID        uuid.NullUUID      `db:"run_id" json:"runId"`
+	CostCenter   pgtype.Text        `db:"cost_center" json:"costCenter"`
 }
 
 type GratiaUser struct {
@@ -1726,8 +1772,9 @@ type GratiaUser struct {
 	UpdatedAt    pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
 	TokenQuota   []byte             `db:"token_quota" json:"tokenQuota"`
 	// End-user chat preferences (theme, locale, default_agent_id). See docs/PLAN_END_USER_CHAT.md P1.
-	Preferences []byte `db:"preferences" json:"preferences"`
-	AuthMethod  string `db:"auth_method" json:"authMethod"`
+	Preferences  []byte `db:"preferences" json:"preferences"`
+	AuthMethod   string `db:"auth_method" json:"authMethod"`
+	TokenVersion int32  `db:"token_version" json:"tokenVersion"`
 }
 
 type GratiaUserGroup struct {

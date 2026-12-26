@@ -210,6 +210,7 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 	store := memory.NewSliceMessageStore(history)
 	// High limit so resume history is not truncated.
 	agent.ChatMemoryLimit = int32(len(history) + 8)
+	started := time.Now()
 	ctx, usageAcc := llmgateway.WithUsageAccumulator(ctx)
 	result, err := Run(ctx, q, agent, Options{
 		SessionID:  sessionID,
@@ -218,6 +219,8 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 		EmitStep:   func(runstep.Step) {},
 		StepLocale: "en",
 	})
+	recordStoredRunUsage(ctx, q, run, agent, usageAcc, started, err)
+
 	if err != nil {
 		if parked, ok := agents.AsToolParked(err); ok {
 			return parkRun(ctx, q, runID, sessionID, parked)

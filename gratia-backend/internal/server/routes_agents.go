@@ -90,7 +90,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodGet, "/api/v1/agent-runs", deps.withAuth(http.HandlerFunc(handlers.ListAgentRuns)), &docs.Route{
 		Summary:     "Listar ejecuciones de agentes",
-		Description: "Devuelve las ejecuciones del usuario autenticado, paginadas y sin contenidos de entrada/salida.",
+		Description: "Devuelve las ejecuciones del usuario autenticado, o de todos los usuarios con runs.read_all, paginadas y sin contenidos de entrada/salida. Filtros: user_id, agent_id, cost_center, mine.",
 		OperationID: "listAgentRuns",
 		Tags:        []string{"Agents"},
 		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
@@ -109,7 +109,7 @@ func (s *Server) registerAgentRoutes(deps routeDeps) {
 		Parameters:  openapi3.Parameters{docs.PathParam("id", "Identificador del agent run")},
 		Responses: map[int]docs.Response{
 			http.StatusOK:           {Description: "Traza del run", Value: docs.GenericObject()},
-			http.StatusForbidden:    {Description: "Run de otro usuario", Value: docs.ErrorSchema()},
+			http.StatusNotFound:     {Description: "Run inexistente o sin acceso", Value: docs.ErrorSchema()},
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})

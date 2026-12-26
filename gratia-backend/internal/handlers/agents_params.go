@@ -25,6 +25,7 @@ type OrchestrationConfigRequest struct {
 
 // CreateAgentRequest is the JSON body for POST /api/v1/agents.
 type CreateAgentRequest struct {
+	CostCenter           string                      `json:"cost_center,omitempty"`
 	Indicator            string                      `json:"indicator,omitempty"`
 	Name                 string                      `json:"name"`
 	AgentType            string                      `json:"agent_type"`
@@ -57,6 +58,7 @@ type CreateAgentRequest struct {
 // Identical to CreateAgentRequest minus Indicator (which is immutable
 // once the agent exists).
 type UpdateAgentRequest struct {
+	CostCenter           *string                     `json:"cost_center,omitempty"`
 	Name                 string                      `json:"name"`
 	AgentType            string                      `json:"agent_type"`
 	LLMID                string                      `json:"llm_id,omitempty"`

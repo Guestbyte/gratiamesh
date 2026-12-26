@@ -31,6 +31,7 @@ func (s *Server) registerDashboardRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodGet, "/api/v1/metrics/chat", deps.withPerm("metrics.view")(http.HandlerFunc(handlers.ChatMetrics)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/metrics/overview", deps.withPerm("metrics.view")(http.HandlerFunc(handlers.MetricsOverview)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/metrics/costs", deps.withPerm("metrics.view")(http.HandlerFunc(handlers.CostMetrics)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/token-quotas/status", deps.withPerm("ui.admin_access")(http.HandlerFunc(handlers.GetTokenQuotaStatus)), &docs.Route{
 		Summary:     "Estado de cuotas de tokens",
 		Description: "Porcentaje de consumo del periodo actual para user/agent/llm.",

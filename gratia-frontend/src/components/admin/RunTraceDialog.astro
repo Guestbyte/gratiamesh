@@ -22,6 +22,7 @@
           <span x-show="traceDetail?.model_used"> · <span x-text="traceDetail?.model_used"></span></span>
         </p>
         <p class="g2-cell-mono" x-show="traceStrip(traceDetail)" x-text="traceStrip(traceDetail)"></p>
+        <p class="g2-cell-muted" x-show="traceDetail?.cost_estimate != null" data-testid="v2-run-trace-cost" x-text="'Cost: $' + Number(traceDetail?.cost_estimate || 0).toFixed(6) + (traceDetail?.cost_center ? ' · Cost center: ' + traceDetail.cost_center : '')"></p>
         <p x-show="traceDetail?.error_class"><strong>Error:</strong> <span class="g2-badge g2-badge--danger" x-text="traceDetail?.error_class"></span></p>
         <p x-show="traceDetail?.doom_loop || hasDoomLoopTool(traceDetail)">
           <span class="g2-badge g2-badge--neutral">doom-loop</span>

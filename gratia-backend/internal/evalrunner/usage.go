@@ -34,7 +34,7 @@ func recordEvalUsage(
 			model = llmgateway.ModelLabel(llm.Provider, llm.ModelName, llm.Name)
 		}
 	}
-	_, _ = q.InsertUsageLog(ctx, db.InsertUsageLogParams{
+	_ = llmgateway.RecordUsageLog(ctx, q, db.InsertUsageLogParams{
 		UserID:     run.CreatedBy.UUID,
 		LLMID:      llmID,
 		ProviderID: uuid.NullUUID{},
@@ -67,7 +67,7 @@ func recordEvalUsageLLM(
 		"target":      "llm",
 	})
 	model := llmgateway.ModelLabel(llm.Provider, llm.ModelName, llm.Name)
-	_, _ = q.InsertUsageLog(ctx, db.InsertUsageLogParams{
+	_ = llmgateway.RecordUsageLog(ctx, q, db.InsertUsageLogParams{
 		UserID:     run.CreatedBy.UUID,
 		LLMID:      uuid.NullUUID{UUID: llm.ID, Valid: true},
 		ProviderID: uuid.NullUUID{},

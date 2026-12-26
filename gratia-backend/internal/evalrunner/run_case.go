@@ -61,8 +61,8 @@ func runOneCaseAgent(
 	if usageAcc != nil {
 		tokens = int(usageAcc.PromptTokens + usageAcc.CompletionTokens)
 	}
-	modelName := resolveAgentModelName(ctx, q, agent)
-	cost, priced := caseCostUSD(prices, modelName, usageAcc)
+	modelName, provider := resolveAgentModelName(ctx, q, agent)
+	cost, priced := caseCostUSD(prices, provider, modelName, usageAcc)
 	out.Tokens = tokens
 	out.CostUSD = cost
 	out.CostFromPrices = priced
@@ -133,7 +133,7 @@ func runOneCaseLLM(
 		tokens = int(usageAcc.PromptTokens + usageAcc.CompletionTokens)
 	}
 	modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
-	cost, priced := caseCostUSD(prices, modelName, usageAcc)
+	cost, priced := caseCostUSD(prices, llm.Provider, modelName, usageAcc)
 	out.Tokens = tokens
 	out.CostUSD = cost
 	out.CostFromPrices = priced

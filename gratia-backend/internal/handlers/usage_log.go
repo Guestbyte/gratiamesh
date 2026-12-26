@@ -197,7 +197,7 @@ func insertUsageLog(ctx context.Context, userID uuid.UUID, llmID uuid.NullUUID, 
 
 func insertUsageLogWithAgent(ctx context.Context, userID uuid.UUID, llmID, agentID uuid.NullUUID, model, operation string, tokensIn, tokensOut int32, latencyMs, statusCode int, source string, meta []byte) {
 	q := db.New(db.Pool)
-	_, _ = q.InsertUsageLog(ctx, db.InsertUsageLogParams{
+	_ = llmgateway.RecordUsageLog(ctx, q, db.InsertUsageLogParams{
 		UserID:     userID,
 		LLMID:      llmID,
 		ProviderID: uuid.NullUUID{},

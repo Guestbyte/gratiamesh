@@ -22,6 +22,7 @@ const (
 	PermRBACAssign    = "rbac.assign"
 	PermRBACManage    = "rbac.manage"
 	PermAuditRead     = "audit.read"
+	PermRunsReadAll   = "runs.read_all"
 	PermChatExecute   = "chat.execute"
 	PermEvalRead      = "eval.read"
 	PermEvalManage    = "eval.manage"

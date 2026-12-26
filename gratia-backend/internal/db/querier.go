@@ -370,6 +370,7 @@ type Querier interface {
 	GetToolHTTPIdempotency(ctx context.Context, arg GetToolHTTPIdempotencyParams) (GratiaToolHTTPIdempotency, error)
 	GetToolHTTPKeyByHash(ctx context.Context, keyHash string) (GratiaToolHTTPKey, error)
 	GetUsageLogByID(ctx context.Context, id uuid.UUID) (GetUsageLogByIDRow, error)
+	GetUsagePricingContext(ctx context.Context, arg GetUsagePricingContextParams) (GetUsagePricingContextRow, error)
 	GetUserByEmail(ctx context.Context, email string) (GratiaUser, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (GratiaUser, error)
 	GetUserGroupByID(ctx context.Context, id uuid.UUID) (GratiaUserGroup, error)
@@ -633,6 +634,7 @@ type Querier interface {
 	SealLLMProviderAPIKey(ctx context.Context, arg SealLLMProviderAPIKeyParams) error
 	SetAgentAvatarStorageKey(ctx context.Context, arg SetAgentAvatarStorageKeyParams) (GratiaAgent, error)
 	SetAgentChannelKey(ctx context.Context, arg SetAgentChannelKeyParams) (GratiaAgentChannel, error)
+	SetAgentCostCenter(ctx context.Context, arg SetAgentCostCenterParams) (GratiaAgent, error)
 	SetAgentEnabled(ctx context.Context, arg SetAgentEnabledParams) (GratiaAgent, error)
 	SetAgentLLMByIndicator(ctx context.Context, arg SetAgentLLMByIndicatorParams) (int64, error)
 	SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiveVersionNumberParams) (GratiaAgent, error)

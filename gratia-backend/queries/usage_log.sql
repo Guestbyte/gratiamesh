@@ -1,10 +1,21 @@
 -- name: InsertUsageLog :one
 INSERT INTO gratia.usage_log (
     user_id, llm_id, provider_id, model, operation, tokens_in, tokens_out,
-    latency_ms, metadata, status_code, source, agent_id
+    latency_ms, metadata, status_code, source, agent_id, cost_estimate, run_id, cost_center
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 RETURNING *;
+
+-- name: GetUsagePricingContext :one
+SELECT
+    COALESCE(a.cost_center, '')::text AS cost_center,
+    COALESCE(l.provider, '')::text AS provider,
+    COALESCE(l.model_name, '')::text AS model_name,
+    COALESCE(l.name, '')::text AS llm_name,
+    COALESCE((SELECT s.model_prices FROM gratia.app_settings s LIMIT 1), '{}'::jsonb)::jsonb AS model_prices
+FROM (SELECT 1) one
+LEFT JOIN gratia.agents a ON a.id = sqlc.narg('agent_id')::uuid
+LEFT JOIN gratia.llms l ON l.id = COALESCE(sqlc.narg('llm_id')::uuid, a.llm_id);
 
 -- name: ListRecentUsageLog :many
 SELECT ul.*, u.email AS user_email, u.name AS user_name
