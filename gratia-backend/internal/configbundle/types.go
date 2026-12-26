@@ -31,7 +31,6 @@ const (
 	TypeKnowledge      ResourceType = "knowledge"
 	TypeDatasources    ResourceType = "datasources"
 	TypeDataRetrievers ResourceType = "data_retrievers"
-	TypeDataAgents     ResourceType = "data_agents"
 )
 
 // AllResourceTypes is the MVP exportable catalog (gold catalog excluded — D12).
@@ -46,7 +45,6 @@ var AllResourceTypes = []ResourceType{
 	TypeKnowledge,
 	TypeDatasources,
 	TypeDataRetrievers,
-	TypeDataAgents,
 }
 
 // Scope selects which definitions to include in an export.
@@ -83,7 +81,6 @@ type ManifestComponents struct {
 	Knowledge      []string `yaml:"knowledge,omitempty" json:"knowledge,omitempty"`
 	Datasources    []string `yaml:"datasources,omitempty" json:"datasources,omitempty"`
 	DataRetrievers []string `yaml:"data_retrievers,omitempty" json:"data_retrievers,omitempty"`
-	DataAgents     []string `yaml:"data_agents,omitempty" json:"data_agents,omitempty"`
 }
 
 // Meta is generated at export time (not round-tripped as source of truth).
@@ -109,7 +106,6 @@ type Bundle struct {
 	Knowledge      []KnowledgeDef
 	Datasources    []DatasourceDef
 	DataRetrievers []DataRetrieverDef
-	DataAgents     []DataAgentDef
 }
 
 // AppSettingsDef is the singleton settings snapshot (no avatar BYTEA).
@@ -300,15 +296,3 @@ type DataRetrieverDef struct {
 	CronExpression      string   `yaml:"cron_expression,omitempty" json:"cron_expression,omitempty"`
 }
 
-// DataAgentDef is a portable data agent.
-type DataAgentDef struct {
-	Indicator          string                 `yaml:"indicator" json:"indicator"`
-	Name               string                 `yaml:"name" json:"name"`
-	Description        string                 `yaml:"description,omitempty" json:"description,omitempty"`
-	SourceType         string                 `yaml:"source_type" json:"source_type"`
-	SourceConfig       map[string]interface{} `yaml:"source_config,omitempty" json:"source_config,omitempty"`
-	LLMName            string                 `yaml:"llm,omitempty" json:"llm,omitempty"`
-	SQLValidatorConfig map[string]interface{} `yaml:"sql_validator_config,omitempty" json:"sql_validator_config,omitempty"`
-	Enabled            bool                   `yaml:"enabled" json:"enabled"`
-	HasSecret          bool                   `yaml:"has_secret,omitempty" json:"has_secret,omitempty"`
-}

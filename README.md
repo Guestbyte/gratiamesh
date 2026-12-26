@@ -232,3 +232,12 @@ Optional paid offerings are **services** (install, hardening, support, managed h
 ## Status
 
 GratiaMesh is under active development. See what works today and what is next in [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) and [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md).
+
+## Live SQL Access (SQL Data Products & Direct SQL)
+
+GratiaMesh supports governed read-only SQL over PostgreSQL Connections in two modes (0 DB migrations):
+
+- **Mode A — SQL Data Products (recommended):** Discover tables/views from a Postgres Connection (`POST /api/v1/datasources/{id}/discover-data-products` or `gratiamesh connections discover-dp`), review PII/Glossary/RLS, certify to `production`, and bind to agents via `data_product_ids` (`query_data_products`).
+- **Mode B — Direct SQL Connections:** Bind a Postgres Connection directly on an agent via `context_policy.sql_connections` (`gratiamesh agents sql-connections set`), inheriting certified DP PII/RLS when present or applying heuristic PII masking by default.
+
+See `docs/PLAN_SQL_DATA_TOOL.md` and `docs/UC_09_SQL_DATA_OPS.md` for full architecture, security controls, and UAT scenarios.

@@ -648,7 +648,7 @@
     },
     {
       "name": "gm_update_agent",
-      "description": "Update agent fields (patch): name, agent_type, description, system_prompt, temperature, enabled, llm_id/llm_name, clear_llm, knowledge_ids, chat_memory_limit. Indicator is immutable. Requires confirm=true. Admin.",
+      "description": "Update agent fields (patch): name, agent_type, description, system_prompt, temperature, enabled, llm_id/llm_name, clear_llm, knowledge_ids, chat_memory_limit, context_policy (incl. sql_connections). Indicator is immutable. Requires confirm=true. Admin.",
       "enabled": true,
       "config": {
         "action": "agents.update",
@@ -700,6 +700,10 @@
             },
             "confirm": {
               "type": "boolean"
+            },
+            "context_policy": {
+              "type": "object",
+              "description": "Optional agent context_policy JSONB (progress_narration, sql_connections [{datasource_id, schemas, tables, statement_timeout_ms, max_rows, max_response_bytes, rate_per_min}], sql_rate_per_min, sql_max_calls_per_turn, max_tool_result_chars, tool_retrieval)."
             }
           },
           "required": [
@@ -2740,7 +2744,7 @@
     },
     {
       "name": "gm_update_datasource",
-      "description": "Update Connection (datasource) by id or name (new_name, kind, config; secrets merged). confirm=true. Admin.",
+      "description": "Update Connection (datasource) by id or name (new_name, kind, config, sql_access; secrets merged). confirm=true. Admin.",
       "enabled": true,
       "config": {
         "action": "datasources.update",
@@ -2764,6 +2768,10 @@
             },
             "confirm": {
               "type": "boolean"
+            },
+            "sql_access": {
+              "type": "object",
+              "description": "Optional SQL access config merged into config.sql_access (enabled, allowed_schemas, statement_timeout_ms, connect_timeout_ms, lock_timeout_ms, max_rows, max_response_bytes, max_cell_chars, rate_per_min, max_concurrent, heuristic_pii)."
             }
           },
           "required": [
@@ -2819,6 +2827,40 @@
           "required": [
             "confirm"
           ]
+        }
+      }
+    },
+    {
+      "name": "gm_discover_datasource_data_products",
+      "description": "Introspect a Postgres Connection and create/update candidate sql_query Data Products (in_review). Supports dry_run=true preview without confirm; creating candidates requires confirm=true. Admin.",
+      "enabled": true,
+      "config": {
+        "action": "datasources.discover_dp",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "schemas": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "include_views": {
+              "type": "boolean"
+            },
+            "dry_run": {
+              "type": "boolean"
+            },
+            "confirm": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },

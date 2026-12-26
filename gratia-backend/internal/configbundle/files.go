@@ -46,7 +46,6 @@ func BuildBundle(inv Inventory, scope Scope, mode SecretsMode, gratiaVersion str
 		Knowledge:      inv.Knowledge,
 		Datasources:    inv.Datasources,
 		DataRetrievers: inv.DataRetrievers,
-		DataAgents:     inv.DataAgents,
 	}
 	b.Manifest.Components = buildComponentList(b)
 	return b, nil
@@ -83,9 +82,6 @@ func buildComponentList(b *Bundle) ManifestComponents {
 	}
 	for _, x := range b.DataRetrievers {
 		c.DataRetrievers = append(c.DataRetrievers, path.Join("data_retrievers", safeFile(x.Name)+".yaml"))
-	}
-	for _, x := range b.DataAgents {
-		c.DataAgents = append(c.DataAgents, path.Join("data_agents", safeFile(x.Indicator)+".yaml"))
 	}
 	return c
 }
@@ -188,11 +184,6 @@ func Files(b *Bundle) (map[string][]byte, error) {
 	}
 	for _, x := range b.DataRetrievers {
 		if err := put(path.Join("data_retrievers", safeFile(x.Name)+".yaml"), x); err != nil {
-			return nil, err
-		}
-	}
-	for _, x := range b.DataAgents {
-		if err := put(path.Join("data_agents", safeFile(x.Indicator)+".yaml"), x); err != nil {
 			return nil, err
 		}
 	}

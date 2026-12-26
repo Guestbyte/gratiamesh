@@ -127,6 +127,8 @@ func BuildToolset(
 			writableDPIDs, _ = resourceacl.WritableDataProductIDs(ctx, queries, visibleDPIDs)
 		}
 	}
+	ctxPolicy, _ := contextpolicy.Parse(primary.ContextPolicy)
+	hasModeASQL := false
 	if len(visibleDPIDs) > 0 || len(primary.GlossaryIds) > 0 {
 		catDeps := tools.CatalogToolDeps{
 			Queries:                queries,
@@ -136,6 +138,25 @@ func BuildToolset(
 		}
 		toolList = append(toolList, tools.CatalogTools(catDeps)...)
 		toolList = append(toolList, tools.RecordTools(catDeps)...)
+		if sqlModeATools := tools.SQLDataProductTools(ctx, tools.SQLDataProductToolDeps{
+			Queries:        queries,
+			AgentID:        primary.ID,
+			DataProductIDs: visibleDPIDs,
+			PIIPolicy:      primary.PiiPolicy,
+			ContextPolicy:  ctxPolicy,
+		}); len(sqlModeATools) > 0 {
+			hasModeASQL = true
+			toolList = append(toolList, sqlModeATools...)
+		}
+	}
+	if queries != nil && ctxPolicy != nil && len(ctxPolicy.SQLConnections) > 0 {
+		toolList = append(toolList, tools.DirectSQLTools(ctx, tools.DirectSQLToolDeps{
+			Queries:       queries,
+			AgentID:       primary.ID,
+			PIIPolicy:     primary.PiiPolicy,
+			ContextPolicy: ctxPolicy,
+			HasModeA:      hasModeASQL,
+		})...)
 	}
 
 	if queries != nil {

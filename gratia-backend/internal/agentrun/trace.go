@@ -37,7 +37,8 @@ type persistedToolHit struct {
 	Backend    string `json:"backend,omitempty"`
 	ToolType   string `json:"tool_type,omitempty"`
 	MCPServer  string `json:"mcp_server,omitempty"`
-	MCPCommand string `json:"mcp_command,omitempty"`
+	MCPCommand string               `json:"mcp_command,omitempty"`
+	SQL        *agents.SQLTraceMeta `json:"sql,omitempty"`
 }
 
 // persistedCitation keeps a short redacted snippet for Try/Runs Details.
@@ -117,6 +118,7 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 			ToolType:   truncateTraceText(hit.ToolType, maxTraceName),
 			MCPServer:  truncateTraceText(hit.MCPServer, maxTraceName),
 			MCPCommand: truncateTraceText(hit.MCPCommand, maxTraceName),
+			SQL:        sanitizeSQLTrace(hit.SQL),
 		})
 	}
 	if len(hits) > maxTraceHits {
@@ -307,4 +309,14 @@ func classifyRunError(err error) string {
 	default:
 		return "unknown"
 	}
+}
+
+func sanitizeSQLTrace(m *agents.SQLTraceMeta) *agents.SQLTraceMeta {
+	if m == nil {
+		return nil
+	}
+	cp := *m
+	cp.SQL = truncateTraceText(redactTraceText(cp.SQL), maxTraceText)
+	cp.DatasourceName = truncateTraceText(cp.DatasourceName, maxTraceName)
+	return &cp
 }

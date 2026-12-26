@@ -70,3 +70,26 @@ func TestPostgresDSNEscapesConnectionFields(t *testing.T) {
 		t.Fatalf("statement_timeout=%q, want 5000ms", parsed.RuntimeParams["statement_timeout"])
 	}
 }
+
+func TestSelfDBGuard(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://gratia:secret@postgres:5432/gratia_prod?sslmode=disable")
+	t.Setenv("GRATIA_DATASOURCE_ALLOW_SELF_DB", "")
+	if err := SelfDBGuard("postgres", 5432, "gratia_prod"); err == nil {
+		t.Fatal("expected SelfDBGuard to block Gratia internal DB")
+	}
+	if err := SelfDBGuard("postgres", 5432, "meridian_demo"); err != nil {
+		t.Fatalf("expected separate DB meridian_demo on same server to pass, got %v", err)
+	}
+	t.Setenv("GRATIA_DATASOURCE_ALLOW_SELF_DB", "true")
+	if err := SelfDBGuard("postgres", 5432, "gratia_prod"); err != nil {
+		t.Fatalf("expected operator override to allow self DB, got %v", err)
+	}
+}
+
+func TestAllowedPrivateHosts(t *testing.T) {
+	t.Setenv("GRATIA_DATASOURCE_ALLOWED_PRIVATE_HOSTS", "postgres:5432, 10.0.0.5")
+	got := AllowedPrivateHosts()
+	if len(got) != 2 || got[0] != "postgres:5432" || got[1] != "10.0.0.5" {
+		t.Fatalf("unexpected AllowedPrivateHosts: %+v", got)
+	}
+}

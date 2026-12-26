@@ -31,6 +31,11 @@ func NewRateLimiter(limit int, window time.Duration) *RateLimiter {
 // Expired buckets are evicted, and the map is hard-capped at maxTracked live
 // buckets (least-recently-active evicted when the cap is hit), so distinct
 // source IPs cannot grow the map unbounded over the process lifetime.
+// Allow checks and records one hit for key in the sliding window.
+func (rl *RateLimiter) Allow(key string) bool {
+	return rl.allow(key, time.Now())
+}
+
 func (rl *RateLimiter) allow(key string, now time.Time) bool {
 	rl.mu.Lock()
 	times := rl.requests[key]

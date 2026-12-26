@@ -99,3 +99,22 @@ func contains(s, sub string) bool {
 	}
 	return false
 }
+
+func TestParseSQLConnectionsPreservesOtherFields(t *testing.T) {
+	raw := []byte(`{"progress_narration":{"mode":"conversational","style":"chat_bubbles"},"sql_connections":[{"datasource_id":"11111111-1111-1111-1111-111111111111","schemas":["meridian"],"max_rows":50}],"sql_rate_per_min":30}`)
+	p, err := Parse(raw)
+	if err != nil {
+		t.Fatalf("Parse failed: %v", err)
+	}
+	if p.PruneToolResultsAfterRounds != 2 || p.ProgressMode() != ProgressModeConversational || len(p.SQLConnections) != 1 || p.SQLConnections[0].Schemas[0] != "meridian" || p.SQLRatePerMin != 30 {
+		t.Fatalf("unexpected policy: %+v", p)
+	}
+	// Reject empty schemas
+	if _, err := Parse([]byte(`{"sql_connections":[{"datasource_id":"11111111-1111-1111-1111-111111111111","schemas":[]}]}`)); err == nil {
+		t.Fatal("expected error for empty schemas")
+	}
+	// Reject forbidden system schema
+	if _, err := Parse([]byte(`{"sql_connections":[{"datasource_id":"11111111-1111-1111-1111-111111111111","schemas":["gratia"]}]}`)); err == nil {
+		t.Fatal("expected error for forbidden schema gratia")
+	}
+}

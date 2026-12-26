@@ -11,6 +11,7 @@ import (
 	"gratia/internal/hitlgate"
 	"gratia/internal/llmgateway"
 	"gratia/internal/runstep"
+	"gratia/internal/sqlaccess"
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/go-chi/chi/v5/middleware"
@@ -80,6 +81,7 @@ func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Op
 		scope.RequestID = reqID
 	}
 	ctx = agents.WithToolInvocationScope(ctx, scope)
+	ctx = sqlaccess.WithTurnCounter(ctx)
 	if err := hitlgate.CheckPII(ctx, queries, agent); err != nil {
 		return Result{AgentIndicator: agent.Indicator}, err
 	}

@@ -231,3 +231,114 @@ func pinnedSafeDialContextWithAllowedHosts(fallback dialContextFunc, allowed map
 		return nil, fmt.Errorf("no safe address for host %q", host)
 	}
 }
+
+// IsAlwaysBlockedIP reports IPs that are never safe to dial for datasource
+// connections even when the hostname is in an explicit private-host allowlist:
+// loopback, link-local, cloud metadata (169.254.x.x), and unspecified.
+func IsAlwaysBlockedIP(ip net.IP) bool {
+	if ip == nil {
+		return true
+	}
+	if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+		return true
+	}
+	if ip4 := ip.To4(); ip4 != nil && ip4[0] == 169 && ip4[1] == 254 {
+		return true
+	}
+	return false
+}
+
+// AssertSafeHostWithAllowedPrivateHosts validates host[:port] allowing RFC1918/CGNAT
+// private IPs only when host (or host:port) is explicitly listed in endpoints.
+// Loopback, link-local, metadata, and unspecified addresses remain blocked.
+func AssertSafeHostWithAllowedPrivateHosts(host, port string, endpoints []string) error {
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return fmt.Errorf("missing host")
+	}
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		host = h
+		if port == "" {
+			port = p
+		}
+	}
+	lower := strings.ToLower(host)
+	if lower == "localhost" || strings.HasSuffix(lower, ".localhost") || lower == "0.0.0.0" || lower == "::" || lower == "[::]" {
+		return fmt.Errorf("blocked host %q", host)
+	}
+	allowed := normalizeAllowedEndpoints(endpoints)
+	allowPrivate := allowedPrivateEndpoint(host, port, allowed)
+	checkIP := func(ip net.IP) error {
+		if allowPrivate {
+			if IsAlwaysBlockedIP(ip) {
+				return fmt.Errorf("blocked IP %s for host %q", ip.String(), host)
+			}
+			return nil
+		}
+		if IsBlockedIP(ip) {
+			return fmt.Errorf("blocked IP %s for host %q", ip.String(), host)
+		}
+		return nil
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return checkIP(ip)
+	}
+	ips, err := net.LookupIP(host)
+	if err != nil {
+		return fmt.Errorf("DNS lookup failed: %w", err)
+	}
+	if len(ips) == 0 {
+		return fmt.Errorf("DNS lookup returned no addresses for %q", host)
+	}
+	for _, ip := range ips {
+		if err := checkIP(ip); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SafeDialContextWithAllowedPrivateHosts returns a dialer that resolves and pins
+// IPs per dial, permitting RFC1918/CGNAT private IPs only for endpoints listed in
+// endpoints while still blocking loopback, link-local, metadata, and unspecified IPs.
+func SafeDialContextWithAllowedPrivateHosts(endpoints []string) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	allowed := normalizeAllowedEndpoints(endpoints)
+	base := (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second}).DialContext
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		lower := strings.ToLower(strings.TrimSpace(host))
+		if lower == "localhost" || strings.HasSuffix(lower, ".localhost") || lower == "0.0.0.0" || lower == "::" || lower == "[::]" {
+			return nil, fmt.Errorf("blocked host %q", host)
+		}
+		allowPrivate := allowedPrivateEndpoint(host, port, allowed)
+		ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil {
+			return nil, fmt.Errorf("DNS lookup failed: %w", err)
+		}
+		var dialErr error
+		for _, ipa := range ips {
+			if allowPrivate {
+				if IsAlwaysBlockedIP(ipa.IP) {
+					dialErr = fmt.Errorf("blocked IP %s for host %q", ipa.IP.String(), host)
+					continue
+				}
+			} else if IsBlockedIP(ipa.IP) {
+				dialErr = fmt.Errorf("blocked IP %s for host %q", ipa.IP.String(), host)
+				continue
+			}
+			conn, err := base(ctx, network, net.JoinHostPort(ipa.IP.String(), port))
+			if err != nil {
+				dialErr = err
+				continue
+			}
+			return conn, nil
+		}
+		if dialErr != nil {
+			return nil, dialErr
+		}
+		return nil, fmt.Errorf("no safe address for host %q", host)
+	}
+}

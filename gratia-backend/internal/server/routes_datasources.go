@@ -82,6 +82,10 @@ func (s *Server) registerDatasourceRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodPost, "/api/v1/datasources/{id}/discover-data-products", deps.withPerm("datasources.read")(deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.DiscoverDatasourceDataProducts))), &docs.Route{
+		Summary: "Discover candidate SQL data products from a Postgres connection",
+		Tags:    []string{"datasources", "data-products"},
+	})
 	s.registerRoute(http.MethodPost, "/api/v1/datasources/{id}/probe", deps.withPerm("datasources.probe")(http.HandlerFunc(handlers.ProbeDatasource)), &docs.Route{
 		Summary:     "Probar datasource",
 		Description: "Verifica conectividad del datasource.",

@@ -162,16 +162,6 @@ func ParseFiles(files map[string][]byte) (*Bundle, error) {
 	}); err != nil {
 		return nil, err
 	}
-	if err := loadDir("data_agents", func(body []byte) error {
-		var d DataAgentDef
-		if err := yaml.Unmarshal(body, &d); err != nil {
-			return err
-		}
-		b.DataAgents = append(b.DataAgents, d)
-		return nil
-	}); err != nil {
-		return nil, err
-	}
 	return b, nil
 }
 
@@ -201,6 +191,5 @@ func BundleToInventory(b *Bundle) Inventory {
 		Knowledge:      append([]KnowledgeDef(nil), b.Knowledge...),
 		Datasources:    append([]DatasourceDef(nil), b.Datasources...),
 		DataRetrievers: append([]DataRetrieverDef(nil), b.DataRetrievers...),
-		DataAgents:     append([]DataAgentDef(nil), b.DataAgents...),
 	}
 }

@@ -95,9 +95,6 @@ func ApplyReplacements(inv *Inventory, reps []Replacement) int {
 	for i := range inv.Datasources {
 		replaceMap(inv.Datasources[i].Config)
 	}
-	for i := range inv.DataAgents {
-		replaceMap(inv.DataAgents[i].SourceConfig)
-	}
 	return n
 }
 

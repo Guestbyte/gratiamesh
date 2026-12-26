@@ -196,6 +196,9 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 					for k, v := range recordSchemaSummary(dp) {
 						item[k] = v
 					}
+					for k, v := range sqlSchemaSummary(dp) {
+						item[k] = v
+					}
 					items = append(items, item)
 				}
 			}
@@ -291,4 +294,44 @@ func nullUUIDString(id uuid.NullUUID) any {
 		return id.UUID.String()
 	}
 	return nil
+}
+
+// sqlSchemaSummary exposes live SQL relation metadata, columns, glossary links, and FKs for sql_query DPs.
+func sqlSchemaSummary(dp db.GratiaDataProduct) map[string]any {
+	srcCfg, err := dataproducts.ParseSQLSourceConfig(dp)
+	if err != nil {
+		return nil
+	}
+	out := map[string]any{
+		"source_type":   "sql_query",
+		"datasource_id": srcCfg.DatasourceID,
+		"relation":      srcCfg.RelationKey(),
+		"relation_kind": srcCfg.RelationKind,
+	}
+	schema, err := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+	if err != nil {
+		return out
+	}
+	if len(schema.PrimaryKey) > 0 {
+		out["primary_key"] = schema.PrimaryKey
+	}
+	cols := make([]map[string]any, 0, len(schema.Fields))
+	for _, f := range schema.Fields {
+		c := map[string]any{"name": strings.ToLower(f.Name), "type": f.Type}
+		if f.Description != "" {
+			c["description"] = f.Description
+		}
+		if f.PIIHandling != "" {
+			c["pii_handling"] = f.PIIHandling
+		}
+		if f.GlossaryTerm != "" {
+			c["glossary_term"] = f.GlossaryTerm
+		}
+		if f.Ref != "" {
+			c["ref"] = f.Ref
+		}
+		cols = append(cols, c)
+	}
+	out["columns"] = cols
+	return out
 }

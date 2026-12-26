@@ -38,7 +38,6 @@ var legacyAdminUIPaths = map[string]string{
 	"/agents":          "/admin/build/agents/",
 	"/llms":            "/admin/build/models/",
 	"/tools":           "/admin/build/tools/",
-	"/data-agents":     "/admin/build/data-agents/",
 	"/playground":      "/admin/build/playground/",
 	"/chat":            "/admin/build/playground/",
 	"/admin/sandboxes": "/admin/build/sandboxes/",

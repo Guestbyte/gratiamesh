@@ -79,3 +79,15 @@ func TestMetaKeepsProgressStyle(t *testing.T) {
 		t.Fatalf("style lost in Meta: %#v", meta)
 	}
 }
+
+func TestFallbackProgressLabel_SQLModes(t *testing.T) {
+	if got := FallbackProgressLabel("es", "query_data_products", ""); got != "Consultando los datos certificados…" {
+		t.Fatalf("Mode A label = %q", got)
+	}
+	if got := FallbackProgressLabel("es", "query_sql_connection_meridian", ""); got != "Consultando la base de datos…" {
+		t.Fatalf("Mode B query label = %q", got)
+	}
+	if got := FallbackProgressLabel("es", "inspect_sql_schema_meridian", ""); got != "Revisando la estructura de la base de datos…" {
+		t.Fatalf("Mode B inspect label = %q", got)
+	}
+}

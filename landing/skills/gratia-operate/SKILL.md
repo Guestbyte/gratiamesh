@@ -58,3 +58,9 @@ command -v gratiamesh && gratiamesh version --server "$BASE" || true
 ```
 
 Then authenticate and `GET /api/v1/auth/me` (CLI: `gratiamesh auth whoami`). Report version, identity, and whether this session will use CLI or REST.
+
+## SQL Connections, SQL Data Products (Mode A) & Direct SQL (Mode B)
+
+- **Mode A (recommended):** Configure `config.sql_access` on a Postgres Connection (`enabled: true`, `allowed_schemas`), run `gratiamesh connections discover-dp <conn> --schemas <schema>` to create candidate `sql_query` Data Products (`in_review`), review PII/Glossary/RLS, certify to `production`, and bind to an agent via `data_product_ids`. The agent queries live via `list_certified_objects` + `query_data_products`.
+- **Mode B (direct SQL without DP):** Bind a Postgres Connection in `agents.context_policy.sql_connections` (`gratiamesh agents sql-connections set <agent> --datasource <conn> --schemas <schema>`). Exposes `inspect_sql_schema_<conn>` and `query_sql_connection_<conn>`. Tables that already have a certified SQL DP inherit its PII/RLS automatically; others apply heuristic PII masking by default.
+- **Traces:** Every SQL execution records structured `sql` metadata (`mode`, normalized SQL, `sql_sha256`, `row_count`, `truncated`, `duration_ms`, `pii_masked_cols`, `rls_applied`, `error_code`) inside `GET /api/v1/agent-runs/{id}/trace`.

@@ -43,6 +43,18 @@ type ProgressNarration struct {
 	MaxUpdates int    `json:"max_updates,omitempty"`
 }
 
+// SQLConnectionBinding links an agent directly to a SQL Connection (Mode B,
+// stored in agents.context_policy.sql_connections). Schemas is mandatory.
+type SQLConnectionBinding struct {
+	DatasourceID       string   `json:"datasource_id"`
+	Schemas            []string `json:"schemas"`
+	Tables             []string `json:"tables,omitempty"`
+	StatementTimeoutMs int      `json:"statement_timeout_ms,omitempty"`
+	MaxRows            int      `json:"max_rows,omitempty"`
+	MaxResponseBytes   int      `json:"max_response_bytes,omitempty"`
+	RatePerMin         int      `json:"rate_per_min,omitempty"`
+}
+
 // Policy is stored in agents.context_policy JSONB.
 type Policy struct {
 	MaxToolResultChars          int      `json:"max_tool_result_chars,omitempty"`
@@ -54,7 +66,10 @@ type Policy struct {
 	ToolCore                    []string `json:"tool_core,omitempty"`
 	ToolTopK                    int      `json:"tool_top_k,omitempty"`
 	SummarizeMode               string             `json:"summarize_mode,omitempty"` // extractive|llm
-	ProgressNarration           *ProgressNarration `json:"progress_narration,omitempty"`
+	ProgressNarration           *ProgressNarration     `json:"progress_narration,omitempty"`
+	SQLConnections              []SQLConnectionBinding `json:"sql_connections,omitempty"`
+	SQLRatePerMin               int                    `json:"sql_rate_per_min,omitempty"`
+	SQLMaxCallsPerTurn          int                    `json:"sql_max_calls_per_turn,omitempty"`
 }
 
 // Parse decodes JSONB. Empty/null → defaults with retrieval off.
@@ -166,6 +181,60 @@ func Normalize(p *Policy) (*Policy, error) {
 		default:
 			return nil, fmt.Errorf("progress_narration.mode must be off|deterministic|conversational")
 		}
+	}
+	if out.SQLRatePerMin < 0 {
+		return nil, fmt.Errorf("sql_rate_per_min must be >= 0")
+	}
+	if out.SQLMaxCallsPerTurn < 0 {
+		return nil, fmt.Errorf("sql_max_calls_per_turn must be >= 0")
+	}
+	if len(out.SQLConnections) > 0 {
+		cleaned := make([]SQLConnectionBinding, 0, len(out.SQLConnections))
+		seenDS := map[string]bool{}
+		for i, b := range out.SQLConnections {
+			b.DatasourceID = strings.TrimSpace(b.DatasourceID)
+			if b.DatasourceID == "" {
+				return nil, fmt.Errorf("sql_connections[%d].datasource_id is required", i)
+			}
+			if seenDS[b.DatasourceID] {
+				return nil, fmt.Errorf("duplicate sql_connections datasource_id %q", b.DatasourceID)
+			}
+			seenDS[b.DatasourceID] = true
+			var schemas []string
+			seenS := map[string]bool{}
+			for _, s := range b.Schemas {
+				ns := strings.ToLower(strings.TrimSpace(s))
+				if ns == "" || seenS[ns] {
+					continue
+				}
+				if ns == "pg_catalog" || ns == "information_schema" || ns == "pg_toast" || ns == "gratia" || ns == "gratia_records" {
+					return nil, fmt.Errorf("sql_connections[%d].schemas: forbidden system schema %q", i, ns)
+				}
+				seenS[ns] = true
+				schemas = append(schemas, ns)
+			}
+			if len(schemas) == 0 {
+				return nil, fmt.Errorf("sql_connections[%d].schemas must contain at least one schema", i)
+			}
+			b.Schemas = schemas
+			if len(b.Tables) > 0 {
+				var tables []string
+				seenT := map[string]bool{}
+				for _, tbl := range b.Tables {
+					nt := strings.ToLower(strings.TrimSpace(tbl))
+					if nt != "" && !seenT[nt] {
+						seenT[nt] = true
+						tables = append(tables, nt)
+					}
+				}
+				b.Tables = tables
+			}
+			if b.StatementTimeoutMs < 0 || b.MaxRows < 0 || b.MaxResponseBytes < 0 || b.RatePerMin < 0 {
+				return nil, fmt.Errorf("sql_connections[%d] limits must be >= 0", i)
+			}
+			cleaned = append(cleaned, b)
+		}
+		out.SQLConnections = cleaned
 	}
 	return &out, nil
 }

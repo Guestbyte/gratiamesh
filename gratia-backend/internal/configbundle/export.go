@@ -56,9 +56,6 @@ func (e *Exporter) LoadInventory(ctx context.Context) (Inventory, error) {
 	if err := e.loadDataRetrievers(ctx, &inv); err != nil {
 		return Inventory{}, err
 	}
-	if err := e.loadDataAgents(ctx, &inv); err != nil {
-		return Inventory{}, err
-	}
 	if err := e.loadAgents(ctx, &inv); err != nil {
 		return Inventory{}, err
 	}
@@ -429,46 +426,6 @@ func (e *Exporter) loadDataRetrievers(ctx context.Context, inv *Inventory) error
 			Recursive:           row.Recursive,
 			CronExpression:      textStr(row.CronExpression),
 		})
-	}
-	return nil
-}
-
-func (e *Exporter) loadDataAgents(ctx context.Context, inv *Inventory) error {
-	llmByID := map[uuid.UUID]string{}
-	llms, err := e.Q.ListLLMs(ctx)
-	if err != nil {
-		return fmt.Errorf("configbundle: llms for data_agents: %w", err)
-	}
-	for _, l := range llms {
-		llmByID[l.ID] = l.Name
-	}
-	offset := int32(0)
-	for {
-		rows, err := e.Q.ListDataAgents(ctx, db.ListDataAgentsParams{Limit: listPageSize, Offset: offset})
-		if err != nil {
-			return fmt.Errorf("configbundle: data_agents: %w", err)
-		}
-		if len(rows) == 0 {
-			break
-		}
-		for _, row := range rows {
-			_, has := RedactDatasourceConfig(row.SourceConfig)
-			inv.DataAgents = append(inv.DataAgents, DataAgentDef{
-				Indicator:          row.Indicator,
-				Name:               row.Name,
-				Description:        textStr(row.Description),
-				SourceType:         row.SourceType,
-				SourceConfig:       BytesToMap(row.SourceConfig),
-				LLMName:            llmByID[row.LLMID],
-				SQLValidatorConfig: BytesToMap(row.SQLValidatorConfig),
-				Enabled:            row.Enabled,
-				HasSecret:          has,
-			})
-		}
-		if int32(len(rows)) < listPageSize {
-			break
-		}
-		offset += listPageSize
 	}
 	return nil
 }

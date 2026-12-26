@@ -103,3 +103,12 @@ curl -fsS "$BASE/v1/responses" -H "$AUTH" -H 'Content-Type: application/json' \
 | 503 | Database unavailable — retry after `/health` |
 
 Never dump response bodies that contain `api_key`, `password`, or vault payloads into the transcript. Redact.
+
+## SQL Connections & SQL Data Products
+
+- `POST /api/v1/datasources/{id}/probe` — Test connection connectivity.
+- `PUT /api/v1/datasources/{id}` — Configure `config.sql_access` (`enabled`, `allowed_schemas`, `connect_timeout_ms`, `statement_timeout_ms`, `lock_timeout_ms`, `max_rows`, `max_response_bytes`, `max_cell_chars`, `rate_per_min`, `max_concurrent`, `heuristic_pii`).
+- `POST /api/v1/datasources/{id}/discover-data-products` — Body `{"schemas":["meridian"],"include_views":true,"dry_run":false}`. Introspects Postgres tables/views and idempotently creates/updates `in_review` `sql_query` Data Products.
+- `POST /api/v1/knowledge/catalog/products/{pid}/test-query` — Body `{"sql":"...","limit":5}`. Runs read-only preview with caller PII/RLS and returns `{"result":{columns,rows,...},"trace":{...}}`.
+- `PUT /api/v1/agents/{id}` — Bind Mode A via `data_product_ids` (production DPs) and/or Mode B via `context_policy.sql_connections`.
+- `GET /api/v1/agent-runs/{id}/trace` — Tool calls include `sql` (`SQLTraceMeta`) when a SQL tool ran.

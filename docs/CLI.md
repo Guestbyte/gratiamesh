@@ -209,3 +209,26 @@ gratiamesh api POST /api/v1/knowledge/ID/search -d '{"query":"foo","limit":5}'
 4. Job IDs are numeric; UUID/name for everything else.
 5. Prefer `-o json` when chaining.
 6. Beyond shortcuts: `gratiamesh api` (providers/keys, backup, etc.).
+
+## Connections & SQL Data Products
+
+```bash
+# Probe a Connection
+gratiamesh connections probe meridian-sql --server "$BASE"
+
+# Read or configure config.sql_access on a Postgres Connection
+gratiamesh connections sql-access get meridian-sql --server "$BASE" -o json
+gratiamesh connections sql-access set meridian-sql -d '{"enabled":true,"allowed_schemas":["meridian"],"max_rows":100,"statement_timeout_ms":5000}' --server "$BASE"
+
+# Discover tables/views and create candidate sql_query Data Products (in_review)
+gratiamesh connections discover-dp meridian-sql --schemas meridian --include-views --dry-run --server "$BASE" -o json
+gratiamesh connections discover-dp meridian-sql --schemas meridian --include-views --server "$BASE" -o json
+
+# Test a read-only preview query on a sql_query Data Product (applies caller PII/RLS)
+gratiamesh data-products test-query meridian_sql_meridian_claims --sql "SELECT claim_id, status FROM meridian.claims LIMIT 5" --server "$BASE" -o json
+
+# Manage Mode B direct SQL Connection bindings on an agent
+gratiamesh agents sql-connections list support-hub --server "$BASE" -o json
+gratiamesh agents sql-connections set support-hub --datasource meridian-sql --schemas meridian --max-rows 100 --timeout-ms 5000 --rate-per-min 20 --server "$BASE"
+gratiamesh agents sql-connections remove support-hub --datasource meridian-sql --server "$BASE"
+```

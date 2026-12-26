@@ -148,9 +148,6 @@ func ApplyImport(ctx context.Context, q *db.Queries, inv Inventory, mode Secrets
 	if err := applyAgents(ctx, q, inv.Agents); err != nil {
 		return err
 	}
-	if err := applyDataAgents(ctx, q, inv.DataAgents, mode); err != nil {
-		return err
-	}
 	if inv.AppSettings != nil {
 		if err := applyAppSettings(ctx, q, inv.AppSettings); err != nil {
 			return err

@@ -113,6 +113,7 @@ export const prerender = true;
               <td class="g2-cell-muted" x-text="fmtProbed(d)"></td>
               <td class="g2-table__td-actions">
                 <button type="button" class="g2-icon-btn" title="Probe" @click="probe(d)" :disabled="!!probingId" data-testid="v2-datasources-probe">🔌</button>
+                <button type="button" class="g2-icon-btn" x-show="kindOf(d) === 'postgres' || kindOf(d) === 'postgresql'" title="Generar DP candidatos" @click="openDiscoverModal(d)" data-testid="v2-datasources-discover-dp">🧩</button>
                 <button type="button" class="g2-icon-btn" :title="t('common.edit', 'Edit')" @click="openEdit(d)" data-testid="v2-datasources-edit">✏️</button>
                 <button type="button" class="g2-icon-btn g2-icon-btn--danger" :title="t('common.delete', 'Delete')" @click="openDelete(d)" data-testid="v2-datasources-delete">🗑</button>
               </td>
@@ -186,6 +187,57 @@ export const prerender = true;
               <input x-model="form.password" type="password" :placeholder="editing ? t('common.leaveBlankKeep', 'Leave blank to keep current') : t('common.password', 'Password')" class="g2-input" autocomplete="new-password" data-testid="v2-datasources-form-password" />
             </label>
           </div>
+
+          <details x-show="form.kind === 'postgres'" style="margin-top:0.85rem;border:1px solid var(--g2-border);border-radius:var(--g2-radius-md);padding:0.65rem 0.85rem" data-testid="v2-datasources-sql-access">
+            <summary style="cursor:pointer;font-weight:600;font-size:0.9rem">SQL access (Data Products &amp; Direct SQL)</summary>
+            <div class="g2-form-grid" style="margin-top:0.75rem">
+              <label class="g2-field" style="flex-direction:row;align-items:center;gap:0.5rem">
+                <input type="checkbox" x-model="form.sql_enabled" data-testid="v2-datasources-sql-enabled" />
+                <span class="g2-field__label" style="margin:0">Enable read-only SQL access</span>
+              </label>
+              <label class="g2-field" style="flex-direction:row;align-items:center;gap:0.5rem">
+                <input type="checkbox" x-model="form.sql_heuristic_pii" data-testid="v2-datasources-sql-heuristic-pii" />
+                <span class="g2-field__label" style="margin:0">Heuristic PII masking (Direct SQL)</span>
+              </label>
+              <label class="g2-field g2-field--span">
+                <span class="g2-field__label">Allowed schemas (comma-separated)</span>
+                <input x-model="form.sql_allowed_schemas" type="text" placeholder="meridian, analytics" class="g2-input g2-cell-mono" data-testid="v2-datasources-sql-schemas" />
+                <span class="g2-field__hint">Required to discover SQL Data Products or allow Direct SQL. System schemas are always blocked.</span>
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label">Connect timeout (ms)</span>
+                <input x-model="form.sql_connect_timeout_ms" type="number" min="100" max="10000" placeholder="3000" class="g2-input" />
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label">Statement timeout (ms)</span>
+                <input x-model="form.sql_statement_timeout_ms" type="number" min="100" max="30000" placeholder="5000" class="g2-input" />
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label">Lock timeout (ms)</span>
+                <input x-model="form.sql_lock_timeout_ms" type="number" min="100" max="5000" placeholder="1000" class="g2-input" />
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label">Max rows</span>
+                <input x-model="form.sql_max_rows" type="number" min="1" max="1000" placeholder="100" class="g2-input" />
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label">Max response bytes</span>
+                <input x-model="form.sql_max_response_bytes" type="number" min="512" max="64000" placeholder="16000" class="g2-input" />
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label">Max cell chars</span>
+                <input x-model="form.sql_max_cell_chars" type="number" min="32" max="4000" placeholder="500" class="g2-input" />
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label">Rate limit (queries/min)</span>
+                <input x-model="form.sql_rate_per_min" type="number" min="1" max="600" placeholder="60" class="g2-input" />
+              </label>
+              <label class="g2-field">
+                <span class="g2-field__label">Max concurrent</span>
+                <input x-model="form.sql_max_concurrent" type="number" min="1" max="8" placeholder="4" class="g2-input" />
+              </label>
+            </div>
+          </details>
 
           <div x-show="isS3Kind(form.kind)" class="g2-form-grid" data-testid="v2-datasources-fields-s3">
             <label class="g2-field">
@@ -291,6 +343,89 @@ export const prerender = true;
     </div>
   </div>
 
+      <div x-show="discoverOpen" x-cloak class="g2-overlay" @click.self="closeDiscoverModal()" data-testid="v2-datasources-discover-overlay">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-label="Generar DP candidatos" data-testid="v2-datasources-discover-dialog">
+        <header class="g2-dialog__header">
+          <div>
+            <h2 class="g2-dialog__title">Generar DP candidatos</h2>
+            <p class="g2-cell-muted" x-text="discoverTarget ? discoverTarget.name : ''"></p>
+          </div>
+          <button type="button" class="g2-icon-btn" @click="closeDiscoverModal()" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" style="display:flex;flex-direction:column;gap:0.85rem">
+          <div class="g2-form-grid">
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label">Schemas a inspeccionar</span>
+              <div x-show="discoverAllowedSchemas.length" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.35rem">
+                <template x-for="sc in discoverAllowedSchemas" :key="sc">
+                  <label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.85rem;padding:0.2rem 0.5rem;border:1px solid var(--g2-border);border-radius:var(--g2-radius-sm)">
+                    <input type="checkbox" :value="sc" x-model="discoverSelectedSchemas" />
+                    <span class="g2-cell-mono" x-text="sc"></span>
+                  </label>
+                </template>
+              </div>
+              <input x-model="discoverSchemasInput" type="text" placeholder="meridian" class="g2-input g2-cell-mono" data-testid="v2-discover-schemas-input" />
+              <span class="g2-field__hint" x-show="!discoverAllowedSchemas.length">Esta Connection no tiene <code>sql_access.allowed_schemas</code> configurado. Edítala primero en SQL access.</span>
+            </label>
+            <label class="g2-field" style="flex-direction:row;align-items:center;gap:0.5rem">
+              <input type="checkbox" x-model="discoverIncludeViews" data-testid="v2-discover-include-views" />
+              <span class="g2-field__label" style="margin:0">Incluir vistas (views)</span>
+            </label>
+          </div>
+
+          <p x-show="discoverError" class="g2-alert g2-alert--danger" x-text="discoverError"></p>
+
+          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;align-items:center">
+            <button type="button" class="g2-btn g2-btn--ghost" @click="runDiscover(true)" :disabled="discoverLoading || !discoverAllowedSchemas.length" data-testid="v2-discover-preview-btn">
+              <span x-text="discoverLoading ? 'Analizando…' : 'Vista previa (dry-run)'"></span>
+            </button>
+            <button type="button" class="g2-btn g2-btn--primary" @click="runDiscover(false)" :disabled="discoverLoading || !discoverAllowedSchemas.length" data-testid="v2-discover-create-btn">
+              <span x-text="discoverLoading ? 'Creando…' : 'Crear candidatos'"></span>
+            </button>
+            <a x-show="discoverResult && !discoverResult.dry_run" href="/admin/discover/data-products?status=in_review" class="g2-btn g2-btn--ghost" data-testid="v2-discover-open-dp-link">
+              Ver candidatos en Data Products →
+            </a>
+          </div>
+
+          <div x-show="discoverResult" style="display:flex;flex-direction:column;gap:0.5rem" data-testid="v2-discover-result">
+            <p class="g2-cell-muted" style="margin:0">
+              <strong x-text="discoverResult?.dry_run ? 'Vista previa' : 'Resultado'"></strong>:
+              <span x-text="(discoverResult?.candidates || []).length"></span> objetos ·
+              <span x-text="discoverResult?.created ?? 0"></span> creados ·
+              <span x-text="discoverResult?.updated ?? 0"></span> actualizados ·
+              <span x-text="discoverResult?.skipped ?? 0"></span> omitidos
+            </p>
+            <div style="max-height:320px;overflow:auto;border:1px solid var(--g2-border);border-radius:var(--g2-radius-sm)">
+              <table class="g2-table">
+                <thead>
+                  <tr>
+                    <th>Objeto</th>
+                    <th>Tipo</th>
+                    <th>Columnas</th>
+                    <th>PII sugerido</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="c in (discoverResult?.candidates || [])" :key="c.product_key">
+                    <tr>
+                      <td class="g2-cell-mono" x-text="c.schema + '.' + c.relation"></td>
+                      <td><span class="g2-badge g2-badge--neutral" x-text="c.kind"></span></td>
+                      <td x-text="(c.columns || []).length"></td>
+                      <td class="g2-cell-mono" style="font-size:0.78rem" x-text="(c.suggested_pii || []).join(', ') || '—'"></td>
+                      <td>
+                        <span class="g2-badge" :class="c.action === 'create' ? 'g2-badge--ok' : (c.action === 'updated_pending' ? 'g2-badge--warn' : 'g2-badge--neutral')" x-text="c.action"></span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
   <script src="/lib/admin/slug.js" is:inline></script>
   <script is:inline>
     document.addEventListener('alpine:init', () => {
@@ -336,6 +471,15 @@ export const prerender = true;
         loading: true,
         saving: false,
         probingId: '',
+        discoverOpen: false,
+        discoverTarget: null,
+        discoverAllowedSchemas: [],
+        discoverSelectedSchemas: [],
+        discoverSchemasInput: '',
+        discoverIncludeViews: true,
+        discoverLoading: false,
+        discoverError: '',
+        discoverResult: null,
         q: '',
         kindFilter: '',
         statusFilter: '',
@@ -497,6 +641,17 @@ export const prerender = true;
             user_pat: '',
             service_account_json_text: '',
             azure_config_json_text: '',
+            sql_enabled: false,
+            sql_allowed_schemas: '',
+            sql_connect_timeout_ms: '',
+            sql_statement_timeout_ms: '',
+            sql_lock_timeout_ms: '',
+            sql_max_rows: '',
+            sql_max_response_bytes: '',
+            sql_max_cell_chars: '',
+            sql_rate_per_min: '',
+            sql_max_concurrent: '',
+            sql_heuristic_pii: true,
           };
         },
 
@@ -533,6 +688,18 @@ export const prerender = true;
             form.database = cfg.database || '';
             form.user = cfg.user || cfg.username || '';
             form.password = '';
+            const sa = cfg.sql_access || {};
+            form.sql_enabled = !!sa.enabled;
+            form.sql_allowed_schemas = Array.isArray(sa.allowed_schemas) ? sa.allowed_schemas.join(', ') : '';
+            form.sql_connect_timeout_ms = sa.connect_timeout_ms ? String(sa.connect_timeout_ms) : '';
+            form.sql_statement_timeout_ms = sa.statement_timeout_ms ? String(sa.statement_timeout_ms) : '';
+            form.sql_lock_timeout_ms = sa.lock_timeout_ms ? String(sa.lock_timeout_ms) : '';
+            form.sql_max_rows = sa.max_rows ? String(sa.max_rows) : '';
+            form.sql_max_response_bytes = sa.max_response_bytes ? String(sa.max_response_bytes) : '';
+            form.sql_max_cell_chars = sa.max_cell_chars ? String(sa.max_cell_chars) : '';
+            form.sql_rate_per_min = sa.rate_per_min ? String(sa.rate_per_min) : '';
+            form.sql_max_concurrent = sa.max_concurrent ? String(sa.max_concurrent) : '';
+            form.sql_heuristic_pii = sa.heuristic_pii === undefined ? true : !!sa.heuristic_pii;
           } else if (this.isS3Kind(kind)) {
             form.aws_access_key_id = cfg.aws_access_key_id || cfg.awsAccessKeyId || '';
             form.aws_secret_access_key = '';
@@ -639,15 +806,46 @@ export const prerender = true;
           const parsedPort = parseInt(rawPort, 10);
           let password = this.form.password || '';
           if (!password && this.editing) password = prev.password || '';
-          return {
-            config: {
-              host: String(this.form.host || ''),
-              port: Number.isFinite(parsedPort) ? parsedPort : 0,
-              database: String(this.form.database || ''),
-              user: String(this.form.user || ''),
-              password,
-            },
+          const cfg = {
+            host: String(this.form.host || ''),
+            port: Number.isFinite(parsedPort) ? parsedPort : 0,
+            database: String(this.form.database || ''),
+            user: String(this.form.user || ''),
+            password,
           };
+          if (kind === 'postgres') {
+            const schemas = String(this.form.sql_allowed_schemas || '')
+              .split(',')
+              .map((x) => x.trim().toLowerCase())
+              .filter(Boolean);
+            const posInt = (v) => {
+              const n = parseInt(String(v || '').trim(), 10);
+              return Number.isFinite(n) && n > 0 ? n : undefined;
+            };
+            const sqlAccess = {
+              enabled: !!this.form.sql_enabled,
+              allowed_schemas: schemas,
+              heuristic_pii: !!this.form.sql_heuristic_pii,
+            };
+            const optNums = [
+              ['connect_timeout_ms', this.form.sql_connect_timeout_ms],
+              ['statement_timeout_ms', this.form.sql_statement_timeout_ms],
+              ['lock_timeout_ms', this.form.sql_lock_timeout_ms],
+              ['max_rows', this.form.sql_max_rows],
+              ['max_response_bytes', this.form.sql_max_response_bytes],
+              ['max_cell_chars', this.form.sql_max_cell_chars],
+              ['rate_per_min', this.form.sql_rate_per_min],
+              ['max_concurrent', this.form.sql_max_concurrent],
+            ];
+            for (const [k, v] of optNums) {
+              const n = posInt(v);
+              if (n !== undefined) sqlAccess[k] = n;
+            }
+            if (sqlAccess.enabled || schemas.length || Object.keys(sqlAccess).length > 3 || !sqlAccess.heuristic_pii) {
+              cfg.sql_access = sqlAccess;
+            }
+          }
+          return { config: cfg };
         },
 
         async save() {
@@ -688,6 +886,57 @@ export const prerender = true;
             this.error = 'An error occurred. Try again.';
           } finally {
             this.saving = false;
+          }
+        },
+
+        openDiscoverModal(d) {
+          this.discoverTarget = d;
+          const cfg = this.parseConfig(d?.config);
+          const allowed = Array.isArray(cfg?.sql_access?.allowed_schemas) ? cfg.sql_access.allowed_schemas : [];
+          this.discoverAllowedSchemas = allowed;
+          this.discoverSelectedSchemas = [...allowed];
+          this.discoverSchemasInput = allowed.join(', ');
+          this.discoverIncludeViews = true;
+          this.discoverError = '';
+          this.discoverResult = null;
+          this.discoverOpen = true;
+        },
+
+        closeDiscoverModal() {
+          this.discoverOpen = false;
+          this.discoverError = '';
+        },
+
+        async runDiscover(dryRun) {
+          if (!this.discoverTarget?.id || this.discoverLoading) return;
+          const typed = String(this.discoverSchemasInput || '')
+            .split(',')
+            .map((x) => x.trim().toLowerCase())
+            .filter(Boolean);
+          const schemas = this.discoverSelectedSchemas.length ? this.discoverSelectedSchemas : typed;
+          this.discoverLoading = true;
+          this.discoverError = '';
+          try {
+            const res = await fetch('/api/v1/datasources/' + this.discoverTarget.id + '/discover-data-products', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({
+                schemas,
+                include_views: !!this.discoverIncludeViews,
+                dry_run: !!dryRun,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              this.discoverError = data.error || ('HTTP ' + res.status);
+              return;
+            }
+            this.discoverResult = data;
+          } catch (e) {
+            this.discoverError = e.message || String(e);
+          } finally {
+            this.discoverLoading = false;
           }
         },
 

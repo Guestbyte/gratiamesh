@@ -143,10 +143,6 @@ func BuildPlan(ctx context.Context, q *db.Queries, inv Inventory, mode SecretsMo
 			// ok
 		}
 	}
-	for _, d := range inv.DataAgents {
-		_, err := q.GetDataAgentByIndicator(ctx, d.Indicator)
-		plan.add(existChange(string(TypeDataAgents), d.Indicator, err))
-	}
 	for _, r := range inv.DataRetrievers {
 		found := false
 		rows, err := q.ListDataRetrievers(ctx)

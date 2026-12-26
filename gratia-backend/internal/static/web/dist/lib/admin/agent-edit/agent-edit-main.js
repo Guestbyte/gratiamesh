@@ -26,6 +26,7 @@
     knowledge: [],
     sharedMemories: [],
     dataProducts: [],
+    sqlDatasources: [],
     health: null,
     glossaryTerms: [],
     tools: [],
@@ -54,7 +55,8 @@
     avatarError: '',
     editingAgentIndicator: '',
 
-    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', cpProgressMode: 'off', cpProgressStyle: 'chat_bubbles', cpProgressMinDelayMs: '800', cpProgressMaxUpdates: '4', requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', cpProgressMode: 'off', cpProgressStyle: 'chat_bubbles', cpProgressMinDelayMs: '800', cpProgressMaxUpdates: '4',
+        sqlConnections: [], requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
     /* ── Init: resolve mode from URL and load everything ────────────── */
     async init() {
@@ -110,7 +112,8 @@
       }
     },
     async loadPickers() {
-      await Promise.all([this.loadLLMs(), this.loadKnowledge(), this.loadSharedMemories(), this.loadTools(), this.loadDataProducts(), this.loadGlossary()]);
+      await Promise.all([this.loadLLMs(), this.loadKnowledge(), this.loadSharedMemories(), this.loadTools(), this.loadDataProducts(),
+          this.loadSqlDatasources(), this.loadGlossary()]);
     },
     async loadLLMs() {
       try {
@@ -168,7 +171,47 @@
         this.dataProducts = [];
       }
     },
-    // W2: halt state + dead/untyped tools + bound data-contract health in one strip.
+    async loadSqlDatasources() {
+      try {
+        const res = await fetch('/api/v1/datasources', { credentials: 'include' });
+        const data = (res.ok ? await res.json() : []) || [];
+        const all = Array.isArray(data) ? data : (data.items || []);
+        this.sqlDatasources = all.filter((d) => {
+          const k = String(d.kind || '').toLowerCase();
+          return k === 'postgres' || k === 'postgresql';
+        });
+      } catch (_e) {
+        this.sqlDatasources = [];
+      }
+    },
+    dsAllowedSchemas(ds) {
+      let cfg = ds?.config;
+      if (typeof cfg === 'string') { try { cfg = JSON.parse(cfg); } catch (_e) { cfg = {}; } }
+      return Array.isArray(cfg?.sql_access?.allowed_schemas) ? cfg.sql_access.allowed_schemas : [];
+    },
+    addSqlConnection() {
+      if (!Array.isArray(this.form.sqlConnections)) this.form.sqlConnections = [];
+      this.form.sqlConnections.push({
+        datasource_id: '',
+        schemasText: '',
+        tablesText: '',
+        statement_timeout_ms: '',
+        max_rows: '',
+        max_response_bytes: '',
+        rate_per_min: '',
+      });
+    },
+    removeSqlConnection(idx) {
+      if (!Array.isArray(this.form.sqlConnections)) return;
+      this.form.sqlConnections.splice(idx, 1);
+    },
+    onSqlConnPick(sc) {
+      if (!sc || sc.schemasText) return;
+      const ds = this.sqlDatasources.find((x) => x.id === sc.datasource_id);
+      const allowed = this.dsAllowedSchemas(ds);
+      if (allowed.length) sc.schemasText = allowed.join(', ');
+    },
+        // W2: halt state + dead/untyped tools + bound data-contract health in one strip.
     async loadHealth() {
       if (!this.editingId) { this.health = null; return; }
       try {
@@ -300,6 +343,15 @@
         cpProgressStyle: cp?.progress_narration?.style || 'chat_bubbles',
         cpProgressMinDelayMs: cp?.progress_narration?.min_delay_ms != null ? String(cp.progress_narration.min_delay_ms) : '800',
         cpProgressMaxUpdates: cp?.progress_narration?.max_updates != null ? String(cp.progress_narration.max_updates) : '4',
+        sqlConnections: Array.isArray(cp?.sql_connections) ? cp.sql_connections.map((b) => ({
+          datasource_id: b.datasource_id || '',
+          schemasText: Array.isArray(b.schemas) ? b.schemas.join(', ') : '',
+          tablesText: Array.isArray(b.tables) ? b.tables.join(', ') : '',
+          statement_timeout_ms: b.statement_timeout_ms ? String(b.statement_timeout_ms) : '',
+          max_rows: b.max_rows ? String(b.max_rows) : '',
+          max_response_bytes: b.max_response_bytes ? String(b.max_response_bytes) : '',
+          rate_per_min: b.rate_per_min ? String(b.rate_per_min) : '',
+        })) : [],
         requireRag: !!a.requireRagCitation,
         requireLiteralQuotes: !!(a.requireLiteralQuotes),
 
@@ -736,6 +788,23 @@
           if (!isNaN(mu) && mu >= 1) pn.max_updates = mu;
           cp.progress_narration = pn;
         }
+        const sqlConns = (Array.isArray(f.sqlConnections) ? f.sqlConnections : [])
+          .map((sc) => {
+            const dsId = String(sc.datasource_id || '').trim();
+            const schemas = String(sc.schemasText || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+            if (!dsId || !schemas.length) return null;
+            const entry = { datasource_id: dsId, schemas };
+            const tables = String(sc.tablesText || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+            if (tables.length) entry.tables = tables;
+            const posInt = (v) => { const n = parseInt(String(v || '').trim(), 10); return Number.isFinite(n) && n > 0 ? n : undefined; };
+            const st = posInt(sc.statement_timeout_ms); if (st) entry.statement_timeout_ms = st;
+            const mr = posInt(sc.max_rows); if (mr) entry.max_rows = mr;
+            const mb = posInt(sc.max_response_bytes); if (mb) entry.max_response_bytes = mb;
+            const rp = posInt(sc.rate_per_min); if (rp) entry.rate_per_min = rp;
+            return entry;
+          })
+          .filter(Boolean);
+        if (sqlConns.length) cp.sql_connections = sqlConns;
         if (Object.keys(cp).length) body.context_policy = cp;
         else if (this.editing) body.context_policy = null;
       }

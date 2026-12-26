@@ -548,6 +548,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 				}
 			}
 			observability.AnnotateObservationIO(toolSpan, args, "")
+			toolCtx = WithSQLTraceSlot(toolCtx)
 			toolStarted := time.Now()
 			result, err := t.Run(toolCtx, json.RawMessage(args))
 			if err != nil {

@@ -73,3 +73,11 @@ List/get metadata only. Never ask the API to print secret values into the chat. 
 ## Reporting
 
 Return: instance version, identity, transport (cli|rest), what changed, and any 403. Keep secrets out of the summary.
+
+## Operating Live SQL Access (Mode A & Mode B)
+
+1. **Harden the DB role:** Use a dedicated read-only Postgres role (`USAGE` on target schemas + `SELECT` on target tables/views; zero access to Gratia's internal DB).
+2. **Allow private host if internal:** Set `GRATIA_DATASOURCE_ALLOWED_PRIVATE_HOSTS` (comma-separated) for internal Postgres hosts; Gratia always blocks self-connecting to its own internal `DATABASE_URL`.
+3. **Mode A (SQL Data Products):** Enable `sql_access` with `allowed_schemas` on the Connection → run `discover-dp` → review PII/Glossary/RLS → certify to `production` → bind to agent `data_product_ids`.
+4. **Mode B (Direct SQL):** Bind via `context_policy.sql_connections` (requires explicit `schemas`). Effective limits are always `min(agent, connection, server ceiling)`.
+5. **Inspect traces & metrics:** Check `RunTraceDialog` or `GET /api/v1/agent-runs/{id}/trace` for normalized SQL, PII masking, RLS, and latency; Prometheus exposes `gratia_sql_queries_total`, `gratia_sql_query_duration_seconds`, `gratia_sql_rate_limited_total`, and `gratia_sql_pii_events_total`.

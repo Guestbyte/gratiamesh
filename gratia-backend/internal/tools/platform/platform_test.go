@@ -162,6 +162,7 @@ func TestKnownActionsIncludesMetricsAndOps(t *testing.T) {
 		"datasources.update",
 		"datasources.delete",
 		"datasources.probe",
+		"datasources.discover_dp",
 		"data_retrievers.list",
 		"data_retrievers.get",
 		"data_retrievers.create",

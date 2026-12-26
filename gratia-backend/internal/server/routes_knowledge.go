@@ -69,6 +69,7 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/catalog/products/{pid}/consumption", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.PatchDataProductContractOps)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products/{pid}/agents", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListDataProductAgents)), nil)
 	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/catalog/products/{pid}/metric-contract", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.PatchDataProductMetricContract)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/catalog/products/{pid}/test-query", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.TestSQLDataProductQuery)), nil)
 	s.registerRoute(http.MethodPatch, "/api/v1/knowledge/catalog/products/{pid}/quality", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.UpdateDataProductQualityRules)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products/{pid}/lineage", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListDataLineage)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products/{pid}/knowledge-links", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListDataProductKnowledgeLinks)), nil)

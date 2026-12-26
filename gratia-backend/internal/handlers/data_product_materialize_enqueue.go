@@ -26,6 +26,9 @@ func enqueueMaterializeRecordsAll(ctx context.Context, q *db.Queries, dataProduc
 	if err != nil {
 		return nil, fmt.Errorf("data product not found")
 	}
+	if dataproducts.IsSQLDataProduct(dp) {
+		return nil, fmt.Errorf("sql_query data products are queried live and do not use materialization")
+	}
 	if !dp.RecordsEnabled {
 		return nil, fmt.Errorf("records not enabled; open Schema and enable Records")
 	}

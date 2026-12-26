@@ -23,7 +23,8 @@
 | Surface | Use |
 |---------|-----|
 | **Connections** | Postgres DSN to Meridian schema; Probe |
-| **Data Agents** | Ask / run over connection (read-only expectations) |
+| **SQL Data Products (Mode A)** | Discover candidate `sql_query` DPs from Connection, certify with PII/RLS/Glossary, bind to agent (`query_data_products`) |
+| **Direct SQL (Mode B)** | Optional direct read-only Connection binding in `agents.context_policy.sql_connections` (`inspect_sql_schema_*`, `query_sql_connection_*`) |
 | **Optional** | SQL ingest → Knowledge if you also want RAG over extracts (not required for core UC-09) |
 | **Eval** | Import [`fixtures/sql/meridian-mutual/eval-questions.jsonl`](../fixtures/sql/meridian-mutual/eval-questions.jsonl) |
 | **FinOps / audit** | Token usage + tool invocation log on Ask |

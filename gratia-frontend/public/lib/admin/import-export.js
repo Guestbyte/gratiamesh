@@ -3,7 +3,7 @@
         tab: 'export',
         resourceTypes: [
           'agents', 'tools', 'tool_groups', 'llms', 'mcp_servers',
-          'sandboxes', 'knowledge', 'datasources', 'data_agents', 'app_settings',
+          'sandboxes', 'knowledge', 'datasources', 'app_settings',
         ],
         include: [],
         secretsMode: 'omit',

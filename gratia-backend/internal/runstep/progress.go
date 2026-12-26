@@ -124,6 +124,16 @@ func FallbackProgressLabel(locale, toolName, delegateAgent string) string {
 			return "Revisando las definiciones certificadas…"
 		}
 		return "Checking certified definitions…"
+	case strings.HasPrefix(t, "inspect_sql_schema_"):
+		if es {
+			return "Revisando la estructura de la base de datos…"
+		}
+		return "Inspecting the database schema…"
+	case strings.HasPrefix(t, "query_sql_connection_"):
+		if es {
+			return "Consultando la base de datos…"
+		}
+		return "Querying the database…"
 	case strings.Contains(t, "data_product") || strings.Contains(t, "duckdb") || strings.Contains(t, "sql") || strings.Contains(t, "query_"):
 		if es {
 			return "Consultando los datos certificados…"

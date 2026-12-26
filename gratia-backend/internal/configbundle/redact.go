@@ -159,11 +159,6 @@ func ApplyModeARedaction(inv *Inventory) {
 		}
 		k.HasSecret = secret
 	}
-	for i := range inv.DataAgents {
-		if RedactJSONMap(inv.DataAgents[i].SourceConfig) {
-			inv.DataAgents[i].HasSecret = true
-		}
-	}
 }
 
 // LintSecretLeaks scans packed file contents for obvious plaintext secrets (mode A guard).

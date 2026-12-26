@@ -100,3 +100,25 @@ func TestSafeHTTPClientAllowsExplicitPrivateHost(t *testing.T) {
 		t.Fatalf("status=%d, want 204", response.StatusCode)
 	}
 }
+
+func TestAssertSafeHostWithAllowedPrivateHosts(t *testing.T) {
+	// Private RFC1918 blocked by default, allowed when explicitly listed.
+	if err := AssertSafeHostWithAllowedPrivateHosts("10.0.0.5", "5432", nil); err == nil {
+		t.Fatal("expected 10.0.0.5 to be blocked without allowlist")
+	}
+	if err := AssertSafeHostWithAllowedPrivateHosts("10.0.0.5", "5432", []string{"10.0.0.5:5432"}); err != nil {
+		t.Fatalf("expected allowlisted 10.0.0.5:5432 to pass, got %v", err)
+	}
+	if err := AssertSafeHostWithAllowedPrivateHosts("10.0.0.5", "5433", []string{"10.0.0.5:5432"}); err == nil {
+		t.Fatal("expected port mismatch 5433 to be blocked")
+	}
+	// Loopback and metadata remain blocked even if allowlisted.
+	for _, ip := range []string{"127.0.0.1", "169.254.169.254", "0.0.0.0"} {
+		if err := AssertSafeHostWithAllowedPrivateHosts(ip, "5432", []string{ip, ip + ":5432"}); err == nil {
+			t.Fatalf("expected %s to remain blocked even when allowlisted", ip)
+		}
+	}
+	if err := AssertSafeHostWithAllowedPrivateHosts("localhost", "5432", []string{"localhost"}); err == nil {
+		t.Fatal("expected localhost to remain blocked even when allowlisted")
+	}
+}

@@ -396,12 +396,69 @@ export const prerender = true;
                       <input type="checkbox" class="g2-checkbox" :checked="form.dataProductIds.includes(normUUID(dp.id))" @change="toggleFormDataProduct(normUUID(dp.id))" />
                       <span x-text="dp.display_name || dp.name"></span>
                       <span class="g2-badge g2-badge--neutral" x-text="dp.kind || 'dp'"></span>
+                      <span class="g2-badge g2-badge--brand" x-show="String(dp.source_type || '').toLowerCase() === 'sql_query'" data-testid="v2-agent-edit-dp-sql-badge">SQL · live</span>
                       <span class="g2-badge" :class="dp.validation_status === 'failed' ? 'g2-badge--danger' : 'g2-badge--neutral'" x-text="dp.validation_status || 'unknown'"></span>
                       <span class="g2-badge" :class="dp.consumption_policy === 'refuse' ? 'g2-badge--danger' : 'g2-badge--neutral'" x-text="dp.consumption_policy || 'warn'" data-testid="v2-agent-edit-dp-policy"></span>
                     </label>
                   </template>
                 </template>
                 <span x-show="!dataProducts.length" class="g2-field__hint" x-text="t('agents.noDataProducts', 'No certified data products yet. Promote findings in Knowledge → Certified catalog.')"></span>
+              </div>
+            </div>
+            <div class="g2-field" data-testid="v2-agent-edit-sql-connections">
+              <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+                <span class="g2-field__label" style="margin:0">Direct SQL connections</span>
+                <span class="g2-badge g2-badge--warn">Direct SQL · sin gobernanza DP</span>
+              </div>
+              <p class="g2-field__hint">
+                Acceso directo de solo lectura a Connections Postgres sin crear Data Products. Si una tabla ya tiene un DP SQL certificado, se heredará su PII y RLS automáticamente.
+              </p>
+              <div style="display:flex;flex-direction:column;gap:0.65rem">
+                <template x-for="(sc, idx) in (form.sqlConnections || [])" :key="idx">
+                  <div style="border:1px solid var(--g2-border);border-radius:var(--g2-radius-md);padding:0.65rem;display:flex;flex-direction:column;gap:0.5rem" data-testid="v2-agent-sql-conn-row">
+                    <div class="g2-form-grid">
+                      <label class="g2-field">
+                        <span class="g2-field__label">Connection *</span>
+                        <select class="g2-input g2-input--select" x-model="sc.datasource_id" @change="onSqlConnPick(sc)" data-testid="v2-agent-sql-conn-ds">
+                          <option value="">Select Postgres connection…</option>
+                          <template x-for="ds in sqlDatasources" :key="ds.id">
+                            <option :value="ds.id" x-text="ds.name + (dsAllowedSchemas(ds).length ? ' (' + dsAllowedSchemas(ds).join(', ') + ')' : '')"></option>
+                          </template>
+                        </select>
+                      </label>
+                      <label class="g2-field">
+                        <span class="g2-field__label">Schemas * (comma-separated)</span>
+                        <input type="text" class="g2-input g2-cell-mono" x-model="sc.schemasText" placeholder="meridian" data-testid="v2-agent-sql-conn-schemas" />
+                      </label>
+                      <label class="g2-field">
+                        <span class="g2-field__label">Tables (optional, comma-sep)</span>
+                        <input type="text" class="g2-input g2-cell-mono" x-model="sc.tablesText" placeholder="meridian.claims, meridian.policies" data-testid="v2-agent-sql-conn-tables" />
+                      </label>
+                      <label class="g2-field">
+                        <span class="g2-field__label">Statement timeout (ms)</span>
+                        <input type="number" min="100" max="30000" class="g2-input" x-model="sc.statement_timeout_ms" placeholder="5000" />
+                      </label>
+                      <label class="g2-field">
+                        <span class="g2-field__label">Max rows</span>
+                        <input type="number" min="1" max="1000" class="g2-input" x-model="sc.max_rows" placeholder="100" />
+                      </label>
+                      <label class="g2-field">
+                        <span class="g2-field__label">Max response bytes</span>
+                        <input type="number" min="512" max="64000" class="g2-input" x-model="sc.max_response_bytes" placeholder="16000" />
+                      </label>
+                      <label class="g2-field">
+                        <span class="g2-field__label">Rate limit (q/min)</span>
+                        <input type="number" min="1" max="120" class="g2-input" x-model="sc.rate_per_min" placeholder="20" />
+                      </label>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end">
+                      <button type="button" class="g2-btn g2-btn--sm g2-btn--danger" @click="removeSqlConnection(idx)">Remove</button>
+                    </div>
+                  </div>
+                </template>
+                <div>
+                  <button type="button" class="g2-btn g2-btn--sm g2-btn--ghost" @click="addSqlConnection()" data-testid="v2-agent-sql-conn-add">+ Add Direct SQL connection</button>
+                </div>
               </div>
             </div>
             <div class="g2-field" data-testid="v2-agent-edit-memories">

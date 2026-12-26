@@ -86,3 +86,22 @@ Use `api` when a shortcut does not exist (channel CRUD, data-product records, kn
 ```bash
 gratiamesh chat --model AGENT_OR_LLM --message "ping" --server "$BASE"
 ```
+
+## SQL Connections & SQL Data Products
+
+```bash
+# Connections: probe, sql_access, discover candidate sql_query Data Products
+gratiamesh connections probe NAME|ID --server "$BASE"
+gratiamesh connections sql-access get NAME|ID --server "$BASE" -o json
+gratiamesh connections sql-access set NAME|ID -d '{"enabled":true,"allowed_schemas":["meridian"],"max_rows":100}' --server "$BASE"
+gratiamesh connections discover-dp NAME|ID --schemas meridian --include-views --dry-run --server "$BASE" -o json
+gratiamesh connections discover-dp NAME|ID --schemas meridian --include-views --server "$BASE" -o json
+
+# Preview a sql_query Data Product (read-only, applies caller PII/RLS)
+gratiamesh data-products test-query DP [--sql "SELECT ... LIMIT 5"] --server "$BASE" -o json
+
+# Mode B: direct SQL connection bindings on an agent (context_policy.sql_connections)
+gratiamesh agents sql-connections list AGENT --server "$BASE" -o json
+gratiamesh agents sql-connections set AGENT --datasource NAME|ID --schemas meridian [--tables meridian.claims] [--max-rows 100] [--timeout-ms 5000] [--rate-per-min 20] --server "$BASE"
+gratiamesh agents sql-connections remove AGENT --datasource NAME|ID --server "$BASE"
+```

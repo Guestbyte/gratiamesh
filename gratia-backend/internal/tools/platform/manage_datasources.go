@@ -10,6 +10,7 @@ import (
 	"gratia/internal/datasources"
 	"gratia/internal/db"
 	"gratia/internal/slugutil"
+	"gratia/internal/sqlaccess"
 
 	"github.com/google/uuid"
 )
@@ -20,6 +21,7 @@ func init() {
 	register("datasources.update", actionUpdateDatasource)
 	register("datasources.delete", actionDeleteDatasource)
 	register("datasources.probe", actionProbeDatasource)
+	register("datasources.discover_dp", actionDiscoverDatasourceDP)
 }
 
 func actionGetDatasource(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
@@ -45,8 +47,9 @@ func actionCreateDatasource(ctx context.Context, queries *db.Queries, args json.
 		Name    string          `json:"name"`
 		Slug    string          `json:"slug"`
 		Kind    string          `json:"kind"`
-		Config  json.RawMessage `json:"config"`
-		Confirm bool            `json:"confirm"`
+		Config    json.RawMessage `json:"config"`
+		SQLAccess json.RawMessage `json:"sql_access"`
+		Confirm   bool            `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -97,8 +100,9 @@ func actionUpdateDatasource(ctx context.Context, queries *db.Queries, args json.
 		NewName *string         `json:"new_name"`
 		Slug    *string         `json:"slug"`
 		Kind    *string         `json:"kind"`
-		Config  json.RawMessage `json:"config"`
-		Confirm bool            `json:"confirm"`
+		Config    json.RawMessage `json:"config"`
+		SQLAccess json.RawMessage `json:"sql_access"`
+		Confirm   bool            `json:"confirm"`
 	}
 	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
 		return "", err
@@ -128,12 +132,33 @@ func actionUpdateDatasource(ctx context.Context, queries *db.Queries, args json.
 	}
 	cfg := existing.Config
 	secretEnc := existing.ConfigSecretEnc
-	if len(params.Config) > 0 && string(params.Config) != "null" {
+	hasCfg := len(params.Config) > 0 && string(params.Config) != "null"
+	hasSQL := len(params.SQLAccess) > 0 && string(params.SQLAccess) != "null"
+	if hasCfg || hasSQL {
 		opened, oerr := datasources.OpenStoredConfigRef(ctx, existing.Config, existing.ConfigSecretEnc, existing.VaultSecretID)
 		if oerr != nil {
 			return "", fmt.Errorf("cannot open stored credentials")
 		}
-		merged, merr := datasources.MergeSecrets(params.Config, opened)
+		var incoming []byte
+		if hasCfg {
+			incoming = params.Config
+		} else {
+			incoming = existing.Config
+		}
+		if hasSQL {
+			var m map[string]json.RawMessage
+			if len(incoming) > 0 {
+				_ = json.Unmarshal(incoming, &m)
+			}
+			if m == nil {
+				m = map[string]json.RawMessage{}
+			}
+			m["sql_access"] = params.SQLAccess
+			if b, err := json.Marshal(m); err == nil {
+				incoming = b
+			}
+		}
+		merged, merr := datasources.MergeSecrets(incoming, opened)
 		if merr != nil {
 			return "", fmt.Errorf("invalid config: %w", merr)
 		}
@@ -150,6 +175,8 @@ func actionUpdateDatasource(ctx context.Context, queries *db.Queries, args json.
 	if err != nil {
 		return "", fmt.Errorf("update datasource: %w", err)
 	}
+	sqlaccess.DefaultPoolManager.Invalidate(existing.ID)
+	sqlaccess.DefaultSchemaCache.Invalidate(existing.ID)
 	audit.Record(ctx, queries, audit.Event{
 		Action: "update", ResourceType: "datasource",
 		ResourceID: updated.ID.String(), ResourceName: updated.Name,
@@ -239,6 +266,46 @@ func actionProbeDatasource(ctx context.Context, queries *db.Queries, args json.R
 		out["error"] = truncate(errMsg, 500)
 	}
 	return encodeJSON(out)
+}
+
+
+func actionDiscoverDatasourceDP(ctx context.Context, queries *db.Queries, args json.RawMessage) (string, error) {
+	if err := requireAdmin(ctx, queries); err != nil {
+		return "", err
+	}
+	var params struct {
+		ID           string   `json:"id"`
+		Name         string   `json:"name"`
+		Schemas      []string `json:"schemas"`
+		IncludeViews *bool    `json:"include_views"`
+		DryRun       bool     `json:"dry_run"`
+		Confirm      bool     `json:"confirm"`
+	}
+	if err := json.Unmarshal(emptyArgs(args), &params); err != nil {
+		return "", err
+	}
+	if !params.DryRun {
+		if err := requireConfirm(params.Confirm, "datasources.discover_dp"); err != nil {
+			return "", err
+		}
+	}
+	existing, err := resolveDatasource(ctx, queries, params.ID, params.Name)
+	if err != nil {
+		return "", err
+	}
+	includeViews := true
+	if params.IncludeViews != nil {
+		includeViews = *params.IncludeViews
+	}
+	res, err := sqlaccess.DiscoverSQLDataProducts(ctx, queries, existing, sqlaccess.DiscoverSQLOptions{
+		Schemas:      params.Schemas,
+		IncludeViews: includeViews,
+		DryRun:       params.DryRun,
+	})
+	if err != nil {
+		return "", err
+	}
+	return encodeJSON(res)
 }
 
 func resolveDatasource(ctx context.Context, queries *db.Queries, idStr, name string) (db.GratiaDatasource, error) {

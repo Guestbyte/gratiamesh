@@ -88,7 +88,6 @@ type Selection struct {
 	Knowledge      map[string]bool
 	Datasources    map[string]bool
 	DataRetrievers map[string]bool
-	DataAgents     map[string]bool
 }
 
 func newSelection(types []ResourceType) Selection {
@@ -103,7 +102,6 @@ func newSelection(types []ResourceType) Selection {
 		Knowledge:      map[string]bool{},
 		Datasources:    map[string]bool{},
 		DataRetrievers: map[string]bool{},
-		DataAgents:     map[string]bool{},
 	}
 }
 
@@ -119,7 +117,6 @@ type Inventory struct {
 	Knowledge      []KnowledgeDef
 	Datasources    []DatasourceDef
 	DataRetrievers []DataRetrieverDef
-	DataAgents     []DataAgentDef
 }
 
 // ResolveSelection applies scope filters and optional dependency expansion.
@@ -206,13 +203,6 @@ func ResolveSelection(inv Inventory, scope Scope) (Selection, error) {
 			}
 		}
 	}
-	if typeEnabled(types, TypeDataAgents) {
-		for _, d := range inv.DataAgents {
-			if filterAllows(scope, string(TypeDataAgents), d.Indicator) {
-				sel.DataAgents[d.Indicator] = true
-			}
-		}
-	}
 
 	if scope.IncludeDependencies {
 		expandDependencies(inv, &sel)
@@ -240,10 +230,6 @@ func expandDependencies(inv Inventory, sel *Selection) {
 	retrByName := map[string]DataRetrieverDef{}
 	for _, r := range inv.DataRetrievers {
 		retrByName[r.Name] = r
-	}
-	daByInd := map[string]DataAgentDef{}
-	for _, d := range inv.DataAgents {
-		daByInd[d.Indicator] = d
 	}
 
 	for ind := range sel.Agents {
@@ -289,12 +275,6 @@ func expandDependencies(inv Inventory, sel *Selection) {
 		}
 		if r.Knowledge != "" {
 			sel.Knowledge[r.Knowledge] = true
-		}
-	}
-	for ind := range sel.DataAgents {
-		d := daByInd[ind]
-		if d.LLMName != "" {
-			sel.LLMs[d.LLMName] = true
 		}
 	}
 }
@@ -348,11 +328,6 @@ func ApplySelection(inv Inventory, sel Selection) Inventory {
 	for _, r := range inv.DataRetrievers {
 		if sel.DataRetrievers[r.Name] {
 			out.DataRetrievers = append(out.DataRetrievers, r)
-		}
-	}
-	for _, d := range inv.DataAgents {
-		if sel.DataAgents[d.Indicator] {
-			out.DataAgents = append(out.DataAgents, d)
 		}
 	}
 	return out

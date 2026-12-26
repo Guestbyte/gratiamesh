@@ -7,11 +7,13 @@ import (
 	"time"
 
 	"gratia/internal/alerts"
+	"gratia/internal/audit"
 	"gratia/internal/datasources"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/metrics"
 	"gratia/internal/slugutil"
+	"gratia/internal/sqlaccess"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -152,6 +154,25 @@ func UpdateDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sqlaccess.DefaultPoolManager.Invalidate(id)
+	sqlaccess.DefaultSchemaCache.Invalidate(id)
+	oldSQL := sqlaccess.ParseSQLAccessConfig(existing.Config)
+	newSQL := sqlaccess.ParseSQLAccessConfig(ds.Config)
+	if oldSQL.Enabled != newSQL.Enabled || strings.Join(oldSQL.AllowedSchemas, ",") != strings.Join(newSQL.AllowedSchemas, ",") || oldSQL.MaxRows != newSQL.MaxRows || oldSQL.RatePerMin != newSQL.RatePerMin {
+		audit.Record(ctx, queries, audit.Event{
+			Action:       "datasource.sql_access_updated",
+			ResourceType: "datasource",
+			ResourceID:   id.String(),
+			ResourceName: ds.Name,
+			Summary:      "Updated datasource SQL access settings",
+			Detail: map[string]interface{}{
+				"enabled":         newSQL.Enabled,
+				"allowed_schemas": newSQL.AllowedSchemas,
+				"max_rows":        newSQL.MaxRows,
+				"rate_per_min":    newSQL.RatePerMin,
+			},
+		})
+	}
 	writeDatasourceJSON(w, http.StatusOK, ds)
 }
 
@@ -171,6 +192,8 @@ func DeleteDatasource(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	sqlaccess.DefaultPoolManager.Invalidate(id)
+	sqlaccess.DefaultSchemaCache.Invalidate(id)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -194,6 +217,7 @@ func ProbeDatasource(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "cannot open stored credentials")
 		return
 	}
+	sqlaccess.DefaultSchemaCache.Invalidate(id)
 	result := datasources.Probe(ctx, ds.Kind, probeCfg)
 	metrics.ObserveDatasourceProbe(ds.Kind, result.OK, time.Since(start))
 	status := "connected"

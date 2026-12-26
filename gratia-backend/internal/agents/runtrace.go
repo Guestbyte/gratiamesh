@@ -48,6 +48,53 @@ type CitationHit struct {
 	Via         string
 }
 
+// SQLTraceMeta records structured metadata for one SQL tool execution (stored
+// inside agent_run_traces JSONB; never contains credentials or raw PII).
+type SQLTraceMeta struct {
+	Mode           string   `json:"mode"`
+	DatasourceID   string   `json:"datasource_id,omitempty"`
+	DatasourceName string   `json:"datasource_name,omitempty"`
+	Relations      []string `json:"relations,omitempty"`
+	DataProducts   []string `json:"data_products,omitempty"`
+	SQL            string   `json:"sql,omitempty"`
+	SQLSHA256      string   `json:"sql_sha256,omitempty"`
+	RowCount       int      `json:"row_count"`
+	Truncated      bool     `json:"truncated"`
+	PayloadBytes   int      `json:"payload_bytes"`
+	DurationMS     int64    `json:"duration_ms"`
+	PIIMaskedCols  []string `json:"pii_masked_cols,omitempty"`
+	PIIBlocked     bool     `json:"pii_blocked,omitempty"`
+	RLSApplied     []string `json:"rls_applied,omitempty"`
+	ErrorCode      string   `json:"error_code,omitempty"`
+}
+
+type sqlTraceSlotKey struct{}
+
+type sqlTraceSlot struct {
+	meta *SQLTraceMeta
+}
+
+// WithSQLTraceSlot attaches a mutable slot to ctx so a SQL tool execution can
+// report structured SQLTraceMeta back to RecordToolExecution.
+func WithSQLTraceSlot(ctx context.Context) context.Context {
+	return context.WithValue(ctx, sqlTraceSlotKey{}, &sqlTraceSlot{})
+}
+
+// SetSQLTrace stores meta on the active SQL trace slot in ctx, if present.
+func SetSQLTrace(ctx context.Context, meta *SQLTraceMeta) {
+	if slot, ok := ctx.Value(sqlTraceSlotKey{}).(*sqlTraceSlot); ok && slot != nil {
+		slot.meta = meta
+	}
+}
+
+// SQLTraceFromContext returns the SQLTraceMeta recorded during this tool call.
+func SQLTraceFromContext(ctx context.Context) *SQLTraceMeta {
+	if slot, ok := ctx.Value(sqlTraceSlotKey{}).(*sqlTraceSlot); ok && slot != nil {
+		return slot.meta
+	}
+	return nil
+}
+
 // ToolExecutionHit records one tool invocation during an agent run.
 type ToolExecutionHit struct {
 	Name       string `json:"name"`
@@ -58,7 +105,8 @@ type ToolExecutionHit struct {
 	Backend    string `json:"backend,omitempty"`
 	ToolType   string `json:"tool_type,omitempty"`
 	MCPServer  string `json:"mcp_server,omitempty"`
-	MCPCommand string `json:"mcp_command,omitempty"`
+	MCPCommand string        `json:"mcp_command,omitempty"`
+	SQL        *SQLTraceMeta `json:"sql,omitempty"`
 }
 
 type toolExecMetaKey struct{}
@@ -296,6 +344,9 @@ func RecordToolExecution(ctx context.Context, hit ToolExecutionHit) {
 		if hit.MCPCommand == "" {
 			hit.MCPCommand = meta.MCPCommand
 		}
+	}
+	if hit.SQL == nil {
+		hit.SQL = SQLTraceFromContext(ctx)
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()

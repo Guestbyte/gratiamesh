@@ -30,7 +30,6 @@ func ConfigWatermark(ctx context.Context, q *db.Queries) (time.Time, error) {
 			UNION ALL SELECT MAX(updated_at) FROM gratia.mcp_servers
 			UNION ALL SELECT MAX(updated_at) FROM gratia.sandboxes
 			UNION ALL SELECT MAX(updated_at) FROM gratia.tool_groups
-			UNION ALL SELECT MAX(updated_at) FROM gratia.data_agents
 			UNION ALL SELECT MAX(updated_at) FROM gratia.data_retrievers
 			UNION ALL SELECT MAX(updated_at) FROM gratia.app_settings
 		) s`).Scan(&ts)

@@ -30,6 +30,9 @@ func TestLoadCatalog(t *testing.T) {
 		}
 		seen[tool.Name] = true
 	}
+	if !seen["gm_discover_datasource_data_products"] {
+		t.Fatal("expected gm_discover_datasource_data_products in catalog")
+	}
 	if !seen["gm_health"] || !seen["gm_list_buckets"] {
 		t.Fatalf("expected core gm_* tools in catalog")
 	}

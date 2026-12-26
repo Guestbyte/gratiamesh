@@ -35,6 +35,12 @@ export const prerender = true;
           <option :value="k.id" x-text="k.name"></option>
         </template>
       </select>
+      <select x-model="connectionFilter" class="g2-input g2-input--select" data-testid="v2-data-products-filter-connection">
+        <option value="">All connections</option>
+        <template x-for="ds in datasources" :key="ds.id">
+          <option :value="ds.id" x-text="ds.name"></option>
+        </template>
+      </select>
       <label class="g2-switch-row">
         <input type="checkbox" class="g2-checkbox" x-model="pendingOnly" @change="load()" data-testid="v2-data-products-filter-pending" />
         <span x-text="t('dataProducts.pendingOnly', 'Has pending columns')"></span>
@@ -112,18 +118,20 @@ export const prerender = true;
     </div>
 
     <div class="g2-findings__list" x-show="!loading && rows.length">
-      <template x-for="dp in rows" :key="dp.id">
+      <template x-for="dp in displayedRows" :key="dp.id">
         <div class="g2-finding-card" :data-dp-id="dp.id" data-testid="v2-data-products-item">
           <div class="g2-finding-card__head">
             <strong class="g2-finding-card__title" style="white-space:normal" x-text="dp.display_name || dp.name"></strong>
             <span class="g2-badge" :class="statusBadge(dp.status)" x-text="statusLabel(dp.status)" data-testid="v2-data-products-status"></span>
             <span class="g2-badge g2-badge--neutral" x-text="dp.kind || '—'"></span>
+            <span class="g2-badge g2-badge--brand" x-show="isSqlDp(dp)" data-testid="v2-data-products-sql-badge">SQL · live</span>
             <span class="g2-badge g2-badge--warn" x-show="pendingCount(dp) > 0" x-text="t('dataProducts.pendingN', '+{n} cols', { n: pendingCount(dp) })" data-testid="v2-data-products-pending-badge"></span>
             <span class="g2-badge g2-badge--warn" x-show="!dp.owner_function && (dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested')" x-text="t('knowledge.ownerMissingBadge', 'owner required')" data-testid="v2-data-products-owner-missing"></span>
           </div>
           <div class="g2-cell-muted" style="font-size:0.8rem;margin:0.25rem 0">
             <span x-show="dp.product_key" x-text="'key: ' + dp.product_key"></span>
             <span x-show="dp.knowledge_id" x-text="' · kb: ' + (knowledgeName(dp.knowledge_id) || dp.knowledge_id)"></span>
+            <span x-show="isSqlDp(dp)" x-text="' · ' + sqlOriginLabel(dp)"></span>
             <span x-show="dp.owner_function" x-text="' · owner: ' + dp.owner_function"></span>
           </div>
           <div class="g2-toolbar" style="margin-top:0.5rem;flex-wrap:wrap;gap:0.35rem">
@@ -184,6 +192,58 @@ export const prerender = true;
                   <a :href="'/admin/build/agents/edit?id=' + a.id" class="g2-badge" :class="a.enabled ? 'g2-badge--neutral' : 'g2-badge--danger'" x-text="a.name + (a.enabled ? '' : ' (halted)')"></a>
                 </template>
                 <span x-show="!(boundAgents[dp.id] || []).length">—</span>
+              </div>
+            </div>
+
+            <div class="g2-gate" style="margin-bottom:0.75rem" x-show="isSqlDp(dp)" data-testid="v2-data-products-sql-origin">
+              <div class="g2-gate__head" style="flex-wrap:wrap;gap:0.4rem;justify-content:space-between">
+                <div style="display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap">
+                  <strong>Origen SQL</strong>
+                  <span class="g2-badge g2-badge--brand">SQL · live</span>
+                  <span class="g2-badge g2-badge--neutral" x-text="sqlSource(dp)?.relation_kind || 'table'"></span>
+                </div>
+                <button type="button" class="g2-btn g2-btn--sm g2-btn--primary" @click="openTestQuery(dp)" data-testid="v2-data-products-test-query-btn">Probar consulta</button>
+              </div>
+              <div class="g2-cell-muted" style="font-size:0.85rem;margin-top:0.35rem;display:flex;flex-wrap:wrap;gap:0.65rem">
+                <span>Connection: <a class="g2-brand-link" href="/admin/discover/datasources" x-text="datasourceName(sqlSource(dp)?.datasource_id) || sqlSource(dp)?.datasource_id || '—'"></a></span>
+                <span>Relación: <code class="g2-cell-mono" x-text="(sqlSource(dp)?.schema || '') + '.' + (sqlSource(dp)?.relation || '')"></code></span>
+                <span>Modo: consulta en vivo (sin copia local)</span>
+              </div>
+              <div x-show="testQueryDpId === dp.id" style="margin-top:0.65rem;padding-top:0.65rem;border-top:1px solid var(--g2-border);display:flex;flex-direction:column;gap:0.5rem" data-testid="v2-data-products-test-query-panel">
+                <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+                  <input type="text" class="g2-input g2-cell-mono" style="flex:1;min-width:16rem" x-model="testQuerySQL" placeholder="SELECT * FROM schema.table LIMIT 5 (vacío = vista previa por defecto)" data-testid="v2-dp-test-query-input" />
+                  <button type="button" class="g2-btn g2-btn--primary" @click="runTestQuery(dp)" :disabled="testQueryLoading" data-testid="v2-dp-test-query-run" x-text="testQueryLoading ? 'Ejecutando…' : 'Ejecutar'"></button>
+                  <button type="button" class="g2-btn g2-btn--ghost" @click="testQueryDpId = ''">Cerrar</button>
+                </div>
+                <p x-show="testQueryError" class="g2-alert g2-alert--danger" style="margin:0" x-text="testQueryError"></p>
+                <div x-show="testQueryTrace" style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center" data-testid="v2-dp-test-query-trace">
+                  <span class="g2-badge g2-badge--neutral" x-text="(testQueryTrace?.duration_ms ?? 0) + ' ms'"></span>
+                  <span class="g2-badge g2-badge--neutral" x-text="(testQueryTrace?.row_count ?? 0) + ' rows'"></span>
+                  <span class="g2-badge g2-badge--warn" x-show="testQueryTrace?.truncated">truncated</span>
+                  <span class="g2-badge g2-badge--warn" x-show="(testQueryTrace?.pii_masked_cols || []).length" x-text="'PII masked: ' + (testQueryTrace?.pii_masked_cols || []).join(', ')"></span>
+                  <span class="g2-badge g2-badge--ok" x-show="(testQueryTrace?.rls_applied || []).length" x-text="'RLS (' + (testQueryTrace?.rls_applied || []).length + ')'"></span>
+                  <span class="g2-badge g2-badge--danger" x-show="testQueryTrace?.error_code" x-text="testQueryTrace?.error_code"></span>
+                </div>
+                <div class="g2-table-wrap" x-show="testQueryResult && (testQueryResult.columns || []).length" style="max-height:16rem;overflow:auto" data-testid="v2-dp-test-query-table">
+                  <table class="g2-table">
+                    <thead>
+                      <tr>
+                        <template x-for="col in (testQueryResult?.columns || [])" :key="col">
+                          <th class="g2-cell-mono" x-text="col"></th>
+                        </template>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <template x-for="(row, rIdx) in (testQueryResult?.rows || [])" :key="rIdx">
+                        <tr>
+                          <template x-for="(val, cIdx) in row" :key="cIdx">
+                            <td class="g2-cell-mono" style="font-size:0.8rem" x-text="val === null || val === undefined ? 'NULL' : String(val)"></td>
+                          </template>
+                        </tr>
+                      </template>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
@@ -387,7 +447,9 @@ export const prerender = true;
                         <td>
                           <span class="g2-badge g2-badge--success" x-show="isPrimaryKey(dp, f.name)" x-text="'PK'"></span>
                           <span class="g2-badge g2-badge--neutral" x-show="isNaturalKey(dp, f.name)" x-text="'NK'"></span>
-                          <span class="g2-cell-muted" x-show="!isPrimaryKey(dp, f.name) && !isNaturalKey(dp, f.name)">—</span>
+                          <span class="g2-badge g2-badge--brand" x-show="f.ref" x-text="'FK → ' + f.ref"></span>
+                          <span class="g2-badge g2-badge--ok" x-show="f.glossary_term" x-text="'Glossary: ' + f.glossary_term"></span>
+                          <span class="g2-cell-muted" x-show="!isPrimaryKey(dp, f.name) && !isNaturalKey(dp, f.name) && !f.ref && !f.glossary_term">—</span>
                         </td>
                       </tr>
                     </template>
@@ -425,6 +487,12 @@ export const prerender = true;
             </div>
 
             <div x-show="detailTab === 'records'" data-testid="v2-data-products-records">
+              <div x-show="isSqlDp(dp)" class="g2-empty" data-testid="v2-data-products-records-sql-live">
+                <div><strong>Consulta en vivo (sin copia local)</strong></div>
+                <div class="g2-cell-muted" style="margin-top:0.35rem">Este Data Product consulta directamente la Connection SQL bajo demanda. No requiere ni admite Materialize.</div>
+                <button type="button" class="g2-btn g2-btn--primary" style="margin-top:0.65rem" @click="openTestQuery(dp)">Probar consulta</button>
+              </div>
+              <div x-show="!isSqlDp(dp)">
               <div class="g2-toolbar" style="margin-bottom:0.5rem;flex-wrap:wrap;gap:0.35rem">
                 <button type="button" class="g2-btn g2-btn--ghost" @click="loadRecords(dp)" :disabled="!!recordsLoading" data-testid="v2-data-products-records-refresh" x-text="t('common.refresh', 'Refresh')"></button>
                 <button type="button" class="g2-btn" x-show="dp.records_relation || dp.recordsRelation" @click="materializeNow(dp)" :disabled="!!saving" data-testid="v2-data-products-materialize" x-text="t('knowledge.materializeNow', 'Materialize now')"></button>
@@ -465,6 +533,7 @@ export const prerender = true;
                     </template>
                   </tbody>
                 </table>
+              </div>
               </div>
             </div>
           </div>
@@ -589,6 +658,14 @@ export const prerender = true;
         error: '',
         rows: [],
         knowledges: [],
+        datasources: [],
+        connectionFilter: '',
+        testQueryDpId: '',
+        testQuerySQL: '',
+        testQueryLoading: false,
+        testQueryError: '',
+        testQueryResult: null,
+        testQueryTrace: null,
         statusFilter: '',
         knowledgeFilter: '',
         pendingOnly: false,
@@ -644,7 +721,7 @@ export const prerender = true;
           const q = new URLSearchParams(location.search);
           if (q.get('knowledge')) this.knowledgeFilter = q.get('knowledge');
           if (q.get('status')) this.statusFilter = q.get('status');
-          await this.loadKnowledges();
+          await Promise.all([this.loadKnowledges(), this.loadDatasources()]);
           await this.load();
           await this.loadGlossary();
         },
@@ -655,6 +732,73 @@ export const prerender = true;
             this.knowledges = Array.isArray(data) ? data : (data.items || []);
           } catch (_e) {
             this.knowledges = [];
+          }
+        },
+        get displayedRows() {
+          if (!this.connectionFilter) return this.rows;
+          return this.rows.filter((dp) => this.sqlSource(dp)?.datasource_id === this.connectionFilter);
+        },
+        async loadDatasources() {
+          try {
+            const res = await fetch('/api/v1/datasources', { credentials: 'include' });
+            const data = res.ok ? await res.json() : [];
+            this.datasources = Array.isArray(data) ? data : (data.items || []);
+          } catch (_e) {
+            this.datasources = [];
+          }
+        },
+        datasourceName(id) {
+          const ds = this.datasources.find((x) => x.id === id);
+          return ds?.name || '';
+        },
+        isSqlDp(dp) {
+          return String(dp?.source_type || '').toLowerCase() === 'sql_query';
+        },
+        sqlSource(dp) {
+          const raw = dp?.source_config;
+          if (!raw) return null;
+          if (typeof raw === 'object') return raw;
+          try { return JSON.parse(raw); } catch (_e) { return null; }
+        },
+        sqlOriginLabel(dp) {
+          const sc = this.sqlSource(dp);
+          if (!sc) return 'SQL';
+          const dsName = this.datasourceName(sc.datasource_id) || sc.datasource_id || 'connection';
+          return dsName + ' · ' + (sc.schema || '') + '.' + (sc.relation || '');
+        },
+        openTestQuery(dp) {
+          this.testQueryDpId = dp.id;
+          this.testQuerySQL = '';
+          this.testQueryError = '';
+          this.testQueryResult = null;
+          this.testQueryTrace = null;
+          this.runTestQuery(dp);
+        },
+        async runTestQuery(dp) {
+          if (!dp?.id || this.testQueryLoading) return;
+          this.testQueryLoading = true;
+          this.testQueryError = '';
+          try {
+            const body = { limit: 5 };
+            if (String(this.testQuerySQL || '').trim()) body.sql = String(this.testQuerySQL).trim();
+            const res = await fetch('/api/v1/knowledge/catalog/products/' + dp.id + '/test-query', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify(body),
+            });
+            const data = await res.json().catch(() => ({}));
+            this.testQueryTrace = data.trace || null;
+            if (!res.ok) {
+              this.testQueryResult = null;
+              this.testQueryError = data.error || data.result?.error?.message || ('HTTP ' + res.status);
+              return;
+            }
+            this.testQueryResult = data.result || null;
+          } catch (e) {
+            this.testQueryError = e.message || String(e);
+          } finally {
+            this.testQueryLoading = false;
           }
         },
         knowledgeName(id) {

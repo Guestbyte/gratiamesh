@@ -57,6 +57,29 @@
               <strong x-text="tool.name" data-testid="v2-operate-runs-tool-name"></strong>
               <span class="g2-cell-mono" x-text="formatToolLatency(tool.latency_ms)" data-testid="v2-operate-runs-tool-latency"></span>
             </summary>
+            <div x-show="tool.sql" style="margin:0.4rem 0 0.5rem;display:flex;flex-direction:column;gap:0.35rem" data-testid="v2-operate-runs-tool-sql">
+              <div style="display:flex;flex-wrap:wrap;gap:0.35rem;align-items:center">
+                <span class="g2-badge" :class="tool.sql?.mode === 'direct_connection' ? 'g2-badge--warn' : 'g2-badge--ok'" x-text="tool.sql?.mode === 'direct_connection' ? 'Direct SQL' : 'DP SQL'"></span>
+                <span class="g2-badge g2-badge--neutral" x-show="tool.sql?.datasource_name" x-text="tool.sql?.datasource_name"></span>
+                <span class="g2-badge g2-badge--neutral" x-show="tool.sql?.duration_ms != null" x-text="(tool.sql?.duration_ms ?? 0) + ' ms'"></span>
+                <span class="g2-badge g2-badge--neutral" x-text="(tool.sql?.row_count ?? 0) + ' rows'"></span>
+                <span class="g2-badge g2-badge--warn" x-show="tool.sql?.truncated">truncated</span>
+                <span class="g2-badge g2-badge--warn" x-show="(tool.sql?.pii_masked_cols || []).length" x-text="'PII masked: ' + (tool.sql?.pii_masked_cols || []).length"></span>
+                <span class="g2-badge g2-badge--danger" x-show="tool.sql?.pii_blocked">PII blocked</span>
+                <span class="g2-badge g2-badge--ok" x-show="(tool.sql?.rls_applied || []).length" x-text="'RLS (' + (tool.sql?.rls_applied || []).length + ')'"></span>
+                <span class="g2-badge g2-badge--danger" x-show="tool.sql?.error_code" x-text="tool.sql?.error_code"></span>
+              </div>
+              <p class="g2-cell-muted" style="margin:0;font-size:0.78rem" x-show="(tool.sql?.relations || []).length || (tool.sql?.data_products || []).length">
+                <span x-show="(tool.sql?.relations || []).length">Tables: <code x-text="(tool.sql?.relations || []).join(', ')"></code></span>
+                <span x-show="(tool.sql?.data_products || []).length"> · DPs: <code x-text="(tool.sql?.data_products || []).join(', ')"></code></span>
+              </p>
+              <details x-show="tool.sql?.sql" class="g2-run-trace__fold" style="margin:0">
+                <summary class="g2-run-trace__sum" style="font-size:0.78rem">
+                  Normalized SQL <code x-show="tool.sql?.sql_sha256" style="margin-left:0.35rem" x-text="(tool.sql?.sql_sha256 || '').slice(0,12)"></code>
+                </summary>
+                <pre class="g2-pre" style="margin-top:0.3rem;white-space:pre-wrap" x-text="tool.sql?.sql"></pre>
+              </details>
+            </div>
             <p class="g2-cell-muted" x-show="isMcpTool(tool)">
               MCP
               <code x-text="mcpServerOf(tool) || '—'"></code>
