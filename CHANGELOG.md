@@ -5,6 +5,12 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- fix(configbundle): strip `*_enc` and secret keys (including `memory_config.root_token_enc`) from exported `app_settings.yaml` and preserve the target instance's existing `memory_config.root_token_enc` on import when omitted
+
 ## [0.37.0] - 2026-12-26
 
 ### Features

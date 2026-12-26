@@ -46,11 +46,15 @@ func RedactJSONMap(m map[string]interface{}) (hasSecret bool) {
 }
 
 func isSecretKey(key string) bool {
-	switch strings.ToLower(strings.TrimSpace(key)) {
+	low := strings.ToLower(strings.TrimSpace(key))
+	if strings.HasSuffix(low, "_enc") {
+		return true
+	}
+	switch low {
 	case "password", "aws_secret_access_key", "awssecretaccesskey",
 		"user_pat", "private_key", "secret", "client_secret",
 		"api_key", "apikey", "access_token", "refresh_token",
-		"token", "authorization":
+		"root_token", "token", "authorization":
 		return true
 	default:
 		return false
@@ -162,6 +166,19 @@ func ApplyModeARedaction(inv *Inventory) {
 	for i := range inv.DataProducts {
 		if RedactJSONMap(inv.DataProducts[i].SourceConfig) {
 			inv.DataProducts[i].HasSecret = true
+		}
+	}
+	if inv.AppSettings != nil {
+		for _, m := range []map[string]interface{}{
+			inv.AppSettings.MemoryConfig,
+			inv.AppSettings.RuntimeConfig,
+			inv.AppSettings.AlertRules,
+			inv.AppSettings.EvalOperationalConfig,
+			inv.AppSettings.BifrostBreakerConfig,
+			inv.AppSettings.LLMProviderDefaults,
+			inv.AppSettings.AutoscalingConfig,
+		} {
+			RedactJSONMap(m)
 		}
 	}
 }

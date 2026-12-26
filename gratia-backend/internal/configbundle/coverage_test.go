@@ -1,6 +1,7 @@
 package configbundle
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -172,5 +173,74 @@ func TestLegacyBundleBackwardsCompat(t *testing.T) {
 	}
 	if b.AppSettings.ModelPrices != nil || b.AppSettings.EvalHardGateEnabled != nil {
 		t.Fatalf("expected nil defaults on legacy app_settings: %+v", b.AppSettings)
+	}
+}
+
+func TestAppSettingsMemoryConfigStripsRootTokenEnc(t *testing.T) {
+	inv := Inventory{
+		AppSettings: &AppSettingsDef{
+			LogLevel: "info",
+			MemoryConfig: map[string]interface{}{
+				"enabled":        true,
+				"base_url":       "http://memory.internal:8080",
+				"root_token_enc": "v1:ciphertext-bound-to-source-master-key",
+			},
+			RuntimeConfig: map[string]interface{}{
+				"max_steps":   12,
+				"webhook_enc": "v1:other-encrypted-secret",
+			},
+		},
+	}
+	b, data, err := SelectAndPack(inv, Scope{Include: []ResourceType{TypeAppSettings}}, SecretsOmit, "0.37.0", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := Files(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	yamlBody := string(files[BundleRoot+"/app_settings.yaml"])
+	if strings.Contains(yamlBody, "root_token_enc") || strings.Contains(yamlBody, "ciphertext-bound-to-source") {
+		t.Fatalf("app_settings.yaml leaked memory_config.root_token_enc:\n%s", yamlBody)
+	}
+	if strings.Contains(yamlBody, "webhook_enc") {
+		t.Fatalf("app_settings.yaml leaked runtime_config.webhook_enc:\n%s", yamlBody)
+	}
+	parsed, err := ParseArtifact(data, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.AppSettings.MemoryConfig["enabled"] != true || parsed.AppSettings.MemoryConfig["base_url"] != "http://memory.internal:8080" {
+		t.Fatalf("non-secret memory_config fields lost: %+v", parsed.AppSettings.MemoryConfig)
+	}
+	if _, leaked := parsed.AppSettings.MemoryConfig["root_token_enc"]; leaked {
+		t.Fatalf("root_token_enc survived round-trip")
+	}
+}
+
+func TestMergePreservedSecretsKeepsTargetRootTokenEnc(t *testing.T) {
+	existing := map[string]interface{}{
+		"enabled":        false,
+		"base_url":       "http://old:8080",
+		"root_token_enc": "v1:target-instance-token",
+	}
+	// Case 1: bundle omits root_token_enc
+	merged := mergePreservedSecrets(map[string]interface{}{
+		"enabled":  true,
+		"base_url": "http://new:8080",
+	}, existing)
+	if merged["root_token_enc"] != "v1:target-instance-token" {
+		t.Fatalf("expected target root_token_enc preserved, got %v", merged["root_token_enc"])
+	}
+	if merged["enabled"] != true || merged["base_url"] != "http://new:8080" {
+		t.Fatalf("incoming non-secret fields not applied: %+v", merged)
+	}
+	// Case 2: bundle sends empty string for root_token_enc
+	mergedEmpty := mergePreservedSecrets(map[string]interface{}{
+		"enabled":        true,
+		"root_token_enc": "",
+	}, existing)
+	if mergedEmpty["root_token_enc"] != "v1:target-instance-token" {
+		t.Fatalf("expected target root_token_enc preserved on empty string, got %v", mergedEmpty["root_token_enc"])
 	}
 }

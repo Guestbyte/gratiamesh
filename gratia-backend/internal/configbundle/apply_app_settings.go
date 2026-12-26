@@ -107,7 +107,8 @@ func applyAppSettings(ctx context.Context, q *db.Queries, def *AppSettingsDef) e
 		return err
 	}
 	if def.MemoryConfig != nil {
-		if err := q.UpdateMemoryConfig(ctx, mapJSON(def.MemoryConfig)); err != nil {
+		merged := mergePreservedSecrets(def.MemoryConfig, BytesToMap(row.MemoryConfig))
+		if err := q.UpdateMemoryConfig(ctx, mapJSON(merged)); err != nil {
 			return fmt.Errorf("app_settings memory_config: %w", err)
 		}
 	}
@@ -152,4 +153,27 @@ func applyAppSettings(ctx context.Context, q *db.Queries, def *AppSettingsDef) e
 		SetupCompletedAt: completed,
 		SetupIntent:      intent,
 	})
+}
+
+// mergePreservedSecrets copies incoming and restores any secret/*_enc key from
+// existing when omitted or blank in incoming so imports never wipe target secrets.
+func mergePreservedSecrets(incoming, existing map[string]interface{}) map[string]interface{} {
+	out := make(map[string]interface{}, len(incoming))
+	for k, v := range incoming {
+		out[k] = v
+	}
+	for k, v := range existing {
+		if !isSecretKey(k) {
+			continue
+		}
+		cur, exists := out[k]
+		if !exists || cur == nil {
+			out[k] = v
+			continue
+		}
+		if str, ok := cur.(string); ok && str == "" {
+			out[k] = v
+		}
+	}
+	return out
 }

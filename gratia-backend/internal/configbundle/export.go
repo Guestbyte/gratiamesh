@@ -127,7 +127,7 @@ func (e *Exporter) loadAppSettings(ctx context.Context, inv *Inventory) error {
 		AlertDefaultRecipients:        bytesToStringSlice(row.AlertDefaultRecipients),
 		AlertRules:                    BytesToMap(row.AlertRules),
 		ModelPrices:                   BytesToMap(row.ModelPrices),
-		MemoryConfig:                  BytesToMap(row.MemoryConfig),
+		MemoryConfig:                  stripMemoryConfigSecrets(BytesToMap(row.MemoryConfig)),
 		RuntimeConfig:                 BytesToMap(row.RuntimeConfig),
 		EvalOperationalConfig:         BytesToMap(row.EvalOperationalConfig),
 		BifrostBreakerConfig:          BytesToMap(row.BifrostBreakerConfig),
@@ -751,4 +751,9 @@ func bytesToAny(b []byte) interface{} {
 		return nil
 	}
 	return v
+}
+
+func stripMemoryConfigSecrets(m map[string]interface{}) map[string]interface{} {
+	RedactJSONMap(m)
+	return m
 }
