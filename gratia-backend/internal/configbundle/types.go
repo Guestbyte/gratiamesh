@@ -31,9 +31,12 @@ const (
 	TypeKnowledge      ResourceType = "knowledge"
 	TypeDatasources    ResourceType = "datasources"
 	TypeDataRetrievers ResourceType = "data_retrievers"
+	TypeDataProducts   ResourceType = "data_products"
+	TypeGlossary       ResourceType = "glossary"
+	TypeOAuthClients   ResourceType = "oauth_clients"
 )
 
-// AllResourceTypes is the MVP exportable catalog (gold catalog excluded — D12).
+// AllResourceTypes is the portable exportable configuration catalog.
 var AllResourceTypes = []ResourceType{
 	TypeAppSettings,
 	TypeLLMs,
@@ -45,6 +48,9 @@ var AllResourceTypes = []ResourceType{
 	TypeKnowledge,
 	TypeDatasources,
 	TypeDataRetrievers,
+	TypeDataProducts,
+	TypeGlossary,
+	TypeOAuthClients,
 }
 
 // Scope selects which definitions to include in an export.
@@ -81,6 +87,9 @@ type ManifestComponents struct {
 	Knowledge      []string `yaml:"knowledge,omitempty" json:"knowledge,omitempty"`
 	Datasources    []string `yaml:"datasources,omitempty" json:"datasources,omitempty"`
 	DataRetrievers []string `yaml:"data_retrievers,omitempty" json:"data_retrievers,omitempty"`
+	DataProducts   []string `yaml:"data_products,omitempty" json:"data_products,omitempty"`
+	Glossary       []string `yaml:"glossary,omitempty" json:"glossary,omitempty"`
+	OAuthClients   []string `yaml:"oauth_clients,omitempty" json:"oauth_clients,omitempty"`
 }
 
 // Meta is generated at export time (not round-tripped as source of truth).
@@ -106,6 +115,9 @@ type Bundle struct {
 	Knowledge      []KnowledgeDef
 	Datasources    []DatasourceDef
 	DataRetrievers []DataRetrieverDef
+	DataProducts   []DataProductDef
+	Glossary       []GlossaryDef
+	OAuthClients   []OAuthClientDef
 }
 
 // AppSettingsDef is the singleton settings snapshot (no avatar BYTEA).
@@ -141,7 +153,19 @@ type AppSettingsDef struct {
 	AutoscalingConfig         map[string]interface{} `yaml:"autoscaling_config,omitempty" json:"autoscaling_config,omitempty"`
 	LLMProviderDefaults       map[string]interface{} `yaml:"llm_provider_defaults,omitempty" json:"llm_provider_defaults,omitempty"`
 	SetupCompletedAt          string                 `yaml:"setup_completed_at,omitempty" json:"setup_completed_at,omitempty"`
-	SetupIntent               map[string]interface{} `yaml:"setup_intent,omitempty" json:"setup_intent,omitempty"`
+	SetupIntent                   map[string]interface{} `yaml:"setup_intent,omitempty" json:"setup_intent,omitempty"`
+	EvalHardGateEnabled           *bool                  `yaml:"eval_hard_gate_enabled,omitempty" json:"eval_hard_gate_enabled,omitempty"`
+	TokenQuotaWarnPercent         int32                  `yaml:"token_quota_warn_percent,omitempty" json:"token_quota_warn_percent,omitempty"`
+	AlertDefaultRecipients        []string               `yaml:"alert_default_recipients,omitempty" json:"alert_default_recipients,omitempty"`
+	AlertRules                    map[string]interface{} `yaml:"alert_rules,omitempty" json:"alert_rules,omitempty"`
+	ModelPrices                   map[string]interface{} `yaml:"model_prices,omitempty" json:"model_prices,omitempty"`
+	MemoryConfig                  map[string]interface{} `yaml:"memory_config,omitempty" json:"memory_config,omitempty"`
+	RuntimeConfig                 map[string]interface{} `yaml:"runtime_config,omitempty" json:"runtime_config,omitempty"`
+	EvalOperationalConfig         map[string]interface{} `yaml:"eval_operational_config,omitempty" json:"eval_operational_config,omitempty"`
+	BifrostBreakerConfig          map[string]interface{} `yaml:"bifrost_breaker_config,omitempty" json:"bifrost_breaker_config,omitempty"`
+	HnswPartialMinChunks          int32                  `yaml:"hnsw_partial_min_chunks,omitempty" json:"hnsw_partial_min_chunks,omitempty"`
+	KnowledgeDownloadMaxBytes     int64                  `yaml:"knowledge_download_max_bytes,omitempty" json:"knowledge_download_max_bytes,omitempty"`
+	DataProductBindRequiresPassed *bool                  `yaml:"data_product_bind_requires_passed,omitempty" json:"data_product_bind_requires_passed,omitempty"`
 }
 
 // LLMDef is a portable LLM definition (api_key omitted in mode A).
@@ -181,7 +205,17 @@ type AgentDef struct {
 	OrchestrationConfig map[string]interface{} `yaml:"orchestration_config,omitempty" json:"orchestration_config,omitempty"`
 	TokenQuota          map[string]interface{} `yaml:"token_quota,omitempty" json:"token_quota,omitempty"`
 	RunBudget           map[string]interface{} `yaml:"run_budget,omitempty" json:"run_budget,omitempty"`
-	ContextPolicy       map[string]interface{} `yaml:"context_policy,omitempty" json:"context_policy,omitempty"`
+	ContextPolicy        map[string]interface{} `yaml:"context_policy,omitempty" json:"context_policy,omitempty"`
+	CostCenter           string                 `yaml:"cost_center,omitempty" json:"cost_center,omitempty"`
+	StreamResponses      *bool                  `yaml:"stream_responses,omitempty" json:"stream_responses,omitempty"`
+	ShowExecutionSteps   *bool                  `yaml:"show_execution_steps,omitempty" json:"show_execution_steps,omitempty"`
+	RequireLiteralQuotes bool                   `yaml:"require_literal_quotes,omitempty" json:"require_literal_quotes,omitempty"`
+	PiiPolicy            string                 `yaml:"pii_policy,omitempty" json:"pii_policy,omitempty"`
+	ToolHitl             map[string]interface{} `yaml:"tool_hitl,omitempty" json:"tool_hitl,omitempty"`
+	ToolPolicy           map[string]interface{} `yaml:"tool_policy,omitempty" json:"tool_policy,omitempty"`
+	OutputSchema         map[string]interface{} `yaml:"output_schema,omitempty" json:"output_schema,omitempty"`
+	DataProducts         []string               `yaml:"data_products,omitempty" json:"data_products,omitempty"`
+	Glossary             []string               `yaml:"glossary,omitempty" json:"glossary,omitempty"`
 }
 
 // ToolDef is a portable tool.
@@ -296,3 +330,60 @@ type DataRetrieverDef struct {
 	CronExpression      string   `yaml:"cron_expression,omitempty" json:"cron_expression,omitempty"`
 }
 
+
+// DataProductKnowledgeLinkDef links a Data Product to a Knowledge collection (hybrid RAG / extraction).
+type DataProductKnowledgeLinkDef struct {
+	Knowledge            string                 `yaml:"knowledge" json:"knowledge"`
+	MaterializeOnReindex bool                   `yaml:"materialize_on_reindex,omitempty" json:"materialize_on_reindex,omitempty"`
+	ExtractConfig        map[string]interface{} `yaml:"extract_config,omitempty" json:"extract_config,omitempty"`
+}
+
+// DataProductDef is a portable Gold Data Product contract (definitions only, no record rows).
+type DataProductDef struct {
+	Name              string                        `yaml:"name" json:"name"`
+	DisplayName       string                        `yaml:"display_name,omitempty" json:"display_name,omitempty"`
+	Description       string                        `yaml:"description,omitempty" json:"description,omitempty"`
+	Version           string                        `yaml:"version,omitempty" json:"version,omitempty"`
+	Status            string                        `yaml:"status,omitempty" json:"status,omitempty"`
+	Kind              string                        `yaml:"kind,omitempty" json:"kind,omitempty"`
+	OwnerFunction     string                        `yaml:"owner_function,omitempty" json:"owner_function,omitempty"`
+	Formula           string                        `yaml:"formula,omitempty" json:"formula,omitempty"`
+	Grain             string                        `yaml:"grain,omitempty" json:"grain,omitempty"`
+	Anchors           interface{}                   `yaml:"anchors,omitempty" json:"anchors,omitempty"`
+	SourceType        string                        `yaml:"source_type,omitempty" json:"source_type,omitempty"`
+	Datasource        string                        `yaml:"datasource,omitempty" json:"datasource,omitempty"`
+	SourceConfig      map[string]interface{}        `yaml:"source_config,omitempty" json:"source_config,omitempty"`
+	Knowledge         string                        `yaml:"knowledge,omitempty" json:"knowledge,omitempty"`
+	KnowledgeSources  []DataProductKnowledgeLinkDef `yaml:"knowledge_sources,omitempty" json:"knowledge_sources,omitempty"`
+	PiiHandling       string                        `yaml:"pii_handling,omitempty" json:"pii_handling,omitempty"`
+	QualityRules      interface{}                   `yaml:"quality_rules,omitempty" json:"quality_rules,omitempty"`
+	AttributeSchema   interface{}                   `yaml:"attribute_schema,omitempty" json:"attribute_schema,omitempty"`
+	RecordsEnabled    bool                          `yaml:"records_enabled,omitempty" json:"records_enabled,omitempty"`
+	ProductKey        string                        `yaml:"product_key,omitempty" json:"product_key,omitempty"`
+	ConsumptionPolicy string                        `yaml:"consumption_policy,omitempty" json:"consumption_policy,omitempty"`
+	FailClosed        bool                          `yaml:"fail_closed,omitempty" json:"fail_closed,omitempty"`
+	HasSecret         bool                          `yaml:"has_secret,omitempty" json:"has_secret,omitempty"`
+}
+
+// GlossaryDef is a portable Gold Glossary term definition.
+type GlossaryDef struct {
+	Term          string   `yaml:"term" json:"term"`
+	Definition    string   `yaml:"definition" json:"definition"`
+	Synonyms      []string `yaml:"synonyms,omitempty" json:"synonyms,omitempty"`
+	Context       string   `yaml:"context,omitempty" json:"context,omitempty"`
+	Knowledge     string   `yaml:"knowledge,omitempty" json:"knowledge,omitempty"`
+	DataProduct   string   `yaml:"data_product,omitempty" json:"data_product,omitempty"`
+	OwnerFunction string   `yaml:"owner_function,omitempty" json:"owner_function,omitempty"`
+	Status        string   `yaml:"status,omitempty" json:"status,omitempty"`
+}
+
+// OAuthClientDef is a portable OAuth2/PKCE client definition (no secrets stored).
+type OAuthClientDef struct {
+	ClientID       string   `yaml:"client_id" json:"client_id"`
+	Name           string   `yaml:"name" json:"name"`
+	RedirectURIs   []string `yaml:"redirect_uris" json:"redirect_uris"`
+	AllowedOrigins []string `yaml:"allowed_origins,omitempty" json:"allowed_origins,omitempty"`
+	AllowedScopes  []string `yaml:"allowed_scopes,omitempty" json:"allowed_scopes,omitempty"`
+	IsPublic       bool     `yaml:"is_public" json:"is_public"`
+	Enabled        bool     `yaml:"enabled" json:"enabled"`
+}

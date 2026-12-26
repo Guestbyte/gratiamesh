@@ -2,6 +2,7 @@ package configbundle
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"gratia/internal/db"
 	"time"
@@ -14,42 +15,84 @@ func applyAppSettings(ctx context.Context, q *db.Queries, def *AppSettingsDef) e
 	if err != nil {
 		return fmt.Errorf("app_settings: %w", err)
 	}
+	evalHardGate := row.EvalHardGateEnabled
+	if def.EvalHardGateEnabled != nil {
+		evalHardGate = *def.EvalHardGateEnabled
+	}
+	dpBindPassed := row.DataProductBindRequiresPassed
+	if def.DataProductBindRequiresPassed != nil {
+		dpBindPassed = *def.DataProductBindRequiresPassed
+	}
+	hnswPartial := row.HnswPartialMinChunks
+	if def.HnswPartialMinChunks > 0 {
+		hnswPartial = def.HnswPartialMinChunks
+	}
+	dlMaxBytes := row.KnowledgeDownloadMaxBytes
+	if def.KnowledgeDownloadMaxBytes > 0 {
+		dlMaxBytes = def.KnowledgeDownloadMaxBytes
+	}
+	warnPct := row.TokenQuotaWarnPercent
+	if def.TokenQuotaWarnPercent > 0 {
+		warnPct = def.TokenQuotaWarnPercent
+	}
+	var alertRecipients []byte
+	if def.AlertDefaultRecipients != nil {
+		if b, merr := json.Marshal(def.AlertDefaultRecipients); merr == nil {
+			alertRecipients = b
+		}
+	}
+	var alertRules []byte
+	if def.AlertRules != nil {
+		alertRules = mapJSON(def.AlertRules)
+	}
 	params := db.UpdateAppSettingsParams{
-		CurrentEmbeddingModel:     textOrNull(def.CurrentEmbeddingModel),
-		PendingEmbeddingModel:     row.PendingEmbeddingModel,
-		LogLevel:                  def.LogLevel,
-		MaxConcurrentUpstream:     def.MaxConcurrentUpstream,
-		DefaultChunkSize:          def.DefaultChunkSize,
-		DefaultChunkOverlap:       def.DefaultChunkOverlap,
-		HnswM:                     def.HnswM,
-		HnswEfConstruction:        def.HnswEfConstruction,
-		HnswEfSearch:              def.HnswEfSearch,
-		HnswPartialMinChunks:      row.HnswPartialMinChunks,
-		RateLimitEnabled:          def.RateLimitEnabled,
-		RateLimitPerMinute:        def.RateLimitPerMinute,
-		BrandingName:              textOrNull(def.BrandingName),
-		BrandingLogoURL:           textOrNull(def.BrandingLogoURL),
-		LLMProviderDefaults:       mapJSON(def.LLMProviderDefaults),
-		DashboardStatsHours:       def.DashboardStatsHours,
-		KnowledgeS3MaxObjects:     def.KnowledgeS3MaxObjects,
-		KnowledgeS3MaxEnqueue:     def.KnowledgeS3MaxEnqueue,
-		KnowledgeS3EnqueueBatch:   def.KnowledgeS3EnqueueBatch,
-		KnowledgeIngestMaxPending: def.KnowledgeIngestMaxPending,
-		KnowledgeDownloadMaxBytes: row.KnowledgeDownloadMaxBytes,
-		DefaultUserTokenQuota:     mapJSON(def.DefaultUserTokenQuota),
-		DefaultAgentTokenQuota:    mapJSON(def.DefaultAgentTokenQuota),
-		DefaultLLMTokenQuota:      mapJSON(def.DefaultLLMTokenQuota),
-		TokenQuotaTimezone:        def.TokenQuotaTimezone,
-		ExtractionMode:            def.ExtractionMode,
-		ExtractionOcrEnabled:      def.ExtractionOcrEnabled,
-		ExtractionOcrLLMID:        row.ExtractionOcrLLMID,
-		ExtractionOcrConfig:       row.ExtractionOcrConfig,
-		ExtractionMaxBytes:        def.ExtractionMaxBytes,
-		MaxConcurrentJobs:         def.MaxConcurrentJobs,
-		JobRetentionDays:          def.JobRetentionDays,
-		AutoscalingConfig:         mapJSON(def.AutoscalingConfig),
-		BrandTheme:                mapJSON(def.BrandTheme),
-		ShowPoweredBy:             def.ShowPoweredBy,
+		CurrentEmbeddingModel:         textOrNull(def.CurrentEmbeddingModel),
+		PendingEmbeddingModel:         row.PendingEmbeddingModel,
+		LogLevel:                      def.LogLevel,
+		MaxConcurrentUpstream:         def.MaxConcurrentUpstream,
+		DefaultChunkSize:              def.DefaultChunkSize,
+		DefaultChunkOverlap:           def.DefaultChunkOverlap,
+		HnswM:                         def.HnswM,
+		HnswEfConstruction:            def.HnswEfConstruction,
+		HnswEfSearch:                  def.HnswEfSearch,
+		HnswPartialMinChunks:          hnswPartial,
+		RateLimitEnabled:              def.RateLimitEnabled,
+		RateLimitPerMinute:            def.RateLimitPerMinute,
+		BrandingName:                  textOrNull(def.BrandingName),
+		BrandingLogoURL:               textOrNull(def.BrandingLogoURL),
+		LLMProviderDefaults:           mapJSON(def.LLMProviderDefaults),
+		DashboardStatsHours:           def.DashboardStatsHours,
+		KnowledgeS3MaxObjects:         def.KnowledgeS3MaxObjects,
+		KnowledgeS3MaxEnqueue:         def.KnowledgeS3MaxEnqueue,
+		KnowledgeS3EnqueueBatch:       def.KnowledgeS3EnqueueBatch,
+		KnowledgeIngestMaxPending:     def.KnowledgeIngestMaxPending,
+		KnowledgeDownloadMaxBytes:     dlMaxBytes,
+		DefaultUserTokenQuota:         mapJSON(def.DefaultUserTokenQuota),
+		DefaultAgentTokenQuota:        mapJSON(def.DefaultAgentTokenQuota),
+		DefaultLLMTokenQuota:          mapJSON(def.DefaultLLMTokenQuota),
+		TokenQuotaTimezone:            def.TokenQuotaTimezone,
+		ExtractionMode:                def.ExtractionMode,
+		ExtractionOcrEnabled:          def.ExtractionOcrEnabled,
+		ExtractionOcrLLMID:            row.ExtractionOcrLLMID,
+		ExtractionOcrConfig:           row.ExtractionOcrConfig,
+		ExtractionMaxBytes:            def.ExtractionMaxBytes,
+		MaxConcurrentJobs:             def.MaxConcurrentJobs,
+		JobRetentionDays:              def.JobRetentionDays,
+		AutoscalingConfig:             mapJSON(def.AutoscalingConfig),
+		BrandTheme:                    mapJSON(def.BrandTheme),
+		ShowPoweredBy:                 def.ShowPoweredBy,
+		EntityExtractionLLMID:         row.EntityExtractionLLMID,
+		DefaultEvalJudgeLLMID:         row.DefaultEvalJudgeLLMID,
+		EvalHardGateEnabled:           evalHardGate,
+		SmtpHost:                      row.SmtpHost,
+		SmtpPort:                      row.SmtpPort,
+		SmtpTLS:                       row.SmtpTLS,
+		SmtpFrom:                      row.SmtpFrom,
+		SmtpUsername:                  row.SmtpUsername,
+		TokenQuotaWarnPercent:         warnPct,
+		AlertDefaultRecipients:        alertRecipients,
+		AlertRules:                    alertRules,
+		DataProductBindRequiresPassed: dpBindPassed,
 	}
 	if params.LogLevel == "" {
 		params.LogLevel = row.LogLevel
@@ -60,9 +103,35 @@ func applyAppSettings(ctx context.Context, q *db.Queries, def *AppSettingsDef) e
 	if params.ExtractionMode == "" {
 		params.ExtractionMode = row.ExtractionMode
 	}
-	_, err = q.UpdateAppSettings(ctx, params)
-	if err != nil {
+	if _, err = q.UpdateAppSettings(ctx, params); err != nil {
 		return err
+	}
+	if def.MemoryConfig != nil {
+		if err := q.UpdateMemoryConfig(ctx, mapJSON(def.MemoryConfig)); err != nil {
+			return fmt.Errorf("app_settings memory_config: %w", err)
+		}
+	}
+	if db.Pool != nil {
+		if def.ModelPrices != nil {
+			if _, err := db.Pool.Exec(ctx, "UPDATE gratia.app_settings SET model_prices = $1::jsonb, updated_at = now()", mapJSON(def.ModelPrices)); err != nil {
+				return fmt.Errorf("app_settings model_prices: %w", err)
+			}
+		}
+		if def.RuntimeConfig != nil {
+			if _, err := db.Pool.Exec(ctx, "UPDATE gratia.app_settings SET runtime_config = $1::jsonb, updated_at = now()", mapJSON(def.RuntimeConfig)); err != nil {
+				return fmt.Errorf("app_settings runtime_config: %w", err)
+			}
+		}
+		if def.EvalOperationalConfig != nil {
+			if _, err := db.Pool.Exec(ctx, "UPDATE gratia.app_settings SET eval_operational_config = $1::jsonb, updated_at = now()", mapJSON(def.EvalOperationalConfig)); err != nil {
+				return fmt.Errorf("app_settings eval_operational_config: %w", err)
+			}
+		}
+		if def.BifrostBreakerConfig != nil {
+			if _, err := db.Pool.Exec(ctx, "UPDATE gratia.app_settings SET bifrost_breaker_config = $1::jsonb, updated_at = now()", mapJSON(def.BifrostBreakerConfig)); err != nil {
+				return fmt.Errorf("app_settings bifrost_breaker_config: %w", err)
+			}
+		}
 	}
 	if def.SetupCompletedAt == "" && def.SetupIntent == nil {
 		return nil

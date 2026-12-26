@@ -145,7 +145,16 @@ func ApplyImport(ctx context.Context, q *db.Queries, inv Inventory, mode Secrets
 	if err := applySandboxes(ctx, q, inv.Sandboxes); err != nil {
 		return err
 	}
+	if err := applyDataProducts(ctx, q, inv.DataProducts); err != nil {
+		return err
+	}
+	if err := applyGlossary(ctx, q, inv.Glossary); err != nil {
+		return err
+	}
 	if err := applyAgents(ctx, q, inv.Agents); err != nil {
+		return err
+	}
+	if err := applyOAuthClients(ctx, inv.OAuthClients); err != nil {
 		return err
 	}
 	if inv.AppSettings != nil {

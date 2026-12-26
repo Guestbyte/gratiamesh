@@ -95,6 +95,17 @@ func ApplyReplacements(inv *Inventory, reps []Replacement) int {
 	for i := range inv.Datasources {
 		replaceMap(inv.Datasources[i].Config)
 	}
+	for i := range inv.DataProducts {
+		replaceMap(inv.DataProducts[i].SourceConfig)
+	}
+	for i := range inv.OAuthClients {
+		for j, u := range inv.OAuthClients[i].RedirectURIs {
+			inv.OAuthClients[i].RedirectURIs[j] = replace(u)
+		}
+		for j, o := range inv.OAuthClients[i].AllowedOrigins {
+			inv.OAuthClients[i].AllowedOrigins[j] = replace(o)
+		}
+	}
 	return n
 }
 
@@ -171,6 +182,17 @@ func DetectRemapCandidates(inv Inventory) []DetectedValue {
 	}
 	for _, l := range inv.LLMs {
 		add(string(TypeLLMs), l.Name, "base_url", l.BaseURL)
+	}
+	for _, dp := range inv.DataProducts {
+		collectMap(string(TypeDataProducts), dp.Name, "source_config", dp.SourceConfig)
+	}
+	for _, c := range inv.OAuthClients {
+		for _, u := range c.RedirectURIs {
+			add(string(TypeOAuthClients), c.ClientID, "redirect_uris", u)
+		}
+		for _, o := range c.AllowedOrigins {
+			add(string(TypeOAuthClients), c.ClientID, "allowed_origins", o)
+		}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].ResourceType != out[j].ResourceType {

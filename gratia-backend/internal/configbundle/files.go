@@ -46,6 +46,9 @@ func BuildBundle(inv Inventory, scope Scope, mode SecretsMode, gratiaVersion str
 		Knowledge:      inv.Knowledge,
 		Datasources:    inv.Datasources,
 		DataRetrievers: inv.DataRetrievers,
+		DataProducts:   inv.DataProducts,
+		Glossary:       inv.Glossary,
+		OAuthClients:   inv.OAuthClients,
 	}
 	b.Manifest.Components = buildComponentList(b)
 	return b, nil
@@ -82,6 +85,15 @@ func buildComponentList(b *Bundle) ManifestComponents {
 	}
 	for _, x := range b.DataRetrievers {
 		c.DataRetrievers = append(c.DataRetrievers, path.Join("data_retrievers", safeFile(x.Name)+".yaml"))
+	}
+	for _, x := range b.DataProducts {
+		c.DataProducts = append(c.DataProducts, path.Join("data_products", safeFile(x.Name)+".yaml"))
+	}
+	for _, x := range b.Glossary {
+		c.Glossary = append(c.Glossary, path.Join("glossary", safeFile(x.Term)+".yaml"))
+	}
+	for _, x := range b.OAuthClients {
+		c.OAuthClients = append(c.OAuthClients, path.Join("oauth_clients", safeFile(x.ClientID)+".yaml"))
 	}
 	return c
 }
@@ -184,6 +196,21 @@ func Files(b *Bundle) (map[string][]byte, error) {
 	}
 	for _, x := range b.DataRetrievers {
 		if err := put(path.Join("data_retrievers", safeFile(x.Name)+".yaml"), x); err != nil {
+			return nil, err
+		}
+	}
+	for _, x := range b.DataProducts {
+		if err := put(path.Join("data_products", safeFile(x.Name)+".yaml"), x); err != nil {
+			return nil, err
+		}
+	}
+	for _, x := range b.Glossary {
+		if err := put(path.Join("glossary", safeFile(x.Term)+".yaml"), x); err != nil {
+			return nil, err
+		}
+	}
+	for _, x := range b.OAuthClients {
+		if err := put(path.Join("oauth_clients", safeFile(x.ClientID)+".yaml"), x); err != nil {
 			return nil, err
 		}
 	}

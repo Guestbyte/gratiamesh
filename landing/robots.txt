@@ -1,4 +1,9 @@
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /api
+Disallow: /v1
+Disallow: /app
+Disallow: /login
 
 Sitemap: https://gratiamesh.com/sitemap.xml

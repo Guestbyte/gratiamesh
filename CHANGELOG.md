@@ -9,18 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Features
 
-- feat(finops,rbac): record usage costs and add audited cross-user run traces
-
-## [Unreleased]
-
-### Features
-
 - feat(finops): record estimated USD costs from `model_prices`, run IDs and agent cost center snapshots in usage logs; add cost breakdowns to Operate → Metrics
 - feat(rbac): add `runs.read_all` for `superadmin` and `admin`, with audited access to other users' agent runs and traces
+- feat(configbundle): expand Import/Export bundle coverage to `data_products` (including metric contracts and `knowledge_sources`), `glossary`, `oauth_clients`, agent `cost_center`/governance/catalog bindings, and `app_settings` (`model_prices`, `memory_config`, `runtime_config`, `eval_operational_config`, `bifrost_breaker_config`, alerts/quotas/HNSW) with dependency expansion, Mode A secret redaction, and legacy bundle backwards compatibility
 
 ### Fixes
 
 - fix(finops): record usage for asynchronous and resumed agent runs and for the Responses API
+- fix(security): resolve all 6 npm Dependabot alerts on `domutils` (`<= 4.0.2` → `4.1.2`) in `gratia-frontend`
+- fix(ui): hide the floating Admin Assistant button while the Try drawer is open so it no longer overlaps the Send button
+- fix(seo): serve `/robots.txt` and `/sitemap.xml` from the landing root in `Caddyfile.public` and disallow `/admin`, `/api`, `/v1`, `/app`, and `/login` in `landing/robots.txt`
 
 ## [0.36.0] - 2026-12-26
 

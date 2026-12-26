@@ -429,6 +429,7 @@ body.g2-entrance .g2-footer {
 .g2-aw-fab--open { background: var(--g2-surface-3); color: var(--g2-text-1); border-color: var(--g2-border-strong); }
 .g2-aw-fab__icon { display: inline-flex; }
 .g2-aw-fab__icon--close { font-size: 1.1rem; }
+body:has(.g2-aedit__try.is-open) .g2-aw-fab { opacity: 0; pointer-events: none; }
 
 .g2-aw {
   position: fixed;

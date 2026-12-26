@@ -162,6 +162,47 @@ func BuildPlan(ctx context.Context, q *db.Queries, inv Inventory, mode SecretsMo
 			plan.add(Change{Action: ActionCreate, ResourceType: string(TypeDataRetrievers), ResourceID: r.Name, Reason: "new"})
 		}
 	}
+	if len(inv.DataProducts) > 0 {
+		existing, err := q.ListAllDataProducts(ctx)
+		if err != nil {
+			return nil, err
+		}
+		byName := map[string]bool{}
+		for _, row := range existing {
+			byName[row.Name] = true
+		}
+		for _, dp := range inv.DataProducts {
+			if byName[dp.Name] {
+				plan.add(Change{Action: ActionUpdate, ResourceType: string(TypeDataProducts), ResourceID: dp.Name, Reason: "exists"})
+			} else {
+				plan.add(Change{Action: ActionCreate, ResourceType: string(TypeDataProducts), ResourceID: dp.Name, Reason: "new"})
+			}
+		}
+	}
+	if len(inv.Glossary) > 0 {
+		existing, err := q.ListGlossaryFiltered(ctx, db.ListGlossaryFilteredParams{})
+		if err != nil {
+			return nil, err
+		}
+		byTerm := map[string]bool{}
+		for _, row := range existing {
+			byTerm[row.Term] = true
+		}
+		for _, g := range inv.Glossary {
+			if byTerm[g.Term] {
+				plan.add(Change{Action: ActionUpdate, ResourceType: string(TypeGlossary), ResourceID: g.Term, Reason: "exists"})
+			} else {
+				plan.add(Change{Action: ActionCreate, ResourceType: string(TypeGlossary), ResourceID: g.Term, Reason: "new"})
+			}
+		}
+	}
+	if len(inv.OAuthClients) > 0 && db.Pool != nil {
+		for _, c := range inv.OAuthClients {
+			var dummy string
+			err := db.Pool.QueryRow(ctx, "SELECT client_id FROM gratia.oauth_clients WHERE client_id = $1", c.ClientID).Scan(&dummy)
+			plan.add(existChange(string(TypeOAuthClients), c.ClientID, err))
+		}
+	}
 	return plan, nil
 }
 

@@ -9,7 +9,7 @@
 		reverse_proxy 127.0.0.1:8080
 	}
 
-	@landing path / /assets/* /styles.css /landing.js
+	@landing path / /assets/* /styles.css /landing.js /robots.txt /sitemap.xml
 	handle @landing {
 		root * {$GRATIA_LANDING_ROOT}
 		file_server

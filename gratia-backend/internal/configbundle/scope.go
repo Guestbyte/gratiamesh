@@ -88,6 +88,9 @@ type Selection struct {
 	Knowledge      map[string]bool
 	Datasources    map[string]bool
 	DataRetrievers map[string]bool
+	DataProducts   map[string]bool
+	Glossary       map[string]bool
+	OAuthClients   map[string]bool
 }
 
 func newSelection(types []ResourceType) Selection {
@@ -102,6 +105,9 @@ func newSelection(types []ResourceType) Selection {
 		Knowledge:      map[string]bool{},
 		Datasources:    map[string]bool{},
 		DataRetrievers: map[string]bool{},
+		DataProducts:   map[string]bool{},
+		Glossary:       map[string]bool{},
+		OAuthClients:   map[string]bool{},
 	}
 }
 
@@ -117,6 +123,9 @@ type Inventory struct {
 	Knowledge      []KnowledgeDef
 	Datasources    []DatasourceDef
 	DataRetrievers []DataRetrieverDef
+	DataProducts   []DataProductDef
+	Glossary       []GlossaryDef
+	OAuthClients   []OAuthClientDef
 }
 
 // ResolveSelection applies scope filters and optional dependency expansion.
@@ -203,6 +212,27 @@ func ResolveSelection(inv Inventory, scope Scope) (Selection, error) {
 			}
 		}
 	}
+	if typeEnabled(types, TypeDataProducts) {
+		for _, dp := range inv.DataProducts {
+			if filterAllows(scope, string(TypeDataProducts), dp.Name) {
+				sel.DataProducts[dp.Name] = true
+			}
+		}
+	}
+	if typeEnabled(types, TypeGlossary) {
+		for _, g := range inv.Glossary {
+			if filterAllows(scope, string(TypeGlossary), g.Term) {
+				sel.Glossary[g.Term] = true
+			}
+		}
+	}
+	if typeEnabled(types, TypeOAuthClients) {
+		for _, c := range inv.OAuthClients {
+			if filterAllows(scope, string(TypeOAuthClients), c.ClientID) {
+				sel.OAuthClients[c.ClientID] = true
+			}
+		}
+	}
 
 	if scope.IncludeDependencies {
 		expandDependencies(inv, &sel)
@@ -231,6 +261,14 @@ func expandDependencies(inv Inventory, sel *Selection) {
 	for _, r := range inv.DataRetrievers {
 		retrByName[r.Name] = r
 	}
+	dpByName := map[string]DataProductDef{}
+	for _, dp := range inv.DataProducts {
+		dpByName[dp.Name] = dp
+	}
+	glossByTerm := map[string]GlossaryDef{}
+	for _, g := range inv.Glossary {
+		glossByTerm[g.Term] = g
+	}
 
 	for ind := range sel.Agents {
 		a := agentByInd[ind]
@@ -245,6 +283,35 @@ func expandDependencies(inv Inventory, sel *Selection) {
 		}
 		for _, g := range a.ToolGroups {
 			sel.ToolGroups[g] = true
+		}
+		for _, dp := range a.DataProducts {
+			sel.DataProducts[dp] = true
+		}
+		for _, gl := range a.Glossary {
+			sel.Glossary[gl] = true
+		}
+	}
+	for term := range sel.Glossary {
+		g := glossByTerm[term]
+		if g.DataProduct != "" {
+			sel.DataProducts[g.DataProduct] = true
+		}
+		if g.Knowledge != "" {
+			sel.Knowledge[g.Knowledge] = true
+		}
+	}
+	for name := range sel.DataProducts {
+		dp := dpByName[name]
+		if dp.Datasource != "" {
+			sel.Datasources[dp.Datasource] = true
+		}
+		if dp.Knowledge != "" {
+			sel.Knowledge[dp.Knowledge] = true
+		}
+		for _, link := range dp.KnowledgeSources {
+			if link.Knowledge != "" {
+				sel.Knowledge[link.Knowledge] = true
+			}
 		}
 	}
 	for name := range sel.Sandboxes {
@@ -328,6 +395,21 @@ func ApplySelection(inv Inventory, sel Selection) Inventory {
 	for _, r := range inv.DataRetrievers {
 		if sel.DataRetrievers[r.Name] {
 			out.DataRetrievers = append(out.DataRetrievers, r)
+		}
+	}
+	for _, dp := range inv.DataProducts {
+		if sel.DataProducts[dp.Name] {
+			out.DataProducts = append(out.DataProducts, dp)
+		}
+	}
+	for _, g := range inv.Glossary {
+		if sel.Glossary[g.Term] {
+			out.Glossary = append(out.Glossary, g)
+		}
+	}
+	for _, c := range inv.OAuthClients {
+		if sel.OAuthClients[c.ClientID] {
+			out.OAuthClients = append(out.OAuthClients, c)
 		}
 	}
 	return out

@@ -162,6 +162,36 @@ func ParseFiles(files map[string][]byte) (*Bundle, error) {
 	}); err != nil {
 		return nil, err
 	}
+	if err := loadDir("data_products", func(body []byte) error {
+		var d DataProductDef
+		if err := yaml.Unmarshal(body, &d); err != nil {
+			return err
+		}
+		b.DataProducts = append(b.DataProducts, d)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if err := loadDir("glossary", func(body []byte) error {
+		var d GlossaryDef
+		if err := yaml.Unmarshal(body, &d); err != nil {
+			return err
+		}
+		b.Glossary = append(b.Glossary, d)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if err := loadDir("oauth_clients", func(body []byte) error {
+		var d OAuthClientDef
+		if err := yaml.Unmarshal(body, &d); err != nil {
+			return err
+		}
+		b.OAuthClients = append(b.OAuthClients, d)
+		return nil
+	}); err != nil {
+		return nil, err
+	}
 	return b, nil
 }
 
@@ -191,5 +221,8 @@ func BundleToInventory(b *Bundle) Inventory {
 		Knowledge:      append([]KnowledgeDef(nil), b.Knowledge...),
 		Datasources:    append([]DatasourceDef(nil), b.Datasources...),
 		DataRetrievers: append([]DataRetrieverDef(nil), b.DataRetrievers...),
+		DataProducts:   append([]DataProductDef(nil), b.DataProducts...),
+		Glossary:       append([]GlossaryDef(nil), b.Glossary...),
+		OAuthClients:   append([]OAuthClientDef(nil), b.OAuthClients...),
 	}
 }

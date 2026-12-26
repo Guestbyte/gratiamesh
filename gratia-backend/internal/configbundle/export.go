@@ -56,6 +56,15 @@ func (e *Exporter) LoadInventory(ctx context.Context) (Inventory, error) {
 	if err := e.loadDataRetrievers(ctx, &inv); err != nil {
 		return Inventory{}, err
 	}
+	if err := e.loadDataProducts(ctx, &inv); err != nil {
+		return Inventory{}, err
+	}
+	if err := e.loadGlossary(ctx, &inv); err != nil {
+		return Inventory{}, err
+	}
+	if err := e.loadOAuthClients(ctx, &inv); err != nil {
+		return Inventory{}, err
+	}
 	if err := e.loadAgents(ctx, &inv); err != nil {
 		return Inventory{}, err
 	}
@@ -111,8 +120,20 @@ func (e *Exporter) loadAppSettings(ctx context.Context, inv *Inventory) error {
 		BrandTheme:                BytesToMap(row.BrandTheme),
 		AutoscalingConfig:         BytesToMap(row.AutoscalingConfig),
 		LLMProviderDefaults:       BytesToMap(row.LLMProviderDefaults),
-		SetupCompletedAt:          setupCompletedExport(row.SetupCompletedAt),
-		SetupIntent:               BytesToMap(row.SetupIntent),
+		SetupCompletedAt:              setupCompletedExport(row.SetupCompletedAt),
+		SetupIntent:                   BytesToMap(row.SetupIntent),
+		EvalHardGateEnabled:           boolPtr(row.EvalHardGateEnabled),
+		TokenQuotaWarnPercent:         row.TokenQuotaWarnPercent,
+		AlertDefaultRecipients:        bytesToStringSlice(row.AlertDefaultRecipients),
+		AlertRules:                    BytesToMap(row.AlertRules),
+		ModelPrices:                   BytesToMap(row.ModelPrices),
+		MemoryConfig:                  BytesToMap(row.MemoryConfig),
+		RuntimeConfig:                 BytesToMap(row.RuntimeConfig),
+		EvalOperationalConfig:         BytesToMap(row.EvalOperationalConfig),
+		BifrostBreakerConfig:          BytesToMap(row.BifrostBreakerConfig),
+		HnswPartialMinChunks:          row.HnswPartialMinChunks,
+		KnowledgeDownloadMaxBytes:     row.KnowledgeDownloadMaxBytes,
+		DataProductBindRequiresPassed: boolPtr(row.DataProductBindRequiresPassed),
 	}
 	return nil
 }
@@ -458,6 +479,19 @@ func (e *Exporter) loadAgents(ctx context.Context, inv *Inventory) error {
 		offset += listPageSize
 	}
 
+	dpByID := map[uuid.UUID]string{}
+	if dps, derr := e.Q.ListAllDataProducts(ctx); derr == nil {
+		for _, dp := range dps {
+			dpByID[dp.ID] = dp.Name
+		}
+	}
+	glossByID := map[uuid.UUID]string{}
+	if gls, gerr := e.Q.ListGlossaryFiltered(ctx, db.ListGlossaryFilteredParams{}); gerr == nil {
+		for _, g := range gls {
+			glossByID[g.ID] = g.Term
+		}
+	}
+
 	offset = 0
 	for {
 		rows, err := e.Q.ListAgents(ctx, db.ListAgentsParams{Limit: listPageSize, Offset: offset})
@@ -479,10 +513,18 @@ func (e *Exporter) loadAgents(ctx context.Context, inv *Inventory) error {
 				RagMode:             row.RagMode,
 				RequireRagCitation:  row.RequireRagCitation,
 				ReasoningEffort:     textStr(row.ReasoningEffort),
-				OrchestrationConfig: BytesToMap(row.OrchestrationConfig),
-				TokenQuota:          BytesToMap(row.TokenQuota),
-				RunBudget:           BytesToMap(row.RunBudget),
-				ContextPolicy:       BytesToMap(row.ContextPolicy),
+				OrchestrationConfig:  BytesToMap(row.OrchestrationConfig),
+				TokenQuota:           BytesToMap(row.TokenQuota),
+				RunBudget:            BytesToMap(row.RunBudget),
+				ContextPolicy:        BytesToMap(row.ContextPolicy),
+				CostCenter:           row.CostCenter,
+				StreamResponses:      boolPtr(row.StreamResponses),
+				ShowExecutionSteps:   boolPtr(row.ShowExecutionSteps),
+				RequireLiteralQuotes: row.RequireLiteralQuotes,
+				PiiPolicy:            row.PiiPolicy,
+				ToolHitl:             BytesToMap(row.ToolHitl),
+				ToolPolicy:           BytesToMap(row.ToolPolicy),
+				OutputSchema:         BytesToMap(row.OutputSchema),
 			}
 			if row.LLMID.Valid {
 				def.LLMName = llmByID[row.LLMID.UUID]
@@ -494,6 +536,16 @@ func (e *Exporter) loadAgents(ctx context.Context, inv *Inventory) error {
 			for _, kid := range row.KnowledgeIds {
 				if name := knowByID[kid]; name != "" {
 					def.Knowledge = append(def.Knowledge, name)
+				}
+			}
+			for _, dpid := range row.DataProductIds {
+				if name := dpByID[dpid]; name != "" {
+					def.DataProducts = append(def.DataProducts, name)
+				}
+			}
+			for _, gid := range row.GlossaryIds {
+				if term := glossByID[gid]; term != "" {
+					def.Glossary = append(def.Glossary, term)
 				}
 			}
 			tools, err := e.Q.ListDirectToolsForAgent(ctx, row.ID)
@@ -532,4 +584,171 @@ func textStr(t pgtype.Text) string {
 		return ""
 	}
 	return t.String
+}
+
+func (e *Exporter) loadDataProducts(ctx context.Context, inv *Inventory) error {
+	rows, err := e.Q.ListAllDataProducts(ctx)
+	if err != nil {
+		return fmt.Errorf("configbundle: data_products: %w", err)
+	}
+	dsByID := map[uuid.UUID]string{}
+	if dss, derr := e.Q.ListDatasources(ctx); derr == nil {
+		for _, d := range dss {
+			dsByID[d.ID] = d.Name
+		}
+	}
+	knowByID := e.loadKnowledgeIDMap(ctx)
+	for _, row := range rows {
+		sc := BytesToMap(row.SourceConfig)
+		dsName := ""
+		if sc != nil {
+			if rawID, ok := sc["datasource_id"].(string); ok {
+				if uid, perr := uuid.Parse(rawID); perr == nil {
+					if name := dsByID[uid]; name != "" {
+						dsName = name
+						delete(sc, "datasource_id")
+					}
+				}
+			}
+		}
+		def := DataProductDef{
+			Name:              row.Name,
+			DisplayName:       row.DisplayName,
+			Description:       textStr(row.Description),
+			Version:           row.Version,
+			Status:            row.Status,
+			Kind:              row.Kind,
+			OwnerFunction:     textStr(row.OwnerFunction),
+			Formula:           textStr(row.Formula),
+			Grain:             textStr(row.Grain),
+			Anchors:           bytesToAny(row.Anchors),
+			SourceType:        row.SourceType,
+			Datasource:        dsName,
+			SourceConfig:      sc,
+			PiiHandling:       textStr(row.PiiHandling),
+			QualityRules:      bytesToAny(row.QualityRules),
+			AttributeSchema:   bytesToAny(row.AttributeSchema),
+			RecordsEnabled:    row.RecordsEnabled,
+			ProductKey:        textStr(row.ProductKey),
+			ConsumptionPolicy: row.ConsumptionPolicy,
+			FailClosed:        row.FailClosed,
+		}
+		if row.KnowledgeID.Valid {
+			def.Knowledge = knowByID[row.KnowledgeID.UUID]
+		}
+		if links, lerr := e.Q.ListDataProductKnowledgeLinks(ctx, row.ID); lerr == nil {
+			for _, l := range links {
+				if kname := knowByID[l.KnowledgeID]; kname != "" {
+					def.KnowledgeSources = append(def.KnowledgeSources, DataProductKnowledgeLinkDef{
+						Knowledge:            kname,
+						MaterializeOnReindex: l.MaterializeOnReindex,
+						ExtractConfig:        BytesToMap(l.ExtractConfig),
+					})
+				}
+			}
+		}
+		inv.DataProducts = append(inv.DataProducts, def)
+	}
+	return nil
+}
+
+func (e *Exporter) loadGlossary(ctx context.Context, inv *Inventory) error {
+	rows, err := e.Q.ListGlossaryFiltered(ctx, db.ListGlossaryFilteredParams{})
+	if err != nil {
+		return fmt.Errorf("configbundle: glossary: %w", err)
+	}
+	knowByID := e.loadKnowledgeIDMap(ctx)
+	dpByID := map[uuid.UUID]string{}
+	if dps, derr := e.Q.ListAllDataProducts(ctx); derr == nil {
+		for _, dp := range dps {
+			dpByID[dp.ID] = dp.Name
+		}
+	}
+	for _, row := range rows {
+		def := GlossaryDef{
+			Term:          row.Term,
+			Definition:    row.Definition,
+			Synonyms:      row.Synonyms,
+			Context:       textStr(row.Context),
+			OwnerFunction: textStr(row.OwnerFunction),
+			Status:        row.Status,
+		}
+		if row.KnowledgeID.Valid {
+			def.Knowledge = knowByID[row.KnowledgeID.UUID]
+		}
+		if row.DataProductID.Valid {
+			def.DataProduct = dpByID[row.DataProductID.UUID]
+		}
+		inv.Glossary = append(inv.Glossary, def)
+	}
+	return nil
+}
+
+func (e *Exporter) loadOAuthClients(ctx context.Context, inv *Inventory) error {
+	if db.Pool == nil {
+		return nil
+	}
+	rows, err := db.Pool.Query(ctx,
+		"SELECT client_id, name, redirect_uris, allowed_origins, allowed_scopes, is_public, enabled FROM gratia.oauth_clients ORDER BY client_id")
+	if err != nil {
+		return fmt.Errorf("configbundle: oauth_clients: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c OAuthClientDef
+		if err := rows.Scan(&c.ClientID, &c.Name, &c.RedirectURIs, &c.AllowedOrigins, &c.AllowedScopes, &c.IsPublic, &c.Enabled); err != nil {
+			return fmt.Errorf("configbundle: oauth_clients scan: %w", err)
+		}
+		inv.OAuthClients = append(inv.OAuthClients, c)
+	}
+	return rows.Err()
+}
+
+func (e *Exporter) loadKnowledgeIDMap(ctx context.Context) map[uuid.UUID]string {
+	out := map[uuid.UUID]string{}
+	offset := int32(0)
+	for {
+		ks, err := e.Q.ListKnowledge(ctx, db.ListKnowledgeParams{Limit: listPageSize, Offset: offset})
+		if err != nil || len(ks) == 0 {
+			break
+		}
+		for _, k := range ks {
+			out[k.ID] = k.Name
+		}
+		if int32(len(ks)) < listPageSize {
+			break
+		}
+		offset += listPageSize
+	}
+	return out
+}
+
+func boolPtr(v bool) *bool { return &v }
+
+func bytesToStringSlice(b []byte) []string {
+	if len(b) == 0 {
+		return nil
+	}
+	var out []string
+	if err := json.Unmarshal(b, &out); err != nil {
+		return nil
+	}
+	return out
+}
+
+func bytesToAny(b []byte) interface{} {
+	if len(b) == 0 {
+		return nil
+	}
+	var v interface{}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return nil
+	}
+	if m, ok := v.(map[string]interface{}); ok && len(m) == 0 {
+		return nil
+	}
+	if a, ok := v.([]interface{}); ok && len(a) == 0 {
+		return nil
+	}
+	return v
 }
