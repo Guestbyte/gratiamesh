@@ -92,6 +92,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(data-products): quote default test-query preview identifiers with backticks
 
+## [0.35.0] - 2026-12-26
+
+### Features
+
+- feat(ui): add Data Product Connect tab and Identity connection management (v0.34.1)
+
 ## [Unreleased]
 
 ## [0.28.0] - 2026-12-25
