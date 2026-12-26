@@ -89,17 +89,13 @@ func TestSQLDataProductQuery(w http.ResponseWriter, r *http.Request) {
 			piiCols[lc] = h
 		}
 		if h != "block" {
-			nonBlockedCols = append(nonBlockedCols, "\""+strings.ReplaceAll(lc, "\"", "\"\"")+"\"")
+			nonBlockedCols = append(nonBlockedCols, mysqlQuoteIdent(lc))
 		}
 	}
 
 	rawSQL := strings.TrimSpace(req.SQL)
 	if rawSQL == "" {
-		selectList := "*"
-		if len(nonBlockedCols) > 0 {
-			selectList = strings.Join(nonBlockedCols, ", ")
-		}
-		rawSQL = fmt.Sprintf("SELECT %s FROM %s.%s LIMIT %d", selectList, srcCfg.Schema, srcCfg.Relation, req.Limit)
+		rawSQL = defaultSQLDPPreview(srcCfg.Schema, srcCfg.Relation, nonBlockedCols, req.Limit)
 	}
 
 	sqlCfg := sqlaccess.ParseSQLAccessConfig(ds.Config)
@@ -159,4 +155,20 @@ func TestSQLDataProductQuery(w http.ResponseWriter, r *http.Request) {
 		"result": parsed,
 		"trace":  meta,
 	})
+}
+
+// mysqlQuoteIdent backtick-quotes an identifier: xwb1989/sqlparser (MySQL dialect)
+// reads double quotes as string literals, so "col" would become a constant.
+func mysqlQuoteIdent(name string) string {
+	return "`" + strings.ReplaceAll(name, "`", "``") + "`"
+}
+
+// defaultSQLDPPreview builds the preview query used when test-query gets no SQL.
+// cols must already be quoted with mysqlQuoteIdent.
+func defaultSQLDPPreview(schema, relation string, cols []string, limit int) string {
+	selectList := "*"
+	if len(cols) > 0 {
+		selectList = strings.Join(cols, ", ")
+	}
+	return fmt.Sprintf("SELECT %s FROM %s.%s LIMIT %d", selectList, mysqlQuoteIdent(schema), mysqlQuoteIdent(relation), limit)
 }
