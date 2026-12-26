@@ -124,6 +124,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(ui): add Data Product Connect tab and Identity connection management (v0.34.1)
 
+## [0.38.0] - 2026-12-26
+
+### Features
+
+- feat(configbundle,ui,security): expand import/export coverage, fix Dependabot & UI/SEO (v0.37.0)
+
 ## [Unreleased]
 
 ## [0.28.0] - 2026-12-25
