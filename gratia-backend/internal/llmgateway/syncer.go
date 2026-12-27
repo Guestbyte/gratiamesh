@@ -37,7 +37,7 @@ func NewLLMSyncer() *LLMSyncer {
 // the syncer wasn't initialised. Used by both AfterCreate and AfterUpdate.
 func (s *LLMSyncer) Sync(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
 	// Decisions use OpenRouter /api/alpha/decisions — never Bifrost chat keys.
-	if llmutil.IsDecisions(llm.Extra) {
+	if llmutil.IsDecisions(llm.Extra) || IsPoolLLM(llm) {
 		return nil
 	}
 	direct, err := ProviderUsesDirectUpstream(ctx, q, llm.Provider)
@@ -75,7 +75,7 @@ func (s *LLMSyncer) AfterUpdate(ctx context.Context, q *db.Queries, llm db.Grati
 // when Client is unset is intentional: a missing Bifrost shouldn't
 // prevent a DB delete from completing.
 func (s *LLMSyncer) AfterDelete(ctx context.Context, llm db.GratiaLLM) error {
-	if s.Client == nil || llmutil.IsDecisions(llm.Extra) {
+	if s.Client == nil || llmutil.IsDecisions(llm.Extra) || IsPoolLLM(llm) {
 		return nil
 	}
 	return s.Client.DeleteLLMFromBifrost(ctx, llm)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
@@ -44,6 +45,20 @@ func TestLLMConnection(w http.ResponseWriter, r *http.Request) {
 	llm, err := mergeLLMForProbe(ctx, queries, req)
 	if err != nil {
 		httpxWriteLLMTestConnection(w, http.StatusOK, false, err.Error())
+		return
+	}
+
+	if llmgateway.IsPoolLLM(llm) {
+		report, perr := llmgateway.PoolHealthSummary(ctx, queries, llm, llmgateway.DefaultModelHealth, time.Now())
+		if perr != nil {
+			httpxWriteLLMTestConnection(w, http.StatusOK, false, perr.Error())
+			return
+		}
+		if report.HealthyCount == 0 {
+			httpxWriteLLMTestConnection(w, http.StatusOK, false, "pool has 0 healthy members")
+			return
+		}
+		httpxWriteLLMTestConnection(w, http.StatusOK, true, "")
 		return
 	}
 

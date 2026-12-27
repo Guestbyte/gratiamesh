@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-27
+
+### Features
+
+- feat(model-pools): add Phase 1 virtual Model Pools (`provider = "gratia"`, `extra.gm.route`) with `priority`, `weighted`, `fastest` (Peak EWMA × inflight+1), and `cost` (`model_prices`) strategies, per-model circuit breaker (3 failures / 30s) and independent 429 `Retry-After` cooldown, bounded attempt/total timeouts, fail-closed region/capability/token/model-quota filters, `sticky_per_run` affinity, and admin pinning (`llm_pool.pin`/`unpin` audited)
+- feat(model-pools): allow the same `llm_id` multiple times in a pool with distinct per-member `reasoning_effort` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`), tracking Peak EWMA per `(llm_id, reasoning_effort)` and recording `reasoning_effort` and routing trace in `usage_log.metadata`
+- feat(finops): attribute `usage_log.llm_id` to the real resolved model across agents, `/v1/chat/completions`, stateless `/v1/responses`, tool passthrough, OCR, and Knowledge DI/ingestion so `cost_estimate` and `/api/v1/metrics/costs` stay exact
+- feat(ocr,ingestion): support Model Pools in document/image OCR (auto-enforcing `vision` capability) and Knowledge DI/entity extraction; explicitly reject pools for embeddings, eval judges, and decisions
+- feat(ui,cli,configbundle): add Pool editor/health/dry-run simulator and real-model Capabilities & Region in `Build → Models`, Pool labels in `Build → Agents`, `gratiamesh llm pool health|simulate|pin` in CLI, delete/disable protection for pool members, and portable logical-name export/import with dependency expansion in `configbundle`
+
 ### Security
 
 - fix(configbundle): strip `*_enc` and secret keys (including `memory_config.root_token_enc`) from exported `app_settings.yaml` and preserve the target instance's existing `memory_config.root_token_enc` on import when omitted

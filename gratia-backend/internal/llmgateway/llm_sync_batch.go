@@ -72,10 +72,18 @@ func (c *BifrostClient) SyncAllLLMs(ctx context.Context, q *db.Queries, opts Syn
 		return res, nil
 	}
 
-	toSync := llms
+	realLLMs := make([]db.GratiaLLM, 0, len(llms))
+	for _, llm := range llms {
+		if IsPoolLLM(llm) {
+			res.Skipped++
+			continue
+		}
+		realLLMs = append(realLLMs, llm)
+	}
+	toSync := realLLMs
 	if opts.SkipUnchanged {
 		toSync = make([]db.GratiaLLM, 0, len(llms))
-		for _, llm := range llms {
+		for _, llm := range realLLMs {
 			needs, err := LLMNeedsBifrostResync(ctx, q, llm)
 			if err != nil {
 				return res, err

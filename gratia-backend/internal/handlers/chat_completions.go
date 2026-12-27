@@ -264,44 +264,123 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	llm, upstreamBody, err := prepareChatBifrost(ctx, rawBody)
-	if err != nil {
-		logChatFailure(ctx, "prepare", meta, err)
-		writeChatError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	bifrostModel := bifrostModelFromBody(upstreamBody)
-	span.SetAttributes(attribute.String("gen_ai.request.model", meta.Model))
-
+	var llm db.GratiaLLM
+	var upstreamBody []byte
+	var bifrostModel string
 	var body []byte
 	var statusCode int
-	if meta.Stream {
-		resp, err := forwardChatUpstream(ctx, llm, upstreamBody)
-		if err != nil {
-			logChatFailure(ctx, "upstream", meta, err)
-			writeChatError(w, http.StatusBadGateway, err.Error())
-			return
-		}
-		defer resp.Body.Close()
-		body, err = io.ReadAll(resp.Body)
-		if err != nil {
-			logChatFailure(ctx, "read_response", meta, err)
-			writeChatError(w, http.StatusBadGateway, "failed to read upstream response")
-			return
-		}
-		statusCode = resp.StatusCode
-		for k, v := range resp.Header {
-			for _, vv := range v {
-				w.Header().Add(k, vv)
+	if target.kind == chatTargetLLM && llmgateway.IsPoolLLM(target.llm) {
+		span.SetAttributes(attribute.String("gen_ai.request.model", target.llm.Name))
+		upstreamBody = rawBody
+		if meta.Stream {
+			resp, resolved, upModel, perr := openPoolChatStream(ctx, queries, target.llm, rawBody, nil)
+			if perr != nil {
+				logChatFailure(ctx, "pool_stream", meta, perr)
+				code := http.StatusBadGateway
+				if errors.Is(perr, llmgateway.ErrPoolNoHealthyMembers) {
+					code = http.StatusServiceUnavailable
+				}
+				writeChatError(w, code, perr.Error())
+				return
 			}
+			defer resp.Body.Close()
+			llm = resolved
+			bifrostModel = upModel
+			statusCode = resp.StatusCode
+			for k, v := range resp.Header {
+				for _, vv := range v {
+					w.Header().Add(k, vv)
+				}
+			}
+			w.Header().Set("X-Accel-Buffering", "no")
+			flusher, _ := w.(http.Flusher)
+			w.WriteHeader(statusCode)
+			if flusher != nil {
+				flusher.Flush()
+			}
+			streamBody, rerr := newUpstreamModelRewriter(resp.Body, target.llm.Name)
+			if rerr != nil {
+				return
+			}
+			var streamed bytes.Buffer
+			buf := make([]byte, 4096)
+			for {
+				if ctx.Err() != nil {
+					return
+				}
+				n, readErr := streamBody.Read(buf)
+				if n > 0 {
+					_, _ = streamed.Write(buf[:n])
+					if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+						return
+					}
+					if flusher != nil {
+						flusher.Flush()
+					}
+				}
+				if readErr != nil {
+					break
+				}
+			}
+			latency := int(time.Since(start).Milliseconds())
+			tokensIn, tokensOut := parseChatUsage(streamed.Bytes())
+			if userIDStr, uerr := auth.CurrentUserID(ctx); uerr == nil {
+				if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
+					logChatCompletionUsage(ctx, userID, llm, target.llm.Name, statusCode, tokensIn, tokensOut, latency, true, "pool", activityMetadata{
+						UserPromptPreview: meta.LastUserPreview,
+						UserAgent:         meta.UserAgent,
+						ClientIP:          meta.ClientIP,
+						BifrostModel:      bifrostModel,
+					})
+				}
+			}
+			return
+		}
+		var perr error
+		body, statusCode, llm, bifrostModel, perr = executePoolChatCompletion(ctx, queries, target.llm, rawBody, target.llm.Name, nil)
+		if perr != nil {
+			logChatFailure(ctx, "pool", meta, perr)
+			writeChatError(w, statusCode, perr.Error())
+			return
 		}
 	} else {
 		var err error
-		body, statusCode, err = invokeLLMChat(ctx, llm, upstreamBody)
+		llm, upstreamBody, err = prepareChatBifrost(ctx, rawBody)
 		if err != nil {
-			logChatFailure(ctx, "upstream", meta, err)
-			writeChatError(w, http.StatusBadGateway, err.Error())
+			logChatFailure(ctx, "prepare", meta, err)
+			writeChatError(w, http.StatusBadRequest, err.Error())
 			return
+		}
+		bifrostModel = bifrostModelFromBody(upstreamBody)
+		span.SetAttributes(attribute.String("gen_ai.request.model", meta.Model))
+		if meta.Stream {
+			resp, err := forwardChatUpstream(ctx, llm, upstreamBody)
+			if err != nil {
+				logChatFailure(ctx, "upstream", meta, err)
+				writeChatError(w, http.StatusBadGateway, err.Error())
+				return
+			}
+			defer resp.Body.Close()
+			body, err = io.ReadAll(resp.Body)
+			if err != nil {
+				logChatFailure(ctx, "read_response", meta, err)
+				writeChatError(w, http.StatusBadGateway, "failed to read upstream response")
+				return
+			}
+			statusCode = resp.StatusCode
+			for k, v := range resp.Header {
+				for _, vv := range v {
+					w.Header().Add(k, vv)
+				}
+			}
+		} else {
+			var err error
+			body, statusCode, err = invokeLLMChat(ctx, llm, upstreamBody)
+			if err != nil {
+				logChatFailure(ctx, "upstream", meta, err)
+				writeChatError(w, http.StatusBadGateway, err.Error())
+				return
+			}
 		}
 	}
 

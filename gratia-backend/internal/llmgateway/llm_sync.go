@@ -64,6 +64,9 @@ func providerSpecFromLLM(llm db.GratiaLLM) ProviderSpec {
 //     PUT-with-create is not supported on older Bifrost versions.
 //  5. Record the sync state row so the admin UI can show /api/bifrost/status.
 func (c *BifrostClient) SyncLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
+	if IsPoolLLM(llm) {
+		return nil
+	}
 	provider := BifrostProviderName(llm.Provider)
 	if provider == "" {
 		return fmt.Errorf("llm %s: provider is required", llm.Name)

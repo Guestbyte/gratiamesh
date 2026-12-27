@@ -326,6 +326,15 @@ func expandDependencies(inv Inventory, sel *Selection) {
 			sel.ToolGroups[t.Group] = true
 		}
 	}
+	llmByName := map[string]LLMDef{}
+	for _, l := range inv.LLMs {
+		llmByName[l.Name] = l
+	}
+	for name := range sel.LLMs {
+		for _, memberName := range poolMemberNamesFromDef(llmByName[name]) {
+			sel.LLMs[memberName] = true
+		}
+	}
 	for name := range sel.Knowledge {
 		k := knowByName[name]
 		if k.EmbeddingLLM != "" {

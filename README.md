@@ -198,57 +198,7 @@ You do not need this to *use* GratiaMesh. It explains why self-hosting stays ope
 | **Go api + worker** | Same codebase; HTTP/UI/agents vs background jobs |
 | **LLM routing** | Direct provider routing (e.g. OpenRouter) or optional **Bifrost** multi-provider gateway (OpenAI-compatible) |
 | **Gold semantic catalog** | Certified glossary + metric data products exposed via `lookup_definition` and `list_certified_objects` |
-| **RAG** | Hybrid search (vectors + text) with citation-oriented agents |
-| **AI Memory** | Optional persistent agent memory service (`--profile memory`) |
-| **Astro UI & CLI** | Console (`/admin`) and chat (`/app`) embedded in the api binary, plus `gratiamesh-cli` |
-| **Optional** | Apache Tika (documents), SeaweedFS (S3 files), Sandbox Operator + MCP (`--profile sandbox`), OIDC IdP |
 
-Stack keywords for searchers: Go, Chi, Eino, Bifrost, PostgreSQL, pgvector, Astro.  
-Deeper: [ARCHITECTURE.md](ARCHITECTURE.md).
+### Model Pools (Phase 1)
 
----
-
-## Security
-
-- Report vulnerabilities privately — see [SECURITY.md](SECURITY.md).
-- Rotate the bootstrap `root` password on every new install.
-- Set a strong `JWT_SECRET` (≥ 32 random bytes) in `.env`.
-
----
-
-## Name and intent
-
-**Gratia** (Latin: *gratitude*) — the project is a way to give back: experience dumped into one self-hostable platform anyone can use for free. The working habit is **learn-it-all**: what we learn, we try to leave as something that *runs* here. Full note: [docs/WHY_GRATIAMESH.md](docs/WHY_GRATIAMESH.md).
-
----
-
-## License and model
-
-Software in this repository is **[Apache-2.0](LICENSE)**. There is **no feature gate** that hides capabilities behind a paid binary: the same software is what you run.
-
-Optional paid offerings are **services** (install, hardening, support, managed hosting) — see [docs/OPEN_SOURCE_STRATEGY.md](docs/OPEN_SOURCE_STRATEGY.md).
-
----
-
-## Status
-
-GratiaMesh is under active development. See what works today and what is next in [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) and [PUBLIC_ROADMAP.md](PUBLIC_ROADMAP.md).
-
-## Connect applications and external agents to Data Products
-
-- **Governed Data Products API:** `/api/v1/data-products/{id}` exposes record CRUD (`/records`, with keyset pagination and `ETag` concurrency), aggregations (`POST /aggregate`), and read-only SQL (`POST /query`). Materialized Data Products support record writes; SQL Data Products are read-only. Every call enforces RBAC, resource ACLs, row-level security, and PII masking. External data reads require a `production` or `published` Data Product.
-- **Hybrid SQL + RAG:** Link Knowledge collections in a Data Product's **Sources** tab, then call `POST /api/v1/data-products/{id}/search` or the `search_data_product` MCP/agent tool. The response contains permission-filtered document chunks and, optionally, governed SQL rows. See [docs/PLAN_HYBRID_SQL_RAG_DP.md](docs/PLAN_HYBRID_SQL_RAG_DP.md).
-- **OAuth 2.0 + PKCE:** GratiaMesh acts as an identity provider for external apps using Authorization Code + PKCE (`S256`), rotating refresh tokens, and allowlisted CORS. Discovery: `/.well-known/oauth-authorization-server`. Scoped `sl_*` API keys can be limited to specific Data Products.
-- **MCP server:** `POST /api/v1/mcp` is a stateless Streamable HTTP MCP server for Cursor, Claude, and other clients, with the same governance as REST.
-- **Admin UI:** **Discover → Data Products → Connect** provides copyable REST, MCP, and OAuth instructions and creates scoped API keys. **Manage → Identity** manages OAuth clients and API keys.
-
-See [docs/PLAN_GOVERNED_DP_API_MCP.md](docs/PLAN_GOVERNED_DP_API_MCP.md) and the runtime API reference at `/docs`.
-
-## Live SQL Access (SQL Data Products & Direct SQL)
-
-GratiaMesh supports governed read-only SQL over PostgreSQL Connections in two modes (0 DB migrations):
-
-- **Mode A — SQL Data Products (recommended):** Discover tables/views from a Postgres Connection (`POST /api/v1/datasources/{id}/discover-data-products` or `gratiamesh connections discover-dp`), review PII/Glossary/RLS, certify to `production`, and bind to agents via `data_product_ids` (`query_data_products`).
-- **Mode B — Direct SQL Connections:** Bind a Postgres Connection directly on an agent via `context_policy.sql_connections` (`gratiamesh agents sql-connections set`), inheriting certified DP PII/RLS when present or applying heuristic PII masking by default.
-
-See `docs/PLAN_SQL_DATA_TOOL.md` and `docs/UC_09_SQL_DATA_OPS.md` for full architecture, security controls, and UAT scenarios.
+GratiaMesh supports virtual **Model Pools** (`provider = "gratia"`) for chat availability and failover (`priority`, `weighted`, `fastest`, `cost`), per-member `reasoning_effort`, fail-closed region/capability filters, exact real-model FinOps attribution, and zero-token dry-run simulation. See [`docs/PLAN_MODEL_POOLS.md`](docs/PLAN_MODEL_POOLS.md).

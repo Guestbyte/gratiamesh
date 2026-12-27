@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -30,8 +31,10 @@ type llmResponse struct {
 	CreatedAt       pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt       pgtype.Timestamptz `json:"updatedAt"`
 	TokenQuota      any                `json:"tokenQuota,omitempty"`
+	IsPool          bool               `json:"is_pool,omitempty"`
 	AgentCount      int64              `json:"agent_count,omitempty"`
 	KnowledgeCount  int64              `json:"knowledge_count,omitempty"`
+	PoolCount       int64              `json:"pool_count,omitempty"`
 	CanDelete       bool               `json:"can_delete,omitempty"`
 }
 
@@ -42,7 +45,8 @@ func newLLMResponse(l db.GratiaLLM) llmResponse {
 		Provider:        l.Provider,
 		ModelName:       l.ModelName,
 		BaseURL:         l.BaseURL,
-		HasCredential:   llmHasCredentialCached(l),
+		HasCredential:   llmgateway.IsPoolLLM(l) || llmHasCredentialCached(l),
+		IsPool:          llmgateway.IsPoolLLM(l),
 		Enabled:         l.Enabled,
 		MaxInputTokens:  l.MaxInputTokens,
 		MaxOutputTokens: l.MaxOutputTokens,
@@ -76,6 +80,7 @@ func writeLLMsJSON(w http.ResponseWriter, llms []db.GratiaLLM) {
 }
 
 func writeLLMsJSONWithRefs(w http.ResponseWriter, llms []db.GratiaLLM, agentCounts, knowledgeCounts map[uuid.UUID]int64) {
+	poolCounts := loadLLMPoolReferenceCounts(llms)
 	out := make([]llmResponse, len(llms))
 	for i, l := range llms {
 		out[i] = newLLMResponse(l)
@@ -85,7 +90,8 @@ func writeLLMsJSONWithRefs(w http.ResponseWriter, llms []db.GratiaLLM, agentCoun
 		if knowledgeCounts != nil {
 			out[i].KnowledgeCount = knowledgeCounts[l.ID]
 		}
-		out[i].CanDelete = out[i].AgentCount == 0 && out[i].KnowledgeCount == 0
+		out[i].PoolCount = poolCounts[l.ID]
+		out[i].CanDelete = out[i].AgentCount == 0 && out[i].KnowledgeCount == 0 && out[i].PoolCount == 0
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(out)

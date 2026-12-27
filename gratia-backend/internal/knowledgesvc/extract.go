@@ -171,11 +171,32 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 		if settings.ExtractionOcrLLMID.Valid {
 			ocrCfg.LLMID = settings.ExtractionOcrLLMID.UUID
 			if llm, llmErr := q.GetLLMByID(ctx, settings.ExtractionOcrLLMID.UUID); llmErr == nil && llm.Enabled {
-				modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
-				if mid, midErr := llmgateway.UpstreamChatModelID(ctx, q, llm); midErr == nil && mid != "" {
-					ocrCfg.Model = mid
+				if llmgateway.IsPoolLLM(llm) {
+					poolLLM := llm
+					ocrCfg.Model = poolLLM.Name
+					ocrCfg.CallChat = func(callCtx context.Context, req llmgateway.ChatRequest) ([]byte, error) {
+						raw, cand, trace, perr := llmgateway.ExecutePoolChatRequest(callCtx, q, poolLLM, req, llmgateway.PoolRequestRequirements{
+							RequireCapabilities: []string{"vision"},
+						})
+						if perr == nil && cand.LLM.ID != uuid.Nil {
+							pIn, pOut := llmgateway.ParseUsageFromBody(raw)
+							_ = llmgateway.RecordUsageLog(callCtx, q, db.InsertUsageLogParams{
+								LLMID:     uuid.NullUUID{UUID: cand.LLM.ID, Valid: true},
+								Model:     poolLLM.Name,
+								TokensIn:  pIn,
+								TokensOut: pOut,
+								Metadata:  llmgateway.MergePoolTraceIntoMetadata([]byte(`{"source":"ocr"}`), &trace),
+							})
+						}
+						return raw, perr
+					}
 				} else {
-					ocrCfg.Model = llmgateway.BifrostModelID(llm.Provider, modelName)
+					modelName := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
+					if mid, midErr := llmgateway.UpstreamChatModelID(ctx, q, llm); midErr == nil && mid != "" {
+						ocrCfg.Model = mid
+					} else {
+						ocrCfg.Model = llmgateway.BifrostModelID(llm.Provider, modelName)
+					}
 				}
 			}
 		}

@@ -930,7 +930,7 @@ export const prerender = true;
               <select x-model="form.llmId" class="g2-input g2-input--select" data-testid="v2-agent-edit-llm" @change="checkDirty()">
                 <option value="" x-text="t('agents.noLlm', 'No LLM assigned')"></option>
                 <template x-for="l in llms" :key="l.id">
-                  <option :value="l.id" x-text="`${l.name} — ${l.provider}`"></option>
+                  <option :value="l.id" x-text="`${l.name} — ${l.is_pool || l.provider === 'gratia' ? 'Pool' : l.provider}`"></option>
                 </template>
               </select>
             </label>

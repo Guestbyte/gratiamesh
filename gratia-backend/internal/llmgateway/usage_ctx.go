@@ -2,14 +2,17 @@ package llmgateway
 
 import (
 	"context"
+	"sync"
 
 	"github.com/google/uuid"
 )
 
 type usageAccumulatorKey struct{}
 
-// UsageAccumulator sums token usage across multiple LLM calls in one request.
+// UsageAccumulator sums token usage across multiple LLM calls in one request
+// and remembers the latest Model Pool resolution for FinOps and run traces.
 type UsageAccumulator struct {
+	mu               sync.Mutex
 	PromptTokens     int32
 	CompletionTokens int32
 
@@ -17,6 +20,7 @@ type UsageAccumulator struct {
 	runID      uuid.UUID
 	agentID    uuid.UUID
 	costCenter string
+	routeTrace *PoolRouteTrace
 }
 
 // WithUsageAccumulator attaches a per-request usage accumulator to ctx.
@@ -35,11 +39,48 @@ func (a *UsageAccumulator) add(prompt, completion int32) {
 	if a == nil {
 		return
 	}
+	a.mu.Lock()
 	a.PromptTokens += prompt
 	a.CompletionTokens += completion
+	a.mu.Unlock()
 }
 
 // RecordUsage adds token counts from one upstream completion to ctx.
 func RecordUsage(ctx context.Context, prompt, completion int32) {
 	UsageAccumulatorFromContext(ctx).add(prompt, completion)
+}
+
+// RecordPoolResolution stores the latest pool routing trace on ctx so
+// RecordUsageLog attributes cost to the real resolved llm_id and attaches
+// routing details to usage_log.metadata.
+func RecordPoolResolution(ctx context.Context, trace PoolRouteTrace) {
+	acc := UsageAccumulatorFromContext(ctx)
+	if acc == nil {
+		return
+	}
+	cp := trace
+	if len(trace.Attempts) > 0 {
+		cp.Attempts = append([]PoolAttemptTrace(nil), trace.Attempts...)
+	}
+	acc.mu.Lock()
+	acc.routeTrace = &cp
+	acc.mu.Unlock()
+}
+
+// LastPoolResolution returns a copy of the latest pool route trace on ctx, or nil.
+func LastPoolResolution(ctx context.Context) *PoolRouteTrace {
+	acc := UsageAccumulatorFromContext(ctx)
+	if acc == nil {
+		return nil
+	}
+	acc.mu.Lock()
+	defer acc.mu.Unlock()
+	if acc.routeTrace == nil {
+		return nil
+	}
+	cp := *acc.routeTrace
+	if len(acc.routeTrace.Attempts) > 0 {
+		cp.Attempts = append([]PoolAttemptTrace(nil), acc.routeTrace.Attempts...)
+	}
+	return &cp
 }

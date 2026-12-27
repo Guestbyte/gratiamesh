@@ -27,8 +27,10 @@ type llmKnowledgeRefResponse struct {
 type llmReferencesResponse struct {
 	Agents         []llmAgentRefResponse     `json:"agents"`
 	Knowledge      []llmKnowledgeRefResponse `json:"knowledge"`
+	Pools          []llmPoolRefResponse      `json:"pools"`
 	AgentCount     int64                     `json:"agent_count"`
 	KnowledgeCount int64                     `json:"knowledge_count"`
+	PoolCount      int64                     `json:"pool_count"`
 	CanDelete      bool                      `json:"can_delete"`
 }
 
@@ -77,12 +79,22 @@ func buildLLMReferences(ctx context.Context, q *db.Queries, llmID uuid.UUID) (ll
 		return llmReferencesResponse{}, err
 	}
 
+	pools, err := findPoolsReferencingLLM(ctx, q, llmID)
+	if err != nil {
+		return llmReferencesResponse{}, err
+	}
+	if pools == nil {
+		pools = []llmPoolRefResponse{}
+	}
+	poolCount := int64(len(pools))
 	out := llmReferencesResponse{
 		Agents:         make([]llmAgentRefResponse, 0, len(agents)),
 		Knowledge:      make([]llmKnowledgeRefResponse, 0, len(knowledge)),
+		Pools:          pools,
 		AgentCount:     agentCount,
 		KnowledgeCount: knowledgeCount,
-		CanDelete:      agentCount == 0 && knowledgeCount == 0,
+		PoolCount:      poolCount,
+		CanDelete:      agentCount == 0 && knowledgeCount == 0 && poolCount == 0,
 	}
 	for _, a := range agents {
 		out.Agents = append(out.Agents, llmAgentRefResponse{

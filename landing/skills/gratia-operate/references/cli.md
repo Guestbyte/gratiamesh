@@ -106,3 +106,12 @@ gratiamesh agents sql-connections list AGENT --server "$BASE" -o json
 gratiamesh agents sql-connections set AGENT --datasource NAME|ID --schemas meridian [--tables meridian.claims] [--max-rows 100] [--timeout-ms 5000] [--rate-per-min 20] --server "$BASE"
 gratiamesh agents sql-connections remove AGENT --datasource NAME|ID --server "$BASE"
 ```
+
+## Model Pools (Phase 1)
+
+```bash
+gratiamesh llm pool health POOL_ID --server "$BASE" -o json
+gratiamesh llm pool simulate POOL_ID --fail MEMBER_LLM_ID --cap tools --server "$BASE" -o json
+gratiamesh llm pool pin POOL_ID --member MEMBER_LLM_ID --effort high --server "$BASE"
+gratiamesh llm pool pin POOL_ID --clear --server "$BASE"
+```

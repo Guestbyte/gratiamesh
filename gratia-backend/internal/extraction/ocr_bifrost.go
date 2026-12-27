@@ -306,13 +306,19 @@ func describeImageBifrost(ctx context.Context, gw llmgateway.Gateway, cfg OCRCon
 			},
 		},
 	}
-	body, err := gw.ChatCompletions(ctx, req)
-	if err != nil {
-		metrics.AddOCRImage("error")
-		return "", err
+	var raw []byte
+	var err error
+	if cfg.CallChat != nil {
+		raw, err = cfg.CallChat(ctx, req)
+	} else {
+		body, gerr := gw.ChatCompletions(ctx, req)
+		if gerr != nil {
+			metrics.AddOCRImage("error")
+			return "", gerr
+		}
+		defer body.Close()
+		raw, err = io.ReadAll(io.LimitReader(body, 4<<20))
 	}
-	defer body.Close()
-	raw, err := io.ReadAll(io.LimitReader(body, 4<<20))
 	if err != nil {
 		metrics.AddOCRImage("error")
 		return "", err

@@ -217,7 +217,7 @@ func ResolveJudgeChatModel(ctx context.Context, q *db.Queries, suiteJudgeLLMID u
 		llmID = settings.DefaultEvalJudgeLLMID.UUID
 	}
 	llm, err := q.GetLLMByID(ctx, llmID)
-	if err != nil || !llm.Enabled {
+	if err != nil || !llm.Enabled || llmgateway.IsPoolLLM(llm) {
 		return nil
 	}
 	model, err := llmgateway.ChatModelForLLM(ctx, q, llm)

@@ -217,6 +217,9 @@ func (s *Server) registerLLMRoutes(deps routeDeps) {
 
 	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/usage", deps.withPerm("llms.read")(http.HandlerFunc(handlers.LLMUsage)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/references", deps.withPerm("llms.read")(http.HandlerFunc(handlers.LLMReferences)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/llm/{id}/pool/health", deps.withPerm("llms.read")(http.HandlerFunc(handlers.LLMPoolHealth)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/llm/{id}/pool/simulate", deps.withPerm("llms.read")(http.HandlerFunc(handlers.LLMPoolSimulate)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/llm/{id}/pool/pin", deps.withPerm("llms.update")(http.HandlerFunc(handlers.LLMPoolPin)), nil)
 
 	// Avatar endpoints. GET stays public (same rationale as agent avatars):
 	// the chat UI renders model avatars without a token round-trip.

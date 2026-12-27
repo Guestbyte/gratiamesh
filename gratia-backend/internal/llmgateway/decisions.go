@@ -36,6 +36,9 @@ func DecisionsEndpoint(baseURL string) string {
 // ProbeDecisions sends a minimal noul question via OpenRouter Decisions.
 // Decision models are never routed through Bifrost chat/completions.
 func ProbeDecisions(ctx context.Context, q *db.Queries, llm db.GratiaLLM) error {
+	if IsPoolLLM(llm) {
+		return fmt.Errorf("%w: decisions", ErrPoolUnsupportedUse)
+	}
 	ctx, cancel := context.WithTimeout(ctx, decisionsProbeTimeout)
 	defer cancel()
 

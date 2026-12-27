@@ -49,6 +49,7 @@ type Options struct {
 // via SupervisorGraph (leaf, supervisor, chain).
 func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Options) (result Result, runErr error) {
 	llmgateway.CaptureRun(ctx, opts.RunID, agent)
+	ctx = llmgateway.WithPoolRunAffinity(ctx)
 	ctx, trace := agents.WithRunTrace(ctx)
 	ctx = agentmemory.WithWriteBudget(ctx)
 	var steps []runstep.Step

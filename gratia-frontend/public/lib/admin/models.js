@@ -6,6 +6,7 @@ document.addEventListener('alpine:init', () => {
       window.g2ModelsProvidersPart(),
       window.g2ModelsCatalogPart(),
       window.g2ModelsTryPart(),
+      window.g2ModelsPoolPart(),
     ),
   );
 });

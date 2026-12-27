@@ -83,3 +83,11 @@ Return: instance version, identity, transport (cli|rest), what changed, and any 
 3. **Mode A (SQL Data Products):** Enable `sql_access` with `allowed_schemas` on the Connection → run `discover-dp` → review PII/Glossary/RLS → certify to `production` → bind to agent `data_product_ids`.
 4. **Mode B (Direct SQL):** Bind via `context_policy.sql_connections` (requires explicit `schemas`). Effective limits are always `min(agent, connection, server ceiling)`.
 5. **Inspect traces & metrics:** Check `RunTraceDialog` or `GET /api/v1/agent-runs/{id}/trace` for normalized SQL, PII masking, RLS, and latency; Prometheus exposes `gratia_sql_queries_total`, `gratia_sql_query_duration_seconds`, `gratia_sql_rate_limited_total`, and `gratia_sql_pii_events_total`.
+
+## Model Pools
+
+- Virtual pools live in `gratia.llms` with `provider: "gratia"` and `extra.gm.route` (`priority`, `weighted`, `fastest`, `cost`).
+- Same `llm_id` can appear multiple times with distinct `reasoning_effort` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`).
+- FinOps always logs the **real resolved `llm_id`** in `usage_log.llm_id` and routing trace in `usage_log.metadata`.
+- Use `/pool/health`, `/pool/simulate` (0 tokens), and `/pool/pin` (emergency override) to operate pools.
+- Pools cannot be used for embeddings, eval judges, decisions, or stateful `/v1/responses` (`previous_response_id`/`store: true`).

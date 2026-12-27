@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"strings"
+	"time"
 
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
@@ -42,7 +43,7 @@ func firstEnabledChatBifrostID(ctx context.Context, q *db.Queries) string {
 		return ""
 	}
 	for _, llm := range llms {
-		if !llm.Enabled {
+		if !llm.Enabled || llmgateway.IsPoolLLM(llm) {
 			continue
 		}
 		mn := strings.ToLower(llm.ModelName + " " + llm.Name)
@@ -72,6 +73,18 @@ func bifrostIDFromLLMUUID(ctx context.Context, q *db.Queries, raw string) string
 	llm, err := q.GetLLMByID(ctx, id)
 	if err != nil || !llm.Enabled {
 		return ""
+	}
+	if llmgateway.IsPoolLLM(llm) {
+		cfg, ok, perr := llmgateway.ParsePoolRouteConfig(llm.Extra)
+		if perr != nil || !ok {
+			return ""
+		}
+		eligible, _, prices, eerr := llmgateway.EvaluatePoolMembers(ctx, q, llm, cfg, llmgateway.PoolRequestRequirements{}, llmgateway.DefaultModelHealth, time.Now())
+		if eerr != nil || len(eligible) == 0 {
+			return ""
+		}
+		ordered := llmgateway.OrderPoolCandidates(eligible, cfg, llmgateway.DefaultModelHealth, prices, "")
+		llm = ordered[0].LLM
 	}
 	mn := llmgateway.EffectiveModelName(llm.ModelName, llm.Name)
 	// Always Bifrost-shaped provider/model. Do NOT use UpstreamChatModelID here:

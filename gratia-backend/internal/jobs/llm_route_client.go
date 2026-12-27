@@ -36,6 +36,9 @@ func LLMClientForUUID(ctx context.Context, q *db.Queries, llmID uuid.UUID) (text
 	if !llm.Enabled {
 		return nil, "", fmt.Errorf("llm is disabled")
 	}
+	if llmgateway.IsPoolLLM(llm) {
+		return &poolRouteLLMClient{q: q, poolLLM: llm}, llm.Name, nil
+	}
 	route, err := llmgateway.ResolveLLMUpstreamRoute(ctx, q, llm)
 	if err != nil {
 		return nil, "", err
@@ -153,6 +156,61 @@ func (c *routeLLMClient) Complete(ctx context.Context, req textgraphsvc.Completi
 	if parsed.Usage != nil {
 		out.TokensIn = parsed.Usage.PromptTokens
 		out.TokensOut = parsed.Usage.CompletionTokens
+	}
+	return out, nil
+}
+
+type poolRouteLLMClient struct {
+	q       *db.Queries
+	poolLLM db.GratiaLLM
+}
+
+func (c *poolRouteLLMClient) Complete(ctx context.Context, req textgraphsvc.CompletionRequest) (textgraphsvc.CompletionResponse, error) {
+	temp := req.Temperature
+	chat := llmgateway.ChatRequest{Model: c.poolLLM.Name, Temperature: &temp}
+	if s := strings.TrimSpace(req.SystemPrompt); s != "" {
+		chat.Messages = append(chat.Messages, llmgateway.ChatMessage{Role: "system", Content: s})
+	}
+	chat.Messages = append(chat.Messages, llmgateway.ChatMessage{Role: "user", Content: req.UserPrompt})
+	if req.JSONMode {
+		chat.ResponseFormat = map[string]string{"type": "json_object"}
+	}
+	raw, cand, trace, err := llmgateway.ExecutePoolChatRequest(ctx, c.q, c.poolLLM, chat, llmgateway.PoolRequestRequirements{
+		EstimatedInputTokens: (len(req.SystemPrompt) + len(req.UserPrompt)) / 4,
+	})
+	if err != nil {
+		return textgraphsvc.CompletionResponse{}, err
+	}
+	var parsed struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+		Usage *struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+		} `json:"usage"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return textgraphsvc.CompletionResponse{}, fmt.Errorf("decode chat response: %w", err)
+	}
+	if len(parsed.Choices) == 0 {
+		return textgraphsvc.CompletionResponse{}, fmt.Errorf("empty choices")
+	}
+	out := textgraphsvc.CompletionResponse{Content: parsed.Choices[0].Message.Content}
+	if parsed.Usage != nil {
+		out.TokensIn = parsed.Usage.PromptTokens
+		out.TokensOut = parsed.Usage.CompletionTokens
+	}
+	if cand.LLM.ID != uuid.Nil {
+		_ = llmgateway.RecordUsageLog(ctx, c.q, db.InsertUsageLogParams{
+			LLMID:     uuid.NullUUID{UUID: cand.LLM.ID, Valid: true},
+			Model:     c.poolLLM.Name,
+			TokensIn:  int32(out.TokensIn),
+			TokensOut: int32(out.TokensOut),
+			Metadata:  llmgateway.MergePoolTraceIntoMetadata([]byte(`{"source":"knowledge_di"}`), &trace),
+		})
 	}
 	return out, nil
 }

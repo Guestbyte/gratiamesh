@@ -52,9 +52,11 @@ func actionCreateLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 		return "", fmt.Errorf("name, provider and model_name are required")
 	}
 	provider = llmgateway.BifrostProviderName(provider)
-	// Key lives on the provider credential; model creation requires it.
-	if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, db.GratiaLLM{Name: name, Provider: provider}); err != nil {
-		return "", fmt.Errorf("provider %q has no active shared credential; create it first (llm providers create)", provider)
+	if !llmutil.IsPoolProvider(provider) {
+		// Key lives on the provider credential; model creation requires it.
+		if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, db.GratiaLLM{Name: name, Provider: provider}); err != nil {
+			return "", fmt.Errorf("provider %q has no active shared credential; create it first (llm providers create)", provider)
+		}
 	}
 	enabled := true
 	if params.Enabled != nil {
@@ -232,6 +234,18 @@ func actionDeleteLLM(ctx context.Context, queries *db.Queries, args json.RawMess
 	knowledgeCount, err := queries.CountKnowledgeUsingLLM(ctx, llmRef)
 	if err != nil {
 		return "", err
+	}
+	if allLLMs, lerr := queries.ListLLMs(ctx); lerr == nil {
+		for _, row := range allLLMs {
+			if !llmgateway.IsPoolLLM(row) || row.ID == existing.ID {
+				continue
+			}
+			for _, ref := range llmgateway.PoolMemberLLMRefs(row.Extra) {
+				if ref == existing.ID {
+					return "", fmt.Errorf("cannot delete LLM %q: referenced by model pool %q", existing.Name, row.Name)
+				}
+			}
+		}
 	}
 	if (agentCount > 0 || knowledgeCount > 0) && !params.Force {
 		return "", fmt.Errorf("llm %q is used by %d agent(s) and %d knowledge collection(s); pass force=true to delete anyway",

@@ -8,6 +8,7 @@ import (
 const (
 	TypeEmbedding = "embeddings"
 	TypeDecisions = "decisions"
+	PoolProvider  = "gratia"
 )
 
 // TypeFromExtra reads gm.type from gratia.llms.extra JSON.
@@ -60,4 +61,72 @@ func IsEmbedding(extra []byte) bool {
 // (OpenRouter Decisions / Jev-compatible), not chat or embeddings.
 func IsDecisions(extra []byte) bool {
 	return TypeFromExtra(extra) == TypeDecisions
+}
+
+// IsPoolProvider reports whether provider is the reserved virtual pool provider.
+func IsPoolProvider(provider string) bool {
+	return strings.EqualFold(strings.TrimSpace(provider), PoolProvider)
+}
+
+// IsPool reports whether an LLM row represents a virtual Model Pool.
+func IsPool(provider string, extra []byte) bool {
+	if IsPoolProvider(provider) {
+		return true
+	}
+	if len(extra) == 0 {
+		return false
+	}
+	var root map[string]interface{}
+	if err := json.Unmarshal(extra, &root); err != nil {
+		return false
+	}
+	env := extraEnvelope(root)
+	if env == nil {
+		return false
+	}
+	_, hasRoute := env["route"].(map[string]interface{})
+	return hasRoute
+}
+
+// CapabilitiesFromExtra returns declared gm.capabilities on a real model.
+func CapabilitiesFromExtra(extra []byte) map[string]bool {
+	if len(extra) == 0 {
+		return nil
+	}
+	var root map[string]interface{}
+	if err := json.Unmarshal(extra, &root); err != nil {
+		return nil
+	}
+	env := extraEnvelope(root)
+	if env == nil {
+		return nil
+	}
+	raw, ok := env["capabilities"].(map[string]interface{})
+	if !ok || len(raw) == 0 {
+		return nil
+	}
+	out := make(map[string]bool, len(raw))
+	for k, v := range raw {
+		if b, ok := v.(bool); ok {
+			out[strings.ToLower(strings.TrimSpace(k))] = b
+		}
+	}
+	return out
+}
+
+// RegionFromExtra returns declared gm.region on a real model (lowercased).
+func RegionFromExtra(extra []byte) string {
+	if len(extra) == 0 {
+		return ""
+	}
+	var root map[string]interface{}
+	if err := json.Unmarshal(extra, &root); err != nil {
+		return ""
+	}
+	env := extraEnvelope(root)
+	if env == nil {
+		return ""
+	}
+	r, _ := env["region"].(string)
+	return strings.ToLower(strings.TrimSpace(r))
 }

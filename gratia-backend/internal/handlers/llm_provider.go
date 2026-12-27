@@ -92,6 +92,10 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "name is required")
 		return
 	}
+	if llmutil.IsPoolProvider(name) {
+		httpx.WriteError(w, http.StatusBadRequest, "provider name \"gratia\" is reserved for virtual model pools")
+		return
+	}
 	kind := normalizeLLMProviderKind(req.Kind, name)
 	if !isValidLLMProviderKind(kind) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid kind")

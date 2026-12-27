@@ -39,6 +39,9 @@ func (m *BifrostChatModel) Stream(ctx context.Context, input []*schema.Message, 
 	if m == nil {
 		return nil, ErrNoChatModel
 	}
+	if m.pool != nil {
+		return m.pool.Stream(ctx, m, input, opts...)
+	}
 	req := m.toChatRequest(input, true)
 
 	body, err := m.gateway.ChatCompletions(ctx, req)

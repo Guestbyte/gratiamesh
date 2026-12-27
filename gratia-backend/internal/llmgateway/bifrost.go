@@ -92,6 +92,20 @@ func (c *BifrostClient) executeHTTP(ctx context.Context, method, path string, bo
 	}
 	defer ReleaseUpstream()
 
+	if isPoolAttempt(ctx) {
+		req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bytes.NewReader(body))
+		if err != nil {
+			return nil, fmt.Errorf("create request: %w", err)
+		}
+		if c.apiKey != "" {
+			req.Header.Set("Authorization", "Bearer "+c.apiKey)
+		}
+		if len(body) > 0 {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		return c.http.Do(req)
+	}
+
 	breaker := c.breaker
 	if breaker == nil {
 		breaker = currentCircuitBreaker(ctx)
@@ -260,7 +274,12 @@ func (c *BifrostClient) ChatCompletions(ctx context.Context, req ChatRequest) (i
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		err := fmt.Errorf("chat completions: status %d: %s", resp.StatusCode, respBody)
+		err := &UpstreamHTTPError{
+			StatusCode: resp.StatusCode,
+			RetryAfter: ParseRetryAfter(resp.Header.Get("Retry-After"), time.Now()),
+			Body:       string(respBody),
+			Op:         "chat completions",
+		}
 		span.RecordError(err)
 		return nil, err
 	}

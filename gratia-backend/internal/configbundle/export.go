@@ -8,6 +8,7 @@ import (
 
 	"gratia/internal/datasources"
 	"gratia/internal/db"
+	"gratia/internal/llmgateway"
 	"gratia/internal/secretjson"
 
 	"github.com/google/uuid"
@@ -143,7 +144,15 @@ func (e *Exporter) loadLLMs(ctx context.Context, inv *Inventory) error {
 	if err != nil {
 		return fmt.Errorf("configbundle: llms: %w", err)
 	}
+	idToName := make(map[uuid.UUID]string, len(rows))
+	for _, r := range rows {
+		idToName[r.ID] = r.Name
+	}
 	for _, row := range rows {
+		extraMap := BytesToMap(row.Extra)
+		if llmgateway.IsPoolLLM(row) {
+			extraMap = exportPoolExtra(extraMap, idToName)
+		}
 		def := LLMDef{
 			Name:            row.Name,
 			Provider:        row.Provider,
@@ -151,7 +160,7 @@ func (e *Exporter) loadLLMs(ctx context.Context, inv *Inventory) error {
 			BaseURL:         textStr(row.BaseURL),
 			Enabled:         row.Enabled,
 			ReasoningEffort: textStr(row.ReasoningEffort),
-			Extra:           BytesToMap(row.Extra),
+			Extra:           extraMap,
 			TokenQuota:      BytesToMap(row.TokenQuota),
 			// Secrets live on llm_providers since migration 00094: the
 			// exported LLM never carries (nor references) an api_key.

@@ -79,6 +79,10 @@ func CreateResponse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if target.kind == chatTargetLLM && llmgateway.IsPoolLLM(target.llm) {
+		runPoolLLMResponses(w, ctx, start, userID, target.llm, reqBody, rawBody)
+		return
+	}
 	runLLMResponses(w, ctx, start, userID, reqBody, rawBody)
 }
 

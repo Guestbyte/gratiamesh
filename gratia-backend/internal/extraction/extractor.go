@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 
+	"gratia/internal/llmgateway"
+
 	"github.com/google/uuid"
 )
 
@@ -49,6 +51,8 @@ type OCRConfig struct {
 	MaxImagesPerSync int
 	MaxImagesPerDay  int
 	SkipGlobs        []string
+	// CallChat overrides the default Bifrost transport (e.g. for Model Pools with vision filtering & FinOps logging).
+	CallChat func(ctx context.Context, req llmgateway.ChatRequest) ([]byte, error)
 }
 
 // ExtractionResult is the outcome of a single extract call. Warnings are

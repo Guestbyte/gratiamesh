@@ -64,7 +64,7 @@
     refs: null,
     usageStats: {},
     usageRequests: [],
-    form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+    form: { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', region: '', capTools: false, capVision: false, capReasoning: false, enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
     get refsAgents() { return (this.refs && this.refs.agents) || []; },
     get refsKnowledge() { return (this.refs && this.refs.knowledge) || []; },
     get refsCountLabel() {
@@ -207,6 +207,7 @@
         }
         const res = await fetch('/api/v1/llm', { credentials: 'include' });
         this.models = res.ok ? await res.json() : [];
+        if (typeof this.loadPoolHealths === 'function') this.loadPoolHealths();
       } catch (_e) {
         this.models = [];
       } finally {
@@ -268,7 +269,7 @@
       };
     },
     blankForm() {
-      return { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+      return { type: 'llm', name: '', provider: '', modelName: '', baseUrl: '', maxInput: '', maxOutput: '', temperature: '', reasoningEffort: '', region: '', capTools: false, capVision: false, capReasoning: false, enabled: true, hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
     },
     openCreate() {
       this.editing = false;
@@ -287,6 +288,10 @@
     },
 
     openEdit(m) {
+      if (typeof this.isPool === 'function' && this.isPool(m)) {
+        this.openPoolEdit(m);
+        return;
+      }
       this.editing = true;
       this.duplicating = false;
       this.editingId = m.id;
@@ -302,6 +307,10 @@
         maxOutput: window.g2ModelsPgInt(m.maxOutputTokens ?? m.max_output_tokens) || '',
         temperature: window.g2ModelsPgFloat(m.temperature) || '',
         reasoningEffort: window.g2ModelsPgText(m.reasoningEffort ?? m.reasoning_effort),
+        region: (window.g2ModelsParseLlmExtra(m)?.gm?.region) || '',
+        capTools: !!(window.g2ModelsParseLlmExtra(m)?.gm?.capabilities?.tools),
+        capVision: !!(window.g2ModelsParseLlmExtra(m)?.gm?.capabilities?.vision),
+        capReasoning: !!(window.g2ModelsParseLlmExtra(m)?.gm?.capabilities?.reasoning),
         enabled: window.g2ModelsPgBool(m.enabled) !== false,
         ...this.tqFields(m),
       };
@@ -395,6 +404,16 @@
       else body.reasoning_effort = '';
       const baseUrl = p.baseUrl.trim();
       if (baseUrl) body.base_url = baseUrl;
+      if (p.type === 'llm') {
+        const caps = {};
+        if (p.capTools) caps.tools = true;
+        if (p.capVision) caps.vision = true;
+        if (p.capReasoning) caps.reasoning = true;
+        const gm = { type: 'llm' };
+        if (Object.keys(caps).length) gm.capabilities = caps;
+        if ((p.region || '').trim()) gm.region = p.region.trim().toLowerCase();
+        body.extra = { gm };
+      }
       if (p.hasTokenQuota) {
         const tq = {};
         const tl = parseInt(p.tqLimit, 10);
@@ -509,6 +528,9 @@
     },
 
     async toggle(m) {
+      if (m.enabled && Number(m.pool_count || 0) > 0) {
+        if (!window.confirm('This model is used by ' + m.pool_count + ' model pool(s). Disable it anyway?')) return;
+      }
       try {
         const res = await fetch('/api/v1/llm/' + m.id + '/enabled', {
           method: 'PATCH',

@@ -68,6 +68,13 @@ func BuildPlan(ctx context.Context, q *db.Queries, inv Inventory, mode SecretsMo
 			plan.add(Change{Action: ActionUpdate, ResourceType: string(TypeAppSettings), ResourceID: "singleton", Reason: "present"})
 		}
 	}
+	if len(inv.LLMs) > 0 {
+		poolWarnings, perr := validatePoolBundleDefs(ctx, q, inv.LLMs)
+		if perr != nil {
+			return nil, perr
+		}
+		plan.Warnings = append(plan.Warnings, poolWarnings...)
+	}
 	for _, l := range inv.LLMs {
 		_, err := q.GetLLMByName(ctx, l.Name)
 		plan.add(existChange(string(TypeLLMs), l.Name, err))

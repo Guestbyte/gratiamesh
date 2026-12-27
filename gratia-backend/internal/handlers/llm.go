@@ -60,6 +60,9 @@ func CreateLLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
+	if strings.EqualFold(strings.TrimSpace(req.Provider), "gratia") && strings.TrimSpace(req.ModelName) == "" {
+		req.ModelName = strings.TrimSpace(req.Name)
+	}
 	if req.Name == "" || req.Provider == "" || req.ModelName == "" {
 		httpx.WriteError(w, http.StatusBadRequest, "name, provider and model_name are required")
 		return
@@ -69,18 +72,24 @@ func CreateLLM(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
-	if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, db.GratiaLLM{
-		Name:     req.Name,
-		Provider: req.Provider,
-	}); err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, providerCredentialHint(req.Provider))
-		return
-	}
-
 	extraJSON, err := buildLLMExtraJSON(req, nil)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid extra")
 		return
+	}
+	extraJSON, err = validatePoolLLMWrite(ctx, queries, &req, nil, extraJSON)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !strings.EqualFold(req.Provider, "gratia") {
+		if _, err := llmgateway.ResolveLLMAPIKey(ctx, queries, db.GratiaLLM{
+			Name:     req.Name,
+			Provider: req.Provider,
+		}); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, providerCredentialHint(req.Provider))
+			return
+		}
 	}
 
 	params, err := buildCreateLLMParams(req, extraJSON)
@@ -106,10 +115,16 @@ func CreateLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	createAction := "create"
+	createSummary := "created LLM via API"
+	if llmgateway.IsPoolLLM(llm) {
+		createAction = "llm_pool.create"
+		createSummary = "created model pool via API"
+	}
 	audit.Record(ctx, queries, audit.Event{
-		Action: "create", ResourceType: "llm",
+		Action: createAction, ResourceType: "llm",
 		ResourceID: llm.ID.String(), ResourceName: llm.Name,
-		Summary: "created LLM via API",
+		Summary: createSummary,
 	})
 	writeLLMJSON(w, http.StatusCreated, llm)
 }
@@ -140,6 +155,11 @@ func UpdateLLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid extra")
 		return
 	}
+	extraJSON, err = validatePoolLLMWrite(ctx, queries, &req, &existing, extraJSON)
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	params, err := buildUpdateLLMParams(id, req, extraJSON, existing.TokenQuota)
 	if err != nil {
@@ -162,10 +182,16 @@ func UpdateLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	updAction := "update"
+	updSummary := "updated LLM via API"
+	if llmgateway.IsPoolLLM(llm) {
+		updAction = "llm_pool.update"
+		updSummary = "updated model pool via API"
+	}
 	audit.Record(ctx, queries, audit.Event{
-		Action: "update", ResourceType: "llm",
+		Action: updAction, ResourceType: "llm",
 		ResourceID: llm.ID.String(), ResourceName: llm.Name,
-		Summary: "updated LLM via API",
+		Summary: updSummary,
 	})
 	writeLLMJSON(w, http.StatusOK, llm)
 }
@@ -190,7 +216,12 @@ func DeleteLLM(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/llm", err)
 		return
 	}
-	if msg := llmInUseMessage(agentCount, knowledgeCount); msg != "" {
+	poolRefs, err := findPoolsReferencingLLM(ctx, queries, id)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/llm", err)
+		return
+	}
+	if msg := llmInUseMessageWithPools(agentCount, knowledgeCount, int64(len(poolRefs))); msg != "" {
 		httpx.WriteError(w, http.StatusConflict, msg)
 		return
 	}
@@ -201,10 +232,16 @@ func DeleteLLM(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = llmgateway.NewLLMSyncer().AfterDelete(ctx, llmRow)
+	delAction := "delete"
+	delSummary := "deleted LLM via API"
+	if llmgateway.IsPoolLLM(llmRow) {
+		delAction = "llm_pool.delete"
+		delSummary = "deleted model pool via API"
+	}
 	audit.Record(ctx, queries, audit.Event{
-		Action: "delete", ResourceType: "llm",
+		Action: delAction, ResourceType: "llm",
 		ResourceID: id.String(), ResourceName: llmRow.Name,
-		Summary: "deleted LLM via API",
+		Summary: delSummary,
 	})
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -213,15 +250,22 @@ func DeleteLLM(w http.ResponseWriter, r *http.Request) {
 // still referenced by agents or knowledge collections. Pure function so
 // the wording is unit-testable without exercising the handler.
 func llmInUseMessage(agentCount, knowledgeCount int64) string {
-	if agentCount == 0 && knowledgeCount == 0 {
+	return llmInUseMessageWithPools(agentCount, knowledgeCount, 0)
+}
+
+func llmInUseMessageWithPools(agentCount, knowledgeCount, poolCount int64) string {
+	if agentCount == 0 && knowledgeCount == 0 && poolCount == 0 {
 		return ""
 	}
-	parts := make([]string, 0, 2)
+	parts := make([]string, 0, 3)
 	if agentCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d agent(s)", agentCount))
 	}
 	if knowledgeCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d knowledge collection(s)", knowledgeCount))
+	}
+	if poolCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d model pool(s)", poolCount))
 	}
 	return "cannot delete: " + strings.Join(parts, " and ") + " still use this LLM"
 }

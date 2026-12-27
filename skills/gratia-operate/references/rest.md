@@ -120,3 +120,20 @@ Never dump response bodies that contain `api_key`, `password`, or vault payloads
 - `POST /api/v1/knowledge/catalog/products/{pid}/test-query` — Body `{"sql":"...","limit":5}`. Runs read-only preview with caller PII/RLS and returns `{"result":{columns,rows,...},"trace":{...}}`.
 - `PUT /api/v1/agents/{id}` — Bind Mode A via `data_product_ids` (production DPs) and/or Mode B via `context_policy.sql_connections`.
 - `GET /api/v1/agent-runs/{id}/trace` — Tool calls include `sql` (`SQLTraceMeta`) when a SQL tool ran.
+
+## Model Pools (Phase 1)
+
+```bash
+# Live per-member health
+curl -fsS "$BASE/api/v1/llm/$POOL_ID/pool/health" -H "$AUTH"
+
+# Dry-run failover simulation (0 tokens)
+curl -fsS -X POST "$BASE/api/v1/llm/$POOL_ID/pool/simulate" -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"failed_llm_ids":["<member-uuid>"],"require_capabilities":["tools"]}'
+
+# Admin pin / unpin (audited)
+curl -fsS -X POST "$BASE/api/v1/llm/$POOL_ID/pool/pin" -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"pinned_llm_id":"<member-uuid>","pinned_reasoning_effort":"high"}'
+curl -fsS -X POST "$BASE/api/v1/llm/$POOL_ID/pool/pin" -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"pinned_llm_id":""}'
+```

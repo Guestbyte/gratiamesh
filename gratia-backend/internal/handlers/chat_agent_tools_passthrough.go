@@ -31,11 +31,23 @@ func runAgentToolsPassthrough(ctx context.Context, agent db.GratiaAgent, rawBody
 	if err != nil {
 		return nil, http.StatusBadRequest, err
 	}
-	if err := llmHasAPIKey(ctx, llm); err != nil {
-		return nil, http.StatusBadRequest, err
+	var body []byte
+	var statusCode int
+	if llmgateway.IsPoolLLM(llm) {
+		var perr error
+		body, statusCode, _, _, perr = executePoolChatCompletion(ctx, db.New(db.Pool), llm, upstream, publicModelID, []string{"tools"})
+		if perr != nil {
+			return nil, statusCode, perr
+		}
+	} else {
+		if err := llmHasAPIKey(ctx, llm); err != nil {
+			return nil, http.StatusBadRequest, err
+		}
+		body, statusCode, err = invokeLLMChat(ctx, llm, upstream)
+		if err != nil {
+			return nil, http.StatusBadGateway, err
+		}
 	}
-
-	body, statusCode, err := invokeLLMChat(ctx, llm, upstream)
 	if err != nil {
 		return nil, http.StatusBadGateway, err
 	}
@@ -57,13 +69,25 @@ func streamAgentToolsPassthrough(w http.ResponseWriter, ctx context.Context, age
 	if err != nil {
 		return &agentStreamHTTPError{Code: http.StatusBadRequest, Err: err}
 	}
-	if err := llmHasAPIKey(ctx, llm); err != nil {
-		return &agentStreamHTTPError{Code: http.StatusBadRequest, Err: err}
-	}
-
-	resp, err := forwardChatToBifrost(upstream)
-	if err != nil {
-		return err
+	var resp *http.Response
+	if llmgateway.IsPoolLLM(llm) {
+		var perr error
+		resp, _, _, perr = openPoolChatStream(ctx, db.New(db.Pool), llm, upstream, []string{"tools"})
+		if perr != nil {
+			code := http.StatusBadGateway
+			if errors.Is(perr, llmgateway.ErrPoolNoHealthyMembers) {
+				code = http.StatusServiceUnavailable
+			}
+			return &agentStreamHTTPError{Code: code, Err: perr}
+		}
+	} else {
+		if err := llmHasAPIKey(ctx, llm); err != nil {
+			return &agentStreamHTTPError{Code: http.StatusBadRequest, Err: err}
+		}
+		resp, err = forwardChatToBifrost(upstream)
+		if err != nil {
+			return err
+		}
 	}
 	defer resp.Body.Close()
 
@@ -174,11 +198,15 @@ func prepareAgentToolsPassthroughUpstream(ctx context.Context, agent db.GratiaAg
 	if err != nil {
 		return nil, db.GratiaLLM{}, nil, false, err
 	}
-	bifrostModel, err := bifrostChatModel(ctx, llm)
-	if err != nil {
-		return nil, db.GratiaLLM{}, nil, false, err
+	if llmgateway.IsPoolLLM(llm) {
+		payload["model"] = llm.Name
+	} else {
+		bifrostModel, err := bifrostChatModel(ctx, llm)
+		if err != nil {
+			return nil, db.GratiaLLM{}, nil, false, err
+		}
+		payload["model"] = bifrostModel
 	}
-	payload["model"] = bifrostModel
 
 	if _, ok := payload["temperature"]; !ok && agent.Temperature.Valid {
 		payload["temperature"] = agent.Temperature.Float64

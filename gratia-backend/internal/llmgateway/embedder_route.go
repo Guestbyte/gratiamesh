@@ -9,6 +9,9 @@ import (
 
 // NewEmbedderForLLM builds an embedder using the provider upstream route.
 func NewEmbedderForLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM, modelID string) (*BifrostEmbedder, error) {
+	if IsPoolLLM(llm) {
+		return nil, fmt.Errorf("%w: embeddings", ErrPoolUnsupportedUse)
+	}
 	route, err := ResolveLLMUpstreamRoute(ctx, q, llm)
 	if err != nil {
 		return nil, err

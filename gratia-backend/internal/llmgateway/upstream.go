@@ -152,6 +152,9 @@ func ResolveLLMUpstreamRoute(ctx context.Context, q *db.Queries, llm db.GratiaLL
 
 // ChatModelForLLM builds an eino chat model using the provider upstream route.
 func ChatModelForLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM) (*BifrostChatModel, error) {
+	if IsPoolLLM(llm) {
+		return &BifrostChatModel{modelID: llm.Name, pool: NewPoolExecutor(q, llm)}, nil
+	}
 	route, err := ResolveLLMUpstreamRoute(ctx, q, llm)
 	if err != nil {
 		return nil, err

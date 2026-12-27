@@ -26,9 +26,55 @@ func CaptureRun(ctx context.Context, runID uuid.UUID, agent db.GratiaAgent) {
 	acc.costCenter = agent.CostCenter
 }
 
+// MergePoolTraceIntoMetadata adds requested_model, route_id, resolved_model,
+// reasoning_effort, route_reason, and attempts into usage_log.metadata JSON.
+func MergePoolTraceIntoMetadata(existing []byte, trace *PoolRouteTrace) []byte {
+	if trace == nil {
+		return existing
+	}
+	meta := map[string]any{}
+	if len(existing) > 0 {
+		_ = json.Unmarshal(existing, &meta)
+	}
+	meta["requested_model"] = trace.RequestedModel
+	meta["route_id"] = trace.RouteID.String()
+	if trace.ResolvedModel != "" {
+		meta["resolved_model"] = trace.ResolvedModel
+	}
+	if trace.ResolvedLLMID != uuid.Nil {
+		meta["resolved_llm_id"] = trace.ResolvedLLMID.String()
+	}
+	if trace.ReasoningEffort != "" {
+		meta["reasoning_effort"] = trace.ReasoningEffort
+	}
+	if trace.RouteReason != "" {
+		meta["route_reason"] = trace.RouteReason
+	}
+	if trace.Strategy != "" {
+		meta["route_strategy"] = trace.Strategy
+	}
+	if len(trace.Attempts) > 0 {
+		meta["route_attempts"] = trace.Attempts
+	}
+	b, err := json.Marshal(meta)
+	if err != nil {
+		return existing
+	}
+	return b
+}
+
 // RecordUsageLog is the shared writer for usage_log. Missing or invalid prices
 // store a NULL cost and never prevent the usage row from being written.
+// When a Model Pool resolved the call, usage_log.llm_id is ALWAYS attributed
+// to the real resolved model so FinOps cost_estimate stays exact.
 func RecordUsageLog(ctx context.Context, q *db.Queries, p db.InsertUsageLogParams) error {
+	if trace := LastPoolResolution(ctx); trace != nil {
+		if trace.ResolvedLLMID != uuid.Nil && (!p.LLMID.Valid || p.LLMID.UUID == trace.RouteID) {
+			p.LLMID = uuid.NullUUID{UUID: trace.ResolvedLLMID, Valid: true}
+		}
+		p.Metadata = MergePoolTraceIntoMetadata(p.Metadata, trace)
+	}
+
 	info, err := q.GetUsagePricingContext(ctx, db.GetUsagePricingContextParams{AgentID: p.AgentID, LLMID: p.LLMID})
 	costCenter := ""
 	if err != nil {
