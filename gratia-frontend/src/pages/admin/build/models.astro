@@ -930,16 +930,6 @@ export const prerender = true;
           x-text="tryBusy ? t('common.sending', 'Sending…') : t('playground.send', 'Send')"></button>
       </footer>
     </aside>
-  </div>
-
-  <script src="/lib/admin/common.js" is:inline></script>
-  <script src="/lib/admin/try-drawer.js" is:inline></script>
-  <script src="/lib/admin/run-trace.js" is:inline></script>
-  <script src="/lib/admin/models-helpers.js" is:inline></script>
-  <script src="/lib/admin/models/models-help.js" is:inline></script>
-  <script src="/lib/admin/models/models-main.js" is:inline></script>
-  <script src="/lib/admin/models/models-providers.js" is:inline></script>
-  <script src="/lib/admin/models/models-catalog.js" is:inline></script>
     <!-- Model Pool Create / Edit / Simulate Modal -->
     <div class="g2-modal-backdrop" x-show="poolModalOpen" x-cloak @click.self="poolModalOpen = false" data-testid="v2-pool-modal">
       <div class="g2-modal" style="max-width:720px;width:95vw;max-height:90vh;overflow:auto">
@@ -1059,6 +1049,17 @@ export const prerender = true;
         </div>
       </div>
     </div>
+
+  </div>
+
+  <script src="/lib/admin/common.js" is:inline></script>
+  <script src="/lib/admin/try-drawer.js" is:inline></script>
+  <script src="/lib/admin/run-trace.js" is:inline></script>
+  <script src="/lib/admin/models-helpers.js" is:inline></script>
+  <script src="/lib/admin/models/models-help.js" is:inline></script>
+  <script src="/lib/admin/models/models-main.js" is:inline></script>
+  <script src="/lib/admin/models/models-providers.js" is:inline></script>
+  <script src="/lib/admin/models/models-catalog.js" is:inline></script>
 
   <script src="/lib/admin/models/models-try.js" is:inline></script>
   <script src="/lib/admin/models/models-pool.js" is:inline></script>

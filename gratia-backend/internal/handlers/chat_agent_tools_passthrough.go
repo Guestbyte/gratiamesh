@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -286,17 +287,14 @@ func ensureAgentCompletionTool(tools []map[string]interface{}) []map[string]inte
 	return tools
 }
 
-// upstreamModelRewriter reads SSE chunks from an upstream stream and replaces
-// the model field in each chunk with the public model id. It is a streaming
-// filter: bytes are not buffered beyond a single chunk.
+// upstreamModelRewriter rewrites the model field in every SSE data line.
+// It buffers only up to the end of the current line.
 type upstreamModelRewriter struct {
 	inner       io.Reader
 	publicModel string
 	pending     []byte
-	// drainEnd is the offset of the first byte AFTER the current chunk's
-	// closing "\n\n". It is set when we have buffered at least one complete
-	// chunk and is consumed (incremented) when that chunk is delivered.
-	drainEnd int
+	out         []byte
+	err         error
 }
 
 func newUpstreamModelRewriter(inner io.Reader, publicModel string) (io.Reader, error) {
@@ -307,103 +305,70 @@ func newUpstreamModelRewriter(inner io.Reader, publicModel string) (io.Reader, e
 }
 
 func (r *upstreamModelRewriter) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
 	for {
-		// If a complete chunk is already buffered, deliver it.
-		if r.drainEnd > 0 {
-			chunk := r.pending[:r.drainEnd]
-			r.pending = r.pending[r.drainEnd:]
-			r.drainEnd = 0
-			rewritten := rewriteSSEChunkModel(chunk, r.publicModel)
-			n := copy(p, rewritten)
-			if n < len(rewritten) {
-				r.pending = append(append([]byte{}, rewritten[n:]...), r.pending...)
-			}
+		if len(r.out) > 0 {
+			n := copy(p, r.out)
+			r.out = r.out[n:]
 			return n, nil
 		}
-		// Otherwise look for the next SSE boundary in what we have.
-		if idx := indexSSEBoundary(r.pending); idx >= 0 {
-			r.drainEnd = idx
+		end := bytes.LastIndexByte(r.pending, '\n') + 1
+		if end == 0 && r.err != nil {
+			end = len(r.pending)
+		}
+		if end > 0 {
+			r.out = rewriteSSEChunkModel(r.pending[:end], r.publicModel)
+			r.pending = r.pending[end:]
 			continue
 		}
-		// Need more bytes from the upstream.
-		buf := make([]byte, 4096)
-		n, err := r.inner.Read(buf)
-		if n > 0 {
-			r.pending = append(r.pending, buf[:n]...)
+		if r.err != nil {
+			return 0, r.err
 		}
-		if err != nil {
-			if err == io.EOF {
-				if len(r.pending) == 0 {
-					return 0, io.EOF
-				}
-				out := r.pending
-				r.pending = nil
-				k := copy(p, out)
-				return k, io.EOF
-			}
-			return 0, err
-		}
-		// Guard against pathological upstream that never closes a chunk:
-		// if pending grows past a sane SSE event size, flush verbatim.
-		if len(r.pending) >= 256*1024 {
-			out := r.pending
+		var buf [4096]byte
+		n, err := r.inner.Read(buf[:])
+		r.pending = append(r.pending, buf[:n]...)
+		r.err = err
+		// Guard against pathological upstream that never ends a line.
+		if len(r.pending) >= 256*1024 && bytes.IndexByte(r.pending, '\n') < 0 {
+			r.out = r.pending
 			r.pending = nil
-			k := copy(p, out)
-			if k < len(out) {
-				r.pending = append(append([]byte{}, out[k:]...), r.pending...)
-			}
-			return k, nil
 		}
 	}
 }
 
-// indexSSEBoundary returns the offset of the blank line that closes the
-// current SSE event plus its trailing newlines, or -1 if not yet found.
-func indexSSEBoundary(b []byte) int {
-	s := string(b)
-	i := strings.Index(s, "\n\n")
-	if i < 0 {
-		return -1
-	}
-	return i + 2
-}
-
-// rewriteSSEChunkModel rewrites the `"model":"..."` value inside an SSE
-// chunk that may contain leading event/id lines and a single `data: { ... }`
-// payload. Lines outside the `data:` payload (event:, id:, retry:, comments)
-// are preserved verbatim.
+// rewriteSSEChunkModel rewrites the model field of every data line, preserving
+// event/id/retry lines, comments, [DONE] and the original line endings.
 func rewriteSSEChunkModel(chunk []byte, publicModel string) []byte {
-	s := string(chunk)
-	const dataPrefix = "data: "
-	idx := strings.Index(s, dataPrefix)
-	if idx < 0 {
+	lines := strings.SplitAfter(string(chunk), "\n")
+	changed := false
+	for i, line := range lines {
+		if !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		start := len("data:")
+		for start < len(line) && (line[start] == ' ' || line[start] == '\t') {
+			start++
+		}
+		end := len(strings.TrimRight(line, "\r\n"))
+		if end <= start {
+			continue
+		}
+		var m map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line[start:end]), &m); err != nil || m == nil {
+			continue
+		}
+		m["model"], _ = json.Marshal(publicModel)
+		out, err := json.Marshal(m)
+		if err != nil {
+			continue
+		}
+		lines[i] = line[:start] + string(out) + line[end:]
+		changed = true
+	}
+	if !changed {
 		return chunk
 	}
-	// Determine the end of the data line (the trailing "\n" of the data
-	// line; the chunk's terminating blank line "\n\n" stays untouched).
-	dataStart := idx + len(dataPrefix)
-	for dataStart < len(s) && (s[dataStart] == ' ' || s[dataStart] == '\t') {
-		dataStart++
-	}
-	lineEnd := strings.Index(s[dataStart:], "\n")
-	var payloadEnd int
-	if lineEnd < 0 {
-		payloadEnd = len(s)
-	} else {
-		payloadEnd = dataStart + lineEnd
-	}
-	payload := s[dataStart:payloadEnd]
-	if payload == "[DONE]" {
-		return chunk
-	}
-	var m map[string]interface{}
-	if err := json.Unmarshal([]byte(payload), &m); err != nil {
-		return chunk
-	}
-	m["model"] = publicModel
-	out, err := json.Marshal(m)
-	if err != nil {
-		return chunk
-	}
-	return []byte(s[:dataStart] + string(out) + s[payloadEnd:])
+	return []byte(strings.Join(lines, ""))
 }

@@ -298,42 +298,7 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 			if flusher != nil {
 				flusher.Flush()
 			}
-			streamBody, rerr := newUpstreamModelRewriter(resp.Body, target.llm.Name)
-			if rerr != nil {
-				return
-			}
-			var streamed bytes.Buffer
-			buf := make([]byte, 4096)
-			for {
-				if ctx.Err() != nil {
-					return
-				}
-				n, readErr := streamBody.Read(buf)
-				if n > 0 {
-					_, _ = streamed.Write(buf[:n])
-					if _, writeErr := w.Write(buf[:n]); writeErr != nil {
-						return
-					}
-					if flusher != nil {
-						flusher.Flush()
-					}
-				}
-				if readErr != nil {
-					break
-				}
-			}
-			latency := int(time.Since(start).Milliseconds())
-			tokensIn, tokensOut := parseChatUsage(streamed.Bytes())
-			if userIDStr, uerr := auth.CurrentUserID(ctx); uerr == nil {
-				if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
-					logChatCompletionUsage(ctx, userID, llm, target.llm.Name, statusCode, tokensIn, tokensOut, latency, true, "pool", activityMetadata{
-						UserPromptPreview: meta.LastUserPreview,
-						UserAgent:         meta.UserAgent,
-						ClientIP:          meta.ClientIP,
-						BifrostModel:      bifrostModel,
-					})
-				}
-			}
+			servePoolChatStream(w, ctx, start, resp, llm, target.llm.Name, bifrostModel, meta)
 			return
 		}
 		var perr error
@@ -437,4 +402,46 @@ func ChatCompletions(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(statusCode)
 	_, _ = io.Copy(w, bytes.NewReader(body))
+}
+
+// servePoolChatStream forwards a Model Pool SSE response and records its usage.
+func servePoolChatStream(w http.ResponseWriter, ctx context.Context, start time.Time, resp *http.Response, llm db.GratiaLLM, poolName, bifrostModel string, meta chatRequestMeta) {
+	statusCode := resp.StatusCode
+	flusher, _ := w.(http.Flusher)
+	streamBody, rerr := newUpstreamModelRewriter(resp.Body, poolName)
+	if rerr != nil {
+		return
+	}
+	var streamed bytes.Buffer
+	buf := make([]byte, 4096)
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		n, readErr := streamBody.Read(buf)
+		if n > 0 {
+			_, _ = streamed.Write(buf[:n])
+			if _, writeErr := w.Write(buf[:n]); writeErr != nil {
+				return
+			}
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+		if readErr != nil {
+			break
+		}
+	}
+	latency := int(time.Since(start).Milliseconds())
+	tokensIn, tokensOut := parseChatUsage(streamed.Bytes())
+	if userIDStr, uerr := auth.CurrentUserID(ctx); uerr == nil {
+		if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {
+			logChatCompletionUsage(ctx, userID, llm, poolName, statusCode, tokensIn, tokensOut, latency, true, "raw", activityMetadata{
+				UserPromptPreview: meta.LastUserPreview,
+				UserAgent:         meta.UserAgent,
+				ClientIP:          meta.ClientIP,
+				BifrostModel:      bifrostModel,
+			})
+		}
+	}
 }

@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.39.1] - 2026-12-27
+
+### Fixes
+
+- fix(ui): open the Model Pool create/edit modal and simulator in **Build → Models** by moving the modal into its Alpine component
+- fix(finops): record streaming Model Pool usage with source raw, matching non-streaming gateway calls, while preserving the real model and routing metadata
+- fix(model-pools): rewrite every streaming SSE chunk to the Model Pool logical name, including the final chunks
+
 ## [0.39.0] - 2026-12-27
 
 ### Features
