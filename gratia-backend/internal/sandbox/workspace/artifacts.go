@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"gratia/internal/audit"
 	"gratia/internal/db"
@@ -35,12 +36,12 @@ func PublishArtifact(
 	toolCallID string,
 	relPath string,
 	displayName string,
-) (db.GratiaAgentSandboxArtifact, error) {
+) (db.GratiaAgentSandboxArtifact, bool, error) {
 	if queries == nil || rt == nil {
-		return db.GratiaAgentSandboxArtifact{}, fmt.Errorf("artifact publisher unavailable")
+		return db.GratiaAgentSandboxArtifact{}, false, fmt.Errorf("artifact publisher unavailable")
 	}
 	if !storage.Default().Enabled() {
-		return db.GratiaAgentSandboxArtifact{}, fmt.Errorf("object storage (SeaweedFS) is required to publish sandbox artifacts")
+		return db.GratiaAgentSandboxArtifact{}, false, fmt.Errorf("object storage (SeaweedFS) is required to publish sandbox artifacts")
 	}
 	// Idempotent per (run_id, tool_call_id) on job retries.
 	if runID != uuid.Nil && toolCallID != "" {
@@ -48,33 +49,50 @@ func PublishArtifact(
 			RunID:      runID,
 			ToolCallID: toolCallID,
 		}); err == nil {
-			return existing, nil
+			return existing, true, nil
 		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return db.GratiaAgentSandboxArtifact{}, err
+			return db.GratiaAgentSandboxArtifact{}, false, err
 		}
-	}
-
-	totalBytes, err := queries.TotalAgentSandboxArtifactsBytes(ctx)
-	if err == nil && totalBytes >= gs.MaxArtifactTotalBytes {
-		return db.GratiaAgentSandboxArtifact{}, fmt.Errorf("platform artifact storage quota exceeded (%d MB)", gs.MaxArtifactTotalBytes/(1024*1024))
 	}
 
 	cleanRel, err := operator.ValidateWorkspaceRelPath(relPath)
 	if err != nil {
-		return db.GratiaAgentSandboxArtifact{}, err
+		return db.GratiaAgentSandboxArtifact{}, false, err
 	}
 	data, err := rt.GetFile(ctx, session.RuntimeID.String, "workspace", cleanRel, MaxArtifactBytes)
 	if err != nil {
-		return db.GratiaAgentSandboxArtifact{}, fmt.Errorf("extract %s: %w", cleanRel, err)
+		return db.GratiaAgentSandboxArtifact{}, false, fmt.Errorf("extract %s: %w", cleanRel, err)
 	}
 	if int64(len(data)) > MaxArtifactBytes {
-		return db.GratiaAgentSandboxArtifact{}, fmt.Errorf("artifact exceeds 25 MB limit")
+		return db.GratiaAgentSandboxArtifact{}, false, fmt.Errorf("artifact exceeds 25 MB limit")
 	}
 
 	fileName := safeFileName(displayName, filepath.Base(cleanRel))
 	ct := detectArtifactContentType(fileName, data)
 	sum := sha256.Sum256(data)
 	sumHex := hex.EncodeToString(sum[:])
+
+	existingArtifacts, err := queries.ListAgentSandboxArtifactsByChat(ctx, session.ChatSessionID)
+	if err != nil {
+		return db.GratiaAgentSandboxArtifact{}, false, fmt.Errorf("list published artifacts: %w", err)
+	}
+	var latest *db.GratiaAgentSandboxArtifact
+	for i := range existingArtifacts {
+		a := &existingArtifacts[i]
+		if a.FileName == fileName && (latest == nil || a.Version > latest.Version) {
+			latest = a
+		}
+	}
+	if latest != nil && latest.SandboxSessionID.Valid && latest.SandboxSessionID.UUID == session.ID &&
+		latest.UserID == session.UserID && latest.Sha256 == sumHex &&
+		(!latest.ExpiresAt.Valid || latest.ExpiresAt.Time.After(time.Now().UTC())) {
+		return *latest, true, nil
+	}
+
+	totalBytes, err := queries.TotalAgentSandboxArtifactsBytes(ctx)
+	if err == nil && totalBytes >= gs.MaxArtifactTotalBytes {
+		return db.GratiaAgentSandboxArtifact{}, false, fmt.Errorf("platform artifact storage quota exceeded (%d MB)", gs.MaxArtifactTotalBytes/(1024*1024))
+	}
 
 	ver, err := queries.NextAgentSandboxArtifactVersion(ctx, db.NextAgentSandboxArtifactVersionParams{
 		ChatSessionID: session.ChatSessionID,
@@ -87,7 +105,7 @@ func PublishArtifact(
 	artID := uuid.New()
 	storageKey := fmt.Sprintf("agent-sandbox/%s/%s/%s", session.ChatSessionID.String(), artID.String(), fileName)
 	if err := storage.Default().Put(ctx, storageKey, ct, data); err != nil {
-		return db.GratiaAgentSandboxArtifact{}, fmt.Errorf("upload artifact to storage: %w", err)
+		return db.GratiaAgentSandboxArtifact{}, false, fmt.Errorf("upload artifact to storage: %w", err)
 	}
 
 	sources := session.DataManifest
@@ -114,7 +132,7 @@ func PublishArtifact(
 	if err != nil {
 		// Roll back SeaweedFS object if DB insert fails.
 		_ = storage.Default().Delete(context.Background(), storageKey)
-		return db.GratiaAgentSandboxArtifact{}, fmt.Errorf("save artifact metadata: %w", err)
+		return db.GratiaAgentSandboxArtifact{}, false, fmt.Errorf("save artifact metadata: %w", err)
 	}
 
 	metrics.AddAgentSandboxArtifactBytes(int64(len(data)))
@@ -131,7 +149,7 @@ func PublishArtifact(
 			"size_bytes":      len(data),
 		},
 	})
-	return row, nil
+	return row, false, nil
 }
 
 func detectArtifactContentType(fileName string, data []byte) string {

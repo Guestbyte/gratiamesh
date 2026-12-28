@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.40.1] - 2026-12-28
+
+### Fixes
+
+- fix(agent-sandbox): accept safe /workspace and read-only /data paths in agent tools, clarify path descriptions, avoid republishing identical artifacts, and retain sandbox execution and publication results in the model context
+
 ## [0.40.0] - 2026-12-28
 
 ### Features

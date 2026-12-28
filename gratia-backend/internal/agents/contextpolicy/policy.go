@@ -299,6 +299,69 @@ func TruncateToolResult(content string, maxChars int) string {
 	return string(runes[:maxChars]) + fmt.Sprintf("…[truncated %d chars]", len(runes)-maxChars)
 }
 
+// TruncateSandboxExecResult preserves valid JSON, exit_code and both ends of
+// stdout and stderr when the context policy limits command output.
+func TruncateSandboxExecResult(content string, maxChars int) string {
+	if maxChars <= 0 || utf8.RuneCountInString(strings.TrimSpace(content)) <= maxChars {
+		return TruncateToolResult(content, maxChars)
+	}
+	var out struct {
+		ExitCode   int    `json:"exit_code"`
+		Stdout     string `json:"stdout"`
+		Stderr     string `json:"stderr"`
+		Truncated  bool   `json:"truncated"`
+		TimedOut   bool   `json:"timed_out"`
+		Cancelled  bool   `json:"cancelled"`
+		DurationMs int64  `json:"duration_ms"`
+		CommandID  string `json:"command_id"`
+	}
+	if err := json.Unmarshal([]byte(content), &out); err != nil {
+		return TruncateToolResult(content, maxChars)
+	}
+	const prefix, suffix = "<untrusted_sandbox_output>\n", "\n</untrusted_sandbox_output>"
+	unwrap := func(s string) []rune {
+		if strings.HasPrefix(s, prefix) && strings.HasSuffix(s, suffix) {
+			s = s[len(prefix) : len(s)-len(suffix)]
+		}
+		return []rune(s)
+	}
+	stdout, stderr := unwrap(out.Stdout), unwrap(out.Stderr)
+	clip := func(r []rune, n int) string {
+		if len(r) == 0 {
+			return ""
+		}
+		if len(r) <= n {
+			return prefix + string(r) + suffix
+		}
+		head := n / 2
+		return prefix + string(r[:head]) + "\n…[truncated]…\n" + string(r[len(r)-(n-head):]) + suffix
+	}
+	out.Truncated = true
+	build := func(n int) string {
+		so := min(len(stdout), max(n-len(stderr), n/2))
+		se := min(len(stderr), n-so)
+		out.Stdout, out.Stderr = clip(stdout, so), clip(stderr, se)
+		b, _ := json.Marshal(out)
+		return string(b)
+	}
+	lo, hi := 0, maxChars
+	best := ""
+	for lo <= hi {
+		mid := (lo + hi) / 2
+		candidate := build(mid)
+		if utf8.RuneCountInString(candidate) <= maxChars {
+			best = candidate
+			lo = mid + 1
+		} else {
+			hi = mid - 1
+		}
+	}
+	if best == "" {
+		return TruncateToolResult(content, maxChars)
+	}
+	return best
+}
+
 // ApplyHistory applies summarization window: if len(msgs) > threshold,
 // keep an extractive summary of the old part + the last keepRecent messages.
 // System messages at the front (agent prompt) are preserved when possible.
@@ -414,9 +477,21 @@ func PruneOldToolResults(history []*schema.Message, keepRounds int) []*schema.Me
 	}
 	out := cloneMsgs(history)
 	dropUntil := len(rounds) - keepRounds
-	for ri := 0; ri < dropUntil; ri++ {
-		for _, idx := range rounds[ri].toolIdxs {
-			stubTool(out[idx])
+	// Final answers depend on sandbox command output and publication confirmations.
+	// Retain the most recent ones within a bounded budget.
+	retained := 0
+	for ri := dropUntil - 1; ri >= 0; ri-- {
+		idxs := rounds[ri].toolIdxs
+		for j := len(idxs) - 1; j >= 0; j-- {
+			m := out[idxs[j]]
+			if m != nil && (m.Name == "sandbox_exec" || m.Name == "sandbox_publish_artifact") && !strings.HasPrefix(m.Content, "[pruned:") {
+				n := utf8.RuneCountInString(m.Content)
+				if retained+n <= 16000 {
+					retained += n
+					continue
+				}
+			}
+			stubTool(m)
 		}
 	}
 	return out

@@ -16,6 +16,57 @@ import (
 
 const maxReadFileBytes = 32 * 1024
 
+const (
+	writePathDescription = "File in /workspace: use a relative path such as \"ventas_resumen.xlsx\" or an absolute path such as \"/workspace/ventas_resumen.xlsx\". Both refer to the same file. Do not use \"workspace/ventas_resumen.xlsx\" unless workspace is an actual subdirectory. Other absolute paths and .. are not allowed."
+	readPathDescription  = "Use \"ventas_resumen.xlsx\" or \"/workspace/ventas_resumen.xlsx\" for /workspace files. For read-only inputs use \"/data/attachments/ventas.csv\" (chat attachments), or \"attachments/ventas.csv\" with target=\"data\". Other absolute paths and .. are not allowed."
+)
+
+// normalizeToolPath translates model-facing paths into the relative paths expected by the operator.
+func normalizeToolPath(p, target string, allowData, allowRoot bool) (string, string, error) {
+	if strings.ContainsRune(p, 0) {
+		return "", "", fmt.Errorf("invalid path: null byte")
+	}
+	if _, err := operator.ValidateWorkspaceTarget(target); err != nil {
+		return "", "", err
+	}
+	p = strings.TrimSpace(strings.ReplaceAll(p, "\\", "/"))
+	for _, part := range strings.Split(p, "/") {
+		if part == ".." {
+			return "", "", fmt.Errorf("path traversal not allowed: %q", p)
+		}
+	}
+	root := false
+	if strings.HasPrefix(p, "/") {
+		roots := []string{"workspace"}
+		if allowData {
+			roots = append(roots, "data")
+		}
+		matched := false
+		for _, name := range roots {
+			prefix := "/" + name
+			if p == prefix || p == prefix+"/" {
+				p, target, matched, root = ".", name, true, true
+				break
+			}
+			if strings.HasPrefix(p, prefix+"/") {
+				p, target, matched = strings.TrimPrefix(p, prefix+"/"), name, true
+				break
+			}
+		}
+		if !matched {
+			return "", "", fmt.Errorf("absolute path not allowed: %q", p)
+		}
+	}
+	if root || (allowRoot && (p == "" || p == ".")) {
+		return ".", target, nil
+	}
+	clean, err := operator.ValidateWorkspaceRelPath(p)
+	if err != nil {
+		return "", "", err
+	}
+	return clean, target, nil
+}
+
 // BuildTools returns the 5 internal Linux workspace tools for an agent with sandbox_config.enabled.
 func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 	if mgr == nil {
@@ -24,13 +75,13 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 	return []agents.Tool{
 		{
 			Name:        ToolExec,
-			Description: "Execute a bash command inside this conversation's isolated Linux sandbox (/workspace is writable, /data is read-only, no network). Optionally pass inputs to hydrate authorized sources first.",
+			Description: "Execute a bash command inside this conversation's isolated Linux sandbox. Commands start in /workspace (writable); /data is read-only and chat attachments are in /data/attachments/. No network. Returns exit_code, stdout and stderr. Use the exact values printed in stdout for your final answer; never invent or recalculate them. Optionally pass inputs to hydrate authorized sources first.",
 			RiskTier:    "mutating",
 			Parameters: map[string]interface{}{
 				"type": "object",
 				"properties": map[string]interface{}{
-					"command":         map[string]interface{}{"type": "string", "description": "Shell command to run via bash -c"},
-					"work_dir":        map[string]interface{}{"type": "string", "description": "Optional working directory inside /workspace (default /workspace)"},
+					"command":         map[string]interface{}{"type": "string", "description": "Shell command to run via bash -c. Use absolute paths such as /workspace/run_analysis.py and /data/attachments/file.csv, or paths relative to /workspace."},
+					"work_dir":        map[string]interface{}{"type": "string", "description": "Optional working directory: /workspace (default), a subdirectory such as /workspace/reports, or a relative subdirectory such as reports."},
 					"timeout_seconds": map[string]interface{}{"type": "integer", "description": "Optional timeout in seconds (default 120, max 600)"},
 					"inputs":          map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "description": "Optional list of source IDs to hydrate into /data before running"},
 				},
@@ -54,15 +105,19 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 				if err != nil {
 					return "", err
 				}
-				out := map[string]any{
-					"command_id":  rec.ID,
-					"exit_code":   res.ExitCode,
-					"timed_out":   res.TimedOut,
-					"cancelled":   res.Cancelled,
-					"truncated":   res.Truncated,
-					"duration_ms": res.DurationMs,
-					"stdout":      wrapUntrusted(res.Stdout),
-					"stderr":      wrapUntrusted(res.Stderr),
+				out := struct {
+					ExitCode   int    `json:"exit_code"`
+					Stdout     string `json:"stdout"`
+					Stderr     string `json:"stderr"`
+					Truncated  bool   `json:"truncated"`
+					TimedOut   bool   `json:"timed_out"`
+					Cancelled  bool   `json:"cancelled"`
+					DurationMs int64  `json:"duration_ms"`
+					CommandID  string `json:"command_id"`
+				}{
+					ExitCode: res.ExitCode, Stdout: wrapUntrusted(res.Stdout), Stderr: wrapUntrusted(res.Stderr),
+					Truncated: res.Truncated, TimedOut: res.TimedOut, Cancelled: res.Cancelled,
+					DurationMs: res.DurationMs, CommandID: rec.ID,
 				}
 				b, _ := json.Marshal(out)
 				return string(b), nil
@@ -70,13 +125,13 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 		},
 		{
 			Name:        ToolReadFile,
-			Description: "Read UTF-8 text from /data or /workspace inside the Linux sandbox (up to 32 KB per call, with optional byte offset).",
+			Description: "Read UTF-8 text from /data or /workspace inside the Linux sandbox (up to 32 KB per call, with optional byte offset). Chat attachments are under /data/attachments/, for example /data/attachments/ventas.csv.",
 			RiskTier:    "read",
 			Parameters: map[string]interface{}{
 				"type": "object",
 				"properties": map[string]interface{}{
-					"target": map[string]interface{}{"type": "string", "enum": []string{"workspace", "data"}, "description": "Mount root: workspace or data (default workspace)"},
-					"path":   map[string]interface{}{"type": "string", "description": "Relative path inside the target directory"},
+					"target": map[string]interface{}{"type": "string", "enum": []string{"workspace", "data"}, "description": "Mount root for relative paths: workspace or data (default workspace). An absolute /workspace/... or /data/... path selects its own root."},
+					"path":   map[string]interface{}{"type": "string", "description": readPathDescription},
 					"offset": map[string]interface{}{"type": "integer", "description": "Optional byte offset (default 0)"},
 					"limit":  map[string]interface{}{"type": "integer", "description": "Optional byte limit (max 32768)"},
 				},
@@ -94,6 +149,11 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 				}
 				if in.Target == "" {
 					in.Target = "workspace"
+				}
+				var err error
+				in.Path, in.Target, err = normalizeToolPath(in.Path, in.Target, true, false)
+				if err != nil {
+					return "", err
 				}
 				if in.Limit <= 0 || in.Limit > maxReadFileBytes {
 					in.Limit = maxReadFileBytes
@@ -137,12 +197,12 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 		},
 		{
 			Name:        ToolWriteFile,
-			Description: "Create or replace a UTF-8 file inside /workspace in the Linux sandbox.",
+			Description: "Create or replace a UTF-8 file inside /workspace in the Linux sandbox. /data is read-only.",
 			RiskTier:    "mutating",
 			Parameters: map[string]interface{}{
 				"type": "object",
 				"properties": map[string]interface{}{
-					"path":      map[string]interface{}{"type": "string", "description": "Relative path inside /workspace"},
+					"path":      map[string]interface{}{"type": "string", "description": writePathDescription},
 					"content":   map[string]interface{}{"type": "string", "description": "File content to write"},
 					"overwrite": map[string]interface{}{"type": "boolean", "description": "Set true when replacing an existing file"},
 				},
@@ -156,6 +216,11 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 				}
 				if err := json.Unmarshal(raw, &in); err != nil {
 					return "", fmt.Errorf("invalid args: %w", err)
+				}
+				var err error
+				in.Path, _, err = normalizeToolPath(in.Path, "workspace", false, false)
+				if err != nil {
+					return "", err
 				}
 				chatID, userID, _, _, err := scopeFromContext(ctx)
 				if err != nil {
@@ -180,13 +245,13 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 		},
 		{
 			Name:        ToolListFiles,
-			Description: "List files in /data or /workspace inside the Linux sandbox. Optionally pass inputs to hydrate sources into /data first.",
+			Description: "List files in /data or /workspace inside the Linux sandbox. Returned paths are relative to the returned target (/workspace or /data). Optionally pass inputs to hydrate sources into /data first.",
 			RiskTier:    "read",
 			Parameters: map[string]interface{}{
 				"type": "object",
 				"properties": map[string]interface{}{
-					"target": map[string]interface{}{"type": "string", "enum": []string{"workspace", "data"}, "description": "Mount root: workspace or data (default data)"},
-					"path":   map[string]interface{}{"type": "string", "description": "Optional relative subdirectory"},
+					"target": map[string]interface{}{"type": "string", "enum": []string{"workspace", "data"}, "description": "Mount root for relative paths: workspace or data (default data). An absolute /workspace or /data path selects its own root."},
+					"path":   map[string]interface{}{"type": "string", "description": "Optional directory. Use /workspace or /data (or . or omit path) for the root; /data/attachments for chat attachments. " + readPathDescription},
 					"inputs": map[string]interface{}{"type": "array", "items": map[string]interface{}{"type": "string"}, "description": "Optional source IDs to hydrate into /data"},
 				},
 			},
@@ -199,6 +264,11 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 				_ = json.Unmarshal(raw, &in)
 				if in.Target == "" {
 					in.Target = "data"
+				}
+				var err error
+				in.Path, in.Target, err = normalizeToolPath(in.Path, in.Target, true, true)
+				if err != nil {
+					return "", err
 				}
 				chatID, userID, _, _, err := scopeFromContext(ctx)
 				if err != nil {
@@ -220,12 +290,12 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 		},
 		{
 			Name:        ToolPublishArtifact,
-			Description: "Publish a generated file from /workspace as a versioned downloadable deliverable (Excel, PDF, PNG, CSV, ZIP, HTML) attached to the conversation.",
+			Description: "Publish a generated file from /workspace as a versioned downloadable deliverable (Excel, PDF, PNG, CSV, ZIP, HTML) attached to the conversation. Publish each file only once: a successful response means the file is already attached and downloadable. Republishing identical content returns the existing artifact with already_published=true.",
 			RiskTier:    "mutating",
 			Parameters: map[string]interface{}{
 				"type": "object",
 				"properties": map[string]interface{}{
-					"path":      map[string]interface{}{"type": "string", "description": "Relative path of the file inside /workspace"},
+					"path":      map[string]interface{}{"type": "string", "description": writePathDescription},
 					"file_name": map[string]interface{}{"type": "string", "description": "Optional display filename for download"},
 				},
 				"required": []string{"path"},
@@ -238,6 +308,11 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 				if err := json.Unmarshal(raw, &in); err != nil {
 					return "", fmt.Errorf("invalid args: %w", err)
 				}
+				var err error
+				in.Path, _, err = normalizeToolPath(in.Path, "workspace", false, false)
+				if err != nil {
+					return "", err
+				}
 				chatID, userID, runID, toolCallID, err := scopeFromContext(ctx)
 				if err != nil {
 					return "", err
@@ -248,18 +323,22 @@ func BuildTools(mgr *Manager, agent db.GratiaAgent) []agents.Tool {
 				if err != nil {
 					return "", err
 				}
-				art, err := PublishArtifact(ctx, mgr.Queries, mgr.Runtime, sess, gs, runID, toolCallID, in.Path, in.FileName)
+				art, already, err := PublishArtifact(ctx, mgr.Queries, mgr.Runtime, sess, gs, runID, toolCallID, in.Path, in.FileName)
 				if err != nil {
 					return "", err
 				}
-				b, _ := json.Marshal(map[string]any{
-					"artifact_id":  art.ID.String(),
-					"file_name":    art.FileName,
-					"version":      art.Version,
-					"size_bytes":   art.SizeBytes,
-					"content_type": art.ContentType,
-					"download_url": "/api/v1/chat/sandbox/artifacts/" + art.ID.String(),
-				})
+				out := map[string]any{
+					"status":            "published",
+					"already_published": already,
+					"message":           "The file is attached and available for download. Do not publish it again unless its content changes.",
+					"artifact_id":       art.ID.String(),
+					"file_name":         art.FileName,
+					"version":           art.Version,
+					"size_bytes":        art.SizeBytes,
+					"content_type":      art.ContentType,
+					"download_url":      "/api/v1/chat/sandbox/artifacts/" + art.ID.String(),
+				}
+				b, _ := json.Marshal(out)
 				return string(b), nil
 			},
 		},

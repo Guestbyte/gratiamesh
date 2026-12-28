@@ -587,7 +587,15 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 			observability.AnnotateObservationIO(toolSpan, args, result)
 			toolSpan.End()
 			if pol := g.config.ContextPolicy; pol != nil {
-				result = contextpolicy.TruncateToolResultWithMetric(result, pol.MaxToolResultChars, metrics.AddContextPolicyTruncatedToolResult)
+				if toolName == "sandbox_exec" {
+					truncated := contextpolicy.TruncateSandboxExecResult(result, pol.MaxToolResultChars)
+					if pol.MaxToolResultChars > 0 && len(truncated) < len(result) {
+						metrics.AddContextPolicyTruncatedToolResult()
+					}
+					result = truncated
+				} else {
+					result = contextpolicy.TruncateToolResultWithMetric(result, pol.MaxToolResultChars, metrics.AddContextPolicyTruncatedToolResult)
+				}
 			}
 			if IsDiscoverToolName(toolName) {
 				result = g.applyDiscoverExpand(result)
