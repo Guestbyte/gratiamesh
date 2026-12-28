@@ -125,6 +125,11 @@ func (w *extractEntitiesWorker) Work(ctx context.Context, job *Job) error {
 func (w *extractEntitiesWorker) resolveLLM(ctx context.Context, sourceID uuid.UUID, extractionLLMID string) (textgraphsvc.LLMClient, string) {
 	if id, err := uuid.Parse(strings.TrimSpace(extractionLLMID)); err == nil && id != uuid.Nil {
 		if c, mid, err := LLMClientForUUID(ctx, w.q, id); err == nil {
+			if _, ok := c.(*poolRouteLLMClient); ok {
+				if sk, err := w.q.GetKnowledgeByID(ctx, sourceID); err == nil {
+					setPoolClientOwner(c, sk.OwnerUserID)
+				}
+			}
 			return c, mid
 		}
 	}

@@ -82,7 +82,9 @@ func (g *SupervisorGraph) handleToolCalls(ctx context.Context, resp *schema.Mess
 		return &SupervisorOutput{Message: resp}, nil
 	}
 	if d := guardrails.CheckMaxToolRounds(budget, toolRounds); !d.Allow {
-		return guardrailStopOutput(guardrails.KindMaxRetries, d), nil
+		stop := guardrailStopOutput(guardrails.KindMaxRetries, d)
+		stop.guardrailReason = fmt.Sprintf("Maximum tool rounds reached (%d/%d)", d.Used, d.Limit)
+		return stop, nil
 	}
 	round, history, err := g.executeToolRound(ctx, resp, baseHistory)
 	if err != nil {

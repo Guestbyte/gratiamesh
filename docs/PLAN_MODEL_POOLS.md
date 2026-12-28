@@ -362,4 +362,5 @@ extra:
 ### Auditoría de OCR y LLMs de ingesta
 - **OCR de documentos e imágenes (`knowledgesvc/extract.go`, `extraction/ocr_bifrost.go`):** cuando `extraction_ocr_llm_id` apunta a un Model Pool, las llamadas multimodales se ejecutan vía `llmgateway.ExecutePoolChatRequest` exigiendo automáticamente la capacidad `vision` y registrando el `llm_id` real en `usage_log`.
 - **Knowledge DI / descubrimiento y extracción de entidades (`jobs/llm_route_client.go`, `jobs/entity_extraction_model.go`):** `LLMClientForUUID` ejecuta pools con failover y logging FinOps del modelo real; `resolveEntityExtractionModel` resuelve el mejor miembro sano del pool y omite pools en el escaneo de fallback hacia Bifrost plano.
+- **FinOps de OCR e ingesta (0.39.2):** `usage_log` registra `user_id` (usuario de la llamada, propietario del conocimiento o administrador habilitado), `operation=chat`, `source=raw` y `status_code=200`; `metadata.source` distingue `ocr` y `knowledge_di`.
 - **Rutas no-chat bloqueadas explícitamente:** embeddings (`embedder_route.go`), jueces de evaluación (`eval/judge_llm.go`) y modelos `decisions` (`decisions.go`) rechazan Model Pools de forma explícita.

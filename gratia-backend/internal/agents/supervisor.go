@@ -54,7 +54,7 @@ type SupervisorConfig struct {
 	MaxToolIters int
 	// RunBudget enforces G1.6 spend_cap / max_retries during the run (nil = defaults only).
 	RunBudget *guardrails.RunBudget
-	// RequireRAGCitation forces a refusal when KnowledgeHits are empty after the run.
+	// RequireRAGCitation forces a refusal when a knowledge search returned no verified sources.
 	RequireRAGCitation bool
 	// OutputSchema, when non-empty JSON Schema bytes, validates the final assistant message.
 	OutputSchema []byte
@@ -106,10 +106,11 @@ type SupervisorOutput struct {
 	Citations       []CitationHit
 	// GuardrailKind is set when the run was stopped or rewritten by a guardrail
 	// (spend_cap, max_retries, require_rag_citation, output_schema).
-	GuardrailKind string
-	ToolRounds    int
-	SchemaOK      *bool
-	SchemaError   string
+	GuardrailKind   string
+	guardrailReason string
+	ToolRounds      int
+	SchemaOK        *bool
+	SchemaError     string
 }
 
 func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*SupervisorOutput, error) {
@@ -197,7 +198,8 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		}
 	}
 
-	if g.config.Retriever != nil && retrievalQuery != "" && ShouldPreInjectRAG(g.config.RagMode, retrievalQuery) {
+	ragAttempted := g.config.Retriever != nil && retrievalQuery != "" && ShouldPreInjectRAG(g.config.RagMode, retrievalQuery)
+	if ragAttempted {
 		retrieveCtx, retrieveSpan := observability.StartSpan(ctx, "retriever.hybrid",
 			attribute.String("langfuse.trace.name", "retriever.hybrid"),
 			attribute.String("langsmith.trace.name", "retriever.hybrid"),
@@ -283,8 +285,25 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 		}
 		trace := RunTraceFromContext(ctx)
 		out.Citations = trace.CitationsCopy()
-		applyRequireRAGCitation(out, g.config.RequireRAGCitation, trace.ToolExecutionsCopy())
+		if out.GuardrailKind != "" {
+			emitGuardrailStep(ctx, "", out.GuardrailKind, out.guardrailReason)
+		}
+		// Default RAG pre-injects on every turn; a bare greeting is still conversational.
+		if ragAttempted && isSocialGreeting(retrievalQuery) {
+			ragAttempted = false
+		}
+		applyRequireRAGCitation(out, g.config.RequireRAGCitation, trace.ToolExecutionsCopy(), ragAttempted)
+		if out.GuardrailKind == guardrails.KindRequireRAGCitation {
+			emitGuardrailStep(ctx, "", out.GuardrailKind, "Knowledge search returned 0 verified sources")
+		}
 		applyOutputSchema(out, g.config.OutputSchema)
+		if out.GuardrailKind == guardrails.KindOutputSchema {
+			reason := "Final answer does not match the configured output schema"
+			if out.SchemaError != "" {
+				reason += ": " + out.SchemaError
+			}
+			emitGuardrailStep(ctx, "", out.GuardrailKind, reason)
+		}
 	}
 	return out, nil
 }

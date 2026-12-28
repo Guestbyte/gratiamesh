@@ -62,7 +62,8 @@ func LLMClientForUUID(ctx context.Context, q *db.Queries, llmID uuid.UUID) (text
 }
 
 // LLMClientForKnowledgeDI picks the knowledge DI LLM (or settings / first chat).
-func LLMClientForKnowledgeDI(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) (textgraphsvc.LLMClient, string, error) {
+func LLMClientForKnowledgeDI(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) (client textgraphsvc.LLMClient, model string, err error) {
+	defer func() { setPoolClientOwner(client, k.OwnerUserID) }()
 	if q == nil {
 		return nil, "", fmt.Errorf("nil queries")
 	}
@@ -91,6 +92,12 @@ func LLMClientForKnowledgeDI(ctx context.Context, q *db.Queries, k db.GratiaKnow
 		return LLMClientForUUID(ctx, q, llm.ID)
 	}
 	return nil, "", fmt.Errorf("no enabled chat LLM for DI")
+}
+
+func setPoolClientOwner(client textgraphsvc.LLMClient, owner uuid.NullUUID) {
+	if c, ok := client.(*poolRouteLLMClient); ok {
+		c.owner = owner
+	}
 }
 
 // IsDirect reports whether this client talks to the provider without Bifrost.
@@ -163,6 +170,7 @@ func (c *routeLLMClient) Complete(ctx context.Context, req textgraphsvc.Completi
 type poolRouteLLMClient struct {
 	q       *db.Queries
 	poolLLM db.GratiaLLM
+	owner   uuid.NullUUID
 }
 
 func (c *poolRouteLLMClient) Complete(ctx context.Context, req textgraphsvc.CompletionRequest) (textgraphsvc.CompletionResponse, error) {
@@ -204,7 +212,7 @@ func (c *poolRouteLLMClient) Complete(ctx context.Context, req textgraphsvc.Comp
 		out.TokensOut = parsed.Usage.CompletionTokens
 	}
 	if cand.LLM.ID != uuid.Nil {
-		_ = llmgateway.RecordUsageLog(ctx, c.q, db.InsertUsageLogParams{
+		_ = llmgateway.RecordIngestionPoolUsage(ctx, c.q, c.owner, db.InsertUsageLogParams{
 			LLMID:     uuid.NullUUID{UUID: cand.LLM.ID, Valid: true},
 			Model:     c.poolLLM.Name,
 			TokensIn:  int32(out.TokensIn),

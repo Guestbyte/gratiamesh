@@ -63,6 +63,11 @@ func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Op
 			steps = append(steps, s)
 			opts.EmitStep(s)
 		})
+	} else if agent.ShowExecutionSteps && opts.EmitStep == nil {
+		// Non-streaming runs still persist and return their execution steps.
+		ctx = runstep.Bind(ctx, opts.StepLocale, func(s runstep.Step) {
+			steps = append(steps, s)
+		})
 	}
 	defer func() {
 		result.KnowledgeHits = trace.KnowledgeHitsCopy()

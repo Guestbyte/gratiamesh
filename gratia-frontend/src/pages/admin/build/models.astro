@@ -931,122 +931,124 @@ export const prerender = true;
       </footer>
     </aside>
     <!-- Model Pool Create / Edit / Simulate Modal -->
-    <div class="g2-modal-backdrop" x-show="poolModalOpen" x-cloak @click.self="poolModalOpen = false" data-testid="v2-pool-modal">
-      <div class="g2-modal" style="max-width:720px;width:95vw;max-height:90vh;overflow:auto">
-        <div class="g2-modal__head">
-          <h2 class="g2-modal__title" x-text="poolEditing ? 'Edit Model Pool' : 'New Model Pool'"></h2>
-          <button type="button" class="g2-icon-btn" @click="poolModalOpen = false">✕</button>
-        </div>
-        <p class="g2-error" x-show="poolError" x-text="poolError" style="margin:0.5rem 0"></p>
-        <div class="g2-form-grid">
-          <label class="g2-field">
-            <span class="g2-field__label">Pool name *</span>
-            <input type="text" x-model="poolForm.name" class="g2-input" placeholder="pool-prod-chat" data-testid="v2-pool-name" />
-          </label>
-          <label class="g2-field">
-            <span class="g2-field__label">Strategy</span>
-            <select x-model="poolForm.strategy" class="g2-input g2-input--select" data-testid="v2-pool-strategy">
-              <option value="priority">priority (recommended)</option>
-              <option value="weighted">weighted</option>
-              <option value="fastest">fastest (Peak EWMA)</option>
-              <option value="cost">cost (FinOps model_prices)</option>
-            </select>
-          </label>
-          <label class="g2-field g2-field--span">
-            <span class="g2-field__label">Description</span>
-            <input type="text" x-model="poolForm.description" class="g2-input" placeholder="Production chat pool with automatic failover" />
-          </label>
-        </div>
-        <div class="g2-switch-row" style="margin:0.5rem 0">
-          <label class="g2-switch"><input type="checkbox" x-model="poolForm.enabled" /><span class="g2-switch__track"></span></label>
-          <span class="g2-field__label">Enabled</span>
-        </div>
-        <div style="margin:0.75rem 0">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
-            <span class="g2-field__label">Members (ordered by priority; same model allowed with different reasoning effort)</span>
-            <button type="button" class="g2-btn g2-btn--sm" @click="addPoolMember()">+ Add member</button>
+    <div class="g2-overlay" x-show="poolModalOpen" x-cloak @click.self="poolModalOpen = false" data-testid="v2-pool-modal">
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" :aria-label="poolEditing ? 'Edit Model Pool' : 'New Model Pool'">
+        <header class="g2-dialog__header">
+          <h2 class="g2-dialog__title" x-text="poolEditing ? 'Edit Model Pool' : 'New Model Pool'"></h2>
+          <button type="button" class="g2-icon-btn" @click="poolModalOpen = false" :aria-label="t('common.close', 'Close')">✕</button>
+        </header>
+        <div class="g2-dialog__body">
+          <p class="g2-error" x-show="poolError" x-text="poolError" style="margin:0.5rem 0"></p>
+          <div class="g2-form-grid">
+            <label class="g2-field">
+              <span class="g2-field__label">Pool name *</span>
+              <input type="text" x-model="poolForm.name" class="g2-input" placeholder="pool-prod-chat" data-testid="v2-pool-name" />
+            </label>
+            <label class="g2-field">
+              <span class="g2-field__label">Strategy</span>
+              <select x-model="poolForm.strategy" class="g2-input g2-input--select" data-testid="v2-pool-strategy">
+                <option value="priority">priority (recommended)</option>
+                <option value="weighted">weighted</option>
+                <option value="fastest">fastest (Peak EWMA)</option>
+                <option value="cost">cost (FinOps model_prices)</option>
+              </select>
+            </label>
+            <label class="g2-field g2-field--span">
+              <span class="g2-field__label">Description</span>
+              <input type="text" x-model="poolForm.description" class="g2-input" placeholder="Production chat pool with automatic failover" />
+            </label>
           </div>
-          <template x-for="(mem, idx) in poolForm.members" :key="'pm-' + idx">
-            <div style="display:flex;gap:0.4rem;align-items:center;margin-bottom:0.4rem;flex-wrap:wrap">
-              <button type="button" class="g2-icon-btn" @click="movePoolMember(idx, -1)" :disabled="idx === 0" title="Move up">↑</button>
-              <button type="button" class="g2-icon-btn" @click="movePoolMember(idx, 1)" :disabled="idx === poolForm.members.length - 1" title="Move down">↓</button>
-              <select x-model="mem.llm_id" class="g2-input g2-input--select" style="flex:2;min-width:160px">
-                <option value="">Select model…</option>
-                <template x-for="rm in realChatModels()" :key="rm.id">
-                  <option :value="rm.id" x-text="rm.name + ' (' + rm.provider + ')'"></option>
-                </template>
-              </select>
-              <select x-model="mem.reasoning_effort" class="g2-input g2-input--select" style="width:120px" title="Per-member reasoning effort">
-                <option value="">effort: inherit</option>
-                <option value="none">none</option>
-                <option value="minimal">minimal</option>
-                <option value="low">low</option>
-                <option value="medium">medium</option>
-                <option value="high">high</option>
-                <option value="xhigh">xhigh</option>
-              </select>
-              <template x-if="poolForm.strategy === 'weighted'">
-                <div style="display:inline-flex;align-items:center;gap:0.25rem">
-                  <input type="number" min="1" x-model.number="mem.weight" class="g2-input" style="width:64px" title="Weight" />
-                  <span class="g2-cell-muted" style="font-size:0.75rem" x-text="poolMemberWeightPct(mem)"></span>
-                </div>
-              </template>
-              <label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.8rem"><input type="checkbox" x-model="mem.enabled" /> active</label>
-              <button type="button" class="g2-icon-btn g2-icon-btn--danger" @click="removePoolMember(idx)" :disabled="poolForm.members.length <= 2" title="Remove">✕</button>
+          <div class="g2-switch-row" style="margin:0.5rem 0">
+            <label class="g2-switch"><input type="checkbox" x-model="poolForm.enabled" /><span class="g2-switch__track"></span></label>
+            <span class="g2-field__label">Enabled</span>
+          </div>
+          <div style="margin:0.75rem 0">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.4rem">
+              <span class="g2-field__label">Members (ordered by priority; same model allowed with different reasoning effort)</span>
+              <button type="button" class="g2-btn g2-btn--sm" @click="addPoolMember()">+ Add member</button>
             </div>
-          </template>
-        </div>
-        <details style="margin:0.75rem 0;border:1px solid var(--g2-border);border-radius:8px;padding:0.5rem 0.75rem">
-          <summary style="cursor:pointer;font-size:0.85rem;font-weight:600">Advanced (timeouts, filters, sticky affinity, admin pin)</summary>
-          <div class="g2-form-grid" style="margin-top:0.5rem">
-            <label class="g2-field"><span class="g2-field__label">Max attempts (1–10)</span><input type="number" min="1" max="10" x-model.number="poolForm.maxAttempts" class="g2-input" /></label>
-            <label class="g2-field"><span class="g2-field__label">Attempt timeout (ms)</span><input type="number" min="1000" max="600000" x-model.number="poolForm.attemptTimeoutMs" class="g2-input" /></label>
-            <label class="g2-field"><span class="g2-field__label">Total timeout (ms)</span><input type="number" min="1000" max="900000" x-model.number="poolForm.totalTimeoutMs" class="g2-input" /></label>
-            <label class="g2-field"><span class="g2-field__label">Allowed regions (comma-separated)</span><input type="text" x-model="poolForm.allowedRegionsText" class="g2-input" placeholder="eu" /></label>
-            <div class="g2-field g2-field--span">
-              <span class="g2-field__label">Required capabilities (fail-closed)</span>
-              <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.25rem">
-                <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.85rem"><input type="checkbox" x-model="poolForm.capTools" /> tools</label>
-                <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.85rem"><input type="checkbox" x-model="poolForm.capVision" /> vision</label>
-                <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.85rem"><input type="checkbox" x-model="poolForm.capReasoning" /> reasoning</label>
-              </div>
-              <p class="g2-field__hint" x-show="poolForm.capReasoning">Tip: reasoning models may need an attempt timeout above 45000 ms.</p>
-            </div>
-            <div class="g2-field"><label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.85rem"><input type="checkbox" x-model="poolForm.stickyPerRun" /> Sticky per agent run</label></div>
-            <div class="g2-field">
-              <span class="g2-field__label">Admin pin (emergency override)</span>
-              <div style="display:flex;gap:0.4rem">
-                <select x-model="poolForm.pinnedLlmId" class="g2-input g2-input--select" style="flex:1">
-                  <option value="">Automatic (no pin)</option>
-                  <template x-for="rm in realChatModels()" :key="'pin-' + rm.id"><option :value="rm.id" x-text="rm.name"></option></template>
+            <template x-for="(mem, idx) in poolForm.members" :key="'pm-' + idx">
+              <div style="display:flex;gap:0.4rem;align-items:center;margin-bottom:0.4rem;flex-wrap:wrap">
+                <button type="button" class="g2-icon-btn" @click="movePoolMember(idx, -1)" :disabled="idx === 0" title="Move up">↑</button>
+                <button type="button" class="g2-icon-btn" @click="movePoolMember(idx, 1)" :disabled="idx === poolForm.members.length - 1" title="Move down">↓</button>
+                <select x-model="mem.llm_id" class="g2-input g2-input--select" style="flex:2;min-width:160px">
+                  <option value="">Select model…</option>
+                  <template x-for="rm in realChatModels()" :key="rm.id">
+                    <option :value="rm.id" x-text="rm.name + ' (' + rm.provider + ')'"></option>
+                  </template>
                 </select>
-                <button type="button" class="g2-btn g2-btn--sm" x-show="poolForm.pinnedLlmId" @click="clearPoolPin()">Return to automatic</button>
+                <select x-model="mem.reasoning_effort" class="g2-input g2-input--select" style="width:120px" title="Per-member reasoning effort">
+                  <option value="">effort: inherit</option>
+                  <option value="none">none</option>
+                  <option value="minimal">minimal</option>
+                  <option value="low">low</option>
+                  <option value="medium">medium</option>
+                  <option value="high">high</option>
+                  <option value="xhigh">xhigh</option>
+                </select>
+                <template x-if="poolForm.strategy === 'weighted'">
+                  <div style="display:inline-flex;align-items:center;gap:0.25rem">
+                    <input type="number" min="1" x-model.number="mem.weight" class="g2-input" style="width:64px" title="Weight" />
+                    <span class="g2-cell-muted" style="font-size:0.75rem" x-text="poolMemberWeightPct(mem)"></span>
+                  </div>
+                </template>
+                <label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.8rem"><input type="checkbox" x-model="mem.enabled" /> active</label>
+                <button type="button" class="g2-icon-btn g2-icon-btn--danger" @click="removePoolMember(idx)" :disabled="poolForm.members.length <= 2" title="Remove">✕</button>
               </div>
-            </div>
-          </div>
-        </details>
-        <div x-show="poolEditing" style="margin:0.75rem 0;border:1px solid var(--g2-border);border-radius:8px;padding:0.6rem 0.75rem">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <span class="g2-field__label">Test / Simulate pool (0 tokens)</span>
-            <button type="button" class="g2-btn g2-btn--sm" @click="runPoolSimulate()" :disabled="poolSimLoading" x-text="poolSimLoading ? 'Simulating…' : 'Simulate'"></button>
-          </div>
-          <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.4rem;font-size:0.8rem">
-            <template x-for="(mem, idx) in poolForm.members" :key="'sf-' + idx">
-              <label style="display:inline-flex;align-items:center;gap:0.25rem">
-                <input type="checkbox" :checked="poolSimFailed.includes(mem.llm_id)" @change="toggleSimFail(mem.llm_id)" />
-                <span x-text="'Simulate fail #' + (idx+1)"></span>
-              </label>
             </template>
           </div>
-          <div x-show="poolSimResult" style="margin-top:0.5rem;font-size:0.82rem">
-            <p x-show="poolSimResult && poolSimResult.would_fail" class="g2-error" x-text="poolSimResult?.failure_reason"></p>
-            <p x-show="poolSimResult && !poolSimResult.would_fail"><strong>Execution order:</strong> <span x-text="(poolSimResult?.selected_order || []).map(x => x.name + (x.reasoning_effort ? ' [' + x.reasoning_effort + ']' : '')).join(' → ')"></span></p>
+          <details style="margin:0.75rem 0;border:1px solid var(--g2-border);border-radius:8px;padding:0.5rem 0.75rem">
+            <summary style="cursor:pointer;font-size:0.85rem;font-weight:600">Advanced (timeouts, filters, sticky affinity, admin pin)</summary>
+            <div class="g2-form-grid" style="margin-top:0.5rem">
+              <label class="g2-field"><span class="g2-field__label">Max attempts (1–10)</span><input type="number" min="1" max="10" x-model.number="poolForm.maxAttempts" class="g2-input" /></label>
+              <label class="g2-field"><span class="g2-field__label">Attempt timeout (ms)</span><input type="number" min="1000" max="600000" x-model.number="poolForm.attemptTimeoutMs" class="g2-input" /></label>
+              <label class="g2-field"><span class="g2-field__label">Total timeout (ms)</span><input type="number" min="1000" max="900000" x-model.number="poolForm.totalTimeoutMs" class="g2-input" /></label>
+              <label class="g2-field"><span class="g2-field__label">Allowed regions (comma-separated)</span><input type="text" x-model="poolForm.allowedRegionsText" class="g2-input" placeholder="eu" /></label>
+              <div class="g2-field g2-field--span">
+                <span class="g2-field__label">Required capabilities (fail-closed)</span>
+                <div style="display:flex;gap:0.75rem;flex-wrap:wrap;margin-top:0.25rem">
+                  <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.85rem"><input type="checkbox" x-model="poolForm.capTools" /> tools</label>
+                  <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.85rem"><input type="checkbox" x-model="poolForm.capVision" /> vision</label>
+                  <label style="display:inline-flex;align-items:center;gap:0.3rem;font-size:0.85rem"><input type="checkbox" x-model="poolForm.capReasoning" /> reasoning</label>
+                </div>
+                <p class="g2-field__hint" x-show="poolForm.capReasoning">Tip: reasoning models may need an attempt timeout above 45000 ms.</p>
+              </div>
+              <div class="g2-field"><label style="display:inline-flex;align-items:center;gap:0.35rem;font-size:0.85rem"><input type="checkbox" x-model="poolForm.stickyPerRun" /> Sticky per agent run</label></div>
+              <div class="g2-field">
+                <span class="g2-field__label">Admin pin (emergency override)</span>
+                <div style="display:flex;gap:0.4rem">
+                  <select x-model="poolForm.pinnedLlmId" class="g2-input g2-input--select" style="flex:1">
+                    <option value="">Automatic (no pin)</option>
+                    <template x-for="rm in realChatModels()" :key="'pin-' + rm.id"><option :value="rm.id" x-text="rm.name"></option></template>
+                  </select>
+                  <button type="button" class="g2-btn g2-btn--sm" x-show="poolForm.pinnedLlmId" @click="clearPoolPin()">Return to automatic</button>
+                </div>
+              </div>
+            </div>
+          </details>
+          <div x-show="poolEditing" style="margin:0.75rem 0;border:1px solid var(--g2-border);border-radius:8px;padding:0.6rem 0.75rem">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="g2-field__label">Test / Simulate pool (0 tokens)</span>
+              <button type="button" class="g2-btn g2-btn--sm" @click="runPoolSimulate()" :disabled="poolSimLoading" x-text="poolSimLoading ? 'Simulating…' : 'Simulate'"></button>
+            </div>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.4rem;font-size:0.8rem">
+              <template x-for="(mem, idx) in poolForm.members" :key="'sf-' + idx">
+                <label style="display:inline-flex;align-items:center;gap:0.25rem">
+                  <input type="checkbox" :checked="poolSimFailed.includes(mem.llm_id)" @change="toggleSimFail(mem.llm_id)" />
+                  <span x-text="'Simulate fail #' + (idx+1)"></span>
+                </label>
+              </template>
+            </div>
+            <div x-show="poolSimResult" style="margin-top:0.5rem;font-size:0.82rem">
+              <p x-show="poolSimResult && poolSimResult.would_fail" class="g2-error" x-text="poolSimResult?.failure_reason"></p>
+              <p x-show="poolSimResult && !poolSimResult.would_fail"><strong>Execution order:</strong> <span x-text="(poolSimResult?.selected_order || []).map(x => x.name + (x.reasoning_effort ? ' [' + x.reasoning_effort + ']' : '')).join(' → ')"></span></p>
+            </div>
           </div>
         </div>
-        <div class="g2-modal__foot">
+        <footer class="g2-dialog__footer">
           <button type="button" class="g2-btn g2-btn--ghost" @click="poolModalOpen = false">Cancel</button>
           <button type="button" class="g2-btn g2-btn--primary" @click="savePool()" :disabled="poolSaving" x-text="poolSaving ? 'Saving…' : (poolEditing ? 'Save pool' : 'Create pool')" data-testid="v2-pool-save"></button>
-        </div>
+        </footer>
       </div>
     </div>
 

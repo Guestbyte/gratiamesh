@@ -7,16 +7,27 @@ import (
 	"io"
 	"log"
 	"strings"
+	"unicode"
 
 	"gratia/internal/guardrails"
 	"gratia/internal/llmgateway"
+	"gratia/internal/runstep"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 )
 
-func applyRequireRAGCitation(out *SupervisorOutput, require bool, toolExecs []ToolExecutionHit) {
+func applyRequireRAGCitation(out *SupervisorOutput, require bool, toolExecs []ToolExecutionHit, ragAttempted bool) {
 	if out == nil || !require || out.GuardrailKind != "" {
+		return
+	}
+	for _, e := range toolExecs {
+		if strings.HasPrefix(strings.TrimSpace(e.Name), "search_knowledge") || e.ToolType == "rag" {
+			ragAttempted = true
+			break
+		}
+	}
+	if !ragAttempted {
 		return
 	}
 	if out.Message != nil && guardrails.IsPolicyOrSecurityRefusal(out.Message.Content) {
@@ -45,6 +56,38 @@ func applyRequireRAGCitation(out *SupervisorOutput, require bool, toolExecs []To
 		Role:    schema.Assistant,
 		Content: guardrails.CitationRefusalMessage(d.Message),
 	}
+}
+
+// isSocialGreeting matches only whole messages, never a greeting followed by a question.
+func isSocialGreeting(query string) bool {
+	q := strings.Join(strings.FieldsFunc(strings.ToLower(query), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	}), " ")
+	switch q {
+	case "hola", "hola hola", "hola qué tal", "hola que tal", "hola cómo estás", "hola como estas",
+		"hola buenos días", "hola buenas tardes", "buenos días", "buenos dias", "buenas tardes",
+		"buenas noches", "buenas", "qué tal", "que tal", "cómo estás", "como estas",
+		"gracias", "muchas gracias", "adiós", "adios", "hasta luego",
+		"hello", "hi", "hey", "hi there", "hello there", "good morning", "good afternoon",
+		"good evening", "how are you", "hello how are you", "hi how are you",
+		"thanks", "thank you", "bye",
+		"olá", "ola", "oi", "bom dia", "boa tarde", "boa noite", "obrigado", "obrigada", "tudo bem":
+		return true
+	}
+	return false
+}
+
+func emitGuardrailStep(ctx context.Context, id, kind, reason string) {
+	if reason == "" {
+		reason = "The agent response was stopped or rewritten"
+	}
+	runstep.Emit(ctx, runstep.Step{
+		ID:     id,
+		Kind:   "guardrail_stop",
+		Status: "error",
+		Label:  "guardrail: " + kind + " — " + reason,
+		Detail: reason,
+	})
 }
 
 // toolExecsGroundCitation: memory_* or any non-knowledge tool with a non-empty
@@ -124,12 +167,17 @@ func usedTokensFromCtx(ctx context.Context) int64 {
 func guardrailStopOutput(kind string, d guardrails.Decision) *SupervisorOutput {
 	guardrails.IncKindBlock(kind)
 	msg := guardrails.FormatRunStopMessage(kind, d)
+	reason := fmt.Sprintf("Maximum LLM calls reached (%d/%d)", d.Used, d.Limit)
+	if kind == guardrails.KindSpendCap {
+		reason = fmt.Sprintf("Token limit reached (%d/%d tokens)", d.Used, d.Limit)
+	}
 	return &SupervisorOutput{
 		Message: &schema.Message{
 			Role:    schema.Assistant,
 			Content: msg,
 		},
-		GuardrailKind: kind,
+		GuardrailKind:   kind,
+		guardrailReason: reason,
 	}
 }
 
@@ -161,7 +209,8 @@ func contentFilterStopOutput(agentID fmt.Stringer, err error) *SupervisorOutput 
 			Role:    schema.Assistant,
 			Content: guardrails.DefaultContentFilterMessage,
 		},
-		GuardrailKind: guardrails.KindContentFilter,
+		GuardrailKind:   guardrails.KindContentFilter,
+		guardrailReason: "The model provider blocked the request with its content filter",
 	}
 }
 

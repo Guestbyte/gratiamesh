@@ -91,3 +91,9 @@ Return: instance version, identity, transport (cli|rest), what changed, and any 
 - FinOps always logs the **real resolved `llm_id`** in `usage_log.llm_id` and routing trace in `usage_log.metadata`.
 - Use `/pool/health`, `/pool/simulate` (0 tokens), and `/pool/pin` (emergency override) to operate pools.
 - Pools cannot be used for embeddings, eval judges, decisions, or stateful `/v1/responses` (`previous_response_id`/`store: true`).
+- OCR and knowledge ingestion pool calls also record `user_id`, `operation=chat`, `source=raw` and `status_code=200`; `metadata.source` identifies `ocr` or `knowledge_di`.
+
+## Agent guardrails
+
+- When `showExecutionSteps` is enabled, guardrail interventions appear as `guardrail_stop` steps naming the guardrail and the reason, in the execution trace and in non-streaming `POST /api/v1/agents/{id}/run` responses (`executionSteps`).
+- `require_rag_citation` blocks only when a knowledge search (automatic retrieval or `search_knowledge`) returned no verified sources. Turns without a search and bare greetings such as "Hola" pass through unless the model explicitly searches. Data access remains enforced by tool permissions, data products and RBAC.

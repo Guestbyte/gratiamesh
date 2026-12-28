@@ -146,7 +146,12 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 	}
 	steps := meta.ExecutionSteps
 	if len(steps) > maxTraceSteps {
-		steps = steps[:maxTraceSteps]
+		last := steps[len(steps)-1]
+		if last.Kind == "guardrail_stop" {
+			steps = append(append([]runstep.Step(nil), steps[:maxTraceSteps-1]...), last)
+		} else {
+			steps = steps[:maxTraceSteps]
+		}
 	}
 	for _, s := range steps {
 		trace.ExecutionSteps = append(trace.ExecutionSteps, persistedStep{

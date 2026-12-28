@@ -4,6 +4,7 @@ package runstep
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -67,12 +68,16 @@ func Emit(ctx context.Context, step Step) {
 	}
 	em.mu.Lock()
 	defer em.mu.Unlock()
-	if em.sent >= maxSteps {
+	// Keep room for terminal guardrail explanations after a long tool loop.
+	if em.sent >= maxSteps && !(step.Kind == "guardrail_stop" && em.sent < maxSteps+2) {
 		return
 	}
 	em.seq++
 	em.sent++
 	step.Seq = em.seq
+	if step.ID == "" && step.Kind == "guardrail_stop" {
+		step.ID = "guardrail:" + strconv.Itoa(em.seq)
+	}
 	step.Detail = sanitizeDetail(step.Detail)
 	if strings.TrimSpace(step.Label) == "" {
 		step.Label = Label(em.locale, step)

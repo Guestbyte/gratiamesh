@@ -71,7 +71,7 @@ Evaluation order (most specific first; within each level, the **lowest** effecti
 | `doom_loop` | Repeated pattern detection (same tool+args consecutively) | G1.6+ ✅ UI 2026-11 | `doom_loop_threshold` in `agents.run_budget` (0=off); synthetic nudge, not hard stop; badge in Operate → Runs |
 | `tool_allowlist` | Allowed tools only | G3 ✅ 2026-11 | Runtime: `agents.tool_policy.allow[]` (empty = no allowlist). Preset: [`presets/education/exam-mode/`](../presets/education/exam-mode/) |
 | `tool_denylist` | Forbid tools (email, computer use…) | G3 ✅ 2026-11 | Runtime: `agents.tool_policy.deny[]` (deny wins over allow). Agent UI editor |
-| `require_rag_citation` | Response requires cited chunks | G1 / G2 | `min_sources: 1`, optional `knowledge_ids` |
+| `require_rag_citation` | Blocks when a knowledge search returns no verified sources; turns without a search and bare greetings pass through | G1 / G2 | `min_sources: 1`, optional `knowledge_ids` |
 | `content_blocklist` | Block categories in input/output | G2 | `patterns`, `categories` |
 | `session_max_duration` | Max session time (minors) | G2 | `max_minutes` |
 | `pii_masking` | Mask before LLM | Enterprise+ | see OWL |

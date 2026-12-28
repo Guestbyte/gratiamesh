@@ -180,7 +180,7 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 						})
 						if perr == nil && cand.LLM.ID != uuid.Nil {
 							pIn, pOut := llmgateway.ParseUsageFromBody(raw)
-							_ = llmgateway.RecordUsageLog(callCtx, q, db.InsertUsageLogParams{
+							_ = llmgateway.RecordIngestionPoolUsage(callCtx, q, k.OwnerUserID, db.InsertUsageLogParams{
 								LLMID:     uuid.NullUUID{UUID: cand.LLM.ID, Valid: true},
 								Model:     poolLLM.Name,
 								TokensIn:  pIn,

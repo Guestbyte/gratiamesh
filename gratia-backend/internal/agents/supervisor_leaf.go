@@ -98,7 +98,9 @@ func (g *SupervisorGraph) invokeLeaf(ctx context.Context, msgs []*schema.Message
 		}
 
 		if d := guardrails.CheckMaxToolRounds(budget, toolRounds); !d.Allow {
-			return guardrailStopOutput(guardrails.KindMaxRetries, d), nil
+			stop := guardrailStopOutput(guardrails.KindMaxRetries, d)
+			stop.guardrailReason = fmt.Sprintf("Maximum tool rounds reached (%d/%d)", d.Used, d.Limit)
+			return stop, nil
 		}
 
 		out, newHistory, err := g.executeToolRound(ctx, resp, history)
@@ -425,6 +427,9 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 					Name:       toolName,
 				})
 				emitRunStep(ctx, "tool_invalid_args", "error", stepID("tool", tc.ID, toolName), toolName, "", feedback)
+				if loopDetected {
+					emitGuardrailStep(ctx, "", guardrails.KindDoomLoop, fmt.Sprintf("Tool %s was called repeatedly with identical invalid arguments", toolName))
+				}
 				toolExecuted = true
 				continue
 			}
@@ -536,7 +541,7 @@ func (g *SupervisorGraph) executeToolRound(ctx context.Context, resp *schema.Mes
 					})
 					observability.AnnotateObservationIO(toolSpan, args, synthetic)
 					toolSpan.End()
-					emitRunStep(ctx, "guardrail_stop", "error", toolStepID, toolName, "", synthetic)
+					emitGuardrailStep(ctx, toolStepID, guardrails.KindDoomLoop, fmt.Sprintf("Tool %s was called %d times in a row with identical arguments", toolName, threshold))
 					history = append(history, &schema.Message{
 						Role:       schema.Tool,
 						Content:    synthetic,

@@ -52,6 +52,7 @@ type AgentRunResponse struct {
 	ToolCalls       []schema.ToolCall `json:"tool_calls,omitempty"`
 	CalledAgent     string            `json:"called_agent,omitempty"`
 	CalledAgentName string            `json:"called_agent_name,omitempty"`
+	ExecutionSteps  []runstep.Step    `json:"executionSteps,omitempty"`
 }
 
 // RunAgent handles POST /api/v1/agents/{id}/run. It is pure transport:
@@ -377,6 +378,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		ToolCalls:       result.ToolCalls,
 		CalledAgent:     result.CalledAgent,
 		CalledAgentName: result.CalledAgentName,
+		ExecutionSteps:  result.ExecutionSteps,
 	})
 }
 

@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.39.2] - 2026-12-28
+
+### Fixes
+
+- fix(agents): show guardrail execution steps explaining which guardrail stopped or rewrote a response and why, including non-streaming runs
+- fix(guardrails): apply `require_rag_citation` only after a knowledge search returns no verified sources, allowing greetings and turns without a search
+- fix(ui): display the Model Pool editor as a floating dialog in **Build → Models**
+- fix(finops): record user, operation, source and status code for Model Pool usage in OCR and knowledge ingestion
+
 ## [0.39.1] - 2026-12-27
 
 ### Fixes

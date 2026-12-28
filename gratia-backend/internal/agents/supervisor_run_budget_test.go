@@ -118,7 +118,8 @@ func TestRequireRAGCitationWithoutHits(t *testing.T) {
 			Run:  func(_ context.Context, _ json.RawMessage) (string, error) { return "[]", nil },
 		}},
 	})
-	out, err := graph.Invoke(context.Background(), SupervisorInput{SessionID: uuid.New()})
+	ctx, _ := WithRunTrace(context.Background())
+	out, err := graph.Invoke(ctx, SupervisorInput{SessionID: uuid.New()})
 	if err != nil {
 		t.Fatalf("invoke: %v", err)
 	}
@@ -141,7 +142,7 @@ func TestRequireCitationAllowsWebHits(t *testing.T) {
 			ChunkID:   "https://news.example/x",
 		}},
 	}
-	applyRequireRAGCitation(out, true, nil)
+	applyRequireRAGCitation(out, true, nil, true)
 	if out.GuardrailKind != "" {
 		t.Fatalf("web citations should satisfy require_citation, got kind=%q", out.GuardrailKind)
 	}
@@ -154,7 +155,7 @@ func TestRequireCitationAllowsMemoryToolExec(t *testing.T) {
 	applyRequireRAGCitation(out, true, []ToolExecutionHit{{
 		Name:   "memory_write_page__support-hub-prefs",
 		Result: `{"ok":true}`,
-	}})
+	}}, true)
 	if out.GuardrailKind != "" {
 		t.Fatalf("memory tool should satisfy require_citation, got kind=%q", out.GuardrailKind)
 	}
@@ -168,7 +169,7 @@ func TestRequireCitationAllowsMCPToolExec(t *testing.T) {
 	applyRequireRAGCitation(out, true, []ToolExecutionHit{{
 		Name:   "fetch_post",
 		Result: `{"ok":true,"data":{"title":"sunt aut facere"}}`,
-	}})
+	}}, true)
 	if out.GuardrailKind != "" {
 		t.Fatalf("MCP tool should satisfy require_citation, got kind=%q", out.GuardrailKind)
 	}
@@ -181,7 +182,7 @@ func TestRequireCitationIgnoresEmptySearchKnowledge(t *testing.T) {
 	applyRequireRAGCitation(out, true, []ToolExecutionHit{{
 		Name:   "search_knowledge",
 		Result: "[]",
-	}})
+	}}, true)
 	if out.GuardrailKind != guardrails.KindRequireRAGCitation {
 		t.Fatalf("empty search_knowledge must not satisfy citation, got %q", out.GuardrailKind)
 	}

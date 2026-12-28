@@ -12,6 +12,7 @@ import (
 	"gratia/internal/guardrails"
 
 	"github.com/cloudwego/eino/components/model"
+	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
 )
@@ -165,8 +166,9 @@ func TestRedTeam_CitationGuardrailPreservesSecurityRefusal(t *testing.T) {
 		t.Fatalf("expected original refusal, got %v", out.Message)
 	}
 
-	// Ungrounded factual claims must still be blocked by require_rag_citation.
+	// Ungrounded factual claims after an empty knowledge search must still be blocked.
 	factualGraph := agents.NewSupervisorGraph(agents.SupervisorConfig{
+		Retriever:          emptyCitationRetriever{},
 		AgentID:            uuid.New(),
 		MessageStore:       memory.NewSliceMessageStore([]*schema.Message{{Role: schema.User, Content: "What is the premium?"}}),
 		ChatModel:          &staticReplyModel{reply: "The annual premium for policy COM-0000077 is €4,200."},
@@ -240,4 +242,10 @@ func TestRedTeam_AzureContentFilterHandledCleanly(t *testing.T) {
 			t.Fatalf("expected infra error %v to propagate", infraErr)
 		}
 	}
+}
+
+type emptyCitationRetriever struct{ retriever.Retriever }
+
+func (emptyCitationRetriever) Retrieve(context.Context, string, ...retriever.Option) ([]*schema.Document, error) {
+	return nil, nil
 }
