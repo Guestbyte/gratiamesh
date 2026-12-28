@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(configbundle): redact *_enc secrets in app_settings export and preserve target memory_config token on import
 
+## [0.40.2] - 2026-12-28
+
+### Fixes
+
+- fix(agent-runs): preserve trace tools across HITL pauses and resumptions
+
 ## [Unreleased]
 
 ### Fixes
