@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixes
+
+- fix(agent-runs): keep `trace.tools` (and steps, knowledge hits, citations) complete across HITL pauses and resumptions in `GET /api/v1/agent-runs/{id}/trace`
+
 ## [0.40.1] - 2026-12-28
 
 ### Fixes

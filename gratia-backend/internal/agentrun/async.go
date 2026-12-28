@@ -169,7 +169,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 
 	if err != nil {
 		if parked, ok := agents.AsToolParked(err); ok {
-			return parkRun(ctx, q, runID, in.SessionID, parked)
+			return parkRun(ctx, q, runID, in.SessionID, parked, agent, result)
 		}
 		if errors.Is(err, ErrExternalAgent) || errors.Is(err, ErrPermanentRun) {
 			return markRunFailed(ctx, q, runID, in, err, result)
@@ -350,7 +350,12 @@ func markRunFailed(ctx context.Context, q *db.Queries, runID uuid.UUID, in Async
 			meta.PromptHash = promptHashForAgent(agent)
 		}
 	}
-	if traceErr := persistRunTrace(ctx, runID, tools, hits, err, meta); traceErr != nil {
+	persist := persistRunTrace
+	if hitl, herr := runHasHITL(ctx, runID); herr == nil && hitl {
+		// A run resumed after HITL only carries this segment; keep earlier ones.
+		persist = persistRunTraceSegment
+	}
+	if traceErr := persist(ctx, runID, tools, hits, err, meta); traceErr != nil {
 		return traceErr
 	}
 	msg := err.Error()

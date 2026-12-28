@@ -25,7 +25,7 @@ import (
 const hitlSystemMessage = "An action is waiting for operator approval."
 
 // parkRun persists ToolParkedError state and marks the run waiting_approval.
-func parkRun(ctx context.Context, q *db.Queries, runID, sessionID uuid.UUID, parked *agents.ToolParkedError) error {
+func parkRun(ctx context.Context, q *db.Queries, runID, sessionID uuid.UUID, parked *agents.ToolParkedError, agent db.GratiaAgent, result Result) error {
 	if parked == nil {
 		return fmt.Errorf("nil parked state")
 	}
@@ -49,6 +49,10 @@ func parkRun(ctx context.Context, q *db.Queries, runID, sessionID uuid.UUID, par
 	})
 	if err != nil {
 		return fmt.Errorf("marshal hitl_resume: %w", err)
+	}
+	// Keep tools/steps executed before the pause; the resumed segment is merged later.
+	if err := persistRunTraceSegment(ctx, runID, result.ToolExecutions, result.KnowledgeHits, nil, traceMetaFromResult(agent, result)); err != nil {
+		return err
 	}
 	if err := q.MarkAgentRunWaitingApproval(ctx, db.MarkAgentRunWaitingApprovalParams{
 		ID:         runID,
@@ -163,6 +167,8 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 		toolsByName[t.Name] = t
 	}
 
+	// Tools decided during this resume run outside Run(), so record them for the trace.
+	var decidedHits []agents.ToolExecutionHit
 	for _, tc := range assistant.ToolCalls {
 		found := false
 		for _, er := range early {
@@ -176,6 +182,7 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 		}
 		d, ok := byCall[tc.ID]
 		content := hitlgate.MarshalDecision("expired", "approval expired")
+		toolStarted := time.Now()
 		if ok {
 			switch d.status {
 			case "approved":
@@ -194,6 +201,19 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 		} else {
 			metrics.IncHITL("expired")
 		}
+		name, args := tc.Function.Name, tc.Function.Arguments
+		if ok {
+			if d.cp.ToolName != "" {
+				name = d.cp.ToolName
+			}
+			if len(d.cp.Args) > 0 {
+				args = string(d.cp.Args)
+			}
+		}
+		decidedHits = append(decidedHits, agents.ToolExecutionHit{
+			Name: name, Args: args, Result: truncateTraceText(content, 500),
+			LatencyMS: time.Since(toolStarted).Milliseconds(),
+		})
 		history = append(history, &schema.Message{
 			Role:       schema.Tool,
 			Content:    content,
@@ -220,12 +240,16 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 		StepLocale: "en",
 	})
 	recordStoredRunUsage(ctx, q, run, agent, usageAcc, started, err)
+	result.ToolExecutions = append(decidedHits, result.ToolExecutions...)
 
 	if err != nil {
 		if parked, ok := agents.AsToolParked(err); ok {
-			return parkRun(ctx, q, runID, sessionID, parked)
+			return parkRun(ctx, q, runID, sessionID, parked, agent, result)
 		}
 		return markRunFailed(ctx, q, runID, AsyncRunInput{SessionID: sessionID}, err, result)
+	}
+	if err := persistRunTraceSegment(ctx, runID, result.ToolExecutions, result.KnowledgeHits, nil, traceMetaFromResult(agent, result)); err != nil {
+		return err
 	}
 
 	pgStore := memory.NewPostgresMessageStore(q)

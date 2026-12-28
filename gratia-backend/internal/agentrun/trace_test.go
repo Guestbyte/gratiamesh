@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
+	"gratia/internal/runstep"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -173,5 +174,100 @@ func TestPersistRunTraceStoresBoundedRedactedTrace(t *testing.T) {
 	}
 	if len(stored.Tools) != 1 || stored.Tools[0].LatencyMS != 17 || len(stored.KnowledgeHits) != 1 {
 		t.Fatalf("stored trace = %#v, want one tool and one knowledge hit", stored)
+	}
+}
+
+// A run parked twice for HITL and resumed twice must end with every tool call
+// (before each pause, each approved tool, and after each resume) in order.
+func TestHITLResumeKeepsTraceToolsAcrossParks(t *testing.T) {
+	pool := testDBPool(t)
+	previousPool := db.Pool
+	db.Pool = pool
+	t.Cleanup(func() { db.Pool = previousPool })
+	ctx := context.Background()
+	if err := db.RunMigrations(ctx); err != nil {
+		t.Fatalf("run migrations: %v", err)
+	}
+	q := db.New(pool)
+	suffix := strings.ReplaceAll(t.Name(), "/", "-")
+	owner, err := q.CreateUser(ctx, db.CreateUserParams{Email: "hitl-trace-" + suffix + "@test.invalid", Name: "Trace Owner", PasswordHash: "test", Role: "user"})
+	if err != nil {
+		t.Fatalf("create owner: %v", err)
+	}
+	agent, err := q.CreateAgent(ctx, db.CreateAgentParams{
+		Indicator: "hitl-trace-" + suffix, Name: "HITL Trace Agent", AgentType: "leaf",
+		SystemPrompt: pgtype.Text{String: "test", Valid: true}, Enabled: true, ChatMemoryLimit: 5, OrchestrationConfig: []byte("{}"),
+	})
+	if err != nil {
+		_, _ = pool.Exec(ctx, "DELETE FROM gratia.users WHERE id=$1", owner.ID)
+		t.Fatalf("create agent: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.users WHERE id=$1", owner.ID)
+		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.agents WHERE id=$1", agent.ID)
+	})
+	run, err := q.CreateAgentRun(ctx, db.CreateAgentRunParams{AgentID: agent.ID, UserID: owner.ID, Status: "running", Input: []byte(`{}`)})
+	if err != nil {
+		t.Fatalf("create run: %v", err)
+	}
+	hit := func(name string) []agents.ToolExecutionHit { return []agents.ToolExecutionHit{{Name: name}} }
+	step := func(tool string) TraceMeta {
+		return TraceMeta{ExecutionSteps: []runstep.Step{{Seq: 1, Kind: "tool_end", Tool: tool}}}
+	}
+
+	// Segment 1: tools before the first pause, then park.
+	if err := persistRunTraceSegment(ctx, run.ID, hit("list_files"), nil, nil, step("list_files")); err != nil {
+		t.Fatalf("park 1: %v", err)
+	}
+	// Resume 1: approved tool + later tools, then park again.
+	if err := persistRunTraceSegment(ctx, run.ID, append(hit("sandbox_write_file"), hit("sandbox_exec")...), nil, nil, step("sandbox_exec")); err != nil {
+		t.Fatalf("park 2: %v", err)
+	}
+	// Resume 2: approved tool + tools until completion.
+	if err := persistRunTraceSegment(ctx, run.ID, append(hit("sandbox_publish_artifact"), hit("sandbox_read_file")...), nil, nil, step("sandbox_read_file")); err != nil {
+		t.Fatalf("complete: %v", err)
+	}
+
+	var payload []byte
+	if err := pool.QueryRow(ctx, "SELECT trace FROM gratia.agent_run_traces WHERE run_id=$1", run.ID).Scan(&payload); err != nil {
+		t.Fatalf("load trace: %v", err)
+	}
+	var stored persistedRunTrace
+	if err := json.Unmarshal(payload, &stored); err != nil {
+		t.Fatalf("decode stored trace: %v", err)
+	}
+	want := []string{"list_files", "sandbox_write_file", "sandbox_exec", "sandbox_publish_artifact", "sandbox_read_file"}
+	var got []string
+	for _, tl := range stored.Tools {
+		got = append(got, tl.Name)
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("trace.tools = %v, want %v", got, want)
+	}
+	if len(stored.ExecutionSteps) != 3 || stored.ExecutionSteps[2].Seq != 3 || stored.ExecutionSteps[0].Tool != "list_files" {
+		t.Fatalf("execution_steps = %#v, want 3 merged steps in order", stored.ExecutionSteps)
+	}
+
+	// A failure after a resume goes through markRunFailed and must keep earlier segments too.
+	if hitl, err := runHasHITL(ctx, run.ID); err != nil || hitl {
+		t.Fatalf("runHasHITL before request = %v, %v; want false", hitl, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO gratia.hitl_requests (agent_id, run_id, tool_name, risk_tier, expires_at) VALUES ($1, $2, 'sandbox_write_file', 'write', now() + interval '1 hour')`, agent.ID, run.ID); err != nil {
+		t.Fatalf("insert hitl request: %v", err)
+	}
+	if hitl, err := runHasHITL(ctx, run.ID); err != nil || !hitl {
+		t.Fatalf("runHasHITL after request = %v, %v; want true", hitl, err)
+	}
+	if err := markRunFailed(ctx, q, run.ID, AsyncRunInput{}, errors.New("boom"), Result{ToolExecutions: hit("final_tool")}); err != nil && err.Error() != "boom" {
+		t.Fatalf("mark failed: %v", err)
+	}
+	if err := pool.QueryRow(ctx, "SELECT trace FROM gratia.agent_run_traces WHERE run_id=$1", run.ID).Scan(&payload); err != nil {
+		t.Fatalf("reload trace: %v", err)
+	}
+	if err := json.Unmarshal(payload, &stored); err != nil {
+		t.Fatalf("decode stored trace: %v", err)
+	}
+	if len(stored.Tools) != 6 || stored.Tools[0].Name != "list_files" || stored.Tools[5].Name != "final_tool" {
+		t.Fatalf("trace.tools after failure = %#v, want earlier segments plus final_tool", stored.Tools)
 	}
 }
