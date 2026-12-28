@@ -66,7 +66,10 @@ SELECT branding_avatar_storage_key FROM gratia.app_settings
 WHERE branding_avatar_storage_key IS NOT NULL AND branding_avatar_storage_key <> ''
 UNION
 SELECT s3_key FROM gratia.config_exports
-WHERE s3_key IS NOT NULL AND s3_key <> '';
+WHERE s3_key IS NOT NULL AND s3_key <> ''
+UNION
+SELECT storage_key FROM gratia.agent_sandbox_artifacts
+WHERE storage_key <> '';
 
 -- name: ListKnowledgePlainInline :many
 SELECT id,

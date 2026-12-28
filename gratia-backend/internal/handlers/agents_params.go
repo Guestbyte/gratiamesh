@@ -52,6 +52,7 @@ type CreateAgentRequest struct {
 	ShowExecutionSteps   OptionalBool                `json:"show_execution_steps"`
 	OutputSchema         OptionalRunBudget           `json:"output_schema"`
 	SponsorID            string                      `json:"sponsor_id,omitempty"`
+	SandboxConfig        json.RawMessage             `json:"sandbox_config,omitempty"`
 }
 
 // UpdateAgentRequest is the JSON body for PATCH /api/v1/agents/{id}.
@@ -88,6 +89,7 @@ type UpdateAgentRequest struct {
 	PIIPolicy            *string                     `json:"pii_policy,omitempty"`
 	ToolPolicyAllow      *[]string                   `json:"tool_policy_allow,omitempty"`
 	ToolPolicyDeny       *[]string                   `json:"tool_policy_deny,omitempty"`
+	SandboxConfig        json.RawMessage             `json:"sandbox_config,omitempty"`
 }
 
 // ErrInvalidLLMID and ErrInvalidKnowledgeID are returned by the

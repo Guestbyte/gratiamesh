@@ -56,6 +56,7 @@ type agentResponse struct {
 	OutputSchema         any                    `json:"outputSchema,omitempty"`
 	ToolHITL             any                    `json:"toolHitl,omitempty"`
 	ToolPolicy           any                    `json:"toolPolicy,omitempty"`
+	SandboxConfig        any                    `json:"sandbox_config,omitempty"`
 	PIIPolicy            string                 `json:"piiPolicy"`
 	SponsorID            uuid.UUID              `json:"sponsorId"`
 	SponsorInferred      bool                   `json:"sponsorInferred"`
@@ -114,6 +115,7 @@ func newAgentResponse(a db.GratiaAgent, toolIDs, toolGroupIDs, effectiveToolIDs 
 		OutputSchema:         tokenQuotaAPI(a.OutputSchema),
 		ToolHITL:             tokenQuotaAPI(a.ToolHitl),
 		ToolPolicy:           tokenQuotaAPI(a.ToolPolicy),
+		SandboxConfig:        tokenQuotaAPI(a.SandboxConfig),
 		PIIPolicy:            a.PiiPolicy,
 		SponsorID:            a.SponsorID,
 		SponsorInferred:      a.SponsorInferred,

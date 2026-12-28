@@ -122,6 +122,19 @@ func applyAgents(ctx context.Context, q *db.Queries, defs []AgentDef) error {
 				return fmt.Errorf("agent governance %s: %w", d.Indicator, err)
 			}
 		}
+		if d.SandboxConfig != nil {
+			// Imported sandbox configs are always disabled until an admin reviews and enables them.
+			imported := make(map[string]interface{}, len(d.SandboxConfig))
+			for k, v := range d.SandboxConfig {
+				imported[k] = v
+			}
+			imported["enabled"] = false
+			if _, err := q.SetAgentSandboxConfig(ctx, db.SetAgentSandboxConfigParams{
+				ID: agent.ID, SandboxConfig: mapJSON(imported),
+			}); err != nil {
+				return fmt.Errorf("agent sandbox_config %s: %w", d.Indicator, err)
+			}
+		}
 		if d.OutputSchema != nil {
 			if _, err := q.UpdateAgentOutputSchema(ctx, db.UpdateAgentOutputSchemaParams{
 				ID: agent.ID, OutputSchema: mapJSON(d.OutputSchema),

@@ -13,7 +13,7 @@ func IsSensitiveDenial(permission, method string) bool {
 	}
 	switch permission {
 	case PermUIAdminAccess, "providers.manage", "import_export.manage",
-		"sandboxes.deploy", "sandboxes.commands", "sandboxes.security":
+		"sandboxes.deploy", "sandboxes.commands", "sandboxes.security", PermSandboxesAgentEnable:
 		return true
 	}
 	if strings.HasPrefix(permission, "rbac.") || strings.HasPrefix(permission, "users.") {

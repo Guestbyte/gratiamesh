@@ -10,6 +10,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/eval"
 	"gratia/internal/httpx"
+	"gratia/internal/sandbox/workspace"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -249,6 +250,25 @@ func SaveAgentDraft(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	queries := db.New(db.Pool)
 
+	if len(req.SandboxConfig) > 0 && string(req.SandboxConfig) != "null" {
+		existing, gerr := queries.GetAgentByID(ctx, agentID)
+		if gerr == nil {
+			prevCfg := workspace.ParseConfig(existing.SandboxConfig)
+			nextCfg := workspace.ParseConfig(req.SandboxConfig)
+			gs := workspace.DefaultManager(queries).LoadSettings(ctx)
+			if verr := workspace.ValidateConfig(&nextCfg, gs); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				return
+			}
+			if workspace.ExpandsPermissions(prevCfg, nextCfg) && !hasAgentSandboxEnablePerm(r, queries) {
+				httpx.WriteError(w, http.StatusForbidden, "permission sandboxes.agent_enable required to enable or expand agent sandbox")
+				return
+			}
+			if b, merr := json.Marshal(nextCfg); merr == nil {
+				req.SandboxConfig = b
+			}
+		}
+	}
 	agent, err := agentversions.SaveDraft(ctx, queries, agentID, req, currentUserUUIDNull(ctx))
 	if err != nil {
 		writeAgentVersionError(w, err)

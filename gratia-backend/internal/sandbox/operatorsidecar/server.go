@@ -18,6 +18,10 @@ func Run() {
 	if err != nil {
 		log.Fatalf("[sandbox-operator] %v", err)
 	}
+	ws, err := operator.NewDockerWorkspaceRuntimeFromEnv()
+	if err != nil {
+		log.Fatalf("[sandbox-operator] workspace runtime: %v", err)
+	}
 	token := strings.TrimSpace(os.Getenv("GRATIA_SANDBOX_OPERATOR_TOKEN"))
 	if token == "" {
 		log.Fatalf("[sandbox-operator] GRATIA_SANDBOX_OPERATOR_TOKEN is required")
@@ -31,7 +35,7 @@ func Run() {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
-	mux.Handle("/v1/", authMiddleware(token, newV1Handler(op)))
+	mux.Handle("/v1/", authMiddleware(token, NewV1Handler(op, ws)))
 	addr := ":" + port
 	log.Printf("[sandbox-operator] listening on %s", addr)
 	if err := http.ListenAndServe(addr, mux); err != nil {
@@ -55,10 +59,12 @@ func authMiddleware(token string, next http.Handler) http.Handler {
 
 type v1Handler struct {
 	op operator.Operator
+	ws operator.WorkspaceRuntime
 }
 
-func newV1Handler(op operator.Operator) http.Handler {
-	h := &v1Handler{op: op}
+// NewV1Handler builds the authenticated /v1/ HTTP handler (exported for tests).
+func NewV1Handler(op operator.Operator, ws operator.WorkspaceRuntime) http.Handler {
+	h := &v1Handler{op: op, ws: ws}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/deploy", h.deploy)
 	mux.HandleFunc("/v1/stop", h.stop)
@@ -69,6 +75,7 @@ func newV1Handler(op operator.Operator) http.Handler {
 	mux.HandleFunc("/v1/replicas", h.replicas)
 	mux.HandleFunc("/v1/runtime-stats", h.runtimeStats)
 	mux.HandleFunc("/v1/memory-sidecar/ensure", h.ensureMemorySidecar)
+	h.registerWorkspaceRoutes(mux)
 	return mux
 }
 

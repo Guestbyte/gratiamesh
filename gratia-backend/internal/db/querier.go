@@ -54,6 +54,7 @@ type Querier interface {
 	ClearUserGroupMembers(ctx context.Context, groupID uuid.UUID) error
 	ClearUserGroupRoles(ctx context.Context, groupID uuid.UUID) error
 	ClearUserRoles(ctx context.Context, userID uuid.UUID) error
+	CloseAgentSandboxSession(ctx context.Context, arg CloseAgentSandboxSessionParams) error
 	CompleteBackgroundJob(ctx context.Context, id int64) error
 	CompleteDiscoveryRun(ctx context.Context, arg CompleteDiscoveryRunParams) (GratiaDiscoveryRun, error)
 	CompleteIngestJobsForReadyDocumentsByKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
@@ -61,6 +62,8 @@ type Querier interface {
 	CompleteRunningBackgroundJob(ctx context.Context, arg CompleteRunningBackgroundJobParams) (int64, error)
 	CountAPIKeys(ctx context.Context) (int64, error)
 	CountAPIKeysByUser(ctx context.Context, userID uuid.UUID) (int64, error)
+	CountActiveAgentSandboxSessions(ctx context.Context) (int32, error)
+	CountActiveAgentSandboxSessionsByUser(ctx context.Context, userID uuid.UUID) (int32, error)
 	CountActiveDiscoveryRunsForKnowledge(ctx context.Context, knowledgeID uuid.UUID) (int64, error)
 	CountAgentChannels(ctx context.Context) (CountAgentChannelsRow, error)
 	CountAgentChannelsEnabled(ctx context.Context) (int64, error)
@@ -144,6 +147,8 @@ type Querier interface {
 	CreateAgentChannel(ctx context.Context, arg CreateAgentChannelParams) (GratiaAgentChannel, error)
 	CreateAgentMemory(ctx context.Context, arg CreateAgentMemoryParams) (GratiaAgentMemory, error)
 	CreateAgentRun(ctx context.Context, arg CreateAgentRunParams) (GratiaAgentRun, error)
+	CreateAgentSandboxArtifact(ctx context.Context, arg CreateAgentSandboxArtifactParams) (GratiaAgentSandboxArtifact, error)
+	CreateAgentSandboxSession(ctx context.Context, arg CreateAgentSandboxSessionParams) (GratiaAgentSandboxSession, error)
 	// Agent versioning (docs/PLAN_AGENT_VERSIONING.md). Snapshots live in
 	// gratia.agent_versions; the draft lives on gratia.agents (draft_config).
 	CreateAgentVersion(ctx context.Context, arg CreateAgentVersionParams) (GratiaAgentVersion, error)
@@ -200,6 +205,7 @@ type Querier interface {
 	DeleteAgentMemoryMembers(ctx context.Context, memoryID uuid.UUID) error
 	DeleteAgentMemoryMembersForAgent(ctx context.Context, agentID uuid.UUID) error
 	DeleteAgentRun(ctx context.Context, id uuid.UUID) error
+	DeleteAgentSandboxArtifact(ctx context.Context, id uuid.UUID) error
 	DeleteAgentTool(ctx context.Context, arg DeleteAgentToolParams) error
 	DeleteAgentToolGroup(ctx context.Context, arg DeleteAgentToolGroupParams) error
 	DeleteAlertFiringsByIDs(ctx context.Context, ids []uuid.UUID) (int64, error)
@@ -267,6 +273,7 @@ type Querier interface {
 	FinishKnowledgeIndexRun(ctx context.Context, arg FinishKnowledgeIndexRunParams) (GratiaKnowledgeIndexRun, error)
 	ForceReleaseKnowledgeIndexLock(ctx context.Context, id uuid.UUID) error
 	GetAPIKeyByHash(ctx context.Context, keyHash string) (GratiaAPIKey, error)
+	GetActiveAgentSandboxSessionByChat(ctx context.Context, chatSessionID uuid.UUID) (GratiaAgentSandboxSession, error)
 	GetActiveVaultSecretVersion(ctx context.Context, secretID uuid.UUID) (GratiaVaultSecretVersion, error)
 	GetAgentByID(ctx context.Context, id uuid.UUID) (GratiaAgent, error)
 	GetAgentByIndicator(ctx context.Context, indicator string) (GratiaAgent, error)
@@ -277,6 +284,11 @@ type Querier interface {
 	GetAgentMemoryBySlug(ctx context.Context, slug string) (GratiaAgentMemory, error)
 	GetAgentMemoryCredential(ctx context.Context, agentID uuid.UUID) (GratiaAgentMemoryCredential, error)
 	GetAgentRunByID(ctx context.Context, id uuid.UUID) (GratiaAgentRun, error)
+	GetAgentSandboxArtifactByID(ctx context.Context, id uuid.UUID) (GratiaAgentSandboxArtifact, error)
+	GetAgentSandboxArtifactByRunToolCall(ctx context.Context, arg GetAgentSandboxArtifactByRunToolCallParams) (GratiaAgentSandboxArtifact, error)
+	GetAgentSandboxSessionByID(ctx context.Context, id uuid.UUID) (GratiaAgentSandboxSession, error)
+	// Agent Linux workspace sandbox queries (Phase 1 MVP).
+	GetAgentSandboxSettings(ctx context.Context) ([]byte, error)
 	GetAgentVersionByNumber(ctx context.Context, arg GetAgentVersionByNumberParams) (GratiaAgentVersion, error)
 	GetAlertFiringByDedupeKey(ctx context.Context, dedupeKey string) (GratiaAlertFiring, error)
 	GetAlertFiringByID(ctx context.Context, id uuid.UUID) (GratiaAlertFiring, error)
@@ -336,6 +348,7 @@ type Querier interface {
 	GetLLMProviderByID(ctx context.Context, id uuid.UUID) (GratiaLLMProvider, error)
 	GetLLMProviderByName(ctx context.Context, name string) (GratiaLLMProvider, error)
 	GetLastOrdForSession(ctx context.Context, sessionID uuid.UUID) (interface{}, error)
+	GetLatestAgentSandboxSessionByChat(ctx context.Context, chatSessionID uuid.UUID) (GratiaAgentSandboxSession, error)
 	GetLatestAgentVersion(ctx context.Context, agentID uuid.UUID) (GratiaAgentVersion, error)
 	GetLatestCompletedEvalRunForSuite(ctx context.Context, suiteID uuid.UUID) (GratiaEvalRun, error)
 	GetLatestResponseRecordByPublicIDForUser(ctx context.Context, arg GetLatestResponseRecordByPublicIDForUserParams) (GratiaResponseRecord, error)
@@ -417,11 +430,17 @@ type Querier interface {
 	LastAPIKeyUsedAtByUser(ctx context.Context, userID uuid.UUID) (pgtype.Timestamptz, error)
 	LastAutoscalingEventForTarget(ctx context.Context, arg LastAutoscalingEventForTargetParams) (GratiaAutoscalingEvent, error)
 	LatestEvalDatasetVersionID(ctx context.Context, datasetID uuid.UUID) (uuid.UUID, error)
+	LinkAgentSandboxArtifactsToMessage(ctx context.Context, arg LinkAgentSandboxArtifactsToMessageParams) error
 	LinkChatAttachmentToMessage(ctx context.Context, arg LinkChatAttachmentToMessageParams) error
+	ListActiveAgentSandboxSessions(ctx context.Context) ([]GratiaAgentSandboxSession, error)
+	ListActiveAgentSandboxSessionsByAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaAgentSandboxSession, error)
+	ListActiveAgentSandboxSlots(ctx context.Context) ([]pgtype.Int4, error)
 	ListAgentChannelsByAgent(ctx context.Context, agentID uuid.UUID) ([]GratiaAgentChannel, error)
 	ListAgentMemories(ctx context.Context) ([]GratiaAgentMemory, error)
 	ListAgentMemoryMembers(ctx context.Context, memoryID uuid.UUID) ([]ListAgentMemoryMembersRow, error)
 	ListAgentMemoryMembershipsForAgent(ctx context.Context, agentID uuid.UUID) ([]ListAgentMemoryMembershipsForAgentRow, error)
+	ListAgentSandboxArtifactsByChat(ctx context.Context, chatSessionID uuid.UUID) ([]GratiaAgentSandboxArtifact, error)
+	ListAgentSandboxSessions(ctx context.Context, arg ListAgentSandboxSessionsParams) ([]GratiaAgentSandboxSession, error)
 	ListAgentToolGroups(ctx context.Context, agentID uuid.UUID) ([]GratiaToolGroup, error)
 	// Eval aggregates per agent version (passive stamping, plan §6).
 	ListAgentVersionEvals(ctx context.Context, targetAgentID uuid.NullUUID) ([]ListAgentVersionEvalsRow, error)
@@ -494,6 +513,8 @@ type Querier interface {
 	ListEvalRunResults(ctx context.Context, arg ListEvalRunResultsParams) ([]GratiaEvalRunResult, error)
 	ListEvalRuns(ctx context.Context, arg ListEvalRunsParams) ([]GratiaEvalRun, error)
 	ListEvalSuites(ctx context.Context, arg ListEvalSuitesParams) ([]GratiaEvalSuite, error)
+	ListExpiredAgentSandboxArtifacts(ctx context.Context, limit int32) ([]GratiaAgentSandboxArtifact, error)
+	ListExpiredAgentSandboxSessions(ctx context.Context, idleSeconds int32) ([]GratiaAgentSandboxSession, error)
 	ListExpiredChatAttachmentKeys(ctx context.Context, lastActiveAt pgtype.Timestamptz) ([]string, error)
 	ListExpiredConfigExports(ctx context.Context, createdAt pgtype.Timestamptz) ([]ListExpiredConfigExportsRow, error)
 	ListFailedJobs(ctx context.Context, arg ListFailedJobsParams) ([]GratiaFailedJob, error)
@@ -596,6 +617,7 @@ type Querier interface {
 	MarkWebhookOutboundDeliveryFailed(ctx context.Context, arg MarkWebhookOutboundDeliveryFailedParams) (GratiaWebhookOutboundDelivery, error)
 	MarkWebhookOutboundDeliverySucceeded(ctx context.Context, arg MarkWebhookOutboundDeliverySucceededParams) (GratiaWebhookOutboundDelivery, error)
 	MaxVaultSecretVersion(ctx context.Context, secretID uuid.UUID) (int32, error)
+	NextAgentSandboxArtifactVersion(ctx context.Context, arg NextAgentSandboxArtifactVersionParams) (int32, error)
 	NextConversationItemSeq(ctx context.Context, conversationID uuid.UUID) (int32, error)
 	NextEvalDatasetVersion(ctx context.Context, datasetID uuid.UUID) (int32, error)
 	OldestPendingJobAgeSeconds(ctx context.Context) (int64, error)
@@ -638,6 +660,8 @@ type Querier interface {
 	SetAgentEnabled(ctx context.Context, arg SetAgentEnabledParams) (GratiaAgent, error)
 	SetAgentLLMByIndicator(ctx context.Context, arg SetAgentLLMByIndicatorParams) (int64, error)
 	SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiveVersionNumberParams) (GratiaAgent, error)
+	SetAgentSandboxCancelRequested(ctx context.Context, arg SetAgentSandboxCancelRequestedParams) error
+	SetAgentSandboxConfig(ctx context.Context, arg SetAgentSandboxConfigParams) (GratiaAgent, error)
 	SetAgentSponsor(ctx context.Context, arg SetAgentSponsorParams) (GratiaAgent, error)
 	SetBrandingAvatar(ctx context.Context, arg SetBrandingAvatarParams) (GratiaAppSetting, error)
 	SetBrandingAvatarObject(ctx context.Context, arg SetBrandingAvatarObjectParams) (GratiaAppSetting, error)
@@ -658,6 +682,7 @@ type Querier interface {
 	SyncUserLegacyRole(ctx context.Context, arg SyncUserLegacyRoleParams) error
 	TopLLMsByUsageSince(ctx context.Context, arg TopLLMsByUsageSinceParams) ([]TopLLMsByUsageSinceRow, error)
 	TopUsersByUsageSince(ctx context.Context, arg TopUsersByUsageSinceParams) ([]TopUsersByUsageSinceRow, error)
+	TotalAgentSandboxArtifactsBytes(ctx context.Context) (int64, error)
 	TouchAgentChannelUsed(ctx context.Context, id uuid.UUID) error
 	// Zero rows means this worker no longer owns the job (reclaimed or finished).
 	TouchBackgroundJobHeartbeat(ctx context.Context, arg TouchBackgroundJobHeartbeatParams) (int64, error)
@@ -681,6 +706,10 @@ type Querier interface {
 	UpdateAgentOutputSchema(ctx context.Context, arg UpdateAgentOutputSchemaParams) (GratiaAgent, error)
 	UpdateAgentRequireLiteralQuotes(ctx context.Context, arg UpdateAgentRequireLiteralQuotesParams) (GratiaAgent, error)
 	UpdateAgentRunStatus(ctx context.Context, arg UpdateAgentRunStatusParams) (GratiaAgentRun, error)
+	UpdateAgentSandboxSessionCommands(ctx context.Context, arg UpdateAgentSandboxSessionCommandsParams) error
+	UpdateAgentSandboxSessionManifest(ctx context.Context, arg UpdateAgentSandboxSessionManifestParams) error
+	UpdateAgentSandboxSessionState(ctx context.Context, arg UpdateAgentSandboxSessionStateParams) (GratiaAgentSandboxSession, error)
+	UpdateAgentSandboxSettings(ctx context.Context, agentSandboxSettings []byte) ([]byte, error)
 	UpdateAgentSystemPrompt(ctx context.Context, arg UpdateAgentSystemPromptParams) (GratiaAgent, error)
 	UpdateAppSettings(ctx context.Context, arg UpdateAppSettingsParams) (GratiaAppSetting, error)
 	UpdateBifrostSyncState(ctx context.Context, arg UpdateBifrostSyncStateParams) error

@@ -73,3 +73,6 @@ UPDATE gratia.agents SET enabled = $2, updated_at = now() WHERE id = $1 RETURNIN
 
 -- name: SetAgentCostCenter :one
 UPDATE gratia.agents SET cost_center = $2, updated_at = now() WHERE id = $1 RETURNING *;
+
+-- name: SetAgentSandboxConfig :one
+UPDATE gratia.agents SET sandbox_config = sqlc.arg('sandbox_config')::jsonb, updated_at = now() WHERE id = sqlc.arg('id') RETURNING *;

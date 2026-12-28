@@ -321,4 +321,21 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+
+	// Admin Agent Linux Workspace Sandboxes (Phase 1 MVP)
+	s.registerRoute(http.MethodGet, "/api/v1/admin/agent-sandboxes", deps.withPerm("sandboxes.read")(http.HandlerFunc(handlers.AdminListAgentSandboxes)), &docs.Route{
+		Summary: "List agent Linux sandbox sessions and global policy", Tags: []string{"Sandboxes"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Sessions and settings", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/admin/agent-sandboxes/settings", deps.withPerm("sandboxes.agent_enable")(http.HandlerFunc(handlers.AdminUpdateAgentSandboxSettings)), &docs.Route{
+		Summary: "Update global agent sandbox policy and emergency stop", Tags: []string{"Sandboxes"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Updated policy", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/admin/agent-sandboxes/{id}", deps.withPerm("sandboxes.deploy")(http.HandlerFunc(handlers.AdminCloseAgentSandbox)), &docs.Route{
+		Summary: "Force-close an active agent sandbox session", Tags: []string{"Sandboxes"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Closed", Value: docs.GenericObject()}},
+	})
 }

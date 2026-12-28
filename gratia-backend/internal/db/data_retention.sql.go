@@ -185,6 +185,9 @@ WHERE branding_avatar_storage_key IS NOT NULL AND branding_avatar_storage_key <>
 UNION
 SELECT s3_key FROM gratia.config_exports
 WHERE s3_key IS NOT NULL AND s3_key <> ''
+UNION
+SELECT storage_key FROM gratia.agent_sandbox_artifacts
+WHERE storage_key <> ''
 `
 
 func (q *Queries) ListReferencedStorageKeys(ctx context.Context) ([]pgtype.Text, error) {

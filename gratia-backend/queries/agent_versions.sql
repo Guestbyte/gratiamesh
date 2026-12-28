@@ -59,6 +59,7 @@ SET name = sqlc.arg('name'),
     reasoning_effort = sqlc.narg('reasoning_effort')::text,
     context_policy = COALESCE(sqlc.narg('context_policy')::jsonb, context_policy),
     orchestration_config = COALESCE(sqlc.narg('orchestration_config')::jsonb, orchestration_config),
+    sandbox_config = COALESCE(sqlc.narg('sandbox_config')::jsonb, '{"enabled":false}'::jsonb),
     updated_at = now()
 WHERE id = $1
 RETURNING *;

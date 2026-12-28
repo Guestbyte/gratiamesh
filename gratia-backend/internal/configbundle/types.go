@@ -214,6 +214,7 @@ type AgentDef struct {
 	ToolHitl             map[string]interface{} `yaml:"tool_hitl,omitempty" json:"tool_hitl,omitempty"`
 	ToolPolicy           map[string]interface{} `yaml:"tool_policy,omitempty" json:"tool_policy,omitempty"`
 	OutputSchema         map[string]interface{} `yaml:"output_schema,omitempty" json:"output_schema,omitempty"`
+	SandboxConfig        map[string]interface{} `yaml:"sandbox_config,omitempty" json:"sandbox_config,omitempty"`
 	DataProducts         []string               `yaml:"data_products,omitempty" json:"data_products,omitempty"`
 	Glossary             []string               `yaml:"glossary,omitempty" json:"glossary,omitempty"`
 }

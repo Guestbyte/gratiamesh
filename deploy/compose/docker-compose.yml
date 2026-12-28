@@ -211,6 +211,8 @@ services:
       GRATIA_SANDBOX_OPERATOR: ${GRATIA_SANDBOX_OPERATOR:-}
       GRATIA_SANDBOX_OPERATOR_URL: ${GRATIA_SANDBOX_OPERATOR_URL:-http://sandbox-operator:8090}
       GRATIA_SANDBOX_OPERATOR_TOKEN: ${GRATIA_SANDBOX_OPERATOR_TOKEN:-}
+      GRATIA_AGENT_SANDBOX_IMAGE_GENERAL: ${GRATIA_AGENT_SANDBOX_IMAGE_GENERAL:-docker.io/guestbyte/gratiamesh-agent-general:0.40.0}
+      GRATIA_AGENT_SANDBOX_IMAGE_PYTHON_DATA: ${GRATIA_AGENT_SANDBOX_IMAGE_PYTHON_DATA:-docker.io/guestbyte/gratiamesh-agent-python-data:0.40.0}
       GRATIA_API_INTERNAL_BASE_URL: ${GRATIA_API_INTERNAL_BASE_URL:-http://api:8080}
       GRATIA_METRICS_SCRAPE_TOKEN: ${GRATIA_METRICS_SCRAPE_TOKEN:-}
       GRATIA_AI_MEMORY_URL: http://ai-memory:49374
@@ -231,6 +233,7 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ${GRATIA_MCP_DOCKER_BUNDLE_ROOT:-/var/lib/gratiamesh/mcp-bundles}:${GRATIA_MCP_DOCKER_BUNDLE_ROOT:-/var/lib/gratiamesh/mcp-bundles}
+      - ${GRATIA_AGENT_SANDBOX_ROOT:-/var/lib/gratiamesh/agent-sandboxes}:${GRATIA_AGENT_SANDBOX_ROOT:-/var/lib/gratiamesh/agent-sandboxes}
     deploy:
       resources:
         limits:
@@ -250,6 +253,7 @@ services:
       GRATIA_MCP_DOCKER_NETWORK_INTERNAL: gratiamesh_mcp_isolated
       GRATIA_MCP_DOCKER_NETWORK_WEB: gratiamesh_mcp_web
       GRATIA_MCP_DOCKER_BUNDLE_ROOT: ${GRATIA_MCP_DOCKER_BUNDLE_ROOT:-/var/lib/gratiamesh/mcp-bundles}
+      GRATIA_AGENT_SANDBOX_ROOT: ${GRATIA_AGENT_SANDBOX_ROOT:-/var/lib/gratiamesh/agent-sandboxes}
       GRATIA_MCP_GO_IMAGE: ${GRATIA_MCP_GO_IMAGE:-docker.io/guestbyte/gratiamesh:mcp-go}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/health >/dev/null 2>&1 || exit 1"]

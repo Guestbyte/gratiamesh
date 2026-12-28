@@ -81,7 +81,8 @@ type GratiaAgent struct {
 	// G7: when true (and require_rag_citation), verify assistant quotes against knowledge chunks (soft badges; no refuse).
 	RequireLiteralQuotes bool `db:"require_literal_quotes" json:"requireLiteralQuotes"`
 	// Informational FinOps reporting label only. Never used for RBAC or security.
-	CostCenter string `db:"cost_center" json:"costCenter"`
+	CostCenter    string `db:"cost_center" json:"costCenter"`
+	SandboxConfig []byte `db:"sandbox_config" json:"sandboxConfig"`
 }
 
 // Admin-managed exposure channels per agent (API keys ch_* and web embed guests).
@@ -167,6 +168,46 @@ type GratiaAgentRunTrace struct {
 	ErrorClass pgtype.Text        `db:"error_class" json:"errorClass"`
 	CreatedAt  pgtype.Timestamptz `db:"created_at" json:"createdAt"`
 	UpdatedAt  pgtype.Timestamptz `db:"updated_at" json:"updatedAt"`
+}
+
+type GratiaAgentSandboxArtifact struct {
+	ID               uuid.UUID          `db:"id" json:"id"`
+	SandboxSessionID uuid.NullUUID      `db:"sandbox_session_id" json:"sandboxSessionId"`
+	ChatSessionID    uuid.UUID          `db:"chat_session_id" json:"chatSessionId"`
+	UserID           uuid.UUID          `db:"user_id" json:"userId"`
+	RunID            uuid.UUID          `db:"run_id" json:"runId"`
+	ToolCallID       string             `db:"tool_call_id" json:"toolCallId"`
+	MessageID        uuid.NullUUID      `db:"message_id" json:"messageId"`
+	FileName         string             `db:"file_name" json:"fileName"`
+	Version          int32              `db:"version" json:"version"`
+	ContentType      string             `db:"content_type" json:"contentType"`
+	SizeBytes        int64              `db:"size_bytes" json:"sizeBytes"`
+	Sha256           string             `db:"sha256" json:"sha256"`
+	StorageKey       string             `db:"storage_key" json:"storageKey"`
+	Sources          []byte             `db:"sources" json:"sources"`
+	CreatedAt        pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	ExpiresAt        pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+}
+
+type GratiaAgentSandboxSession struct {
+	ID              uuid.UUID          `db:"id" json:"id"`
+	ChatSessionID   uuid.UUID          `db:"chat_session_id" json:"chatSessionId"`
+	UserID          uuid.UUID          `db:"user_id" json:"userId"`
+	AgentID         uuid.UUID          `db:"agent_id" json:"agentId"`
+	AgentVersion    int32              `db:"agent_version" json:"agentVersion"`
+	ConfigSnapshot  []byte             `db:"config_snapshot" json:"configSnapshot"`
+	Runtime         string             `db:"runtime" json:"runtime"`
+	RuntimeID       pgtype.Text        `db:"runtime_id" json:"runtimeId"`
+	Slot            pgtype.Int4        `db:"slot" json:"slot"`
+	Status          string             `db:"status" json:"status"`
+	DataManifest    []byte             `db:"data_manifest" json:"dataManifest"`
+	Commands        []byte             `db:"commands" json:"commands"`
+	CancelRequested bool               `db:"cancel_requested" json:"cancelRequested"`
+	CreatedAt       pgtype.Timestamptz `db:"created_at" json:"createdAt"`
+	LastActiveAt    pgtype.Timestamptz `db:"last_active_at" json:"lastActiveAt"`
+	ExpiresAt       pgtype.Timestamptz `db:"expires_at" json:"expiresAt"`
+	ClosedAt        pgtype.Timestamptz `db:"closed_at" json:"closedAt"`
+	CloseReason     pgtype.Text        `db:"close_reason" json:"closeReason"`
 }
 
 type GratiaAgentTool struct {
@@ -298,7 +339,8 @@ type GratiaAppSetting struct {
 	KnowledgeDownloadMaxBytes int64         `db:"knowledge_download_max_bytes" json:"knowledgeDownloadMaxBytes"`
 	SmtpPasswordVaultID       uuid.NullUUID `db:"smtp_password_vault_id" json:"smtpPasswordVaultId"`
 	// When true, binding a data product with validation_status=failed to an agent is rejected.
-	DataProductBindRequiresPassed bool `db:"data_product_bind_requires_passed" json:"dataProductBindRequiresPassed"`
+	DataProductBindRequiresPassed bool   `db:"data_product_bind_requires_passed" json:"dataProductBindRequiresPassed"`
+	AgentSandboxSettings          []byte `db:"agent_sandbox_settings" json:"agentSandboxSettings"`
 }
 
 // Platform CRUD/ops audit trail (who did what to which resource).

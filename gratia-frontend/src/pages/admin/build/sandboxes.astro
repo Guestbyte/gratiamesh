@@ -31,6 +31,81 @@ export const prerender = true;
       </div>
     </header>
 
+
+    <div class="g2-tabs" style="display:flex;gap:.5rem;margin-bottom:1rem;border-bottom:1px solid var(--g2-border,#e2e8f0);padding-bottom:.5rem;" data-testid="v2-sandboxes-tabs">
+      <button type="button" class="g2-btn" :class="{ 'g2-btn--primary': activeTab === 'mcp' }" @click="activeTab = 'mcp'" data-testid="v2-sandboxes-tab-mcp">Herramientas MCP</button>
+      <button type="button" class="g2-btn" :class="{ 'g2-btn--primary': activeTab === 'agent' }" @click="activeTab = 'agent'; loadAgentSandboxes()" data-testid="v2-sandboxes-tab-agent">Entornos de agentes</button>
+    </div>
+
+    <div x-show="activeTab === 'agent'" x-cloak class="g2-card" style="padding:1rem;margin-bottom:1rem;" data-testid="v2-agent-sandboxes-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem;">
+        <div>
+          <h3 style="margin:0;font-size:1rem;font-weight:600;">Entornos Linux de agentes (Fase 1 MVP)</h3>
+          <p style="margin:.25rem 0 0;font-size:.85rem;opacity:.75;">
+            Runtime: <strong x-text="agentSb.runtime_enabled ? agentSb.runtime_name : 'desactivado'"></strong> ·
+            Activos: <strong x-text="agentSb.active_count || 0"></strong> / <span x-text="agentSb.settings.max_concurrent || 2"></span>
+          </p>
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+          <button type="button" class="g2-btn" @click="loadAgentSandboxes()">⟳ Actualizar</button>
+          <button type="button" class="g2-btn" :class="agentSb.settings.emergency_stop ? 'g2-btn--primary' : ''" style="border-color:#dc2626;color:#dc2626;" @click="toggleAgentSbEmergencyStop()" data-testid="v2-agent-sb-emergency">
+            <span x-text="agentSb.settings.emergency_stop ? 'Reanudar entornos' : 'Parada de emergencia'"></span>
+          </button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin-bottom:1rem;">
+        <label class="g2-field">
+          <span class="g2-field__label">Habilitado globalmente</span>
+          <select x-model="agentSb.settings.enabled" class="g2-input g2-input--select" @change="agentSb.settings.enabled = ($event.target.value === 'true')">
+            <option :value="true">Sí</option>
+            <option :value="false">No</option>
+          </select>
+        </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Máx. simultáneos</span>
+          <input x-model.number="agentSb.settings.max_concurrent" type="number" min="1" max="16" class="g2-input" />
+        </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Máx. por usuario</span>
+          <input x-model.number="agentSb.settings.max_per_user" type="number" min="1" max="4" class="g2-input" />
+        </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Inactividad (min)</span>
+          <input x-model.number="agentSb.settings.default_idle_minutes" type="number" min="1" max="60" class="g2-input" />
+        </label>
+        <label class="g2-field">
+          <span class="g2-field__label">TTL máximo (min)</span>
+          <input x-model.number="agentSb.settings.max_ttl_minutes" type="number" min="5" max="180" class="g2-input" />
+        </label>
+        <div style="display:flex;align-items:flex-end;">
+          <button type="button" class="g2-btn g2-btn--primary" @click="saveAgentSandboxSettings()" data-testid="v2-agent-sb-save">Guardar política</button>
+        </div>
+      </div>
+
+      <table class="g2-table" style="width:100%;" x-show="agentSb.sessions.length > 0">
+        <thead>
+          <tr><th>Estado</th><th>Plantilla</th><th>Modo</th><th>Slot</th><th>Última actividad</th><th>Acción</th></tr>
+        </thead>
+        <tbody>
+          <template x-for="s in agentSb.sessions" :key="s.id">
+            <tr>
+              <td><span class="g2-badge" x-text="s.status"></span></td>
+              <td x-text="s.template"></td>
+              <td x-text="s.approval_mode"></td>
+              <td x-text="s.slot || '-'"></td>
+              <td x-text="s.last_active_at ? new Date(s.last_active_at).toLocaleString() : '-'"></td>
+              <td>
+                <button type="button" class="g2-btn g2-btn--sm" x-show="s.status !== 'closed' && s.status !== 'failed'" @click="closeAgentSandboxSession(s.id)">Cerrar</button>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+      <p x-show="agentSb.sessions.length === 0" style="opacity:.7;font-size:.875rem;margin:.5rem 0 0;">No hay sesiones de entorno Linux registradas.</p>
+    </div>
+
+    <div x-show="activeTab === 'mcp'">
     <div class="g2-kpis g2-kpis--filters" data-testid="v2-sandboxes-kpis">
       <button type="button" class="g2-kpi g2-kpi--filter" :aria-pressed="!!(statusFilter === '' && publishedFilter === '')" :class="{ 'g2-kpi--active': statusFilter === '' && publishedFilter === '' }" @click="clearFilters()" data-testid="v2-sandboxes-kpi-all">
         <span class="g2-kpi__label" x-text="t('sandboxes.kpiTotal', 'Total')"></span>
@@ -818,6 +893,7 @@ export const prerender = true;
   <script src="/lib/admin/common.js" is:inline></script>
   <script src="/lib/admin/sandboxes-probe.js" is:inline></script>
   <script src="/lib/admin/sandboxes/sandboxes-help.js" is:inline></script>
+    </div>
   <script src="/lib/admin/sandboxes/sandboxes-main.js" is:inline></script>
   <script src="/lib/admin/sandboxes/sandboxes-commands.js" is:inline></script>
   <script src="/lib/admin/sandboxes.js" is:inline></script>

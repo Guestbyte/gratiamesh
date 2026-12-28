@@ -105,6 +105,56 @@ func Park(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.UUI
 	return fmt.Errorf("%w: tool %s request %s", ErrParked, toolName, row.ID)
 }
 
+
+// ParkMandatory always parks a tool call for approval (used by agent sandbox policy even when agent.ToolHitl is off).
+func ParkMandatory(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.UUID, toolName, tier, args, toolCallID, sessionID string, ttl time.Duration) error {
+	if store == nil {
+		return fmt.Errorf("hitl store unavailable (fail closed)")
+	}
+	if runID == uuid.Nil {
+		return fmt.Errorf("%w: durable HITL requires agent_runs id", ErrParked)
+	}
+	if ttl <= 0 {
+		ttl = 15 * time.Minute
+	}
+	if tier == "" {
+		tier = "mutating"
+	}
+	hitlStepID := "hitl:" + toolName
+	runstep.Emit(ctx, runstep.Step{
+		Kind:    "hitl_pending",
+		Status:  "running",
+		ID:      hitlStepID,
+		Tool:    toolName,
+		Display: runstep.Prettify(toolName),
+	})
+	rawArgs := json.RawMessage(args)
+	if !json.Valid(rawArgs) {
+		rawArgs, _ = json.Marshal(args)
+	}
+	cp, _ := json.Marshal(Checkpoint{
+		ToolCallID: toolCallID,
+		ToolName:   toolName,
+		Args:       rawArgs,
+		RiskTier:   tier,
+		SessionID:  sessionID,
+	})
+	row, err := store.InsertHITLRequest(ctx, db.InsertHITLRequestParams{
+		AgentID:     agent.ID,
+		RunID:       uuid.NullUUID{UUID: runID, Valid: true},
+		ToolName:    toolName,
+		RiskTier:    tier,
+		ArgsPreview: redactPreview(args, 240),
+		ExpiresAt:   pgtype.Timestamptz{Time: time.Now().UTC().Add(ttl), Valid: true},
+		Checkpoint:  cp,
+	})
+	if err != nil {
+		return fmt.Errorf("hitl insert: %w", err)
+	}
+	metrics.IncHITL("pending")
+	return fmt.Errorf("%w: tool %s request %s", ErrParked, toolName, row.ID)
+}
+
 // Enforce is the durable park entry point (name kept for call-site compat).
 // It never polls; operators Decide via API and ResumeHITLJob continues the run.
 func Enforce(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.UUID, toolName, tier, args string) error {

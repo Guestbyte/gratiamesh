@@ -534,6 +534,7 @@ func (e *Exporter) loadAgents(ctx context.Context, inv *Inventory) error {
 				ToolHitl:             BytesToMap(row.ToolHitl),
 				ToolPolicy:           BytesToMap(row.ToolPolicy),
 				OutputSchema:         BytesToMap(row.OutputSchema),
+				SandboxConfig:        BytesToMap(row.SandboxConfig),
 			}
 			if row.LLMID.Valid {
 				def.LLMName = llmByID[row.LLMID.UUID]

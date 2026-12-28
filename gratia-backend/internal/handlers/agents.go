@@ -15,6 +15,7 @@ import (
 	"gratia/internal/eval"
 	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
+	"gratia/internal/sandbox/workspace"
 	"gratia/internal/resourceacl"
 
 	"github.com/go-chi/chi/v5"
@@ -138,6 +139,23 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			httpx.WriteInternalError(w, "handlers/agents", err)
 			return
+		}
+	}
+	if len(req.SandboxConfig) > 0 && string(req.SandboxConfig) != "null" {
+		sbCfg := workspace.ParseConfig(req.SandboxConfig)
+		gs := workspace.DefaultManager(queries).LoadSettings(ctx)
+		if err := workspace.ValidateConfig(&sbCfg, gs); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if sbCfg.Enabled && !hasAgentSandboxEnablePerm(r, queries) {
+			httpx.WriteError(w, http.StatusForbidden, "permission sandboxes.agent_enable required to enable agent sandbox")
+			return
+		}
+		if b, merr := json.Marshal(sbCfg); merr == nil {
+			if updated, serr := queries.SetAgentSandboxConfig(ctx, db.SetAgentSandboxConfigParams{ID: agent.ID, SandboxConfig: b}); serr == nil {
+				agent = updated
+			}
 		}
 	}
 
@@ -406,6 +424,24 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			httpx.WriteInternalError(w, "handlers/agents", err)
 			return
+		}
+	}
+	if len(req.SandboxConfig) > 0 && string(req.SandboxConfig) != "null" {
+		prevCfg := workspace.ParseConfig(agent.SandboxConfig)
+		nextCfg := workspace.ParseConfig(req.SandboxConfig)
+		gs := workspace.DefaultManager(queries).LoadSettings(ctx)
+		if err := workspace.ValidateConfig(&nextCfg, gs); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if workspace.ExpandsPermissions(prevCfg, nextCfg) && !hasAgentSandboxEnablePerm(r, queries) {
+			httpx.WriteError(w, http.StatusForbidden, "permission sandboxes.agent_enable required to enable or expand agent sandbox")
+			return
+		}
+		if b, merr := json.Marshal(nextCfg); merr == nil {
+			if updated, serr := queries.SetAgentSandboxConfig(ctx, db.SetAgentSandboxConfigParams{ID: id, SandboxConfig: b}); serr == nil {
+				agent = updated
+			}
 		}
 	}
 

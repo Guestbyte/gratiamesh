@@ -13,6 +13,8 @@ import (
 	"gratia/internal/observability"
 	"gratia/internal/repository/graphrepo"
 	"gratia/internal/resourceacl"
+	"gratia/internal/sandbox/operator"
+	"gratia/internal/sandbox/workspace"
 	"gratia/internal/tools"
 
 	"github.com/cloudwego/eino/components/retriever"
@@ -191,6 +193,11 @@ func BuildToolset(
 				}
 				catalog = append(catalog, catalogItem{id: row.ID, tool: tool})
 			}
+		}
+	}
+	if runID != uuid.Nil && workspace.IsEnabled(primary.SandboxConfig) && operator.DefaultWorkspace().Enabled() {
+		if scope, ok := agents.ToolInvocationScopeFromContext(ctx); !ok || scope.SessionID != uuid.Nil {
+			toolList = append(toolList, workspace.BuildTools(workspace.DefaultManager(queries), primary)...)
 		}
 	}
 	fullCatalog = make([]agents.Tool, 0, len(toolList)+len(catalog))

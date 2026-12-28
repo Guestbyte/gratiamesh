@@ -58,6 +58,7 @@ func Metrics(w http.ResponseWriter, r *http.Request) {
 	metrics.WriteRAGPrometheus(w)
 	metrics.WriteWebSearchPrometheus(w)
 	metrics.WriteSandboxHelperPrometheus(w)
+	metrics.WriteAgentSandboxPrometheus(w)
 	metrics.WriteLiteralQuotesPrometheus(w)
 	metrics.WriteHITLPrometheus(w)
 	metrics.WriteExtractionPrometheus(w)

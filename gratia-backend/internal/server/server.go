@@ -31,6 +31,7 @@ import (
 	"gratia/internal/oidc"
 	"gratia/internal/platformassist"
 	"gratia/internal/rbac"
+	"gratia/internal/sandbox/workspace"
 	"gratia/internal/roles"
 	"gratia/internal/storage"
 )
@@ -249,6 +250,7 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	}
 	if db.Pool != nil {
 		metrics.StartDataMetricsRefresher(ctx, db.Pool)
+		workspace.DefaultManager(queries).StartReaper(ctx)
 	}
 	gateway := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
 	if role.IsWorker() {

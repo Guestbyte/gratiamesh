@@ -185,4 +185,36 @@ func (s *Server) registerChatRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
+
+	// Agent Linux workspace sandbox endpoints (Phase 1 MVP)
+	s.registerRoute(http.MethodGet, "/api/v1/chat/sessions/{id}/sandbox", deps.withAuth(http.HandlerFunc(handlers.GetChatSessionSandbox)), &docs.Route{
+		Summary: "Get agent sandbox status, commands, files and artifacts", Tags: []string{"Chat"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Sandbox status", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/sandbox/stop", deps.withAuth(http.HandlerFunc(handlers.StopChatSessionSandbox)), &docs.Route{
+		Summary: "Stop running command in agent sandbox", Tags: []string{"Chat"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Stopped", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/sandbox/reset", deps.withAuth(http.HandlerFunc(handlers.ResetChatSessionSandbox)), &docs.Route{
+		Summary: "Reset or close agent sandbox session", Tags: []string{"Chat"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Reset/Closed", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/chat/sandbox/artifacts/{id}", deps.withAuth(http.HandlerFunc(handlers.DownloadSandboxArtifact)), &docs.Route{
+		Summary: "Download agent sandbox artifact", Tags: []string{"Chat"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "File download"}},
+	})
+	s.registerRoute(http.MethodGet, "/api/v1/chat/sandbox/sessions/{id}/logs/{cmd}", deps.withAuth(http.HandlerFunc(handlers.GetSandboxCommandLog)), &docs.Route{
+		Summary: "Get sandbox command output log", Tags: []string{"Chat"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Command log", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/sandbox/approvals/{hid}", deps.withAuth(http.HandlerFunc(handlers.DecideChatSandboxApproval)), &docs.Route{
+		Summary: "Approve or reject local agent sandbox tool call", Tags: []string{"Chat"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Decision recorded", Value: docs.GenericObject()}},
+	})
 }

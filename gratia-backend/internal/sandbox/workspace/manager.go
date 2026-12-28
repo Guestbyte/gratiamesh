@@ -1,0 +1,674 @@
+package workspace
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"regexp"
+	"sync"
+	"time"
+
+	"gratia/internal/audit"
+	"gratia/internal/db"
+	"gratia/internal/metrics"
+	"gratia/internal/observability"
+	"gratia/internal/runstep"
+	"gratia/internal/sandbox/operator"
+	"gratia/internal/storage"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/attribute"
+)
+
+const (
+	reaperAdvisoryLockKey int64 = 88420139
+	maxCommandHistory           = 80
+	maxCommandSnippetLen        = 4096
+)
+
+// CommandRecord is stored in agent_sandbox_sessions.commands JSONB for Activity & log inspection.
+type CommandRecord struct {
+	ID         string    `json:"id"`
+	RunID      string    `json:"run_id,omitempty"`
+	ToolCallID string    `json:"tool_call_id,omitempty"`
+	Tool       string    `json:"tool"`
+	Command    string    `json:"command"`
+	WorkDir    string    `json:"work_dir,omitempty"`
+	Status     string    `json:"status"` // running | ok | error | timeout | cancelled
+	ExitCode   int       `json:"exit_code"`
+	DurationMs int64     `json:"duration_ms"`
+	Stdout     string    `json:"stdout,omitempty"`
+	Stderr     string    `json:"stderr,omitempty"`
+	Truncated  bool      `json:"truncated,omitempty"`
+	StartedAt  time.Time `json:"started_at"`
+	FinishedAt time.Time `json:"finished_at,omitempty"`
+}
+
+// Manager coordinates ephemeral agent Linux workspaces, quotas, hydration, artifacts, and reaping.
+type Manager struct {
+	Pool    *pgxpool.Pool
+	Queries *db.Queries
+	Runtime operator.WorkspaceRuntime
+
+	mu        sync.Mutex
+	chatLocks map[uuid.UUID]*sync.Mutex
+}
+
+// NewManager creates a Manager backed by PostgreSQL and WorkspaceRuntime.
+func NewManager(pool *pgxpool.Pool, queries *db.Queries, rt operator.WorkspaceRuntime) *Manager {
+	if rt == nil {
+		rt = operator.DefaultWorkspace()
+	}
+	return &Manager{
+		Pool:      pool,
+		Queries:   queries,
+		Runtime:   rt,
+		chatLocks: map[uuid.UUID]*sync.Mutex{},
+	}
+}
+
+var (
+	defaultMgrMu sync.RWMutex
+	defaultMgr   *Manager
+)
+
+// SetDefaultManager installs the process-wide workspace Manager (called by server and worker).
+func SetDefaultManager(m *Manager) {
+	defaultMgrMu.Lock()
+	defer defaultMgrMu.Unlock()
+	defaultMgr = m
+}
+
+// DefaultManager returns the process-wide Manager, lazily initializing one if db.Pool is ready.
+func DefaultManager(queries *db.Queries) *Manager {
+	defaultMgrMu.RLock()
+	m := defaultMgr
+	defaultMgrMu.RUnlock()
+	if m != nil {
+		return m
+	}
+	if queries == nil && db.Pool != nil {
+		queries = db.New(db.Pool)
+	}
+	return NewManager(db.Pool, queries, operator.DefaultWorkspace())
+}
+
+func (m *Manager) lockChat(chatSessionID uuid.UUID) func() {
+	m.mu.Lock()
+	l, ok := m.chatLocks[chatSessionID]
+	if !ok {
+		l = &sync.Mutex{}
+		m.chatLocks[chatSessionID] = l
+	}
+	m.mu.Unlock()
+	l.Lock()
+	return l.Unlock
+}
+
+// LoadSettings loads global agent_sandbox_settings from PostgreSQL.
+func (m *Manager) LoadSettings(ctx context.Context) GlobalSettings {
+	if m.Queries == nil {
+		return DefaultGlobalSettings()
+	}
+	raw, err := m.Queries.GetAgentSandboxSettings(ctx)
+	if err != nil {
+		return DefaultGlobalSettings()
+	}
+	return ParseGlobalSettings(raw)
+}
+
+// EnsureSession returns an active ready workspace for (chatSessionID, userID, agent),
+// creating and hydrating one lazily if needed.
+func (m *Manager) EnsureSession(
+	ctx context.Context,
+	chatSessionID, userID uuid.UUID,
+	agent db.GratiaAgent,
+	requestedInputs []string,
+) (db.GratiaAgentSandboxSession, GlobalSettings, Config, error) {
+	gs := m.LoadSettings(ctx)
+	cfg := ParseConfig(agent.SandboxConfig)
+	if !m.Runtime.Enabled() {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("agent sandbox runtime is disabled on this server")
+	}
+	if gs.EmergencyStop {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("agent sandboxes are halted by platform emergency stop")
+	}
+	if !gs.Enabled {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("agent sandboxes are disabled by administrator")
+	}
+	if gs.IsAgentBlocked(agent.ID.String()) {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("sandbox is blocked for this agent by administrator")
+	}
+	if !cfg.Enabled {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("sandbox is not enabled on this agent")
+	}
+	if err := ValidateConfig(&cfg, gs); err != nil {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, err
+	}
+
+	sess, err := m.Queries.GetActiveAgentSandboxSessionByChat(ctx, chatSessionID)
+	if err == nil {
+		if sess.UserID != userID {
+			return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("forbidden: sandbox belongs to another user")
+		}
+		// Re-check manifest permissions before reusing.
+		var manifest []ManifestEntry
+		_ = json.Unmarshal(sess.DataManifest, &manifest)
+		if verr := VerifyManifestAccess(ctx, m.Queries, manifest); verr != nil {
+			_ = m.destroySessionUnlocked(ctx, sess, "permission_revoked")
+			return db.GratiaAgentSandboxSession{}, gs, cfg, verr
+		}
+		// Hydrate any new attachments or requested inputs.
+		if _, herr := Hydrate(ctx, m.Pool, m.Queries, m.Runtime, sess, agent, userID, cfg, requestedInputs); herr != nil {
+			log.Printf("[workspace] hydrate warning session=%s: %v", sess.ID, herr)
+		}
+		if refreshed, rerr := m.Queries.GetAgentSandboxSessionByID(ctx, sess.ID); rerr == nil {
+			sess = refreshed
+		}
+		return sess, gs, cfg, nil
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, err
+	}
+
+	// Reserve capacity (queue up to 2 minutes if all global slots are busy).
+	slot, err := m.waitForSlot(ctx, userID, gs)
+	if err != nil {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, err
+	}
+
+	cfgBytes, _ := json.Marshal(cfg)
+	ttl := time.Duration(gs.MaxTTLMinutes) * time.Minute
+	expiresAt := time.Now().UTC().Add(ttl)
+
+	sess, err = m.Queries.CreateAgentSandboxSession(ctx, db.CreateAgentSandboxSessionParams{
+		ChatSessionID:  chatSessionID,
+		UserID:         userID,
+		AgentID:        agent.ID,
+		AgentVersion:   agent.LiveVersionNumber,
+		ConfigSnapshot: cfgBytes,
+		Runtime:        m.Runtime.RuntimeName(),
+		RuntimeID:      pgtype.Text{},
+		Slot:           pgtype.Int4{Int32: int32(slot), Valid: true},
+		Status:         "creating",
+		ExpiresAt:      pgtype.Timestamptz{Time: expiresAt, Valid: true},
+	})
+	if err != nil {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("create sandbox session row: %w", err)
+	}
+
+	img := gs.ResolveImage(cfg.Template)
+	runtimeID, err := m.Runtime.Create(ctx, operator.WorkspaceCreateInput{
+		SessionID:   sess.ID.String(),
+		Template:    cfg.Template,
+		Image:       img,
+		Slot:        slot,
+		CPULimit:    gs.CPULimit,
+		MemoryLimit: gs.MemoryLimit,
+		TTLSeconds:  gs.MaxTTLMinutes * 60,
+	})
+	if err != nil {
+		_ = m.Queries.CloseAgentSandboxSession(ctx, db.CloseAgentSandboxSessionParams{
+			ID:          sess.ID,
+			Status:      "failed",
+			CloseReason: pgtype.Text{String: truncateStr(err.Error(), 240), Valid: true},
+		})
+		return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("start sandbox container: %w", err)
+	}
+
+	sess, err = m.Queries.UpdateAgentSandboxSessionState(ctx, db.UpdateAgentSandboxSessionStateParams{
+		ID:        sess.ID,
+		RuntimeID: pgtype.Text{String: runtimeID, Valid: true},
+		Slot:      pgtype.Int4{Int32: int32(slot), Valid: true},
+		Status:    "ready",
+	})
+	if err != nil {
+		_ = m.Runtime.Delete(context.Background(), runtimeID, slot)
+		return db.GratiaAgentSandboxSession{}, gs, cfg, err
+	}
+
+	metrics.AddAgentSandboxActive(cfg.Template, m.Runtime.RuntimeName(), 1)
+	audit.Record(ctx, m.Queries, audit.Event{
+		Action:       "agent_sandbox.session_created",
+		ResourceType: "agent_sandbox_session",
+		ResourceID:   sess.ID.String(),
+		ResourceName: agent.Name,
+		Summary:      fmt.Sprintf("Started %s sandbox (slot %d)", cfg.Template, slot),
+		Detail: map[string]any{
+			"chat_session_id": chatSessionID.String(),
+			"agent_id":        agent.ID.String(),
+			"agent_version":   agent.LiveVersionNumber,
+			"template":        cfg.Template,
+			"runtime":         m.Runtime.RuntimeName(),
+		},
+	})
+
+	if _, herr := Hydrate(ctx, m.Pool, m.Queries, m.Runtime, sess, agent, userID, cfg, requestedInputs); herr != nil {
+		log.Printf("[workspace] initial hydrate warning session=%s: %v", sess.ID, herr)
+	}
+	if refreshed, rerr := m.Queries.GetAgentSandboxSessionByID(ctx, sess.ID); rerr == nil {
+		sess = refreshed
+	}
+	return sess, gs, cfg, nil
+}
+
+func (m *Manager) waitForSlot(ctx context.Context, userID uuid.UUID, gs GlobalSettings) (int, error) {
+	deadline := time.Now().Add(2 * time.Minute)
+	for {
+		userCount, err := m.Queries.CountActiveAgentSandboxSessionsByUser(ctx, userID)
+		if err != nil {
+			return 0, err
+		}
+		if int(userCount) >= gs.MaxPerUser {
+			return 0, fmt.Errorf("per-user sandbox limit reached (%d active)", gs.MaxPerUser)
+		}
+		totalCount, err := m.Queries.CountActiveAgentSandboxSessions(ctx)
+		if err != nil {
+			return 0, err
+		}
+		if int(totalCount) < gs.MaxConcurrent {
+			usedRows, err := m.Queries.ListActiveAgentSandboxSlots(ctx)
+			if err != nil {
+				return 0, err
+			}
+			used := map[int]bool{}
+			for _, s := range usedRows {
+				if s.Valid {
+					used[int(s.Int32)] = true
+				}
+			}
+			for slot := 1; slot <= gs.MaxConcurrent; slot++ {
+				if !used[slot] {
+					return slot, nil
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			return 0, fmt.Errorf("all %d sandbox slots are currently busy; please retry shortly", gs.MaxConcurrent)
+		}
+		select {
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-time.After(1500 * time.Millisecond):
+		}
+	}
+}
+
+// ExecCommand serializes a bash command inside the chat's sandbox, enforcing mandatory audit,
+// Activity runstep emission, metrics, and bounded output persistence.
+func (m *Manager) ExecCommand(
+	ctx context.Context,
+	chatSessionID, userID, runID uuid.UUID,
+	toolCallID string,
+	agent db.GratiaAgent,
+	command, workDir string,
+	timeoutSec int,
+	inputs []string,
+) (operator.WorkspaceExecResult, CommandRecord, error) {
+	unlock := m.lockChat(chatSessionID)
+	defer unlock()
+
+	sess, gs, cfg, err := m.EnsureSession(ctx, chatSessionID, userID, agent, inputs)
+	if err != nil {
+		return operator.WorkspaceExecResult{}, CommandRecord{}, err
+	}
+
+	if timeoutSec <= 0 {
+		timeoutSec = cfg.Limits.CommandTimeoutSeconds
+	}
+	if timeoutSec > gs.MaxCommandTimeoutSeconds {
+		timeoutSec = gs.MaxCommandTimeoutSeconds
+	}
+
+	cmdID := uuid.NewString()[:12]
+	// Mandatory audit BEFORE execution (fail closed if audit cannot be written).
+	if err := audit.RecordRequired(ctx, m.Queries, audit.Event{
+		Action:       "agent_sandbox.command_started",
+		ResourceType: "agent_sandbox_session",
+		ResourceID:   sess.ID.String(),
+		ResourceName: agent.Name,
+		Summary:      truncateStr("exec: "+redactSecrets(command), 140),
+		Detail: map[string]any{
+			"chat_session_id": chatSessionID.String(),
+			"agent_id":        agent.ID.String(),
+			"agent_version":   agent.LiveVersionNumber,
+			"command_id":      cmdID,
+			"run_id":          runID.String(),
+		},
+	}); err != nil {
+		return operator.WorkspaceExecResult{}, CommandRecord{}, fmt.Errorf("audit required before sandbox exec: %w", err)
+	}
+
+	ctx, span := observability.StartSpan(ctx, "sandbox_exec",
+		attribute.String("sandbox.template", cfg.Template),
+		attribute.String("sandbox.runtime", m.Runtime.RuntimeName()),
+		attribute.String("sandbox.session_id", sess.ID.String()),
+	)
+	defer span.End()
+
+	stepID := "sandbox:" + cmdID
+	runstep.Emit(ctx, runstep.Step{
+		Kind:    "tool",
+		Status:  "running",
+		ID:      stepID,
+		Tool:    ToolExec,
+		Display: "Sandbox: " + truncateStr(command, 60),
+		Detail:  truncateStr(command, 140),
+	})
+
+	rec := CommandRecord{
+		ID:         cmdID,
+		RunID:      runID.String(),
+		ToolCallID: toolCallID,
+		Tool:       ToolExec,
+		Command:    redactSecrets(command),
+		WorkDir:    workDir,
+		Status:     "running",
+		StartedAt:  time.Now().UTC(),
+	}
+	_, _ = m.Queries.UpdateAgentSandboxSessionState(ctx, db.UpdateAgentSandboxSessionStateParams{
+		ID:     sess.ID,
+		Status: "running",
+	})
+	_ = m.Queries.SetAgentSandboxCancelRequested(ctx, db.SetAgentSandboxCancelRequestedParams{
+		ID:              sess.ID,
+		CancelRequested: false,
+	})
+	m.upsertCommandRecord(ctx, sess.ID, rec)
+
+	res, runErr := m.Runtime.Exec(ctx, operator.WorkspaceExecInput{
+		RuntimeID:      sess.RuntimeID.String,
+		CommandID:      cmdID,
+		Command:        command,
+		WorkDir:        workDir,
+		TimeoutSeconds: timeoutSec,
+	})
+
+	rec.FinishedAt = time.Now().UTC()
+	rec.DurationMs = res.DurationMs
+	rec.ExitCode = res.ExitCode
+	rec.Stdout = redactSecrets(truncateStr(res.Stdout, maxCommandSnippetLen))
+	rec.Stderr = redactSecrets(truncateStr(res.Stderr, maxCommandSnippetLen))
+	rec.Truncated = res.Truncated
+
+	metricResult := "ok"
+	stepStatus := "done"
+	switch {
+	case res.TimedOut:
+		rec.Status = "timeout"
+		metricResult = "timeout"
+		stepStatus = "error"
+	case res.Cancelled:
+		rec.Status = "cancelled"
+		metricResult = "cancelled"
+		stepStatus = "error"
+	case runErr != nil || res.ExitCode != 0:
+		rec.Status = "error"
+		metricResult = "error"
+		stepStatus = "error"
+	default:
+		rec.Status = "ok"
+	}
+
+	m.upsertCommandRecord(ctx, sess.ID, rec)
+	_, _ = m.Queries.UpdateAgentSandboxSessionState(ctx, db.UpdateAgentSandboxSessionStateParams{
+		ID:     sess.ID,
+		Status: "ready",
+	})
+
+	metrics.IncAgentSandboxCommand(cfg.Template, m.Runtime.RuntimeName(), metricResult)
+	runstep.Emit(ctx, runstep.Step{
+		Kind:       "tool",
+		Status:     stepStatus,
+		ID:         stepID,
+		Tool:       ToolExec,
+		Display:    "Sandbox: " + truncateStr(command, 60),
+		Detail:     truncateStr(fmt.Sprintf("exit=%d (%dms)", res.ExitCode, res.DurationMs), 140),
+	})
+	audit.Record(ctx, m.Queries, audit.Event{
+		Action:       "agent_sandbox.command_finished",
+		ResourceType: "agent_sandbox_session",
+		ResourceID:   sess.ID.String(),
+		ResourceName: agent.Name,
+		Summary:      fmt.Sprintf("cmd %s %s (exit %d, %dms)", cmdID, rec.Status, res.ExitCode, res.DurationMs),
+		Detail: map[string]any{
+			"command_id":  cmdID,
+			"status":      rec.Status,
+			"exit_code":   res.ExitCode,
+			"duration_ms": res.DurationMs,
+		},
+	})
+
+	return res, rec, runErr
+}
+
+// StopChatSession stops any running command in the chat's active sandbox.
+func (m *Manager) StopChatSession(ctx context.Context, chatSessionID, userID uuid.UUID, isAdmin bool) error {
+	sess, err := m.Queries.GetActiveAgentSandboxSessionByChat(ctx, chatSessionID)
+	if err != nil {
+		return err
+	}
+	if !isAdmin && sess.UserID != userID {
+		return fmt.Errorf("forbidden")
+	}
+	_ = m.Queries.SetAgentSandboxCancelRequested(ctx, db.SetAgentSandboxCancelRequestedParams{
+		ID:              sess.ID,
+		CancelRequested: true,
+	})
+	if sess.RuntimeID.Valid && sess.RuntimeID.String != "" {
+		_ = m.Runtime.CancelExec(ctx, sess.RuntimeID.String, "")
+	}
+	return nil
+}
+
+// CloseChatSession destroys the active sandbox container for a chat session (used for reset and close).
+func (m *Manager) CloseChatSession(ctx context.Context, chatSessionID, userID uuid.UUID, isAdmin bool, reason string) error {
+	unlock := m.lockChat(chatSessionID)
+	defer unlock()
+
+	sess, err := m.Queries.GetActiveAgentSandboxSessionByChat(ctx, chatSessionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !isAdmin && sess.UserID != userID {
+		return fmt.Errorf("forbidden")
+	}
+	return m.destroySessionUnlocked(ctx, sess, reason)
+}
+
+// CloseSessionByID destroys a sandbox session by its ID (admin action).
+func (m *Manager) CloseSessionByID(ctx context.Context, sessionID uuid.UUID, reason string) error {
+	sess, err := m.Queries.GetAgentSandboxSessionByID(ctx, sessionID)
+	if err != nil {
+		return err
+	}
+	unlock := m.lockChat(sess.ChatSessionID)
+	defer unlock()
+	return m.destroySessionUnlocked(ctx, sess, reason)
+}
+
+// EmergencyStop destroys all active sessions (globally if agentID == uuid.Nil, or for one agent).
+func (m *Manager) EmergencyStop(ctx context.Context, agentID uuid.UUID) (int, error) {
+	var sessions []db.GratiaAgentSandboxSession
+	var err error
+	if agentID == uuid.Nil {
+		sessions, err = m.Queries.ListActiveAgentSandboxSessions(ctx)
+	} else {
+		sessions, err = m.Queries.ListActiveAgentSandboxSessionsByAgent(ctx, agentID)
+	}
+	if err != nil {
+		return 0, err
+	}
+	closed := 0
+	for _, s := range sessions {
+		if err := m.CloseSessionByID(ctx, s.ID, "emergency_stop"); err == nil {
+			closed++
+		}
+	}
+	return closed, nil
+}
+
+func (m *Manager) destroySessionUnlocked(ctx context.Context, sess db.GratiaAgentSandboxSession, reason string) error {
+	slot := 0
+	if sess.Slot.Valid {
+		slot = int(sess.Slot.Int32)
+	}
+	if sess.RuntimeID.Valid && sess.RuntimeID.String != "" && m.Runtime.Enabled() {
+		if err := m.Runtime.Delete(ctx, sess.RuntimeID.String, slot); err != nil {
+			log.Printf("[workspace] delete runtime %s warning: %v", sess.RuntimeID.String, err)
+		}
+	}
+	if err := m.Queries.CloseAgentSandboxSession(ctx, db.CloseAgentSandboxSessionParams{
+		ID:          sess.ID,
+		Status:      "closed",
+		CloseReason: pgtype.Text{String: reason, Valid: reason != ""},
+	}); err != nil {
+		return err
+	}
+	cfg := ParseConfig(sess.ConfigSnapshot)
+	metrics.AddAgentSandboxActive(cfg.Template, sess.Runtime, -1)
+	audit.Record(ctx, m.Queries, audit.Event{
+		Action:       "agent_sandbox.session_closed",
+		ResourceType: "agent_sandbox_session",
+		ResourceID:   sess.ID.String(),
+		Summary:      "Closed sandbox session: " + reason,
+	})
+	return nil
+}
+
+func (m *Manager) upsertCommandRecord(ctx context.Context, sessionID uuid.UUID, rec CommandRecord) {
+	sess, err := m.Queries.GetAgentSandboxSessionByID(ctx, sessionID)
+	if err != nil {
+		return
+	}
+	var list []CommandRecord
+	if len(sess.Commands) > 0 {
+		_ = json.Unmarshal(sess.Commands, &list)
+	}
+	updated := false
+	for i := range list {
+		if list[i].ID == rec.ID {
+			list[i] = rec
+			updated = true
+			break
+		}
+	}
+	if !updated {
+		list = append(list, rec)
+		if len(list) > maxCommandHistory {
+			list = list[len(list)-maxCommandHistory:]
+		}
+	}
+	if b, err := json.Marshal(list); err == nil {
+		_ = m.Queries.UpdateAgentSandboxSessionCommands(ctx, db.UpdateAgentSandboxSessionCommandsParams{
+			ID:       sessionID,
+			Commands: b,
+		})
+	}
+}
+
+// StartReaper runs startup orphan reconciliation and a 1-minute loop (guarded by PG advisory lock)
+// that reaps idle/expired sandboxes and 30-day expired artifacts.
+func (m *Manager) StartReaper(ctx context.Context) {
+	go func() {
+		m.runReapCycle(ctx, true)
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				m.runReapCycle(ctx, false)
+			}
+		}
+	}()
+}
+
+func (m *Manager) runReapCycle(ctx context.Context, reconcileOrphans bool) {
+	if m.Pool == nil || m.Queries == nil {
+		return
+	}
+	conn, err := m.Pool.Acquire(ctx)
+	if err != nil {
+		return
+	}
+	defer conn.Release()
+
+	var locked bool
+	if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", reaperAdvisoryLockKey).Scan(&locked); err != nil || !locked {
+		return
+	}
+	defer func() {
+		_, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", reaperAdvisoryLockKey)
+	}()
+
+	gs := m.LoadSettings(ctx)
+	// 1. Reap idle & max-TTL sessions.
+	expired, err := m.Queries.ListExpiredAgentSandboxSessions(ctx, int32(gs.DefaultIdleMinutes*60))
+	if err == nil {
+		for _, s := range expired {
+			reason := "idle_timeout"
+			if s.ExpiresAt.Valid && !s.ExpiresAt.Time.After(time.Now().UTC()) {
+				reason = "max_ttl"
+			}
+			_ = m.CloseSessionByID(ctx, s.ID, reason)
+		}
+	}
+
+	// 2. Startup orphan reconciliation: remove labeled agent-sandbox containers with no active DB session.
+	if reconcileOrphans && m.Runtime != nil && m.Runtime.Enabled() {
+		if live, lerr := m.Runtime.List(ctx); lerr == nil {
+			active, _ := m.Queries.ListActiveAgentSandboxSessions(ctx)
+			activeRT := map[string]bool{}
+			for _, s := range active {
+				if s.RuntimeID.Valid {
+					activeRT[s.RuntimeID.String] = true
+				}
+			}
+			for _, w := range live {
+				if !activeRT[w.RuntimeID] {
+					log.Printf("[workspace/reaper] removing orphan container %s (slot %d)", w.RuntimeID, w.Slot)
+					_ = m.Runtime.Delete(ctx, w.RuntimeID, w.Slot)
+				}
+			}
+		}
+	}
+
+	// 3. Delete expired artifacts (30-day retention).
+	expiredArts, err := m.Queries.ListExpiredAgentSandboxArtifacts(ctx, 100)
+	if err == nil {
+		for _, art := range expiredArts {
+			if storage.Default().Enabled() && art.StorageKey != "" {
+				_ = storage.Default().Delete(ctx, art.StorageKey)
+			}
+			_ = m.Queries.DeleteAgentSandboxArtifact(ctx, art.ID)
+		}
+	}
+}
+
+var secretRedactors = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)(bearer\s+)[a-z0-9._\-]{12,}`),
+	regexp.MustCompile(`\b(sk-[a-zA-Z0-9_\-]{16,}|ghp_[a-zA-Z0-9]{20,}|github_pat_[a-zA-Z0-9_]{20,}|xox[baprs]-[a-zA-Z0-9\-]{10,})\b`),
+}
+
+func redactSecrets(s string) string {
+	for _, re := range secretRedactors {
+		s = re.ReplaceAllString(s, "[REDACTED]")
+	}
+	return s
+}
+
+func truncateStr(s string, max int) string {
+	if max <= 0 || len(s) <= max {
+		return s
+	}
+	return s[:max] + "…"
+}

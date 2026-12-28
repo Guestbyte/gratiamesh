@@ -17,6 +17,7 @@ import (
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
+	"gratia/internal/sandbox/workspace"
 	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
@@ -190,7 +191,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Durable HITL cannot block a sync request; force async when policy can park.
-	forceAsync := req.Async || guardrails.HITLEnabled(agent.ToolHitl)
+	forceAsync := req.Async || guardrails.HITLEnabled(agent.ToolHitl) || workspace.IsEnabled(agent.SandboxConfig)
 	if forceAsync {
 		if sse && !req.Async {
 			// Drop stream when auto-promoting to async for HITL.

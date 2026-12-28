@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-28
+
+### Features
+
+- feat(agent-sandbox): Phase 1 MVP ephemeral Linux workspace sandboxes per user & conversation (`internal/sandbox/workspace`, Docker via `sandbox-operator` `/v1/workspaces/*` and Kubernetes in `gratia-agent-sandboxes`, no network, non-root `10001:10001`, RO rootfs, 0.5 CPU / 512 MB RAM / 512 MB disk)
+- feat(agent-sandbox): 5 dynamic agent tools (`sandbox_exec`, `sandbox_read_file`, `sandbox_write_file`, `sandbox_list_files`, `sandbox_publish_artifact`) with deterministic HITL risk classifier (`balanced` / `strict`), `DataHydrator` (attachments including Parquet/ZIP, My Documents, Knowledge ACL, Data Products RLS + PII masking), and `ArtifactPublisher` (SeaweedFS, 30-day retention, safe attachment headers)
+- feat(agent-sandbox): migration `00139_agent_workspace_sandbox.sql`, `sandboxes.agent_enable` RBAC permission, `agentversions` snapshotting, `configbundle` export/import (imported disabled), reaper with PG advisory lock, mandatory audit, and Prometheus metrics
+- feat(ui): Agent Workspace Sandbox editor in **Build → Agents**, **Entornos de agentes** admin tab & emergency stop in **Build → Sandboxes**, and **Entorno y archivos** panel + HITL approval actions in **Product → Chat**
+
 ## [0.39.2] - 2026-12-28
 
 ### Fixes

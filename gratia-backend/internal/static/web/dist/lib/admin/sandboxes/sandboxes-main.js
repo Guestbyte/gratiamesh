@@ -3,7 +3,33 @@
   window.g2SandboxesMainPart = function () {
     return {
     runtimeContract: null,
-    sandboxes: [],
+    activeTab: 'mcp',
+      agentSb: { runtime_enabled: false, runtime_name: 'none', active_count: 0, settings: { enabled: false, emergency_stop: false, max_concurrent: 2, max_per_user: 1, default_idle_minutes: 15, max_ttl_minutes: 60 }, sessions: [] },
+      async loadAgentSandboxes() {
+        try {
+          const r = await fetch('/api/v1/admin/agent-sandboxes', { credentials: 'include' });
+          if (r.ok) {
+            const d = await r.json();
+            this.agentSb = { runtime_enabled: !!d.runtime_enabled, runtime_name: d.runtime_name || 'none', active_count: d.active_count || 0, settings: d.settings || this.agentSb.settings, sessions: d.sessions || [] };
+          }
+        } catch (_) {}
+      },
+      async saveAgentSandboxSettings() {
+        const r = await fetch('/api/v1/admin/agent-sandboxes/settings', {
+          method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.agentSb.settings),
+        });
+        if (r.ok) { await this.loadAgentSandboxes(); }
+      },
+      async toggleAgentSbEmergencyStop() {
+        this.agentSb.settings.emergency_stop = !this.agentSb.settings.emergency_stop;
+        await this.saveAgentSandboxSettings();
+      },
+      async closeAgentSandboxSession(id) {
+        const r = await fetch('/api/v1/admin/agent-sandboxes/' + encodeURIComponent(id), { method: 'DELETE', credentials: 'include' });
+        if (r.ok) { await this.loadAgentSandboxes(); }
+      },
+      sandboxes: [],
     mcpServers: [],
     agents: [],
     tools: [],

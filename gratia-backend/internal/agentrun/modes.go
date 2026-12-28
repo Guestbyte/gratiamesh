@@ -13,7 +13,10 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
 	"gratia/internal/hitlgate"
+	"gratia/internal/metrics"
 	"gratia/internal/observability"
+	"gratia/internal/sandbox/workspace"
+	"time"
 	"gratia/internal/runtimeconfig"
 
 	"github.com/cloudwego/eino/schema"
@@ -23,6 +26,24 @@ import (
 
 func approveTool(queries *db.Queries, agent db.GratiaAgent, runID, sessionID uuid.UUID) func(context.Context, string, string, string, string) error {
 	return func(ctx context.Context, name, tier, args, toolCallID string) error {
+		if workspace.IsSandboxTool(name) {
+			cfg := workspace.ParseConfig(agent.SandboxConfig)
+			dec, reason := workspace.ClassifyToolCall(cfg.ApprovalMode, name, args)
+			switch dec {
+			case workspace.DecisionBlock:
+				metrics.IncAgentSandboxApproval(cfg.ApprovalMode, "blocked")
+				return fmt.Errorf("sandbox policy blocked %s: %s", name, reason)
+			case workspace.DecisionApprove:
+				metrics.IncAgentSandboxApproval(cfg.ApprovalMode, "pending")
+				err := hitlgate.ParkMandatory(ctx, queries, agent, runID, name, "mutating", args, toolCallID, sessionID.String(), 15*time.Minute)
+				if hitlgate.IsParked(err) {
+					return agents.ErrToolParked
+				}
+				return err
+			default:
+				return nil
+			}
+		}
 		err := hitlgate.Park(ctx, queries, agent, runID, name, tier, args, toolCallID, sessionID.String())
 		if hitlgate.IsParked(err) {
 			return agents.ErrToolParked

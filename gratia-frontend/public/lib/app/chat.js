@@ -24,6 +24,9 @@
         citationOpen: {},
         dragOver: false,
         exportOpen: false,
+        sandboxOpen: false,
+        sandboxData: { session: null, commands: [], artifacts: [], workspace_files: [], data_files: [], pending_approvals: [] },
+        sandboxTimer: null,
         aborter: null,
         userName: '…',
         userEmail: '',
@@ -921,6 +924,44 @@
           if (files.length && !this.busy) this.uploadFiles(files);
         },
         toggleExport() { this.exportOpen = !this.exportOpen; },
+        toggleSandboxPanel() {
+          this.sandboxOpen = !this.sandboxOpen;
+          if (this.sandboxOpen) {
+            this.loadSandboxState();
+            if (!this.sandboxTimer) {
+              this.sandboxTimer = setInterval(() => {
+                if (this.sandboxOpen && this.sessionId) this.loadSandboxState();
+              }, 2000);
+            }
+          } else if (this.sandboxTimer) {
+            clearInterval(this.sandboxTimer);
+            this.sandboxTimer = null;
+          }
+        },
+        async loadSandboxState() {
+          if (!this.sessionId) return;
+          try {
+            const r = await fetch('/api/v1/chat/sessions/' + encodeURIComponent(this.sessionId) + '/sandbox', { credentials: 'include' });
+            if (r.ok) this.sandboxData = await r.json();
+          } catch (_) {}
+        },
+        async sandboxAction(action) {
+          if (!this.sessionId) return;
+          const url = action === 'stop'
+            ? '/api/v1/chat/sessions/' + encodeURIComponent(this.sessionId) + '/sandbox/stop'
+            : '/api/v1/chat/sessions/' + encodeURIComponent(this.sessionId) + '/sandbox/reset';
+          const body = action === 'close' ? JSON.stringify({ action: 'close' }) : '{}';
+          await fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body });
+          await this.loadSandboxState();
+        },
+        async decideSandboxApproval(hid, decision) {
+          if (!this.sessionId) return;
+          await fetch('/api/v1/chat/sessions/' + encodeURIComponent(this.sessionId) + '/sandbox/approvals/' + encodeURIComponent(hid), {
+            method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ decision }),
+          });
+          await this.loadSandboxState();
+        },
         doExport(format) { this.exportOpen = false; this.exportThread(format); },
 
         logout() {

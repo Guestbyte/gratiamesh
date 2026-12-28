@@ -19,7 +19,7 @@ SET draft_config = NULL,
     draft_saved_by = NULL,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center, sandbox_config
 `
 
 func (q *Queries) ClearAgentDraftConfig(ctx context.Context, id uuid.UUID) (GratiaAgent, error) {
@@ -67,6 +67,7 @@ func (q *Queries) ClearAgentDraftConfig(ctx context.Context, id uuid.UUID) (Grat
 		&i.OutputSchema,
 		&i.RequireLiteralQuotes,
 		&i.CostCenter,
+		&i.SandboxConfig,
 	)
 	return i, err
 }
@@ -278,7 +279,7 @@ const setAgentLiveVersionNumber = `-- name: SetAgentLiveVersionNumber :one
 UPDATE gratia.agents
 SET live_version_number = $2
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center, sandbox_config
 `
 
 type SetAgentLiveVersionNumberParams struct {
@@ -331,6 +332,7 @@ func (q *Queries) SetAgentLiveVersionNumber(ctx context.Context, arg SetAgentLiv
 		&i.OutputSchema,
 		&i.RequireLiteralQuotes,
 		&i.CostCenter,
+		&i.SandboxConfig,
 	)
 	return i, err
 }
@@ -342,7 +344,7 @@ SET draft_config = $2::jsonb,
     draft_saved_by = $3::uuid,
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center, sandbox_config
 `
 
 type UpdateAgentDraftConfigParams struct {
@@ -396,6 +398,7 @@ func (q *Queries) UpdateAgentDraftConfig(ctx context.Context, arg UpdateAgentDra
 		&i.OutputSchema,
 		&i.RequireLiteralQuotes,
 		&i.CostCenter,
+		&i.SandboxConfig,
 	)
 	return i, err
 }
@@ -417,9 +420,10 @@ SET name = $2,
     reasoning_effort = $14::text,
     context_policy = COALESCE($15::jsonb, context_policy),
     orchestration_config = COALESCE($16::jsonb, orchestration_config),
+    sandbox_config = COALESCE($17::jsonb, '{"enabled":false}'::jsonb),
     updated_at = now()
 WHERE id = $1
-RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center
+RETURNING id, indicator, name, agent_type, llm_provider_id, system_prompt, enabled, avatar_url, knowledge_ids, chat_memory_limit, created_at, updated_at, llm_id, description, temperature, avatar_storage_key, orchestration_config, rag_mode, token_quota, run_budget, require_rag_citation, data_product_ids, glossary_ids, reasoning_effort, context_policy, eval_suite_id, draft_config, draft_saved_at, draft_saved_by, live_version_number, tool_hitl, pii_policy, sponsor_id, sponsor_inferred, sponsor_orphaned, stream_responses, show_execution_steps, tool_policy, output_schema, require_literal_quotes, cost_center, sandbox_config
 `
 
 type UpdateAgentLiveConfigParams struct {
@@ -439,6 +443,7 @@ type UpdateAgentLiveConfigParams struct {
 	ReasoningEffort      pgtype.Text   `db:"reasoning_effort" json:"reasoningEffort"`
 	ContextPolicy        []byte        `db:"context_policy" json:"contextPolicy"`
 	OrchestrationConfig  []byte        `db:"orchestration_config" json:"orchestrationConfig"`
+	SandboxConfig        []byte        `db:"sandbox_config" json:"sandboxConfig"`
 }
 
 // Applies a snapshot to the live row (publish / restore / legacy update).
@@ -462,6 +467,7 @@ func (q *Queries) UpdateAgentLiveConfig(ctx context.Context, arg UpdateAgentLive
 		arg.ReasoningEffort,
 		arg.ContextPolicy,
 		arg.OrchestrationConfig,
+		arg.SandboxConfig,
 	)
 	var i GratiaAgent
 	err := row.Scan(
@@ -506,6 +512,7 @@ func (q *Queries) UpdateAgentLiveConfig(ctx context.Context, arg UpdateAgentLive
 		&i.OutputSchema,
 		&i.RequireLiteralQuotes,
 		&i.CostCenter,
+		&i.SandboxConfig,
 	)
 	return i, err
 }

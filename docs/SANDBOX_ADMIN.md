@@ -308,3 +308,25 @@ make seed GRATIA_URL=https://gratiamesh.prod.local
 Requires `api.sandboxOperator.enabled: true` in `values-prod.yaml`. NetworkPolicy must allow kube-apiserver via `ipBlock` (node IP).
 
 See [`docs/PROD_LOCAL_SMOKE.md`](PROD_LOCAL_SMOKE.md).
+
+## Agent Linux Workspace Sandboxes (Phase 1 MVP, v0.40.0)
+
+In addition to admin-authored MCP runner sandboxes, GratiaMesh 0.40.0 supports ephemeral per-conversation Linux workspaces for agents (`agents.sandbox_config.enabled = true`).
+
+### Security & Isolation Defaults (MVP)
+- **Non-root:** UID/GID `10001:10001`, `--cap-drop=ALL`, `no-new-privileges:true`, read-only rootfs.
+- **No network:** `--network=none` in Docker; default deny-all `NetworkPolicy` in Kubernetes namespace `gratia-agent-sandboxes`.
+- **Resource limits:** `0.5 CPU`, `512 MB RAM` (no swap), `128 PIDs`, `/tmp` 64 MB tmpfs, `/workspace` 512 MB, `/data` 256 MB (read-only for the agent).
+- **Quotas (VPS default):** 2 concurrent workspaces globally, 1 per user, 15 min idle timeout, 60 min max TTL, 30-day artifact retention in SeaweedFS (1 GB cap).
+- **Templates:** `general` (`guestbyte/gratiamesh-agent-general:0.40.0`) and `python-data` (`guestbyte/gratiamesh-agent-python-data:0.40.0`).
+
+### Environment Variables
+- `GRATIA_SANDBOX_OPERATOR=docker|k8s` (must be set on both `api` and `worker` so HITL resume works).
+- `GRATIA_SANDBOX_OPERATOR_URL=http://sandbox-operator:8090` and `GRATIA_SANDBOX_OPERATOR_TOKEN`.
+- `GRATIA_AGENT_SANDBOX_ROOT=/var/lib/gratiamesh/agent-sandboxes` (mounted on `sandbox-operator`).
+- `GRATIA_AGENT_SANDBOX_IMAGE_GENERAL` and `GRATIA_AGENT_SANDBOX_IMAGE_PYTHON_DATA` (optional image/digest overrides).
+- `GRATIA_AGENT_SANDBOX_NAMESPACE=gratia-agent-sandboxes` (Kubernetes).
+
+### Admin Controls
+- **Build → Sandboxes → Entornos de agentes:** enable globally, adjust quotas, inspect/close active sessions, or trigger global **Emergency Stop** (`PUT /api/v1/admin/agent-sandboxes/settings`).
+- **RBAC:** enabling or expanding an agent's sandbox configuration requires `sandboxes.agent_enable`.

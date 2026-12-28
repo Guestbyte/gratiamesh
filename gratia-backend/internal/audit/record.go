@@ -27,10 +27,23 @@ type Event struct {
 }
 
 // Record inserts an audit event using the authenticated user from ctx when present.
-func Record(ctx context.Context, q *db.Queries, ev Event) {
+// RecordRequired inserts an audit event and returns any error so critical actions can fail closed.
+func RecordRequired(ctx context.Context, q *db.Queries, ev Event) error {
 	if q == nil || ev.Action == "" || ev.ResourceType == "" {
-		return
+		return nil
 	}
+	params := buildAuditParams(ctx, q, ev)
+	row, err := q.InsertAuditEvent(ctx, params)
+	if err != nil {
+		return err
+	}
+	if !ev.SkipOutbound {
+		webhooks.EmitAuditRecorded(ctx, row.ID, ev.Action, ev.ResourceType, ev.ResourceID, ev.ResourceName, ev.Summary)
+	}
+	return nil
+}
+
+func buildAuditParams(ctx context.Context, q *db.Queries, ev Event) db.InsertAuditEventParams {
 	params := db.InsertAuditEventParams{
 		Action:       ev.Action,
 		ResourceType: ev.ResourceType,
@@ -57,13 +70,13 @@ func Record(ctx context.Context, q *db.Queries, ev Event) {
 			}
 		}
 	}
-	row, err := q.InsertAuditEvent(ctx, params)
-	if err != nil {
-		log.Printf("audit: insert failed action=%s resource=%s/%s: %v", ev.Action, ev.ResourceType, ev.ResourceID, err)
-		return
-	}
-	if ev.SkipOutbound {
-		return
-	}
-	webhooks.EmitAuditRecorded(ctx, row.ID, ev.Action, ev.ResourceType, ev.ResourceID, ev.ResourceName, ev.Summary)
+	return params
 }
+
+// Record inserts an audit event using the authenticated user from ctx when present.
+func Record(ctx context.Context, q *db.Queries, ev Event) {
+	if err := RecordRequired(ctx, q, ev); err != nil {
+		log.Printf("audit: insert failed action=%s resource=%s/%s: %v", ev.Action, ev.ResourceType, ev.ResourceID, err)
+	}
+}
+

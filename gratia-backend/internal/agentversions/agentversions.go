@@ -52,6 +52,7 @@ type Snapshot struct {
 	ReasoningEffort      *string         `json:"reasoning_effort,omitempty"`
 	ContextPolicy        json.RawMessage `json:"context_policy,omitempty"`
 	OrchestrationConfig  json.RawMessage `json:"orchestration_config,omitempty"`
+	SandboxConfig        json.RawMessage `json:"sandbox_config,omitempty"`
 }
 
 // FieldChange is one field-level diff entry (plan §3.2).
@@ -107,6 +108,7 @@ func SnapshotFromAgent(a db.GratiaAgent) Snapshot {
 		ReasoningEffort:      textPtr(a.ReasoningEffort),
 		ContextPolicy:        rawJSON(a.ContextPolicy),
 		OrchestrationConfig:  rawJSON(a.OrchestrationConfig),
+		SandboxConfig:        rawJSON(a.SandboxConfig),
 	}
 	if a.LLMID.Valid {
 		id := a.LLMID.UUID
@@ -157,6 +159,7 @@ func liveParamsFromSnapshot(agentID uuid.UUID, snap Snapshot) db.UpdateAgentLive
 		ReasoningEffort:      pgText(snap.ReasoningEffort),
 		ContextPolicy:        jsonBytes(snap.ContextPolicy),
 		OrchestrationConfig:  jsonBytes(snap.OrchestrationConfig),
+		SandboxConfig:        jsonBytes(snap.SandboxConfig),
 	}
 	if snap.LLMID != nil {
 		p.LLMID = uuid.NullUUID{UUID: *snap.LLMID, Valid: true}
@@ -303,6 +306,7 @@ func Diff(from, to Snapshot) []FieldChange {
 		{"reasoning_effort", valEq(from.ReasoningEffort, to.ReasoningEffort), deref(from.ReasoningEffort), deref(to.ReasoningEffort)},
 		{"context_policy", jsonEq(from.ContextPolicy, to.ContextPolicy), jsonPreview(from.ContextPolicy), jsonPreview(to.ContextPolicy)},
 		{"orchestration_config", jsonEq(from.OrchestrationConfig, to.OrchestrationConfig), jsonPreview(from.OrchestrationConfig), jsonPreview(to.OrchestrationConfig)},
+		{"sandbox_config", jsonEq(from.SandboxConfig, to.SandboxConfig), jsonPreview(from.SandboxConfig), jsonPreview(to.SandboxConfig)},
 	}
 	out := make([]FieldChange, 0, len(checks))
 	for _, c := range checks {

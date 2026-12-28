@@ -82,6 +82,7 @@ func init() {
 			defaultOperator = op
 		}
 	}
+	initWorkspaceRuntime()
 }
 
 // Default returns the process-wide sandbox operator.
