@@ -138,6 +138,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(sandbox): add phase 3 gVisor runtime, custom image templates, scheduled routines, and Vault git proxy
 
+## [0.50.0] - 2026-12-29
+
+### Features
+
+- feat(catalog): add autonomous agent data products, durable S3 attachment archival, chat PDF text, and write HITL classification
+
 ## [Unreleased]
 
 ### Fixes
