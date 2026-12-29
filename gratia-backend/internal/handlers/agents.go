@@ -148,8 +148,8 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if err := workspace.ValidateInternetExclusion(sbCfg); err != nil {
-			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agent.ID.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
+		if err := workspace.ValidateNoContextLeak(ctx, queries, workspace.BindingsFromAgent(agent, sbCfg)); err != nil {
+			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agent.ID.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion", "error": err.Error()}})
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -439,8 +439,8 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		if err := workspace.ValidateInternetExclusion(nextCfg); err != nil {
-			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: id.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
+		if err := workspace.ValidateNoContextLeak(ctx, queries, workspace.BindingsFromAgent(agent, nextCfg)); err != nil {
+			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: id.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion", "error": err.Error()}})
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -452,6 +452,14 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 			if updated, serr := queries.SetAgentSandboxConfig(ctx, db.SetAgentSandboxConfigParams{ID: id, SandboxConfig: b}); serr == nil {
 				agent = updated
 			}
+		}
+	} else {
+		curCfg := workspace.ParseConfig(agent.SandboxConfig)
+		if err := workspace.ValidateNoContextLeak(ctx, queries, workspace.BindingsFromAgent(agent, curCfg)); err != nil {
+			// Revert sandbox network mode to none if private sources were added without updating sandbox_config.
+			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: id.String(), Summary: "Rejected update: agent has internet sandbox and private sources were added", Detail: map[string]any{"reason": "internet_private_sources_exclusion", "error": err.Error()}})
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
 		}
 	}
 

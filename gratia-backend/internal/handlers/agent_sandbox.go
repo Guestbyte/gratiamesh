@@ -16,6 +16,7 @@ import (
 	"gratia/internal/httpx"
 	"gratia/internal/metrics"
 	"gratia/internal/rbac"
+	"gratia/internal/sandbox/egressproxy"
 	"gratia/internal/sandbox/operator"
 	"gratia/internal/sandbox/workspace"
 	"gratia/internal/storage"
@@ -469,6 +470,14 @@ func AdminUpdateAgentSandboxSettings(w http.ResponseWriter, r *http.Request) {
 	mgr := workspace.DefaultManager(queries)
 	prev := mgr.LoadSettings(ctx)
 
+	if len(in.EgressAllowlist) > 0 {
+		normDomains, derr := egressproxy.NormalizeAllowlist(in.EgressAllowlist)
+		if derr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, derr.Error())
+			return
+		}
+		in.EgressAllowlist = normDomains
+	}
 	b, err := json.Marshal(in)
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid settings")
@@ -479,6 +488,9 @@ func AdminUpdateAgentSandboxSettings(w http.ResponseWriter, r *http.Request) {
 	if _, err := queries.UpdateAgentSandboxSettings(ctx, normBytes); err != nil {
 		httpx.WriteInternalError(w, "handlers/agent_sandbox", err)
 		return
+	}
+	if mgr.EgressClient != nil {
+		_ = mgr.EgressClient.SyncAllowlist(ctx, norm.EgressAllowlist)
 	}
 
 	closedCount := 0

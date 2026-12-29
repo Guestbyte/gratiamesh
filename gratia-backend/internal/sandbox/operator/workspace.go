@@ -36,6 +36,7 @@ type WorkspaceCreateInput struct {
 	Image       string `json:"image"`
 	Slot        int    `json:"slot"`
 	NetworkMode string `json:"network_mode,omitempty"` // "none" (default) or "internet"
+	ProxyURL    string `json:"proxy_url,omitempty"`    // forward HTTP/CONNECT proxy URL when NetworkMode == "internet"
 	CPULimit    string `json:"cpu_limit,omitempty"`
 	MemoryLimit string `json:"memory_limit,omitempty"`
 	TTLSeconds  int    `json:"ttl_seconds,omitempty"`

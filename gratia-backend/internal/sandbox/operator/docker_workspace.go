@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"net/url"
 	"syscall"
 	"time"
 
@@ -28,6 +29,8 @@ const (
 	envAgentSandboxDockerNetwork   = "GRATIA_AGENT_SANDBOX_DOCKER_NETWORK"
 	defaultAgentSandboxDockerNet   = "gratiamesh_agent_sandbox_web"
 	defaultAgentSandboxBridgeIface = "br-gratia-asb"
+	envAgentSandboxProxyURL        = "GRATIA_AGENT_SANDBOX_PROXY_URL"
+	defaultAgentSandboxProxyURL    = "http://egress-proxy:3128"
 )
 
 type dockerWorkspaceRuntime struct {
@@ -58,10 +61,10 @@ func (d *dockerWorkspaceRuntime) ensureInternetNetwork(ctx context.Context) erro
 		return nil
 	}
 	_, err := d.cli.NetworkCreate(ctx, d.webNetwork, network.CreateOptions{
-		Driver: "bridge",
+		Driver:   "bridge",
+		Internal: true,
 		Options: map[string]string{
-			"com.docker.network.bridge.name":       defaultAgentSandboxBridgeIface,
-			"com.docker.network.bridge.enable_icc": "false",
+			"com.docker.network.bridge.name": defaultAgentSandboxBridgeIface,
 		},
 	})
 	if err != nil {
@@ -659,8 +662,17 @@ func buildDockerWorkspaceSpec(in WorkspaceCreateInput, wsDir, dataDir, webNetwor
 	var netCfg *network.NetworkingConfig
 	if netMode == "internet" {
 		hostCfg.NetworkMode = container.NetworkMode(webNetwork)
-		// Public resolvers prevent leaking or resolving internal Docker/host names.
-		hostCfg.DNS = []string{"1.1.1.1", "8.8.8.8"}
+		proxyURL := resolveWorkspaceProxyURL(in.ProxyURL, in.SessionID)
+		if proxyURL != "" {
+			cfg.Env = append(cfg.Env,
+				"HTTP_PROXY="+proxyURL,
+				"HTTPS_PROXY="+proxyURL,
+				"http_proxy="+proxyURL,
+				"https_proxy="+proxyURL,
+				"NO_PROXY=localhost,127.0.0.1",
+				"no_proxy=localhost,127.0.0.1",
+			)
+		}
 		netCfg = &network.NetworkingConfig{
 			EndpointsConfig: map[string]*network.EndpointSettings{
 				webNetwork: {},
@@ -668,4 +680,26 @@ func buildDockerWorkspaceSpec(in WorkspaceCreateInput, wsDir, dataDir, webNetwor
 		}
 	}
 	return cfg, hostCfg, netCfg, nil
+}
+
+func resolveWorkspaceProxyURL(override, sessionID string) string {
+	raw := strings.TrimSpace(override)
+	if raw == "" {
+		raw = strings.TrimSpace(os.Getenv(envAgentSandboxProxyURL))
+	}
+	if raw == "" {
+		raw = defaultAgentSandboxProxyURL
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return raw
+	}
+	if u.User == nil && strings.TrimSpace(sessionID) != "" {
+		short := sanitizeCommandID(sessionID)
+		if len(short) > 16 {
+			short = short[:16]
+		}
+		u.User = url.UserPassword("sess-"+short, "x")
+	}
+	return u.String()
 }

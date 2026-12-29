@@ -59,6 +59,9 @@ func (k *k8sWorkspaceRuntime) Create(ctx context.Context, in WorkspaceCreateInpu
 	if strings.TrimSpace(in.Image) == "" {
 		return "", fmt.Errorf("image required")
 	}
+	if normalizeWorkspaceNetworkMode(in.NetworkMode) == "internet" {
+		return "", fmt.Errorf("sandbox internet egress allowlist is only supported on Docker runtime (not Kubernetes)")
+	}
 	pod := buildK8sWorkspacePod(k.namespace, in)
 	podName := pod.Name
 

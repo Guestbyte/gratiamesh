@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"gratia/internal/sandbox/egressproxy"
 )
 
 const (
@@ -64,6 +66,7 @@ type GlobalSettings struct {
 	Enabled                  bool              `json:"enabled"`
 	EmergencyStop            bool              `json:"emergency_stop"`
 	InternetEnabled          bool              `json:"internet_enabled"`
+	EgressAllowlist          []string          `json:"egress_allowlist,omitempty"`
 	MaxConcurrent            int               `json:"max_concurrent"`
 	MaxPerUser               int               `json:"max_per_user"`
 	DefaultIdleMinutes       int               `json:"default_idle_minutes"`
@@ -83,6 +86,7 @@ func DefaultGlobalSettings() GlobalSettings {
 		Enabled:                  false,
 		EmergencyStop:            false,
 		InternetEnabled:          false,
+		EgressAllowlist:          egressproxy.DefaultAllowlist(),
 		MaxConcurrent:            2,
 		MaxPerUser:               1,
 		DefaultIdleMinutes:       15,

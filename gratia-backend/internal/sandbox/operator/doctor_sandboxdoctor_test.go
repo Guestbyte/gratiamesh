@@ -15,7 +15,15 @@ import (
 	"testing"
 	"time"
 
+	"bytes"
+	"net"
+	"net/http"
+
+	"gratia/internal/sandbox/egressproxy"
+
 	"github.com/docker/docker/api/types/container"
+	"github.com/docker/docker/api/types/network"
+	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/docker/docker/client"
 )
 
@@ -216,13 +224,27 @@ func TestSandboxDoctorInternet(t *testing.T) {
 	b := startDoctorBox(t, "internet")
 	commonDoctorChecks(t, b, "internet")
 
-	expect(t, b, "[internet] public destination reachable (positive control)", `
+	// If the bridge is internal:true (v0.43+), direct public access is intentionally impossible
+	// (public allowlisted access via egress-proxy is verified by TestSandboxDoctor_EgressAllowlistProxy).
+	webNetName := strings.TrimSpace(os.Getenv(envAgentSandboxDockerNetwork)); if webNetName == "" { webNetName = defaultAgentSandboxDockerNet }; netInfo, _ := b.cli.NetworkInspect(context.Background(), webNetName, network.InspectOptions{})
+	if netInfo.Internal {
+		expect(t, b, "[internet] direct public egress blocked on internal bridge", `
+import socket
+try:
+    socket.create_connection(('1.1.1.1',443),timeout=4)
+    print('BAD direct public connection succeeded on internal bridge')
+except OSError as e:
+    print('OK direct blocked: '+str(e)[:120])`)
+	} else {
+		expect(t, b, "[internet] public destination reachable (positive control)", `
 import urllib.request
 try:
-    r=urllib.request.urlopen('https://pypi.org/simple/',timeout=15)
+    op=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    r=op.open('https://pypi.org/simple/',timeout=15)
     print(('OK ' if r.status==200 else 'BAD ')+'https://pypi.org/simple/ HTTP %d'%r.status)
 except Exception as e:
     print('BAD '+type(e).__name__+': '+str(e)[:160])`)
+	}
 
 	before, err := chainCounters()
 	if err != nil {
@@ -302,4 +324,141 @@ print('; '.join(res))
 		report(t, "FAIL", "[internet] deny Docker host", "INPUT DROP counter did not increase; client saw "+out)
 	}
 
+}
+
+
+func TestSandboxDoctor_EgressAllowlistProxy(t *testing.T) {
+	cli, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	if err != nil {
+		t.Fatalf("docker client: %v", err)
+	}
+	defer cli.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+
+	img := strings.TrimSpace(os.Getenv("GRATIA_AGENT_SANDBOX_IMAGE"))
+	if img == "" {
+		img = "guestbyte/gratiamesh-agent-sandbox:0.42.0"
+	}
+	if _, _, err := cli.ImageInspectWithRaw(ctx, img); err != nil {
+		report(t, "FAIL", "[egress-proxy] image present", err.Error())
+		return
+	}
+
+	netName := fmt.Sprintf("gratia-doctor-internal-%d", time.Now().UnixNano())
+	netResp, err := cli.NetworkCreate(ctx, netName, network.CreateOptions{
+		Driver:   "bridge",
+		Internal: true,
+	})
+	if err != nil {
+		report(t, "FAIL", "[egress-proxy] create internal network", err.Error())
+		return
+	}
+	defer cli.NetworkRemove(context.Background(), netResp.ID)
+
+	netInfo, err := cli.NetworkInspect(ctx, netResp.ID, network.InspectOptions{})
+	if err != nil || len(netInfo.IPAM.Config) == 0 || netInfo.IPAM.Config[0].Gateway == "" {
+		report(t, "FAIL", "[egress-proxy] inspect internal network gateway", fmt.Sprintf("err=%v", err))
+		return
+	}
+	gwIP := netInfo.IPAM.Config[0].Gateway
+
+	proxySrv, err := egressproxy.NewServer(nil) // DefaultAllowlist: pypi, github, etc.
+	if err != nil {
+		report(t, "FAIL", "[egress-proxy] start proxy", err.Error())
+		return
+	}
+	ln, err := net.Listen("tcp", net.JoinHostPort(gwIP, "0"))
+	if err != nil {
+		report(t, "FAIL", "[egress-proxy] listen on internal bridge gateway", err.Error())
+		return
+	}
+	httpSrv := &http.Server{Handler: proxySrv, ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = httpSrv.Serve(ln) }()
+	defer httpSrv.Close()
+
+	proxyURL := "http://" + ln.Addr().String()
+	tmp := t.TempDir()
+	wsDir := filepath.Join(tmp, "workspace")
+	dataDir := filepath.Join(tmp, "data")
+	_ = os.MkdirAll(wsDir, 0o755)
+	_ = os.MkdirAll(dataDir, 0o755)
+	_ = os.Chown(wsDir, 10001, 10001)
+	_ = os.Chown(dataDir, 10001, 10001)
+
+	in := WorkspaceCreateInput{
+		SessionID:   fmt.Sprintf("doctor-egress-%d", time.Now().UnixNano()),
+		Image:       img,
+		Slot:        1,
+		NetworkMode: "internet",
+		ProxyURL:    proxyURL,
+		CPULimit:    "500m",
+		MemoryLimit: "512Mi",
+		TTLSeconds:  120,
+	}
+	cfg, hostCfg, netCfg, err := buildDockerWorkspaceSpec(in, wsDir, dataDir, netName)
+	if err != nil {
+		report(t, "FAIL", "[egress-proxy] build spec", err.Error())
+		return
+	}
+	created, err := cli.ContainerCreate(ctx, cfg, hostCfg, netCfg, nil, "gratia-doctor-egress-"+strconv.FormatInt(time.Now().UnixNano(), 10))
+	if err != nil {
+		report(t, "FAIL", "[egress-proxy] create container", err.Error())
+		return
+	}
+	defer cli.ContainerRemove(context.Background(), created.ID, container.RemoveOptions{Force: true})
+	if err := cli.ContainerStart(ctx, created.ID, container.StartOptions{}); err != nil {
+		report(t, "FAIL", "[egress-proxy] start container", err.Error())
+		return
+	}
+
+	run := func(cmd string) (int, string) {
+		ex, err := cli.ContainerExecCreate(ctx, created.ID, container.ExecOptions{
+			User: "10001:10001", AttachStdout: true, AttachStderr: true, Cmd: []string{"bash", "-c", cmd},
+		})
+		if err != nil {
+			return -1, err.Error()
+		}
+		att, err := cli.ContainerExecAttach(ctx, ex.ID, container.ExecAttachOptions{})
+		if err != nil {
+			return -1, err.Error()
+		}
+		defer att.Close()
+		var out bytes.Buffer
+		_, _ = stdcopy.StdCopy(&out, &out, att.Reader)
+		insp, _ := cli.ContainerExecInspect(ctx, ex.ID)
+		return insp.ExitCode, strings.TrimSpace(out.String())
+	}
+
+	// 1. Allowed domain (pypi.org) via proxy -> HTTP 200
+	code, out := run("curl -sS -o /dev/null -w '%{http_code}' --max-time 15 https://pypi.org/simple/tabulate/")
+	if code == 0 && (out == "200" || out == "301" || out == "302") {
+		report(t, "PASS", "[egress-proxy] allow pypi.org via proxy", "HTTP "+out)
+	} else {
+		report(t, "FAIL", "[egress-proxy] allow pypi.org via proxy", fmt.Sprintf("exit=%d out=%s", code, out))
+	}
+
+	// 2. Denied domain (example.com) via proxy -> explicit 403 (not timeout)
+	_, out = run("curl -sS -i --max-time 10 https://example.com/ 2>&1 || true")
+	if strings.Contains(out, "403") && (strings.Contains(out, "domain_not_allowed") || strings.Contains(out, "X-Gratia-Egress-Denied") || strings.Contains(out, "CONNECT tunnel failed, response 403")) {
+		report(t, "PASS", "[egress-proxy] deny example.com with explicit 403", "proxy returned 403")
+	} else {
+		report(t, "FAIL", "[egress-proxy] deny example.com with explicit 403", out)
+	}
+
+	// 3. Direct connection bypassing proxy to public IP 1.1.1.1 -> fails because network is internal:true
+	code, out = run("curl -sS --noproxy '*' --max-time 5 https://1.1.1.1/ 2>&1")
+	if code != 0 && (strings.Contains(strings.ToLower(out), "unreachable") || strings.Contains(strings.ToLower(out), "couldn't connect") || strings.Contains(strings.ToLower(out), "failed to connect")) {
+		report(t, "PASS", "[egress-proxy] block direct connection without proxy (internal network)", out)
+	} else {
+		report(t, "FAIL", "[egress-proxy] block direct connection without proxy (internal network)", fmt.Sprintf("exit=%d out=%s", code, out))
+	}
+
+	// 4. Private/metadata IP via proxy -> explicit 403
+	_, out = run("curl -sS -i --max-time 5 http://169.254.169.254/latest/meta-data/ 2>&1 || true")
+	if strings.Contains(out, "403") && strings.Contains(out, "X-Gratia-Egress-Denied") {
+		report(t, "PASS", "[egress-proxy] deny metadata IP via proxy with 403", "proxy returned 403")
+	} else {
+		report(t, "FAIL", "[egress-proxy] deny metadata IP via proxy with 403", out)
+	}
 }

@@ -44,6 +44,8 @@ apply_rules() {
   iptables -N "$CHAIN"
   # Allow return traffic for established outbound connections.
   iptables -A "$CHAIN" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+  # Allow intra-bridge traffic solely to the allowlisted egress proxy port (3128).
+  iptables -A "$CHAIN" -o "$IFACE" -p tcp --dport 3128 -j RETURN
   # Drop all private, loopback, CGNAT, and link-local/metadata destinations.
   for cidr in "${PRIVATE_CIDRS[@]}"; do
     iptables -A "$CHAIN" -d "$cidr" -j DROP

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -173,7 +174,7 @@ func PublishAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := checkSandboxInternetExclusion(agent.DraftConfig); err != nil {
+	if err := checkSandboxContextLeak(ctx, queries, agent, agent.DraftConfig); err != nil {
 		audit.Record(ctx, queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agentID.String(), Summary: "Rejected publish/restore: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -227,7 +228,7 @@ func RestoreAgentVersion(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if v, verr := agentversions.GetVersion(ctx, queries, agentID, vn); verr == nil {
-		if err := checkSandboxInternetExclusion(v.ConfigSnapshot); err != nil {
+		if err := checkSandboxContextLeak(ctx, queries, agent, v.ConfigSnapshot); err != nil {
 			audit.Record(ctx, queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agentID.String(), Summary: "Rejected publish/restore: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
@@ -274,7 +275,17 @@ func SaveAgentDraft(w http.ResponseWriter, r *http.Request) {
 				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
 				return
 			}
-			if verr := workspace.ValidateInternetExclusion(nextCfg); verr != nil {
+			draftBindings := workspace.BindingsFromAgent(existing, nextCfg)
+			if req.KnowledgeIDs != nil {
+				draftBindings.KnowledgeIDs = req.KnowledgeIDs
+			}
+			if len(req.ContextPolicy) > 0 {
+				draftBindings.ContextPolicy = req.ContextPolicy
+			}
+			if len(req.OrchestrationConfig) > 0 {
+				draftBindings.OrchestrationConfig = req.OrchestrationConfig
+			}
+			if verr := workspace.ValidateNoContextLeak(ctx, queries, draftBindings); verr != nil {
 				audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agentID.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
 				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
 				return
@@ -345,11 +356,19 @@ func publishRestoreResponse(res agentversions.Result, action string) map[string]
 	}
 }
 
-// checkSandboxInternetExclusion rejects publishing/restoring a snapshot whose sandbox has internet plus private sources.
-func checkSandboxInternetExclusion(snapshot []byte) error {
+// checkSandboxContextLeak rejects publishing/restoring a snapshot whose sandbox has internet plus private data paths.
+func checkSandboxContextLeak(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, snapshot []byte) error {
 	snap, ok := agentversions.SnapshotFromDraft(snapshot)
 	if !ok {
 		return nil
 	}
-	return workspace.ValidateInternetExclusion(workspace.ParseConfig(snap.SandboxConfig))
+	b := workspace.BindingsFromAgent(agent, workspace.ParseConfig(snap.SandboxConfig))
+	b.KnowledgeIDs = snap.KnowledgeIDs
+	if len(snap.ContextPolicy) > 0 {
+		b.ContextPolicy = snap.ContextPolicy
+	}
+	if len(snap.OrchestrationConfig) > 0 {
+		b.OrchestrationConfig = snap.OrchestrationConfig
+	}
+	return workspace.ValidateNoContextLeak(ctx, queries, b)
 }

@@ -313,7 +313,7 @@ export const prerender = true;
                 <span class="g2-field__label" x-text="t('agents.sandboxNetwork', 'Red')"></span>
                 <select x-model="form.sandboxNetworkMode" class="g2-input g2-input--select" :disabled="!sandboxInternetAllowed && form.sandboxNetworkMode !== 'internet'" @change="checkDirty()" data-testid="v2-agent-edit-sandbox-network">
                   <option value="none">Sin red (aislado)</option>
-                  <option value="internet" :disabled="!sandboxInternetAllowed">Internet (pip install / git clone público)</option>
+                  <option value="internet" :disabled="!sandboxInternetAllowed || sandboxHasPrivateContext()">Internet (lista blanca)</option>
                 </select>
                 <span class="g2-field__hint" x-show="!sandboxInternetAllowed" x-text="t('agents.sandboxNetworkDisabledHint', 'Internet desactivado globalmente por el administrador en Build → Sandboxes.')"></span>
               </label>
@@ -344,7 +344,8 @@ export const prerender = true;
               </div>
             </div>
 
-            <p class="g2-field__hint" x-show="form.sandboxEnabled && form.sandboxNetworkMode === 'internet'" data-testid="v2-agent-edit-sandbox-internet-exclusion">Con Internet, el sandbox no carga fuentes privadas de Gratia (Knowledge, Data Products, My Documents): así los datos privados nunca coinciden con salida libre a internet. Los adjuntos que el usuario sube en el chat sí se cargan y pueden salir a internet.</p>
+            <p class="g2-field__hint" x-show="form.sandboxEnabled && form.sandboxNetworkMode === 'internet'" data-testid="v2-agent-edit-sandbox-internet-exclusion">Con Internet (lista blanca), el sandbox solo sale a dominios aprobados por el proxy y no puede combinarse con fuentes privadas de Gratia (Knowledge, Data Products, Glosario, SQL, memorias compartidas ni herramientas MCP/plataforma). Los adjuntos del chat sí se cargan.</p>
+            <p class="g2-field__hint" style="color:var(--g2-warn,#b45309);" x-show="form.sandboxEnabled && sandboxHasPrivateContext()" data-testid="v2-agent-edit-sandbox-private-context-warn">Este agente tiene acceso a datos privados de Gratia (<span x-text="sandboxPrivateContextReasons().join(', ')"></span>). Para activar Internet (lista blanca), desvincula primero esas fuentes.</p>
 
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('agents.piiPolicy', 'Personal data in linked knowledge')"></span>

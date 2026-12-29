@@ -15,11 +15,22 @@
         } catch (_) {}
       },
       async saveAgentSandboxSettings() {
+        this.agentSb.error = '';
+        const domains = (this.agentSb.egressAllowlistText || '')
+          .split(/[\n,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const payload = { ...this.agentSb.settings, egress_allowlist: domains };
         const r = await fetch('/api/v1/admin/agent-sandboxes/settings', {
           method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(this.agentSb.settings),
+          body: JSON.stringify(payload),
         });
-        if (r.ok) { await this.loadAgentSandboxes(); }
+        if (r.ok) {
+          await this.loadAgentSandboxes();
+        } else {
+          const err = await r.json().catch(() => ({}));
+          this.agentSb.error = err.error || ('Error HTTP ' + r.status);
+        }
       },
       async toggleAgentSbEmergencyStop() {
         this.agentSb.settings.emergency_stop = !this.agentSb.settings.emergency_stop;

@@ -12,6 +12,7 @@ var (
 	agentSandboxActive        = map[string]*atomic.Int64{}
 	agentSandboxCmds          = map[string]*atomic.Uint64{}
 	agentSandboxApprovals     = map[string]*atomic.Uint64{}
+	agentSandboxEgress        = map[string]*atomic.Uint64{}
 	agentSandboxArtifactBytes atomic.Int64
 )
 
@@ -64,6 +65,14 @@ func IncAgentSandboxApproval(mode, result string) {
 	addLabeledCounter(&agentSandboxMu, agentSandboxApprovals, mode+"|"+result, 1)
 }
 
+// IncAgentSandboxEgress counts egress proxy decisions (allowed|denied) without high-cardinality host labels.
+func IncAgentSandboxEgress(decision string) {
+	if decision != "allowed" {
+		decision = "denied"
+	}
+	addLabeledCounter(&agentSandboxMu, agentSandboxEgress, decision, 1)
+}
+
 // AddAgentSandboxArtifactBytes adds published artifact bytes to the counter.
 func AddAgentSandboxArtifactBytes(n int64) {
 	if n > 0 {
@@ -97,4 +106,9 @@ func WriteAgentSandboxPrometheus(w io.Writer) {
 	fmt.Fprintf(w, "# HELP gratiamesh_agent_sandbox_artifact_bytes_total Total bytes published as agent sandbox artifacts\n")
 	fmt.Fprintf(w, "# TYPE gratiamesh_agent_sandbox_artifact_bytes_total counter\n")
 	fmt.Fprintf(w, "gratiamesh_agent_sandbox_artifact_bytes_total %d\n", agentSandboxArtifactBytes.Load())
+	fmt.Fprintf(w, "# HELP gratiamesh_agent_sandbox_egress_total Agent sandbox egress proxy decisions\n")
+	fmt.Fprintf(w, "# TYPE gratiamesh_agent_sandbox_egress_total counter\n")
+	for decision, c := range agentSandboxEgress {
+		fmt.Fprintf(w, "gratiamesh_agent_sandbox_egress_total{decision=%q} %d\n", decision, c.Load())
+	}
 }

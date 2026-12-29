@@ -15,6 +15,7 @@ import (
 	"gratia/internal/metrics"
 	"gratia/internal/observability"
 	"gratia/internal/runstep"
+	"gratia/internal/sandbox/egressproxy"
 	"gratia/internal/sandbox/operator"
 	"gratia/internal/storage"
 
@@ -53,7 +54,8 @@ type CommandRecord struct {
 type Manager struct {
 	Pool    *pgxpool.Pool
 	Queries *db.Queries
-	Runtime operator.WorkspaceRuntime
+	Runtime      operator.WorkspaceRuntime
+	EgressClient *egressproxy.Client
 
 	mu        sync.Mutex
 	chatLocks map[uuid.UUID]*sync.Mutex
@@ -68,7 +70,8 @@ func NewManager(pool *pgxpool.Pool, queries *db.Queries, rt operator.WorkspaceRu
 		Pool:      pool,
 		Queries:   queries,
 		Runtime:   rt,
-		chatLocks: map[uuid.UUID]*sync.Mutex{},
+		EgressClient: egressproxy.DefaultClientFromEnv(),
+		chatLocks:    map[uuid.UUID]*sync.Mutex{},
 	}
 }
 
@@ -151,6 +154,22 @@ func (m *Manager) EnsureSession(
 	cfg.Network.Mode = gs.EffectiveNetworkMode(cfg)
 	if err := ValidateConfig(&cfg, gs); err != nil {
 		return db.GratiaAgentSandboxSession{}, gs, cfg, err
+	}
+	if err := ValidateNoContextLeak(ctx, m.Queries, BindingsFromAgent(agent, cfg)); err != nil {
+		audit.Record(ctx, m.Queries, audit.Event{
+			Action:       "agent_sandbox.private_sources_denied",
+			ResourceType: "agent",
+			ResourceID:   agent.ID.String(),
+			ResourceName: agent.Name,
+			Summary:      "Runtime blocked internet sandbox: agent has private Gratia context bindings",
+			Detail:       map[string]any{"reason": "context_leak_runtime_guard", "error": err.Error()},
+		})
+		return db.GratiaAgentSandboxSession{}, gs, cfg, err
+	}
+	if cfg.Network.Mode == NetworkModeInternet && m.EgressClient != nil {
+		if serr := m.EgressClient.SyncAllowlist(ctx, gs.EgressAllowlist); serr != nil {
+			log.Printf("[workspace] egress allowlist sync warning: %v", serr)
+		}
 	}
 
 	sess, err := m.Queries.GetActiveAgentSandboxSessionByChat(ctx, chatSessionID)
@@ -580,6 +599,9 @@ func (m *Manager) destroySessionUnlocked(ctx context.Context, sess db.GratiaAgen
 		return err
 	}
 	cfg := ParseConfig(sess.ConfigSnapshot)
+	if cfg.Network.Mode == NetworkModeInternet {
+		m.drainEgressEvents(ctx)
+	}
 	metrics.AddAgentSandboxActive(cfg.Template, sess.Runtime, -1)
 	audit.Record(ctx, m.Queries, audit.Event{
 		Action:       "agent_sandbox.session_closed",
@@ -658,6 +680,12 @@ func (m *Manager) runReapCycle(ctx context.Context, reconcileOrphans bool) {
 	}()
 
 	gs := m.LoadSettings(ctx)
+	if m.EgressClient != nil {
+		if reconcileOrphans {
+			_ = m.EgressClient.SyncAllowlist(ctx, gs.EgressAllowlist)
+		}
+		m.drainEgressEvents(ctx)
+	}
 	// 1. Reap idle & max-TTL sessions.
 	expired, err := m.Queries.ListExpiredAgentSandboxSessions(ctx, int32(gs.DefaultIdleMinutes*60))
 	if err == nil {
@@ -718,4 +746,37 @@ func truncateStr(s string, max int) string {
 		return s
 	}
 	return s[:max] + "…"
+}
+
+func (m *Manager) drainEgressEvents(ctx context.Context) {
+	if m.EgressClient == nil || m.Queries == nil {
+		return
+	}
+	events, err := m.EgressClient.DrainEvents(ctx)
+	if err != nil || len(events) == 0 {
+		return
+	}
+	for _, ev := range events {
+		decision := "denied"
+		action := "agent_sandbox.egress_denied"
+		if ev.Allowed {
+			decision = "allowed"
+			action = "agent_sandbox.egress_allowed"
+		}
+		metrics.IncAgentSandboxEgress(decision)
+		audit.Record(ctx, m.Queries, audit.Event{
+			Action:       action,
+			ResourceType: "agent_sandbox_egress",
+			ResourceID:   ev.SessionID,
+			ResourceName: ev.Host,
+			Summary:      fmt.Sprintf("egress %s %s:%s (%s)", decision, ev.Host, ev.Port, ev.Reason),
+			Detail: map[string]any{
+				"host":       ev.Host,
+				"port":       ev.Port,
+				"allowed":    ev.Allowed,
+				"reason":     ev.Reason,
+				"session_id": ev.SessionID,
+			},
+		})
+	}
 }

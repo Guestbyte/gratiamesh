@@ -120,8 +120,12 @@ func TestBuildDockerWorkspaceSpecNetwork(t *testing.T) {
 	if netCfg == nil || netCfg.EndpointsConfig["gratiamesh_agent_sandbox_web"] == nil {
 		t.Fatalf("expected EndpointsConfig for gratiamesh_agent_sandbox_web")
 	}
-	if len(hostCfg.DNS) == 0 || hostCfg.DNS[0] != "1.1.1.1" {
-		t.Fatalf("expected public DNS resolvers for internet sandbox, got %v", hostCfg.DNS)
+	if len(hostCfg.DNS) != 0 {
+		t.Fatalf("expected no public DNS override for internal egress-proxy network, got %v", hostCfg.DNS)
+	}
+	netEnv := strings.Join(cfg.Env, "\n")
+	if !strings.Contains(netEnv, "HTTP_PROXY=http://sess-") || !strings.Contains(netEnv, "HTTPS_PROXY=http://sess-") || !strings.Contains(netEnv, "NO_PROXY=localhost,127.0.0.1") {
+		t.Fatalf("expected proxy env vars for internet sandbox, got %v", cfg.Env)
 	}
 	if cfg.Labels[LabelAgentNetwork] != "internet" {
 		t.Fatalf("expected label network=internet, got %q", cfg.Labels[LabelAgentNetwork])
