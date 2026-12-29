@@ -1,0 +1,255 @@
+<div
+  x-data="g2AddCaseToDatasetModal()"
+  x-init="boot()"
+  x-show="open"
+  x-cloak
+  class="g2-modal-backdrop"
+  @click.self="close()"
+  @keydown.escape.window="if (open) close()"
+  data-testid="v2-eval-add-case-modal"
+>
+  <div class="g2-modal" style="max-width:640px;width:94vw">
+    <header class="g2-modal__header">
+      <h2 class="g2-modal__title" x-text="t('eval.addToDatasetTitle', 'Añadir caso a dataset')"></h2>
+      <button type="button" class="g2-icon-btn" @click="close()" aria-label="Close">✕</button>
+    </header>
+    <div class="g2-modal__body" style="display:flex;flex-direction:column;gap:0.75rem">
+      <p x-show="loading" class="g2-empty" x-text="t('common.loading', 'Cargando…')"></p>
+
+      <div x-show="!loading && loadError" class="g2-callout g2-callout--warn" data-testid="v2-eval-add-case-error">
+        <span x-text="loadError"></span>
+      </div>
+
+      <template x-if="!loading && !loadError">
+        <div style="display:flex;flex-direction:column;gap:0.75rem">
+          <div x-show="source === 'feedback'" class="g2-callout g2-callout--warn" data-testid="v2-eval-add-case-privacy">
+            <span x-text="t('eval.addToDatasetPrivacy', 'Revisa la pregunta y elimina cualquier dato personal antes de guardarla en el dataset. Se publicará una versión nueva (stage traces).')"></span>
+          </div>
+
+          <div class="g2-field">
+            <label class="g2-field__label" x-text="t('eval.dataset', 'Dataset')"></label>
+            <select class="g2-input g2-input--select" x-model="datasetId" @change="loadDatasetVersion()" data-testid="v2-eval-add-case-dataset">
+              <option value="" x-text="t('eval.selectDataset', 'Selecciona un dataset…')"></option>
+              <template x-for="ds in datasets" :key="ds.id">
+                <option :value="ds.id" x-text="ds.name"></option>
+              </template>
+            </select>
+            <span class="g2-field__hint" x-show="datasetId" x-text="loadingVersion ? 'Comprobando versión…' : ('Versión actual: v' + baseVersion + ' → se creará v' + (baseVersion + 1) + ' (traces)')"></span>
+          </div>
+
+          <div class="g2-field">
+            <label class="g2-field__label" x-text="t('eval.query', 'Pregunta (query)')"></label>
+            <textarea class="g2-input" rows="3" x-model="query" data-testid="v2-eval-add-case-query"></textarea>
+          </div>
+
+          <div class="g2-field" x-show="actualResponse">
+            <label class="g2-field__label" x-text="t('eval.actualResponse', 'Respuesta del agente (solo referencia)')"></label>
+            <pre class="g2-pre" style="max-height:140px;overflow:auto;white-space:pre-wrap;margin:0" x-text="actualResponse"></pre>
+          </div>
+
+          <div class="g2-field" x-show="comment">
+            <label class="g2-field__label" x-text="t('catalogGaps.comment', 'Comentario del usuario')"></label>
+            <p class="g2-field__hint" style="margin:0" x-text="comment"></p>
+          </div>
+
+          <div class="g2-field">
+            <label class="g2-field__label" x-text="t('eval.expectedAnswer', 'Respuesta esperada (expected_answer)')"></label>
+            <textarea class="g2-input" rows="2" x-model="expectedAnswer" data-testid="v2-eval-add-case-expected-answer"></textarea>
+          </div>
+
+          <div class="g2-field">
+            <label class="g2-field__label" x-text="t('eval.expectedBehavior', 'Comportamiento esperado (expected_behavior)')"></label>
+            <textarea class="g2-input" rows="2" x-model="expectedBehavior" data-testid="v2-eval-add-case-expected-behavior"></textarea>
+            <span class="g2-field__hint" x-text="t('eval.expectedHint', 'Rellena al menos una de las dos: respuesta esperada o comportamiento esperado.')"></span>
+          </div>
+
+          <div x-show="submitError" class="g2-callout g2-callout--warn" data-testid="v2-eval-add-case-submit-error">
+            <span x-text="submitError"></span>
+          </div>
+        </div>
+      </template>
+    </div>
+    <footer class="g2-modal__footer" style="display:flex;justify-content:flex-end;gap:0.5rem">
+      <button type="button" class="g2-btn" @click="close()" x-text="t('common.cancel', 'Cancelar')"></button>
+      <button
+        type="button"
+        class="g2-btn g2-btn--primary"
+        x-show="duplicateConflict && !loading && !loadError"
+        :disabled="saving || !datasetId || loadingVersion"
+        @click="submit(true)"
+        data-testid="v2-eval-add-case-confirm-dup"
+        x-text="saving ? 'Guardando…' : t('eval.addDuplicateAnyway', 'Añadir de todas formas')"
+      ></button>
+      <button
+        type="button"
+        class="g2-btn g2-btn--primary"
+        x-show="!duplicateConflict && !loading && !loadError"
+        :disabled="saving || !datasetId || loadingVersion"
+        @click="submit(false)"
+        data-testid="v2-eval-add-case-submit"
+        x-text="saving ? 'Guardando…' : t('eval.addToDatasetConfirm', 'Publicar nueva versión')"
+      ></button>
+    </footer>
+  </div>
+</div>
+
+<script is:inline>
+  function g2AddCaseToDatasetModal() {
+    return {
+      open: false,
+      loading: false,
+      loadingVersion: false,
+      saving: false,
+      source: '',
+      sourceId: '',
+      datasets: [],
+      datasetId: '',
+      baseVersion: 0,
+      query: '',
+      expectedAnswer: '',
+      expectedBehavior: '',
+      actualResponse: '',
+      comment: '',
+      loadError: '',
+      submitError: '',
+      duplicateConflict: false,
+      t(key, fallback) {
+        return typeof window.t === 'function' ? window.t(key, fallback) : fallback;
+      },
+      boot() {
+        window.addEventListener('gm:add-to-dataset', (ev) => {
+          const detail = ev && ev.detail ? ev.detail : {};
+          if (detail.source && detail.id) this.openFor(detail.source, detail.id);
+        });
+      },
+      close() {
+        this.open = false;
+        this.loadError = '';
+        this.submitError = '';
+        this.duplicateConflict = false;
+      },
+      async openFor(source, id) {
+        this.open = true;
+        this.loading = true;
+        this.saving = false;
+        this.source = source;
+        this.sourceId = id;
+        this.datasetId = '';
+        this.baseVersion = 0;
+        this.query = '';
+        this.expectedAnswer = '';
+        this.expectedBehavior = '';
+        this.actualResponse = '';
+        this.comment = '';
+        this.loadError = '';
+        this.submitError = '';
+        this.duplicateConflict = false;
+        try {
+          const [prevRes, dsRes] = await Promise.all([
+            fetch('/api/v1/eval/case-preview?source=' + encodeURIComponent(source) + '&id=' + encodeURIComponent(id), { credentials: 'include' }),
+            fetch('/api/v1/eval/datasets?limit=100&offset=0', { credentials: 'include' }),
+          ]);
+          if (dsRes.ok) {
+            const dsBody = await dsRes.json();
+            this.datasets = dsBody.items || [];
+          }
+          if (!prevRes.ok) {
+            if (prevRes.status === 410) {
+              this.loadError = this.t('eval.sourceUnavailable', 'El mensaje original ya no está disponible (borrado por la retención de chats).');
+            } else {
+              const errBody = await prevRes.json().catch(() => ({}));
+              this.loadError = errBody.error || errBody.message || ('Error cargando el caso (' + prevRes.status + ')');
+            }
+            return;
+          }
+          const prev = await prevRes.json();
+          this.query = prev.query || '';
+          this.expectedAnswer = prev.expected_answer || '';
+          this.expectedBehavior = prev.expected_behavior || '';
+          this.actualResponse = prev.actual_response || '';
+          this.comment = prev.comment || '';
+          if (prev.dataset_id && this.datasets.some((d) => d.id === prev.dataset_id)) {
+            this.datasetId = prev.dataset_id;
+            await this.loadDatasetVersion();
+          } else if (this.datasets.length === 1) {
+            this.datasetId = this.datasets[0].id;
+            await this.loadDatasetVersion();
+          }
+        } catch (err) {
+          this.loadError = (err && err.message) ? err.message : 'Error de red cargando la vista previa';
+        } finally {
+          this.loading = false;
+        }
+      },
+      async loadDatasetVersion() {
+        this.baseVersion = 0;
+        this.submitError = '';
+        this.duplicateConflict = false;
+        if (!this.datasetId) return;
+        this.loadingVersion = true;
+        try {
+          const res = await fetch('/api/v1/eval/datasets/' + encodeURIComponent(this.datasetId), { credentials: 'include' });
+          if (res.ok) {
+            const data = await res.json();
+            const versions = data.versions || [];
+            this.baseVersion = versions.length ? (versions[0].version || 0) : 0;
+          }
+        } finally {
+          this.loadingVersion = false;
+        }
+      },
+      async submit(allowDuplicate) {
+        this.submitError = '';
+        if (!this.datasetId) { this.submitError = 'Selecciona un dataset.'; return; }
+        if (!this.query.trim()) { this.submitError = 'La pregunta es obligatoria.'; return; }
+        if (!this.expectedAnswer.trim() && !this.expectedBehavior.trim()) {
+          this.submitError = 'Indica una respuesta esperada o un comportamiento esperado.';
+          return;
+        }
+        this.saving = true;
+        try {
+          const res = await fetch('/api/v1/eval/datasets/' + encodeURIComponent(this.datasetId) + '/cases', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              source: this.source,
+              source_id: this.sourceId,
+              base_version: this.baseVersion,
+              query: this.query.trim(),
+              expected_answer: this.expectedAnswer.trim(),
+              expected_behavior: this.expectedBehavior.trim(),
+              allow_duplicate: !!allowDuplicate,
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 409) {
+            if (data.error === 'duplicate_query') {
+              this.duplicateConflict = true;
+              this.submitError = 'Esta pregunta ya existe en la versión actual del dataset. Confirma si quieres añadirla de todas formas.';
+            } else if (data.error === 'version_conflict') {
+              if (typeof data.latest_version === 'number') this.baseVersion = data.latest_version;
+              this.submitError = 'El dataset cambió mientras revisabas el caso. Versión actualizada a v' + this.baseVersion + '; vuelve a confirmar.';
+            } else {
+              this.submitError = data.message || data.error || 'Conflicto al publicar versión';
+            }
+            return;
+          }
+          if (!res.ok) {
+            this.submitError = data.message || data.error || ('Error guardando el caso (' + res.status + ')');
+            return;
+          }
+          window.gmToast && window.gmToast({
+            message: 'Caso añadido: publicada v' + data.version + ' (traces)',
+            type: 'success',
+          });
+          this.close();
+        } catch (err) {
+          this.submitError = (err && err.message) ? err.message : 'Error de red';
+        } finally {
+          this.saving = false;
+        }
+      },
+    };
+  }
+</script>

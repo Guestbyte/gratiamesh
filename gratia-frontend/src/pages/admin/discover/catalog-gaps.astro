@@ -1,6 +1,7 @@
 ---
 import AdminLayout from '@layouts/AdminLayout.astro';
 import PageStyles from '@components/admin/PageStyles.astro';
+import AddCaseToDatasetModal from '@components/admin/eval/AddCaseToDatasetModal.astro';
 
 export const prerender = true;
 ---
@@ -96,6 +97,7 @@ export const prerender = true;
               <th>Agent</th>
               <th>Date</th>
               <th>Comment</th>
+              <th x-show="canAddEvalCase" x-cloak style="width:160px"></th>
             </tr>
           </thead>
           <tbody>
@@ -107,6 +109,7 @@ export const prerender = true;
                 </td>
                 <td x-text="fmtTime(fb.created_at)"></td>
                 <td x-text="fb.comment || '—'"></td>
+                <td x-show="canAddEvalCase" x-cloak style="text-align:right"><button type="button" class="g2-btn g2-btn--sm" @click="window.dispatchEvent(new CustomEvent('gm:add-to-dataset', { detail: { source: 'feedback', id: fb.id } }))" data-testid="v2-catalog-gaps-add-to-dataset" x-text="t('eval.addToDataset', 'Añadir a dataset')"></button></td>
               </tr>
             </template>
           </tbody>
@@ -114,6 +117,7 @@ export const prerender = true;
       </div>
     </section>
   </div>
+  <AddCaseToDatasetModal />
 </AdminLayout>
 
 <script is:inline>
@@ -126,6 +130,7 @@ export const prerender = true;
       feedback: [],
       knowledges: [],
       selectedKnowledgeId: '',
+      canAddEvalCase: false,
       t(key, fallback) {
         if (typeof window.t === 'function') return window.t(key, fallback);
         return fallback;
@@ -135,6 +140,8 @@ export const prerender = true;
         try { return new Date(v).toLocaleString(); } catch (_) { return String(v); }
       },
       async init() {
+        const perms = window.gmEnsurePermissions ? await window.gmEnsurePermissions() : [];
+        this.canAddEvalCase = window.gmHasPerm ? window.gmHasPerm(perms, 'eval.manage') : perms.includes('eval.manage');
         await Promise.all([this.loadKnowledges(), this.load()]);
       },
       async loadKnowledges() {

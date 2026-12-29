@@ -153,4 +153,34 @@ func (s *Server) registerEvalDatasetRoutes(deps routeDeps) {
 			http.StatusForbidden:    docs.AdminRequired(),
 		},
 	})
+
+	s.registerRoute(http.MethodGet, "/api/v1/eval/case-preview", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.PreviewEvalCase)), &docs.Route{
+		Summary:     "Preview candidate eval case",
+		Description: "Load a failed eval result or thumbs-down feedback turn on demand for admin review before adding to a dataset.",
+		OperationID: "previewEvalCase",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{
+			http.StatusOK:           {Description: "Candidate case preview", Value: docs.GenericObject()},
+			http.StatusGone:         {Description: "Source message deleted by retention", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
+
+	s.registerRoute(http.MethodPost, "/api/v1/eval/datasets/{id}/cases", deps.withPerm("eval.manage")(http.HandlerFunc(handlers.AddEvalDatasetCase)), &docs.Route{
+		Summary:     "Add reviewed case to eval dataset",
+		Description: "Publish a new immutable version (stage=traces) appending one reviewed case to the latest version.",
+		OperationID: "addEvalDatasetCase",
+		Tags:        []string{"Evaluation"},
+		Security:    []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Parameters:  openapi3.Parameters{idParam},
+		RequestBody: &docs.RequestBody{Description: "Reviewed case payload", Required: true, Value: docs.GenericObject()},
+		Responses: map[int]docs.Response{
+			http.StatusCreated:      {Description: "New version published", Value: docs.GenericObject()},
+			http.StatusConflict:     {Description: "Version conflict or duplicate query", Value: docs.ErrorSchema()},
+			http.StatusUnauthorized: docs.AuthRequired(),
+			http.StatusForbidden:    docs.AdminRequired(),
+		},
+	})
 }

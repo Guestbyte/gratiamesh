@@ -1,3 +1,6 @@
+---
+import AddCaseToDatasetModal from './AddCaseToDatasetModal.astro';
+---
 <style is:global>
     .g2-heat { font-weight: 600; padding: 0.1rem 0.35rem; border-radius: 0.25rem; }
     .g2-heat--bad { background: color-mix(in srgb, var(--g2-danger, #b91c1c) 18%, transparent); color: var(--g2-danger, #b91c1c); }
@@ -481,6 +484,16 @@
                         </template>
                       </div>
                     </div>
+                    <div class="g2-eval-box g2-eval-box--full" x-show="canManage && !r.passed" style="flex-direction:row;align-items:center;justify-content:space-between;gap:0.5rem">
+                      <span class="g2-field__hint" style="margin:0" x-text="t('eval.addFailedCaseHint', 'Convierte este fallo en un caso de prueba (crea una nueva versión del dataset).')"></span>
+                      <button
+                        type="button"
+                        class="g2-btn g2-btn--sm"
+                        @click.stop="window.dispatchEvent(new CustomEvent('gm:add-to-dataset', { detail: { source: 'eval_result', id: r.id } }))"
+                        data-testid="v2-eval-result-add-to-dataset"
+                        x-text="t('eval.addToDataset', 'Añadir a dataset')"
+                      ></button>
+                    </div>
                     <div class="g2-eval-box g2-eval-box--full" x-show="evidenceQuoteClaims(r).length" data-testid="v2-eval-result-evidence-quotes">
                       <span class="g2-eval-box__label" x-text="t('eval.evidenceQuotes', 'Citas literales verificadas')"></span>
                       <div class="g2-eval-judge-detail">
@@ -507,6 +520,8 @@
         </div>
       </div>
     </div>
+
+    <AddCaseToDatasetModal />
 
     <!-- Shared help modal -->
     <div
