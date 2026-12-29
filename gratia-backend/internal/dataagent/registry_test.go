@@ -11,6 +11,7 @@ import (
 )
 
 func TestRegistry_LoadAllAndGet(t *testing.T) {
+	t.Setenv("GRATIA_DATA_AGENT_BACKEND", "memory")
 	row := db.GratiaDataAgent{
 		ID:                 uuid.New(),
 		Indicator:          "test-agent",

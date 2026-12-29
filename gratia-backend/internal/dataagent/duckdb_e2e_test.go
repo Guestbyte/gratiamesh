@@ -57,14 +57,17 @@ func TestDuckDBBackend_E2E_ClusterSmoke(t *testing.T) {
 	// Make sure there's a parent LLM (data_agents.llm_id is NOT NULL FK).
 	// The smoke test is self-contained: create a throw-away LLM row, link
 	// the agent to it, then drop both on cleanup.
-	llmID := uuid.New()
-	_, err = pool.Exec(ctx, `
-INSERT INTO gratia.llms (id, name, provider, model_name, base_url, api_key, enabled)
-VALUES ($1, $2, 'openrouter', 'smoke/model', 'https://openrouter.ai/api/v1', 'smoke-no-key', true)
-`, llmID, "smoke-llm-"+llmID.String()[:8])
+	llmRow, err := q.CreateLLM(ctx, db.CreateLLMParams{
+		Name:      "smoke-llm-" + uuid.NewString()[:8],
+		Provider:  "openrouter",
+		ModelName: "smoke/model",
+		BaseURL:   pgtype.Text{String: "https://openrouter.ai/api/v1", Valid: true},
+		Enabled:   true,
+	})
 	if err != nil {
 		t.Fatalf("seed LLM: %v", err)
 	}
+	llmID := llmRow.ID
 	t.Cleanup(func() {
 		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -74,7 +77,7 @@ VALUES ($1, $2, 'openrouter', 'smoke/model', 'https://openrouter.ai/api/v1', 'sm
 	cfgJSON, _ := json.Marshal(map[string]string{"path": csv, "delimiter": ","})
 	row, err := q.CreateDataAgent(ctx, db.CreateDataAgentParams{
 		Name:         "smoke duckdb e2e",
-		Indicator:    smokeIndicator,
+		Indicator:    smokeIndicator + "-" + uuid.NewString()[:8],
 		Description:  pgtype.Text{String: "automated smoke", Valid: true},
 		SourceType:   "csv",
 		SourceConfig: cfgJSON,

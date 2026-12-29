@@ -1,6 +1,7 @@
 package dataagent
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -46,13 +47,14 @@ func TestHealthz_AfterBootEmptyReturns200(t *testing.T) {
 }
 
 func TestHealthz_AfterBootWithAgentsReturns200Ready(t *testing.T) {
+	t.Setenv("GRATIA_DATA_AGENT_BACKEND", "memory")
 	q := &fakeQueries{
 		listEnabled: []db.GratiaDataAgent{{
 			ID: uuid.New(), Indicator: "x", SourceType: "parquet", Enabled: true,
 		}},
 	}
 	r := NewRegistry(q)
-	if err := r.LoadAll(nil); err != nil {
+	if err := r.LoadAll(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	h := Healthz(r)

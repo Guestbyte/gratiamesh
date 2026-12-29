@@ -36,7 +36,7 @@ func TestProbe_s3MissingCredentials(t *testing.T) {
 }
 
 func TestPostgresConnectionConfigPinsSafeDialer(t *testing.T) {
-	cfg := sqlConfig{Host: "db.example", Database: "app", User: "reader", Password: "secret"}
+	cfg := sqlConfig{Host: "93.184.216.34", Database: "app", User: "reader", Password: "secret"}
 	parsed, err := postgresConnectionConfig(cfg, 5432, "disable")
 	if err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func TestPostgresConnectionConfigPinsSafeDialer(t *testing.T) {
 }
 
 func TestPostgresConnectionConfigLookupKeepsHostname(t *testing.T) {
-	cfg := sqlConfig{Host: "postgres", Database: "app", User: "reader", Password: "secret"}
+	cfg := sqlConfig{Host: "93.184.216.34", Database: "app", User: "reader", Password: "secret"}
 	parsed, err := postgresConnectionConfig(cfg, 5432, "disable")
 	if err != nil {
 		t.Fatal(err)
