@@ -96,6 +96,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(tools): resolve bound data product names without discovery suffix
 
+## [0.46.2] - 2026-12-29
+
+### Fixes
+
+- fix(sqlaccess): list available columns when SQL references unknown columns or tables
+
 ## [Unreleased]
 
 ### Fixes
