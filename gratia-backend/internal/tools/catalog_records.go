@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"gratia/internal/agents"
+	"gratia/internal/auth"
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 
@@ -27,6 +29,9 @@ func RecordTools(deps CatalogToolDeps) []agents.Tool {
 	}
 	if deps.AllowRecordWrite || len(deps.WritableDataProductIDs) > 0 {
 		out = append(out, upsertRecordTool(deps), deleteRecordTool(deps))
+	}
+	for i := range out {
+		out[i] = withDPResolution(out[i])
 	}
 	return out
 }
@@ -49,7 +54,87 @@ func resolveBoundDP(ctx context.Context, deps CatalogToolDeps, idOrName string) 
 			return dp, nil
 		}
 	}
-	return db.GratiaDataProduct{}, fmt.Errorf("data product not bound or not found")
+
+	var matches []db.GratiaDataProduct
+	want := normalizeDPName(idOrName)
+	if want != "" {
+		for _, dp := range dps {
+			if normalizeDPName(dp.Name) == want || normalizeDPName(dpNameSuffix.ReplaceAllString(dp.Name, "")) == want {
+				matches = append(matches, dp)
+			}
+		}
+	}
+	if len(matches) == 1 {
+		if note, ok := ctx.Value(dpResolutionKey{}).(*dpResolution); ok {
+			note.Requested = idOrName
+			note.Resolved = matches[0].Name
+		}
+		return matches[0], nil
+	}
+
+	listed := dps
+	reason := fmt.Errorf("data product %q not bound or not found", idOrName)
+	if len(matches) > 1 {
+		listed = matches
+		reason = fmt.Errorf("data product %q is ambiguous", idOrName)
+	}
+	var names []string
+	for _, dp := range listed {
+		if auth.IsDPAllowed(ctx, dp.ID) {
+			if len(names) == 20 {
+				names = append(names, "...")
+				break
+			}
+			names = append(names, dp.Name)
+		}
+	}
+	if len(names) == 0 {
+		return db.GratiaDataProduct{}, fmt.Errorf("%w; no data products available to this agent", reason)
+	}
+	return db.GratiaDataProduct{}, fmt.Errorf("%w; retry with one of these exact names: %s", reason, strings.Join(names, ", "))
+}
+
+// Discovery appends the first 8 hex characters of the finding id to data product names.
+var dpNameSuffix = regexp.MustCompile(`-[0-9a-fA-F]{8}$`)
+
+func normalizeDPName(s string) string {
+	return strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
+		return r == '-' || r == '_' || r == ' '
+	}), "_")
+}
+
+type dpResolutionKey struct{}
+
+type dpResolution struct {
+	Requested string `json:"requested"`
+	Resolved  string `json:"resolved"`
+}
+
+func withDPResolution(t agents.Tool) agents.Tool {
+	run := t.Run
+	t.Run = func(ctx context.Context, args json.RawMessage) (string, error) {
+		var note dpResolution
+		out, err := run(context.WithValue(ctx, dpResolutionKey{}, &note), args)
+		if note.Resolved == "" {
+			return out, err
+		}
+		if err != nil {
+			return out, fmt.Errorf("%w (requested data product %q, resolved to %q)", err, note.Requested, note.Resolved)
+		}
+		out = strings.TrimSpace(out)
+		if strings.HasPrefix(out, "{") && json.Valid([]byte(out)) {
+			b, _ := json.Marshal(note)
+			rest := strings.TrimSpace(out[1:])
+			sep := ","
+			if rest == "}" {
+				sep = ""
+			}
+			// First field so the note survives truncated evidence.
+			return "{\"name_resolution\":" + string(b) + sep + rest, nil
+		}
+		return out, nil
+	}
+	return t
 }
 
 func storeForDP(ctx context.Context, q *db.Queries, dp db.GratiaDataProduct) (dataproducts.RecordStore, error) {
