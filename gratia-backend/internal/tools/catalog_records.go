@@ -20,7 +20,7 @@ import (
 // RecordTools returns list/get/aggregate_records for bound data products, plus
 // upsert/delete_record only when deps.AllowRecordWrite is set.
 func RecordTools(deps CatalogToolDeps) []agents.Tool {
-	if len(deps.DataProductIDs) == 0 {
+	if len(deps.dpIDs()) == 0 && !deps.autonomousCatalogEnabled() {
 		return nil
 	}
 	out := []agents.Tool{
@@ -28,7 +28,7 @@ func RecordTools(deps CatalogToolDeps) []agents.Tool {
 		getRecordTool(deps),
 		aggregateRecordsTool(deps),
 	}
-	if deps.AllowRecordWrite || len(deps.WritableDataProductIDs) > 0 {
+	if deps.hasWritableDP() || deps.autonomousCatalogEnabled() {
 		out = append(out, upsertRecordTool(deps), deleteRecordTool(deps))
 	}
 	for i := range out {
@@ -38,14 +38,18 @@ func RecordTools(deps CatalogToolDeps) []agents.Tool {
 }
 
 func canWriteDP(deps CatalogToolDeps, id uuid.UUID) bool {
-	return deps.AllowRecordWrite || deps.WritableDataProductIDs[id]
+	return deps.canWrite(id)
 }
 
 func resolveBoundDP(ctx context.Context, deps CatalogToolDeps, idOrName string) (db.GratiaDataProduct, error) {
 	if deps.Queries == nil {
 		return db.GratiaDataProduct{}, fmt.Errorf("catalog queries not configured")
 	}
-	dps, err := deps.Queries.ListDataProductsByIDs(ctx, deps.DataProductIDs)
+	boundIDs := deps.dpIDs()
+	if len(boundIDs) == 0 {
+		return db.GratiaDataProduct{}, fmt.Errorf("data product %q not bound or not found; no data products available to this agent", strings.TrimSpace(idOrName))
+	}
+	dps, err := deps.Queries.ListDataProductsByIDs(ctx, boundIDs)
 	if err != nil {
 		return db.GratiaDataProduct{}, err
 	}
@@ -376,22 +380,27 @@ func compactRows(rows []map[string]any, fields []string, includeMetadata bool) (
 
 func upsertRecordTool(deps CatalogToolDeps) agents.Tool {
 	return agents.Tool{
-		Name:        "upsert_record",
-		Description: "Insert or update a record on a bound data product. Marks fields as agent overrides.",
+		Name: "upsert_record",
+		Description: "Insert or update a record on a bound data product. Marks fields as agent overrides. " +
+			"Pass attachment_id (from the user's attached image/PDF note) or archive_attachment=true to durably archive the original file in S3 and link it to this record.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"data_product": map[string]interface{}{"type": "string"},
-				"external_key": map[string]interface{}{"type": "string"},
-				"values":       map[string]interface{}{"type": "object"},
+				"data_product":       map[string]interface{}{"type": "string"},
+				"external_key":       map[string]interface{}{"type": "string"},
+				"values":             map[string]interface{}{"type": "object"},
+				"attachment_id":      map[string]interface{}{"type": "string", "description": "Optional chat attachment UUID to durably archive in S3 and link via document_id"},
+				"archive_attachment": map[string]interface{}{"type": "boolean", "description": "If true and attachment_id is omitted, archives the latest attachment from this chat session"},
 			},
 			"required": []string{"data_product", "values"},
 		},
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 			var p struct {
-				DataProduct string         `json:"data_product"`
-				ExternalKey string         `json:"external_key"`
-				Values      map[string]any `json:"values"`
+				DataProduct       string         `json:"data_product"`
+				ExternalKey       string         `json:"external_key"`
+				Values            map[string]any `json:"values"`
+				AttachmentID      string         `json:"attachment_id"`
+				ArchiveAttachment bool           `json:"archive_attachment"`
 			}
 			if err := json.Unmarshal(args, &p); err != nil {
 				return "", err
@@ -410,6 +419,13 @@ func upsertRecordTool(deps CatalogToolDeps) agents.Tool {
 			if err != nil {
 				return "", err
 			}
+			var archived *archivedAttachment
+			if strings.TrimSpace(p.AttachmentID) != "" || p.ArchiveAttachment {
+				archived, err = archiveChatAttachment(ctx, deps, p.AttachmentID)
+				if err != nil {
+					return "", err
+				}
+			}
 			norm := map[string]any{}
 			for k, v := range p.Values {
 				norm[strings.ToLower(k)] = v
@@ -418,9 +434,31 @@ func upsertRecordTool(deps CatalogToolDeps) agents.Tool {
 			if ek == "" {
 				ek = dataproducts.ExternalKeyFromValues(store.Schema, norm, "", 0)
 			}
-			row, err := store.UpsertRecord(ctx, ek, norm, "agent", nil, nil)
+			var docIDPtr *uuid.UUID
+			if archived != nil && archived.DocumentID != uuid.Nil {
+				id := archived.DocumentID
+				docIDPtr = &id
+			}
+			var createdByPtr *uuid.UUID
+			if rawUID, err := auth.CurrentUserID(ctx); err == nil {
+				if uid, err := uuid.Parse(strings.TrimSpace(rawUID)); err == nil && uid != uuid.Nil {
+					createdByPtr = &uid
+				}
+			}
+			row, err := store.UpsertRecord(ctx, ek, norm, "agent", docIDPtr, createdByPtr)
 			if err != nil {
 				return "", err
+			}
+			if archived != nil {
+				if archived.DocumentID != uuid.Nil {
+					row["archived_document_id"] = archived.DocumentID.String()
+				}
+				if archived.StorageKey != "" {
+					row["archived_storage_key"] = archived.StorageKey
+				}
+				if archived.DownloadURL != "" {
+					row["download_url"] = archived.DownloadURL
+				}
 			}
 			out, _ := json.Marshal(row)
 			return string(out), nil

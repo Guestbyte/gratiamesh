@@ -1,11 +1,15 @@
 package chatmedia
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"fmt"
 	"log"
+	"os/exec"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"gratia/internal/db"
 	"gratia/internal/storage"
@@ -17,6 +21,9 @@ import (
 // MaxInlineImageBytes limits base64 vision payloads per image (Gemini/OpenAI caps vary).
 const MaxInlineImageBytes = 10 << 20
 
+// maxInlinePDFChars caps extracted text from a chat PDF attachment to protect context budget.
+const maxInlinePDFChars = 16000
+
 // AttachmentLister loads files linked to a chat message.
 type AttachmentLister interface {
 	ListChatAttachmentsByMessage(ctx context.Context, messageID uuid.NullUUID) ([]db.GratiaChatAttachment, error)
@@ -26,6 +33,14 @@ type AttachmentLister interface {
 func IsImageContentType(contentType string) bool {
 	ct := strings.ToLower(strings.TrimSpace(contentType))
 	return strings.HasPrefix(ct, "image/")
+}
+
+func isPDFContentType(contentType, fileName string) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	if ct == "application/pdf" {
+		return true
+	}
+	return strings.EqualFold(filepath.Ext(strings.TrimSpace(fileName)), ".pdf")
 }
 
 // OpenAIMessageContent returns plain text or OpenAI-style multimodal content parts.
@@ -43,7 +58,7 @@ func OpenAIMessageContent(ctx context.Context, lister AttachmentLister, msg db.G
 	return parts, nil
 }
 
-// EnrichEinoMessage attaches UserInputMultiContent for user messages with image attachments.
+// EnrichEinoMessage attaches UserInputMultiContent for user messages with image/file attachments.
 func EnrichEinoMessage(ctx context.Context, lister AttachmentLister, msg db.GratiaChatMessage) *schema.Message {
 	out := &schema.Message{
 		Role:    schema.RoleType(msg.Role),
@@ -146,13 +161,32 @@ func buildEinoParts(ctx context.Context, lister AttachmentLister, messageID uuid
 			if err != nil {
 				return nil, fmt.Errorf("attachment %s: %w", att.FileName, err)
 			}
+			// Expose attachment id and name so the agent can reference and archive it.
+			parts = append(parts, schema.MessageInputPart{
+				Type: schema.ChatMessagePartTypeText,
+				Text: fmt.Sprintf("[Attached image: %s (attachment_id=%s, type=%s)]", att.FileName, att.ID.String(), att.ContentType),
+			})
 			parts = append(parts, schema.MessageInputPart{
 				Type:  schema.ChatMessagePartTypeImageURL,
 				Image: img,
 			})
 			continue
 		}
-		note := fmt.Sprintf("[Attached file: %s (%s)]", att.FileName, att.ContentType)
+		if isPDFContentType(att.ContentType, att.FileName) {
+			pdfText := extractAttachmentPDFText(ctx, att)
+			header := fmt.Sprintf("[Attached file: %s (attachment_id=%s, type=%s)]", att.FileName, att.ID.String(), att.ContentType)
+			if pdfText != "" {
+				header += "\n" + pdfText
+			} else {
+				header += " (no extractable digital text; scanned PDFs are OCR'd when archived to a knowledge collection)"
+			}
+			parts = append(parts, schema.MessageInputPart{
+				Type: schema.ChatMessagePartTypeText,
+				Text: header,
+			})
+			continue
+		}
+		note := fmt.Sprintf("[Attached file: %s (attachment_id=%s, type=%s)]", att.FileName, att.ID.String(), att.ContentType)
 		parts = append(parts, schema.MessageInputPart{
 			Type: schema.ChatMessagePartTypeText,
 			Text: note,
@@ -163,6 +197,36 @@ func buildEinoParts(ctx context.Context, lister AttachmentLister, messageID uuid
 		return nil, nil
 	}
 	return parts, nil
+}
+
+// extractAttachmentPDFText reads digital text from a chat PDF attachment via poppler pdftotext.
+// shortcut: scanned PDFs without embedded text return empty here and get OCR when archived via knowledge ingest.
+func extractAttachmentPDFText(ctx context.Context, att db.GratiaChatAttachment) string {
+	if att.StorageKey == "" || !storage.Default().Enabled() {
+		return ""
+	}
+	bin, err := exec.LookPath("pdftotext")
+	if err != nil {
+		return ""
+	}
+	data, _, err := storage.Default().GetLimited(ctx, att.StorageKey, MaxInlineImageBytes)
+	if err != nil || len(data) == 0 {
+		return ""
+	}
+	tctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(tctx, bin, "-enc", "UTF-8", "-layout", "-", "-")
+	cmd.Stdin = bytes.NewReader(data)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	if err := cmd.Run(); err != nil {
+		return ""
+	}
+	text := strings.TrimSpace(out.String())
+	if len(text) > maxInlinePDFChars {
+		text = text[:maxInlinePDFChars] + "\n...[truncated]"
+	}
+	return text
 }
 
 func attachmentDataURL(ctx context.Context, att db.GratiaChatAttachment) (string, error) {

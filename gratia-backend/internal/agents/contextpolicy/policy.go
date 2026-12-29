@@ -55,6 +55,22 @@ type SQLConnectionBinding struct {
 	RatePerMin         int      `json:"rate_per_min,omitempty"`
 }
 
+// AutonomousCatalog lets an agent create and extend its own tabular data products
+// and archive chat attachments durably in S3. Disabled by default.
+const (
+	DefaultMaxAgentDataProducts = 25
+	MaxAgentDataProductsLimit   = 100
+	DefaultMaxAgentDPColumns    = 30
+	MaxAgentDPColumnsLimit      = 50
+)
+
+type AutonomousCatalog struct {
+	Enabled            bool   `json:"enabled,omitempty"`
+	ArchiveKnowledgeID string `json:"archive_knowledge_id,omitempty"`
+	MaxDataProducts    int    `json:"max_data_products,omitempty"`
+	MaxColumns         int    `json:"max_columns,omitempty"`
+}
+
 // Policy is stored in agents.context_policy JSONB.
 type Policy struct {
 	MaxToolResultChars          int      `json:"max_tool_result_chars,omitempty"`
@@ -70,6 +86,7 @@ type Policy struct {
 	SQLConnections              []SQLConnectionBinding `json:"sql_connections,omitempty"`
 	SQLRatePerMin               int                    `json:"sql_rate_per_min,omitempty"`
 	SQLMaxCallsPerTurn          int                    `json:"sql_max_calls_per_turn,omitempty"`
+	AutonomousCatalog           *AutonomousCatalog     `json:"autonomous_catalog,omitempty"`
 }
 
 // Parse decodes JSONB. Empty/null → defaults with retrieval off.
@@ -235,6 +252,27 @@ func Normalize(p *Policy) (*Policy, error) {
 			cleaned = append(cleaned, b)
 		}
 		out.SQLConnections = cleaned
+	}
+	if out.AutonomousCatalog != nil {
+		ac := *out.AutonomousCatalog
+		ac.ArchiveKnowledgeID = strings.TrimSpace(ac.ArchiveKnowledgeID)
+		if !ac.Enabled {
+			out.AutonomousCatalog = nil
+		} else {
+			if ac.MaxDataProducts < 0 || ac.MaxDataProducts > MaxAgentDataProductsLimit {
+				return nil, fmt.Errorf("autonomous_catalog.max_data_products must be between 1 and %d", MaxAgentDataProductsLimit)
+			}
+			if ac.MaxDataProducts == 0 {
+				ac.MaxDataProducts = DefaultMaxAgentDataProducts
+			}
+			if ac.MaxColumns < 0 || ac.MaxColumns > MaxAgentDPColumnsLimit {
+				return nil, fmt.Errorf("autonomous_catalog.max_columns must be between 1 and %d", MaxAgentDPColumnsLimit)
+			}
+			if ac.MaxColumns == 0 {
+				ac.MaxColumns = DefaultMaxAgentDPColumns
+			}
+			out.AutonomousCatalog = &ac
+		}
 	}
 	return &out, nil
 }

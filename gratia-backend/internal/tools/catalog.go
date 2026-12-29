@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 
 	"gratia/internal/agents"
+	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
 	"gratia/internal/metrics"
@@ -14,6 +16,66 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+// CatalogRuntimeState shares bound/writable DP IDs across tools within a single
+// agent turn so a DP created by create_data_product is immediately usable by
+// list_certified_objects and upsert_record.
+type CatalogRuntimeState struct {
+	mu       sync.RWMutex
+	dpIDs    []uuid.UUID
+	writable map[uuid.UUID]bool
+}
+
+// NewCatalogRuntimeState snapshots the initial bound and writable data product IDs.
+func NewCatalogRuntimeState(dpIDs []uuid.UUID, writable map[uuid.UUID]bool) *CatalogRuntimeState {
+	ids := make([]uuid.UUID, len(dpIDs))
+	copy(ids, dpIDs)
+	w := make(map[uuid.UUID]bool, len(writable))
+	for k, v := range writable {
+		if v {
+			w[k] = true
+		}
+	}
+	return &CatalogRuntimeState{dpIDs: ids, writable: w}
+}
+
+func (s *CatalogRuntimeState) listIDs() []uuid.UUID {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]uuid.UUID, len(s.dpIDs))
+	copy(out, s.dpIDs)
+	return out
+}
+
+func (s *CatalogRuntimeState) canWrite(id uuid.UUID) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.writable[id]
+}
+
+func (s *CatalogRuntimeState) hasWritable() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return len(s.writable) > 0
+}
+
+func (s *CatalogRuntimeState) add(id uuid.UUID, writable bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	found := false
+	for _, existing := range s.dpIDs {
+		if existing == id {
+			found = true
+			break
+		}
+	}
+	if !found {
+		s.dpIDs = append(s.dpIDs, id)
+	}
+	if writable {
+		s.writable[id] = true
+	}
+}
 
 // CatalogToolDeps wires Gold catalog tools (glossary + certified data products).
 type CatalogToolDeps struct {
@@ -26,12 +88,59 @@ type CatalogToolDeps struct {
 	WritableDataProductIDs map[uuid.UUID]bool
 	// PIIPolicy is the agent-level PII policy ("allow" | "deny"). When "deny", PII columns are masked even for admins.
 	PIIPolicy string
+	// AgentID and AgentName identify the running agent for autonomous DP creation.
+	AgentID   uuid.UUID
+	AgentName string
+	// AutonomousCatalog enables create_data_product/extend_data_product when non-nil and Enabled.
+	AutonomousCatalog *contextpolicy.AutonomousCatalog
+	// ArchiveKnowledgeID is the optional knowledge collection used to durably archive chat attachments in S3.
+	ArchiveKnowledgeID uuid.UUID
+	// State, when set, tracks DPs created mid-turn across catalog and record tools.
+	State *CatalogRuntimeState
+}
+
+func (d CatalogToolDeps) autonomousCatalogEnabled() bool {
+	return d.AutonomousCatalog != nil && d.AutonomousCatalog.Enabled
+}
+
+func (d CatalogToolDeps) dpIDs() []uuid.UUID {
+	if d.State != nil {
+		return d.State.listIDs()
+	}
+	return d.DataProductIDs
+}
+
+func (d CatalogToolDeps) hasWritableDP() bool {
+	if d.AllowRecordWrite {
+		return true
+	}
+	if d.State != nil {
+		return d.State.hasWritable()
+	}
+	return len(d.WritableDataProductIDs) > 0
+}
+
+func (d CatalogToolDeps) canWrite(id uuid.UUID) bool {
+	if d.AllowRecordWrite {
+		return true
+	}
+	if d.State != nil {
+		return d.State.canWrite(id)
+	}
+	return d.WritableDataProductIDs[id]
+}
+
+func (d CatalogToolDeps) addBoundDP(id uuid.UUID, writable bool) {
+	if d.State != nil {
+		d.State.add(id, writable)
+	}
 }
 
 // CatalogTools returns lookup_definition and list_certified_objects when the
-// agent is bound to at least one production glossary term or data product.
+// agent is bound to at least one production glossary term or data product,
+// or when autonomous catalog creation is enabled.
 func CatalogTools(deps CatalogToolDeps) []agents.Tool {
-	if len(deps.DataProductIDs) == 0 && len(deps.GlossaryIDs) == 0 {
+	if len(deps.dpIDs()) == 0 && len(deps.GlossaryIDs) == 0 && !deps.autonomousCatalogEnabled() {
 		return nil
 	}
 	return []agents.Tool{
@@ -159,11 +268,12 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 			includeDP := kind == "" || (kind != "glossary")
 			includeGloss := kind == "" || kind == "glossary"
 
-			if includeDP && len(deps.DataProductIDs) > 0 {
+			boundDPIDs := deps.dpIDs()
+			if includeDP && len(boundDPIDs) > 0 {
 				if deps.Queries == nil {
 					return "", fmt.Errorf("catalog queries not configured")
 				}
-				dps, err := deps.Queries.ListDataProductsByIDs(ctx, deps.DataProductIDs)
+				dps, err := deps.Queries.ListDataProductsByIDs(ctx, boundDPIDs)
 				if err != nil {
 					return "", fmt.Errorf("list data products: %w", err)
 				}
@@ -194,6 +304,9 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 					}
 					if m := metricContractMap(dp); m != nil {
 						item["metric"] = m
+					}
+					if isAgentCreatedDP(dp.SourceConfig, uuid.Nil) {
+						item["created_by_agent"] = true
 					}
 					sources, err := dataproducts.DPKnowledgeSources(ctx, deps.Queries, dp.ID)
 					if err != nil {

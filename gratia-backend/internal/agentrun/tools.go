@@ -130,17 +130,28 @@ func BuildToolset(
 		}
 	}
 	ctxPolicy, _ := contextpolicy.Parse(primary.ContextPolicy)
+	autoCat := (*contextpolicy.AutonomousCatalog)(nil)
+	if ctxPolicy != nil && ctxPolicy.AutonomousCatalog != nil && ctxPolicy.AutonomousCatalog.Enabled {
+		autoCat = ctxPolicy.AutonomousCatalog
+	}
 	hasModeASQL := false
-	if len(visibleDPIDs) > 0 || len(primary.GlossaryIds) > 0 {
+	if len(visibleDPIDs) > 0 || len(primary.GlossaryIds) > 0 || autoCat != nil {
+		archiveKBID := resolveArchiveKnowledgeID(ctx, queries, primary, autoCat)
 		catDeps := tools.CatalogToolDeps{
 			Queries:                queries,
 			DataProductIDs:         visibleDPIDs,
 			GlossaryIDs:            primary.GlossaryIds,
 			WritableDataProductIDs: writableDPIDs,
 			PIIPolicy:              primary.PiiPolicy,
+			AgentID:                primary.ID,
+			AgentName:              primary.Name,
+			AutonomousCatalog:      autoCat,
+			ArchiveKnowledgeID:     archiveKBID,
+			State:                  tools.NewCatalogRuntimeState(visibleDPIDs, writableDPIDs),
 		}
 		toolList = append(toolList, tools.CatalogTools(catDeps)...)
 		toolList = append(toolList, tools.RecordTools(catDeps)...)
+		toolList = append(toolList, tools.AutonomousCatalogTools(catDeps)...)
 		toolList = append(toolList, tools.SearchDataProductTool(ctx, catDeps, primary.PiiPolicy)...)
 		if sqlModeATools := tools.SQLDataProductTools(ctx, tools.SQLDataProductToolDeps{
 			Queries:        queries,
@@ -346,7 +357,9 @@ func anyGraphWriteEnabled(ctx context.Context, q *db.Queries, graphIDs []uuid.UU
 
 func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string, agent db.GratiaAgent) string {
 	_, graphIDs, _, err := graphsvc.PartitionKnowledgeIDs(ctx, q, agent.KnowledgeIds)
-	hasCatalog := len(agent.DataProductIds) > 0 || len(agent.GlossaryIds) > 0
+	ctxPolicy, _ := contextpolicy.Parse(agent.ContextPolicy)
+	autoCatEnabled := ctxPolicy != nil && ctxPolicy.AutonomousCatalog != nil && ctxPolicy.AutonomousCatalog.Enabled
+	hasCatalog := len(agent.DataProductIds) > 0 || len(agent.GlossaryIds) > 0 || autoCatEnabled
 	if (err != nil || len(graphIDs) == 0) && !hasCatalog {
 		return base
 	}
@@ -379,8 +392,37 @@ func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string
 			b.WriteString("\n")
 		}
 		b.WriteString("Certified catalog bindings are available. Use lookup_definition for glossary terms and list_certified_objects to introspect production data products and their record columns. For data products with records: use list_records (filters for exact field matches, search, offset, fields) to read rows, get_record for one row by id or natural key, and aggregate_records (count, sum, avg, min, max, group_by) for counts and totals; the total field of list_records is the real row count. If lookup_definition returns found=false, declare the gap — do not invent definitions.\n")
+		if autoCatEnabled {
+			b.WriteString("Autonomous catalog is enabled: always call list_certified_objects first to reuse an existing data product; use create_data_product only for a new document category or extend_data_product to add columns to your own data products. When saving records from a chat attachment, show extracted values and ask the user for confirmation before calling upsert_record with attachment_id so the original file is archived durably in S3.\n")
+		}
 	}
 	return b.String()
+}
+
+func resolveArchiveKnowledgeID(ctx context.Context, q *db.Queries, primary db.GratiaAgent, autoCat *contextpolicy.AutonomousCatalog) uuid.UUID {
+	if q == nil {
+		return uuid.Nil
+	}
+	if autoCat != nil && autoCat.ArchiveKnowledgeID != "" {
+		if id, err := uuid.Parse(autoCat.ArchiveKnowledgeID); err == nil && id != uuid.Nil {
+			if vis, err := resourceacl.FilterKnowledgeIDs(ctx, q, []uuid.UUID{id}); err == nil && len(vis) == 1 {
+				return id
+			}
+		}
+	}
+	if len(primary.KnowledgeIds) == 0 {
+		return uuid.Nil
+	}
+	vis, err := resourceacl.FilterKnowledgeIDs(ctx, q, primary.KnowledgeIds)
+	if err != nil || len(vis) == 0 {
+		return uuid.Nil
+	}
+	for _, id := range vis {
+		if k, err := q.GetKnowledgeByID(ctx, id); err == nil && k.SourceType == "files" {
+			return id
+		}
+	}
+	return uuid.Nil
 }
 
 func hasMemoryTools(toolList []agents.Tool) bool {

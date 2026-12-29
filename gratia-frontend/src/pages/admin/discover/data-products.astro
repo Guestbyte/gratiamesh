@@ -126,6 +126,7 @@ export const prerender = true;
             <span class="g2-badge" :class="statusBadge(dp.status)" x-text="statusLabel(dp.status)" data-testid="v2-data-products-status"></span>
             <span class="g2-badge g2-badge--neutral" x-text="dp.kind || '—'"></span>
             <span class="g2-badge g2-badge--brand" x-show="isSqlDp(dp)" data-testid="v2-data-products-sql-badge">SQL · live</span>
+            <span class="g2-badge g2-badge--neutral" x-show="dp.source_config && dp.source_config.created_by_agent" data-testid="v2-data-products-agent-badge">Agent</span>
             <span class="g2-badge g2-badge--warn" x-show="pendingCount(dp) > 0" x-text="t('dataProducts.pendingN', '+{n} cols', { n: pendingCount(dp) })" data-testid="v2-data-products-pending-badge"></span>
             <span class="g2-badge g2-badge--warn" x-show="!dp.owner_function && (dp.status === 'in_review' || dp.status === 'draft' || dp.status === 'suggested')" x-text="t('knowledge.ownerMissingBadge', 'owner required')" data-testid="v2-data-products-owner-missing"></span>
           </div>

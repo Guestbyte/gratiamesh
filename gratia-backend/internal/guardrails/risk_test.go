@@ -11,6 +11,10 @@ func TestClassifyTool(t *testing.T) {
 		{"gm_update_agent", "platform", RiskMutating},
 		{"search_knowledge", "rag", RiskRead},
 		{"post_invoice", "http", RiskMutating},
+		{"upsert_record", "", RiskMutating},
+		{"delete_record", "", RiskDangerous},
+		{"create_data_product", "", RiskMutating},
+		{"extend_data_product", "", RiskMutating},
 	}
 	for _, tc := range cases {
 		if got := ClassifyTool(tc.name, tc.typ); got != tc.want {

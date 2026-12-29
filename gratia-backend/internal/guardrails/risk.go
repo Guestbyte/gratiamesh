@@ -118,6 +118,9 @@ func ClassifyTool(name, toolType string) string {
 		strings.Contains(n, "write"),
 		strings.Contains(n, "insert"),
 		strings.Contains(n, "update"),
+		strings.Contains(n, "upsert"),
+		n == "create_data_product",
+		n == "extend_data_product",
 		tt == "http",
 		tt == "api":
 		return RiskMutating
