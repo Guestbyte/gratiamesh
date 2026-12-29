@@ -33,7 +33,10 @@ WHERE id = $1
 RETURNING *;
 
 -- name: DeleteLLM :exec
-DELETE FROM gratia.llms WHERE id = $1;
+WITH playground AS (
+    DELETE FROM gratia.chat_sessions WHERE llm_id = $1 AND agent_id IS NULL
+)
+DELETE FROM gratia.llms WHERE gratia.llms.id = $1;
 
 -- name: SetLLMEnabled :one
 UPDATE gratia.llms SET enabled = $2, updated_at = now() WHERE id = $1 RETURNING *;

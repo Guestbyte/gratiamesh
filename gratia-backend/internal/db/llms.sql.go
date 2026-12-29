@@ -151,7 +151,10 @@ func (q *Queries) CreateLLM(ctx context.Context, arg CreateLLMParams) (GratiaLLM
 }
 
 const deleteLLM = `-- name: DeleteLLM :exec
-DELETE FROM gratia.llms WHERE id = $1
+WITH playground AS (
+    DELETE FROM gratia.chat_sessions WHERE llm_id = $1 AND agent_id IS NULL
+)
+DELETE FROM gratia.llms WHERE gratia.llms.id = $1
 `
 
 func (q *Queries) DeleteLLM(ctx context.Context, id uuid.UUID) error {
