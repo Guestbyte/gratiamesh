@@ -90,6 +90,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(eval): persist case evidence, add tool/not_contains judges, and diff cases in compare & prompt-improve
 
+## [0.46.1] - 2026-12-29
+
+### Fixes
+
+- fix(tools): resolve bound data product names without discovery suffix
+
 ## [Unreleased]
 
 ### Fixes
