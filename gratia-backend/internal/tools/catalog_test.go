@@ -3,6 +3,8 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	"gratia/internal/db"
@@ -107,5 +109,15 @@ func TestContractRefusal(t *testing.T) {
 	dp.ConsumptionPolicy, dp.ValidationStatus = "refuse", "degraded"
 	if _, refused := contractRefusal(dp, "list_records"); refused {
 		t.Fatal("degraded must not refuse")
+	}
+}
+
+func TestListCertifiedObjectsAnnouncesTabularKind(t *testing.T) {
+	tool := listCertifiedObjectsTool(CatalogToolDeps{DataProductIDs: []uuid.UUID{uuid.New()}})
+	kind, _ := tool.Parameters["properties"].(map[string]interface{})["kind"].(map[string]interface{})
+	for _, k := range []string{"tabular", "document"} {
+		if !strings.Contains(tool.Description, k) || !strings.Contains(fmt.Sprint(kind["description"]), k) {
+			t.Fatalf("list_certified_objects does not announce kind %q: %s / %v", k, tool.Description, kind["description"])
+		}
 	}
 }

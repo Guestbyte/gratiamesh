@@ -134,14 +134,14 @@ func listCertifiedObjectsTool(deps CatalogToolDeps) agents.Tool {
 	return agents.Tool{
 		Name: "list_certified_objects",
 		Description: "List certified (production) data products and/or glossary terms bound to this agent. " +
-			"Optional kind filter: entity|event|metric|relationship|rule|glossary. " +
+			"Optional kind filter: entity|event|tabular|document|metric|relationship|rule|glossary (tabular = SQL tables; omit kind to list all). " +
 			"Metric data products include formula, grain, and anchors.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
 				"kind": map[string]interface{}{
 					"type":        "string",
-					"description": "Optional filter: entity, event, metric, relationship, rule, or glossary",
+					"description": "Optional filter: entity, event, tabular, document, metric, relationship, rule, or glossary. Omit to list all",
 				},
 			},
 		},
