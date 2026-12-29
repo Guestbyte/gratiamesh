@@ -274,7 +274,17 @@ func (b *DuckDBBackend) Query(ctx context.Context, q string) (Rows, error) {
 
 	rows, err := b.conn.QueryContext(c, validated)
 	if err != nil {
-		cancel()
+		defer cancel()
+		msg := err.Error()
+		if strings.Contains(msg, "Binder Error") && strings.Contains(msg, "column") {
+			if meta, metaErr := b.conn.QueryContext(c, "SELECT * FROM data LIMIT 0"); metaErr == nil {
+				cols, colsErr := meta.Columns()
+				_ = meta.Close()
+				if colsErr == nil && len(cols) > 0 {
+					return nil, fmt.Errorf("duckdb: query: %w; available columns in data: %s. Retry with these columns", err, strings.Join(cols, ", "))
+				}
+			}
+		}
 		return nil, fmt.Errorf("duckdb: query: %w", err)
 	}
 	cols, err := rows.Columns()

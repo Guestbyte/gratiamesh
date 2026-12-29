@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"gratia/internal/agents"
 	"gratia/internal/dataproducts"
+	"gratia/internal/datasources"
 	"gratia/internal/db"
 	"gratia/internal/metrics"
 
@@ -120,6 +122,9 @@ func Execute(ctx context.Context, req ExecuteRequest) (string, *agents.SQLTraceM
 			code = ve.Code
 			msg = ve.Message
 		}
+		if code == ErrCodeTableNotAllowed || code == ErrCodeSchemaNotAllowed {
+			msg = tableSchemaError(msg, req)
+		}
 		return fail(code, msg, 0, code == ErrCodePIIBlocked)
 	}
 	traceMeta.Relations = validated.Relations
@@ -168,7 +173,7 @@ func Execute(ctx context.Context, req ExecuteRequest) (string, *agents.SQLTraceM
 
 	rows, err := tx.Query(qCtx, validated.SQL, validated.Args...)
 	if err != nil {
-		return fail(classifyPGError(err), "SQL query execution failed", 0, false)
+		return fail(classifyPGError(err), pgSchemaError(err, "SQL query execution failed", req, validated.Relations), 0, false)
 	}
 	defer rows.Close()
 
@@ -224,7 +229,7 @@ func Execute(ctx context.Context, req ExecuteRequest) (string, *agents.SQLTraceM
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil && !truncated {
-		return fail(classifyPGError(err), "SQL stream error", 0, false)
+		return fail(classifyPGError(err), pgSchemaError(err, "SQL stream error", req, validated.Relations), 0, false)
 	}
 
 	if !truncated && cellTruncated {
@@ -348,6 +353,76 @@ func truncateCellValue(v any, maxChars int) (any, bool) {
 		return s, false
 	}
 	return string(runes[:maxChars]) + "…", true
+}
+
+// pgSchemaError helps the model retry without exposing raw database errors,
+// which may suggest columns outside the allowed metadata.
+func pgSchemaError(err error, base string, req ExecuteRequest, relations []string) string {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return base
+	}
+	switch pgErr.Code {
+	case "42703":
+		return schemaError(base+": unknown column", req, relations)
+	case "42P01", "3F000":
+		return tableSchemaError(base+": unknown table", req)
+	}
+	return base
+}
+
+func tableSchemaError(base string, req ExecuteRequest) string {
+	opts := req.ValidateOpts
+	var rels []string
+	for rel := range opts.TableColumns {
+		schema, _, _ := strings.Cut(rel, ".")
+		if opts.AllowedRelations != nil && !opts.AllowedRelations[rel] {
+			continue
+		}
+		if datasources.IsForbiddenSystemSchema(schema) {
+			continue
+		}
+		if len(opts.AllowedSchemas) > 0 && !slices.ContainsFunc(opts.AllowedSchemas, func(s string) bool {
+			return strings.EqualFold(strings.TrimSpace(s), schema)
+		}) {
+			continue
+		}
+		rels = append(rels, rel)
+	}
+	sort.Strings(rels)
+	return schemaError(base, req, rels)
+}
+
+func schemaError(base string, req ExecuteRequest, relations []string) string {
+	opts := req.ValidateOpts
+	limit := req.Limits.MaxResponseBytes
+	if limit <= 0 {
+		limit = DefaultMaxResponseBytes
+	}
+	var parts []string
+	size := 0
+	for _, rel := range relations {
+		var cols []string
+		for _, c := range opts.TableColumns[rel] {
+			if piiSeverity(opts.PIICols[rel][strings.ToLower(c)]) < piiSeverity("block") {
+				cols = append(cols, c)
+			}
+		}
+		if len(cols) == 0 {
+			continue
+		}
+		part := rel + " (" + strings.Join(cols, ", ") + ")"
+		if size+len(part) > limit {
+			parts = append(parts, "...")
+			break
+		}
+		parts = append(parts, part)
+		size += len(part) + 2
+	}
+	if len(parts) == 0 {
+		return base
+	}
+	return base + "; available columns: " + strings.Join(parts, "; ") + ". Retry with these tables and columns."
 }
 
 func classifyPGError(err error) string {
