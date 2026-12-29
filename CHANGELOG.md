@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(agent-sandbox): exclude private sources from internet sessions and add security doctor
 
+## [0.42.1] - 2026-12-29
+
+### Fixes
+
+- fix(agent-runs): restore tool context when resuming approved sandbox tools
+
 ## [Unreleased]
 
 ### Fixes
