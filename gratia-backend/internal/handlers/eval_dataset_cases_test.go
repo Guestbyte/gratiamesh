@@ -11,6 +11,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/eval"
+	"gratia/internal/rbac"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -36,6 +37,7 @@ func TestEvalDatasetCases_PreviewAndAdd(t *testing.T) {
 	if _, err := db.Pool.Exec(ctx, "INSERT INTO gratia.user_roles (user_id, role_id) SELECT $1, id FROM gratia.roles WHERE name='admin' ON CONFLICT DO NOTHING", admin.ID); err != nil {
 		t.Fatalf("assign admin role: %v", err)
 	}
+	rbac.ResetShared()
 	t.Cleanup(func() { _, _ = db.Pool.Exec(context.Background(), "DELETE FROM gratia.users WHERE id = $1", admin.ID) })
 
 	// Create dataset + v1
