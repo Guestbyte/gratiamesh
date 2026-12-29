@@ -10,6 +10,7 @@ import (
 
 	"gratia/internal/db"
 	"gratia/internal/httpx"
+	"gratia/internal/sandbox/workspace"
 )
 
 type costGroup struct {
@@ -118,5 +119,11 @@ func CostMetrics(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["cost_centers"] = centers
+	if queries := db.New(db.Pool); queries != nil {
+		gs := workspace.DefaultManager(queries).LoadSettings(ctx)
+		if sbSummary, serr := workspace.QueryUsageSummary(ctx, db.Pool, days, gs); serr == nil {
+			out["sandbox_costs"] = sbSummary
+		}
+	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 }

@@ -7,7 +7,7 @@
       agentSb: { runtime_enabled: false, runtime_name: 'none', active_count: 0, settings: { enabled: false, emergency_stop: false, internet_enabled: false, max_concurrent: 2, max_per_user: 1, default_idle_minutes: 15, max_ttl_minutes: 60 }, sessions: [] },
       async loadAgentSandboxes() {
         try {
-          const r = await fetch('/api/v1/admin/agent-sandboxes', { credentials: 'include' });
+          const r = await fetch('/api/v1/admin/agent-sandboxes?days=' + encodeURIComponent(this.agentSb.usageDays || '30'), { credentials: 'include' });
           if (r.ok) {
             const d = await r.json();
             this.agentSb = { runtime_enabled: !!d.runtime_enabled, runtime_name: d.runtime_name || 'none', active_count: d.active_count || 0, settings: d.settings || this.agentSb.settings, sessions: d.sessions || [] };
@@ -15,15 +15,40 @@
         } catch (_) {}
       },
       async saveAgentSandboxSettings() {
+        this.agentSb.error = '';
+        const domains = (this.agentSb.egressAllowlistText || '')
+          .split(/[\n,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const payload = {
+          ...this.agentSb.settings,
+          egress_allowlist: domains,
+          max_snapshot_bytes: Math.max(16, Number(this.agentSb.maxSnapshotMB || 256)) * 1024 * 1024,
+          max_persistent_bytes_per_user: Math.max(0, Number(this.agentSb.maxPersistentUserMB || 0)) * 1024 * 1024,
+          pricing: {
+            currency: (this.agentSb.settings.pricing && this.agentSb.settings.pricing.currency) || 'EUR',
+            per_hour: Math.max(0, Number(this.agentSb.pricingPerHour || 0)),
+            per_gb_month: Math.max(0, Number(this.agentSb.pricingPerGBMonth || 0)),
+          },
+        };
         const r = await fetch('/api/v1/admin/agent-sandboxes/settings', {
           method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(this.agentSb.settings),
+          body: JSON.stringify(payload),
         });
-        if (r.ok) { await this.loadAgentSandboxes(); }
+        if (r.ok) {
+          await this.loadAgentSandboxes();
+        } else {
+          const err = await r.json().catch(() => ({}));
+          this.agentSb.error = err.error || ('Error HTTP ' + r.status);
+        }
       },
       async toggleAgentSbEmergencyStop() {
         this.agentSb.settings.emergency_stop = !this.agentSb.settings.emergency_stop;
         await this.saveAgentSandboxSettings();
+      },
+      async deleteAgentSandboxSnapshot(id) {
+        const r = await fetch('/api/v1/admin/agent-sandboxes/snapshots/' + encodeURIComponent(id), { method: 'DELETE', credentials: 'include' });
+        if (r.ok) { await this.loadAgentSandboxes(); }
       },
       async closeAgentSandboxSession(id) {
         const r = await fetch('/api/v1/admin/agent-sandboxes/' + encodeURIComponent(id), { method: 'DELETE', credentials: 'include' });

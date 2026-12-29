@@ -3,6 +3,7 @@ package operator
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -768,4 +769,38 @@ func (d *dockerWorkspaceRuntime) ImportWorkspaceTar(ctx context.Context, runtime
 		return fmt.Errorf("tar import failed (exit %d): %s", code, strings.TrimSpace(stderr))
 	}
 	return nil
+}
+
+// Stats samples approximate cumulative CPU seconds and peak memory from Docker cgroup stats.
+func (d *dockerWorkspaceRuntime) Stats(ctx context.Context, runtimeID string) (WorkspaceStats, error) {
+	if err := d.verifyManaged(ctx, runtimeID); err != nil {
+		return WorkspaceStats{}, err
+	}
+	resp, err := d.cli.ContainerStatsOneShot(ctx, runtimeID)
+	if err != nil {
+		return WorkspaceStats{}, err
+	}
+	defer resp.Body.Close()
+	var st struct {
+		CPUStats struct {
+			CPUUsage struct {
+				TotalUsage uint64 `json:"total_usage"`
+			} `json:"cpu_usage"`
+		} `json:"cpu_stats"`
+		MemoryStats struct {
+			Usage    uint64 `json:"usage"`
+			MaxUsage uint64 `json:"max_usage"`
+		} `json:"memory_stats"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
+		return WorkspaceStats{}, err
+	}
+	peak := st.MemoryStats.MaxUsage
+	if peak == 0 {
+		peak = st.MemoryStats.Usage
+	}
+	return WorkspaceStats{
+		CPUSeconds:      float64(st.CPUStats.CPUUsage.TotalUsage) / 1e9,
+		PeakMemoryBytes: int64(peak),
+	}, nil
 }

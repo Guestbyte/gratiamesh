@@ -316,6 +316,9 @@ func (m *Manager) SaveSessionSnapshot(ctx context.Context, sess db.GratiaAgentSa
 	if len(data) == 0 {
 		return 0, nil
 	}
+	if err := m.CheckPersistentStorageQuota(ctx, sess.UserID, sess.AgentID, int64(len(data)), gs); err != nil {
+		return 0, err
+	}
 	key := snapshotStorageKey(sess.AgentID, sess.UserID)
 	if err := storage.Default().Put(ctx, key, "application/gzip", data); err != nil {
 		return 0, fmt.Errorf("upload persistent snapshot: %w", err)

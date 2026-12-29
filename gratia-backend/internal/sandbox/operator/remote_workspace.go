@@ -194,3 +194,13 @@ func (r *remoteWorkspaceRuntime) ImportWorkspaceTar(ctx context.Context, runtime
 		"content_base64": base64.StdEncoding.EncodeToString(tarGz),
 	}, nil)
 }
+
+func (r *remoteWorkspaceRuntime) Stats(ctx context.Context, runtimeID string) (WorkspaceStats, error) {
+	q := url.Values{}
+	q.Set("runtime_id", runtimeID)
+	var out WorkspaceStats
+	if err := r.doJSON(ctx, http.MethodGet, "/v1/workspaces/stats?"+q.Encode(), 15*time.Second, nil, &out); err != nil {
+		return WorkspaceStats{}, err
+	}
+	return out, nil
+}

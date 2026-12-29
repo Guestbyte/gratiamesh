@@ -93,6 +93,22 @@ export const prerender = true;
           <span class="g2-field__label">Retención snapshot (días)</span>
           <input x-model.number="agentSb.settings.snapshot_retention_days" type="number" min="1" max="365" class="g2-input" data-testid="v2-agent-sb-snapshot-days" />
         </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Cuota diaria / usuario (min)</span>
+          <input x-model.number="agentSb.settings.daily_active_minutes" type="number" min="0" max="1440" class="g2-input" data-testid="v2-agent-sb-daily-min" />
+        </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Cuota persistente / usuario (MB)</span>
+          <input x-model.number="agentSb.maxPersistentUserMB" type="number" min="0" max="10240" class="g2-input" data-testid="v2-agent-sb-user-persist-mb" />
+        </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Tarifa (€ / hora sandbox)</span>
+          <input x-model.number="agentSb.pricingPerHour" type="number" min="0" step="0.01" class="g2-input" data-testid="v2-agent-sb-price-hour" />
+        </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Tarifa (€ / GB-mes)</span>
+          <input x-model.number="agentSb.pricingPerGBMonth" type="number" min="0" step="0.01" class="g2-input" data-testid="v2-agent-sb-price-gb" />
+        </label>
         <div style="display:flex;align-items:flex-end;">
           <button type="button" class="g2-btn g2-btn--primary" @click="saveAgentSandboxSettings()" data-testid="v2-agent-sb-save">Guardar política</button>
         </div>
@@ -147,6 +163,52 @@ export const prerender = true;
             </template>
           </tbody>
         </table>
+      </div>
+
+      <div x-show="agentSb.usageSummary && agentSb.usageSummary.total" style="margin-top:1.25rem;" data-testid="v2-agent-sb-usage">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.5rem;">
+          <h4 style="margin:0;font-size:.92rem;font-weight:600;">Consumo y coste estimado de sandboxes (separado de LLM)</h4>
+          <select x-model="agentSb.usageDays" @change="loadAgentSandboxes()" class="g2-input g2-input--select" style="width:auto;">
+            <option value="7">Últimos 7 días</option>
+            <option value="30">Últimos 30 días</option>
+            <option value="90">Últimos 90 días</option>
+          </select>
+        </div>
+        <p style="font-size:.85rem;margin:0 0 .5rem;color:var(--g2-text-muted);">
+          Sesiones: <strong x-text="agentSb.usageSummary.total.sessions || 0"></strong> ·
+          Tiempo activo: <strong x-text="Math.round((agentSb.usageSummary.total.active_seconds || 0)/60) + ' min'"></strong> ·
+          CPU: <strong x-text="(agentSb.usageSummary.total.cpu_seconds || 0) + ' s'"></strong> ·
+          Almacenamiento: <strong x-text="(((agentSb.usageSummary.total.artifact_bytes||0)+(agentSb.usageSummary.total.snapshot_bytes||0))/(1024*1024)).toFixed(2) + ' MB'"></strong> ·
+          Coste estimado: <strong x-text="(agentSb.usageSummary.total.estimated_cost || 0).toFixed(4) + ' ' + (agentSb.usageSummary.currency || 'EUR')"></strong>
+        </p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;">
+          <table class="g2-table" style="width:100%;" x-show="agentSb.usageSummary.by_user && agentSb.usageSummary.by_user.length > 0">
+            <thead><tr><th>Usuario</th><th>Sesiones</th><th>Min</th><th>Coste</th></tr></thead>
+            <tbody>
+              <template x-for="u in agentSb.usageSummary.by_user" :key="u.key">
+                <tr>
+                  <td x-text="u.label"></td>
+                  <td x-text="u.sessions"></td>
+                  <td x-text="Math.round((u.active_seconds||0)/60)"></td>
+                  <td x-text="(u.estimated_cost||0).toFixed(4) + ' ' + (agentSb.usageSummary.currency||'EUR')"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <table class="g2-table" style="width:100%;" x-show="agentSb.usageSummary.by_agent && agentSb.usageSummary.by_agent.length > 0">
+            <thead><tr><th>Agente</th><th>Sesiones</th><th>Min</th><th>Coste</th></tr></thead>
+            <tbody>
+              <template x-for="a in agentSb.usageSummary.by_agent" :key="a.key">
+                <tr>
+                  <td x-text="a.label"></td>
+                  <td x-text="a.sessions"></td>
+                  <td x-text="Math.round((a.active_seconds||0)/60)"></td>
+                  <td x-text="(a.estimated_cost||0).toFixed(4) + ' ' + (agentSb.usageSummary.currency||'EUR')"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <p x-show="agentSb.sessions.length === 0" style="opacity:.7;font-size:.875rem;margin:.5rem 0 0;">No hay sesiones de entorno Linux registradas.</p>

@@ -77,3 +77,9 @@ Then authenticate and `GET /api/v1/auth/me` (CLI: `gratiamesh auth whoami`). Rep
 
 - Internet is all-or-nothing and admin-controlled (`agent_sandbox_settings.internet_enabled`). An agent sandbox with `network.mode=internet` cannot load private Gratia sources (Knowledge, Data Products, My Documents); saving, publishing or restoring such a config returns HTTP 400. Chat attachments uploaded by the user are still loaded.
 - Verify isolation with `sudo -E make sandbox-doctor` on the Docker host (see `docs/SANDBOX_ADMIN.md`).
+
+## Agent Sandbox v0.43.0 (Docker only)
+- **Egress allowlist proxy (`GRATIA_ROLE=egress-proxy`):** `agent_sandbox_web` is `internal: true`; internet sessions route exclusively through `http://egress-proxy:3128` with SSRF IP pinning and domain allowlist (`agent_sandbox_settings.egress_allowlist`).
+- **Context-leak guard:** `network.mode=internet` is rejected (HTTP 400 + runtime guard) if the agent or orchestrated sub-agents have Knowledge, Data Products, Glossary, SQL connections, shared memories, or MCP/platform tools (`web_search` allowed).
+- **Persistence (`lifecycle=persistent`):** per-(agent, user) tar.gz snapshots in SeaweedFS (max 256 MB, 30d retention, `.cache` excluded). Invalidated on `network.mode` change; Docker only.
+- **Quotas & FinOps:** daily active-minute and persistent storage quotas (with RBAC role overrides) and separate `sandbox_costs` reporting in `GET /api/v1/metrics/costs` and `GET /api/v1/admin/agent-sandboxes`.

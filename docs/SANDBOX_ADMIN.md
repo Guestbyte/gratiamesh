@@ -352,3 +352,38 @@ In addition to admin-authored MCP runner sandboxes, GratiaMesh supports ephemera
 - **Build → Sandboxes → Entornos de agentes:** enable globally, toggle global internet access, adjust quotas, inspect/close active sessions, or trigger global **Emergency Stop** (`PUT /api/v1/admin/agent-sandboxes/settings`).
 - **RBAC:** enabling or expanding an agent's sandbox configuration (including enabling internet) requires `sandboxes.agent_enable`.
 - **Audit:** `agent_sandbox.settings_updated` records internet toggle changes and closed sessions; `agent_sandbox.session_created` records `network_mode` and `internet_enabled`.
+
+---
+
+## v0.43.0 — Egress Allowlist Proxy, Context-Leak Prevention, Persistence, Quotas & Costs (Docker only)
+
+> **Runtime scope:** Egress allowlist proxy, persistent workspace snapshots, and container cgroup usage/cost sampling are implemented **for Docker only**. On Kubernetes, `network.mode=internet` and `lifecycle=persistent` are rejected with explicit errors.
+
+### 1. Egress Allowlist Proxy (`GRATIA_ROLE=egress-proxy`)
+- Sessions with `network.mode=internet` attach to the `agent_sandbox_web` Docker bridge configured as **`internal: true`** (no direct route to the internet).
+- The standalone `egress-proxy` service (`GRATIA_ROLE=egress-proxy`, no Docker socket, no DB access) connects to `agent_sandbox_web` (proxy listener `:3128`), `agent_sandbox_out` (outbound internet), and `app` (authenticated control API `:8091` with `X-Gratia-Operator-Token`).
+- Only HTTP/HTTPS (`:80`, `:443`) to domains in `agent_sandbox_settings.egress_allowlist` (exact hosts or leading `*.` subdomain wildcards) are permitted. Default allowlist: `pypi.org`, `files.pythonhosted.org`, `github.com`, `codeload.github.com`, `objects.githubusercontent.com`.
+- The proxy performs its own DNS lookup, rejects any host resolving to private/loopback/link-local/CGNAT/metadata IPs via `internal/ssrf`, and pins the validated public IP on dial to mitigate DNS rebinding.
+- Every decision is audited (`agent_sandbox.egress_allowed` / `agent_sandbox.egress_denied`, host and port only, no paths/bodies) and counted in `gratiamesh_agent_sandbox_egress_total{decision}`.
+- Keep `deploy/compose/agent-sandbox-firewall.sh apply` active on the host as defense-in-depth (allows intra-bridge `:3128` to the proxy, drops all other private ranges and host `INPUT`).
+
+### 2. Context-Leak Closure (Lethal Trifecta)
+- Creating, updating, drafting, publishing, or restoring an agent with `network.mode=internet` returns HTTP 400 (`agent_sandbox.private_sources_denied`) if the agent (or any orchestrated `supervisor`/`chain` sub-agent up to depth 4) has any private data path:
+  - `sandbox_config.sources` (`my_documents`, `knowledge_ids`, `data_product_ids`)
+  - Linked Knowledge/RAG (`knowledge_ids`), Data Products (`data_product_ids`), or Glossary (`glossary_ids`)
+  - Direct SQL connections (`context_policy.sql_connections`)
+  - Shared agent memories (`agent_memory_members`)
+  - Linked `mcp` or `platform` tools (public `web_search` is allowed)
+- The same check runs at runtime in `GetOrCreateSession` before starting a container.
+
+### 3. Optional Per-User Persistence (`lifecycle=persistent`, Docker only)
+- Migration `00140_agent_sandbox_persistence.sql` adds `gratia.agent_sandbox_snapshots`, referenced in `ListReferencedStorageKeys` and `ListUserStorageKeys`.
+- On session close/expiry, `/workspace` (excluding `.cache`, preserving `/workspace/.local`) is archived as `tar.gz` and stored in SeaweedFS under `sandbox-snapshots/<agent_id>/<user_id>/workspace.tar.gz`, bounded by `max_snapshot_bytes` (default 256 MB) and `snapshot_retention_days` (default 30 days).
+- **Security rule:** changing an agent's `network.mode` immediately invalidates and deletes all snapshots for that agent; runtime restore also discards any snapshot whose `network_mode` differs from the session's mode.
+- Users can clear their own snapshot via `DELETE /api/v1/chat/sessions/{id}/sandbox/persistent`; admins can list/delete via `GET /api/v1/admin/agent-sandboxes` and `DELETE /api/v1/admin/agent-sandboxes/snapshots/{id}`.
+
+### 4. Quotas & FinOps Costs
+- Migration `00141_agent_sandbox_usage.sql` records `active_seconds`, `cpu_seconds`, `peak_memory_bytes`, `artifact_bytes`, and `snapshot_bytes` per session.
+- Admin settings support `daily_active_minutes` (default 120), `max_persistent_bytes_per_user` (default 512 MB), per-RBAC-role overrides (`role_quotas`), and optional `pricing` (`currency`, `per_hour`, `per_gb_month`).
+- Usage and estimated costs appear in `Build → Sandboxes → Entornos de agentes` (by user and by agent) and in `GET /api/v1/metrics/costs` under `sandbox_costs` (separate from LLM costs).
+- Low-cardinality Prometheus counters: `gratiamesh_agent_sandbox_egress_total{decision}`, `gratiamesh_agent_sandbox_active_seconds_total`, and `gratiamesh_agent_sandbox_quota_exceeded_total{kind}`.

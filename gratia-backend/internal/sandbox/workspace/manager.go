@@ -158,6 +158,9 @@ func (m *Manager) EnsureSession(
 	if cfg.Lifecycle == LifecyclePersistent && m.Runtime.RuntimeName() != "docker" {
 		return db.GratiaAgentSandboxSession{}, gs, cfg, operator.ErrPersistenceDockerOnly
 	}
+	if err := m.CheckDailyActiveQuota(ctx, userID, gs); err != nil {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, err
+	}
 	if err := ValidateNoContextLeak(ctx, m.Queries, BindingsFromAgent(agent, cfg)); err != nil {
 		audit.Record(ctx, m.Queries, audit.Event{
 			Action:       "agent_sandbox.private_sources_denied",
@@ -591,13 +594,25 @@ func (m *Manager) CloseInternetSessions(ctx context.Context) (int, error) {
 
 func (m *Manager) destroySessionUnlocked(ctx context.Context, sess db.GratiaAgentSandboxSession, reason string) error {
 	cfg := ParseConfig(sess.ConfigSnapshot)
-	if cfg.Lifecycle == LifecyclePersistent && sess.RuntimeID.Valid && sess.RuntimeID.String != "" && m.Runtime.Enabled() {
-		gs := m.LoadSettings(ctx)
-		if _, serr := m.SaveSessionSnapshot(ctx, sess, cfg, gs); serr != nil {
-			if errors.Is(serr, operator.ErrSnapshotTooLarge) {
-				reason = reason + " (snapshot omitted: exceeds size limit)"
+	var snapshotBytes int64
+	var st operator.WorkspaceStats
+	if sess.RuntimeID.Valid && sess.RuntimeID.String != "" && m.Runtime.Enabled() {
+		if sampled, serr := m.Runtime.Stats(ctx, sess.RuntimeID.String); serr == nil {
+			st = sampled
+		}
+		if cfg.Lifecycle == LifecyclePersistent {
+			gs := m.LoadSettings(ctx)
+			n, serr := m.SaveSessionSnapshot(ctx, sess, cfg, gs)
+			if serr != nil {
+				if errors.Is(serr, operator.ErrSnapshotTooLarge) {
+					reason = reason + " (snapshot omitted: exceeds size limit)"
+				} else if errors.Is(serr, ErrPersistentQuotaExceeded) {
+					reason = reason + " (snapshot omitted: persistent storage quota exceeded)"
+				} else {
+					log.Printf("[workspace] save snapshot warning session=%s: %v", sess.ID, serr)
+				}
 			} else {
-				log.Printf("[workspace] save snapshot warning session=%s: %v", sess.ID, serr)
+				snapshotBytes = n
 			}
 		}
 	}
@@ -616,6 +631,20 @@ func (m *Manager) destroySessionUnlocked(ctx context.Context, sess db.GratiaAgen
 		CloseReason: pgtype.Text{String: reason, Valid: reason != ""},
 	}); err != nil {
 		return err
+	}
+	activeSecs := int64(time.Since(sess.CreatedAt.Time).Seconds())
+	if activeSecs < 1 {
+		activeSecs = 1
+	}
+	metrics.AddAgentSandboxActiveSeconds(activeSecs)
+	if m.Pool != nil {
+		var artBytes int64
+		_ = m.Pool.QueryRow(ctx, "SELECT COALESCE(SUM(size_bytes), 0)::bigint FROM gratia.agent_sandbox_artifacts WHERE sandbox_session_id = $1", sess.ID).Scan(&artBytes)
+		_, _ = m.Pool.Exec(ctx, `
+			UPDATE gratia.agent_sandbox_sessions
+			SET active_seconds = $2, cpu_seconds = $3, peak_memory_bytes = $4, artifact_bytes = $5, snapshot_bytes = $6
+			WHERE id = $1
+		`, sess.ID, activeSecs, st.CPUSeconds, st.PeakMemoryBytes, artBytes, snapshotBytes)
 	}
 	if cfg.Network.Mode == NetworkModeInternet {
 		m.drainEgressEvents(ctx)
@@ -713,6 +742,15 @@ func (m *Manager) runReapCycle(ctx context.Context, reconcileOrphans bool) {
 				reason = "max_ttl"
 			}
 			_ = m.CloseSessionByID(ctx, s.ID, reason)
+		}
+	}
+
+	// 1a. Enforce daily active quota on running sessions.
+	if activeList, aerr := m.Queries.ListActiveAgentSandboxSessions(ctx); aerr == nil {
+		for _, s := range activeList {
+			if qerr := m.CheckDailyActiveQuota(ctx, s.UserID, gs); qerr != nil {
+				_ = m.CloseSessionByID(ctx, s.ID, "quota_exceeded")
+			}
 		}
 	}
 

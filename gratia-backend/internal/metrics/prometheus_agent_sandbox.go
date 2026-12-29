@@ -13,6 +13,8 @@ var (
 	agentSandboxCmds          = map[string]*atomic.Uint64{}
 	agentSandboxApprovals     = map[string]*atomic.Uint64{}
 	agentSandboxEgress        = map[string]*atomic.Uint64{}
+	agentSandboxQuotaExceeded = map[string]*atomic.Uint64{}
+	agentSandboxActiveSeconds atomic.Int64
 	agentSandboxArtifactBytes atomic.Int64
 )
 
@@ -73,6 +75,21 @@ func IncAgentSandboxEgress(decision string) {
 	addLabeledCounter(&agentSandboxMu, agentSandboxEgress, decision, 1)
 }
 
+// AddAgentSandboxActiveSeconds adds active sandbox seconds to the total counter.
+func AddAgentSandboxActiveSeconds(n int64) {
+	if n > 0 {
+		agentSandboxActiveSeconds.Add(n)
+	}
+}
+
+// IncAgentSandboxQuotaExceeded counts quota denials by kind (daily_minutes|persistent_bytes).
+func IncAgentSandboxQuotaExceeded(kind string) {
+	if kind == "" {
+		kind = "unknown"
+	}
+	addLabeledCounter(&agentSandboxMu, agentSandboxQuotaExceeded, kind, 1)
+}
+
 // AddAgentSandboxArtifactBytes adds published artifact bytes to the counter.
 func AddAgentSandboxArtifactBytes(n int64) {
 	if n > 0 {
@@ -110,5 +127,13 @@ func WriteAgentSandboxPrometheus(w io.Writer) {
 	fmt.Fprintf(w, "# TYPE gratiamesh_agent_sandbox_egress_total counter\n")
 	for decision, c := range agentSandboxEgress {
 		fmt.Fprintf(w, "gratiamesh_agent_sandbox_egress_total{decision=%q} %d\n", decision, c.Load())
+	}
+	fmt.Fprintf(w, "# HELP gratiamesh_agent_sandbox_active_seconds_total Total active agent sandbox seconds\n")
+	fmt.Fprintf(w, "# TYPE gratiamesh_agent_sandbox_active_seconds_total counter\n")
+	fmt.Fprintf(w, "gratiamesh_agent_sandbox_active_seconds_total %d\n", agentSandboxActiveSeconds.Load())
+	fmt.Fprintf(w, "# HELP gratiamesh_agent_sandbox_quota_exceeded_total Agent sandbox quota denials by kind\n")
+	fmt.Fprintf(w, "# TYPE gratiamesh_agent_sandbox_quota_exceeded_total counter\n")
+	for kind, c := range agentSandboxQuotaExceeded {
+		fmt.Fprintf(w, "gratiamesh_agent_sandbox_quota_exceeded_total{kind=%q} %d\n", kind, c.Load())
 	}
 }

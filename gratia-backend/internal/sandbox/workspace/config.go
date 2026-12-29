@@ -67,6 +67,19 @@ type LimitsConfig struct {
 	IdleMinutes           int `json:"idle_minutes,omitempty"`
 }
 
+// RoleQuota defines per-user daily active minutes and persistent storage limits (0 = unlimited).
+type RoleQuota struct {
+	DailyActiveMinutes int   `json:"daily_active_minutes,omitempty"`
+	MaxPersistentBytes int64 `json:"max_persistent_bytes,omitempty"`
+}
+
+// PricingConfig defines optional admin rates to estimate sandbox compute and storage costs.
+type PricingConfig struct {
+	Currency   string  `json:"currency,omitempty"`
+	PerHour    float64 `json:"per_hour,omitempty"`
+	PerGBMonth float64 `json:"per_gb_month,omitempty"`
+}
+
 // GlobalSettings is stored in gratia.app_settings.agent_sandbox_settings.
 type GlobalSettings struct {
 	Enabled                  bool              `json:"enabled"`
@@ -82,7 +95,11 @@ type GlobalSettings struct {
 	MemoryLimit              string            `json:"memory_limit,omitempty"`
 	MaxArtifactTotalBytes    int64             `json:"max_artifact_total_bytes,omitempty"`
 	MaxSnapshotBytes         int64             `json:"max_snapshot_bytes,omitempty"`
-	SnapshotRetentionDays    int               `json:"snapshot_retention_days,omitempty"`
+	SnapshotRetentionDays     int                  `json:"snapshot_retention_days,omitempty"`
+	DailyActiveMinutes        int                  `json:"daily_active_minutes,omitempty"`
+	MaxPersistentBytesPerUser int64                `json:"max_persistent_bytes_per_user,omitempty"`
+	RoleQuotas                map[string]RoleQuota `json:"role_quotas,omitempty"`
+	Pricing                   PricingConfig        `json:"pricing,omitempty"`
 	AllowedTemplates         []string          `json:"allowed_templates,omitempty"`
 	BlockedAgentIDs          []string          `json:"blocked_agent_ids,omitempty"`
 	Images                   map[string]string `json:"images,omitempty"`

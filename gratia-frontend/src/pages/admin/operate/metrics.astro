@@ -146,6 +146,10 @@ export const prerender = true;
         Model prices are not configured. An administrator must set <code>model_prices</code> (PUT <code>/api/v1/app-settings/model-prices</code>) before costs can be calculated.
       </p>
       <p class="g2-cell-muted" x-show="costs.total && costs.total.unpriced_requests > 0" x-text="fmtInt(costs.total?.unpriced_requests) + ' requests in this period have no recorded cost and are excluded from the total.'"></p>
+      <div class="g2-notice" style="margin:.5rem 0;" x-show="costs.sandbox_costs && costs.sandbox_costs.total && costs.sandbox_costs.total.sessions > 0" data-testid="v2-metrics-sandbox-costs">
+        <strong>Sandbox Linux (separado de LLM):</strong>
+        <span x-text="(costs.sandbox_costs?.total?.sessions || 0) + ' sesiones · ' + Math.round((costs.sandbox_costs?.total?.active_seconds || 0)/60) + ' min activos · ' + (((costs.sandbox_costs?.total?.artifact_bytes||0)+(costs.sandbox_costs?.total?.snapshot_bytes||0))/(1024*1024)).toFixed(2) + ' MB · coste estimado ' + (costs.sandbox_costs?.total?.estimated_cost || 0).toFixed(4) + ' ' + (costs.sandbox_costs?.currency || 'EUR')"></span>
+      </div>
       <div class="g2-table-wrap" x-show="costs.total">
         <table class="g2-table" data-testid="v2-metrics-cost-table">
           <thead><tr><th>Name</th><th>Requests</th><th>Tokens</th><th>Cost (USD)</th><th>Unpriced requests</th></tr></thead>

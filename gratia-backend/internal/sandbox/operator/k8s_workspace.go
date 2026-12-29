@@ -489,3 +489,7 @@ func (k *k8sWorkspaceRuntime) ExportWorkspaceTar(context.Context, string, int64)
 func (k *k8sWorkspaceRuntime) ImportWorkspaceTar(context.Context, string, []byte) error {
 	return ErrPersistenceDockerOnly
 }
+
+func (k *k8sWorkspaceRuntime) Stats(context.Context, string) (WorkspaceStats, error) {
+	return WorkspaceStats{}, nil
+}

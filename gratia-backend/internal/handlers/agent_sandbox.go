@@ -455,10 +455,15 @@ func AdminListAgentSandboxes(w http.ResponseWriter, r *http.Request) {
 			"close_reason":    s.CloseReason.String,
 		})
 	}
+	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
+	if days < 1 || days > 365 {
+		days = 30
+	}
 	snaps, _ := mgr.ListSnapshots(ctx, 100)
 	if snaps == nil {
 		snaps = []workspace.SnapshotRecord{}
 	}
+	usageSummary, _ := workspace.QueryUsageSummary(ctx, db.Pool, days, gs)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"runtime_enabled": operator.DefaultWorkspace().Enabled(),
 		"runtime_name":    operator.DefaultWorkspace().RuntimeName(),
@@ -466,6 +471,7 @@ func AdminListAgentSandboxes(w http.ResponseWriter, r *http.Request) {
 		"settings":        gs,
 		"sessions":        items,
 		"snapshots":       snaps,
+		"usage_summary":   usageSummary,
 	})
 }
 

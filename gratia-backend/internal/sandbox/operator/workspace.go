@@ -99,6 +99,12 @@ var ErrSnapshotTooLarge = errors.New("workspace snapshot exceeds maximum allowed
 // ErrPersistenceDockerOnly is returned on non-Docker runtimes when persistent snapshots are requested.
 var ErrPersistenceDockerOnly = errors.New("persistent workspace snapshots are only supported on Docker runtime")
 
+// WorkspaceStats holds approximate resource usage sampled from the container runtime.
+type WorkspaceStats struct {
+	CPUSeconds      float64 `json:"cpu_seconds"`
+	PeakMemoryBytes int64   `json:"peak_memory_bytes"`
+}
+
 type WorkspaceRuntime interface {
 	Enabled() bool
 	RuntimeName() string // "docker" or "kubernetes"
@@ -112,6 +118,7 @@ type WorkspaceRuntime interface {
 	List(ctx context.Context) ([]WorkspaceInfo, error)
 	ExportWorkspaceTar(ctx context.Context, runtimeID string, maxBytes int64) ([]byte, error)
 	ImportWorkspaceTar(ctx context.Context, runtimeID string, tarGz []byte) error
+	Stats(ctx context.Context, runtimeID string) (WorkspaceStats, error)
 }
 
 var (
@@ -190,6 +197,9 @@ func (noopWorkspaceRuntime) ExportWorkspaceTar(context.Context, string, int64) (
 }
 func (noopWorkspaceRuntime) ImportWorkspaceTar(context.Context, string, []byte) error {
 	return fmt.Errorf("agent workspace sandbox runtime is disabled")
+}
+func (noopWorkspaceRuntime) Stats(context.Context, string) (WorkspaceStats, error) {
+	return WorkspaceStats{}, nil
 }
 
 // ValidateWorkspaceRelPath validates a relative POSIX path inside /workspace or /data.

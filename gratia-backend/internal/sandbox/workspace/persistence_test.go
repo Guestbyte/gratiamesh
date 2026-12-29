@@ -92,3 +92,7 @@ func (s *stubRuntime) ImportWorkspaceTar(_ context.Context, _ string, tarGz []by
 	s.imported = append([]byte(nil), tarGz...)
 	return nil
 }
+
+func (s *stubRuntime) Stats(context.Context, string) (operator.WorkspaceStats, error) {
+	return operator.WorkspaceStats{}, nil
+}

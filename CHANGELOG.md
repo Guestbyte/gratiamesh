@@ -52,9 +52,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [0.43.0] - 2026-12-29
 
-### Features
-
-- feat(agent-sandbox): add egress allowlist proxy and block context leaks (block A)
+### Added
+- **Agent Workspace Sandboxes — Egress Allowlist Proxy (Docker only):**
+  - Added standalone `GRATIA_ROLE=egress-proxy` HTTP/CONNECT forward proxy enforcing `agent_sandbox_settings.egress_allowlist` (exact hosts and `*.domain` wildcards; defaults: `pypi.org`, `files.pythonhosted.org`, `github.com`, `codeload.github.com`, `objects.githubusercontent.com`), port 80/443 restriction, and `internal/ssrf` IP pinning against DNS rebinding.
+  - Switched `agent_sandbox_web` to a Docker `internal: true` bridge (no direct internet route), injecting `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` into internet sessions and keeping the host firewall as defense-in-depth.
+  - Added egress audit events (`agent_sandbox.egress_allowed` / `agent_sandbox.egress_denied`, host only), Prometheus counter `gratiamesh_agent_sandbox_egress_total{decision}`, admin UI allowlist editor, and 4 new `make sandbox-doctor` checks (36 total).
+- **Agent Workspace Sandboxes — Context-Leak Prevention:**
+  - Rejected `network.mode=internet` (HTTP 400 on create/update/draft/publish/restore and runtime guard) when the agent or any orchestrated sub-agent has Knowledge/RAG, Data Products, Glossary, SQL connections, shared memories, or MCP/platform tools (`web_search` remains allowed).
+- **Agent Workspace Sandboxes — Optional Per-User Persistence (Docker only):**
+  - Added `lifecycle=persistent` with migration `00140_agent_sandbox_persistence.sql`, saving/restoring `/workspace` tar.gz snapshots in SeaweedFS (excluding `.cache`, preserving `/workspace/.local`) with configurable size limit (256 MB) and retention (30 days), `ListReferencedStorageKeys`/`ListUserStorageKeys` integration, user/admin delete endpoints, and automatic invalidation on `network.mode` changes.
+- **Agent Workspace Sandboxes — Quotas & FinOps Costs:**
+  - Added migration `00141_agent_sandbox_usage.sql` recording per-session `active_seconds`, `cpu_seconds`, `peak_memory_bytes`, `artifact_bytes`, and `snapshot_bytes` via Docker cgroup stats.
+  - Added daily active-minute and persistent-storage quotas with RBAC role overrides (`role_quotas`), optional EUR compute/storage pricing, admin usage/cost tables by user and agent, `sandbox_costs` in `GET /api/v1/metrics/costs` (separate from LLM), and low-cardinality Prometheus counters.
 
 ## [Unreleased]
 

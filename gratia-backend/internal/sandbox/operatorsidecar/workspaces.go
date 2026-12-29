@@ -22,6 +22,7 @@ func (h *v1Handler) registerWorkspaceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/workspaces/list", h.wsList)
 	mux.HandleFunc("/v1/workspaces/export-tar", h.wsExportTar)
 	mux.HandleFunc("/v1/workspaces/import-tar", h.wsImportTar)
+	mux.HandleFunc("/v1/workspaces/stats", h.wsStats)
 }
 
 func (h *v1Handler) requireWS(w http.ResponseWriter) bool {
@@ -239,4 +240,20 @@ func (h *v1Handler) wsImportTar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *v1Handler) wsStats(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.requireWS(w) {
+		return
+	}
+	st, err := h.ws.Stats(r.Context(), r.URL.Query().Get("runtime_id"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, st)
 }
