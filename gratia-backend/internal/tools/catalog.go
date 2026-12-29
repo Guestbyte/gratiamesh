@@ -91,16 +91,16 @@ type CatalogToolDeps struct {
 	// AgentID and AgentName identify the running agent for autonomous DP creation.
 	AgentID   uuid.UUID
 	AgentName string
-	// AutonomousCatalog enables create_data_product/extend_data_product when non-nil and Enabled.
+	// CatalogManageEnabled is true when the agent has system data product management tools assigned.
+	CatalogManageEnabled bool
+	// AutonomousCatalog holds optional per-agent limits (max_data_products, max_columns).
 	AutonomousCatalog *contextpolicy.AutonomousCatalog
-	// ArchiveKnowledgeID is the optional knowledge collection used to durably archive chat attachments in S3.
-	ArchiveKnowledgeID uuid.UUID
 	// State, when set, tracks DPs created mid-turn across catalog and record tools.
 	State *CatalogRuntimeState
 }
 
 func (d CatalogToolDeps) autonomousCatalogEnabled() bool {
-	return d.AutonomousCatalog != nil && d.AutonomousCatalog.Enabled
+	return d.CatalogManageEnabled || (d.AutonomousCatalog != nil && d.AutonomousCatalog.Enabled)
 }
 
 func (d CatalogToolDeps) dpIDs() []uuid.UUID {

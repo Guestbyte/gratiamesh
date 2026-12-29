@@ -54,6 +54,17 @@ func approveTool(queries *db.Queries, agent db.GratiaAgent, runID, sessionID uui
 				return nil
 			}
 		}
+		if guardrails.MandatoryHITL(name) {
+			t := tier
+			if t == "" {
+				t = guardrails.ClassifyTool(name, "")
+			}
+			err := hitlgate.ParkMandatory(ctx, queries, agent, runID, name, t, args, toolCallID, sessionID.String(), 24*time.Hour)
+			if hitlgate.IsParked(err) {
+				return agents.ErrToolParked
+			}
+			return err
+		}
 		err := hitlgate.Park(ctx, queries, agent, runID, name, tier, args, toolCallID, sessionID.String())
 		if hitlgate.IsParked(err) {
 			return agents.ErrToolParked

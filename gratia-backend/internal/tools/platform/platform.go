@@ -76,6 +76,8 @@ func actionRequiredPerm(action string) string {
 	switch {
 	case action == "platform.actions":
 		return "platform_assistant.use"
+	case strings.HasPrefix(action, "catalog.dp."):
+		return "chat.execute"
 	case action == "system.health":
 		return "metrics.view"
 	case action == "sessions.compact" || strings.HasPrefix(action, "quotas."):

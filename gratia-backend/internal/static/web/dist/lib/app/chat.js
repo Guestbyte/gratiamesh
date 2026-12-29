@@ -13,6 +13,7 @@
         streaming: false,
         error: '',
         pendingAttachments: [],
+        previewAtt: null,
         profileOpen: false,
         sideOpen: false,
         itemMenu: '',
@@ -91,6 +92,30 @@
         },
 
         attUrl(id) { return id ? '/api/v1/chat/attachments/' + id : ''; },
+        attPreviewUrl(att) {
+          if (!att) return '';
+          return att.preview || (att.id ? this.attUrl(att.id) : (att.download_url || ''));
+        },
+        attDownloadUrl(att) {
+          if (!att) return '';
+          const base = att.id ? this.attUrl(att.id) : (att.download_url || att.preview || '');
+          if (!base || base.startsWith('blob:') || base.startsWith('data:')) return base;
+          return base + (base.includes('?') ? '&' : '?') + 'download=1';
+        },
+        attIsImage(att) {
+          if (!att) return false;
+          const ct = String(att.content_type || '').toLowerCase();
+          if (ct) return ct.startsWith('image/');
+          const name = String(att.file_name || att.name || '');
+          return !name || /\.(png|jpe?g|webp|gif)$/i.test(name);
+        },
+        attIsPdf(att) {
+          if (!att) return false;
+          const ct = String(att.content_type || '').toLowerCase();
+          return ct === 'application/pdf' || /\.pdf$/i.test(String(att.file_name || att.name || ''));
+        },
+        openAttPreview(att) { if (att && this.attPreviewUrl(att)) this.previewAtt = att; },
+        closeAttPreview() { this.previewAtt = null; },
 
         normalizeMessages(list) {
           return (list || []).map((m) => {
@@ -336,9 +361,9 @@
           if (!ok) return;
           try {
             const res = await fetch('/api/v1/chat/my-documents/' + doc.id, { method: 'DELETE', credentials: 'include' });
-            if (!res.ok) return;
+            if (!res.ok) { this.error = 'Could not delete document.'; return; }
             this.myDocs = this.myDocs.filter((d) => d.id !== doc.id);
-          } catch (_e) {}
+          } catch (_e) { this.error = 'Could not delete document.'; }
         },
         myDocStatus(d) {
           if (d.status === 'ready' || d.status === 'indexed') return 'Ready';

@@ -78,35 +78,37 @@ export const prerender = true;
           <p class="app-side__hint">No conversations yet.</p>
         </template>
         <template x-if="sessionGroups().pinned.length">
-          <p class="app-side__group-label">Pinned</p>
-          <template x-for="s in sessionGroups().pinned" :key="'p'+s.id">
-            <div class="app-side__row" :class="{ 'app-side__row--active': s.id === sessionId }" x-data="{ sid: s.id }">
-              <template x-if="renamingId === s.id">
-                <form class="app-rename" @submit.prevent="commitRename(s.id)">
-                  <input x-model="renameVal[s.id]" class="app-input" @keydown.escape="renamingId=''" autofocus />
-                </form>
-              </template>
-              <template x-if="renamingId !== s.id">
-                <button type="button" class="app-side__item" @click="openSession(s.id)" :title="sessionTitle(s)">
-                  <span class="app-side__item-pin" aria-hidden="true">★</span>
-                  <span class="app-side__item-title" x-text="sessionTitle(s)"></span>
-                </button>
-              </template>
-              <div class="app-side__act" x-show="renamingId !== s.id">
-                <button type="button" class="app-side__toggle-btn" aria-label="Conversation options" @click="toggleItemMenu(s.id)" data-testid="app-item-menu">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-                </button>
-                <div x-show="itemMenu === s.id" x-cloak @click.outside="itemMenu = ''" class="app-item-menu">
-                  <button type="button" class="app-item-menu__item" @click="togglePin(s)">Unpin</button>
-                  <button type="button" class="app-item-menu__item" @click="startRename(s.id)">Rename</button>
-                  <button type="button" class="app-item-menu__item app-item-menu__item--danger" @click="confirmDelete(s.id)">Delete</button>
+          <div class="app-side__group">
+            <p class="app-side__group-label">Pinned</p>
+            <template x-for="s in sessionGroups().pinned" :key="'p'+s.id">
+              <div class="app-side__row" :class="{ 'app-side__row--active': s.id === sessionId }" x-data="{ sid: s.id }">
+                <template x-if="renamingId === s.id">
+                  <form class="app-rename" @submit.prevent="commitRename(s.id)">
+                    <input x-model="renameVal[s.id]" class="app-input" @keydown.escape="renamingId=''" autofocus />
+                  </form>
+                </template>
+                <template x-if="renamingId !== s.id">
+                  <button type="button" class="app-side__item" @click="openSession(s.id)" :title="sessionTitle(s)">
+                    <span class="app-side__item-pin" aria-hidden="true">★</span>
+                    <span class="app-side__item-title" x-text="sessionTitle(s)"></span>
+                  </button>
+                </template>
+                <div class="app-side__act" x-show="renamingId !== s.id">
+                  <button type="button" class="app-side__toggle-btn" aria-label="Conversation options" @click="toggleItemMenu(s.id)" data-testid="app-item-menu">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+                  </button>
+                  <div x-show="itemMenu === s.id" x-cloak @click.outside="itemMenu = ''" class="app-item-menu">
+                    <button type="button" class="app-item-menu__item" @click="togglePin(s)">Unpin</button>
+                    <button type="button" class="app-item-menu__item" @click="startRename(s.id)">Rename</button>
+                    <button type="button" class="app-item-menu__item app-item-menu__item--danger" @click="confirmDelete(s.id)">Delete</button>
+                  </div>
                 </div>
               </div>
-            </div>
-          </template>
+            </template>
+          </div>
         </template>
         <template x-for="group in [{key:'today',label:'Today',items:sessionGroups().today},{key:'week',label:'This week',items:sessionGroups().week},{key:'older',label:'Earlier',items:sessionGroups().older}]" :key="group.key">
-          <template x-if="group.items.length">
+          <div class="app-side__group" x-show="group.items.length">
             <p class="app-side__group-label" x-text="group.label"></p>
             <template x-for="s in group.items" :key="group.key + s.id">
               <div class="app-side__row" :class="{ 'app-side__row--active': s.id === sessionId }">
@@ -132,7 +134,7 @@ export const prerender = true;
                 </div>
               </div>
             </template>
-          </template>
+          </div>
         </template>
         <p class="app-side__hint" x-show="sessionsLoadingMore">Loading more…</p>
       </nav>
@@ -404,16 +406,35 @@ export const prerender = true;
               </div>
 
               <div class="app-msg__attachments" x-show="(m.attachments || []).length" x-cloak>
-                <template x-for="(att, ai) in (m.attachments || [])" :key="ai">
+                <template x-for="(att, ai) in (m.attachments || [])" :key="att.id || ai">
                   <div class="app-msg__att" :title="att.file_name || att.name || 'attachment'">
                     <img
-                      x-show="!att.content_type || att.content_type.startsWith('image/')"
-                      :src="att.preview || (att.id ? attUrl(att.id) : att.download_url)"
+                      x-show="attIsImage(att)"
+                      :src="attPreviewUrl(att)"
                       alt=""
-                      class="app-msg__img"
+                      class="app-msg__img app-msg__img--clickable"
                       loading="lazy"
+                      @click="openAttPreview(att)"
+                      data-testid="app-att-preview"
                     />
-                    <span x-show="att.content_type && !att.content_type.startsWith('image/')" class="app-msg__att-name" x-text="att.file_name || att.name || 'file'"></span>
+                    <button
+                      type="button"
+                      x-show="!attIsImage(att)"
+                      class="app-msg__att-btn"
+                      @click="openAttPreview(att)"
+                      data-testid="app-att-preview"
+                    >
+                      <span class="app-msg__att-name" x-text="att.file_name || att.name || 'file'"></span>
+                    </button>
+                    <a
+                      x-show="attDownloadUrl(att)"
+                      class="app-msg__att-dl"
+                      :href="attDownloadUrl(att)"
+                      :download="att.file_name || att.name || 'file'"
+                      title="Download"
+                      aria-label="Download attachment"
+                      data-testid="app-att-download"
+                    >↓</a>
                   </div>
                 </template>
               </div>
@@ -583,6 +604,45 @@ export const prerender = true;
         <p class="app-composer__powered" x-show="showPoweredBy" x-cloak>Powered by GratiaMesh</p>
       </footer>
     </main>
+
+    <!-- Attachment preview modal (images & PDFs) -->
+    <div
+      class="app-att-modal"
+      x-show="previewAtt"
+      x-cloak
+      @click.self="closeAttPreview()"
+      @keydown.escape.window="previewAtt && closeAttPreview()"
+      role="dialog"
+      aria-modal="true"
+      data-testid="app-att-preview-modal"
+    >
+      <div class="app-att-modal__box">
+        <header class="app-att-modal__head">
+          <span class="app-att-modal__title" x-text="previewAtt?.file_name || previewAtt?.name || 'Attachment'"></span>
+          <div class="app-att-modal__actions">
+            <a
+              x-show="previewAtt && attDownloadUrl(previewAtt)"
+              class="app-att-modal__btn"
+              :href="previewAtt ? attDownloadUrl(previewAtt) : '#'"
+              :download="previewAtt?.file_name || previewAtt?.name || 'file'"
+              data-testid="app-att-modal-download"
+            >↓ Download</a>
+            <button type="button" class="app-att-modal__btn" @click="closeAttPreview()" aria-label="Close">✕</button>
+          </div>
+        </header>
+        <div class="app-att-modal__body">
+          <template x-if="previewAtt && attIsImage(previewAtt)">
+            <img :src="attPreviewUrl(previewAtt)" :alt="previewAtt?.file_name || ''" class="app-att-modal__img" />
+          </template>
+          <template x-if="previewAtt && attIsPdf(previewAtt)">
+            <iframe :src="attPreviewUrl(previewAtt)" :title="previewAtt?.file_name || 'PDF'" class="app-att-modal__pdf"></iframe>
+          </template>
+          <template x-if="previewAtt && !attIsImage(previewAtt) && !attIsPdf(previewAtt)">
+            <a class="app-att-modal__btn" :href="attPreviewUrl(previewAtt)" target="_blank" rel="noopener">Open in new tab</a>
+          </template>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- styles: @styles/app-chat.css, app-chat-markdown.css -->

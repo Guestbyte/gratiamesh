@@ -15,6 +15,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/resourceacl"
+	"gratia/internal/slugutil"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
@@ -23,8 +24,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// AutonomousCatalogTools returns create_data_product and extend_data_product
-// only when the agent explicitly enabled context_policy.autonomous_catalog.
+// CatalogManageToolNames are the system tools for creating and managing tabular data products.
+var CatalogManageToolNames = []string{
+	"create_data_product",
+	"extend_data_product",
+	"alter_data_product_column",
+	"delete_data_product_column",
+}
+
+// IsCatalogManageToolName reports whether name is one of the system DP management tools.
+func IsCatalogManageToolName(name string) bool {
+	n := strings.ToLower(strings.TrimSpace(name))
+	for _, candidate := range CatalogManageToolNames {
+		if candidate == n {
+			return true
+		}
+	}
+	return false
+}
+
+// CatalogManageToolByName builds one system data product management tool bound to deps.
+func CatalogManageToolByName(name string, deps CatalogToolDeps) (agents.Tool, bool) {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "create_data_product":
+		return createDataProductTool(deps), true
+	case "extend_data_product":
+		return extendDataProductTool(deps), true
+	case "alter_data_product_column":
+		return alterDataProductColumnTool(deps), true
+	case "delete_data_product_column":
+		return deleteDataProductColumnTool(deps), true
+	default:
+		return agents.Tool{}, false
+	}
+}
+
+// AutonomousCatalogTools returns all system DP management tools when enabled on deps.
 func AutonomousCatalogTools(deps CatalogToolDeps) []agents.Tool {
 	if !deps.autonomousCatalogEnabled() {
 		return nil
@@ -32,6 +67,8 @@ func AutonomousCatalogTools(deps CatalogToolDeps) []agents.Tool {
 	return []agents.Tool{
 		createDataProductTool(deps),
 		extendDataProductTool(deps),
+		alterDataProductColumnTool(deps),
+		deleteDataProductColumnTool(deps),
 	}
 }
 
@@ -158,17 +195,82 @@ func currentCallerUUID(ctx context.Context) (uuid.UUID, error) {
 	return uid, nil
 }
 
+// resolveWritableDP finds a tabular data product (bound or accessible in catalog)
+// and verifies the current caller has write permission on it.
+func resolveWritableDP(ctx context.Context, deps CatalogToolDeps, idOrName string) (db.GratiaDataProduct, string, error) {
+	if deps.Queries == nil || db.Pool == nil {
+		return db.GratiaDataProduct{}, "", fmt.Errorf("catalog storage not configured")
+	}
+	ref := strings.TrimSpace(idOrName)
+	if ref == "" {
+		return db.GratiaDataProduct{}, "", fmt.Errorf("data_product is required")
+	}
+	var dp db.GratiaDataProduct
+	var found bool
+	if bound, err := resolveBoundDP(ctx, deps, ref); err == nil {
+		dp = bound
+		found = true
+	} else {
+		if uid, perr := uuid.Parse(ref); perr == nil {
+			if row, gerr := deps.Queries.GetDataProductByID(ctx, uid); gerr == nil {
+				dp = row
+				found = true
+			}
+		} else {
+			var foundID uuid.UUID
+			if err := db.Pool.QueryRow(ctx, `SELECT id FROM gratia.data_products WHERE LOWER(name) = LOWER($1) OR LOWER(name) = LOWER($2) LIMIT 1`, ref, sanitizeIdent(ref)).Scan(&foundID); err == nil && foundID != uuid.Nil {
+				if row, gerr := deps.Queries.GetDataProductByID(ctx, foundID); gerr == nil {
+					dp = row
+					found = true
+				}
+			}
+		}
+	}
+	if !found {
+		return db.GratiaDataProduct{}, "", fmt.Errorf("data product %q not found", ref)
+	}
+	writable := canWriteDP(deps, dp.ID)
+	if !writable {
+		if wmap, err := resourceacl.WritableDataProductIDs(ctx, deps.Queries, []uuid.UUID{dp.ID}); err == nil && wmap[dp.ID] {
+			writable = true
+		}
+	}
+	if !writable {
+		return db.GratiaDataProduct{}, "", fmt.Errorf("write access denied for data product %q", dp.Name)
+	}
+	if !dp.RecordsRelation.Valid || dp.RecordsRelation.String == "" {
+		return db.GratiaDataProduct{}, "", fmt.Errorf("data product %q has no records table", dp.Name)
+	}
+	rel := dp.RecordsRelation.String
+	if i := strings.LastIndex(rel, "."); i >= 0 {
+		rel = rel[i+1:]
+	}
+	return dp, rel, nil
+}
+
+func countAgentCreatedDPs(ctx context.Context, _ *db.Queries, agentID uuid.UUID) (int, error) {
+	if agentID == uuid.Nil || db.Pool == nil {
+		return 0, nil
+	}
+	var n int
+	err := db.Pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM gratia.data_products
+		WHERE source_config->>'created_by_agent' = 'true'
+		  AND source_config->>'agent_id' = $1`, agentID.String()).Scan(&n)
+	return n, err
+}
+
 func createDataProductTool(deps CatalogToolDeps) agents.Tool {
 	return agents.Tool{
 		Name: "create_data_product",
-		Description: "Create a new tabular data product (Postgres table) bound to this agent with write access for the current user. " +
-			"Always call list_certified_objects first and reuse an existing data product if it fits.",
+		Description: "Create a new structured tabular data product (Postgres table) when no existing data product fits the user's document or data type. " +
+			"Always check list_certified_objects first to avoid creating duplicates. Requires explicit user confirmation.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"name":         map[string]interface{}{"type": "string", "description": "Short snake_case identifier (e.g. car_maintenance, invoices)"},
-				"display_name": map[string]interface{}{"type": "string", "description": "Human-readable title"},
-				"description":  map[string]interface{}{"type": "string", "description": "What documents/records belong in this table"},
+				"name":         map[string]interface{}{"type": "string", "description": "Short descriptive name (e.g. 'mantenimiento_coche' or 'facturas_hogar')"},
+				"display_name": map[string]interface{}{"type": "string", "description": "Human-friendly title (e.g. 'Mantenimiento del coche')"},
+				"description":  map[string]interface{}{"type": "string", "description": "What records this table stores"},
 				"columns": map[string]interface{}{
 					"type": "array",
 					"items": map[string]interface{}{
@@ -185,19 +287,16 @@ func createDataProductTool(deps CatalogToolDeps) agents.Tool {
 				"natural_key": map[string]interface{}{
 					"type":        "array",
 					"items":       map[string]interface{}{"type": "string"},
-					"description": "Optional list of column names that uniquely identify a record to avoid duplicates",
+					"description": "Optional column names that uniquely identify a row (used to avoid duplicates)",
 				},
 			},
-			"required": []string{"name", "description", "columns"},
+			"required": []string{"name", "columns"},
 		},
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
 			if deps.Queries == nil || db.Pool == nil {
 				return "", fmt.Errorf("catalog storage not configured")
 			}
-			if deps.AgentID == uuid.Nil {
-				return "", fmt.Errorf("agent context required")
-			}
-			userID, err := currentCallerUUID(ctx)
+			callerID, err := currentCallerUUID(ctx)
 			if err != nil {
 				return "", err
 			}
@@ -211,23 +310,10 @@ func createDataProductTool(deps CatalogToolDeps) agents.Tool {
 			if err := json.Unmarshal(args, &p); err != nil {
 				return "", err
 			}
-			rawName := strings.TrimSpace(p.Name)
-			if rawName == "" {
-				return "", fmt.Errorf("name is required")
-			}
-			slug := sanitizeIdent(rawName)
+			slug := sanitizeIdent(p.Name)
 			if slug == "" {
-				return "", fmt.Errorf("invalid name %q", rawName)
+				return "", fmt.Errorf("invalid data product name %q", p.Name)
 			}
-			displayName := strings.TrimSpace(p.DisplayName)
-			if displayName == "" {
-				displayName = rawName
-			}
-			desc := strings.TrimSpace(p.Description)
-			if desc == "" {
-				return "", fmt.Errorf("description is required")
-			}
-
 			fields, err := buildAgentFields(p.Columns)
 			if err != nil {
 				return "", err
@@ -235,43 +321,63 @@ func createDataProductTool(deps CatalogToolDeps) agents.Tool {
 			if maxC := maxAgentCols(deps.AutonomousCatalog); len(fields) > maxC {
 				return "", fmt.Errorf("too many columns (%d > max %d)", len(fields), maxC)
 			}
-			var natKey []string
-			for _, nk := range p.NaturalKey {
-				snk := sanitizeIdent(nk)
-				if snk != "" {
-					natKey = append(natKey, snk)
+
+			// Enforce per-agent creation cap (default 25).
+			if deps.AgentID != uuid.Nil {
+				existingCount, err := countAgentCreatedDPs(ctx, deps.Queries, deps.AgentID)
+				if err != nil {
+					return "", fmt.Errorf("count agent data products: %w", err)
+				}
+				if capDPs := maxAgentDPs(deps.AutonomousCatalog); existingCount >= capDPs {
+					return "", fmt.Errorf("agent has reached the maximum of %d created data products", capDPs)
 				}
 			}
-			schema := dataproducts.AttributeSchema{Fields: fields, NaturalKey: natKey}
+
+			// Reuse check: if a DP with the same name is already bound to this agent, return it instead of duplicating.
+			if existing, err := resolveBoundDP(ctx, deps, slug); err == nil {
+				out, _ := json.Marshal(map[string]any{
+					"created": false,
+					"reused":  true,
+					"id":      existing.ID.String(),
+					"name":    existing.Name,
+					"note":    "data product already bound to this agent; reuse it with upsert_record or extend_data_product",
+				})
+				return string(out), nil
+			}
+
+			fieldSet := map[string]bool{}
+			for _, f := range fields {
+				fieldSet[f.Name] = true
+			}
+			var natKey []string
+			for _, k := range p.NaturalKey {
+				nk := sanitizeIdent(k)
+				if nk != "" && fieldSet[nk] {
+					natKey = append(natKey, nk)
+				}
+			}
+			schema := dataproducts.AttributeSchema{
+				NaturalKey: natKey,
+				Fields:     fields,
+			}
 			if err := dataproducts.ValidateAttributeSchema(schema); err != nil {
 				return "", err
 			}
-
-			// Enforce per-agent DP limit and avoid duplicating an already-bound DP name.
-			boundIDs := deps.dpIDs()
-			if len(boundIDs) > 0 {
-				existing, err := deps.Queries.ListDataProductsByIDs(ctx, boundIDs)
-				if err != nil {
-					return "", err
-				}
-				agentCount := 0
-				for _, dp := range existing {
-					if strings.EqualFold(dp.Name, slug) || normalizeDPName(dp.Name) == normalizeDPName(slug) {
-						return "", fmt.Errorf("data product %q already exists for this agent; reuse it or call extend_data_product", dp.Name)
-					}
-					if isAgentCreatedDP(dp.SourceConfig, deps.AgentID) {
-						agentCount++
-					}
-				}
-				if maxD := maxAgentDPs(deps.AutonomousCatalog); agentCount >= maxD {
-					return "", fmt.Errorf("agent data product limit reached (%d/%d)", agentCount, maxD)
-				}
+			schemaRaw, err := dataproducts.MarshalAttributeSchema(schema)
+			if err != nil {
+				return "", err
 			}
 
-			srcCfg, _ := json.Marshal(map[string]any{
+			displayName := strings.TrimSpace(p.DisplayName)
+			if displayName == "" {
+				displayName = strings.TrimSpace(p.Name)
+			}
+			desc := strings.TrimSpace(p.Description)
+			sourceCfg, _ := json.Marshal(map[string]any{
 				"created_by_agent": true,
 				"agent_id":         deps.AgentID.String(),
 				"agent_name":       deps.AgentName,
+				"created_by_user":  callerID.String(),
 			})
 			owner := "agent"
 			if strings.TrimSpace(deps.AgentName) != "" {
@@ -282,34 +388,35 @@ func createDataProductTool(deps CatalogToolDeps) agents.Tool {
 				piiHandling = pgtype.Text{String: "mask", Valid: true}
 			}
 
-			row, err := deps.Queries.InsertDataProduct(ctx, db.InsertDataProductParams{
-				Name:          slug,
+			dpName := slug
+			dp, err := deps.Queries.InsertDataProduct(ctx, db.InsertDataProductParams{
+				Name:          dpName,
 				DisplayName:   displayName,
-				Description:   pgtype.Text{String: desc, Valid: true},
+				Description:   pgtype.Text{String: desc, Valid: desc != ""},
 				Version:       "1.0.0",
 				Status:        "draft",
 				Kind:          "tabular",
 				OwnerFunction: pgtype.Text{String: owner, Valid: true},
 				SourceType:    "knowledge",
-				SourceConfig:  srcCfg,
+				SourceConfig:  sourceCfg,
 				PiiHandling:   piiHandling,
 				QualityRules:  []byte("[]"),
 			})
 			if err != nil {
 				var pgErr *pgconn.PgError
 				if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-					// Disambiguate global name collision with a short agent suffix.
-					slug = sanitizeIdent(slug + "_" + deps.AgentID.String()[:6])
-					row, err = deps.Queries.InsertDataProduct(ctx, db.InsertDataProductParams{
-						Name:          slug,
+					suffix := uuid.NewString()[:6]
+					dpName = sanitizeIdent(slug + "_" + suffix)
+					dp, err = deps.Queries.InsertDataProduct(ctx, db.InsertDataProductParams{
+						Name:          dpName,
 						DisplayName:   displayName,
-						Description:   pgtype.Text{String: desc, Valid: true},
+						Description:   pgtype.Text{String: desc, Valid: desc != ""},
 						Version:       "1.0.0",
 						Status:        "draft",
 						Kind:          "tabular",
 						OwnerFunction: pgtype.Text{String: owner, Valid: true},
 						SourceType:    "knowledge",
-						SourceConfig:  srcCfg,
+						SourceConfig:  sourceCfg,
 						PiiHandling:   piiHandling,
 						QualityRules:  []byte("[]"),
 					})
@@ -318,42 +425,36 @@ func createDataProductTool(deps CatalogToolDeps) agents.Tool {
 					return "", fmt.Errorf("create data product: %w", err)
 				}
 			}
-
-			schemaRaw, err := dataproducts.MarshalAttributeSchema(schema)
-			if err != nil {
-				return "", err
-			}
 			if _, err := deps.Queries.UpdateDataProductAttributeSchema(ctx, db.UpdateDataProductAttributeSchemaParams{
-				ID:              row.ID,
+				ID:              dp.ID,
 				AttributeSchema: schemaRaw,
 				RecordsEnabled:  pgtype.Bool{Bool: true, Valid: true},
 			}); err != nil {
 				return "", fmt.Errorf("save attribute schema: %w", err)
 			}
 
-			relName := dataproducts.SanitizeRelationName(row.Name)
-			if exists, _ := dataproducts.RelationExists(ctx, db.Pool, relName); exists {
-				relName = dataproducts.SanitizeRelationName(row.Name + "_" + row.ID.String()[:8])
+			rel := dataproducts.SanitizeRelationName(dp.Name)
+			if exists, _ := dataproducts.RelationExists(ctx, db.Pool, rel); exists {
+				rel = dataproducts.SanitizeRelationName(dp.Name + "_" + dp.ID.String()[:8])
 			}
-			if err := dataproducts.CreateRecordsTable(ctx, db.Pool, relName, schema); err != nil {
-				return "", err
+			if err := dataproducts.CreateRecordsTable(ctx, db.Pool, rel, schema); err != nil {
+				return "", fmt.Errorf("create records table: %w", err)
 			}
-			fullRel := "gratia_records." + relName
 			up, err := deps.Queries.UpdateDataProductRecordsRelation(ctx, db.UpdateDataProductRecordsRelationParams{
-				ID:              row.ID,
-				RecordsRelation: pgtype.Text{String: fullRel, Valid: true},
+				ID:              dp.ID,
+				RecordsRelation: pgtype.Text{String: "gratia_records." + rel, Valid: true},
 				Status:          pgtype.Text{String: "production", Valid: true},
 			})
 			if err != nil {
 				return "", fmt.Errorf("activate records table: %w", err)
 			}
 
-			// Grant exclusive write ACL to the chatting user before binding.
+			// Grant write ACL exclusively to the requesting user.
 			if err := deps.Queries.InsertResourceACL(ctx, db.InsertResourceACLParams{
 				ResourceType: resourceacl.TypeDataProduct,
 				ResourceID:   up.ID,
 				SubjectType:  "user",
-				SubjectID:    userID,
+				SubjectID:    callerID,
 				AccessLevel:  resourceacl.LevelWrite,
 			}); err != nil {
 				return "", fmt.Errorf("grant write acl: %w", err)
@@ -361,30 +462,31 @@ func createDataProductTool(deps CatalogToolDeps) agents.Tool {
 			resourceacl.InvalidateResourceACL(resourceacl.TypeDataProduct, up.ID)
 
 			// Bind the new DP to the agent so future turns see it.
-			agentRow, err := deps.Queries.GetAgentByID(ctx, deps.AgentID)
-			if err != nil {
-				return "", fmt.Errorf("load agent for binding: %w", err)
-			}
-			nextDPIDs := append([]uuid.UUID(nil), agentRow.DataProductIds...)
-			alreadyBound := false
-			for _, id := range nextDPIDs {
-				if id == up.ID {
-					alreadyBound = true
-					break
+			if deps.AgentID != uuid.Nil {
+				agentRow, err := deps.Queries.GetAgentByID(ctx, deps.AgentID)
+				if err != nil {
+					return "", fmt.Errorf("load agent for binding: %w", err)
+				}
+				nextDPIDs := append([]uuid.UUID(nil), agentRow.DataProductIds...)
+				alreadyBound := false
+				for _, id := range nextDPIDs {
+					if id == up.ID {
+						alreadyBound = true
+						break
+					}
+				}
+				if !alreadyBound {
+					nextDPIDs = append(nextDPIDs, up.ID)
+				}
+				if _, err := deps.Queries.UpdateAgentCatalogBindings(ctx, db.UpdateAgentCatalogBindingsParams{
+					ID:             deps.AgentID,
+					DataProductIds: nextDPIDs,
+					GlossaryIds:    agentRow.GlossaryIds,
+				}); err != nil {
+					return "", fmt.Errorf("bind data product to agent: %w", err)
 				}
 			}
-			if !alreadyBound {
-				nextDPIDs = append(nextDPIDs, up.ID)
-			}
-			if _, err := deps.Queries.UpdateAgentCatalogBindings(ctx, db.UpdateAgentCatalogBindingsParams{
-				ID:             deps.AgentID,
-				DataProductIds: nextDPIDs,
-				GlossaryIds:    agentRow.GlossaryIds,
-			}); err != nil {
-				return "", fmt.Errorf("bind data product to agent: %w", err)
-			}
 
-			// Make the new DP visible and writable in the remainder of this turn.
 			deps.addBoundDP(up.ID, true)
 
 			audit.Record(ctx, deps.Queries, audit.Event{
@@ -420,7 +522,7 @@ func createDataProductTool(deps CatalogToolDeps) agents.Tool {
 func extendDataProductTool(deps CatalogToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "extend_data_product",
-		Description: "Add new columns to a tabular data product previously created by this agent.",
+		Description: "Add new columns to a tabular data product where the user has write permission.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -442,9 +544,6 @@ func extendDataProductTool(deps CatalogToolDeps) agents.Tool {
 			"required": []string{"data_product", "add_columns"},
 		},
 		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
-			if deps.Queries == nil || db.Pool == nil {
-				return "", fmt.Errorf("catalog storage not configured")
-			}
 			var p struct {
 				DataProduct string               `json:"data_product"`
 				AddColumns  []agentDPColumnInput `json:"add_columns"`
@@ -452,18 +551,9 @@ func extendDataProductTool(deps CatalogToolDeps) agents.Tool {
 			if err := json.Unmarshal(args, &p); err != nil {
 				return "", err
 			}
-			dp, err := resolveBoundDP(ctx, deps, p.DataProduct)
+			dp, rel, err := resolveWritableDP(ctx, deps, p.DataProduct)
 			if err != nil {
 				return "", err
-			}
-			if !canWriteDP(deps, dp.ID) {
-				return "", fmt.Errorf("write access denied for data product %q", dp.Name)
-			}
-			if !isAgentCreatedDP(dp.SourceConfig, deps.AgentID) {
-				return "", fmt.Errorf("data product %q was not created by this agent and cannot be altered", dp.Name)
-			}
-			if !dp.RecordsRelation.Valid || dp.RecordsRelation.String == "" {
-				return "", fmt.Errorf("data product %q has no records table", dp.Name)
 			}
 
 			newFields, err := buildAgentFields(p.AddColumns)
@@ -501,11 +591,6 @@ func extendDataProductTool(deps CatalogToolDeps) agents.Tool {
 			}
 			if err := dataproducts.ValidateAttributeSchema(schema); err != nil {
 				return "", err
-			}
-
-			rel := dp.RecordsRelation.String
-			if i := strings.LastIndex(rel, "."); i >= 0 {
-				rel = rel[i+1:]
 			}
 			for _, f := range added {
 				if err := dataproducts.AddColumn(ctx, db.Pool, rel, f.Name, f.Type); err != nil {
@@ -551,21 +636,265 @@ func extendDataProductTool(deps CatalogToolDeps) agents.Tool {
 	}
 }
 
+func alterDataProductColumnTool(deps CatalogToolDeps) agents.Tool {
+	return agents.Tool{
+		Name: "alter_data_product_column",
+		Description: "Rename a column, change its type (only if all existing values convert losslessly), or update its description/required flag " +
+			"on a tabular data product where the user has write permission.",
+		Parameters: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"data_product": map[string]interface{}{"type": "string", "description": "Name or ID of the data product"},
+				"column":       map[string]interface{}{"type": "string", "description": "Existing column name"},
+				"new_name":     map[string]interface{}{"type": "string", "description": "Optional new column name"},
+				"new_type":     map[string]interface{}{"type": "string", "enum": []string{"text", "number", "integer", "date", "timestamp", "boolean"}, "description": "Optional new column type (validated for lossless conversion)"},
+				"description":  map[string]interface{}{"type": "string", "description": "Optional updated column description"},
+				"required":     map[string]interface{}{"type": "boolean", "description": "Optional required flag"},
+			},
+			"required": []string{"data_product", "column"},
+		},
+		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var p struct {
+				DataProduct string  `json:"data_product"`
+				Column      string  `json:"column"`
+				NewName     string  `json:"new_name"`
+				NewType     string  `json:"new_type"`
+				Description *string `json:"description"`
+				Required    *bool   `json:"required"`
+			}
+			if err := json.Unmarshal(args, &p); err != nil {
+				return "", err
+			}
+			dp, rel, err := resolveWritableDP(ctx, deps, p.DataProduct)
+			if err != nil {
+				return "", err
+			}
+			schema, err := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+			if err != nil {
+				return "", err
+			}
+			targetName := strings.ToLower(strings.TrimSpace(p.Column))
+			idx := -1
+			for i, f := range schema.Fields {
+				if strings.EqualFold(f.Name, targetName) {
+					idx = i
+					break
+				}
+			}
+			if idx < 0 {
+				return "", fmt.Errorf("column %q not found in data product %q", p.Column, dp.Name)
+			}
+
+			field := schema.Fields[idx]
+			oldName := field.Name
+			oldType := field.Type
+			changed := map[string]any{}
+
+			if strings.TrimSpace(p.NewName) != "" {
+				nextName := sanitizeIdent(p.NewName)
+				if nextName == "" {
+					return "", fmt.Errorf("invalid new column name %q", p.NewName)
+				}
+				if nextName != oldName {
+					for i, f := range schema.Fields {
+						if i != idx && strings.EqualFold(f.Name, nextName) {
+							return "", fmt.Errorf("column %q already exists in data product %q", nextName, dp.Name)
+						}
+					}
+					if err := dataproducts.RenameColumn(ctx, db.Pool, rel, oldName, nextName); err != nil {
+						return "", err
+					}
+					field.Name = nextName
+					for ki, nk := range schema.NaturalKey {
+						if strings.EqualFold(nk, oldName) {
+							schema.NaturalKey[ki] = nextName
+						}
+					}
+					changed["renamed_from"] = oldName
+					changed["renamed_to"] = nextName
+				}
+			}
+
+			if strings.TrimSpace(p.NewType) != "" {
+				canon, _, err := dataproducts.NormalizeType(normalizeAgentColumnType(p.NewType))
+				if err != nil {
+					return "", err
+				}
+				if canon != field.Type {
+					if err := dataproducts.ChangeColumnType(ctx, db.Pool, rel, field.Name, canon); err != nil {
+						return "", err
+					}
+					field.Type = canon
+					changed["type_from"] = oldType
+					changed["type_to"] = canon
+				}
+			}
+
+			if p.Description != nil {
+				field.Description = strings.TrimSpace(*p.Description)
+				changed["description"] = field.Description
+			}
+			if p.Required != nil {
+				field.Required = *p.Required
+				changed["required"] = field.Required
+			}
+			if len(changed) == 0 {
+				return "", fmt.Errorf("no changes specified for column %q", p.Column)
+			}
+
+			schema.Fields[idx] = field
+			if err := dataproducts.ValidateAttributeSchema(schema); err != nil {
+				return "", err
+			}
+			schemaRaw, err := dataproducts.MarshalAttributeSchema(schema)
+			if err != nil {
+				return "", err
+			}
+			if _, err := deps.Queries.UpdateDataProductAttributeSchema(ctx, db.UpdateDataProductAttributeSchemaParams{
+				ID:              dp.ID,
+				AttributeSchema: schemaRaw,
+				RecordsEnabled:  pgtype.Bool{Bool: true, Valid: true},
+			}); err != nil {
+				return "", fmt.Errorf("update attribute schema: %w", err)
+			}
+
+			audit.Record(ctx, deps.Queries, audit.Event{
+				Action:       "data_product.alter_column",
+				ResourceType: "data_product",
+				ResourceID:   dp.ID.String(),
+				ResourceName: dp.Name,
+				Summary:      "altered tabular data product column",
+				Detail: map[string]any{
+					"agent_id": deps.AgentID.String(),
+					"column":   field.Name,
+					"changes":  changed,
+				},
+			})
+
+			out, _ := json.Marshal(map[string]any{
+				"id":      dp.ID.String(),
+				"name":    dp.Name,
+				"column":  field.Name,
+				"type":    field.Type,
+				"changes": changed,
+			})
+			return string(out), nil
+		},
+	}
+}
+
+func deleteDataProductColumnTool(deps CatalogToolDeps) agents.Tool {
+	return agents.Tool{
+		Name:        "delete_data_product_column",
+		Description: "Permanently remove a column and its values from a tabular data product where the user has write permission. Always requires explicit confirmation.",
+		Parameters: map[string]interface{}{
+			"type": "object",
+			"properties": map[string]interface{}{
+				"data_product": map[string]interface{}{"type": "string", "description": "Name or ID of the data product"},
+				"column":       map[string]interface{}{"type": "string", "description": "Name of the column to delete"},
+			},
+			"required": []string{"data_product", "column"},
+		},
+		Run: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var p struct {
+				DataProduct string `json:"data_product"`
+				Column      string `json:"column"`
+			}
+			if err := json.Unmarshal(args, &p); err != nil {
+				return "", err
+			}
+			dp, rel, err := resolveWritableDP(ctx, deps, p.DataProduct)
+			if err != nil {
+				return "", err
+			}
+			schema, err := dataproducts.ParseAttributeSchema(dp.AttributeSchema)
+			if err != nil {
+				return "", err
+			}
+			target := strings.ToLower(strings.TrimSpace(p.Column))
+			idx := -1
+			for i, f := range schema.Fields {
+				if strings.EqualFold(f.Name, target) {
+					idx = i
+					break
+				}
+			}
+			if idx < 0 {
+				return "", fmt.Errorf("column %q not found in data product %q", p.Column, dp.Name)
+			}
+			if len(schema.Fields) <= 1 {
+				return "", fmt.Errorf("cannot delete the last remaining column of data product %q", dp.Name)
+			}
+			colName := schema.Fields[idx].Name
+			if err := dataproducts.DropColumn(ctx, db.Pool, rel, colName); err != nil {
+				return "", err
+			}
+			schema.Fields = append(schema.Fields[:idx], schema.Fields[idx+1:]...)
+			nextNK := make([]string, 0, len(schema.NaturalKey))
+			for _, nk := range schema.NaturalKey {
+				if !strings.EqualFold(nk, colName) {
+					nextNK = append(nextNK, nk)
+				}
+			}
+			schema.NaturalKey = nextNK
+			if err := dataproducts.ValidateAttributeSchema(schema); err != nil {
+				return "", err
+			}
+			schemaRaw, err := dataproducts.MarshalAttributeSchema(schema)
+			if err != nil {
+				return "", err
+			}
+			if _, err := deps.Queries.UpdateDataProductAttributeSchema(ctx, db.UpdateDataProductAttributeSchemaParams{
+				ID:              dp.ID,
+				AttributeSchema: schemaRaw,
+				RecordsEnabled:  pgtype.Bool{Bool: true, Valid: true},
+			}); err != nil {
+				return "", fmt.Errorf("update attribute schema: %w", err)
+			}
+
+			audit.Record(ctx, deps.Queries, audit.Event{
+				Action:       "data_product.delete_column",
+				ResourceType: "data_product",
+				ResourceID:   dp.ID.String(),
+				ResourceName: dp.Name,
+				Summary:      "deleted tabular data product column",
+				Detail: map[string]any{
+					"agent_id": deps.AgentID.String(),
+					"column":   colName,
+				},
+			})
+
+			out, _ := json.Marshal(map[string]any{
+				"id":                dp.ID.String(),
+				"name":              dp.Name,
+				"deleted_column":    colName,
+				"remaining_columns": len(schema.Fields),
+			})
+			return string(out), nil
+		},
+	}
+}
+
 type archivedAttachment struct {
 	DocumentID  uuid.UUID
 	StorageKey  string
+	PreviewURL  string
 	DownloadURL string
 }
 
 // archiveChatAttachment copies a chat attachment from the ephemeral chat/ prefix
-// into durable S3 storage (knowledge collection if configured, otherwise userdocs/)
-// and returns the linked document_id / storage_key.
+// into the caller's My Documents (userdocs/ in S3 + owner_user_id knowledge row)
+// so it persists independently of the conversation and appears in My Documents.
 func archiveChatAttachment(ctx context.Context, deps CatalogToolDeps, attachmentIDStr string) (*archivedAttachment, error) {
-	if deps.Queries == nil {
+	if deps.Queries == nil || db.Pool == nil {
 		return nil, fmt.Errorf("queries not configured")
 	}
 	if !storage.Default().Enabled() {
 		return nil, fmt.Errorf("object storage (S3) is not enabled")
+	}
+	ownerID, err := currentCallerUUID(ctx)
+	if err != nil {
+		return nil, err
 	}
 	scope, ok := agents.ToolInvocationScopeFromContext(ctx)
 	if !ok || scope.SessionID == uuid.Nil {
@@ -593,61 +922,28 @@ func archiveChatAttachment(ctx context.Context, deps CatalogToolDeps, attachment
 		att = atts[len(atts)-1]
 	}
 
-	// Preferred path: register as a document in the archive knowledge collection (durable S3 + OCR + downloadable).
-	if deps.ArchiveKnowledgeID != uuid.Nil {
-		sourceURI := "chat-attachment://" + att.ID.String()
-		if existing, err := deps.Queries.GetKnowledgeDocumentBySourceURI(ctx, db.GetKnowledgeDocumentBySourceURIParams{
-			KnowledgeID: deps.ArchiveKnowledgeID,
-			SourceURI:   pgtype.Text{String: sourceURI, Valid: true},
-		}); err == nil {
-			return &archivedAttachment{
-				DocumentID:  existing.ID,
-				StorageKey:  existing.StorageKey.String,
-				DownloadURL: fmt.Sprintf("/api/v1/knowledge/%s/documents/%s/file", deps.ArchiveKnowledgeID, existing.ID),
-			}, nil
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("check archived document: %w", err)
-		}
-
-		raw, ct, err := storage.Default().Get(ctx, att.StorageKey)
-		if err != nil {
-			return nil, fmt.Errorf("read chat attachment from storage: %w", err)
-		}
-		if ct == "" {
-			ct = att.ContentType
-		}
-		if ct == "" {
-			ct = "application/octet-stream"
-		}
-		docID := uuid.New()
-		objectKey := storage.Key(storage.PrefixKnowledge, deps.ArchiveKnowledgeID.String()+"/"+docID.String(), att.FileName)
-		if err := storage.Default().Put(ctx, objectKey, ct, raw); err != nil {
-			return nil, fmt.Errorf("archive file to S3: %w", err)
-		}
-		doc, err := deps.Queries.CreateKnowledgeDocument(ctx, db.CreateKnowledgeDocumentParams{
-			KnowledgeID:   deps.ArchiveKnowledgeID,
-			FileName:      att.FileName,
-			ContentType:   pgtype.Text{String: ct, Valid: true},
-			FileSize:      pgtype.Int8{Int64: int64(len(raw)), Valid: true},
-			StorageKey:    pgtype.Text{String: objectKey, Valid: true},
-			ExtractedText: pgtype.Text{},
-			Status:        "pending",
-			SourceURI:     pgtype.Text{String: sourceURI, Valid: true},
-		})
-		if err != nil {
-			_ = storage.Default().Delete(ctx, objectKey)
-			return nil, fmt.Errorf("register archived document: %w", err)
-		}
-		// Best-effort ingest/OCR; keep the archived file even if job enqueue fails.
-		_ = knowledgesvc.EnqueueDocumentIngest(ctx, deps.Queries, doc.ID)
+	// Deduplicate: reuse existing My Documents entry for this chat attachment.
+	sourceURI := "chat-attachment://" + att.ID.String()
+	var existingKID uuid.UUID
+	var existingKey pgtype.Text
+	err = db.Pool.QueryRow(ctx, `
+		SELECT k.id, d.storage_key
+		FROM gratia.knowledge k
+		JOIN gratia.knowledge_documents d ON d.knowledge_id = k.id
+		WHERE k.owner_user_id = $1 AND d.source_uri = $2
+		LIMIT 1`, ownerID, sourceURI).Scan(&existingKID, &existingKey)
+	if err == nil && existingKID != uuid.Nil {
 		return &archivedAttachment{
-			DocumentID:  doc.ID,
-			StorageKey:  objectKey,
-			DownloadURL: fmt.Sprintf("/api/v1/knowledge/%s/documents/%s/file", deps.ArchiveKnowledgeID, doc.ID),
+			DocumentID:  existingKID,
+			StorageKey:  existingKey.String,
+			PreviewURL:  "/api/v1/chat/my-documents/" + existingKID.String() + "/file",
+			DownloadURL: "/api/v1/chat/my-documents/" + existingKID.String() + "/file?download=1",
 		}, nil
 	}
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("check archived document: %w", err)
+	}
 
-	// Fallback path: durable copy under userdocs/ prefix in S3 (independent of chat lifecycle).
 	raw, ct, err := storage.Default().Get(ctx, att.StorageKey)
 	if err != nil {
 		return nil, fmt.Errorf("read chat attachment from storage: %w", err)
@@ -655,13 +951,60 @@ func archiveChatAttachment(ctx context.Context, deps CatalogToolDeps, attachment
 	if ct == "" {
 		ct = att.ContentType
 	}
-	ownerPrefix := "anonymous"
-	if uid, err := currentCallerUUID(ctx); err == nil {
-		ownerPrefix = uid.String()
+	if ct == "" {
+		ct = "application/octet-stream"
 	}
-	objectKey := storage.Key(storage.PrefixUserDocs, ownerPrefix+"/"+att.ID.String(), att.FileName)
+
+	k, err := deps.Queries.CreateKnowledgeForOwner(ctx, db.CreateKnowledgeForOwnerParams{
+		Name:        att.FileName,
+		Slug:        slugutil.FromName(att.FileName, "mydoc") + "-" + att.ID.String()[:8],
+		Description: pgtype.Text{String: "Archived from chat", Valid: true},
+		ContentType: pgtype.Text{String: ct, Valid: true},
+		FileName:    pgtype.Text{String: att.FileName, Valid: true},
+		FileSize:    pgtype.Int8{Int64: int64(len(raw)), Valid: true},
+		SourceType:  "files",
+		S3Prefix:    pgtype.Text{},
+		S3Bucket:    pgtype.Text{},
+		OwnerUserID: uuid.NullUUID{UUID: ownerID, Valid: true},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("create my-document entry: %w", err)
+	}
+
+	objectKey := storage.Key(storage.PrefixUserDocs, ownerID.String()+"/"+k.ID.String(), att.FileName)
 	if err := storage.Default().Put(ctx, objectKey, ct, raw); err != nil {
+		_, _ = deps.Queries.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{
+			ID:          k.ID,
+			OwnerUserID: uuid.NullUUID{UUID: ownerID, Valid: true},
+		})
 		return nil, fmt.Errorf("archive file to S3: %w", err)
 	}
-	return &archivedAttachment{StorageKey: objectKey}, nil
+
+	doc, err := deps.Queries.CreateKnowledgeDocument(ctx, db.CreateKnowledgeDocumentParams{
+		KnowledgeID:   k.ID,
+		FileName:      att.FileName,
+		ContentType:   pgtype.Text{String: ct, Valid: true},
+		FileSize:      pgtype.Int8{Int64: int64(len(raw)), Valid: true},
+		StorageKey:    pgtype.Text{String: objectKey, Valid: true},
+		ExtractedText: pgtype.Text{},
+		Status:        "pending",
+		SourceURI:     pgtype.Text{String: sourceURI, Valid: true},
+	})
+	if err != nil {
+		_ = storage.Default().Delete(ctx, objectKey)
+		_, _ = deps.Queries.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{
+			ID:          k.ID,
+			OwnerUserID: uuid.NullUUID{UUID: ownerID, Valid: true},
+		})
+		return nil, fmt.Errorf("register my-document file: %w", err)
+	}
+	// Best-effort ingest/OCR; keep the archived file even if job enqueue fails.
+	_ = knowledgesvc.EnqueueDocumentIngest(ctx, deps.Queries, doc.ID)
+
+	return &archivedAttachment{
+		DocumentID:  k.ID,
+		StorageKey:  objectKey,
+		PreviewURL:  "/api/v1/chat/my-documents/" + k.ID.String() + "/file",
+		DownloadURL: "/api/v1/chat/my-documents/" + k.ID.String() + "/file?download=1",
+	}, nil
 }

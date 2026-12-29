@@ -121,11 +121,23 @@ func ClassifyTool(name, toolType string) string {
 		strings.Contains(n, "upsert"),
 		n == "create_data_product",
 		n == "extend_data_product",
+		n == "alter_data_product_column",
 		tt == "http",
 		tt == "api":
 		return RiskMutating
 	default:
 		return RiskRead
+	}
+}
+
+// MandatoryHITL reports whether a tool call must always park for explicit user
+// confirmation regardless of the agent's tool_hitl policy.
+func MandatoryHITL(toolName string) bool {
+	switch strings.ToLower(strings.TrimSpace(toolName)) {
+	case "create_data_product", "delete_data_product_column", "delete_record":
+		return true
+	default:
+		return false
 	}
 }
 

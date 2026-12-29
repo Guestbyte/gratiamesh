@@ -75,6 +75,20 @@ export const prerender = true;
                 <td class="g2-table__td-actions">
                   <button
                     type="button"
+                    class="g2-icon-btn"
+                    @click="openPreview(doc)"
+                    :title="t('common.preview', 'Preview')"
+                    data-testid="v2-mydocs-preview"
+                  >👁</button>
+                  <a
+                    class="g2-icon-btn"
+                    :href="doc.download_url || ('/api/v1/chat/my-documents/' + doc.id + '/file?download=1')"
+                    :download="doc.name"
+                    :title="t('common.download', 'Download')"
+                    data-testid="v2-mydocs-download"
+                  >↓</a>
+                  <button
+                    type="button"
                     class="g2-icon-btn g2-icon-btn--danger"
                     @click="removeDoc(doc)"
                     :title="t('common.delete', 'Delete')"
@@ -100,6 +114,40 @@ export const prerender = true;
     />
 
     <p x-show="error" class="g2-error" x-text="error" role="alert"></p>
+    <!-- Preview modal (images & PDFs) -->
+    <div
+      x-show="previewDoc"
+      x-cloak
+      class="g2-overlay"
+      @click.self="closePreview()"
+      @keydown.escape.window="previewDoc && closePreview()"
+      data-testid="v2-mydocs-preview-modal"
+    >
+      <div class="g2-dialog g2-dialog--lg" role="dialog" aria-modal="true" aria-labelledby="mydocs-preview-title">
+        <header class="g2-dialog__header">
+          <h2 id="mydocs-preview-title" class="g2-dialog__title" x-text="previewDoc?.name || ''"></h2>
+          <button type="button" class="g2-icon-btn" @click="closePreview()" aria-label="Close">✕</button>
+        </header>
+        <div class="g2-dialog__body" style="max-height:75vh;overflow:auto;">
+          <template x-if="previewDoc && isImage(previewDoc)">
+            <img :src="previewUrl(previewDoc)" :alt="previewDoc.name" style="max-width:100%;max-height:68vh;display:block;margin:0 auto;border-radius:6px;" />
+          </template>
+          <template x-if="previewDoc && isPdf(previewDoc)">
+            <iframe :src="previewUrl(previewDoc)" :title="previewDoc.name" style="width:100%;height:68vh;border:0;border-radius:6px;"></iframe>
+          </template>
+          <template x-if="previewDoc && !isImage(previewDoc) && !isPdf(previewDoc)">
+            <p class="g2-dialog__text">
+              <a class="g2-btn" :href="previewUrl(previewDoc)" target="_blank" rel="noopener" x-text="t('common.openInNewTab', 'Open in new tab')"></a>
+            </p>
+          </template>
+        </div>
+        <footer class="g2-dialog__footer">
+          <a class="g2-btn" :href="previewDoc ? (previewDoc.download_url || ('/api/v1/chat/my-documents/' + previewDoc.id + '/file?download=1')) : '#'" :download="previewDoc?.name" x-text="t('common.download', 'Download')"></a>
+          <button type="button" class="g2-btn g2-btn--primary" @click="closePreview()" x-text="t('common.close', 'Close')"></button>
+        </footer>
+      </div>
+    </div>
+
     <!-- Shared help modal -->
     <div
       x-show="helpSec"
@@ -141,6 +189,7 @@ export const prerender = true;
     document.addEventListener('alpine:init', () => {
       window.Alpine.data('g2MyDocs', () => ({
         helpSec: null,
+        previewDoc: null,
         helpCatalog: {
           page: {
             titleKey: 'myDocuments.helpPageTitle', title: 'About My Documents',
@@ -161,6 +210,17 @@ export const prerender = true;
 
         t(key, fallback, params) {
           return window.t ? window.t(key, fallback, params) : (fallback || key);
+        },
+        openPreview(doc) { this.previewDoc = doc; },
+        closePreview() { this.previewDoc = null; },
+        previewUrl(doc) { return doc ? (doc.preview_url || ('/api/v1/chat/my-documents/' + doc.id + '/file')) : ''; },
+        isImage(doc) {
+          const ct = String(doc?.content_type || '').toLowerCase();
+          return ct.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(String(doc?.name || ''));
+        },
+        isPdf(doc) {
+          const ct = String(doc?.content_type || '').toLowerCase();
+          return ct === 'application/pdf' || /\.pdf$/i.test(String(doc?.name || ''));
         },
         openHelp(sec) { this.helpSec = sec; },
         closeHelp() { this.helpSec = null; },

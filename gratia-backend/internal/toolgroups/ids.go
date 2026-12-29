@@ -25,8 +25,12 @@ var writePrefixes = []string{
 	"gm_start_", "gm_schedule_", "gm_compare_",
 }
 
-// PlatformGroupForName returns the system platform group for gm_* tools.
+// PlatformGroupForName returns the system platform group for gm_* and system catalog tools.
 func PlatformGroupForName(name string) (uuid.UUID, bool) {
+	switch name {
+	case "create_data_product", "extend_data_product", "alter_data_product_column", "delete_data_product_column":
+		return PlatformWriteID, true
+	}
 	if !strings.HasPrefix(name, "gm_") {
 		return uuid.Nil, false
 	}

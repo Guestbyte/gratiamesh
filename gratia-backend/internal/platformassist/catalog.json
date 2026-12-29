@@ -5571,6 +5571,197 @@
           ]
         }
       }
+    },
+    {
+      "name": "create_data_product",
+      "description": "Create a new structured tabular data product (Postgres table) for storing recurring user data or extracted document records. Always check existing data products first and confirm with the user.",
+      "enabled": true,
+      "config": {
+        "action": "catalog.dp.create",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Short descriptive name (e.g. 'mantenimiento_coche')"
+            },
+            "display_name": {
+              "type": "string",
+              "description": "Human-friendly title (e.g. 'Mantenimiento del coche')"
+            },
+            "description": {
+              "type": "string",
+              "description": "What records this table stores"
+            },
+            "columns": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "number",
+                      "integer",
+                      "date",
+                      "timestamp",
+                      "boolean"
+                    ]
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "type"
+                ]
+              }
+            },
+            "natural_key": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "name",
+            "columns"
+          ]
+        }
+      }
+    },
+    {
+      "name": "extend_data_product",
+      "description": "Add new columns to a tabular data product where the user has write permission.",
+      "enabled": true,
+      "config": {
+        "action": "catalog.dp.extend",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "data_product": {
+              "type": "string",
+              "description": "Name or ID of the data product"
+            },
+            "add_columns": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "number",
+                      "integer",
+                      "date",
+                      "timestamp",
+                      "boolean"
+                    ]
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "required": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "type"
+                ]
+              }
+            }
+          },
+          "required": [
+            "data_product",
+            "add_columns"
+          ]
+        }
+      }
+    },
+    {
+      "name": "alter_data_product_column",
+      "description": "Rename a column, change its type (only if existing data converts losslessly), or update its description/required flag on a tabular data product where the user has write permission.",
+      "enabled": true,
+      "config": {
+        "action": "catalog.dp.alter_column",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "data_product": {
+              "type": "string",
+              "description": "Name or ID of the data product"
+            },
+            "column": {
+              "type": "string",
+              "description": "Existing column name"
+            },
+            "new_name": {
+              "type": "string",
+              "description": "Optional new column name"
+            },
+            "new_type": {
+              "type": "string",
+              "enum": [
+                "text",
+                "number",
+                "integer",
+                "date",
+                "timestamp",
+                "boolean"
+              ]
+            },
+            "description": {
+              "type": "string"
+            },
+            "required": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "data_product",
+            "column"
+          ]
+        }
+      }
+    },
+    {
+      "name": "delete_data_product_column",
+      "description": "Permanently remove a column and its values from a tabular data product where the user has write permission. Always requires explicit confirmation.",
+      "enabled": true,
+      "config": {
+        "action": "catalog.dp.delete_column",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "data_product": {
+              "type": "string",
+              "description": "Name or ID of the data product"
+            },
+            "column": {
+              "type": "string",
+              "description": "Name of the column to delete"
+            }
+          },
+          "required": [
+            "data_product",
+            "column"
+          ]
+        }
+      }
     }
   ],
   "agent": {

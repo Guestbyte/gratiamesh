@@ -210,6 +210,108 @@ func AddColumn(ctx context.Context, pool *pgxpool.Pool, relation, fieldName, fie
 	return nil
 }
 
+// RenameColumn renames a user column on gratia_records.<relation>.
+func RenameColumn(ctx context.Context, pool *pgxpool.Pool, relation, oldName, newName string) error {
+	if pool == nil {
+		return fmt.Errorf("ddl: nil pool")
+	}
+	rel, err := quoteIdent(relation)
+	if err != nil {
+		return err
+	}
+	oldL, newL := strings.ToLower(strings.TrimSpace(oldName)), strings.ToLower(strings.TrimSpace(newName))
+	if _, sys := reservedSystemCols[oldL]; sys {
+		return fmt.Errorf("cannot rename system column %q", oldName)
+	}
+	if _, sys := reservedSystemCols[newL]; sys {
+		return fmt.Errorf("cannot rename to reserved system column %q", newName)
+	}
+	oldC, err := quoteIdent(oldL)
+	if err != nil {
+		return err
+	}
+	newC, err := quoteIdent(newL)
+	if err != nil {
+		return err
+	}
+	sql := fmt.Sprintf("ALTER TABLE gratia_records.%s RENAME COLUMN %s TO %s", rel, oldC, newC)
+	if _, err := pool.Exec(ctx, sql); err != nil {
+		return fmt.Errorf("rename column: %w", err)
+	}
+	return nil
+}
+
+// ChangeColumnType validates that every existing non-null value in active rows converts
+// losslessly to newType, then alters the column type inside the same transaction.
+func ChangeColumnType(ctx context.Context, pool *pgxpool.Pool, relation, fieldName, newType string) error {
+	if pool == nil {
+		return fmt.Errorf("ddl: nil pool")
+	}
+	rel, err := quoteIdent(relation)
+	if err != nil {
+		return err
+	}
+	colL := strings.ToLower(strings.TrimSpace(fieldName))
+	if _, sys := reservedSystemCols[colL]; sys {
+		return fmt.Errorf("cannot change type of system column %q", fieldName)
+	}
+	cname, err := quoteIdent(colL)
+	if err != nil {
+		return err
+	}
+	canon, pgType, err := NormalizeType(newType)
+	if err != nil {
+		return err
+	}
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin type change tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// Validate every existing non-null value on active rows before altering.
+	rows, err := tx.Query(ctx, fmt.Sprintf("SELECT %s::text FROM gratia_records.%s WHERE deleted_at IS NULL AND %s IS NOT NULL", cname, rel, cname))
+	if err != nil {
+		return fmt.Errorf("scan column values: %w", err)
+	}
+	targetField := AttributeField{Name: colL, Type: canon}
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			rows.Close()
+			return fmt.Errorf("scan value: %w", err)
+		}
+		if _, err := CoerceFieldValue(targetField, raw); err != nil {
+			rows.Close()
+			return fmt.Errorf("cannot convert column %q to %s without data loss (value %q: %v)", colL, canon, raw, err)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("iterate column values: %w", err)
+	}
+	rows.Close()
+
+	var usingExpr string
+	switch canon {
+	case "text":
+		usingExpr = fmt.Sprintf("%s::text", cname)
+	case "jsonb":
+		usingExpr = fmt.Sprintf("CASE WHEN %s IS NULL THEN NULL ELSE to_jsonb(%s) END", cname, cname)
+	default:
+		usingExpr = fmt.Sprintf("NULLIF(BTRIM(%s::text), '')::%s", cname, pgType)
+	}
+	alterSQL := fmt.Sprintf("ALTER TABLE gratia_records.%s ALTER COLUMN %s TYPE %s USING %s", rel, cname, pgType, usingExpr)
+	if _, err := tx.Exec(ctx, alterSQL); err != nil {
+		return fmt.Errorf("alter column type: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit type change: %w", err)
+	}
+	return nil
+}
+
 // DropColumn ALTER DROP — destructive.
 func DropColumn(ctx context.Context, pool *pgxpool.Pool, relation, fieldName string) error {
 	rel, err := quoteIdent(relation)

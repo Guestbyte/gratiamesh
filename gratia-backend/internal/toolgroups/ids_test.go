@@ -54,4 +54,10 @@ func TestPlatformGroupForName(t *testing.T) {
 	if !ok || id != PlatformReadID {
 		t.Fatalf("gm_list_eval_runs => %v %v", id, ok)
 	}
+	for _, name := range []string{"create_data_product", "extend_data_product", "alter_data_product_column", "delete_data_product_column"} {
+		id, ok := PlatformGroupForName(name)
+		if !ok || id != PlatformWriteID {
+			t.Fatalf("%s => %v %v, want PlatformWriteID", name, id, ok)
+		}
+	}
 }

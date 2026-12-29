@@ -65,10 +65,9 @@ const (
 )
 
 type AutonomousCatalog struct {
-	Enabled            bool   `json:"enabled,omitempty"`
-	ArchiveKnowledgeID string `json:"archive_knowledge_id,omitempty"`
-	MaxDataProducts    int    `json:"max_data_products,omitempty"`
-	MaxColumns         int    `json:"max_columns,omitempty"`
+	Enabled         bool `json:"enabled,omitempty"`
+	MaxDataProducts int  `json:"max_data_products,omitempty"`
+	MaxColumns      int  `json:"max_columns,omitempty"`
 }
 
 // Policy is stored in agents.context_policy JSONB.
@@ -255,8 +254,7 @@ func Normalize(p *Policy) (*Policy, error) {
 	}
 	if out.AutonomousCatalog != nil {
 		ac := *out.AutonomousCatalog
-		ac.ArchiveKnowledgeID = strings.TrimSpace(ac.ArchiveKnowledgeID)
-		if !ac.Enabled {
+		if !ac.Enabled && ac.MaxDataProducts == 0 && ac.MaxColumns == 0 {
 			out.AutonomousCatalog = nil
 		} else {
 			if ac.MaxDataProducts < 0 || ac.MaxDataProducts > MaxAgentDataProductsLimit {

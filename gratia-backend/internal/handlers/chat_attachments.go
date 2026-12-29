@@ -140,6 +140,10 @@ func GetChatAttachment(w http.ResponseWriter, r *http.Request) {
 		ct = att.ContentType
 	}
 	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Content-Disposition", "inline; filename=\""+filepath.Base(att.FileName)+"\"")
+	disp := "inline"
+	if r.URL.Query().Get("download") == "1" {
+		disp = "attachment"
+	}
+	w.Header().Set("Content-Disposition", disp+"; filename=\""+filepath.Base(att.FileName)+"\"")
 	_, _ = w.Write(data)
 }

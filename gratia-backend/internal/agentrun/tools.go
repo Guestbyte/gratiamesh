@@ -130,28 +130,48 @@ func BuildToolset(
 		}
 	}
 	ctxPolicy, _ := contextpolicy.Parse(primary.ContextPolicy)
-	autoCat := (*contextpolicy.AutonomousCatalog)(nil)
-	if ctxPolicy != nil && ctxPolicy.AutonomousCatalog != nil && ctxPolicy.AutonomousCatalog.Enabled {
+	var autoCat *contextpolicy.AutonomousCatalog
+	if ctxPolicy != nil && ctxPolicy.AutonomousCatalog != nil {
 		autoCat = ctxPolicy.AutonomousCatalog
 	}
-	hasModeASQL := false
-	if len(visibleDPIDs) > 0 || len(primary.GlossaryIds) > 0 || autoCat != nil {
-		archiveKBID := resolveArchiveKnowledgeID(ctx, queries, primary, autoCat)
-		catDeps := tools.CatalogToolDeps{
-			Queries:                queries,
-			DataProductIDs:         visibleDPIDs,
-			GlossaryIDs:            primary.GlossaryIds,
-			WritableDataProductIDs: writableDPIDs,
-			PIIPolicy:              primary.PiiPolicy,
-			AgentID:                primary.ID,
-			AgentName:              primary.Name,
-			AutonomousCatalog:      autoCat,
-			ArchiveKnowledgeID:     archiveKBID,
-			State:                  tools.NewCatalogRuntimeState(visibleDPIDs, writableDPIDs),
+
+	var assignedTools []db.GratiaTool
+	hasAssignedCatalogManage := false
+	if queries != nil {
+		if rows, err := queries.ListEffectiveToolsForAgent(ctx, primary.ID); err == nil {
+			assignedTools = rows
+			for _, row := range assignedTools {
+				if tools.IsCatalogManageToolName(row.Name) {
+					hasAssignedCatalogManage = true
+					break
+				}
+			}
 		}
+	}
+	legacyAutoCatEnabled := autoCat != nil && autoCat.Enabled
+	catalogManageEnabled := hasAssignedCatalogManage || legacyAutoCatEnabled
+
+	catDeps := tools.CatalogToolDeps{
+		Queries:                queries,
+		DataProductIDs:         visibleDPIDs,
+		GlossaryIDs:            primary.GlossaryIds,
+		WritableDataProductIDs: writableDPIDs,
+		PIIPolicy:              primary.PiiPolicy,
+		AgentID:                primary.ID,
+		AgentName:              primary.Name,
+		CatalogManageEnabled:   catalogManageEnabled,
+		AutonomousCatalog:      autoCat,
+		State:                  tools.NewCatalogRuntimeState(visibleDPIDs, writableDPIDs),
+	}
+
+	hasModeASQL := false
+	if len(visibleDPIDs) > 0 || len(primary.GlossaryIds) > 0 || catalogManageEnabled {
 		toolList = append(toolList, tools.CatalogTools(catDeps)...)
 		toolList = append(toolList, tools.RecordTools(catDeps)...)
-		toolList = append(toolList, tools.AutonomousCatalogTools(catDeps)...)
+		// Legacy opt-in fallback when tools aren't explicitly assigned in agent_tools.
+		if legacyAutoCatEnabled && !hasAssignedCatalogManage {
+			toolList = append(toolList, tools.AutonomousCatalogTools(catDeps)...)
+		}
 		toolList = append(toolList, tools.SearchDataProductTool(ctx, catDeps, primary.PiiPolicy)...)
 		if sqlModeATools := tools.SQLDataProductTools(ctx, tools.SQLDataProductToolDeps{
 			Queries:        queries,
@@ -181,31 +201,34 @@ func BuildToolset(
 	}
 
 	var catalog []catalogItem
-	if queries != nil {
-		assignedTools, err := queries.ListEffectiveToolsForAgent(ctx, primary.ID)
-		if err == nil {
-			for _, row := range assignedTools {
-				var tool agents.Tool
-				var buildErr error
-				switch row.ToolType {
-				case "mcp":
-					tool, buildErr = tools.MCPTool(ctx, queries, row)
-				case "platform":
-					tool, buildErr = platform.PlatformTool(ctx, queries, row)
-				case "web_search":
-					tool, buildErr = tools.WebSearchTool(queries, row)
-				default:
-					continue
-				}
-				if buildErr != nil {
-					continue
-				}
-				if tool.RiskTier == "" {
-					tool.RiskTier = guardrails.ClassifyTool(tool.Name, row.ToolType)
-				}
-				catalog = append(catalog, catalogItem{id: row.ID, tool: tool})
+	for _, row := range assignedTools {
+		var tool agents.Tool
+		var buildErr error
+		if tools.IsCatalogManageToolName(row.Name) {
+			if bound, ok := tools.CatalogManageToolByName(row.Name, catDeps); ok {
+				tool = bound
+			} else {
+				continue
+			}
+		} else {
+			switch row.ToolType {
+			case "mcp":
+				tool, buildErr = tools.MCPTool(ctx, queries, row)
+			case "platform":
+				tool, buildErr = platform.PlatformTool(ctx, queries, row)
+			case "web_search":
+				tool, buildErr = tools.WebSearchTool(queries, row)
+			default:
+				continue
 			}
 		}
+		if buildErr != nil {
+			continue
+		}
+		if tool.RiskTier == "" {
+			tool.RiskTier = guardrails.ClassifyTool(tool.Name, row.ToolType)
+		}
+		catalog = append(catalog, catalogItem{id: row.ID, tool: tool})
 	}
 	if runID != uuid.Nil && workspace.IsEnabled(primary.SandboxConfig) && operator.DefaultWorkspace().Enabled() {
 		if scope, ok := agents.ToolInvocationScopeFromContext(ctx); !ok || scope.SessionID != uuid.Nil {
@@ -397,32 +420,6 @@ func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string
 		}
 	}
 	return b.String()
-}
-
-func resolveArchiveKnowledgeID(ctx context.Context, q *db.Queries, primary db.GratiaAgent, autoCat *contextpolicy.AutonomousCatalog) uuid.UUID {
-	if q == nil {
-		return uuid.Nil
-	}
-	if autoCat != nil && autoCat.ArchiveKnowledgeID != "" {
-		if id, err := uuid.Parse(autoCat.ArchiveKnowledgeID); err == nil && id != uuid.Nil {
-			if vis, err := resourceacl.FilterKnowledgeIDs(ctx, q, []uuid.UUID{id}); err == nil && len(vis) == 1 {
-				return id
-			}
-		}
-	}
-	if len(primary.KnowledgeIds) == 0 {
-		return uuid.Nil
-	}
-	vis, err := resourceacl.FilterKnowledgeIDs(ctx, q, primary.KnowledgeIds)
-	if err != nil || len(vis) == 0 {
-		return uuid.Nil
-	}
-	for _, id := range vis {
-		if k, err := q.GetKnowledgeByID(ctx, id); err == nil && k.SourceType == "files" {
-			return id
-		}
-	}
-	return uuid.Nil
 }
 
 func hasMemoryTools(toolList []agents.Tool) bool {

@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -11,249 +10,246 @@ import (
 	"gratia/internal/agents"
 	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/auth"
+	"gratia/internal/dataproducts"
 	"gratia/internal/db"
+	"gratia/internal/resourceacl"
 	"gratia/internal/storage"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func TestAutonomousCatalogTools_DisabledByDefault(t *testing.T) {
-	if got := AutonomousCatalogTools(CatalogToolDeps{}); got != nil {
-		t.Fatalf("expected nil when AutonomousCatalog is nil, got %v", toolNames(got))
-	}
-	if got := AutonomousCatalogTools(CatalogToolDeps{
-		AutonomousCatalog: &contextpolicy.AutonomousCatalog{Enabled: false},
-	}); got != nil {
-		t.Fatalf("expected nil when Enabled=false, got %v", toolNames(got))
-	}
-	got := AutonomousCatalogTools(CatalogToolDeps{
-		AutonomousCatalog: &contextpolicy.AutonomousCatalog{Enabled: true},
-	})
-	if len(got) != 2 || got[0].Name != "create_data_product" || got[1].Name != "extend_data_product" {
-		t.Fatalf("unexpected tools: %v", toolNames(got))
-	}
-}
-
-func TestAutonomousCatalog_CreateExtendAndArchiveAttachmentDB(t *testing.T) {
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
+func TestSystemCatalogTools_ColumnsAndMyDocumentsArchival(t *testing.T) {
+	if os.Getenv("DATABASE_URL") == "" {
 		t.Skip("DATABASE_URL not set")
 	}
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, url)
-	if err != nil || pool.Ping(ctx) != nil {
-		t.Skip("postgres unavailable")
+	if err := db.Connect(); err != nil {
+		t.Fatalf("db.Connect: %v", err)
 	}
-	defer pool.Close()
-
-	prevPool := db.Pool
-	db.Pool = pool
-	t.Cleanup(func() { db.Pool = prevPool })
+	queries := db.New(db.Pool)
 
 	prevStore := storage.Default()
-	memStore := storage.NewMapStore()
-	storage.SetDefault(memStore)
+	mem := storage.NewMapStore()
+	storage.SetDefault(mem)
 	t.Cleanup(func() { storage.SetDefault(prevStore) })
 
-	q := db.New(pool)
 	suffix := uuid.NewString()[:8]
-
-	// Create user, agent, archive knowledge collection, chat session, and attachment.
-	userID := uuid.New()
-	if _, err := pool.Exec(ctx,
-		"INSERT INTO gratia.users (id, name, email, password_hash, role) VALUES ($1, 'Auto Test', $2, 'x', 'user')",
-		userID, "auto-"+suffix+"@example.com",
-	); err != nil {
-		t.Fatalf("insert user: %v", err)
-	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.users WHERE id = $1", userID)
+	user, err := queries.CreateUser(ctx, db.CreateUserParams{
+		Email:        "autocat-" + suffix + "@test.invalid",
+		Name:         "AutoCat User",
+		PasswordHash: "hash",
+		Role:         "user",
 	})
-
-	agentID := uuid.New()
-	if _, err := pool.Exec(ctx,
-		"INSERT INTO gratia.agents (id, indicator, name, agent_type, enabled, sponsor_id) VALUES ($1, $2, $3, 'leaf', true, $4)",
-		agentID, "auto_"+suffix, "Personal Test", userID,
-	); err != nil {
-		t.Fatalf("insert agent: %v", err)
+	if err != nil {
+		t.Fatalf("CreateUser: %v", err)
 	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.agents WHERE id = $1", agentID)
+	agent, err := queries.CreateAgent(ctx, db.CreateAgentParams{
+		Indicator:       "autocat-" + suffix,
+		Name:            "Personal Test " + suffix,
+		AgentType:       "leaf",
+		Enabled:         true,
+		ChatMemoryLimit: 20,
+		ContextPolicy:   []byte(`{}`),
 	})
-
-	kbID := uuid.New()
-	if _, err := pool.Exec(ctx,
-		"INSERT INTO gratia.knowledge (id, name, slug, source_type, owner_user_id) VALUES ($1, $2, $3, 'files', $4)",
-		kbID, "Personal Originals "+suffix, "personal-originals-"+suffix, userID,
-	); err != nil {
-		t.Fatalf("insert knowledge: %v", err)
+	if err != nil {
+		t.Fatalf("CreateAgent: %v", err)
 	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.background_jobs WHERE EXISTS (SELECT 1 FROM gratia.knowledge_documents d WHERE d.knowledge_id = $1 AND payload::text LIKE '%' || d.id::text || '%')", kbID)
-		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.knowledge_documents WHERE knowledge_id = $1", kbID)
-		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.knowledge WHERE id = $1", kbID)
+	sess, err := queries.CreateChatSession(ctx, db.CreateChatSessionParams{
+		UserID:   user.ID,
+		AgentID:  uuid.NullUUID{UUID: agent.ID, Valid: true},
+		Title:    pgtype.Text{String: "Docs", Valid: true},
+		Metadata: []byte(`{}`),
 	})
-
-	sessionID := uuid.New()
-	if _, err := pool.Exec(ctx,
-		"INSERT INTO gratia.chat_sessions (id, agent_id, user_id, title) VALUES ($1, $2, $3, 'test')",
-		sessionID, agentID, userID,
-	); err != nil {
-		t.Fatalf("insert chat session: %v", err)
+	if err != nil {
+		t.Fatalf("CreateChatSession: %v", err)
 	}
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.chat_sessions WHERE id = $1", sessionID)
-	})
-
-	attID := uuid.New()
-	attKey := storage.Key(storage.PrefixChat, sessionID.String()+"/"+attID.String(), "taller.jpg")
-	if err := memStore.Put(ctx, attKey, "image/jpeg", []byte{0xff, 0xd8, 0xff, 0xe0}); err != nil {
-		t.Fatal(err)
+	attKey := storage.Key(storage.PrefixChat, sess.ID.String(), "factura_taller.jpg")
+	if err := mem.Put(ctx, attKey, "image/jpeg", []byte("fake-jpeg-bytes")); err != nil {
+		t.Fatalf("mem.Put: %v", err)
 	}
-	if _, err := q.CreateChatAttachment(ctx, db.CreateChatAttachmentParams{
-		ID:          attID,
-		SessionID:   sessionID,
-		UserID:      userID,
-		FileName:    "taller.jpg",
+	att, err := queries.CreateChatAttachment(ctx, db.CreateChatAttachmentParams{
+		ID:          uuid.New(),
+		SessionID:   sess.ID,
+		UserID:      user.ID,
+		FileName:    "factura_taller.jpg",
 		ContentType: "image/jpeg",
-		FileSize:    4,
+		FileSize:    15,
 		StorageKey:  attKey,
-	}); err != nil {
-		t.Fatalf("create chat attachment: %v", err)
+	})
+	if err != nil {
+		t.Fatalf("CreateChatAttachment: %v", err)
 	}
+
+	userCtx := auth.ContextWithUserID(ctx, user.ID)
+	userCtx = agents.WithToolInvocationScope(userCtx, agents.ToolInvocationScope{
+		SessionID: sess.ID,
+		AgentID:   agent.ID,
+	})
 
 	deps := CatalogToolDeps{
-		Queries:            q,
-		AgentID:            agentID,
-		AgentName:          "Personal Test",
-		PIIPolicy:          "allow",
-		ArchiveKnowledgeID: kbID,
+		Queries:              queries,
+		AgentID:              agent.ID,
+		AgentName:            agent.Name,
+		CatalogManageEnabled: true,
 		AutonomousCatalog: &contextpolicy.AutonomousCatalog{
-			Enabled:         true,
-			MaxDataProducts: 1,
-			MaxColumns:      10,
+			MaxDataProducts: 25,
+			MaxColumns:      30,
 		},
 		State: NewCatalogRuntimeState(nil, nil),
 	}
 
-	runCtx := auth.ContextWithUserID(ctx, userID)
-	runCtx = agents.WithToolInvocationScope(runCtx, agents.ToolInvocationScope{
-		AgentID:   agentID,
-		SessionID: sessionID,
-	})
-
-	manageTools := AutonomousCatalogTools(deps)
-	catTools := CatalogTools(deps)
-	recTools := RecordTools(deps)
-
-	// 1. Create tabular DP autonomously.
-	dpName := "car_maint_" + suffix
-	createArgs, _ := json.Marshal(map[string]any{
-		"name":         dpName,
-		"display_name": "Mantenimiento coche",
-		"description":  "Partes de mantenimiento del coche",
-		"columns": []map[string]any{
+	// 1. create_data_product creates table, certifies, grants write ACL to user, binds agent.
+	createTool, ok := CatalogManageToolByName("create_data_product", deps)
+	if !ok {
+		t.Fatal("create_data_product not found")
+	}
+	rawCreate, err := createTool.Run(userCtx, json.RawMessage(`{
+		"name": "mantenimiento_coche_` + suffix + `",
+		"display_name": "Mantenimiento del coche",
+		"description": "Partes de taller",
+		"columns": [
 			{"name": "fecha", "type": "date", "required": true},
-			{"name": "taller", "type": "text"},
+			{"name": "km_texto", "type": "text"},
 			{"name": "importe", "type": "number"},
-		},
-		"natural_key": []string{"fecha", "taller"},
-	})
-	createOut, err := toolByName(t, manageTools, "create_data_product").Run(runCtx, createArgs)
+			{"name": "notas", "type": "text"}
+		],
+		"natural_key": ["fecha"]
+	}`))
 	if err != nil {
-		t.Fatalf("create_data_product failed: %v", err)
+		t.Fatalf("create_data_product: %v", err)
 	}
-	var created struct {
-		ID             string `json:"id"`
-		Name           string `json:"name"`
-		CreatedByAgent bool   `json:"created_by_agent"`
+	var created map[string]any
+	if err := json.Unmarshal([]byte(rawCreate), &created); err != nil {
+		t.Fatalf("unmarshal create: %v", err)
 	}
-	if err := json.Unmarshal([]byte(createOut), &created); err != nil || !created.CreatedByAgent {
-		t.Fatalf("unexpected create output: %s", createOut)
-	}
-	dpUUID := uuid.MustParse(created.ID)
-	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), fmt.Sprintf("DROP TABLE IF EXISTS gratia_records.%q", "dp_"+created.Name))
-		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.resource_acl WHERE resource_id = $1", dpUUID)
-		_, _ = pool.Exec(context.Background(), "DELETE FROM gratia.data_products WHERE id = $1", dpUUID)
-	})
+	dpName := created["name"].(string)
+	dpID := uuid.MustParse(created["id"].(string))
 
-	// 2. list_certified_objects immediately sees the new DP in the same turn.
-	listOut, err := toolByName(t, catTools, "list_certified_objects").Run(runCtx, json.RawMessage("{}"))
+	// 2. extend_data_product adds a column.
+	extTool, _ := CatalogManageToolByName("extend_data_product", deps)
+	if _, err := extTool.Run(userCtx, json.RawMessage(`{"data_product":"` + dpName + `","add_columns":[{"name":"taller","type":"text"}]}`)); err != nil {
+		t.Fatalf("extend_data_product: %v", err)
+	}
+
+	// 3. upsert_record archives attachment to My Documents (userdocs/) and links document_id without duplicating.
+	var upsertTool agents.Tool
+	for _, rt := range RecordTools(deps) {
+		if rt.Name == "upsert_record" {
+			upsertTool = rt
+		}
+	}
+	upArgs := json.RawMessage(`{
+		"data_product": "` + dpName + `",
+		"values": {"fecha": "2026-12-29", "km_texto": "45000", "importe": 180.5, "notas": "revision", "taller": "Auto Sur"},
+		"attachment_id": "` + att.ID.String() + `"
+	}`)
+	rawUp1, err := upsertTool.Run(userCtx, upArgs)
 	if err != nil {
-		t.Fatalf("list_certified_objects: %v", err)
+		t.Fatalf("upsert_record 1: %v", err)
 	}
-	if !strings.Contains(listOut, created.Name) || !strings.Contains(listOut, `"created_by_agent":true`) {
-		t.Fatalf("list_certified_objects missing new DP: %s", listOut)
+	var up1 map[string]any
+	_ = json.Unmarshal([]byte(rawUp1), &up1)
+	docID1, _ := up1["archived_document_id"].(string)
+	if docID1 == "" {
+		t.Fatalf("expected archived_document_id, got %v", up1)
 	}
-
-	// 3. MaxDataProducts=1 blocks creating a second DP.
-	secondArgs, _ := json.Marshal(map[string]any{
-		"name":        "facturas_" + suffix,
-		"description": "Facturas",
-		"columns":     []map[string]any{{"name": "total", "type": "number"}},
-	})
-	if _, err := toolByName(t, manageTools, "create_data_product").Run(runCtx, secondArgs); err == nil || !strings.Contains(err.Error(), "limit reached") {
-		t.Fatalf("expected limit reached error, got %v", err)
+	if prevURL, _ := up1["preview_url"].(string); !strings.HasPrefix(prevURL, "/api/v1/chat/my-documents/") {
+		t.Fatalf("expected My Documents preview_url, got %q", prevURL)
 	}
-
-	// 4. Extend DP with a new column.
-	extArgs, _ := json.Marshal(map[string]any{
-		"data_product": created.Name,
-		"add_columns":  []map[string]any{{"name": "km", "type": "integer"}},
-	})
-	extOut, err := toolByName(t, manageTools, "extend_data_product").Run(runCtx, extArgs)
-	if err != nil || !strings.Contains(extOut, `"km"`) {
-		t.Fatalf("extend_data_product failed: out=%s err=%v", extOut, err)
+	if dlURL, _ := up1["download_url"].(string); !strings.HasSuffix(dlURL, "/file?download=1") {
+		t.Fatalf("expected My Documents download_url, got %q", dlURL)
+	}
+	if sk, _ := up1["archived_storage_key"].(string); !strings.HasPrefix(sk, "userdocs/") {
+		t.Fatalf("expected userdocs/ storage key, got %q", sk)
 	}
 
-	// 5. upsert_record archives the chat attachment durably in S3 and links document_id.
-	upsertArgs, _ := json.Marshal(map[string]any{
-		"data_product":  created.Name,
-		"attachment_id": attID.String(),
-		"values": map[string]any{
-			"fecha":   "2026-12-29",
-			"taller":  "Taller Norte",
-			"importe": 245.5,
-			"km":      84200,
-		},
-	})
-	upOut, err := toolByName(t, recTools, "upsert_record").Run(runCtx, upsertArgs)
+	// Deduplication: second upsert with same attachment_id reuses the same My Documents entry.
+	rawUp2, err := upsertTool.Run(userCtx, upArgs)
 	if err != nil {
-		t.Fatalf("upsert_record failed: %v", err)
+		t.Fatalf("upsert_record 2: %v", err)
 	}
-	var upRow map[string]any
-	if err := json.Unmarshal([]byte(upOut), &upRow); err != nil {
-		t.Fatalf("decode upsert output: %v", err)
-	}
-	docID1, _ := upRow["archived_document_id"].(string)
-	storageKey1, _ := upRow["archived_storage_key"].(string)
-	if docID1 == "" || !strings.HasPrefix(storageKey1, "knowledge/") {
-		t.Fatalf("expected archived knowledge document, got %v", upRow)
-	}
-	if _, _, err := memStore.Get(ctx, storageKey1); err != nil {
-		t.Fatalf("archived object missing in S3: %v", err)
+	var up2 map[string]any
+	_ = json.Unmarshal([]byte(rawUp2), &up2)
+	if up2["archived_document_id"] != docID1 {
+		t.Fatalf("expected dedup doc %s, got %v", docID1, up2["archived_document_id"])
 	}
 
-	// 6. Second upsert with the same attachment_id reuses the archived document (no S3 duplication).
-	upsertArgs2, _ := json.Marshal(map[string]any{
-		"data_product":  created.Name,
-		"attachment_id": attID.String(),
-		"values": map[string]any{
-			"fecha":   "2026-12-30",
-			"taller":  "Taller Sur",
-			"importe": 90.0,
-			"km":      84300,
-		},
-	})
-	upOut2, err := toolByName(t, recTools, "upsert_record").Run(runCtx, upsertArgs2)
-	if err != nil {
-		t.Fatalf("second upsert_record failed: %v", err)
+	// 4. alter_data_product_column: rename km_texto -> km and losslessly convert text ("45000") -> integer.
+	alterTool, _ := CatalogManageToolByName("alter_data_product_column", deps)
+	if _, err := alterTool.Run(userCtx, json.RawMessage(`{"data_product":"` + dpName + `","column":"km_texto","new_name":"km","new_type":"integer"}`)); err != nil {
+		t.Fatalf("alter_data_product_column lossless: %v", err)
 	}
-	var upRow2 map[string]any
-	_ = json.Unmarshal([]byte(upOut2), &upRow2)
-	if upRow2["archived_document_id"] != docID1 {
-		t.Fatalf("expected attachment deduplication to reuse doc %s, got %v", docID1, upRow2["archived_document_id"])
+	// Lossy conversion ("revision" -> integer) MUST be rejected.
+	if _, err := alterTool.Run(userCtx, json.RawMessage(`{"data_product":"` + dpName + `","column":"notas","new_type":"integer"}`)); err == nil {
+		t.Fatalf("expected lossy type conversion text('revision')->integer to fail")
+	}
+
+	// 5. delete_data_product_column removes column from schema and physical table.
+	delColTool, _ := CatalogManageToolByName("delete_data_product_column", deps)
+	if _, err := delColTool.Run(userCtx, json.RawMessage(`{"data_product":"` + dpName + `","column":"notas"}`)); err != nil {
+		t.Fatalf("delete_data_product_column: %v", err)
+	}
+	dpAfter, err := queries.GetDataProductByID(ctx, dpID)
+	if err != nil {
+		t.Fatalf("GetDataProductByID: %v", err)
+	}
+	schemaAfter, err := dataproducts.ParseAttributeSchema(dpAfter.AttributeSchema)
+	if err != nil {
+		t.Fatalf("ParseAttributeSchema: %v", err)
+	}
+	hasKM, hasNotas := false, false
+	for _, f := range schemaAfter.Fields {
+		if f.Name == "km" && f.Type == "int" {
+			hasKM = true
+		}
+		if f.Name == "notas" {
+			hasNotas = true
+		}
+	}
+	if !hasKM || hasNotas {
+		t.Fatalf("unexpected schema after alter+delete: %+v", schemaAfter.Fields)
+	}
+
+	// 6. Non-agent DP with user write ACL can also be extended.
+	manualSchemaObj := dataproducts.AttributeSchema{
+		Fields: []dataproducts.AttributeField{{Name: "concepto", Type: "text"}},
+	}
+	manualSchema, _ := dataproducts.MarshalAttributeSchema(manualSchemaObj)
+	manualDP, err := queries.InsertDataProduct(ctx, db.InsertDataProductParams{
+		Name:         "manual_dp_" + suffix,
+		DisplayName:  "Manual DP",
+		Version:      "1.0.0",
+		Status:       "draft",
+		Kind:         "tabular",
+		SourceType:   "knowledge",
+		SourceConfig: []byte(`{}`),
+		QualityRules: []byte("[]"),
+	})
+	if err != nil {
+		t.Fatalf("InsertDataProduct manual: %v", err)
+	}
+	_, _ = queries.UpdateDataProductAttributeSchema(ctx, db.UpdateDataProductAttributeSchemaParams{
+		ID:              manualDP.ID,
+		AttributeSchema: manualSchema,
+		RecordsEnabled:  pgtype.Bool{Bool: true, Valid: true},
+	})
+	mRel := dataproducts.SanitizeRelationName(manualDP.Name)
+	_ = dataproducts.CreateRecordsTable(ctx, db.Pool, mRel, manualSchemaObj)
+	_, _ = queries.UpdateDataProductRecordsRelation(ctx, db.UpdateDataProductRecordsRelationParams{
+		ID:              manualDP.ID,
+		RecordsRelation: pgtype.Text{String: "gratia_records." + mRel, Valid: true},
+		Status:          pgtype.Text{String: "production", Valid: true},
+	})
+	_ = queries.InsertResourceACL(ctx, db.InsertResourceACLParams{
+		ResourceType: resourceacl.TypeDataProduct,
+		ResourceID:   manualDP.ID,
+		SubjectType:  "user",
+		SubjectID:    user.ID,
+		AccessLevel:  resourceacl.LevelWrite,
+	})
+	resourceacl.InvalidateResourceACL(resourceacl.TypeDataProduct, manualDP.ID)
+	if _, err := extTool.Run(userCtx, json.RawMessage(`{"data_product":"` + manualDP.ID.String() + `","add_columns":[{"name":"importe","type":"number"}]}`)); err != nil {
+		t.Fatalf("expected extend_data_product to work on non-agent DP with write ACL: %v", err)
 	}
 }

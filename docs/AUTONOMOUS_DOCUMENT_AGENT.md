@@ -1,35 +1,24 @@
-# Autonomous Document Agent (Self-Managed Data Products + S3 Archival)
+# Agente documental y herramientas del sistema para Data Products
 
-An agent can organize incoming user documents (photos of receipts, car maintenance reports, invoices, IDs, bank statements, PDFs) into structured Postgres tables (**Data Products**) and archive every original file durably in S3.
+## Resumen
+Las herramientas de creación y evolución de tablas estructuradas (Data Products tabulares en Postgres) son **herramientas del sistema** normales del catálogo (`gratia.tools`, `tool_type: "platform"`, grupo `gratia-platform-write`). Se pueden asignar a cualquier agente (por ejemplo el agente **Personal**) y quedan disponibles automáticamente para el asistente de Gratia (`gratia-assistant`).
 
-## How it works
+No hace falta activar ningún flag especial en `context_policy` para habilitarlas: basta con asignar las herramientas al agente. Opcionalmente se pueden ajustar los topes (`max_data_products`, por defecto 25, y `max_columns`, por defecto 30) en `context_policy.autonomous_catalog`.
 
-1. **Opt-in per agent (`context_policy.autonomous_catalog`):** disabled by default. When enabled, the agent receives:
-   - `list_certified_objects` — lists its bound data products (marking agent-created ones with `created_by_agent: true`) so it reuses existing tables instead of duplicating them.
-   - `create_data_product` — creates a new `tabular` data product in production, creates its `gratia_records` table, binds it to the agent, grants `write` ACL exclusively to the chatting user, and records an audit event (`data_product.agent_create`).
-   - `extend_data_product` — adds new columns (`ALTER TABLE ADD COLUMN`) only to data products previously created by the same agent (`data_product.agent_extend`).
-   - `upsert_record` — accepts `attachment_id` (exposed automatically in chat image/PDF notes) or `archive_attachment: true` to copy the chat attachment into durable S3 storage and link `document_id` on the row.
-2. **Durable S3 archival:**
-   - If `archive_knowledge_id` is set (or the agent has a `files` knowledge collection bound), attachments are archived under `knowledge/<kb_id>/<doc_id>/<filename>`, registered in `gratia.knowledge_documents` with `source_uri = chat-attachment://<attachment_id>` (deduplicated across multiple rows from the same document), queued for OCR/indexing, and downloadable at `GET /api/v1/knowledge/{kb_id}/documents/{doc_id}/file`.
-   - Without a knowledge collection, attachments fall back to the durable `userdocs/<user_id>/<attachment_id>/<filename>` prefix in S3 (independent of chat session deletion).
-3. **Chat PDFs & images:**
-   - Images include `[Attached image: <name> (attachment_id=<uuid>, type=<mime>)]` alongside the vision payload.
-   - Digital PDFs attached in chat have their text extracted via `pdftotext` (capped to 16 KB) and included with `attachment_id`.
-4. **Safety & HITL:**
-   - `upsert_record`, `create_data_product`, and `extend_data_product` are classified as `mutating`; `delete_record` is `dangerous`.
-   - Guardrails: per-agent limits (`max_data_products` default 25 / cap 100, `max_columns` default 30 / cap 50), sanitized SQL identifiers, exclusive user write ACL, PII policy enforcement, and audit trail.
+## Herramientas del sistema
+- `create_data_product` (`catalog.dp.create`): crea una tabla tabular certificada en `gratia_records`, la vincula al agente y concede permiso de escritura únicamente al usuario que la pidió. **Siempre exige confirmación explícita del usuario en el chat** (HITL obligatorio), independientemente de la política `tool_hitl` del agente.
+- `extend_data_product` (`catalog.dp.extend`): añade columnas nuevas a cualquier Data Product tabular donde el usuario tenga permiso de escritura.
+- `alter_data_product_column` (`catalog.dp.alter_column`): renombra una columna, cambia su tipo (validando antes dentro de una transacción que todos los valores existentes se convierten sin pérdida de datos) o actualiza su descripción / obligatoriedad.
+- `delete_data_product_column` (`catalog.dp.delete_column`): elimina una columna de la tabla y del `attribute_schema`. **Acción peligrosa con confirmación obligatoria (HITL)**; impide borrar columnas del sistema o dejar la tabla sin columnas.
 
-## Agent configuration (`context_policy`)
+Las herramientas de registros (`list_records`, `get_record`, `aggregate_records`, `upsert_record`, `delete_record`) y catálogo (`list_certified_objects`, `lookup_definition`) se habilitan automáticamente cuando un agente tiene asignada alguna de estas herramientas, aunque empiece con 0 Data Products. `delete_record` también requiere confirmación obligatoria (HITL).
 
-```json
-{
-  "autonomous_catalog": {
-    "enabled": true,
-    "archive_knowledge_id": "<optional-files-knowledge-uuid>",
-    "max_data_products": 25,
-    "max_columns": 30
-  }
-}
-```
+## Archivado durable en Mis Documentos
+Al guardar una fila con `upsert_record` pasando `attachment_id` (o `archive_attachment: true`), Gratia archiva el adjunto original (foto o PDF) en **Mis Documentos** del usuario (S3 bajo el prefijo `userdocs/<user_id>/<doc_id>/<filename>`, fila en `gratia.knowledges` con `owner_user_id`):
+- El archivo persiste aunque se borre la conversación.
+- No se duplica si se vuelve a guardar el mismo `attachment_id`.
+- La fila queda enlazada vía `document_id` y la respuesta devuelve `preview_url` (`/api/v1/chat/my-documents/{id}/file`) y `download_url` (`...?download=1`).
+- Tanto la página **Mis Documentos** (`/admin/product/my-documents`) como la app de chat (`/app`) ofrecen vista previa inline de imágenes y PDFs y descarga directa.
 
-No new environment variables are required if S3 object storage (`S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`) is already configured.
+## Flujo conversacional y progreso
+Estas herramientas son totalmente compatibles con `context_policy.progress_narration` (`mode: "conversational"`, `style: "chat_bubbles"`): el agente narra en lenguaje natural lo que va comprobando antes de cada ronda de herramientas y se detiene limpiamente en la tarjeta de confirmación cuando va a crear un almacén nuevo o borrar una columna/fila.

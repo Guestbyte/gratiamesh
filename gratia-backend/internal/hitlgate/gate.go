@@ -92,7 +92,7 @@ func Park(ctx context.Context, store Store, agent db.GratiaAgent, runID uuid.UUI
 		RunID:       run,
 		ToolName:    toolName,
 		RiskTier:    tier,
-		ArgsPreview: redactPreview(args, 240),
+		ArgsPreview: formatArgsPreview(toolName, args, 240),
 		ExpiresAt:   pgtype.Timestamptz{Time: time.Now().UTC().Add(policy.EffectiveTTL()), Valid: true},
 		Checkpoint:  cp,
 	})
@@ -144,7 +144,7 @@ func ParkMandatory(ctx context.Context, store Store, agent db.GratiaAgent, runID
 		RunID:       uuid.NullUUID{UUID: runID, Valid: true},
 		ToolName:    toolName,
 		RiskTier:    tier,
-		ArgsPreview: redactPreview(args, 240),
+		ArgsPreview: formatArgsPreview(toolName, args, 240),
 		ExpiresAt:   pgtype.Timestamptz{Time: time.Now().UTC().Add(ttl), Valid: true},
 		Checkpoint:  cp,
 	})
@@ -179,6 +179,53 @@ func CheckPII(ctx context.Context, store Store, agent db.GratiaAgent) error {
 		}
 	}
 	return nil
+}
+
+func formatArgsPreview(toolName, args string, max int) string {
+	switch strings.ToLower(strings.TrimSpace(toolName)) {
+	case "create_data_product":
+		var p struct {
+			Name    string `json:"name"`
+			Columns []struct {
+				Name string `json:"name"`
+				Type string `json:"type"`
+			} `json:"columns"`
+		}
+		if json.Unmarshal([]byte(args), &p) == nil && strings.TrimSpace(p.Name) != "" {
+			cols := make([]string, 0, len(p.Columns))
+			for _, c := range p.Columns {
+				if strings.TrimSpace(c.Name) == "" {
+					continue
+				}
+				if t := strings.TrimSpace(c.Type); t != "" {
+					cols = append(cols, c.Name+" ("+t+")")
+				} else {
+					cols = append(cols, c.Name)
+				}
+			}
+			msg := fmt.Sprintf("¿Quieres que cree el almacén %q con estas columnas: %s?", strings.TrimSpace(p.Name), strings.Join(cols, ", "))
+			return redactPreview(msg, max)
+		}
+	case "delete_data_product_column":
+		var p struct {
+			DataProduct string `json:"data_product"`
+			Column      string `json:"column"`
+		}
+		if json.Unmarshal([]byte(args), &p) == nil && strings.TrimSpace(p.Column) != "" {
+			msg := fmt.Sprintf("¿Eliminar la columna %q del almacén %q? Esta acción es irreversible.", strings.TrimSpace(p.Column), strings.TrimSpace(p.DataProduct))
+			return redactPreview(msg, max)
+		}
+	case "delete_record":
+		var p struct {
+			DataProduct string `json:"data_product"`
+			ExternalKey string `json:"external_key"`
+		}
+		if json.Unmarshal([]byte(args), &p) == nil && strings.TrimSpace(p.DataProduct) != "" {
+			msg := fmt.Sprintf("¿Eliminar el registro %q del almacén %q?", strings.TrimSpace(p.ExternalKey), strings.TrimSpace(p.DataProduct))
+			return redactPreview(msg, max)
+		}
+	}
+	return redactPreview(args, max)
 }
 
 func redactPreview(s string, max int) string {

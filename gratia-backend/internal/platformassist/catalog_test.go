@@ -187,3 +187,27 @@ func TestLoadCatalog(t *testing.T) {
 	// update_app_settings stays available via alwaysKeep / discover; optional in core
 	_ = updateCore
 }
+
+func TestSystemCatalogDataProductToolsInCatalog(t *testing.T) {
+	c, err := loadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{
+		"create_data_product":        "catalog.dp.create",
+		"extend_data_product":        "catalog.dp.extend",
+		"alter_data_product_column":  "catalog.dp.alter_column",
+		"delete_data_product_column": "catalog.dp.delete_column",
+	}
+	got := map[string]string{}
+	for _, tool := range c.Tools {
+		if _, ok := want[tool.Name]; ok {
+			got[tool.Name] = tool.Config.Action
+		}
+	}
+	for name, action := range want {
+		if got[name] != action {
+			t.Fatalf("catalog tool %s action = %q, want %q", name, got[name], action)
+		}
+	}
+}

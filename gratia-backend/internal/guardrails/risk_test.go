@@ -63,3 +63,22 @@ func TestNormalizePIIPolicy(t *testing.T) {
 		t.Fatal("allow")
 	}
 }
+
+func TestMandatoryHITLAndColumnRisk(t *testing.T) {
+	if ClassifyTool("alter_data_product_column", "platform") != RiskMutating {
+		t.Fatalf("expected alter_data_product_column to be mutating")
+	}
+	if ClassifyTool("delete_data_product_column", "platform") != RiskDangerous {
+		t.Fatalf("expected delete_data_product_column to be dangerous")
+	}
+	for _, must := range []string{"create_data_product", "delete_data_product_column", "delete_record"} {
+		if !MandatoryHITL(must) {
+			t.Fatalf("expected MandatoryHITL(%q) == true", must)
+		}
+	}
+	for _, opt := range []string{"extend_data_product", "alter_data_product_column", "list_records"} {
+		if MandatoryHITL(opt) {
+			t.Fatalf("expected MandatoryHITL(%q) == false", opt)
+		}
+	}
+}

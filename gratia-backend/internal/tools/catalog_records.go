@@ -382,7 +382,7 @@ func upsertRecordTool(deps CatalogToolDeps) agents.Tool {
 	return agents.Tool{
 		Name: "upsert_record",
 		Description: "Insert or update a record on a bound data product. Marks fields as agent overrides. " +
-			"Pass attachment_id (from the user's attached image/PDF note) or archive_attachment=true to durably archive the original file in S3 and link it to this record.",
+			"Pass attachment_id (from the user's attached image/PDF note) or archive_attachment=true to durably archive the original file in My Documents (S3) and link it to this record.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -455,6 +455,9 @@ func upsertRecordTool(deps CatalogToolDeps) agents.Tool {
 				}
 				if archived.StorageKey != "" {
 					row["archived_storage_key"] = archived.StorageKey
+				}
+				if archived.PreviewURL != "" {
+					row["preview_url"] = archived.PreviewURL
 				}
 				if archived.DownloadURL != "" {
 					row["download_url"] = archived.DownloadURL
