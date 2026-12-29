@@ -52,6 +52,9 @@ func exportPoolExtra(extra map[string]interface{}, idToName map[uuid.UUID]string
 		if m.ReasoningEffort != "" {
 			entry["reasoning_effort"] = m.ReasoningEffort
 		}
+		if m.Description != "" {
+			entry["description"] = m.Description
+		}
 		members = append(members, entry)
 	}
 	route := map[string]any{
@@ -87,6 +90,14 @@ func exportPoolExtra(extra map[string]interface{}, idToName map[uuid.UUID]string
 			}
 		}
 	}
+	if cfg.SelectorLLMID != "" {
+		if id, perr := uuid.Parse(cfg.SelectorLLMID); perr == nil && idToName[id] != "" {
+			route["selector_llm"] = idToName[id]
+		}
+	}
+	if cfg.SelectorTimeoutMs > 0 && cfg.SelectorTimeoutMs != llmgateway.DefaultPoolSelectorTimeoutMs {
+		route["selector_timeout_ms"] = cfg.SelectorTimeoutMs
+	}
 
 	out := map[string]interface{}{}
 	for k, v := range extra {
@@ -112,6 +123,9 @@ func poolMemberNamesFromDef(d LLMDef) []string {
 		if s := strings.TrimSpace(m.LLM); s != "" {
 			names = append(names, s)
 		}
+	}
+	if s := strings.TrimSpace(cfg.SelectorLLM); s != "" {
+		names = append(names, s)
 	}
 	return names
 }
@@ -254,6 +268,30 @@ func resolvePoolExtraForApply(ctx context.Context, q *db.Queries, d LLMDef, exis
 		cfg.Members[i].LLMID = row.ID.String()
 		cfg.Members[i].LLM = ""
 		lookup[row.ID.String()] = row
+	}
+
+	// Resolve selector LLM (used by auto strategy).
+	if cfg.SelectorLLM != "" {
+		r, rerr := q.GetLLMByName(ctx, cfg.SelectorLLM)
+		if rerr == pgx.ErrNoRows {
+			return nil, fmt.Errorf("pool %q: selector_llm %q not found", d.Name, cfg.SelectorLLM)
+		}
+		if rerr != nil {
+			return nil, rerr
+		}
+		cfg.SelectorLLMID = r.ID.String()
+		cfg.SelectorLLM = ""
+		lookup[r.ID.String()] = r
+	} else if cfg.SelectorLLMID != "" {
+		id, perr := uuid.Parse(cfg.SelectorLLMID)
+		if perr != nil {
+			return nil, fmt.Errorf("pool %q: invalid selector_llm_id %q", d.Name, cfg.SelectorLLMID)
+		}
+		r, rerr := q.GetLLMByID(ctx, id)
+		if rerr != nil {
+			return nil, fmt.Errorf("pool %q: selector_llm %q not found", d.Name, cfg.SelectorLLMID)
+		}
+		lookup[r.ID.String()] = r
 	}
 
 	// Resolve or preserve destination pin.

@@ -53,6 +53,9 @@ func MergePoolTraceIntoMetadata(existing []byte, trace *PoolRouteTrace) []byte {
 	if trace.Strategy != "" {
 		meta["route_strategy"] = trace.Strategy
 	}
+	if trace.Selector != nil {
+		meta["route_selector"] = trace.Selector
+	}
 	if len(trace.Attempts) > 0 {
 		meta["route_attempts"] = trace.Attempts
 	}

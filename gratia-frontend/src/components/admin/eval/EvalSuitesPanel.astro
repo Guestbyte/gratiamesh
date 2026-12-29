@@ -127,6 +127,15 @@
                 </template>
               </select>
             </label>
+            <label class="g2-field" x-show="form.target_kind === 'agent'">
+              <span class="g2-field__label" x-text="t('eval.targetOverrideLlm', 'Model / Pool override (optional)')"></span>
+              <select class="g2-input g2-input--select" x-model="form.target_override_llm_id" data-testid="v2-eval-suites-form-agent-llm-override">
+                <option value="" x-text="t('eval.useAgentDefaultLlm', 'Agent default model')"></option>
+                <template x-for="l in llms" :key="'ov-' + l.id">
+                  <option :value="l.id" x-text="l.name || l.id"></option>
+                </template>
+              </select>
+            </label>
             <label class="g2-field" x-show="form.target_kind === 'llm'">
               <span class="g2-field__label" x-text="t('eval.targetLlm', 'Target LLM')"></span>
               <select class="g2-input g2-input--select" x-model="form.target_llm_id" data-testid="v2-eval-suites-form-llm">
@@ -141,7 +150,7 @@
               <span class="g2-field__label" x-text="t('eval.judgeLlm', 'Judge LLM (optional)')"></span>
               <select class="g2-input g2-input--select" x-model="form.judge_llm_id" data-testid="v2-eval-suites-form-judge">
                 <option value="" x-text="t('eval.noJudgeLlm', 'Default / none')"></option>
-                <template x-for="l in llms" :key="l.id">
+                <template x-for="l in llms.filter(x => (x.provider || '').toLowerCase() !== 'gratia' && !x.is_pool)" :key="l.id">
                   <option :value="l.id" x-text="l.name || l.id"></option>
                 </template>
               </select>

@@ -951,7 +951,21 @@ export const prerender = true;
                 <option value="weighted">weighted</option>
                 <option value="fastest">fastest (Peak EWMA)</option>
                 <option value="cost">cost (FinOps model_prices)</option>
+                <option value="auto">auto (intelligent selector)</option>
               </select>
+            </label>
+            <label class="g2-field" x-show="poolForm.strategy === 'auto'" x-cloak>
+              <span class="g2-field__label">Selector LLM * (fast/cheap)</span>
+              <select x-model="poolForm.selectorLlmId" class="g2-input g2-input--select" data-testid="v2-pool-selector-llm">
+                <option value="">Select selector LLM…</option>
+                <template x-for="rm in realChatModels()" :key="'sel-' + rm.id">
+                  <option :value="rm.id" x-text="rm.name + ' (' + rm.provider + ')'"></option>
+                </template>
+              </select>
+            </label>
+            <label class="g2-field" x-show="poolForm.strategy === 'auto'" x-cloak>
+              <span class="g2-field__label">Selector timeout (ms, 100–10000)</span>
+              <input type="number" min="100" max="10000" x-model.number="poolForm.selectorTimeoutMs" class="g2-input" data-testid="v2-pool-selector-timeout" />
             </label>
             <label class="g2-field g2-field--span">
               <span class="g2-field__label">Description</span>
@@ -994,6 +1008,7 @@ export const prerender = true;
                 </template>
                 <label style="display:inline-flex;align-items:center;gap:0.25rem;font-size:0.8rem"><input type="checkbox" x-model="mem.enabled" /> active</label>
                 <button type="button" class="g2-icon-btn g2-icon-btn--danger" @click="removePoolMember(idx)" :disabled="poolForm.members.length <= 2" title="Remove">✕</button>
+                <input x-show="poolForm.strategy === 'auto'" x-cloak type="text" maxlength="200" x-model="mem.description" class="g2-input" style="flex:1 1 100%;font-size:0.8rem" placeholder="Role / best for (e.g. simple FAQ, complex SQL, code)" />
               </div>
             </template>
           </div>
@@ -1028,8 +1043,8 @@ export const prerender = true;
           </details>
           <div x-show="poolEditing" style="margin:0.75rem 0;border:1px solid var(--g2-border);border-radius:8px;padding:0.6rem 0.75rem">
             <div style="display:flex;justify-content:space-between;align-items:center">
-              <span class="g2-field__label">Test / Simulate pool (0 tokens)</span>
-              <button type="button" class="g2-btn g2-btn--sm" @click="runPoolSimulate()" :disabled="poolSimLoading" x-text="poolSimLoading ? 'Simulating…' : 'Simulate'"></button>
+              <span class="g2-field__label" x-text="poolForm.strategy === 'auto' ? 'Test / Simulate pool (calls selector if query set)' : 'Test / Simulate pool (0 tokens)'"></span>
+              <button type="button" class="g2-btn g2-btn--sm" @click="runPoolSimulate()" :disabled="poolSimLoading" x-text="poolSimLoading ? 'Testing…' : 'Probar pool'"></button>
             </div>
             <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.4rem;font-size:0.8rem">
               <template x-for="(mem, idx) in poolForm.members" :key="'sf-' + idx">
@@ -1039,7 +1054,17 @@ export const prerender = true;
                 </label>
               </template>
             </div>
+            <div x-show="poolForm.strategy === 'auto'" x-cloak style="margin-top:0.45rem">
+              <input type="text" x-model="poolSimQuery" class="g2-input" style="font-size:0.82rem" placeholder="Test question for selector (e.g. Write a SQL query for monthly churn)…" data-testid="v2-pool-sim-query" />
+            </div>
             <div x-show="poolSimResult" style="margin-top:0.5rem;font-size:0.82rem">
+              <p x-show="poolSimResult && poolSimResult.selector" x-cloak style="margin:0 0 0.35rem">
+                <strong>Selector:</strong> 
+                <span x-text="poolSimResult?.selector?.chosen_model || '—'"></span>
+                <span x-show="poolSimResult?.selector?.reason" x-text="' — ' + poolSimResult.selector.reason"></span>
+                <span class="g2-cell-muted" x-show="poolSimResult?.selector?.latency_ms != null" x-text="' (' + poolSimResult.selector.latency_ms + ' ms)'"></span>
+                <span class="g2-badge g2-badge--warn" x-show="poolSimResult?.selector?.fallback" x-text="'fallback: ' + (poolSimResult?.selector?.fallback_reason || 'priority')"></span>
+              </p>
               <p x-show="poolSimResult && poolSimResult.would_fail" class="g2-error" x-text="poolSimResult?.failure_reason"></p>
               <p x-show="poolSimResult && !poolSimResult.would_fail"><strong>Execution order:</strong> <span x-text="(poolSimResult?.selected_order || []).map(x => x.name + (x.reasoning_effort ? ' [' + x.reasoning_effort + ']' : '')).join(' → ')"></span></p>
             </div>

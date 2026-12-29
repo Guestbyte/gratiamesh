@@ -9,6 +9,7 @@ window.g2ModelsPoolPart = function () {
     poolHealthMap: {},
     poolSimLoading: false,
     poolSimFailed: [],
+    poolSimQuery: '',
     poolSimResult: null,
     poolForm: {
       name: '',
@@ -25,6 +26,8 @@ window.g2ModelsPoolPart = function () {
       stickyPerRun: true,
       pinnedLlmId: '',
       pinnedEffort: '',
+      selectorLlmId: '',
+      selectorTimeoutMs: 800,
       members: [],
     },
 
@@ -88,6 +91,7 @@ window.g2ModelsPoolPart = function () {
       this.poolError = '';
       this.poolSimResult = null;
       this.poolSimFailed = [];
+      this.poolSimQuery = '';
       this.poolForm = {
         name: '',
         description: '',
@@ -103,11 +107,13 @@ window.g2ModelsPoolPart = function () {
         stickyPerRun: true,
         pinnedLlmId: '',
         pinnedEffort: '',
-        members: real.slice(0, 2).map((m) => ({ llm_id: m.id, enabled: true, weight: 1, reasoning_effort: '' })),
+        selectorLlmId: real[0] ? real[0].id : '',
+        selectorTimeoutMs: 800,
+        members: real.slice(0, 2).map((m) => ({ llm_id: m.id, enabled: true, weight: 1, reasoning_effort: '', description: '' })),
       };
       if (this.poolForm.members.length < 2) {
         while (this.poolForm.members.length < 2) {
-          this.poolForm.members.push({ llm_id: real[0] ? real[0].id : '', enabled: true, weight: 1, reasoning_effort: '' });
+          this.poolForm.members.push({ llm_id: real[0] ? real[0].id : '', enabled: true, weight: 1, reasoning_effort: '', description: '' });
         }
       }
       this.poolModalOpen = true;
@@ -121,6 +127,7 @@ window.g2ModelsPoolPart = function () {
       this.poolError = '';
       this.poolSimResult = null;
       this.poolSimFailed = [];
+      this.poolSimQuery = '';
       this.poolForm = {
         name: m.name || '',
         description: r.description || '',
@@ -136,11 +143,14 @@ window.g2ModelsPoolPart = function () {
         stickyPerRun: r.sticky_per_run !== false,
         pinnedLlmId: r.pinned_llm_id || '',
         pinnedEffort: r.pinned_reasoning_effort || '',
+        selectorLlmId: r.selector_llm_id || '',
+        selectorTimeoutMs: r.selector_timeout_ms || 800,
         members: (Array.isArray(r.members) ? r.members : []).map((mem) => ({
           llm_id: mem.llm_id || '',
           enabled: mem.enabled !== false,
           weight: mem.weight || 1,
           reasoning_effort: mem.reasoning_effort || '',
+          description: mem.description || '',
         })),
       };
       this.poolModalOpen = true;
@@ -153,6 +163,7 @@ window.g2ModelsPoolPart = function () {
         enabled: true,
         weight: 1,
         reasoning_effort: '',
+        description: '',
       });
     },
 
@@ -197,11 +208,14 @@ window.g2ModelsPoolPart = function () {
         sticky_per_run: !!f.stickyPerRun,
         pinned_llm_id: (f.pinnedLlmId || '').trim(),
         pinned_reasoning_effort: (f.pinnedEffort || '').trim(),
+        selector_llm_id: f.strategy === 'auto' ? (f.selectorLlmId || '').trim() : '',
+        selector_timeout_ms: f.strategy === 'auto' ? (Number(f.selectorTimeoutMs) || 800) : 0,
         members: f.members.map((m) => ({
           llm_id: m.llm_id,
           enabled: !!m.enabled,
           weight: Math.max(1, Number(m.weight) || 1),
           reasoning_effort: (m.reasoning_effort || '').trim(),
+          description: (m.description || '').trim(),
         })),
       };
       const name = (f.name || '').trim();
@@ -218,6 +232,10 @@ window.g2ModelsPoolPart = function () {
     async savePool() {
       if (!(this.poolForm.name || '').trim()) {
         this.poolError = 'Pool name is required.';
+        return;
+      }
+      if (this.poolForm.strategy === 'auto' && !(this.poolForm.selectorLlmId || '').trim()) {
+        this.poolError = 'Selector LLM is required for auto strategy.';
         return;
       }
       this.poolSaving = true;
@@ -280,7 +298,7 @@ window.g2ModelsPoolPart = function () {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'include',
-          body: JSON.stringify({ failed_llm_ids: this.poolSimFailed }),
+          body: JSON.stringify({ failed_llm_ids: this.poolSimFailed, query: (this.poolSimQuery || '').trim() }),
         });
         if (res.ok) this.poolSimResult = await res.json();
       } finally {

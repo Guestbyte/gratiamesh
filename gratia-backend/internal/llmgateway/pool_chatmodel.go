@@ -49,6 +49,7 @@ func (p *PoolExecutor) requirementsFromInput(m *BifrostChatModel, input []*schem
 	return PoolRequestRequirements{
 		RequireCapabilities:  caps,
 		EstimatedInputTokens: estChars / 4,
+		SelectorQuery:        ExtractLastUserMessageFromSchema(input),
 	}
 }
 
@@ -112,6 +113,9 @@ func ExecutePoolChatRequest(
 	chatReq ChatRequest,
 	req PoolRequestRequirements,
 ) ([]byte, PoolCandidate, PoolRouteTrace, error) {
+	if req.SelectorQuery == "" {
+		req.SelectorQuery = ExtractLastUserMessageFromChatMessages(chatReq.Messages)
+	}
 	return ExecutePool(ctx, q, poolLLM, req, func(attemptCtx context.Context, cand PoolCandidate) ([]byte, error) {
 		route, err := ResolveLLMUpstreamRoute(attemptCtx, q, cand.LLM)
 		if err != nil {

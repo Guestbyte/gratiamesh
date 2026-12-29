@@ -11,6 +11,7 @@ import (
 	"gratia/internal/alerts"
 	"gratia/internal/db"
 	"gratia/internal/eval"
+	"gratia/internal/llmgateway"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -223,11 +224,15 @@ func resolveSuiteRefs(ctx context.Context, q *db.Queries, in eval.SuiteInput) (
 		if perr != nil {
 			return uuid.Nil, uuid.Nil, agentID, llmID, judgeID, fmt.Errorf("judge_llm_id invalid")
 		}
-		if _, err := q.GetLLMByID(ctx, jid); err != nil {
+		jrow, err := q.GetLLMByID(ctx, jid)
+		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return uuid.Nil, uuid.Nil, agentID, llmID, judgeID, fmt.Errorf("judge llm not found")
 			}
 			return uuid.Nil, uuid.Nil, agentID, llmID, judgeID, fmt.Errorf("judge llm lookup failed")
+		}
+		if llmgateway.IsPoolLLM(jrow) {
+			return uuid.Nil, uuid.Nil, agentID, llmID, judgeID, fmt.Errorf("judge llm cannot be a model pool")
 		}
 		judgeID = uuid.NullUUID{UUID: jid, Valid: true}
 	}

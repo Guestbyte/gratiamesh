@@ -17,10 +17,13 @@ const (
 	PoolStrategyWeighted = "weighted"
 	PoolStrategyFastest  = "fastest"
 	PoolStrategyCost     = "cost"
+	PoolStrategyAuto     = "auto"
 
-	DefaultPoolMaxAttempts      = 3
-	DefaultPoolAttemptTimeoutMs = 45000
-	DefaultPoolTotalTimeoutMs   = 120000
+	DefaultPoolMaxAttempts       = 3
+	DefaultPoolAttemptTimeoutMs  = 45000
+	DefaultPoolTotalTimeoutMs    = 120000
+	DefaultPoolSelectorTimeoutMs = 800
+	MaxPoolMemberDescriptionLen  = 200
 )
 
 var (
@@ -36,6 +39,7 @@ type PoolMember struct {
 	Enabled         bool   `json:"enabled"`
 	Weight          int    `json:"weight,omitempty"`
 	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+	Description     string `json:"description,omitempty"`
 }
 
 // PoolRouteConfig is stored under gratia.llms.extra.gm.route.
@@ -51,6 +55,9 @@ type PoolRouteConfig struct {
 	PinnedLLMID         string       `json:"pinned_llm_id,omitempty"`
 	PinnedLLM           string       `json:"pinned_llm,omitempty"`
 	PinnedEffort        string       `json:"pinned_reasoning_effort,omitempty"`
+	SelectorLLMID       string       `json:"selector_llm_id,omitempty"`
+	SelectorLLM         string       `json:"selector_llm,omitempty"`
+	SelectorTimeoutMs   int          `json:"selector_timeout_ms,omitempty"`
 	Members             []PoolMember `json:"members"`
 }
 
@@ -152,6 +159,11 @@ func NormalizePoolRouteConfig(cfg PoolRouteConfig) PoolRouteConfig {
 	if effort, ok := NormalizeReasoningEffort(cfg.PinnedEffort); ok {
 		cfg.PinnedEffort = effort
 	}
+	cfg.SelectorLLMID = strings.TrimSpace(cfg.SelectorLLMID)
+	cfg.SelectorLLM = strings.TrimSpace(cfg.SelectorLLM)
+	if cfg.Strategy == PoolStrategyAuto && cfg.SelectorTimeoutMs <= 0 {
+		cfg.SelectorTimeoutMs = DefaultPoolSelectorTimeoutMs
+	}
 	caps := make([]string, 0, len(cfg.RequireCapabilities))
 	seenCap := make(map[string]struct{})
 	for _, c := range cfg.RequireCapabilities {
@@ -183,6 +195,7 @@ func NormalizePoolRouteConfig(cfg PoolRouteConfig) PoolRouteConfig {
 	for i := range cfg.Members {
 		cfg.Members[i].LLMID = strings.TrimSpace(cfg.Members[i].LLMID)
 		cfg.Members[i].LLM = strings.TrimSpace(cfg.Members[i].LLM)
+		cfg.Members[i].Description = strings.TrimSpace(cfg.Members[i].Description)
 		if cfg.Members[i].Weight <= 0 {
 			cfg.Members[i].Weight = 1
 		}
@@ -203,9 +216,39 @@ var allowedPoolCapabilities = map[string]struct{}{
 // memberLookup maps member LLMID string -> DB row.
 func ValidatePoolConfig(cfg PoolRouteConfig, selfID uuid.UUID, memberLookup map[string]db.GratiaLLM) error {
 	switch cfg.Strategy {
-	case PoolStrategyPriority, PoolStrategyWeighted, PoolStrategyFastest, PoolStrategyCost:
+	case PoolStrategyPriority, PoolStrategyWeighted, PoolStrategyFastest, PoolStrategyCost, PoolStrategyAuto:
 	default:
-		return fmt.Errorf("invalid pool strategy %q (allowed: priority, weighted, fastest, cost)", cfg.Strategy)
+		return fmt.Errorf("invalid pool strategy %q (allowed: priority, weighted, fastest, cost, auto)", cfg.Strategy)
+	}
+	if cfg.Strategy == PoolStrategyAuto {
+		if cfg.SelectorLLMID == "" {
+			return fmt.Errorf("auto strategy requires selector_llm_id")
+		}
+		if cfg.SelectorTimeoutMs < 100 || cfg.SelectorTimeoutMs > 10000 {
+			return fmt.Errorf("selector_timeout_ms must be between 100 and 10000")
+		}
+	}
+	if cfg.SelectorLLMID != "" {
+		sid, err := uuid.Parse(cfg.SelectorLLMID)
+		if err != nil {
+			return fmt.Errorf("invalid selector_llm_id %q", cfg.SelectorLLMID)
+		}
+		if selfID != uuid.Nil && sid == selfID {
+			return fmt.Errorf("selector_llm_id cannot reference the pool itself")
+		}
+		srow, exists := memberLookup[sid.String()]
+		if !exists {
+			return fmt.Errorf("selector llm %q not found", cfg.SelectorLLMID)
+		}
+		if IsPoolLLM(srow) {
+			return fmt.Errorf("selector llm %q cannot be a model pool", srow.Name)
+		}
+		if llmutil.IsEmbedding(srow.Extra) {
+			return fmt.Errorf("selector llm %q cannot be an embedding model", srow.Name)
+		}
+		if llmutil.IsDecisions(srow.Extra) {
+			return fmt.Errorf("selector llm %q cannot be a decisions model", srow.Name)
+		}
 	}
 	if cfg.MaxAttempts < 1 || cfg.MaxAttempts > 10 {
 		return fmt.Errorf("max_attempts must be between 1 and 10")
@@ -254,6 +297,9 @@ func ValidatePoolConfig(cfg PoolRouteConfig, selfID uuid.UUID, memberLookup map[
 		}
 		if m.Weight < 1 {
 			return fmt.Errorf("member %d: weight must be >= 1", i)
+		}
+		if len([]rune(m.Description)) > MaxPoolMemberDescriptionLen {
+			return fmt.Errorf("member %d: description exceeds %d characters", i, MaxPoolMemberDescriptionLen)
 		}
 		key := id.String() + "|" + normEff
 		if _, dup := seen[key]; dup {
@@ -308,6 +354,14 @@ func PoolMemberLLMRefs(extra []byte) []uuid.UUID {
 		if _, dup := seen[id]; !dup {
 			seen[id] = struct{}{}
 			out = append(out, id)
+		}
+	}
+	if cfg.SelectorLLMID != "" {
+		if sid, err := uuid.Parse(cfg.SelectorLLMID); err == nil {
+			if _, dup := seen[sid]; !dup {
+				seen[sid] = struct{}{}
+				out = append(out, sid)
+			}
 		}
 	}
 	return out

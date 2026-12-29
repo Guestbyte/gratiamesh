@@ -28,6 +28,8 @@ type PoolRequestRequirements struct {
 	MaxOutputTokens       int
 	SimulatedFailedLLMIDs map[string]bool
 	SkipQuotaCheck        bool
+	SelectorQuery         string
+	SelectorCall          PoolSelectorFunc
 }
 
 // PoolCandidate is an eligible member ready to be ordered and called.
@@ -45,6 +47,7 @@ type PoolMemberEval struct {
 	Provider        string              `json:"provider"`
 	ModelName       string              `json:"model_name"`
 	ReasoningEffort string              `json:"reasoning_effort,omitempty"`
+	Description     string              `json:"description,omitempty"`
 	Enabled         bool                `json:"enabled"`
 	Weight          int                 `json:"weight"`
 	Region          string              `json:"region,omitempty"`
@@ -75,6 +78,7 @@ type PoolRouteTrace struct {
 	ReasoningEffort  string             `json:"reasoning_effort,omitempty"`
 	Strategy         string             `json:"strategy"`
 	RouteReason      string             `json:"route_reason"`
+	Selector         *PoolSelectorTrace `json:"selector,omitempty"`
 	Attempts         []PoolAttemptTrace `json:"attempts,omitempty"`
 }
 
@@ -97,8 +101,9 @@ type PoolSimulationResult struct {
 	Strategy      string           `json:"strategy"`
 	PinnedLLMID   string           `json:"pinned_llm_id,omitempty"`
 	MaxAttempts   int              `json:"max_attempts"`
-	SelectedOrder []PoolMemberEval `json:"selected_order"`
-	Members       []PoolMemberEval `json:"members"`
+	SelectedOrder []PoolMemberEval   `json:"selected_order"`
+	Members       []PoolMemberEval   `json:"members"`
+	Selector      *PoolSelectorTrace `json:"selector,omitempty"`
 	WouldFail     bool             `json:"would_fail"`
 	FailureReason string           `json:"failure_reason,omitempty"`
 }
@@ -194,6 +199,7 @@ func EvaluatePoolMembers(
 		ev := PoolMemberEval{
 			LLMID:           m.LLMID,
 			ReasoningEffort: m.ReasoningEffort,
+			Description:     m.Description,
 			Enabled:         m.Enabled,
 			Weight:          m.Weight,
 		}
@@ -481,7 +487,29 @@ func ExecutePool[T any](
 	}
 
 	affinity := poolAffinityFromContext(ctx)
-	ordered := OrderPoolCandidates(eligible, cfg, health, prices, affinity.Get(poolLLM.ID))
+	affinityKey := affinity.Get(poolLLM.ID)
+	var ordered []PoolCandidate
+	if cfg.Strategy == PoolStrategyAuto && cfg.PinnedLLMID == "" {
+		hasSticky := false
+		if cfg.IsStickyPerRun() && affinityKey != "" {
+			for _, c := range eligible {
+				if c.Member.MemberKey() == affinityKey {
+					hasSticky = true
+					break
+				}
+			}
+		}
+		if hasSticky {
+			ordered = OrderPoolCandidates(eligible, cfg, health, prices, affinityKey)
+			trace.Selector = &PoolSelectorTrace{SelectorLLMID: cfg.SelectorLLMID, Skipped: true, Reason: "sticky_affinity"}
+		} else {
+			var selTrace *PoolSelectorTrace
+			ordered, selTrace = selectAutoCandidate(ctx, q, poolLLM, cfg, eligible, req)
+			trace.Selector = selTrace
+		}
+	} else {
+		ordered = OrderPoolCandidates(eligible, cfg, health, prices, affinityKey)
+	}
 
 	// Total timeout bounded by both pool config and any existing parent deadline.
 	totalCtx := ctx
@@ -543,6 +571,8 @@ func ExecutePool[T any](
 			if attemptsUsed == 1 {
 				if cfg.PinnedLLMID != "" {
 					trace.RouteReason = "pinned"
+				} else if trace.Selector != nil && trace.Selector.Fallback && trace.Selector.FallbackReason != "" {
+					trace.RouteReason = "auto_fallback:" + trace.Selector.FallbackReason
 				} else {
 					trace.RouteReason = cfg.Strategy
 				}
@@ -639,7 +669,13 @@ func SimulatePool(ctx context.Context, q *db.Queries, poolLLM db.GratiaLLM, req 
 	if err != nil {
 		return PoolSimulationResult{}, err
 	}
-	ordered := OrderPoolCandidates(eligible, cfg, health, prices, "")
+	var ordered []PoolCandidate
+	var selTrace *PoolSelectorTrace
+	if cfg.Strategy == PoolStrategyAuto && cfg.PinnedLLMID == "" && strings.TrimSpace(req.SelectorQuery) != "" {
+		ordered, selTrace = selectAutoCandidate(ctx, q, poolLLM, cfg, eligible, req)
+	} else {
+		ordered = OrderPoolCandidates(eligible, cfg, health, prices, "")
+	}
 	evalByKey := make(map[string]PoolMemberEval, len(evals))
 	for _, ev := range evals {
 		evalByKey[ev.LLMID+"|"+ev.ReasoningEffort] = ev
@@ -662,6 +698,7 @@ func SimulatePool(ctx context.Context, q *db.Queries, poolLLM db.GratiaLLM, req 
 		MaxAttempts:   cfg.MaxAttempts,
 		SelectedOrder: selected,
 		Members:       evals,
+		Selector:      selTrace,
 	}
 	if len(selected) == 0 {
 		res.WouldFail = true

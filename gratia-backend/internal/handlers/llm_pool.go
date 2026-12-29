@@ -169,6 +169,7 @@ func LLMPoolSimulate(w http.ResponseWriter, r *http.Request) {
 		RequireCapabilities  []string `json:"require_capabilities"`
 		EstimatedInputTokens int      `json:"estimated_input_tokens"`
 		MaxOutputTokens      int      `json:"max_output_tokens"`
+		Query                string   `json:"query"`
 	}
 	if r.Body != nil {
 		_ = json.NewDecoder(r.Body).Decode(&req)
@@ -195,6 +196,7 @@ func LLMPoolSimulate(w http.ResponseWriter, r *http.Request) {
 		EstimatedInputTokens:  req.EstimatedInputTokens,
 		MaxOutputTokens:       req.MaxOutputTokens,
 		SimulatedFailedLLMIDs: failed,
+		SelectorQuery:         req.Query,
 	}, llmgateway.DefaultModelHealth, time.Now())
 	if err != nil {
 		httpx.WriteError(w, http.StatusBadRequest, err.Error())
@@ -328,6 +330,7 @@ func inferChatPayloadRequirements(rawBody []byte, extraCaps []string) llmgateway
 		RequireCapabilities:  caps,
 		EstimatedInputTokens: int(guardrails.EstimateInputTokens(string(rawBody))),
 		MaxOutputTokens:      maxOut,
+		SelectorQuery:        llmgateway.ExtractLastUserMessageFromPayload(payload),
 	}
 }
 

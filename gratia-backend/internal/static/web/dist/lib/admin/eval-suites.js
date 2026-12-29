@@ -63,7 +63,7 @@
         formError: '',
         form: {
           name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
-          use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '', target_llm_id: '',
+          use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '', target_llm_id: '', target_override_llm_id: '',
           judge_llm_id: '', schedule_enabled: false, schedule_cron: '7d',
           judgeKinds: { exact_match: true, contains: true, not_contains: false, similarity: true, tool_called: false, tool_not_called: false, llm_adherence: true, llm_custom: false },
           customJudgePrompt: '',
@@ -91,7 +91,7 @@
         emptyForm() {
           return {
             name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
-            use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '', target_llm_id: '',
+            use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '', target_llm_id: '', target_override_llm_id: '',
             judge_llm_id: '', schedule_enabled: false, schedule_cron: '7d',
             judgeKinds: { exact_match: true, contains: true, not_contains: false, similarity: true, tool_called: false, tool_not_called: false, llm_adherence: true, llm_custom: false },
             customJudgePrompt: '',
@@ -359,6 +359,7 @@
             target_kind: row.target_kind === 'llm' ? 'llm' : 'agent',
             target_agent_id: row.target_agent_id || '',
             target_llm_id: row.target_llm_id || '',
+            target_override_llm_id: (row.target_overrides && row.target_overrides.llm_id) || '',
             judge_llm_id: row.judge_llm_id || '',
             schedule_enabled: !!row.schedule_enabled,
             schedule_cron: this.normalizeSchedule(row.schedule_cron),
@@ -441,6 +442,7 @@
               target_kind: kind,
               target_agent_id: kind === 'agent' ? this.form.target_agent_id : '',
               target_llm_id: kind === 'llm' ? this.form.target_llm_id : '',
+              target_overrides: (kind === 'agent' && this.form.target_override_llm_id) ? { llm_id: this.form.target_override_llm_id } : undefined,
               judge_llm_id: this.form.judge_llm_id || '',
               judges,
               thresholds: {

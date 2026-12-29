@@ -54,3 +54,62 @@ func TestExportPoolExtraAndDependencyExpansion(t *testing.T) {
 		t.Fatalf("expected pool members in expanded selection, got: %v", sel.LLMs)
 	}
 }
+
+func TestExportPoolExtra_AutoStrategyIncludesSelectorAndDescriptions(t *testing.T) {
+	id1 := uuid.New()
+	id2 := uuid.New()
+	selID := uuid.New()
+	idToName := map[uuid.UUID]string{
+		id1:   "fast-mini",
+		id2:   "strong-pro",
+		selID: "tiny-router",
+	}
+	extra := map[string]interface{}{
+		"gm": map[string]interface{}{
+			"type": "llm",
+			"route": map[string]interface{}{
+				"strategy":            "auto",
+				"selector_llm_id":     selID.String(),
+				"selector_timeout_ms": 600,
+				"members": []map[string]interface{}{
+					{"llm_id": id1.String(), "enabled": true, "description": "Simple FAQ and summaries"},
+					{"llm_id": id2.String(), "enabled": true, "description": "Complex SQL and coding"},
+				},
+			},
+		},
+	}
+	exported := exportPoolExtra(extra, idToName)
+	gm := exported["gm"].(map[string]interface{})
+	route := gm["route"].(map[string]interface{})
+	if route["selector_llm"] != "tiny-router" {
+		t.Fatalf("expected selector_llm=tiny-router, got %v", route["selector_llm"])
+	}
+	if route["selector_timeout_ms"] != 600 {
+		t.Fatalf("expected selector_timeout_ms=600, got %v", route["selector_timeout_ms"])
+	}
+	members := route["members"].([]map[string]any)
+	if members[0]["description"] != "Simple FAQ and summaries" || members[1]["description"] != "Complex SQL and coding" {
+		t.Fatalf("expected member descriptions preserved, got %+v", members)
+	}
+
+	def := LLMDef{Name: "pool-auto", Provider: "gratia", ModelName: "pool-auto", Enabled: true, Extra: exported}
+	inv := Inventory{
+		LLMs: []LLMDef{
+			{Name: "fast-mini", Provider: "azure", ModelName: "gpt-5-mini", Enabled: true},
+			{Name: "strong-pro", Provider: "azure", ModelName: "gpt-5", Enabled: true},
+			{Name: "tiny-router", Provider: "azure", ModelName: "gpt-5-nano", Enabled: true},
+			def,
+		},
+	}
+	sel, err := ResolveSelection(inv, Scope{
+		Include:             []ResourceType{TypeLLMs},
+		Filters:             map[string][]string{string(TypeLLMs): {"pool-auto"}},
+		IncludeDependencies: true,
+	})
+	if err != nil {
+		t.Fatalf("ResolveSelection: %v", err)
+	}
+	if !sel.LLMs["fast-mini"] || !sel.LLMs["strong-pro"] || !sel.LLMs["tiny-router"] {
+		t.Fatalf("expected members and selector_llm in expanded dependencies, got %v", sel.LLMs)
+	}
+}

@@ -62,6 +62,10 @@ func RecordPoolResolution(ctx context.Context, trace PoolRouteTrace) {
 	if len(trace.Attempts) > 0 {
 		cp.Attempts = append([]PoolAttemptTrace(nil), trace.Attempts...)
 	}
+	if trace.Selector != nil {
+		selCopy := *trace.Selector
+		cp.Selector = &selCopy
+	}
 	acc.mu.Lock()
 	acc.routeTrace = &cp
 	acc.mu.Unlock()
@@ -81,6 +85,10 @@ func LastPoolResolution(ctx context.Context) *PoolRouteTrace {
 	cp := *acc.routeTrace
 	if len(acc.routeTrace.Attempts) > 0 {
 		cp.Attempts = append([]PoolAttemptTrace(nil), acc.routeTrace.Attempts...)
+	}
+	if acc.routeTrace.Selector != nil {
+		selCopy := *acc.routeTrace.Selector
+		cp.Selector = &selCopy
 	}
 	return &cp
 }

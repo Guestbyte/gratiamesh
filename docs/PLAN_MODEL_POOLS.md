@@ -364,3 +364,41 @@ extra:
 - **Knowledge DI / descubrimiento y extracción de entidades (`jobs/llm_route_client.go`, `jobs/entity_extraction_model.go`):** `LLMClientForUUID` ejecuta pools con failover y logging FinOps del modelo real; `resolveEntityExtractionModel` resuelve el mejor miembro sano del pool y omite pools en el escaneo de fallback hacia Bifrost plano.
 - **FinOps de OCR e ingesta (0.39.2):** `usage_log` registra `user_id` (usuario de la llamada, propietario del conocimiento o administrador habilitado), `operation=chat`, `source=raw` y `status_code=200`; `metadata.source` distingue `ocr` y `knowledge_di`.
 - **Rutas no-chat bloqueadas explícitamente:** embeddings (`embedder_route.go`), jueces de evaluación (`eval/judge_llm.go`) y modelos `decisions` (`decisions.go`) rechazan Model Pools de forma explícita.
+
+
+---
+
+## Fase 2 — Estrategia `auto` (Enrutado inteligente ligero / Sistema 1)
+
+Implementada en **v0.48.0** sin migraciones de base de datos, ampliando `extra.gm.route`.
+
+### Configuración
+- `strategy: "auto"`: añade un enrutador ligero por consulta sobre los miembros del pool.
+- `selector_llm_id`: UUID de un LLM rápido/económico ya registrado (nunca un pool, ni embeddings, ni `decisions`, ni el propio pool). En `configbundle` se exporta/importa de forma portable como `selector_llm` (nombre lógico) y se incluye automáticamente en la expansión de dependencias.
+- `selector_timeout_ms`: timeout estricto en milisegundos (por defecto `800`, rango `100..10000`).
+- `members[].description`: etiqueta/descripción corta (hasta 200 caracteres) que explica para qué sirve cada miembro (p. ej. *"Preguntas simples y FAQs"* vs *"SQL complejo, análisis y código"*).
+
+### Orden de ejecución y resiliencia
+1. **Filtros duros primero (código, fail-closed):** habilitado, pin de admin, región permitida, capacidades requeridas (`tools`, `vision`, `reasoning`), límites de tokens, salud/circuit breaker y cuota del modelo. Las cuotas de usuario/agente nunca disparan fallback.
+2. **Cortocircuito:** si solo queda 1 candidato válido (o si aplica `sticky_per_run` dentro del mismo run de agente), **no se llama al selector**.
+3. **Llamada al selector (Sistema 1):** reutiliza `ResolveLLMUpstreamRoute` y el cliente LLM existente. Solo recibe el último mensaje de usuario truncado a 500 caracteres (sin prompts de sistema, herramientas ni secretos) y la lista numerada de candidatos elegibles con sus descripciones.
+4. **Fallback sin frenar al usuario:** si el selector vence el timeout (800 ms por defecto), devuelve error o responde fuera de rango/JSON inválido, se cae inmediatamente al orden de prioridad y sigue aplicando el failover normal del pool entre los restantes candidatos.
+
+### Trazabilidad y FinOps
+- La decisión del selector (`chosen_llm_id`, `chosen_model`, `reason`, `latency_ms`, `fallback`, `fallback_reason`, tokens del selector) se adjunta en `usage_log.metadata.route_selector` de la respuesta principal.
+- La respuesta principal sigue registrando su `llm_id` y coste en el **modelo real** que respondió.
+- El coste propio de la llamada al selector se registra en una fila independiente de `usage_log` con el `llm_id` del selector (`operation = 'chat'`, `source = 'raw'`, `metadata.role = 'pool_selector'`), sin contaminar el contador de tokens de la respuesta principal.
+
+### Consola y prueba en vivo
+- En **Build → Models**, el editor de Model Pool ofrece la estrategia `auto`, selector de LLM, timeout en ms y descripción por miembro.
+- El panel **Probar pool** (`POST /api/v1/llm/{id}/pool/simulate`) acepta una pregunta de prueba (`query`) y muestra qué modelo eligió el selector, el motivo breve, la latencia y si hubo fallback.
+
+### Medición con Evals: comparar un pool `auto` frente a un modelo fijo
+1. Crea un Model Pool con `strategy: "auto"` (p. ej. `pool-auto-chat` con un modelo ligero y uno potente, más un selector rápido).
+2. En **Operate → Eval Suites**, crea dos suites sobre el **mismo dataset y versión fijada** (`pinned_dataset_version_id`) y con el **mismo juez fijo** (los jueces no pueden ser pools; la API y la UI los rechazan):
+   - **Suite A (baseline fijo):** `target_kind: "agent"` (o `"llm"`) apuntando al modelo fijo (p. ej. `gpt-5-mini` o `gpt-5`).
+   - **Suite B (pool `auto`):** mismo agente con **Model / Pool override** (`target_overrides.llm_id`) apuntando a `pool-auto-chat` (o `target_kind: "llm"` con `target_llm_id` = `pool-auto-chat`).
+3. Ejecuta ambas suites y compara en los resultados de eval y en FinOps (`usage_log`):
+   - **Calidad:** tasa de aprobados (`pass_rate`) y adherencia media.
+   - **Coste real:** suma de `cost_estimate` del modelo real + filas `metadata->>'role' = 'pool_selector'`.
+   - **Latencia y distribución:** `latency_ms` y reparto de `resolved_model` / `route_selector.fallback` en `usage_log.metadata`.
