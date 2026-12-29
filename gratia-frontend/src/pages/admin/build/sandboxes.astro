@@ -85,6 +85,14 @@ export const prerender = true;
           <span class="g2-field__label">TTL máximo (min)</span>
           <input x-model.number="agentSb.settings.max_ttl_minutes" type="number" min="5" max="180" class="g2-input" />
         </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Máx. snapshot (MB)</span>
+          <input x-model.number="agentSb.maxSnapshotMB" type="number" min="16" max="2048" class="g2-input" data-testid="v2-agent-sb-max-snapshot-mb" />
+        </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Retención snapshot (días)</span>
+          <input x-model.number="agentSb.settings.snapshot_retention_days" type="number" min="1" max="365" class="g2-input" data-testid="v2-agent-sb-snapshot-days" />
+        </label>
         <div style="display:flex;align-items:flex-end;">
           <button type="button" class="g2-btn g2-btn--primary" @click="saveAgentSandboxSettings()" data-testid="v2-agent-sb-save">Guardar política</button>
         </div>
@@ -119,6 +127,28 @@ export const prerender = true;
           </template>
         </tbody>
       </table>
+      <div x-show="agentSb.snapshots && agentSb.snapshots.length > 0" style="margin-top:1.25rem;">
+        <h4 style="margin:0 0 .5rem;font-size:.92rem;font-weight:600;">Espacios persistentes guardados</h4>
+        <table class="g2-table" style="width:100%;">
+          <thead>
+            <tr><th>Agente</th><th>Usuario</th><th>Red</th><th>Tamaño</th><th>Último uso</th><th>Caduca</th><th>Acción</th></tr>
+          </thead>
+          <tbody>
+            <template x-for="sn in agentSb.snapshots" :key="sn.id">
+              <tr>
+                <td style="font-family:monospace;font-size:.8rem;" x-text="sn.agent_id"></td>
+                <td style="font-family:monospace;font-size:.8rem;" x-text="sn.user_id"></td>
+                <td><span class="g2-badge" x-text="sn.network_mode === 'internet' ? 'internet' : 'sin red'"></span></td>
+                <td x-text="(sn.size_bytes / (1024*1024)).toFixed(2) + ' MB'"></td>
+                <td x-text="sn.last_used_at ? new Date(sn.last_used_at).toLocaleString() : '—'"></td>
+                <td x-text="sn.expires_at ? new Date(sn.expires_at).toLocaleDateString() : '—'"></td>
+                <td><button type="button" class="g2-btn g2-btn--sm" @click="deleteAgentSandboxSnapshot(sn.id)">Borrar</button></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+
       <p x-show="agentSb.sessions.length === 0" style="opacity:.7;font-size:.875rem;margin:.5rem 0 0;">No hay sesiones de entorno Linux registradas.</p>
     </div>
 

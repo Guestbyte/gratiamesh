@@ -155,6 +155,9 @@ func (m *Manager) EnsureSession(
 	if err := ValidateConfig(&cfg, gs); err != nil {
 		return db.GratiaAgentSandboxSession{}, gs, cfg, err
 	}
+	if cfg.Lifecycle == LifecyclePersistent && m.Runtime.RuntimeName() != "docker" {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, operator.ErrPersistenceDockerOnly
+	}
 	if err := ValidateNoContextLeak(ctx, m.Queries, BindingsFromAgent(agent, cfg)); err != nil {
 		audit.Record(ctx, m.Queries, audit.Event{
 			Action:       "agent_sandbox.private_sources_denied",
@@ -185,7 +188,12 @@ func (m *Manager) EnsureSession(
 			return db.GratiaAgentSandboxSession{}, gs, cfg, verr
 		}
 		// Hydrate any new attachments or requested inputs.
-		if herr := m.hydrate(ctx, sess, agent, userID, cfg, requestedInputs); herr != nil {
+		if cfg.Lifecycle == LifecyclePersistent {
+		if rerr := m.RestoreSessionSnapshot(ctx, sess, cfg, gs); rerr != nil {
+			log.Printf("[workspace] restore snapshot warning session=%s: %v", sess.ID, rerr)
+		}
+	}
+	if herr := m.hydrate(ctx, sess, agent, userID, cfg, requestedInputs); herr != nil {
 			return db.GratiaAgentSandboxSession{}, gs, cfg, herr
 		}
 		if refreshed, rerr := m.Queries.GetAgentSandboxSessionByID(ctx, sess.ID); rerr == nil {
@@ -582,6 +590,17 @@ func (m *Manager) CloseInternetSessions(ctx context.Context) (int, error) {
 }
 
 func (m *Manager) destroySessionUnlocked(ctx context.Context, sess db.GratiaAgentSandboxSession, reason string) error {
+	cfg := ParseConfig(sess.ConfigSnapshot)
+	if cfg.Lifecycle == LifecyclePersistent && sess.RuntimeID.Valid && sess.RuntimeID.String != "" && m.Runtime.Enabled() {
+		gs := m.LoadSettings(ctx)
+		if _, serr := m.SaveSessionSnapshot(ctx, sess, cfg, gs); serr != nil {
+			if errors.Is(serr, operator.ErrSnapshotTooLarge) {
+				reason = reason + " (snapshot omitted: exceeds size limit)"
+			} else {
+				log.Printf("[workspace] save snapshot warning session=%s: %v", sess.ID, serr)
+			}
+		}
+	}
 	slot := 0
 	if sess.Slot.Valid {
 		slot = int(sess.Slot.Int32)
@@ -598,7 +617,6 @@ func (m *Manager) destroySessionUnlocked(ctx context.Context, sess db.GratiaAgen
 	}); err != nil {
 		return err
 	}
-	cfg := ParseConfig(sess.ConfigSnapshot)
 	if cfg.Network.Mode == NetworkModeInternet {
 		m.drainEgressEvents(ctx)
 	}
@@ -697,6 +715,9 @@ func (m *Manager) runReapCycle(ctx context.Context, reconcileOrphans bool) {
 			_ = m.CloseSessionByID(ctx, s.ID, reason)
 		}
 	}
+
+	// 1b. Reap expired persistent workspace snapshots.
+	_ = m.ReapExpiredSnapshots(ctx)
 
 	// 2. Startup orphan reconciliation: remove labeled agent-sandbox containers with no active DB session.
 	if reconcileOrphans && m.Runtime != nil && m.Runtime.Enabled() {

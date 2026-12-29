@@ -3,6 +3,7 @@ package operatorsidecar
 import (
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -19,6 +20,8 @@ func (h *v1Handler) registerWorkspaceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/v1/workspaces/list-files", h.wsListFiles)
 	mux.HandleFunc("/v1/workspaces/delete", h.wsDelete)
 	mux.HandleFunc("/v1/workspaces/list", h.wsList)
+	mux.HandleFunc("/v1/workspaces/export-tar", h.wsExportTar)
+	mux.HandleFunc("/v1/workspaces/import-tar", h.wsImportTar)
 }
 
 func (h *v1Handler) requireWS(w http.ResponseWriter) bool {
@@ -186,4 +189,54 @@ func (h *v1Handler) wsList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]interface{}{"workspaces": list})
+}
+
+func (h *v1Handler) wsExportTar(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.requireWS(w) {
+		return
+	}
+	rtID := r.URL.Query().Get("runtime_id")
+	maxBytes, _ := strconv.ParseInt(r.URL.Query().Get("max_bytes"), 10, 64)
+	data, err := h.ws.ExportWorkspaceTar(r.Context(), rtID, maxBytes)
+	if err != nil {
+		if errors.Is(err, operator.ErrSnapshotTooLarge) {
+			http.Error(w, err.Error(), http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, map[string]interface{}{"content_base64": base64.StdEncoding.EncodeToString(data)})
+}
+
+func (h *v1Handler) wsImportTar(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if !h.requireWS(w) {
+		return
+	}
+	var body struct {
+		RuntimeID     string `json:"runtime_id"`
+		ContentBase64 string `json:"content_base64"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "invalid body", http.StatusBadRequest)
+		return
+	}
+	raw, err := base64.StdEncoding.DecodeString(body.ContentBase64)
+	if err != nil {
+		http.Error(w, "invalid base64", http.StatusBadRequest)
+		return
+	}
+	if err := h.ws.ImportWorkspaceTar(r.Context(), body.RuntimeID, raw); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

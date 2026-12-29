@@ -954,6 +954,12 @@
           await fetch(url, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body });
           await this.loadSandboxState();
         },
+        async clearSandboxPersistent() {
+          if (!this.sessionId) return;
+          if (!confirm('¿Borrar tu espacio persistente guardado para este agente?')) return;
+          await fetch('/api/v1/chat/sessions/' + encodeURIComponent(this.sessionId) + '/sandbox/persistent', { method: 'DELETE', credentials: 'include' });
+          await this.loadSandboxState();
+        },
         async decideSandboxApproval(hid, decision) {
           if (!this.sessionId) return;
           await fetch('/api/v1/chat/sessions/' + encodeURIComponent(this.sessionId) + '/sandbox/approvals/' + encodeURIComponent(hid), {

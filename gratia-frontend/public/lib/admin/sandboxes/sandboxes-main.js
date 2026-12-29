@@ -20,7 +20,7 @@
           .split(/[\n,]+/)
           .map((s) => s.trim())
           .filter(Boolean);
-        const payload = { ...this.agentSb.settings, egress_allowlist: domains };
+        const payload = { ...this.agentSb.settings, egress_allowlist: domains, max_snapshot_bytes: Math.max(16, Number(this.agentSb.maxSnapshotMB || 256)) * 1024 * 1024 };
         const r = await fetch('/api/v1/admin/agent-sandboxes/settings', {
           method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -35,6 +35,10 @@
       async toggleAgentSbEmergencyStop() {
         this.agentSb.settings.emergency_stop = !this.agentSb.settings.emergency_stop;
         await this.saveAgentSandboxSettings();
+      },
+      async deleteAgentSandboxSnapshot(id) {
+        const r = await fetch('/api/v1/admin/agent-sandboxes/snapshots/' + encodeURIComponent(id), { method: 'DELETE', credentials: 'include' });
+        if (r.ok) { await this.loadAgentSandboxes(); }
       },
       async closeAgentSandboxSession(id) {
         const r = await fetch('/api/v1/admin/agent-sandboxes/' + encodeURIComponent(id), { method: 'DELETE', credentials: 'include' });

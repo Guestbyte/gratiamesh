@@ -165,3 +165,32 @@ func (r *remoteWorkspaceRuntime) List(ctx context.Context) ([]WorkspaceInfo, err
 	}
 	return out.Workspaces, nil
 }
+
+func (r *remoteWorkspaceRuntime) ExportWorkspaceTar(ctx context.Context, runtimeID string, maxBytes int64) ([]byte, error) {
+	q := url.Values{}
+	q.Set("runtime_id", runtimeID)
+	if maxBytes > 0 {
+		q.Set("max_bytes", strconv.FormatInt(maxBytes, 10))
+	}
+	var out struct {
+		ContentBase64 string `json:"content_base64"`
+		TooLarge      bool   `json:"too_large,omitempty"`
+	}
+	if err := r.doJSON(ctx, http.MethodGet, "/v1/workspaces/export-tar?"+q.Encode(), 180*time.Second, nil, &out); err != nil {
+		if strings.Contains(err.Error(), "snapshot exceeds") || strings.Contains(err.Error(), "413") {
+			return nil, ErrSnapshotTooLarge
+		}
+		return nil, err
+	}
+	if out.TooLarge {
+		return nil, ErrSnapshotTooLarge
+	}
+	return base64.StdEncoding.DecodeString(out.ContentBase64)
+}
+
+func (r *remoteWorkspaceRuntime) ImportWorkspaceTar(ctx context.Context, runtimeID string, tarGz []byte) error {
+	return r.doJSON(ctx, http.MethodPost, "/v1/workspaces/import-tar", 180*time.Second, map[string]interface{}{
+		"runtime_id":     runtimeID,
+		"content_base64": base64.StdEncoding.EncodeToString(tarGz),
+	}, nil)
+}

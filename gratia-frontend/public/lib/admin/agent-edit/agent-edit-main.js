@@ -56,7 +56,7 @@
     editingAgentIndicator: '',
 
     form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', cost_center: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', cpProgressMode: 'off', cpProgressStyle: 'chat_bubbles', cpProgressMinDelayMs: '800', cpProgressMaxUpdates: '4',
-        sqlConnections: [], requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', sandboxEnabled: false, sandboxTemplate: 'default', sandboxNetworkMode: 'none', sandboxApprovalMode: 'balanced', sandboxAttachments: true, sandboxMyDocuments: false, sandboxTimeoutSec: '120', sandboxIdleMin: '15', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+        sqlConnections: [], requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', sandboxEnabled: false, sandboxTemplate: 'default', sandboxLifecycle: 'conversation', sandboxNetworkMode: 'none', sandboxApprovalMode: 'balanced', sandboxAttachments: true, sandboxMyDocuments: false, sandboxTimeoutSec: '120', sandboxIdleMin: '15', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
     sandboxInternetAllowed: false,
     sandboxPrivateContextReasons() {
@@ -351,6 +351,7 @@
         cost_center: a.cost_center || '',
         sandboxEnabled: !!(a.sandbox_config && a.sandbox_config.enabled),
         sandboxTemplate: 'default',
+        sandboxLifecycle: (a.sandbox_config && a.sandbox_config.lifecycle === 'persistent') ? 'persistent' : 'conversation',
         sandboxNetworkMode: (a.sandbox_config && a.sandbox_config.network && a.sandbox_config.network.mode === 'internet') ? 'internet' : 'none',
         sandboxApprovalMode: (a.sandbox_config && a.sandbox_config.approval_mode) || 'balanced',
         sandboxAttachments: a.sandbox_config && a.sandbox_config.sources ? !!a.sandbox_config.sources.attachments : true,
@@ -725,7 +726,7 @@
           sandbox_config: {
             enabled: !!f.sandboxEnabled,
             template: f.sandboxTemplate || 'default',
-            lifecycle: 'conversation',
+            lifecycle: f.sandboxLifecycle === 'persistent' ? 'persistent' : 'conversation',
             network: { mode: (this.sandboxInternetAllowed && f.sandboxNetworkMode === 'internet') ? 'internet' : 'none' },
             approval_mode: f.sandboxApprovalMode || 'balanced',
             // Internet sessions never load private Gratia sources (lethal trifecta).

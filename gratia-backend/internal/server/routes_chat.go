@@ -197,6 +197,11 @@ func (s *Server) registerChatRoutes(deps routeDeps) {
 		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{http.StatusOK: {Description: "Stopped", Value: docs.GenericObject()}},
 	})
+	s.registerRoute(http.MethodDelete, "/api/v1/chat/sessions/{id}/sandbox/persistent", deps.withAuth(http.HandlerFunc(handlers.DeleteChatSessionSandboxPersistent)), &docs.Route{
+		Summary: "Delete user's persistent workspace snapshot for this chat's agent", Tags: []string{"Chat"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Deleted", Value: docs.GenericObject()}},
+	})
 	s.registerRoute(http.MethodPost, "/api/v1/chat/sessions/{id}/sandbox/reset", deps.withAuth(http.HandlerFunc(handlers.ResetChatSessionSandbox)), &docs.Route{
 		Summary: "Reset or close agent sandbox session", Tags: []string{"Chat"},
 		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},

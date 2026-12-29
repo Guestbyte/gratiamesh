@@ -100,8 +100,14 @@ func GetChatSessionSandbox(w http.ResponseWriter, r *http.Request) {
 		"session":         nil,
 		"commands":        []any{},
 		"data_manifest":   []any{},
-		"workspace_files": []any{},
-		"data_files":      []any{},
+		"workspace_files":     []any{},
+		"data_files":          []any{},
+		"persistent_snapshot": nil,
+	}
+	if sess.AgentID.Valid {
+		if snap, serr := mgr.GetSnapshot(ctx, sess.AgentID.UUID, sess.UserID); serr == nil && snap != nil {
+			resp["persistent_snapshot"] = snap
+		}
 	}
 
 	if sbRow != nil {
@@ -449,12 +455,17 @@ func AdminListAgentSandboxes(w http.ResponseWriter, r *http.Request) {
 			"close_reason":    s.CloseReason.String,
 		})
 	}
+	snaps, _ := mgr.ListSnapshots(ctx, 100)
+	if snaps == nil {
+		snaps = []workspace.SnapshotRecord{}
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"runtime_enabled": operator.DefaultWorkspace().Enabled(),
 		"runtime_name":    operator.DefaultWorkspace().RuntimeName(),
 		"active_count":    activeCount,
 		"settings":        gs,
 		"sessions":        items,
+		"snapshots":       snaps,
 	})
 }
 
@@ -551,4 +562,52 @@ func AdminCloseAgentSandbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "closed"})
+}
+
+// DeleteChatSessionSandboxPersistent handles DELETE /api/v1/chat/sessions/{id}/sandbox/persistent.
+func DeleteChatSessionSandboxPersistent(w http.ResponseWriter, r *http.Request) {
+	chatID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid chat session id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	sess, ok := requireSessionOwner(w, r, queries, chatID)
+	if !ok {
+		return
+	}
+	if !sess.AgentID.Valid {
+		httpx.WriteError(w, http.StatusBadRequest, "chat session has no agent")
+		return
+	}
+	mgr := workspace.DefaultManager(queries)
+	deleted, err := mgr.DeleteSnapshot(ctx, sess.AgentID.UUID, sess.UserID, "user_cleared")
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/agent_sandbox", err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"deleted": deleted})
+}
+
+// AdminDeleteAgentSandboxSnapshot handles DELETE /api/v1/admin/agent-sandboxes/snapshots/{id}.
+func AdminDeleteAgentSandboxSnapshot(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid snapshot id")
+		return
+	}
+	ctx := r.Context()
+	queries := db.New(db.Pool)
+	mgr := workspace.DefaultManager(queries)
+	deleted, err := mgr.DeleteSnapshotByID(ctx, id, "admin_deleted")
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/agent_sandbox", err)
+		return
+	}
+	if !deleted {
+		httpx.WriteError(w, http.StatusNotFound, "snapshot not found")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }

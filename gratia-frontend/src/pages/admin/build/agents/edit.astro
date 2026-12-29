@@ -310,6 +310,14 @@ export const prerender = true;
                 </select>
               </label>
               <label class="g2-field">
+                <span class="g2-field__label" x-text="t('agents.sandboxLifecycle', 'Persistencia')"></span>
+                <select x-model="form.sandboxLifecycle" class="g2-input g2-input--select" @change="checkDirty()" data-testid="v2-agent-edit-sandbox-lifecycle">
+                  <option value="conversation">Efímero por conversación</option>
+                  <option value="persistent">Persistente por usuario (solo Docker)</option>
+                </select>
+                <span class="g2-field__hint" x-show="form.sandboxLifecycle === 'persistent'">Guarda /workspace por usuario y agente al cerrar (sin .cache). Cambiar el modo de red borra el espacio guardado.</span>
+              </label>
+              <label class="g2-field">
                 <span class="g2-field__label" x-text="t('agents.sandboxNetwork', 'Red')"></span>
                 <select x-model="form.sandboxNetworkMode" class="g2-input g2-input--select" :disabled="!sandboxInternetAllowed && form.sandboxNetworkMode !== 'internet'" @change="checkDirty()" data-testid="v2-agent-edit-sandbox-network">
                   <option value="none">Sin red (aislado)</option>

@@ -188,6 +188,9 @@ func PublishAgent(w http.ResponseWriter, r *http.Request) {
 		writeAgentVersionError(w, err)
 		return
 	}
+	if workspace.ParseConfig(agent.SandboxConfig).Network.Mode != workspace.ParseConfig(res.Agent.SandboxConfig).Network.Mode {
+		_, _ = workspace.DefaultManager(queries).InvalidateSnapshotsForAgent(ctx, agentID, "network_mode_changed_on_publish")
+	}
 	audit.Record(ctx, queries, audit.Event{
 		Action: "publish", ResourceType: "agent",
 		ResourceID: agentID.String(), ResourceName: agent.Indicator,
@@ -242,6 +245,9 @@ func RestoreAgentVersion(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeAgentVersionError(w, err)
 		return
+	}
+	if workspace.ParseConfig(agent.SandboxConfig).Network.Mode != workspace.ParseConfig(res.Agent.SandboxConfig).Network.Mode {
+		_, _ = workspace.DefaultManager(queries).InvalidateSnapshotsForAgent(ctx, agentID, "network_mode_changed_on_restore")
 	}
 	audit.Record(ctx, queries, audit.Event{
 		Action: "restore", ResourceType: "agent",

@@ -188,6 +188,9 @@ WHERE s3_key IS NOT NULL AND s3_key <> ''
 UNION
 SELECT storage_key FROM gratia.agent_sandbox_artifacts
 WHERE storage_key <> ''
+UNION
+SELECT storage_key FROM gratia.agent_sandbox_snapshots
+WHERE storage_key <> ''
 `
 
 func (q *Queries) ListReferencedStorageKeys(ctx context.Context) ([]pgtype.Text, error) {
@@ -220,6 +223,9 @@ UNION
 SELECT d.storage_key FROM gratia.knowledge_documents d
 JOIN gratia.knowledge k ON k.id = d.knowledge_id
 WHERE k.owner_user_id = $1 AND d.storage_key IS NOT NULL AND d.storage_key <> ''
+UNION
+SELECT storage_key FROM gratia.agent_sandbox_snapshots
+WHERE user_id = $1 AND storage_key <> ''
 `
 
 func (q *Queries) ListUserStorageKeys(ctx context.Context, userID uuid.UUID) ([]string, error) {

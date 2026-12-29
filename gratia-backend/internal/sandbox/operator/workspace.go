@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -92,6 +93,12 @@ type WorkspaceInfo struct {
 }
 
 // WorkspaceRuntime manages ephemeral Linux containers/pods for agent sessions.
+// ErrSnapshotTooLarge is returned when a workspace tar.gz snapshot exceeds the configured limit.
+var ErrSnapshotTooLarge = errors.New("workspace snapshot exceeds maximum allowed size")
+
+// ErrPersistenceDockerOnly is returned on non-Docker runtimes when persistent snapshots are requested.
+var ErrPersistenceDockerOnly = errors.New("persistent workspace snapshots are only supported on Docker runtime")
+
 type WorkspaceRuntime interface {
 	Enabled() bool
 	RuntimeName() string // "docker" or "kubernetes"
@@ -103,6 +110,8 @@ type WorkspaceRuntime interface {
 	ListFiles(ctx context.Context, runtimeID, target, subPath string) ([]WorkspaceFileEntry, error)
 	Delete(ctx context.Context, runtimeID string, slot int) error
 	List(ctx context.Context) ([]WorkspaceInfo, error)
+	ExportWorkspaceTar(ctx context.Context, runtimeID string, maxBytes int64) ([]byte, error)
+	ImportWorkspaceTar(ctx context.Context, runtimeID string, tarGz []byte) error
 }
 
 var (
@@ -175,6 +184,12 @@ func (noopWorkspaceRuntime) Delete(context.Context, string, int) error {
 }
 func (noopWorkspaceRuntime) List(context.Context) ([]WorkspaceInfo, error) {
 	return nil, nil
+}
+func (noopWorkspaceRuntime) ExportWorkspaceTar(context.Context, string, int64) ([]byte, error) {
+	return nil, fmt.Errorf("agent workspace sandbox runtime is disabled")
+}
+func (noopWorkspaceRuntime) ImportWorkspaceTar(context.Context, string, []byte) error {
+	return fmt.Errorf("agent workspace sandbox runtime is disabled")
 }
 
 // ValidateWorkspaceRelPath validates a relative POSIX path inside /workspace or /data.

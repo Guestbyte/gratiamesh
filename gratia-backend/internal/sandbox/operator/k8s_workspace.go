@@ -481,3 +481,11 @@ func buildK8sWorkspacePod(namespace string, in WorkspaceCreateInput) *corev1.Pod
 		},
 	}
 }
+
+func (k *k8sWorkspaceRuntime) ExportWorkspaceTar(context.Context, string, int64) ([]byte, error) {
+	return nil, ErrPersistenceDockerOnly
+}
+
+func (k *k8sWorkspaceRuntime) ImportWorkspaceTar(context.Context, string, []byte) error {
+	return ErrPersistenceDockerOnly
+}

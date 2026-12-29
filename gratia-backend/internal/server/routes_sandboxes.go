@@ -333,6 +333,11 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{http.StatusOK: {Description: "Updated policy", Value: docs.GenericObject()}},
 	})
+	s.registerRoute(http.MethodDelete, "/api/v1/admin/agent-sandboxes/snapshots/{id}", deps.withPerm("sandboxes.deploy")(http.HandlerFunc(handlers.AdminDeleteAgentSandboxSnapshot)), &docs.Route{
+		Summary: "Delete a persistent agent sandbox workspace snapshot", Tags: []string{"Sandboxes"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Deleted", Value: docs.GenericObject()}},
+	})
 	s.registerRoute(http.MethodDelete, "/api/v1/admin/agent-sandboxes/{id}", deps.withPerm("sandboxes.deploy")(http.HandlerFunc(handlers.AdminCloseAgentSandbox)), &docs.Route{
 		Summary: "Force-close an active agent sandbox session", Tags: []string{"Sandboxes"},
 		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},

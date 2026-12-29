@@ -703,3 +703,69 @@ func resolveWorkspaceProxyURL(override, sessionID string) string {
 	}
 	return u.String()
 }
+
+// ExportWorkspaceTar archives /workspace as tar.gz excluding caches (.cache) up to maxBytes.
+func (d *dockerWorkspaceRuntime) ExportWorkspaceTar(ctx context.Context, runtimeID string, maxBytes int64) ([]byte, error) {
+	if err := d.verifyManaged(ctx, runtimeID); err != nil {
+		return nil, err
+	}
+	if maxBytes <= 0 {
+		maxBytes = 256 * 1024 * 1024
+	}
+	execCfg := container.ExecOptions{
+		User:         "10001:10001",
+		AttachStdout: true,
+		AttachStderr: true,
+		Cmd:          []string{"tar", "-czf", "-", "--exclude=./.cache", "--exclude=.cache", "-C", "/workspace", "."},
+	}
+	created, err := d.cli.ContainerExecCreate(ctx, runtimeID, execCfg)
+	if err != nil {
+		return nil, fmt.Errorf("export tar exec create: %w", err)
+	}
+	attach, err := d.cli.ContainerExecAttach(ctx, created.ID, container.ExecAttachOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("export tar exec attach: %w", err)
+	}
+	defer attach.Close()
+
+	outBuf := newBoundedBuffer(int(maxBytes))
+	errBuf := newBoundedBuffer(8192)
+	if _, err := stdcopy.StdCopy(outBuf, errBuf, attach.Reader); err != nil && err != io.EOF {
+		return nil, fmt.Errorf("export tar read: %w", err)
+	}
+	if outBuf.Truncated() {
+		return nil, ErrSnapshotTooLarge
+	}
+	insp, err := d.cli.ContainerExecInspect(ctx, created.ID)
+	if err != nil {
+		return nil, fmt.Errorf("export tar inspect: %w", err)
+	}
+	if insp.ExitCode != 0 {
+		return nil, fmt.Errorf("tar export failed (exit %d): %s", insp.ExitCode, strings.TrimSpace(errBuf.String()))
+	}
+	return []byte(outBuf.String()), nil
+}
+
+// ImportWorkspaceTar extracts a tar.gz snapshot into /workspace.
+func (d *dockerWorkspaceRuntime) ImportWorkspaceTar(ctx context.Context, runtimeID string, tarGz []byte) error {
+	if err := d.verifyManaged(ctx, runtimeID); err != nil {
+		return err
+	}
+	if len(tarGz) == 0 {
+		return nil
+	}
+	_, stderr, code, _, err := d.runRawExec(
+		ctx,
+		runtimeID,
+		[]string{"tar", "-xzf", "-", "--no-same-owner", "--no-same-permissions", "-C", "/workspace"},
+		bytes.NewReader(tarGz),
+		16*1024,
+	)
+	if err != nil {
+		return fmt.Errorf("import tar: %w", err)
+	}
+	if code != 0 {
+		return fmt.Errorf("tar import failed (exit %d): %s", code, strings.TrimSpace(stderr))
+	}
+	return nil
+}

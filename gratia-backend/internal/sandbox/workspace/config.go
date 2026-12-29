@@ -18,6 +18,12 @@ const (
 	NetworkModeNone     = "none"
 	NetworkModeInternet = "internet"
 
+	LifecycleConversation = "conversation"
+	LifecyclePersistent   = "persistent"
+
+	DefaultMaxSnapshotBytes      int64 = 256 * 1024 * 1024 // 256 MB
+	DefaultSnapshotRetentionDays int   = 30
+
 	ApprovalBalanced = "balanced"
 	ApprovalStrict   = "strict"
 
@@ -75,6 +81,8 @@ type GlobalSettings struct {
 	CPULimit                 string            `json:"cpu_limit,omitempty"`
 	MemoryLimit              string            `json:"memory_limit,omitempty"`
 	MaxArtifactTotalBytes    int64             `json:"max_artifact_total_bytes,omitempty"`
+	MaxSnapshotBytes         int64             `json:"max_snapshot_bytes,omitempty"`
+	SnapshotRetentionDays    int               `json:"snapshot_retention_days,omitempty"`
 	AllowedTemplates         []string          `json:"allowed_templates,omitempty"`
 	BlockedAgentIDs          []string          `json:"blocked_agent_ids,omitempty"`
 	Images                   map[string]string `json:"images,omitempty"`
@@ -256,8 +264,8 @@ func ValidateConfig(cfg *Config, gs GlobalSettings) error {
 	if cfg.Lifecycle == "" {
 		cfg.Lifecycle = "conversation"
 	}
-	if cfg.Lifecycle != "conversation" {
-		return fmt.Errorf("unsupported lifecycle %q (supported: conversation)", cfg.Lifecycle)
+	if cfg.Lifecycle != LifecycleConversation && cfg.Lifecycle != LifecyclePersistent {
+		return fmt.Errorf("unsupported lifecycle %q (supported: conversation, persistent)", cfg.Lifecycle)
 	}
 	cfg.Network.Mode = strings.ToLower(strings.TrimSpace(cfg.Network.Mode))
 	if cfg.Network.Mode == "" {
@@ -324,6 +332,9 @@ func ExpandsPermissions(prev, next Config) bool {
 		return true
 	}
 	if prev.Network.Mode != NetworkModeInternet && next.Network.Mode == NetworkModeInternet {
+		return true
+	}
+	if prev.Lifecycle != LifecyclePersistent && next.Lifecycle == LifecyclePersistent {
 		return true
 	}
 	if (!prev.Sources.Attachments && next.Sources.Attachments) ||

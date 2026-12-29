@@ -460,6 +460,7 @@ export const prerender = true;
               <button type="button" class="g2-btn g2-btn--sm" @click="loadSandboxState()">⟳</button>
               <button type="button" class="g2-btn g2-btn--sm" x-show="sandboxData.session && sandboxData.session.status === 'running'" @click="sandboxAction('stop')">Detener</button>
               <button type="button" class="g2-btn g2-btn--sm" x-show="sandboxData.session && sandboxData.session.status !== 'closed'" @click="sandboxAction('reset')">Reiniciar</button>
+            <button type="button" class="g2-btn g2-btn--sm" x-show="sandboxState && sandboxState.persistent_snapshot" @click="clearSandboxPersistent()" data-testid="v2-chat-sandbox-clear-persistent">Borrar espacio persistente</button>
               <button type="button" class="g2-btn g2-btn--sm" x-show="sandboxData.session && sandboxData.session.status !== 'closed'" @click="sandboxAction('close')">Cerrar</button>
             </div>
           </div>

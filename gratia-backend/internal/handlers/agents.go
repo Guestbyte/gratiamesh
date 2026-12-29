@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"errors"
 	"net/http"
 	"strings"
@@ -451,6 +452,11 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		if b, merr := json.Marshal(nextCfg); merr == nil {
 			if updated, serr := queries.SetAgentSandboxConfig(ctx, db.SetAgentSandboxConfigParams{ID: id, SandboxConfig: b}); serr == nil {
 				agent = updated
+				if prevCfg.Network.Mode != nextCfg.Network.Mode {
+					if n, _ := workspace.DefaultManager(queries).InvalidateSnapshotsForAgent(ctx, id, "network_mode_changed"); n > 0 {
+						softWarn = fmt.Sprintf("Se eliminaron %d espacio(s) persistente(s) del sandbox por cambio de modo de red (%s -> %s).", n, prevCfg.Network.Mode, nextCfg.Network.Mode)
+					}
+				}
 			}
 		}
 	} else {
@@ -497,6 +503,7 @@ func DeleteAgent(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusForbidden, "the GratiaMesh Assistant agent is managed by the platform and cannot be deleted")
 		return
 	}
+	_, _ = workspace.DefaultManager(queries).InvalidateSnapshotsForAgent(ctx, id, "agent_deleted")
 	if err := queries.DeleteAgent(ctx, id); err != nil {
 		httpx.WriteInternalError(w, "handlers/agents", err)
 		return

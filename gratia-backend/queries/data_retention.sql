@@ -44,7 +44,10 @@ WHERE owner_user_id = $1 AND storage_key IS NOT NULL AND storage_key <> ''
 UNION
 SELECT d.storage_key FROM gratia.knowledge_documents d
 JOIN gratia.knowledge k ON k.id = d.knowledge_id
-WHERE k.owner_user_id = $1 AND d.storage_key IS NOT NULL AND d.storage_key <> '';
+WHERE k.owner_user_id = $1 AND d.storage_key IS NOT NULL AND d.storage_key <> ''
+UNION
+SELECT storage_key FROM gratia.agent_sandbox_snapshots
+WHERE user_id = $1 AND storage_key <> '';
 
 -- name: ListReferencedStorageKeys :many
 SELECT storage_key AS object_key FROM gratia.knowledge
@@ -69,6 +72,9 @@ SELECT s3_key FROM gratia.config_exports
 WHERE s3_key IS NOT NULL AND s3_key <> ''
 UNION
 SELECT storage_key FROM gratia.agent_sandbox_artifacts
+WHERE storage_key <> ''
+UNION
+SELECT storage_key FROM gratia.agent_sandbox_snapshots
 WHERE storage_key <> '';
 
 -- name: ListKnowledgePlainInline :many
