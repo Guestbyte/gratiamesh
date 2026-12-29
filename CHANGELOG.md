@@ -65,6 +65,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   - Added migration `00141_agent_sandbox_usage.sql` recording per-session `active_seconds`, `cpu_seconds`, `peak_memory_bytes`, `artifact_bytes`, and `snapshot_bytes` via Docker cgroup stats.
   - Added daily active-minute and persistent-storage quotas with RBAC role overrides (`role_quotas`), optional EUR compute/storage pricing, admin usage/cost tables by user and agent, `sandbox_costs` in `GET /api/v1/metrics/costs` (separate from LLM), and low-cardinality Prometheus counters.
 
+## [0.44.0] - 2026-12-29
+
+### Features
+
+- feat(agent-sandbox): add quotas, cgroup usage costs, FinOps view, and v0.43.0 docs (block C)
+- feat(agent-sandbox): add optional per-user persistent workspace snapshots (block B)
+
 ## [Unreleased]
 
 ### Fixes
