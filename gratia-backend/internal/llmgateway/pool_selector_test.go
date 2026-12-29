@@ -224,6 +224,9 @@ func TestExecutePool_AutoIntegrationWithHardFilterAndFallback(t *testing.T) {
 	if err := db.Connect(); err != nil {
 		t.Skipf("postgres unavailable: %v", err)
 	}
+	if err := db.Pool.Ping(ctx); err != nil {
+		t.Skipf("postgres unavailable: %v", err)
+	}
 	if err := db.RunMigrations(ctx); err != nil {
 		t.Fatalf("RunMigrations: %v", err)
 	}
