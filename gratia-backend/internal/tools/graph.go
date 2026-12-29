@@ -46,7 +46,7 @@ func GraphTools(deps GraphToolDeps) []agents.Tool {
 func searchGraphNodesTool(deps GraphToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "search_graph_nodes",
-		Description: "Search shared graph memory nodes by name (trigram) and optional semantic embedding when enabled on the collection. Each hit includes label, name, and node id — use get_graph_node to read properties.",
+		Description: "Search shared graph memory nodes by name (trigram) and optional semantic embedding when enabled on the collection. Each hit includes label, name, and node id — use get_graph_node to read properties. Graph memory holds extracted, uncertified relationships; use lookup_definition for certified definitions and metrics.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -103,7 +103,7 @@ func searchGraphNodesTool(deps GraphToolDeps) agents.Tool {
 func getGraphNodeTool(deps GraphToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "get_graph_node",
-		Description: "Read one graph node by id or by name (+ optional label). Returns type (label), name, and properties. Prefer this after search_graph_nodes when you need attribute values.",
+		Description: "Read one graph node by id or by name (+ optional label). Returns type (label), name, and properties. Prefer this after search_graph_nodes when you need attribute values. Graph memory holds extracted, uncertified relationships; use lookup_definition for certified definitions and metrics.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -174,7 +174,7 @@ func getGraphNodeTool(deps GraphToolDeps) agents.Tool {
 func traverseGraphTool(deps GraphToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "traverse_graph",
-		Description: "BFS traverse outgoing edges from a graph node up to max depth (default from collection config). Neighbor lists are capped at 30. If rel_types are unknown for this graph, returns an error naming available types (not an empty walk).",
+		Description: "BFS traverse outgoing edges from a graph node up to max depth (default from collection config). Neighbor lists are capped at 30. If rel_types are unknown for this graph, returns an error naming available types (not an empty walk). Graph memory holds extracted, uncertified relationships; use lookup_definition for certified definitions and metrics.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -245,7 +245,7 @@ func traverseGraphTool(deps GraphToolDeps) agents.Tool {
 func describeGraphEdgesTool(deps GraphToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "describe_graph_edges",
-		Description: "List named edge types (rel_type) and counts from a node, outgoing and incoming. Use this as the menu of moves before traverse_graph. derived_count marks shortcut edges that add no new facts.",
+		Description: "List named edge types (rel_type) and counts from a node, outgoing and incoming. Use this as the menu of moves before traverse_graph. derived_count marks shortcut edges that add no new facts. Graph memory holds extracted, uncertified relationships; use lookup_definition for certified definitions and metrics.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
@@ -293,15 +293,39 @@ func describeGraphEdgesTool(deps GraphToolDeps) agents.Tool {
 func mutateGraphTool(deps GraphToolDeps) agents.Tool {
 	return agents.Tool{
 		Name:        "mutate_graph",
-		Description: "Queue async graph memory updates (add_node, add_edge, update_node, delete_*). For derived shortcuts set properties.derived=true (adds no new facts).",
+		Description: "Queue async graph memory updates (1-20 ops per batch). Graph memory is uncertified extracted data (not official glossary/metric definitions; use lookup_definition for certified ones). Operations: " +
+			"add_node {op:'add_node', name (required, <=256 chars), label (optional, default 'Entity', must match allowed_entity_types if set), properties (optional object, <=4KB)}; " +
+			"add_edge {op:'add_edge', rel_type (required, must match allowed_rel_types if set), source_name or source_node_id, target_name or target_node_id, weight (optional, default 1), properties (optional object; set derived:true for shortcut edges)}; " +
+			"update_node {op:'update_node', node_id or name (required), label (optional), properties (optional object), expected_version (optional int)}; " +
+			"delete_node {op:'delete_node', node_id or name (required)}; " +
+			"delete_edge {op:'delete_edge', edge_id OR (source_node_id, target_node_id, rel_type)}.",
 		Parameters: map[string]interface{}{
 			"type": "object",
 			"properties": map[string]interface{}{
-				"knowledge_id": map[string]interface{}{"type": "string"},
+				"knowledge_id": map[string]interface{}{"type": "string", "description": "UUID of the linked graph knowledge collection"},
 				"ops": map[string]interface{}{
-					"type": "array",
+					"type":        "array",
+					"description": "1 to 20 mutation operations applied in order",
+					"minItems":    1,
+					"maxItems":    20,
 					"items": map[string]interface{}{
 						"type": "object",
+						"properties": map[string]interface{}{
+							"op":               map[string]interface{}{"type": "string", "enum": []string{"add_node", "add_edge", "update_node", "delete_node", "delete_edge"}},
+							"name":             map[string]interface{}{"type": "string", "description": "Node name (add_node, update_node, delete_node)"},
+							"label":            map[string]interface{}{"type": "string", "description": "Entity type label (add_node, update_node; default 'Entity')"},
+							"node_id":          map[string]interface{}{"type": "string", "description": "Node UUID (update_node, delete_node)"},
+							"source_name":      map[string]interface{}{"type": "string", "description": "Source node name (add_edge)"},
+							"target_name":      map[string]interface{}{"type": "string", "description": "Target node name (add_edge)"},
+							"source_node_id":   map[string]interface{}{"type": "string", "description": "Source node UUID (add_edge, delete_edge)"},
+							"target_node_id":   map[string]interface{}{"type": "string", "description": "Target node UUID (add_edge, delete_edge)"},
+							"rel_type":         map[string]interface{}{"type": "string", "description": "Edge relationship type (add_edge, delete_edge)"},
+							"edge_id":          map[string]interface{}{"type": "string", "description": "Edge UUID (delete_edge)"},
+							"properties":       map[string]interface{}{"type": "object", "description": "JSON attributes (<=4096 bytes; set derived:true for shortcut edges)"},
+							"weight":           map[string]interface{}{"type": "number", "description": "Edge weight (add_edge, default 1)"},
+							"expected_version": map[string]interface{}{"type": "integer", "description": "Optimistic lock version (update_node)"},
+						},
+						"required": []string{"op"},
 					},
 				},
 			},

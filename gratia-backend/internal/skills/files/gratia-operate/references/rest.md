@@ -61,6 +61,9 @@ curl -fsS -X POST  "$BASE/api/v1/knowledge/catalog/glossary" -H "$AUTH" -H 'Cont
 curl -fsS -X PATCH "$BASE/api/v1/knowledge/catalog/glossary/GID" -H "$AUTH" -H 'Content-Type: application/json' -d '{"definition":"…"}'
 curl -fsS -X POST  "$BASE/api/v1/knowledge/catalog/glossary/GID/publish" -H "$AUTH"
 curl -fsS -X DELETE "$BASE/api/v1/knowledge/catalog/glossary/GID" -H "$AUTH"
+curl -fsS "$BASE/api/v1/knowledge/catalog/unmatched-terms?days=30" -H "$AUTH"
+curl -fsS -X POST "$BASE/api/v1/knowledge/catalog/unmatched-terms/queue" -H "$AUTH" -H 'Content-Type: application/json' -d '{"term":"…"}'
+curl -fsS "$BASE/api/v1/knowledge/catalog/negative-feedback?days=30" -H "$AUTH"
 
 # Custom schema-first data product (draft) and KB links
 curl -fsS -X POST "$BASE/api/v1/knowledge/catalog/products" -H "$AUTH" -H 'Content-Type: application/json' \

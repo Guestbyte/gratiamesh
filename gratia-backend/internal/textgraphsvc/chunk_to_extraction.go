@@ -71,7 +71,17 @@ func EnqueueExtraction(ctx context.Context, q *db.Queries, input ExtractionJobIn
 //     are dropped with a warning metric, not a hard error).
 //   - weight preserved; invalid weights are clamped to 1.0 silently.
 func BuildOps(result ExtractionResult) []graphrepo.GraphOp {
-	ops := make([]graphrepo.GraphOp, 0, len(result.Entities)+len(result.Relationships))
+	ops, _, _ := BuildFilteredOps(result, graphsvc.Config{})
+	return ops
+}
+
+// BuildFilteredOps converts an extraction result into graph ops while dropping
+// disallowed entity types (along with relationships touching dropped entities)
+// and disallowed relationship types so one invalid item never fails the batch.
+func BuildFilteredOps(result ExtractionResult, cfg graphsvc.Config) (ops []graphrepo.GraphOp, droppedEntities int, droppedRels int) {
+	ops = make([]graphrepo.GraphOp, 0, len(result.Entities)+len(result.Relationships))
+	keptNames := make(map[string]struct{}, len(result.Entities))
+	droppedNames := make(map[string]struct{})
 	for _, e := range result.Entities {
 		name := strings.TrimSpace(e.Name)
 		if name == "" {
@@ -81,6 +91,13 @@ func BuildOps(result ExtractionResult) []graphrepo.GraphOp {
 		if label == "" {
 			label = "Concept"
 		}
+		key := strings.ToLower(name)
+		if !cfg.EntityTypeAllowed(label) {
+			droppedEntities++
+			droppedNames[key] = struct{}{}
+			continue
+		}
+		keptNames[key] = struct{}{}
 		ops = append(ops, graphrepo.GraphOp{
 			Op:         graphrepo.OpAddNode,
 			Name:       name,
@@ -92,19 +109,28 @@ func BuildOps(result ExtractionResult) []graphrepo.GraphOp {
 		src := strings.TrimSpace(r.Source)
 		dst := strings.TrimSpace(r.Target)
 		rel := strings.TrimSpace(r.RelType)
-		if src == "" || dst == "" || rel == "" {
+		if src == "" || dst == "" || rel == "" || src == dst {
 			continue
 		}
-		if src == dst {
-			// Self-loops were already rejected by the extractor; this
-			// is defense in depth in case BuildOps is called without
-			// Extract first.
+		srcKey, dstKey := strings.ToLower(src), strings.ToLower(dst)
+		if _, bad := droppedNames[srcKey]; bad {
+			if _, ok := keptNames[srcKey]; !ok {
+				droppedRels++
+				continue
+			}
+		}
+		if _, bad := droppedNames[dstKey]; bad {
+			if _, ok := keptNames[dstKey]; !ok {
+				droppedRels++
+				continue
+			}
+		}
+		if !cfg.RelTypeAllowed(rel) {
+			droppedRels++
 			continue
 		}
 		weight := r.Weight
 		if weight < 0 || weight > 100 || math.IsNaN(weight) {
-			// Outside [0,100] or NaN: clamp to 1.0 silently rather
-			// than reject (we have already accepted the relationship).
 			weight = 1.0
 		}
 		ops = append(ops, graphrepo.GraphOp{
@@ -116,7 +142,7 @@ func BuildOps(result ExtractionResult) []graphrepo.GraphOp {
 			Weight:     float32(weight),
 		})
 	}
-	return ops
+	return ops, droppedEntities, droppedRels
 }
 
 // ChunkOpsIdempotencyKey is a stable hash for (knowledge_id, chunk_id,

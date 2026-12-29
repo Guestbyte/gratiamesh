@@ -43,3 +43,20 @@ func TestIsPermanent(t *testing.T) {
 		t.Fatal("expected ErrPermanent to be permanent")
 	}
 }
+
+func TestValidateOps_entityTypeDenied(t *testing.T) {
+	cfg := Config{AllowedEntityTypes: []string{"Customer", "Product"}}
+	if err := ValidateOps([]graphrepo.GraphOp{{Op: graphrepo.OpAddNode, Name: "Acme", Label: "Secret"}}, cfg); err == nil {
+		t.Fatal("expected error for disallowed entity type on add_node")
+	}
+	if err := ValidateOps([]graphrepo.GraphOp{{Op: graphrepo.OpAddNode, Name: "Acme", Label: "customer"}}, cfg); err != nil {
+		t.Fatalf("expected case-insensitive match to pass, got %v", err)
+	}
+	if err := ValidateOps([]graphrepo.GraphOp{{Op: graphrepo.OpUpdateNode, Name: "Acme", Label: "Bogus"}}, cfg); err == nil {
+		t.Fatal("expected error for disallowed entity type on update_node")
+	}
+	// Empty allowlist allows any label.
+	if err := ValidateOps([]graphrepo.GraphOp{{Op: graphrepo.OpAddNode, Name: "Acme", Label: "Anything"}}, Config{}); err != nil {
+		t.Fatalf("empty allowlist should allow all: %v", err)
+	}
+}

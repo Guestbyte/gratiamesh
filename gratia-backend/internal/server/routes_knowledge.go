@@ -101,6 +101,9 @@ func (s *Server) registerKnowledgeRoutes(deps routeDeps) {
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products/{pid}/lineage", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListDataLineage)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/products/{pid}/knowledge-links", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListDataProductKnowledgeLinks)), nil)
 	s.registerRoute(http.MethodPost, "/api/v1/knowledge/catalog/glossary/{gid}/publish", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.PublishGlossary)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/unmatched-terms", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListUnmatchedTerms)), nil)
+	s.registerRoute(http.MethodPost, "/api/v1/knowledge/catalog/unmatched-terms/queue", deps.withPerm("knowledge.findings_manage")(http.HandlerFunc(handlers.QueueUnmatchedTerm)), nil)
+	s.registerRoute(http.MethodGet, "/api/v1/knowledge/catalog/negative-feedback", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListNegativeFeedback)), nil)
 
 	s.registerRoute(http.MethodGet, "/api/v1/knowledge/{id}/data-products", deps.withPerm("knowledge.read")(http.HandlerFunc(handlers.ListKnowledgeDataProductLinks)), nil)
 	s.registerRoute(http.MethodPut, "/api/v1/knowledge/{id}/data-products/{pid}", deps.withPerm("data_products.records_write")(http.HandlerFunc(handlers.UpsertKnowledgeDataProductLink)), nil)

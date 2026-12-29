@@ -2,10 +2,12 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 
 	"gratia/internal/db"
+	"gratia/internal/graphsvc"
 	"gratia/internal/httpx"
 	"gratia/internal/repository/graphrepo"
 
@@ -85,8 +87,13 @@ func CreateGraphNode(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	q := db.New(db.Pool)
-	if _, ok := requireGraphKnowledge(ctx, q, knowledgeID); !ok {
+	k, ok := requireGraphKnowledge(ctx, q, knowledgeID)
+	if !ok {
 		http.NotFound(w, r)
+		return
+	}
+	if cfg := graphsvc.ParseConfig(k.GraphConfig); !cfg.EntityTypeAllowed(label) {
+		httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("entity type %q not allowed (allowed: %s)", label, strings.Join(cfg.AllowedEntityTypes, ", ")))
 		return
 	}
 
@@ -138,7 +145,8 @@ func UpdateGraphNode(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	q := db.New(db.Pool)
-	if _, ok := requireGraphKnowledge(ctx, q, knowledgeID); !ok {
+	k, ok := requireGraphKnowledge(ctx, q, knowledgeID)
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -155,6 +163,10 @@ func UpdateGraphNode(w http.ResponseWriter, r *http.Request) {
 
 	label := current.Label
 	if s := strings.TrimSpace(req.Label); s != "" {
+		if cfg := graphsvc.ParseConfig(k.GraphConfig); !cfg.EntityTypeAllowed(s) {
+			httpx.WriteError(w, http.StatusBadRequest, fmt.Sprintf("entity type %q not allowed (allowed: %s)", s, strings.Join(cfg.AllowedEntityTypes, ", ")))
+			return
+		}
 		label = s
 	}
 	name := current.Name

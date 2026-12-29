@@ -371,7 +371,7 @@ func enrichSystemPromptWithGraph(ctx context.Context, q *db.Queries, base string
 			}
 			b.WriteString("\n")
 		}
-		b.WriteString("Use search_graph_nodes, get_graph_node, describe_graph_edges, and traverse_graph to query graph memory. Prefer describe_graph_edges before guessing rel_types. If a fact is not in the graph, say so explicitly.\n")
+		b.WriteString("Use search_graph_nodes, get_graph_node, describe_graph_edges, and traverse_graph to query graph memory. Prefer describe_graph_edges before guessing rel_types. If a fact is not in the graph, say so explicitly. Graph memory holds extracted relationships from documents and is NOT certified; for official definitions and metrics, use lookup_definition.\n")
 	}
 	if hasCatalog {
 		if b.Len() > 0 && !strings.HasSuffix(b.String(), "\n") {

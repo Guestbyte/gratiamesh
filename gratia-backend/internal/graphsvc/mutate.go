@@ -70,6 +70,9 @@ func applyOneOp(
 		if label == "" {
 			label = "Entity"
 		}
+		if !cfg.EntityTypeAllowed(label) {
+			return fmt.Errorf("%w: entity type not allowed", ErrPermanent)
+		}
 		name := strings.TrimSpace(op.Name)
 		// Upsert: parallel ExtractEntities chunks re-emit the same entity names.
 		// Plain INSERT would abort the tx on UNIQUE and drop sibling add_edge ops.
@@ -130,6 +133,9 @@ func applyOneOp(
 		label := row.Label
 		if strings.TrimSpace(op.Label) != "" {
 			label = strings.TrimSpace(op.Label)
+			if !cfg.EntityTypeAllowed(label) {
+				return fmt.Errorf("%w: entity type not allowed", ErrPermanent)
+			}
 		}
 		_, err = q.UpdateGraphNode(ctx, db.UpdateGraphNodeParams{
 			ID:          nodeID,

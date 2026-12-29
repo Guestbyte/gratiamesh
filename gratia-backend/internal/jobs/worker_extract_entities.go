@@ -100,7 +100,15 @@ func (w *extractEntitiesWorker) Work(ctx context.Context, job *Job) error {
 	metrics.AddGraphExtractionTokensIn(resp.TokensIn)
 	metrics.AddGraphExtractionTokensOut(resp.TokensOut)
 
-	ops := textgraphsvc.BuildOps(result)
+	filterCfg := graphsvc.Config{
+		AllowedEntityTypes: entityTypes,
+		AllowedRelTypes:    relTypes,
+	}
+	ops, droppedEnt, droppedRel := textgraphsvc.BuildFilteredOps(result, filterCfg)
+	if droppedEnt > 0 || droppedRel > 0 {
+		log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s dropped_entities=%d dropped_rels=%d",
+			job.ID, args.GraphKnowledgeID, args.ChunkID, droppedEnt, droppedRel)
+	}
 	if len(ops) == 0 {
 		log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s empty elapsed=%s",
 			job.ID, args.GraphKnowledgeID, args.ChunkID, time.Since(start).Round(time.Millisecond))

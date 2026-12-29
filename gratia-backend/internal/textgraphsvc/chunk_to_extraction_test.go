@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	"gratia/internal/graphsvc"
 	"gratia/internal/repository/graphrepo"
 
 	"github.com/google/uuid"
@@ -174,5 +175,34 @@ func TestChunkOpsIdempotencyKey_ChangesWithChunk(t *testing.T) {
 	got2 := ChunkOpsIdempotencyKey(k1, c2, ops)
 	if got1 == got2 {
 		t.Error("different chunks should yield different hashes")
+	}
+}
+
+func TestBuildFilteredOps_DropsDisallowedEntitiesAndTheirEdges(t *testing.T) {
+	in := ExtractionResult{
+		Entities: []ExtractedEntity{
+			{Name: "Acme", Label: "Customer"},
+			{Name: "Widget", Label: "Product"},
+			{Name: "Noise", Label: "Misc"},
+		},
+		Relationships: []ExtractedRelationship{
+			{Source: "Acme", Target: "Widget", RelType: "BUYS", Weight: 1},
+			{Source: "Acme", Target: "Noise", RelType: "BUYS", Weight: 1},
+			{Source: "Acme", Target: "Widget", RelType: "UNKNOWN_REL", Weight: 1},
+		},
+	}
+	cfg := graphsvc.Config{
+		AllowedEntityTypes: []string{"Customer", "Product"},
+		AllowedRelTypes:    []string{"BUYS"},
+	}
+	ops, droppedEnt, droppedRel := BuildFilteredOps(in, cfg)
+	if droppedEnt != 1 {
+		t.Fatalf("droppedEnt = %d, want 1", droppedEnt)
+	}
+	if droppedRel != 2 {
+		t.Fatalf("droppedRel = %d, want 2 (1 touching dropped entity + 1 disallowed rel)", droppedRel)
+	}
+	if len(ops) != 3 {
+		t.Fatalf("len(ops) = %d, want 3 (2 nodes + 1 edge)", len(ops))
 	}
 }

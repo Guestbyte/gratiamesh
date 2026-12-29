@@ -1,0 +1,195 @@
+---
+import AdminLayout from '@layouts/AdminLayout.astro';
+import PageStyles from '@components/admin/PageStyles.astro';
+
+export const prerender = true;
+---
+
+<AdminLayout title="Catalog Gaps" activeSection="Discover" activeRail="CatalogGaps">
+  <PageStyles />
+  <div class="g2-page" x-data="gmCatalogGapsPage()" x-init="init()">
+    <header class="g2-page__header">
+      <div>
+        <h1 class="g2-page__title" data-testid="v2-catalog-gaps-title" x-text="t('catalogGaps.title', 'Catalog Gaps & Feedback')"></h1>
+        <p class="g2-page__sub" x-text="t('catalogGaps.subtitle', 'Terms agents looked up without a certified match, plus recent negative ratings. Conversation content is never shown.')"></p>
+      </div>
+      <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap">
+        <select class="g2-input g2-input--select" x-model="days" @change="load()" data-testid="v2-catalog-gaps-days">
+          <option value="7">Last 7 days</option>
+          <option value="30">Last 30 days</option>
+          <option value="90">Last 90 days</option>
+        </select>
+        <button type="button" class="g2-btn g2-btn--ghost" @click="load()" :disabled="loading" data-testid="v2-catalog-gaps-refresh" x-text="t('common.refresh', 'Refresh')"></button>
+      </div>
+    </header>
+
+    <section class="g2-card" style="margin-bottom:1.25rem">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem;margin-bottom:0.75rem">
+        <div>
+          <h2 style="margin:0;font-size:1.05rem" x-text="t('catalogGaps.unmatchedTitle', 'Unmatched glossary terms')"></h2>
+          <p class="g2-field__hint" style="margin:0.2rem 0 0" x-text="t('catalogGaps.unmatchedHint', 'Aggregated from lookup_definition misses. Send missing terms to the discovery candidate queue for human certification.')"></p>
+        </div>
+        <div style="display:flex;gap:0.5rem;align-items:center">
+          <label class="g2-field__hint" style="margin:0">Target knowledge:</label>
+          <select class="g2-input g2-input--select" x-model="selectedKnowledgeId" data-testid="v2-catalog-gaps-kb">
+            <option value="">Auto (first available)</option>
+            <template x-for="k in knowledges" :key="k.id">
+              <option :value="k.id" x-text="k.name"></option>
+            </template>
+          </select>
+        </div>
+      </div>
+
+      <p x-show="!loading && unmatched.length === 0" class="g2-field__hint" data-testid="v2-catalog-gaps-unmatched-empty" x-text="t('catalogGaps.unmatchedEmpty', 'No unmatched glossary lookups in this window.')"></p>
+      <div class="g2-table-wrap" x-show="unmatched.length > 0">
+        <table class="g2-table" data-testid="v2-catalog-gaps-unmatched-table">
+          <thead>
+            <tr>
+              <th>Term</th>
+              <th>Status</th>
+              <th>Count</th>
+              <th>Last seen</th>
+              <th>Agents</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="row in unmatched" :key="row.normalized_term">
+              <tr>
+                <td class="g2-cell-mono" x-text="row.term"></td>
+                <td>
+                  <span class="g2-badge" :class="row.status === 'unbound' ? 'g2-badge--warn' : 'g2-badge--danger'"
+                    x-text="row.status === 'unbound' ? 'Exists (not bound to agent)' : 'Missing from glossary'"></span>
+                </td>
+                <td x-text="row.count"></td>
+                <td x-text="fmtTime(row.last_seen_at)"></td>
+                <td>
+                  <div style="display:flex;gap:0.25rem;flex-wrap:wrap">
+                    <template x-for="a in (row.agents || [])" :key="a.id">
+                      <a class="g2-badge g2-badge--neutral" :href="'/admin/build/agents/edit?id=' + encodeURIComponent(a.id)" x-text="a.name"></a>
+                    </template>
+                  </div>
+                </td>
+                <td>
+                  <button type="button" class="g2-btn g2-btn--sm g2-btn--primary"
+                    x-show="row.status === 'missing' && !row.in_queue"
+                    :disabled="queueing === row.normalized_term"
+                    @click="queueTerm(row)"
+                    data-testid="v2-catalog-gaps-queue-btn">Send to candidates</button>
+                  <span class="g2-badge g2-badge--ok" x-show="row.in_queue">In candidate queue</span>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="g2-card">
+      <h2 style="margin:0 0 0.25rem;font-size:1.05rem" x-text="t('catalogGaps.feedbackTitle', 'Recent negative feedback (👎)')"></h2>
+      <p class="g2-field__hint" style="margin:0 0 0.75rem" x-text="t('catalogGaps.feedbackHint', 'Thumbs-down ratings from users, showing only the agent, timestamp, and optional user comment.')"></p>
+      <p x-show="!loading && feedback.length === 0" class="g2-field__hint" data-testid="v2-catalog-gaps-feedback-empty" x-text="t('catalogGaps.feedbackEmpty', 'No negative ratings in this window.')"></p>
+      <div class="g2-table-wrap" x-show="feedback.length > 0">
+        <table class="g2-table" data-testid="v2-catalog-gaps-feedback-table">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Date</th>
+              <th>Comment</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="fb in feedback" :key="fb.id">
+              <tr>
+                <td>
+                  <a x-show="fb.agent_id" class="g2-badge g2-badge--neutral" :href="'/admin/build/agents/edit?id=' + encodeURIComponent(fb.agent_id)" x-text="fb.agent_name || fb.agent_id"></a>
+                  <span x-show="!fb.agent_id" class="g2-cell-muted">—</span>
+                </td>
+                <td x-text="fmtTime(fb.created_at)"></td>
+                <td x-text="fb.comment || '—'"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</AdminLayout>
+
+<script is:inline>
+  function gmCatalogGapsPage() {
+    return {
+      days: '30',
+      loading: false,
+      queueing: '',
+      unmatched: [],
+      feedback: [],
+      knowledges: [],
+      selectedKnowledgeId: '',
+      t(key, fallback) {
+        if (typeof window.t === 'function') return window.t(key, fallback);
+        return fallback;
+      },
+      fmtTime(v) {
+        if (!v) return '—';
+        try { return new Date(v).toLocaleString(); } catch (_) { return String(v); }
+      },
+      async init() {
+        await Promise.all([this.loadKnowledges(), this.load()]);
+      },
+      async loadKnowledges() {
+        try {
+          const res = await fetch('/api/v1/knowledge', { credentials: 'same-origin' });
+          if (res.ok) {
+            const data = await res.json();
+            this.knowledges = Array.isArray(data) ? data : (data.items || []);
+          }
+        } catch (_) {}
+      },
+      async load() {
+        this.loading = true;
+        try {
+          const q = '?days=' + encodeURIComponent(this.days);
+          const [uRes, fRes] = await Promise.all([
+            fetch('/api/v1/knowledge/catalog/unmatched-terms' + q, { credentials: 'same-origin' }),
+            fetch('/api/v1/knowledge/catalog/negative-feedback' + q, { credentials: 'same-origin' }),
+          ]);
+          if (uRes.ok) {
+            const body = await uRes.json();
+            this.unmatched = body.items || [];
+          }
+          if (fRes.ok) {
+            const body = await fRes.json();
+            this.feedback = body.items || [];
+          }
+        } catch (_) {
+          window.gmToast && window.gmToast({ message: 'Could not load catalog gaps', type: 'error' });
+        } finally {
+          this.loading = false;
+        }
+      },
+      async queueTerm(row) {
+        this.queueing = row.normalized_term;
+        try {
+          const body = { term: row.term };
+          if (this.selectedKnowledgeId) body.knowledge_id = this.selectedKnowledgeId;
+          const res = await fetch('/api/v1/knowledge/catalog/unmatched-terms/queue', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          if (!res.ok) {
+            const errText = await res.text();
+            window.gmToast && window.gmToast({ message: errText || 'Could not queue term', type: 'error' });
+            return;
+          }
+          row.in_queue = true;
+          window.gmToast && window.gmToast({ message: 'Sent to discovery candidates', type: 'success' });
+        } finally {
+          this.queueing = '';
+        }
+      },
+    };
+  }
+</script>

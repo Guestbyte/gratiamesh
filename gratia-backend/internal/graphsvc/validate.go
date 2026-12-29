@@ -17,7 +17,8 @@ const maxPropsBytes = 4096
 var (
 	ErrInvalidOp     = errors.New("invalid graph op")
 	ErrBatchTooLarge = errors.New("graph mutation batch too large")
-	ErrRelTypeDenied = errors.New("rel_type not allowed")
+	ErrRelTypeDenied    = errors.New("rel_type not allowed")
+	ErrEntityTypeDenied = errors.New("entity type not allowed")
 	ErrInvalidName   = errors.New("invalid node or rel name")
 	ErrPermanent     = errors.New("permanent graph error")
 )
@@ -49,6 +50,13 @@ func validateOneOp(op graphrepo.GraphOp, cfg Config) error {
 		if err := validateName(op.Name); err != nil {
 			return err
 		}
+		label := strings.TrimSpace(op.Label)
+		if label == "" {
+			label = "Entity"
+		}
+		if !cfg.EntityTypeAllowed(label) {
+			return ErrEntityTypeDenied
+		}
 		return validateProperties(op.Properties)
 	case graphrepo.OpAddEdge:
 		if op.RelType == "" {
@@ -64,6 +72,9 @@ func validateOneOp(op graphrepo.GraphOp, cfg Config) error {
 	case graphrepo.OpUpdateNode:
 		if !hasNodeRef(op.Name, op.NodeID) {
 			return fmt.Errorf("%w: node_id or name required", ErrInvalidOp)
+		}
+		if lb := strings.TrimSpace(op.Label); lb != "" && !cfg.EntityTypeAllowed(lb) {
+			return ErrEntityTypeDenied
 		}
 		return validateProperties(op.Properties)
 	case graphrepo.OpDeleteNode:

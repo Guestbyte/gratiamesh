@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 
 	"gratia/internal/db"
@@ -37,6 +38,12 @@ func promoteRelationship(ctx context.Context, q *db.Queries, finding db.GratiaDi
 	}
 	srcLabel := firstNonEmpty(stringField(payload, "source_label"), "entity")
 	tgtLabel := firstNonEmpty(stringField(payload, "target_label"), "entity")
+	cfg := graphsvc.ParseConfig(k.GraphConfig)
+	if !cfg.EntityTypeAllowed(srcLabel) || !cfg.EntityTypeAllowed(tgtLabel) || !cfg.RelTypeAllowed(rel) {
+		log.Printf("[discovery.promoteRelationship] skipped finding=%s knowledge=%s src_label=%q tgt_label=%q rel=%q: disallowed by graph_config",
+			finding.ID, finding.KnowledgeID, srcLabel, tgtLabel, rel)
+		return uuid.Nil, nil
+	}
 	derived := false
 	if d, ok := payload["derived"].(bool); ok {
 		derived = d
@@ -96,6 +103,11 @@ func MaybeMaterializeGraphEntity(ctx context.Context, q *db.Queries, knowledgeID
 	label := strings.TrimSpace(kind)
 	if label == "" {
 		label = "entity"
+	}
+	if cfg := graphsvc.ParseConfig(k.GraphConfig); !cfg.EntityTypeAllowed(label) {
+		log.Printf("[discovery.MaybeMaterializeGraphEntity] skipped knowledge=%s name=%q label=%q: entity type not allowed",
+			knowledgeID, name, label)
+		return nil
 	}
 	_, err = upsertGraphNode(ctx, q, knowledgeID, label, name)
 	return err
