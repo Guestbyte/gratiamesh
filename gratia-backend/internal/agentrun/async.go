@@ -18,6 +18,7 @@ import (
 	"gratia/internal/jobqueue"
 	"gratia/internal/llmgateway"
 	"gratia/internal/runstep"
+	"gratia/internal/sandbox/workspace"
 	"gratia/internal/runtimeconfig"
 	"gratia/internal/webhooks"
 
@@ -35,7 +36,9 @@ type AsyncRunInput struct {
 	AttachmentIDs []string  `json:"attachment_ids,omitempty"`
 	// Autonomous / webhook metadata (PLAN_AGENT_IDENTITY / WEBHOOKS_PLAN D6).
 	ActingMode        string `json:"acting_mode,omitempty"` // e.g. "autonomous"
-	TriggerKind       string `json:"trigger,omitempty"`     // e.g. "webhook"
+	TriggerKind       string `json:"trigger,omitempty"`            // e.g. "webhook", "routine"
+	RoutineID         string `json:"routine_id,omitempty"`
+	AllowSandboxExec  bool   `json:"allow_sandbox_exec,omitempty"`
 	WebhookDeliveryID string `json:"webhook_delivery_id,omitempty"`
 }
 
@@ -157,6 +160,14 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		}
 	}
 
+	if in.TriggerKind == "routine" {
+		ctx = workspace.WithRoutineExecution(ctx, in.AllowSandboxExec)
+		defer func() {
+			cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			_ = workspace.DefaultManager(q).CloseChatSession(cleanupCtx, in.SessionID, run.UserID, true, "routine_completed")
+		}()
+	}
 	ctx, usageAcc := llmgateway.WithUsageAccumulator(ctx)
 	result, err := Run(ctx, q, agent, Options{
 		SessionID:  in.SessionID,

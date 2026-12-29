@@ -256,6 +256,8 @@ services:
       GRATIA_AGENT_SANDBOX_ROOT: ${GRATIA_AGENT_SANDBOX_ROOT:-/var/lib/gratiamesh/agent-sandboxes}
       GRATIA_AGENT_SANDBOX_DOCKER_NETWORK: gratiamesh_agent_sandbox_web
       GRATIA_AGENT_SANDBOX_PROXY_URL: ${GRATIA_AGENT_SANDBOX_PROXY_URL:-http://egress-proxy:3128}
+      GRATIA_AGENT_SANDBOX_DOCKER_RUNTIME: ${GRATIA_AGENT_SANDBOX_DOCKER_RUNTIME:-}
+      GRATIA_AGENT_SANDBOX_RUNTIME_FALLBACK: ${GRATIA_AGENT_SANDBOX_RUNTIME_FALLBACK:-true}
       GRATIA_MCP_GO_IMAGE: ${GRATIA_MCP_GO_IMAGE:-docker.io/guestbyte/gratiamesh:mcp-go}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/health >/dev/null 2>&1 || exit 1"]

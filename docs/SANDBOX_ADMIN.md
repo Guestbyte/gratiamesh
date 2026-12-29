@@ -387,3 +387,56 @@ In addition to admin-authored MCP runner sandboxes, GratiaMesh supports ephemera
 - Admin settings support `daily_active_minutes` (default 120), `max_persistent_bytes_per_user` (default 512 MB), per-RBAC-role overrides (`role_quotas`), and optional `pricing` (`currency`, `per_hour`, `per_gb_month`).
 - Usage and estimated costs appear in `Build → Sandboxes → Entornos de agentes` (by user and by agent) and in `GET /api/v1/metrics/costs` under `sandbox_costs` (separate from LLM costs).
 - Low-cardinality Prometheus counters: `gratiamesh_agent_sandbox_egress_total{decision}`, `gratiamesh_agent_sandbox_active_seconds_total`, and `gratiamesh_agent_sandbox_quota_exceeded_total{kind}`.
+
+---
+
+## Phase 3 — gVisor (`runsc`), Custom Image Templates, Scheduled Routines, and Vault Git Proxy (Docker)
+
+### 1. gVisor (`runsc`) OCI Runtime Isolation
+- `sandbox-operator` supports `GRATIA_AGENT_SANDBOX_DOCKER_RUNTIME=runsc` (empty = default `runc`) and `GRATIA_AGENT_SANDBOX_RUNTIME_FALLBACK=true|false` (default `true`).
+- On container create and via `GET /v1/workspaces/health` (surfaced as `oci_runtime` in `GET /api/v1/admin/agent-sandboxes`), the operator inspects Docker's registered runtimes (`docker info`):
+  - If `runsc` is present: containers start with `HostConfig.Runtime = "runsc"` and label `gratiamesh.agent-sandbox.oci-runtime=runsc`.
+  - If `runsc` is missing and fallback is `true`: logs a warning, starts with default `runc`, and reports `fallback_active: true`.
+  - If `runsc` is missing and fallback is `false`: fails closed with a clear error listing available host runtimes.
+
+#### VPS Host Installation Steps for gVisor (Ubuntu/Debian, Docker only)
+Do **not** run on the host without explicit operator approval, because restarting Docker briefly interrupts running containers:
+1. Install official gVisor apt repository key and source:
+   ```bash
+   curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+   echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list > /dev/null
+   ```
+2. Install `runsc`:
+   ```bash
+   sudo apt-get update && sudo apt-get install -y runsc
+   ```
+3. Register `runsc` in `/etc/docker/daemon.json` (using `sudo runsc install` or merging `"runtimes": {"runsc": {"path": "/usr/bin/runsc"}}`).
+4. Restart Docker daemon (**impact:** brief downtime of all containers on the host while Docker restarts, typically 5–15 seconds):
+   ```bash
+   sudo systemctl restart docker
+   ```
+5. Verify on the host:
+   ```bash
+   docker info --format '{{json .Runtimes}}'
+   docker run --rm --runtime=runsc hello-world
+   ```
+6. Enable in Gratia Compose `.env` (`GRATIA_AGENT_SANDBOX_DOCKER_RUNTIME=runsc`, optionally `GRATIA_AGENT_SANDBOX_RUNTIME_FALLBACK=false` once verified) and recreate `sandbox-operator`.
+
+### 2. Custom Image Templates
+- Admins register custom templates in `PUT /api/v1/admin/agent-sandboxes/settings` via:
+  - `images`: map of template slug (`^[a-z0-9][a-z0-9_-]{0,31}$`) to validated Docker image reference (e.g. `{"python-ml": "ghcr.io/org/sandbox-ml:1.0"}`).
+  - `allowed_templates`: list of enabled slugs (e.g. `["default", "python-ml"]`).
+  - `template_descriptions`: optional human-readable descriptions per slug.
+- `ResolveImage` resolves custom templates from `images[template]` first (so `GRATIA_AGENT_SANDBOX_IMAGE` only overrides `default`).
+- `GET /api/v1/admin/agent-sandboxes` returns `templates` (`name`, `image`, `description`, `allowed`).
+
+### 3. Sandboxes from Scheduled Agent Routines
+- Migration `00142_agent_routines.sql` adds `gratia.agent_routines` with presets `15m|1h|6h|24h` and explicit `allow_sandbox_exec` opt-in (requires `sandboxes.agent_enable`).
+- Admin API: `GET/POST /api/v1/admin/agent-routines`, `PUT/DELETE /api/v1/admin/agent-routines/{id}`, `POST /api/v1/admin/agent-routines/{id}/run-now`.
+- Ticker `jobs.ScheduleAgentRoutinesEvery` (advisory-locked, 60s interval) creates a dedicated `chat_sessions` row and enqueues `AgentRunJob` with `trigger="routine"`.
+- Headless safety: `DecisionBlock` commands remain blocked; `DecisionApprove` commands never park indefinitely in HITL (auto-approved only when `allow_sandbox_exec=true` and agent `approval_mode=balanced`); ephemeral sandbox sessions are automatically closed when the routine run finishes.
+
+### 4. Vault Proxy for Private Git Clones (HTTPS)
+- Agents with `network.mode="internet"` can configure `sandbox_config.git_vault_bindings` (`host`, `vault_secret_id`, optional `username`, `allowed_prefixes`, `allow_push` default `false`). Changing bindings requires `sandboxes.agent_enable`.
+- On session start, `workspace.Manager` resolves each `vault_secret_id` fail-closed via `vaultresolve.OpenRef`, pushes ephemeral in-memory rules to `egress-proxy` (`PUT /v1/vault-sessions/{session_id}`), and injects only an ephemeral per-session proxy token via `GIT_CONFIG_COUNT` (`url.http://sess-<id>:<token>@egress-proxy:3128/vault-git/<host>/.insteadOf=https://<host>/`) + `GIT_TERMINAL_PROMPT=0`.
+- **Zero Vault credentials enter the sandbox.** `egress-proxy` restricts `/vault-git/<host>/...` strictly to Git Smart HTTP endpoints (read-only `git-upload-pack` unless `allow_push=true`), enforces allowlist + SSRF IP pinning, blocks cross-host redirects, redacts secrets from errors, and revokes rules immediately on session close (`DELETE /v1/vault-sessions/{session_id}`).

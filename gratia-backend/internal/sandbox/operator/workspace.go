@@ -22,6 +22,7 @@ const (
 	LabelAgentSessionID  = "gratiamesh.agent-sandbox.session-id"
 	LabelAgentSlot              = "gratiamesh.agent-sandbox.slot"
 	LabelAgentNetwork           = "gratiamesh.agent-sandbox.network"
+	LabelAgentOCIRuntime        = "gratiamesh.agent-sandbox.oci-runtime"
 	K8sLabelAgentSandbox        = "gratiamesh.io/agent-sandbox"
 	K8sLabelAgentSandboxNetwork = "gratiamesh.io/agent-sandbox-network"
 
@@ -40,7 +41,9 @@ type WorkspaceCreateInput struct {
 	ProxyURL    string `json:"proxy_url,omitempty"`    // forward HTTP/CONNECT proxy URL when NetworkMode == "internet"
 	CPULimit    string `json:"cpu_limit,omitempty"`
 	MemoryLimit string `json:"memory_limit,omitempty"`
-	TTLSeconds  int    `json:"ttl_seconds,omitempty"`
+	TTLSeconds      int      `json:"ttl_seconds,omitempty"`
+	VaultGitHosts   []string `json:"vault_git_hosts,omitempty"`
+	VaultProxyToken string   `json:"vault_proxy_token,omitempty"`
 }
 
 // WorkspaceExecInput describes one command execution inside a workspace.
@@ -98,6 +101,22 @@ var ErrSnapshotTooLarge = errors.New("workspace snapshot exceeds maximum allowed
 
 // ErrPersistenceDockerOnly is returned on non-Docker runtimes when persistent snapshots are requested.
 var ErrPersistenceDockerOnly = errors.New("persistent workspace snapshots are only supported on Docker runtime")
+
+// WorkspaceRuntimeHealth reports host OCI runtime isolation status (e.g. gVisor runsc).
+type WorkspaceRuntimeHealth struct {
+	RequestedRuntime  string   `json:"requested_runtime"`
+	EffectiveRuntime  string   `json:"effective_runtime"`
+	GVisorAvailable   bool     `json:"gvisor_available"`
+	FallbackActive    bool     `json:"fallback_active"`
+	FallbackAllowed   bool     `json:"fallback_allowed"`
+	AvailableRuntimes []string `json:"available_runtimes,omitempty"`
+	Error             string   `json:"error,omitempty"`
+}
+
+// WorkspaceHealthChecker is an optional extension on WorkspaceRuntime for OCI runtime inspection.
+type WorkspaceHealthChecker interface {
+	RuntimeHealth(ctx context.Context) WorkspaceRuntimeHealth
+}
 
 // WorkspaceStats holds approximate resource usage sampled from the container runtime.
 type WorkspaceStats struct {

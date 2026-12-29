@@ -204,3 +204,11 @@ func (r *remoteWorkspaceRuntime) Stats(ctx context.Context, runtimeID string) (W
 	}
 	return out, nil
 }
+
+func (r *remoteWorkspaceRuntime) RuntimeHealth(ctx context.Context) WorkspaceRuntimeHealth {
+	var out WorkspaceRuntimeHealth
+	if err := r.doJSON(ctx, http.MethodGet, "/v1/workspaces/health", 10*time.Second, nil, &out); err != nil {
+		return WorkspaceRuntimeHealth{Error: err.Error()}
+	}
+	return out
+}

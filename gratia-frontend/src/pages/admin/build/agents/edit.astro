@@ -306,7 +306,9 @@ export const prerender = true;
               <label class="g2-field">
                 <span class="g2-field__label" x-text="t('agents.sandboxTemplate', 'Imagen')"></span>
                 <select x-model="form.sandboxTemplate" class="g2-input g2-input--select" @change="checkDirty()" data-testid="v2-agent-edit-sandbox-template">
-                  <option value="default">Estándar mínima (Bash, Python 3 + pip, Git)</option>
+                  <template x-for="tpl in sandboxTemplates" :key="tpl.name">
+                    <option :value="tpl.name" x-text="tpl.description ? (tpl.name + ' — ' + tpl.description) : tpl.name"></option>
+                  </template>
                 </select>
               </label>
               <label class="g2-field">

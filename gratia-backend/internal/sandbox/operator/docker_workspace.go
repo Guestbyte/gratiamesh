@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"net/url"
@@ -32,12 +34,16 @@ const (
 	defaultAgentSandboxBridgeIface = "br-gratia-asb"
 	envAgentSandboxProxyURL        = "GRATIA_AGENT_SANDBOX_PROXY_URL"
 	defaultAgentSandboxProxyURL    = "http://egress-proxy:3128"
+	envAgentSandboxDockerRuntime   = "GRATIA_AGENT_SANDBOX_DOCKER_RUNTIME"
+	envAgentSandboxRuntimeFallback = "GRATIA_AGENT_SANDBOX_RUNTIME_FALLBACK"
 )
 
 type dockerWorkspaceRuntime struct {
-	cli        *client.Client
-	root       string
-	webNetwork string
+	cli             *client.Client
+	root            string
+	webNetwork      string
+	ociRuntime      string
+	runtimeFallback bool
 }
 
 // NewDockerWorkspaceRuntimeFromEnv connects to the local Docker daemon (used inside sandbox-operator).
@@ -54,7 +60,9 @@ func NewDockerWorkspaceRuntimeFromEnv() (WorkspaceRuntime, error) {
 	if webNet == "" {
 		webNet = defaultAgentSandboxDockerNet
 	}
-	return &dockerWorkspaceRuntime{cli: cli, root: root, webNetwork: webNet}, nil
+	ociRuntime := strings.TrimSpace(os.Getenv(envAgentSandboxDockerRuntime))
+	fallback := parseBoolDefaultTrue(os.Getenv(envAgentSandboxRuntimeFallback))
+	return &dockerWorkspaceRuntime{cli: cli, root: root, webNetwork: webNet, ociRuntime: ociRuntime, runtimeFallback: fallback}, nil
 }
 
 func (d *dockerWorkspaceRuntime) ensureInternetNetwork(ctx context.Context) error {
@@ -193,10 +201,18 @@ func (d *dockerWorkspaceRuntime) Create(ctx context.Context, in WorkspaceCreateI
 			return "", err
 		}
 	}
+	effectiveRT, rtHealth, rtErr := d.resolveOCIRuntime(ctx)
+	if rtErr != nil {
+		return "", rtErr
+	}
+	if rtHealth.FallbackActive {
+		log.Printf("[sandbox-operator] WARNING: requested OCI runtime %q not found on host (available: %v); falling back to default runtime", rtHealth.RequestedRuntime, rtHealth.AvailableRuntimes)
+	}
 	cfg, hostCfg, netCfg, err := buildDockerWorkspaceSpec(in, wsDir, dataDir, d.webNetwork)
 	if err != nil {
 		return "", err
 	}
+	applyDockerOCIRuntime(cfg, hostCfg, effectiveRT)
 	name := "gratia-agent-" + sanitizeCommandID(in.SessionID)
 	_ = d.cli.ContainerRemove(ctx, name, container.RemoveOptions{Force: true})
 
@@ -665,14 +681,19 @@ func buildDockerWorkspaceSpec(in WorkspaceCreateInput, wsDir, dataDir, webNetwor
 		hostCfg.NetworkMode = container.NetworkMode(webNetwork)
 		proxyURL := resolveWorkspaceProxyURL(in.ProxyURL, in.SessionID)
 		if proxyURL != "" {
+			noProxy := "localhost,127.0.0.1"
+			if pu, perr := url.Parse(proxyURL); perr == nil && pu.Hostname() != "" {
+				noProxy += "," + pu.Hostname()
+			}
 			cfg.Env = append(cfg.Env,
 				"HTTP_PROXY="+proxyURL,
 				"HTTPS_PROXY="+proxyURL,
 				"http_proxy="+proxyURL,
 				"https_proxy="+proxyURL,
-				"NO_PROXY=localhost,127.0.0.1",
-				"no_proxy=localhost,127.0.0.1",
+				"NO_PROXY="+noProxy,
+				"no_proxy="+noProxy,
 			)
+			cfg.Env = append(cfg.Env, buildVaultGitEnvVars(proxyURL, in.SessionID, in.VaultProxyToken, in.VaultGitHosts)...)
 		}
 		netCfg = &network.NetworkingConfig{
 			EndpointsConfig: map[string]*network.EndpointSettings{
@@ -803,4 +824,126 @@ func (d *dockerWorkspaceRuntime) Stats(ctx context.Context, runtimeID string) (W
 		CPUSeconds:      float64(st.CPUStats.CPUUsage.TotalUsage) / 1e9,
 		PeakMemoryBytes: int64(peak),
 	}, nil
+}
+
+func parseBoolDefaultTrue(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return true
+	}
+}
+
+func evaluateOCIRuntime(requested string, fallbackAllowed bool, available map[string]struct{}) (string, WorkspaceRuntimeHealth, error) {
+	req := strings.TrimSpace(requested)
+	names := make([]string, 0, len(available))
+	for k := range available {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	_, hasGVisor := available["runsc"]
+	health := WorkspaceRuntimeHealth{
+		RequestedRuntime:  req,
+		EffectiveRuntime:  req,
+		GVisorAvailable:   hasGVisor,
+		FallbackAllowed:   fallbackAllowed,
+		AvailableRuntimes: names,
+	}
+	if req == "" {
+		health.EffectiveRuntime = "runc"
+		return "", health, nil
+	}
+	if _, ok := available[req]; ok {
+		return req, health, nil
+	}
+	if fallbackAllowed {
+		health.EffectiveRuntime = "runc"
+		health.FallbackActive = true
+		return "", health, nil
+	}
+	err := fmt.Errorf("configured docker runtime %q is not installed on host (available: %s)", req, strings.Join(names, ", "))
+	health.EffectiveRuntime = ""
+	health.Error = err.Error()
+	return "", health, err
+}
+
+func (d *dockerWorkspaceRuntime) resolveOCIRuntime(ctx context.Context) (string, WorkspaceRuntimeHealth, error) {
+	info, err := d.cli.Info(ctx)
+	if err != nil {
+		if d.ociRuntime == "" {
+			return "", WorkspaceRuntimeHealth{EffectiveRuntime: "runc", FallbackAllowed: d.runtimeFallback, Error: err.Error()}, nil
+		}
+		if d.runtimeFallback {
+			return "", WorkspaceRuntimeHealth{
+				RequestedRuntime: d.ociRuntime,
+				EffectiveRuntime: "runc",
+				FallbackActive:   true,
+				FallbackAllowed:  true,
+				Error:            err.Error(),
+			}, nil
+		}
+		return "", WorkspaceRuntimeHealth{RequestedRuntime: d.ociRuntime, FallbackAllowed: false, Error: err.Error()}, fmt.Errorf("inspect docker runtimes: %w", err)
+	}
+	avail := make(map[string]struct{}, len(info.Runtimes))
+	for k := range info.Runtimes {
+		avail[k] = struct{}{}
+	}
+	return evaluateOCIRuntime(d.ociRuntime, d.runtimeFallback, avail)
+}
+
+func (d *dockerWorkspaceRuntime) RuntimeHealth(ctx context.Context) WorkspaceRuntimeHealth {
+	_, health, _ := d.resolveOCIRuntime(ctx)
+	return health
+}
+
+func applyDockerOCIRuntime(cfg *container.Config, hostCfg *container.HostConfig, effectiveRuntime string) {
+	if effectiveRuntime == "" {
+		return
+	}
+	hostCfg.Runtime = effectiveRuntime
+	if cfg.Labels == nil {
+		cfg.Labels = map[string]string{}
+	}
+	cfg.Labels[LabelAgentOCIRuntime] = effectiveRuntime
+}
+
+// buildVaultGitEnvVars configures Git inside the sandbox to route HTTPS clones through
+// egress-proxy's /vault-git/<host>/ endpoint using only an ephemeral per-session proxy token.
+func buildVaultGitEnvVars(proxyURL, sessionID, vaultToken string, hosts []string) []string {
+	if len(hosts) == 0 || strings.TrimSpace(vaultToken) == "" || strings.TrimSpace(sessionID) == "" {
+		return nil
+	}
+	u, err := url.Parse(proxyURL)
+	if err != nil || u.Host == "" {
+		return nil
+	}
+	scheme := u.Scheme
+	if scheme == "" {
+		scheme = "http"
+	}
+	out := []string{"GIT_TERMINAL_PROMPT=0"}
+	idx := 0
+	for _, h := range hosts {
+		host := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(h), "."))
+		if host == "" {
+			continue
+		}
+		base := &url.URL{
+			Scheme: scheme,
+			User:   url.UserPassword("sess-"+strings.TrimSpace(sessionID), strings.TrimSpace(vaultToken)),
+			Host:   u.Host,
+			Path:   "/vault-git/" + host + "/",
+		}
+		out = append(out,
+			fmt.Sprintf("GIT_CONFIG_KEY_%d=url.%s.insteadOf", idx, base.String()),
+			fmt.Sprintf("GIT_CONFIG_VALUE_%d=https://%s/", idx, host),
+		)
+		idx++
+	}
+	if idx == 0 {
+		return nil
+	}
+	out = append(out, fmt.Sprintf("GIT_CONFIG_COUNT=%d", idx))
+	return out
 }

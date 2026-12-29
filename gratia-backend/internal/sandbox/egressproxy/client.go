@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -84,4 +85,55 @@ func (c *Client) DrainEvents(ctx context.Context) ([]Event, error) {
 		return nil, err
 	}
 	return out.Events, nil
+}
+
+// SetVaultSession pushes ephemeral Vault Git credential rules for one sandbox session.
+func (c *Client) SetVaultSession(ctx context.Context, sess VaultSession) error {
+	if c == nil || c.BaseURL == "" {
+		return fmt.Errorf("egress-proxy control URL is not configured")
+	}
+	body, err := json.Marshal(sess)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, c.BaseURL+"/v1/vault-sessions/"+url.PathEscape(sess.SessionID), bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if c.Token != "" {
+		req.Header.Set("X-Gratia-Operator-Token", c.Token)
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("egress-proxy set vault session failed: HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// DeleteVaultSession revokes ephemeral Vault Git credential rules when a sandbox session closes.
+func (c *Client) DeleteVaultSession(ctx context.Context, sessionID string) error {
+	if c == nil || c.BaseURL == "" || strings.TrimSpace(sessionID) == "" {
+		return nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.BaseURL+"/v1/vault-sessions/"+url.PathEscape(strings.TrimSpace(sessionID)), nil)
+	if err != nil {
+		return err
+	}
+	if c.Token != "" {
+		req.Header.Set("X-Gratia-Operator-Token", c.Token)
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("egress-proxy delete vault session failed: HTTP %d", resp.StatusCode)
+	}
+	return nil
 }

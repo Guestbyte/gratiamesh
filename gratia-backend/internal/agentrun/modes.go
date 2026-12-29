@@ -36,6 +36,14 @@ func approveTool(queries *db.Queries, agent db.GratiaAgent, runID, sessionID uui
 				metrics.IncAgentSandboxApproval(cfg.ApprovalMode, "blocked")
 				return fmt.Errorf("sandbox policy blocked %s: %s", name, reason)
 			case workspace.DecisionApprove:
+				if isRoutine, allowExec := workspace.RoutineExecutionFromContext(ctx); isRoutine {
+					if allowExec && cfg.ApprovalMode == workspace.ApprovalBalanced {
+						metrics.IncAgentSandboxApproval(cfg.ApprovalMode, "routine_auto")
+						return nil
+					}
+					metrics.IncAgentSandboxApproval(cfg.ApprovalMode, "blocked")
+					return fmt.Errorf("sandbox policy requires interactive approval for %s (%s); headless routines cannot park for HITL (use approval_mode=balanced with allow_sandbox_exec=true)", name, reason)
+				}
 				metrics.IncAgentSandboxApproval(cfg.ApprovalMode, "pending")
 				err := hitlgate.ParkMandatory(ctx, queries, agent, runID, name, "mutating", args, toolCallID, sessionID.String(), 15*time.Minute)
 				if hitlgate.IsParked(err) {

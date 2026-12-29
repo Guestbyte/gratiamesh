@@ -134,13 +134,16 @@ type Resolver interface {
 
 // Server is an HTTP/CONNECT forward proxy enforcing a domain allowlist and SSRF IP blocking.
 type Server struct {
-	mu        sync.RWMutex
-	allowlist []string
-	events    []Event
+	mu            sync.RWMutex
+	allowlist     []string
+	events        []Event
+	vaultSessions map[string]VaultSession
 
-	Resolver    Resolver
-	DialTimeout time.Duration
-	OnEvent     func(Event)
+	Resolver               Resolver
+	DialTimeout            time.Duration
+	OnEvent                func(Event)
+	VaultGitTransport      *http.Transport // test hook
+	VaultGitUpstreamScheme string          // test hook (defaults to "https")
 }
 
 // NewServer creates a Server with the given normalized allowlist (defaults to DefaultAllowlist if nil).
@@ -264,6 +267,10 @@ func writeDenied(w http.ResponseWriter, reason, msg string) {
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodConnect {
 		s.handleConnect(w, r)
+		return
+	}
+	if r.URL != nil && strings.HasPrefix(r.URL.Path, vaultGitPrefix) {
+		s.handleVaultGit(w, r)
 		return
 	}
 	s.handleHTTP(w, r)
@@ -450,6 +457,7 @@ func (s *Server) ControlHandler(token string) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"events": s.DrainEvents()})
 	})
+	s.registerVaultControlRoutes(mux, authCheck)
 	return mux
 }
 

@@ -464,9 +464,15 @@ func AdminListAgentSandboxes(w http.ResponseWriter, r *http.Request) {
 		snaps = []workspace.SnapshotRecord{}
 	}
 	usageSummary, _ := workspace.QueryUsageSummary(ctx, db.Pool, days, gs)
+	var ociRuntime any
+	if checker, ok := operator.DefaultWorkspace().(operator.WorkspaceHealthChecker); ok {
+		ociRuntime = checker.RuntimeHealth(ctx)
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"runtime_enabled": operator.DefaultWorkspace().Enabled(),
 		"runtime_name":    operator.DefaultWorkspace().RuntimeName(),
+		"oci_runtime":     ociRuntime,
+		"templates":       gs.AvailableTemplates(),
 		"active_count":    activeCount,
 		"settings":        gs,
 		"sessions":        items,
@@ -487,6 +493,10 @@ func AdminUpdateAgentSandboxSettings(w http.ResponseWriter, r *http.Request) {
 	mgr := workspace.DefaultManager(queries)
 	prev := mgr.LoadSettings(ctx)
 
+	if verr := workspace.ValidateGlobalSettings(&in); verr != nil {
+		httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+		return
+	}
 	if len(in.EgressAllowlist) > 0 {
 		normDomains, derr := egressproxy.NormalizeAllowlist(in.EgressAllowlist)
 		if derr != nil {

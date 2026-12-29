@@ -343,4 +343,29 @@ func (s *Server) registerSandboxRoutes(deps routeDeps) {
 		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
 		Responses: map[int]docs.Response{http.StatusOK: {Description: "Closed", Value: docs.GenericObject()}},
 	})
+	s.registerRoute(http.MethodGet, "/api/v1/admin/agent-routines", deps.withPerm("sandboxes.read")(http.HandlerFunc(handlers.AdminListAgentRoutines)), &docs.Route{
+		Summary: "List scheduled agent routines", Tags: []string{"Sandboxes"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Routines", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/admin/agent-routines", deps.withPerm("agents.write")(http.HandlerFunc(handlers.AdminCreateAgentRoutine)), &docs.Route{
+		Summary: "Create a scheduled agent routine", Tags: []string{"Sandboxes"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusCreated: {Description: "Created", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPut, "/api/v1/admin/agent-routines/{id}", deps.withPerm("agents.write")(http.HandlerFunc(handlers.AdminUpdateAgentRoutine)), &docs.Route{
+		Summary: "Update a scheduled agent routine", Tags: []string{"Sandboxes"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Updated", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodDelete, "/api/v1/admin/agent-routines/{id}", deps.withPerm("agents.write")(http.HandlerFunc(handlers.AdminDeleteAgentRoutine)), &docs.Route{
+		Summary: "Delete a scheduled agent routine", Tags: []string{"Sandboxes"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusOK: {Description: "Deleted", Value: docs.GenericObject()}},
+	})
+	s.registerRoute(http.MethodPost, "/api/v1/admin/agent-routines/{id}/run-now", deps.withPerm("agents.write")(http.HandlerFunc(handlers.AdminRunAgentRoutineNow)), &docs.Route{
+		Summary: "Trigger a scheduled agent routine immediately", Tags: []string{"Sandboxes"},
+		Security: []openapi3.SecurityRequirement{docs.BearerRequirement()},
+		Responses: map[int]docs.Response{http.StatusAccepted: {Description: "Enqueued", Value: docs.GenericObject()}},
+	})
 }

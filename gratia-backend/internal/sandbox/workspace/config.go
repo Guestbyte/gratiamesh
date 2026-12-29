@@ -4,8 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
+	"regexp"
+	"sort"
 	"strings"
+
+	"github.com/google/uuid"
 
 	"gratia/internal/sandbox/egressproxy"
 )
@@ -48,7 +53,8 @@ type Config struct {
 	Network      NetworkConfig `json:"network,omitempty"`
 	ApprovalMode string        `json:"approval_mode,omitempty"`
 	Sources      SourcesConfig `json:"sources,omitempty"`
-	Limits       LimitsConfig  `json:"limits,omitempty"`
+	Limits           LimitsConfig      `json:"limits,omitempty"`
+	GitVaultBindings []GitVaultBinding `json:"git_vault_bindings,omitempty"`
 }
 
 type NetworkConfig struct {
@@ -60,6 +66,23 @@ type SourcesConfig struct {
 	MyDocuments    bool     `json:"my_documents"`
 	KnowledgeIDs   []string `json:"knowledge_ids,omitempty"`
 	DataProductIDs []string `json:"data_product_ids,omitempty"`
+}
+
+// GitVaultBinding binds a Git HTTPS host to a Gratia Vault secret injected by egress-proxy outside the sandbox.
+type GitVaultBinding struct {
+	Host            string   `json:"host"`
+	VaultSecretID   string   `json:"vault_secret_id"`
+	Username        string   `json:"username,omitempty"`
+	AllowedPrefixes []string `json:"allowed_prefixes,omitempty"`
+	AllowPush       bool     `json:"allow_push,omitempty"`
+}
+
+// TemplateInfo describes a registered sandbox image template for admin/agent UI.
+type TemplateInfo struct {
+	Name        string `json:"name"`
+	Image       string `json:"image"`
+	Description string `json:"description,omitempty"`
+	Allowed     bool   `json:"allowed"`
 }
 
 type LimitsConfig struct {
@@ -103,6 +126,7 @@ type GlobalSettings struct {
 	AllowedTemplates         []string          `json:"allowed_templates,omitempty"`
 	BlockedAgentIDs          []string          `json:"blocked_agent_ids,omitempty"`
 	Images                   map[string]string `json:"images,omitempty"`
+	TemplateDescriptions     map[string]string `json:"template_descriptions,omitempty"`
 }
 
 // DefaultGlobalSettings returns VPS-safe defaults (2 slots, 1/user, 0.5 CPU, 512 MB, 15m idle, 60m TTL, no internet).
@@ -173,6 +197,9 @@ func ParseGlobalSettings(raw []byte) GlobalSettings {
 	if gs.Images == nil {
 		gs.Images = map[string]string{}
 	}
+	if gs.TemplateDescriptions == nil {
+		gs.TemplateDescriptions = map[string]string{}
+	}
 	return gs
 }
 
@@ -205,8 +232,15 @@ func (g GlobalSettings) TemplateAllowed(tpl string) bool {
 	return false
 }
 
-// ResolveImage returns the container image for the sandbox (env override > global settings > default).
+// ResolveImage returns the container image for the sandbox.
+// Custom templates resolve from GlobalSettings.Images[template] first; "default" honors env override > Images["default"] > DefaultImage.
 func (g GlobalSettings) ResolveImage(tpl string) string {
+	nt := NormalizeTemplate(tpl)
+	if nt != TemplateDefault {
+		if v := strings.TrimSpace(g.Images[nt]); v != "" {
+			return v
+		}
+	}
 	for _, envKey := range []string{
 		"GRATIA_AGENT_SANDBOX_IMAGE",
 		"GRATIA_AGENT_SANDBOX_IMAGE_DEFAULT",
@@ -217,13 +251,109 @@ func (g GlobalSettings) ResolveImage(tpl string) string {
 			return v
 		}
 	}
-	nt := NormalizeTemplate(tpl)
 	for _, k := range []string{nt, tpl, TemplateDefault} {
 		if v := strings.TrimSpace(g.Images[k]); v != "" {
 			return v
 		}
 	}
 	return DefaultImage
+}
+
+var (
+	templateNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
+	imageRefRe     = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._/:@-]{1,254}$`)
+)
+
+// ValidateTemplateName validates and normalizes a sandbox image template slug.
+func ValidateTemplateName(name string) (string, error) {
+	n := NormalizeTemplate(strings.ToLower(strings.TrimSpace(name)))
+	if !templateNameRe.MatchString(n) {
+		return "", fmt.Errorf("invalid sandbox template name %q (use 1-32 lowercase letters, digits, - or _)", name)
+	}
+	return n, nil
+}
+
+// ValidateImageRef validates a Docker image reference for custom sandbox templates.
+func ValidateImageRef(img string) (string, error) {
+	s := strings.TrimSpace(img)
+	if s == "" || !imageRefRe.MatchString(s) || strings.Contains(s, "..") {
+		return "", fmt.Errorf("invalid sandbox image reference %q", img)
+	}
+	return s, nil
+}
+
+// ValidateGlobalSettings validates custom template definitions and image references on admin save.
+func ValidateGlobalSettings(gs *GlobalSettings) error {
+	if gs == nil {
+		return nil
+	}
+	cleanImages := make(map[string]string, len(gs.Images))
+	for k, v := range gs.Images {
+		name, err := ValidateTemplateName(k)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(v) == "" {
+			continue
+		}
+		img, err := ValidateImageRef(v)
+		if err != nil {
+			return fmt.Errorf("template %q: %w", name, err)
+		}
+		cleanImages[name] = img
+	}
+	gs.Images = cleanImages
+
+	cleanDescs := make(map[string]string, len(gs.TemplateDescriptions))
+	for k, v := range gs.TemplateDescriptions {
+		name, err := ValidateTemplateName(k)
+		if err != nil {
+			return err
+		}
+		if d := strings.TrimSpace(v); d != "" {
+			cleanDescs[name] = d
+		}
+	}
+	gs.TemplateDescriptions = cleanDescs
+
+	for _, t := range gs.AllowedTemplates {
+		name, err := ValidateTemplateName(t)
+		if err != nil {
+			return err
+		}
+		if name != TemplateDefault && gs.Images[name] == "" {
+			return fmt.Errorf("allowed template %q has no registered image", name)
+		}
+	}
+	return nil
+}
+
+// AvailableTemplates returns default plus all admin-registered custom templates in deterministic order.
+func (g GlobalSettings) AvailableTemplates() []TemplateInfo {
+	names := []string{TemplateDefault}
+	var custom []string
+	for k, v := range g.Images {
+		nt := NormalizeTemplate(k)
+		if nt != TemplateDefault && strings.TrimSpace(v) != "" {
+			custom = append(custom, nt)
+		}
+	}
+	sort.Strings(custom)
+	names = append(names, custom...)
+	out := make([]TemplateInfo, 0, len(names))
+	for _, n := range names {
+		desc := g.TemplateDescriptions[n]
+		if n == TemplateDefault && desc == "" {
+			desc = "Estándar mínima (Bash, Python 3 + pip, Git)"
+		}
+		out = append(out, TemplateInfo{
+			Name:        n,
+			Image:       g.ResolveImage(n),
+			Description: desc,
+			Allowed:     g.TemplateAllowed(n),
+		})
+	}
+	return out
 }
 
 // ParseConfig decodes agents.sandbox_config with defaults and legacy template aliases normalized.
@@ -273,7 +403,12 @@ func ValidateConfig(cfg *Config, gs GlobalSettings) error {
 	}
 	cfg.Template = NormalizeTemplate(cfg.Template)
 	if cfg.Template != TemplateDefault {
-		return fmt.Errorf("unsupported sandbox template %q (supported: default)", cfg.Template)
+		if _, err := ValidateTemplateName(cfg.Template); err != nil {
+			return err
+		}
+		if strings.TrimSpace(gs.Images[cfg.Template]) == "" {
+			return fmt.Errorf("unsupported sandbox template %q (register it in global sandbox settings first)", cfg.Template)
+		}
 	}
 	if cfg.Enabled && !gs.TemplateAllowed(cfg.Template) {
 		return fmt.Errorf("sandbox template %q is disabled by platform policy", cfg.Template)
@@ -315,6 +450,9 @@ func ValidateConfig(cfg *Config, gs GlobalSettings) error {
 	if cfg.Limits.IdleMinutes > gs.DefaultIdleMinutes {
 		cfg.Limits.IdleMinutes = gs.DefaultIdleMinutes
 	}
+	if err := validateGitVaultBindings(cfg); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -354,6 +492,9 @@ func ExpandsPermissions(prev, next Config) bool {
 	if prev.Lifecycle != LifecyclePersistent && next.Lifecycle == LifecyclePersistent {
 		return true
 	}
+	if !gitVaultBindingsEqual(prev.GitVaultBindings, next.GitVaultBindings) {
+		return true
+	}
 	if (!prev.Sources.Attachments && next.Sources.Attachments) ||
 		(!prev.Sources.MyDocuments && next.Sources.MyDocuments) ||
 		len(next.Sources.KnowledgeIDs) > len(prev.Sources.KnowledgeIDs) ||
@@ -361,4 +502,46 @@ func ExpandsPermissions(prev, next Config) bool {
 		return true
 	}
 	return false
+}
+
+func validateGitVaultBindings(cfg *Config) error {
+	if len(cfg.GitVaultBindings) == 0 {
+		return nil
+	}
+	if cfg.Network.Mode != NetworkModeInternet {
+		return fmt.Errorf("git_vault_bindings requires sandbox network.mode = 'internet'")
+	}
+	if len(cfg.GitVaultBindings) > 5 {
+		return fmt.Errorf("at most 5 git_vault_bindings are allowed per agent")
+	}
+	seen := make(map[string]bool, len(cfg.GitVaultBindings))
+	for i := range cfg.GitVaultBindings {
+		b := &cfg.GitVaultBindings[i]
+		b.Host = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(b.Host), "."))
+		if b.Host == "" || net.ParseIP(b.Host) != nil || strings.ContainsAny(b.Host, "/:@ \t\r\n*") || !strings.Contains(b.Host, ".") {
+			return fmt.Errorf("invalid git_vault_bindings host %q", b.Host)
+		}
+		if seen[b.Host] {
+			return fmt.Errorf("duplicate git_vault_bindings host %q", b.Host)
+		}
+		seen[b.Host] = true
+		b.VaultSecretID = strings.TrimSpace(b.VaultSecretID)
+		if _, err := uuid.Parse(b.VaultSecretID); err != nil {
+			return fmt.Errorf("git_vault_bindings[%s]: invalid vault_secret_id", b.Host)
+		}
+		b.Username = strings.TrimSpace(b.Username)
+		if b.Username == "" {
+			b.Username = "x-access-token"
+		}
+	}
+	return nil
+}
+
+func gitVaultBindingsEqual(a, b []GitVaultBinding) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	ab, _ := json.Marshal(a)
+	bb, _ := json.Marshal(b)
+	return string(ab) == string(bb)
 }

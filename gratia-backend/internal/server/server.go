@@ -281,4 +281,5 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	jobs.ScheduleConfigExportEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleEvalSuitesEvery(ctx, queries, 60*time.Second)
 	jobs.ScheduleQualityCheckEvery(ctx, queries, 15*time.Minute)
+	jobs.ScheduleAgentRoutinesEvery(ctx, queries, 60*time.Second)
 }

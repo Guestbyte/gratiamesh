@@ -2,6 +2,8 @@ package workspace
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +20,7 @@ import (
 	"gratia/internal/sandbox/egressproxy"
 	"gratia/internal/sandbox/operator"
 	"gratia/internal/storage"
+	"gratia/internal/vaultresolve"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -229,18 +232,39 @@ func (m *Manager) EnsureSession(
 		return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("create sandbox session row: %w", err)
 	}
 
+	var vaultGitHosts []string
+	var vaultProxyToken string
+	if cfg.Network.Mode == NetworkModeInternet && len(cfg.GitVaultBindings) > 0 {
+		hosts, tok, verr := m.bindVaultGitSession(ctx, sess.ID, agent, cfg.GitVaultBindings, expiresAt)
+		if verr != nil {
+			_ = m.Queries.CloseAgentSandboxSession(ctx, db.CloseAgentSandboxSessionParams{
+				ID:          sess.ID,
+				Status:      "failed",
+				CloseReason: pgtype.Text{String: truncateStr(verr.Error(), 240), Valid: true},
+			})
+			return db.GratiaAgentSandboxSession{}, gs, cfg, verr
+		}
+		vaultGitHosts = hosts
+		vaultProxyToken = tok
+	}
+
 	img := gs.ResolveImage(cfg.Template)
 	runtimeID, err := m.Runtime.Create(ctx, operator.WorkspaceCreateInput{
-		SessionID:   sess.ID.String(),
-		Template:    cfg.Template,
-		Image:       img,
-		Slot:        slot,
-		NetworkMode: cfg.Network.Mode,
-		CPULimit:    gs.CPULimit,
-		MemoryLimit: gs.MemoryLimit,
-		TTLSeconds:  gs.MaxTTLMinutes * 60,
+		SessionID:       sess.ID.String(),
+		Template:        cfg.Template,
+		Image:           img,
+		Slot:            slot,
+		NetworkMode:     cfg.Network.Mode,
+		CPULimit:        gs.CPULimit,
+		MemoryLimit:     gs.MemoryLimit,
+		TTLSeconds:      gs.MaxTTLMinutes * 60,
+		VaultGitHosts:   vaultGitHosts,
+		VaultProxyToken: vaultProxyToken,
 	})
 	if err != nil {
+		if m.EgressClient != nil && len(vaultGitHosts) > 0 {
+			_ = m.EgressClient.DeleteVaultSession(context.Background(), sess.ID.String())
+		}
 		_ = m.Queries.CloseAgentSandboxSession(ctx, db.CloseAgentSandboxSessionParams{
 			ID:          sess.ID,
 			Status:      "failed",
@@ -367,6 +391,60 @@ func (m *Manager) waitForSlot(ctx context.Context, userID uuid.UUID, gs GlobalSe
 
 // ExecCommand serializes a bash command inside the chat's sandbox, enforcing mandatory audit,
 // Activity runstep emission, metrics, and bounded output persistence.
+func (m *Manager) bindVaultGitSession(ctx context.Context, sessionID uuid.UUID, agent db.GratiaAgent, bindings []GitVaultBinding, expiresAt time.Time) ([]string, string, error) {
+	if m.EgressClient == nil {
+		return nil, "", fmt.Errorf("vault git proxy requires GRATIA_EGRESS_PROXY_CONTROL_URL")
+	}
+	tokBytes := make([]byte, 24)
+	if _, err := rand.Read(tokBytes); err != nil {
+		return nil, "", fmt.Errorf("generate vault proxy token: %w", err)
+	}
+	tok := hex.EncodeToString(tokBytes)
+	rules := make([]egressproxy.VaultGitRule, 0, len(bindings))
+	hosts := make([]string, 0, len(bindings))
+	secretIDs := make([]string, 0, len(bindings))
+	for _, b := range bindings {
+		secUUID, err := uuid.Parse(b.VaultSecretID)
+		if err != nil {
+			return nil, "", fmt.Errorf("vault git binding %s: invalid secret id", b.Host)
+		}
+		plain, ok, err := vaultresolve.OpenRef(ctx, m.Pool, uuid.NullUUID{UUID: secUUID, Valid: true})
+		if err != nil || !ok || plain == "" {
+			return nil, "", fmt.Errorf("vault git binding %s: failed to resolve Vault secret: %w", b.Host, err)
+		}
+		rules = append(rules, egressproxy.VaultGitRule{
+			Host:            b.Host,
+			Username:        b.Username,
+			Secret:          plain,
+			AllowedPrefixes: b.AllowedPrefixes,
+			AllowPush:       b.AllowPush,
+		})
+		hosts = append(hosts, b.Host)
+		secretIDs = append(secretIDs, secUUID.String())
+	}
+	if err := m.EgressClient.SetVaultSession(ctx, egressproxy.VaultSession{
+		SessionID: sessionID.String(),
+		Token:     tok,
+		Rules:     rules,
+		ExpiresAt: expiresAt,
+	}); err != nil {
+		return nil, "", fmt.Errorf("register vault git session on egress-proxy: %w", err)
+	}
+	audit.Record(ctx, m.Queries, audit.Event{
+		Action:       "agent_sandbox.vault_git_bound",
+		ResourceType: "agent_sandbox_session",
+		ResourceID:   sessionID.String(),
+		ResourceName: agent.Name,
+		Summary:      fmt.Sprintf("Bound Vault git proxy for %d host(s)", len(hosts)),
+		Detail: map[string]any{
+			"agent_id":         agent.ID.String(),
+			"hosts":            hosts,
+			"vault_secret_ids": secretIDs,
+		},
+	})
+	return hosts, tok, nil
+}
+
 func (m *Manager) ExecCommand(
 	ctx context.Context,
 	chatSessionID, userID, runID uuid.UUID,
@@ -632,6 +710,9 @@ func (m *Manager) destroySessionUnlocked(ctx context.Context, sess db.GratiaAgen
 	slot := 0
 	if sess.Slot.Valid {
 		slot = int(sess.Slot.Int32)
+	}
+	if m.EgressClient != nil {
+		_ = m.EgressClient.DeleteVaultSession(ctx, sess.ID.String())
 	}
 	if sess.RuntimeID.Valid && sess.RuntimeID.String != "" && m.Runtime.Enabled() {
 		if err := m.Runtime.Delete(ctx, sess.RuntimeID.String, slot); err != nil {

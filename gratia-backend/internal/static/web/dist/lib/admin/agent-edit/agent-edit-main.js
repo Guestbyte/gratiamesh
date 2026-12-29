@@ -59,6 +59,7 @@
         sqlConnections: [], requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', sandboxEnabled: false, sandboxTemplate: 'default', sandboxLifecycle: 'conversation', sandboxNetworkMode: 'none', sandboxApprovalMode: 'balanced', sandboxAttachments: true, sandboxMyDocuments: false, sandboxTimeoutSec: '120', sandboxIdleMin: '15', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
 
     sandboxInternetAllowed: false,
+    sandboxTemplates: [{ name: 'default', description: 'Estándar mínima (Bash, Python 3 + pip, Git)', allowed: true }],
     sandboxPrivateContextReasons() {
       const f = this.form || {};
       const out = [];
@@ -86,6 +87,9 @@
         if (r.ok) {
           const d = await r.json();
           this.sandboxInternetAllowed = !!(d && d.settings && d.settings.internet_enabled);
+          if (d && Array.isArray(d.templates) && d.templates.length) {
+            this.sandboxTemplates = d.templates.filter(function (tpl) { return tpl && tpl.allowed; });
+          }
         }
       } catch (_) {}
     },
