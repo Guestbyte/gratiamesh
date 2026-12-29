@@ -162,6 +162,11 @@ gratiamesh eval prompt-improve list|get|cancel|accept ID
 gratiamesh api GET /api/v1/app-settings   # inspect eval_hard_gate_enabled
 gratiamesh api PUT /api/v1/app-settings -d '{"eval_hard_gate_enabled":true}'
 # accept: applies best_prompt to agent (or --prompt / --cycle N)
+# Judges: exact_match, contains, not_contains (config.text), similarity,
+#   tool_called (config.tool), tool_not_called (config.tool), llm_adherence, llm_relevance, llm_custom.
+# Evidence: agent eval results store redacted response.evidence (tools, citations, knowledge_hits, quote_claims).
+# Comparison: eval_runs.comparison lists newly_failed and newly_passed cases (max 50 + total);
+#   prompt-improve automatically rejects any candidate with newly_failed > 0.
 ```
 
 ## Config export / import

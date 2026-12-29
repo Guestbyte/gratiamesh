@@ -2,7 +2,11 @@
 // Candidates run via eval target_snapshot overrides; agent/suite rows are never mutated.
 package promptimprove
 
-import "encoding/json"
+import (
+	"encoding/json"
+
+	"gratia/internal/eval"
+)
 
 const (
 	DefaultMaxCycles = 3
@@ -43,8 +47,9 @@ type CycleRecord struct {
 	JudgeSummary   map[string]any `json:"judge_summary,omitempty"`
 	Accepted       bool           `json:"accepted"`
 	Regression     bool           `json:"regression"`
-	Reason         string         `json:"reason,omitempty"`
-	Risks          []string       `json:"risks,omitempty"`
+	Reason         string               `json:"reason,omitempty"`
+	Risks          []string             `json:"risks,omitempty"`
+	NewlyFailed    *eval.CaseDiffBucket `json:"newly_failed,omitempty"`
 }
 
 // ResearchProposal is the structured researcher output.

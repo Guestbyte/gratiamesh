@@ -145,3 +145,47 @@ func TestNormalizeBudgets_Clamp(t *testing.T) {
 		t.Fatalf("timeout=%d", b.TimeoutPerCaseSec)
 	}
 }
+
+func TestNormalizeSuite_ToolAndNotContainsJudges(t *testing.T) {
+	mk := func(judges []eval.JudgeSpec) eval.SuiteInput {
+		return eval.SuiteInput{
+			Name:                   "Tool judge suite",
+			DatasetID:              "00000000-0000-0000-0000-000000000001",
+			PinnedDatasetVersionID: "00000000-0000-0000-0000-000000000002",
+			TargetKind:             "agent",
+			TargetAgentID:          "00000000-0000-0000-0000-000000000003",
+			Judges:                 judges,
+		}
+	}
+
+	// Unknown kind rejected.
+	bad := mk([]eval.JudgeSpec{{Kind: "unknown_kind"}})
+	if err := eval.NormalizeSuite(&bad); err == nil {
+		t.Fatal("expected error for unknown judge kind")
+	}
+
+	// tool_called without config.tool rejected.
+	noTool := mk([]eval.JudgeSpec{{Kind: eval.JudgeToolCalled}})
+	if err := eval.NormalizeSuite(&noTool); err == nil {
+		t.Fatal("expected error for tool_called without config.tool")
+	}
+
+	// Valid tool_called, tool_not_called, not_contains with auto-generated names.
+	ok := mk([]eval.JudgeSpec{
+		{Kind: eval.JudgeToolCalled, Required: true, Config: map[string]any{"tool": " lookup_definition "}},
+		{Kind: eval.JudgeToolNotCalled, Config: map[string]any{"tool": "execute_sql"}},
+		{Kind: eval.JudgeNotContains, Config: map[string]any{"text": "error"}},
+	})
+	if err := eval.NormalizeSuite(&ok); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if ok.Judges[0].Name != "tool_called:lookup_definition" {
+		t.Fatalf("auto name=%q", ok.Judges[0].Name)
+	}
+	if ok.Judges[1].Name != "tool_not_called:execute_sql" {
+		t.Fatalf("auto name=%q", ok.Judges[1].Name)
+	}
+	if ok.Judges[2].Name != "not_contains" {
+		t.Fatalf("auto name=%q", ok.Judges[2].Name)
+	}
+}

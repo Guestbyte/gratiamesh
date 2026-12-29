@@ -316,6 +316,32 @@
         </div>
       </div>
 
+      <!-- Per-case comparison diff vs baseline (newly failed / newly passed) -->
+      <div x-show="hasCaseDiff(detail)" class="g2-eval-detail-grid" style="margin-bottom:0.75rem" data-testid="v2-eval-runs-case-diff">
+        <div class="g2-eval-box" x-show="caseDiffOf(detail).newlyFailed.total > 0">
+          <span class="g2-eval-box__label" x-text="t('eval.newlyFailed', 'Empeoraron') + ' (' + caseDiffOf(detail).newlyFailed.total + ')'"></span>
+          <ul class="g2-list" style="margin:0.35rem 0 0;font-size:0.82rem">
+            <template x-for="item in caseDiffOf(detail).newlyFailed.cases" :key="'nf-' + item.row_id">
+              <li style="margin-bottom:0.2rem">
+                <span class="g2-badge g2-badge--danger" style="margin-right:0.35rem">fail</span>
+                <span x-text="item.query || ('#' + (item.row_id || '').slice(0, 8))"></span>
+              </li>
+            </template>
+          </ul>
+        </div>
+        <div class="g2-eval-box" x-show="caseDiffOf(detail).newlyPassed.total > 0">
+          <span class="g2-eval-box__label" x-text="t('eval.newlyPassed', 'Mejoraron') + ' (' + caseDiffOf(detail).newlyPassed.total + ')'"></span>
+          <ul class="g2-list" style="margin:0.35rem 0 0;font-size:0.82rem">
+            <template x-for="item in caseDiffOf(detail).newlyPassed.cases" :key="'np-' + item.row_id">
+              <li style="margin-bottom:0.2rem">
+                <span class="g2-badge g2-badge--success" style="margin-right:0.35rem">pass</span>
+                <span x-text="item.query || ('#' + (item.row_id || '').slice(0, 8))"></span>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </div>
+
       <!-- Results Filter & Search Toolbar -->
       <div class="g2-toolbar" data-testid="v2-eval-results-toolbar">
         <div class="g2-eval-seg" role="group" :aria-label="t('eval.filterResults', 'Filter results')">
@@ -414,6 +440,54 @@
                             <strong x-text="j.name"></strong>
                             <span class="g2-cell-mono" x-show="j.score !== ''" x-text="'score: ' + j.score"></span>
                             <span class="g2-cell-muted" x-show="j.reason" x-text="j.reason"></span>
+                          </div>
+                        </template>
+                      </div>
+                    </div>
+                    <div class="g2-eval-box g2-eval-box--full" x-show="!evidenceOf(r)" data-testid="v2-eval-result-no-evidence">
+                      <span class="g2-cell-muted" style="font-size:0.82rem" x-text="t('eval.noEvidence', 'Sin evidencia guardada (run anterior)')"></span>
+                    </div>
+                    <div class="g2-eval-box g2-eval-box--full" x-show="evidenceTools(r).length" data-testid="v2-eval-result-evidence-tools">
+                      <span class="g2-eval-box__label" x-text="t('eval.evidenceTools', 'Herramientas usadas') + ' (' + evidenceTools(r).length + ')'"></span>
+                      <div class="g2-eval-judge-detail">
+                        <template x-for="(tool, ti) in evidenceTools(r)" :key="r.id + '-ev-t-' + ti">
+                          <div style="margin-bottom:0.45rem">
+                            <div class="g2-eval-judge-detail__row">
+                              <strong x-text="tool.name || 'tool'"></strong>
+                              <span class="g2-cell-mono g2-cell-muted" x-show="tool.latency_ms != null" x-text="tool.latency_ms + ' ms'"></span>
+                            </div>
+                            <pre class="g2-eval-pre" x-show="tool.args" x-text="'args: ' + tool.args"></pre>
+                            <pre class="g2-eval-pre" x-show="tool.result" x-text="'result: ' + tool.result"></pre>
+                          </div>
+                        </template>
+                      </div>
+                    </div>
+                    <div class="g2-eval-box g2-eval-box--full" x-show="evidenceCitations(r).length || evidenceKnowledgeHits(r).length" data-testid="v2-eval-result-evidence-citations">
+                      <span class="g2-eval-box__label" x-text="t('eval.evidenceCitations', 'Fragmentos y conocimiento')"></span>
+                      <div class="g2-eval-judge-detail">
+                        <template x-for="(c, ci) in evidenceCitations(r)" :key="r.id + '-ev-c-' + ci">
+                          <div style="margin-bottom:0.35rem">
+                            <strong x-text="c.file_name || c.source_uri || c.chunk_id || 'citation'"></strong>
+                            <span class="g2-cell-mono g2-cell-muted" x-show="c.score != null" x-text="' (' + Number(c.score).toFixed(2) + ')'"></span>
+                            <pre class="g2-eval-pre" x-show="c.snippet" x-text="c.snippet"></pre>
+                          </div>
+                        </template>
+                        <template x-for="(kh, ki) in evidenceKnowledgeHits(r)" :key="r.id + '-ev-kh-' + ki">
+                          <div class="g2-eval-judge-detail__row">
+                            <span class="g2-badge g2-badge--neutral" x-text="kh.Via || 'rag'"></span>
+                            <span class="g2-cell-mono" x-text="kh.ID || '—'"></span>
+                            <span class="g2-cell-muted" x-text="(kh.Chunks ?? 0) + ' chunks · score ' + Number(kh.BestScore || 0).toFixed(2)"></span>
+                          </div>
+                        </template>
+                      </div>
+                    </div>
+                    <div class="g2-eval-box g2-eval-box--full" x-show="evidenceQuoteClaims(r).length" data-testid="v2-eval-result-evidence-quotes">
+                      <span class="g2-eval-box__label" x-text="t('eval.evidenceQuotes', 'Citas literales verificadas')"></span>
+                      <div class="g2-eval-judge-detail">
+                        <template x-for="(q, qi) in evidenceQuoteClaims(r)" :key="r.id + '-ev-q-' + qi">
+                          <div class="g2-eval-judge-detail__row">
+                            <span class="g2-badge" :class="q.verified ? 'g2-badge--success' : 'g2-badge--warn'" x-text="q.verified ? 'verified' : 'unverified'"></span>
+                            <span x-text="q.quote"></span>
                           </div>
                         </template>
                       </div>
@@ -642,6 +716,39 @@
         },
         summaryOf(row) { return this.parseJson(row?.summary); },
         comparisonOf(row) { return this.parseJson(row?.comparison); },
+        caseDiffOf(row) {
+          const c = this.comparisonOf(row) || {};
+          const nf = c.newly_failed && typeof c.newly_failed === 'object' ? c.newly_failed : { total: 0, cases: [] };
+          const np = c.newly_passed && typeof c.newly_passed === 'object' ? c.newly_passed : { total: 0, cases: [] };
+          return {
+            newlyFailed: { total: Number(nf.total || 0), cases: Array.isArray(nf.cases) ? nf.cases : [] },
+            newlyPassed: { total: Number(np.total || 0), cases: Array.isArray(np.cases) ? np.cases : [] },
+          };
+        },
+        hasCaseDiff(row) {
+          const d = this.caseDiffOf(row);
+          return d.newlyFailed.total > 0 || d.newlyPassed.total > 0;
+        },
+        evidenceOf(r) {
+          const resp = this.parseJson(r?.response);
+          return (resp && resp.evidence && typeof resp.evidence === 'object') ? resp.evidence : null;
+        },
+        evidenceTools(r) {
+          const ev = this.evidenceOf(r);
+          return Array.isArray(ev?.tools) ? ev.tools : [];
+        },
+        evidenceCitations(r) {
+          const ev = this.evidenceOf(r);
+          return Array.isArray(ev?.citations) ? ev.citations : [];
+        },
+        evidenceKnowledgeHits(r) {
+          const ev = this.evidenceOf(r);
+          return Array.isArray(ev?.knowledge_hits) ? ev.knowledge_hits : [];
+        },
+        evidenceQuoteClaims(r) {
+          const ev = this.evidenceOf(r);
+          return Array.isArray(ev?.quote_claims) ? ev.quote_claims : [];
+        },
         hasComparison(row) {
           const c = this.comparisonOf(row);
           return !!(c && (c.baseline_pass_rate != null || c.delta_pp != null || c.pass_rate != null));

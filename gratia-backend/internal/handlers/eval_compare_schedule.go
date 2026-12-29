@@ -79,6 +79,9 @@ func CompareEvalRun(w http.ResponseWriter, r *http.Request) {
 	var th eval.ThresholdsSpec
 	_ = json.Unmarshal(suite.Thresholds, &th)
 	comp := eval.CompareSummaries(baseline.Summary, run.Summary, th)
+	if diff, derr := eval.DiffRuns(r.Context(), queries, baseline.ID, run.ID, run.DatasetVersionID); derr == nil {
+		eval.AttachCaseDiff(comp, diff)
+	}
 	compJSON, _ := json.Marshal(comp)
 	updated, err := queries.UpdateEvalRunComparison(r.Context(), db.UpdateEvalRunComparisonParams{
 		ID:            run.ID,

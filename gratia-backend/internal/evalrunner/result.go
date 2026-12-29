@@ -26,12 +26,20 @@ func finishCaseJudges(
 	cost float64,
 	out caseOutcome,
 ) caseOutcome {
+	var toolsExecuted []string
+	if trace != nil {
+		toolsExecuted = make([]string, 0, len(trace.ToolsExecuted))
+		for _, item := range trace.ToolsExecuted {
+			toolsExecuted = append(toolsExecuted, item.Name)
+		}
+	}
 	in := eval.JudgeCaseInput{
 		Query:            query,
 		ExpectedAnswer:   expectedAnswer,
 		ExpectedBehavior: expectedBehavior,
 		Response:         responseText,
 		Trace:            trace,
+		ToolsExecuted:    toolsExecuted,
 		AdherenceMin:     thresholds.AdherenceMin,
 	}
 	scores := eval.RunDeterministicJudges(judges, in)

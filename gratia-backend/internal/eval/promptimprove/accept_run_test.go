@@ -27,3 +27,20 @@ func TestResolveAcceptRunID_BestAndCycle(t *testing.T) {
 		t.Fatalf("missing cycle falls back to best: got %s", got)
 	}
 }
+
+func TestSummarizeResponseTrace_WithAndWithoutEvidence(t *testing.T) {
+	// Legacy response without evidence still works cleanly.
+	legacy := []byte(`{"content":"ok","trace":{"tools_executed":[{"name":"search_knowledge","ok":true}]}}`)
+	if got := summarizeResponseTrace(legacy); got != "tools: search_knowledge(ok)" {
+		t.Fatalf("legacy trace=%q", got)
+	}
+	// Response with evidence includes tools + cited docs.
+	withEv := []byte(`{"content":"ok","trace":{"tools_executed":[{"name":"lookup_definition","ok":false}]},"evidence":{"citations":[{"file_name":"politica.pdf"},{"file_name":"politica.pdf"},{"source_uri":"doc://2"}]}}`)
+	if got := summarizeResponseTrace(withEv); got != "tools: lookup_definition(err) | docs: politica.pdf, doc://2" {
+		t.Fatalf("evidence trace=%q", got)
+	}
+	// Empty/invalid JSON returns empty without error.
+	if got := summarizeResponseTrace([]byte(`{"content":"bare"}`)); got != "" {
+		t.Fatalf("bare trace=%q", got)
+	}
+}

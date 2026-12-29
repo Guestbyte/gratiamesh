@@ -204,6 +204,9 @@ func actionCompareEvalRun(ctx context.Context, queries *db.Queries, args json.Ra
 	var th eval.ThresholdsSpec
 	_ = json.Unmarshal(suite.Thresholds, &th)
 	comp := eval.CompareSummaries(baseline.Summary, run.Summary, th)
+	if diff, derr := eval.DiffRuns(ctx, queries, baseline.ID, run.ID, run.DatasetVersionID); derr == nil {
+		eval.AttachCaseDiff(comp, diff)
+	}
 	compJSON, _ := json.Marshal(comp)
 	updated, err := queries.UpdateEvalRunComparison(ctx, db.UpdateEvalRunComparisonParams{
 		ID:            run.ID,

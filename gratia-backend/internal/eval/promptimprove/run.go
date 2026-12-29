@@ -165,12 +165,24 @@ func (e *RunExecutor) Execute(ctx context.Context, improveID uuid.UUID) error {
 			return e.fail(ctx, improveID, fmt.Errorf("cycle %d wait: %w", i, err))
 		}
 		rate := passRateOf(run.Summary)
-		dec := Decide(bestPass, rate, thresholds)
+		var newlyFailed *eval.CaseDiffBucket
+		newlyFailedCount := 0
+		if bestRunID.Valid {
+			if diff, derr := eval.DiffRuns(ctx, q, bestRunID.UUID, run.ID, run.DatasetVersionID); derr == nil {
+				newlyFailedCount = diff.NewlyFailed.Total
+				if newlyFailedCount > 0 {
+					b := diff.NewlyFailed
+					newlyFailed = &b
+				}
+			}
+		}
+		dec := DecideWithDiff(bestPass, rate, thresholds, newlyFailedCount)
 		rec := CycleRecord{
 			Index: i, Strategy: prop.Strategy, Hypothesis: prop.Hypothesis,
 			ProposedPrompt: candidate, EvalRunID: run.ID.String(), PassRate: rate,
 			JudgeSummary: eval.JudgesFromSummary(run.Summary),
 			Accepted:     dec.Accepted, Regression: dec.Regression, Reason: dec.Reason, Risks: prop.Risks,
+			NewlyFailed:  newlyFailed,
 		}
 		if dec.Accepted {
 			bestPrompt = candidate
@@ -275,7 +287,7 @@ func (e *RunExecutor) failedCases(ctx context.Context, bestRun uuid.NullUUID) []
 		return nil
 	}
 	rows, err := e.Queries.ListEvalRunResults(ctx, db.ListEvalRunResultsParams{
-		RunID: bestRun.UUID, Limit: 20, Offset: 0,
+		RunID: bestRun.UUID, Limit: eval.MaxRowsPerVersion, Offset: 0,
 	})
 	if err != nil {
 		return nil
@@ -288,6 +300,7 @@ func (e *RunExecutor) failedCases(ctx context.Context, bestRun uuid.NullUUID) []
 		fc := FailedCase{
 			JudgeReason: firstJudgeReason(r.JudgeScores),
 			Response:    truncateRunes(extractResponseContent(r.Response), 1200),
+			Trace:       summarizeResponseTrace(r.Response),
 		}
 		if row, err := e.Queries.GetEvalDatasetRowByID(ctx, r.RowID); err == nil {
 			fc.Query = extractQuery(row.Input)
@@ -300,6 +313,79 @@ func (e *RunExecutor) failedCases(ctx context.Context, bestRun uuid.NullUUID) []
 		}
 	}
 	return out
+}
+
+// summarizeResponseTrace builds a compact (~600 rune) summary of tools and cited docs
+// from eval_run_results.response for the prompt-improve researcher.
+func summarizeResponseTrace(raw []byte) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var resp struct {
+		Trace *struct {
+			ToolsExecuted []struct {
+				Name  string `json:"name"`
+				OK    bool   `json:"ok"`
+				Error string `json:"error"`
+			} `json:"tools_executed"`
+		} `json:"trace"`
+		Evidence *struct {
+			Tools []struct {
+				Name   string `json:"name"`
+				Result string `json:"result"`
+			} `json:"tools"`
+			Citations []struct {
+				FileName  string `json:"file_name"`
+				SourceURI string `json:"source_uri"`
+			} `json:"citations"`
+		} `json:"evidence"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return ""
+	}
+	var parts []string
+	if resp.Trace != nil && len(resp.Trace.ToolsExecuted) > 0 {
+		tp := make([]string, 0, len(resp.Trace.ToolsExecuted))
+		for _, t := range resp.Trace.ToolsExecuted {
+			st := "ok"
+			if !t.OK {
+				st = "err"
+			}
+			tp = append(tp, t.Name+"("+st+")")
+		}
+		parts = append(parts, "tools: "+strings.Join(tp, ", "))
+	} else if resp.Evidence != nil && len(resp.Evidence.Tools) > 0 {
+		tp := make([]string, 0, len(resp.Evidence.Tools))
+		for _, t := range resp.Evidence.Tools {
+			tp = append(tp, t.Name)
+		}
+		parts = append(parts, "tools: "+strings.Join(tp, ", "))
+	}
+	if resp.Evidence != nil && len(resp.Evidence.Citations) > 0 {
+		seen := map[string]struct{}{}
+		docs := make([]string, 0, len(resp.Evidence.Citations))
+		for _, c := range resp.Evidence.Citations {
+			name := strings.TrimSpace(c.FileName)
+			if name == "" {
+				name = strings.TrimSpace(c.SourceURI)
+			}
+			if name == "" {
+				continue
+			}
+			if _, dup := seen[name]; dup {
+				continue
+			}
+			seen[name] = struct{}{}
+			docs = append(docs, name)
+		}
+		if len(docs) > 0 {
+			parts = append(parts, "docs: "+strings.Join(docs, ", "))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return truncateRunes(strings.Join(parts, " | "), 600)
 }
 
 func firstJudgeReason(raw []byte) string {

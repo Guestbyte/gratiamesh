@@ -26,6 +26,43 @@ func JudgeCatalog() []JudgeCatalogEntry {
 			NeedsLLM:    false,
 		},
 		{
+			Kind:        JudgeNotContains,
+			Label:       "Not contains",
+			Description: "Response must NOT contain config.text (or expected_answer if config.text is omitted), case-insensitive.",
+			NeedsLLM:    false,
+			ConfigKeys:  []string{"text"},
+			Example: map[string]any{
+				"kind":   JudgeNotContains,
+				"name":   JudgeNotContains,
+				"config": map[string]any{"text": "no tengo información"},
+			},
+		},
+		{
+			Kind:        JudgeToolCalled,
+			Label:       "Tool called",
+			Description: "Passes when the agent executed config.tool at least once (case-insensitive).",
+			NeedsLLM:    false,
+			ConfigKeys:  []string{"tool"},
+			Example: map[string]any{
+				"kind":     JudgeToolCalled,
+				"name":     "tool_called:lookup_definition",
+				"required": true,
+				"config":   map[string]any{"tool": "lookup_definition"},
+			},
+		},
+		{
+			Kind:        JudgeToolNotCalled,
+			Label:       "Tool not called",
+			Description: "Passes when the agent did NOT execute config.tool (case-insensitive).",
+			NeedsLLM:    false,
+			ConfigKeys:  []string{"tool"},
+			Example: map[string]any{
+				"kind":   JudgeToolNotCalled,
+				"name":   "tool_not_called:execute_sql",
+				"config": map[string]any{"tool": "execute_sql"},
+			},
+		},
+		{
 			Kind:        JudgeSimilarity,
 			Label:       "Similarity",
 			Description: "Lexical Dice similarity ≥ 0.5 vs expected_answer.",

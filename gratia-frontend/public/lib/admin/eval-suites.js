@@ -1,5 +1,5 @@
     document.addEventListener('alpine:init', () => {
-      const JUDGE_KINDS = ['exact_match', 'contains', 'similarity', 'llm_adherence', 'llm_custom'];
+      const JUDGE_KINDS = ['exact_match', 'contains', 'not_contains', 'similarity', 'tool_called', 'tool_not_called', 'llm_adherence', 'llm_custom'];
 
       window.Alpine.data('g2EvalSuites', () => ({
         helpSec: null,
@@ -65,8 +65,11 @@
           name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
           use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '', target_llm_id: '',
           judge_llm_id: '', schedule_enabled: false, schedule_cron: '7d',
-          judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true, llm_custom: false },
+          judgeKinds: { exact_match: true, contains: true, not_contains: false, similarity: true, tool_called: false, tool_not_called: false, llm_adherence: true, llm_custom: false },
           customJudgePrompt: '',
+          toolCalledName: '',
+          toolNotCalledName: '',
+          notContainsText: '',
           thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
           budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
           notify: { enabled: false, on_threshold: true, on_regression: true, schedule_only: false, roles_str: 'admin', emails_str: '' },
@@ -90,8 +93,11 @@
             name: '', description: '', dataset_id: '', pinned_dataset_version_id: '',
             use_latest_dataset_version: true, target_kind: 'agent', target_agent_id: '', target_llm_id: '',
             judge_llm_id: '', schedule_enabled: false, schedule_cron: '7d',
-            judgeKinds: { exact_match: true, contains: true, similarity: true, llm_adherence: true, llm_custom: false },
+            judgeKinds: { exact_match: true, contains: true, not_contains: false, similarity: true, tool_called: false, tool_not_called: false, llm_adherence: true, llm_custom: false },
             customJudgePrompt: '',
+            toolCalledName: '',
+            toolNotCalledName: '',
+            notContainsText: '',
             thresholds: { pass_rate_min: 0, adherence_min: 4, regression_delta_pp: 5 },
             budgets: { concurrency: 3, max_cost_usd: 10, timeout_per_case_sec: 120 },
             notify: { enabled: false, on_threshold: true, on_regression: true, schedule_only: false, roles_str: 'admin', emails_str: '' },
@@ -206,7 +212,7 @@
           return v == null || v === '' ? '—' : String(v);
         },
         judgeKindsFrom(raw) {
-          const kinds = { exact_match: false, contains: false, similarity: false, llm_adherence: false, llm_custom: false };
+          const kinds = { exact_match: false, contains: false, not_contains: false, similarity: false, tool_called: false, tool_not_called: false, llm_adherence: false, llm_custom: false };
           const arr = this.parseJson(raw);
           if (Array.isArray(arr) && arr.length) {
             arr.forEach((j) => {
@@ -215,14 +221,17 @@
             });
             return kinds;
           }
-          return { exact_match: true, contains: true, similarity: true, llm_adherence: true, llm_custom: false };
+          return { exact_match: true, contains: true, not_contains: false, similarity: true, tool_called: false, tool_not_called: false, llm_adherence: true, llm_custom: false };
         },
-        customJudgePromptFrom(raw) {
+        judgeConfigFrom(raw, kind, key) {
           const arr = this.parseJson(raw);
           if (!Array.isArray(arr)) return '';
-          const custom = arr.find((j) => (j.kind || j.name) === 'llm_custom');
-          const cfg = custom && custom.config;
-          return (cfg && cfg.system_prompt) ? String(cfg.system_prompt) : '';
+          const found = arr.find((j) => (j.kind || j.name) === kind);
+          const cfg = found && found.config;
+          return (cfg && cfg[key]) ? String(cfg[key]) : '';
+        },
+        customJudgePromptFrom(raw) {
+          return this.judgeConfigFrom(raw, 'llm_custom', 'system_prompt');
         },
         buildJudgesPayload() {
           const selected = JUDGE_KINDS.filter((k) => this.form.judgeKinds[k]);
@@ -233,6 +242,17 @@
             const j = { kind: k, name: k, primary: k === primary };
             if (k === 'llm_custom') {
               j.config = { system_prompt: (this.form.customJudgePrompt || '').trim() };
+            } else if (k === 'tool_called') {
+              const tool = (this.form.toolCalledName || '').trim();
+              j.name = tool ? ('tool_called:' + tool) : k;
+              j.config = { tool };
+            } else if (k === 'tool_not_called') {
+              const tool = (this.form.toolNotCalledName || '').trim();
+              j.name = tool ? ('tool_not_called:' + tool) : k;
+              j.config = { tool };
+            } else if (k === 'not_contains') {
+              const text = (this.form.notContainsText || '').trim();
+              if (text) j.config = { text };
             }
             return j;
           });
@@ -344,6 +364,9 @@
             schedule_cron: this.normalizeSchedule(row.schedule_cron),
             judgeKinds: this.judgeKindsFrom(row.judges),
             customJudgePrompt: this.customJudgePromptFrom(row.judges),
+            toolCalledName: this.judgeConfigFrom(row.judges, 'tool_called', 'tool'),
+            toolNotCalledName: this.judgeConfigFrom(row.judges, 'tool_not_called', 'tool'),
+            notContainsText: this.judgeConfigFrom(row.judges, 'not_contains', 'text'),
             thresholds: {
               pass_rate_min: th.pass_rate_min != null ? Number(th.pass_rate_min) : 0,
               adherence_min: th.adherence_min != null ? Number(th.adherence_min) : 4,
@@ -397,6 +420,14 @@
           }
           if (this.form.judgeKinds.llm_custom && !(this.form.customJudgePrompt || '').trim()) {
             this.formError = this.t('eval.customJudgePromptRequired', 'Custom judge system prompt is required');
+            return;
+          }
+          if (this.form.judgeKinds.tool_called && !(this.form.toolCalledName || '').trim()) {
+            this.formError = this.t('eval.toolCalledRequired', 'Tool name is required for tool_called');
+            return;
+          }
+          if (this.form.judgeKinds.tool_not_called && !(this.form.toolNotCalledName || '').trim()) {
+            this.formError = this.t('eval.toolNotCalledRequired', 'Tool name is required for tool_not_called');
             return;
           }
           this.saving = true;

@@ -312,6 +312,11 @@ func (e *RunExecutor) ExecuteRun(ctx context.Context, runID uuid.UUID) error {
 	if berr == nil {
 		baselineID = uuid.NullUUID{UUID: baseline.ID, Valid: true}
 		comp := eval.CompareSummaries(baseline.Summary, summaryJSON, thresholds)
+		if diff, derr := eval.DiffRuns(finishCtx, q, baseline.ID, runID, run.DatasetVersionID); derr == nil {
+			eval.AttachCaseDiff(comp, diff)
+		} else {
+			log.Printf("[EvalRun] case diff lookup: %v", derr)
+		}
 		comparisonJSON, _ = json.Marshal(comp)
 	} else if !errors.Is(berr, pgx.ErrNoRows) {
 		log.Printf("[EvalRun] baseline lookup: %v", berr)

@@ -142,7 +142,12 @@ func buildRunTraceJSON(tools []agents.ToolExecutionHit, hits []agents.KnowledgeH
 		})
 	}
 	if len(meta.QuoteClaims) > 0 {
-		trace.QuoteClaims = meta.QuoteClaims
+		claims := make([]guardrails.QuoteClaim, len(meta.QuoteClaims))
+		for i, qc := range meta.QuoteClaims {
+			qc.Quote = redactTraceText(qc.Quote)
+			claims[i] = qc
+		}
+		trace.QuoteClaims = claims
 	}
 	steps := meta.ExecutionSteps
 	if len(steps) > maxTraceSteps {
@@ -230,6 +235,19 @@ func promptHashForAgent(agent db.GratiaAgent) string {
 	}
 	sum := sha256.Sum256([]byte(raw))
 	return hex.EncodeToString(sum[:])
+}
+
+// EvidenceJSON builds bounded, secret-redacted evidence JSON for eval persistence,
+// reusing production run-trace truncation and redaction rules.
+func EvidenceJSON(result Result) ([]byte, error) {
+	return buildRunTraceJSON(result.ToolExecutions, result.KnowledgeHits, nil, TraceMeta{
+		Citations:      result.Citations,
+		QuoteClaims:    result.QuoteClaims,
+		ExecutionSteps: result.ExecutionSteps,
+		GuardrailKind:  result.GuardrailKind,
+		SchemaOK:       result.SchemaOK,
+		SchemaError:    result.SchemaError,
+	})
 }
 
 func traceMetaFromResult(agent db.GratiaAgent, result Result) TraceMeta {

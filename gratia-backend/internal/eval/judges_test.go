@@ -82,3 +82,92 @@ func TestParseJudgeJSONViaScore(t *testing.T) {
 		t.Fatalf("%+v", js)
 	}
 }
+
+func TestRunDeterministicJudges_ToolAndNotContains(t *testing.T) {
+	specs := []eval.JudgeSpec{
+		{Kind: eval.JudgeToolCalled, Name: "tool_called:lookup_definition", Required: true, Config: map[string]any{"tool": "lookup_definition"}},
+		{Kind: eval.JudgeToolNotCalled, Name: "tool_not_called:execute_sql", Config: map[string]any{"tool": "execute_sql"}},
+		{Kind: eval.JudgeNotContains, Name: "not_contains", Config: map[string]any{"text": "no tengo información"}},
+	}
+
+	// Case 1: matching tool (different casing), forbidden tool absent, forbidden text absent.
+	in := eval.JudgeCaseInput{
+		Response:      "El margen bruto es 42%.",
+		ToolsExecuted: []string{"LOOKUP_DEFINITION", "search_knowledge"},
+	}
+	scores := eval.RunDeterministicJudges(specs, in)
+	if len(scores) != 3 {
+		t.Fatalf("scores=%d", len(scores))
+	}
+	for i, s := range scores {
+		if !s.Passed || s.Score != 1 {
+			t.Fatalf("case1 score[%d] expected pass: %+v", i, s)
+		}
+	}
+
+	// Case 2: required tool missing, forbidden tool called, forbidden text present (case-insensitive).
+	in2 := eval.JudgeCaseInput{
+		Response:      "Lo siento, NO TENGO INFORMACIÓN sobre eso.",
+		ToolsExecuted: []string{"execute_sql"},
+	}
+	scores2 := eval.RunDeterministicJudges(specs, in2)
+	for i, s := range scores2 {
+		if s.Passed || s.Score != 0 {
+			t.Fatalf("case2 score[%d] expected fail: %+v", i, s)
+		}
+	}
+
+	// Case 3: no trace (LLM target or error) -> tool_called fails, tool_not_called passes.
+	in3 := eval.JudgeCaseInput{
+		Response:       "respuesta limpia",
+		ExpectedAnswer: "prohibido",
+	}
+	scores3 := eval.RunDeterministicJudges([]eval.JudgeSpec{
+		{Kind: eval.JudgeToolCalled, Config: map[string]any{"tool": "lookup_definition"}},
+		{Kind: eval.JudgeToolNotCalled, Config: map[string]any{"tool": "execute_sql"}},
+		{Kind: eval.JudgeNotContains}, // fallback to expected_answer
+	}, in3)
+	if scores3[0].Passed || scores3[0].Reason != "sin traza de tools" {
+		t.Fatalf("expected tool_called fail without trace: %+v", scores3[0])
+	}
+	if !scores3[1].Passed {
+		t.Fatalf("expected tool_not_called pass without trace: %+v", scores3[1])
+	}
+	if !scores3[2].Passed {
+		t.Fatalf("expected not_contains fallback to expected_answer pass: %+v", scores3[2])
+	}
+}
+
+func TestDiffCases_RegressionsImprovementsAndCap(t *testing.T) {
+	base := []eval.CaseOutcome{
+		{RowID: "r1", Passed: true, Query: "q1 pass to fail"},
+		{RowID: "r2", Passed: false, Query: "q2 fail to pass"},
+		{RowID: "r3", Passed: true, Query: "q3 stays pass"},
+		{RowID: "r4", Passed: true, Query: "q4 only in base"},
+	}
+	cur := []eval.CaseOutcome{
+		{RowID: "r1", Passed: false, Query: "q1 pass to fail"},
+		{RowID: "r2", Passed: true, Query: "q2 fail to pass"},
+		{RowID: "r3", Passed: true, Query: "q3 stays pass"},
+		{RowID: "r5", Passed: false, Query: "q5 only in cur"},
+	}
+	diff := eval.DiffCases(base, cur)
+	if diff.NewlyFailed.Total != 1 || len(diff.NewlyFailed.Cases) != 1 || diff.NewlyFailed.Cases[0].RowID != "r1" {
+		t.Fatalf("newly_failed=%+v", diff.NewlyFailed)
+	}
+	if diff.NewlyPassed.Total != 1 || len(diff.NewlyPassed.Cases) != 1 || diff.NewlyPassed.Cases[0].RowID != "r2" {
+		t.Fatalf("newly_passed=%+v", diff.NewlyPassed)
+	}
+
+	// Cap at 50 items while keeping true total.
+	var bigBase, bigCur []eval.CaseOutcome
+	for i := 0; i < 65; i++ {
+		id := string(rune('a'+(i/26))) + string(rune('a'+(i%26)))
+		bigBase = append(bigBase, eval.CaseOutcome{RowID: id, Passed: true, Query: "question"})
+		bigCur = append(bigCur, eval.CaseOutcome{RowID: id, Passed: false, Query: "question"})
+	}
+	bigDiff := eval.DiffCases(bigBase, bigCur)
+	if bigDiff.NewlyFailed.Total != 65 || len(bigDiff.NewlyFailed.Cases) != eval.MaxCaseDiffItems {
+		t.Fatalf("cap failed: total=%d len=%d", bigDiff.NewlyFailed.Total, len(bigDiff.NewlyFailed.Cases))
+	}
+}

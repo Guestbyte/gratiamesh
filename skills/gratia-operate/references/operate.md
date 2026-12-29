@@ -67,6 +67,8 @@ Only with `users.read` / `users.manage`. Creating a user may return an API key o
 **Eval**
 
 List datasets/suites/runs with `eval.read`. Start/cancel/schedule needs `eval.manage` and confirm.
+- Deterministic judges: `exact_match`, `contains`, `not_contains` (`config.text`), `similarity`, `tool_called` (`config.tool`), `tool_not_called` (`config.tool`).
+- Agent run results include redacted `response.evidence` (tools, citations, knowledge hits, quote claims); run `comparison` includes per-case `newly_failed` / `newly_passed` (capped at 50 items + `total`). Prompt-improve automatically rejects any candidate with `newly_failed > 0`.
 
 **Vault**
 

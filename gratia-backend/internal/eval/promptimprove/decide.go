@@ -1,11 +1,27 @@
 package promptimprove
 
-import "gratia/internal/eval"
+import (
+	"fmt"
 
-// Decide accepts a candidate when pass rate improves (or ties with non-empty improvement
-// only when strictly greater). Regression uses suite thresholds vs best so far.
+	"gratia/internal/eval"
+)
+
+// Decide accepts a candidate when pass rate improves without case-level regressions.
 func Decide(bestPassRate, candidatePassRate float64, th eval.ThresholdsSpec) Decision {
+	return DecideWithDiff(bestPassRate, candidatePassRate, th, 0)
+}
+
+// DecideWithDiff rejects any candidate that breaks previously passing cases (newlyFailed > 0),
+// even when aggregate pass rate improves.
+func DecideWithDiff(bestPassRate, candidatePassRate float64, th eval.ThresholdsSpec, newlyFailed int) Decision {
 	th = eval.NormalizeThresholds(th)
+	if newlyFailed > 0 {
+		return Decision{
+			Accepted:   false,
+			Regression: true,
+			Reason:     fmt.Sprintf("rejected: %d previously passing case(s) regressed", newlyFailed),
+		}
+	}
 	deltaPP := (candidatePassRate - bestPassRate) * 100
 	if deltaPP <= -th.RegressionDeltaPP {
 		return Decision{

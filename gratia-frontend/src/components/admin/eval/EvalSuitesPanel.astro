@@ -160,6 +160,18 @@
                   <span>contains</span>
                 </label>
                 <label style="display:flex;align-items:center;gap:0.4rem">
+                  <input type="checkbox" x-model="form.judgeKinds.not_contains" />
+                  <span>not_contains</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:0.4rem">
+                  <input type="checkbox" x-model="form.judgeKinds.tool_called" />
+                  <span>tool_called</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:0.4rem">
+                  <input type="checkbox" x-model="form.judgeKinds.tool_not_called" />
+                  <span>tool_not_called</span>
+                </label>
+                <label style="display:flex;align-items:center;gap:0.4rem">
                   <input type="checkbox" x-model="form.judgeKinds.similarity" />
                   <span>similarity</span>
                 </label>
@@ -173,6 +185,21 @@
                   <span>llm_custom</span>
                 </label>
               </div>
+              <label class="g2-field" x-show="form.judgeKinds.tool_called" style="margin-top:0.5rem">
+                <span class="g2-field__label" x-text="t('eval.toolCalledName', 'Tool expected (tool_called)')"></span>
+                <input class="g2-input" type="text" x-model="form.toolCalledName" data-testid="v2-eval-suites-form-tool-called"
+                  placeholder="lookup_definition" />
+              </label>
+              <label class="g2-field" x-show="form.judgeKinds.tool_not_called" style="margin-top:0.5rem">
+                <span class="g2-field__label" x-text="t('eval.toolNotCalledName', 'Forbidden tool (tool_not_called)')"></span>
+                <input class="g2-input" type="text" x-model="form.toolNotCalledName" data-testid="v2-eval-suites-form-tool-not-called"
+                  placeholder="execute_sql" />
+              </label>
+              <label class="g2-field" x-show="form.judgeKinds.not_contains" style="margin-top:0.5rem">
+                <span class="g2-field__label" x-text="t('eval.notContainsText', 'Forbidden text (not_contains, optional — defaults to expected_answer)')"></span>
+                <input class="g2-input" type="text" x-model="form.notContainsText" data-testid="v2-eval-suites-form-not-contains"
+                  placeholder="no tengo información" />
+              </label>
               <label class="g2-field" x-show="form.judgeKinds.llm_custom" style="margin-top:0.5rem">
                 <span class="g2-field__label" x-text="t('eval.customJudgePrompt', 'Custom judge system prompt')"></span>
                 <textarea class="g2-input" rows="4" x-model="form.customJudgePrompt" data-testid="v2-eval-suites-form-custom-judge"
@@ -407,9 +434,18 @@
                   <span class="g2-cell-muted" style="font-size:0.8rem" x-text="(c.strategy || '—') + ' · ' + Number(c.pass_rate || 0).toFixed(3) + formatImproveJudgeHint(c)"></span>
                   <span class="g2-badge g2-badge--success" x-show="c.accepted" x-text="t('eval.cycleKept', 'kept')"></span>
                   <span class="g2-badge g2-badge--warn" x-show="c.regression && !c.accepted" x-text="t('eval.cycleReverted', 'reverted')"></span>
+                  <span class="g2-badge g2-badge--danger" x-show="c.newly_failed && c.newly_failed.total > 0"
+                    x-text="t('eval.newlyFailedShort', 'broke') + ' ' + (c.newly_failed?.total || 0)"></span>
+                  <span class="g2-cell-muted" style="font-size:0.75rem" x-show="!c.accepted && c.reason" x-text="c.reason"></span>
                   <button type="button" class="g2-btn g2-btn--sm" x-show="canAcceptImprove() && c.proposed_prompt"
                     @click="acceptPromptImprove(c.index)"
                     x-text="t('eval.acceptCycle', 'Accept this')"></button>
+                  <ul class="g2-list" x-show="c.newly_failed && Array.isArray(c.newly_failed.cases) && c.newly_failed.cases.length"
+                    style="width:100%;margin:0.2rem 0 0 1.4rem;font-size:0.76rem">
+                    <template x-for="nf in (c.newly_failed?.cases || []).slice(0, 5)" :key="'cnf-' + c.index + '-' + nf.row_id">
+                      <li class="g2-cell-muted" x-text="'✗ ' + (nf.query || nf.row_id)"></li>
+                    </template>
+                  </ul>
                 </li>
               </template>
             </ul>

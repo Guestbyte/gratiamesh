@@ -9,6 +9,7 @@ import (
 
 	"gratia/internal/agents"
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 	"gratia/internal/runstep"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -269,5 +270,60 @@ func TestHITLResumeKeepsTraceToolsAcrossParks(t *testing.T) {
 	}
 	if len(stored.Tools) != 6 || stored.Tools[0].Name != "list_files" || stored.Tools[5].Name != "final_tool" {
 		t.Fatalf("trace.tools after failure = %#v, want earlier segments plus final_tool", stored.Tools)
+	}
+}
+
+func TestEvidenceJSON_IncludesToolsCitationsAndRedactsSecrets(t *testing.T) {
+	result := Result{
+		ToolExecutions: []agents.ToolExecutionHit{{
+			Name:      "lookup_definition",
+			Args:      `{"term":"margen","api_key":"sk-secret-123"}`,
+			Result:    `{"ok":true,"token":"Bearer supersecret.jwt.token"}`,
+			LatencyMS: 14,
+		}},
+		KnowledgeHits: []agents.KnowledgeHit{{
+			ID:        "kb-1",
+			Chunks:    3,
+			BestScore: 0.87,
+		}},
+		Citations: []agents.CitationHit{{
+			ChunkID:  "c-1",
+			FileName: "politica.pdf",
+			Snippet:  "El margen bruto se calcula con password=mysecretpass",
+		}},
+		QuoteClaims: []guardrails.QuoteClaim{{
+			Quote:    "Authorization: Bearer topsecretvalue",
+			Verified: true,
+		}},
+	}
+	raw, err := EvidenceJSON(result)
+	if err != nil {
+		t.Fatalf("EvidenceJSON: %v", err)
+	}
+	s := string(raw)
+	if strings.Contains(s, "sk-secret-123") || strings.Contains(s, "supersecret.jwt.token") ||
+		strings.Contains(s, "mysecretpass") || strings.Contains(s, "topsecretvalue") {
+		t.Fatalf("secret leaked in evidence: %s", s)
+	}
+	if !strings.Contains(s, "lookup_definition") || !strings.Contains(s, "politica.pdf") || !strings.Contains(s, "[REDACTED]") {
+		t.Fatalf("missing expected evidence fields: %s", s)
+	}
+
+	// Oversized trace must stay <= 60 KB.
+	bigTools := make([]agents.ToolExecutionHit, 0, 50)
+	bigText := strings.Repeat("x", 3000)
+	for i := 0; i < 50; i++ {
+		bigTools = append(bigTools, agents.ToolExecutionHit{
+			Name:   "tool",
+			Args:   bigText,
+			Result: bigText,
+		})
+	}
+	bounded, err := EvidenceJSON(Result{ToolExecutions: bigTools})
+	if err != nil {
+		t.Fatalf("EvidenceJSON oversized: %v", err)
+	}
+	if len(bounded) > maxRunTraceBytes {
+		t.Fatalf("evidence size=%d exceeds max=%d", len(bounded), maxRunTraceBytes)
 	}
 }

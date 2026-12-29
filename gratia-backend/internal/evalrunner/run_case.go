@@ -82,11 +82,15 @@ func runOneCaseAgent(
 		responseText = result.Message.Content
 	}
 	trace := eval.BuildExecutionTrace(result.ToolExecutions, result.ToolRounds, result.GuardrailKind)
-	respJSON, _ := json.Marshal(map[string]any{
+	respMap := map[string]any{
 		"content": responseText,
 		"agent":   agent.Name,
 		"trace":   trace,
-	})
+	}
+	if ev, err := agentrun.EvidenceJSON(result); err == nil && len(ev) > 0 {
+		respMap["evidence"] = json.RawMessage(ev)
+	}
+	respJSON, _ := json.Marshal(respMap)
 	return finishCaseJudges(ctx, q, run, row, query, expectedAnswer, expectedBehavior, responseText, trace, respJSON, judges, judgeModel, thresholds, latency, tokens, cost, out)
 }
 

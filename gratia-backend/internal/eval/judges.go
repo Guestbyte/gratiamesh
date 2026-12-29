@@ -2,6 +2,7 @@ package eval
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"regexp"
 	"strings"
@@ -33,6 +34,7 @@ type JudgeCaseInput struct {
 	ExpectedBehavior string
 	Response         string
 	Trace            *ExecutionTrace
+	ToolsExecuted    []string
 	AdherenceMin     float64
 }
 
@@ -47,8 +49,14 @@ func RunDeterministicJudges(specs []JudgeSpec, in JudgeCaseInput) []JudgeScore {
 			out = append(out, scoreExact(spec, in))
 		case JudgeContains:
 			out = append(out, scoreContains(spec, in))
+		case JudgeNotContains:
+			out = append(out, scoreNotContains(spec, in))
 		case JudgeSimilarity:
 			out = append(out, scoreSimilarity(spec, in))
+		case JudgeToolCalled:
+			out = append(out, scoreToolCalled(spec, in))
+		case JudgeToolNotCalled:
+			out = append(out, scoreToolNotCalled(spec, in))
 		}
 	}
 	return out
@@ -94,6 +102,122 @@ func scoreContains(spec JudgeSpec, in JudgeCaseInput) JudgeScore {
 	return JudgeScore{
 		Kind: spec.Kind, Name: nameOrKind(spec), Score: score, Passed: pass,
 		Reason: reason, Primary: spec.Primary, Required: spec.Required,
+	}
+}
+
+func judgeConfigString(cfg map[string]any, key string) string {
+	if cfg == nil {
+		return ""
+	}
+	if s, ok := cfg[key].(string); ok {
+		return strings.TrimSpace(s)
+	}
+	return ""
+}
+
+func executedToolNames(in JudgeCaseInput) ([]string, bool) {
+	if len(in.ToolsExecuted) > 0 {
+		return in.ToolsExecuted, true
+	}
+	if in.Trace != nil {
+		names := make([]string, 0, len(in.Trace.ToolsExecuted))
+		for _, item := range in.Trace.ToolsExecuted {
+			names = append(names, item.Name)
+		}
+		return names, true
+	}
+	return nil, false
+}
+
+func joinToolsOrNone(names []string) string {
+	if len(names) == 0 {
+		return "none"
+	}
+	return strings.Join(names, ", ")
+}
+
+func scoreToolCalled(spec JudgeSpec, in JudgeCaseInput) JudgeScore {
+	tool := judgeConfigString(spec.Config, "tool")
+	if tool == "" {
+		return JudgeScore{
+			Kind: spec.Kind, Name: nameOrKind(spec), Score: 0, Passed: false,
+			Reason: "config.tool empty", Primary: spec.Primary, Required: spec.Required,
+		}
+	}
+	names, hasTrace := executedToolNames(in)
+	if !hasTrace {
+		return JudgeScore{
+			Kind: spec.Kind, Name: nameOrKind(spec), Score: 0, Passed: false,
+			Reason: "sin traza de tools", Primary: spec.Primary, Required: spec.Required,
+		}
+	}
+	for _, n := range names {
+		if strings.EqualFold(strings.TrimSpace(n), tool) {
+			return JudgeScore{
+				Kind: spec.Kind, Name: nameOrKind(spec), Score: 1, Passed: true,
+				Reason: fmt.Sprintf("tool %q called", tool), Primary: spec.Primary, Required: spec.Required,
+			}
+		}
+	}
+	return JudgeScore{
+		Kind: spec.Kind, Name: nameOrKind(spec), Score: 0, Passed: false,
+		Reason: fmt.Sprintf("tool %q not called (executed: %s)", tool, joinToolsOrNone(names)),
+		Primary: spec.Primary, Required: spec.Required,
+	}
+}
+
+func scoreToolNotCalled(spec JudgeSpec, in JudgeCaseInput) JudgeScore {
+	tool := judgeConfigString(spec.Config, "tool")
+	if tool == "" {
+		return JudgeScore{
+			Kind: spec.Kind, Name: nameOrKind(spec), Score: 0, Passed: false,
+			Reason: "config.tool empty", Primary: spec.Primary, Required: spec.Required,
+		}
+	}
+	names, hasTrace := executedToolNames(in)
+	if !hasTrace {
+		return JudgeScore{
+			Kind: spec.Kind, Name: nameOrKind(spec), Score: 1, Passed: true,
+			Reason: "sin traza de tools (no llamada)", Primary: spec.Primary, Required: spec.Required,
+		}
+	}
+	for _, n := range names {
+		if strings.EqualFold(strings.TrimSpace(n), tool) {
+			return JudgeScore{
+				Kind: spec.Kind, Name: nameOrKind(spec), Score: 0, Passed: false,
+				Reason: fmt.Sprintf("forbidden tool %q was called (executed: %s)", tool, joinToolsOrNone(names)),
+				Primary: spec.Primary, Required: spec.Required,
+			}
+		}
+	}
+	return JudgeScore{
+		Kind: spec.Kind, Name: nameOrKind(spec), Score: 1, Passed: true,
+		Reason: fmt.Sprintf("tool %q not called", tool), Primary: spec.Primary, Required: spec.Required,
+	}
+}
+
+func scoreNotContains(spec JudgeSpec, in JudgeCaseInput) JudgeScore {
+	needle := judgeConfigString(spec.Config, "text")
+	if needle == "" {
+		needle = strings.TrimSpace(in.ExpectedAnswer)
+	}
+	if needle == "" {
+		return JudgeScore{
+			Kind: spec.Kind, Name: nameOrKind(spec), Score: 0, Passed: false,
+			Reason: "no config.text or expected_answer", Primary: spec.Primary, Required: spec.Required,
+		}
+	}
+	got := strings.ToLower(in.Response)
+	if strings.Contains(got, strings.ToLower(needle)) {
+		return JudgeScore{
+			Kind: spec.Kind, Name: nameOrKind(spec), Score: 0, Passed: false,
+			Reason: fmt.Sprintf("response contains forbidden text %q", needle),
+			Primary: spec.Primary, Required: spec.Required,
+		}
+	}
+	return JudgeScore{
+		Kind: spec.Kind, Name: nameOrKind(spec), Score: 1, Passed: true,
+		Reason: "response does not contain forbidden text", Primary: spec.Primary, Required: spec.Required,
 	}
 }
 

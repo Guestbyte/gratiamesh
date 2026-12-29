@@ -128,3 +128,14 @@ func TestMarshalCycles(t *testing.T) {
 		t.Fatalf("%s", raw)
 	}
 }
+
+func TestDecideWithDiff_RejectsRegressedCasesEvenWhenPassRateImproves(t *testing.T) {
+	d := promptimprove.DecideWithDiff(0.80, 0.85, eval.ThresholdsSpec{RegressionDeltaPP: 5}, 2)
+	if d.Accepted || !d.Regression {
+		t.Fatalf("expected rejection on newly_failed > 0: %+v", d)
+	}
+	ok := promptimprove.DecideWithDiff(0.80, 0.85, eval.ThresholdsSpec{RegressionDeltaPP: 5}, 0)
+	if !ok.Accepted || ok.Regression {
+		t.Fatalf("expected accept when newly_failed == 0 and pass rate improves: %+v", ok)
+	}
+}

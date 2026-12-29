@@ -14,12 +14,15 @@ const (
 
 // Judge kinds (MVP + schema extensibility).
 const (
-	JudgeExactMatch   = "exact_match"
-	JudgeContains     = "contains"
-	JudgeSimilarity   = "similarity"
-	JudgeLLMAdherence = "llm_adherence"
-	JudgeLLMRelevance = "llm_relevance"
-	JudgeLLMCustom    = "llm_custom"
+	JudgeExactMatch    = "exact_match"
+	JudgeContains      = "contains"
+	JudgeNotContains   = "not_contains"
+	JudgeSimilarity    = "similarity"
+	JudgeToolCalled    = "tool_called"
+	JudgeToolNotCalled = "tool_not_called"
+	JudgeLLMAdherence  = "llm_adherence"
+	JudgeLLMRelevance  = "llm_relevance"
+	JudgeLLMCustom     = "llm_custom"
 )
 
 // Budget / threshold defaults (grill §9.10 / §9.12).
@@ -106,12 +109,15 @@ func DefaultThresholds() ThresholdsSpec {
 }
 
 var validJudgeKinds = map[string]struct{}{
-	JudgeExactMatch:   {},
-	JudgeContains:     {},
-	JudgeSimilarity:   {},
-	JudgeLLMAdherence: {},
-	JudgeLLMRelevance: {},
-	JudgeLLMCustom:    {},
+	JudgeExactMatch:    {},
+	JudgeContains:      {},
+	JudgeNotContains:   {},
+	JudgeSimilarity:    {},
+	JudgeToolCalled:    {},
+	JudgeToolNotCalled: {},
+	JudgeLLMAdherence:  {},
+	JudgeLLMRelevance:  {},
+	JudgeLLMCustom:     {},
 }
 
 // NormalizeSuite applies defaults and validates suite fields.
@@ -163,7 +169,22 @@ func NormalizeSuite(in *SuiteInput) error {
 		if _, ok := validJudgeKinds[j.Kind]; !ok {
 			return fmt.Errorf("unsupported judge kind: %s", j.Kind)
 		}
-		if j.Name == "" {
+		if j.Kind == JudgeToolCalled || j.Kind == JudgeToolNotCalled {
+			tool := ""
+			if j.Config != nil {
+				if t, ok := j.Config["tool"].(string); ok {
+					tool = strings.TrimSpace(t)
+				}
+			}
+			if tool == "" {
+				return fmt.Errorf("judge %s requires config.tool", j.Kind)
+			}
+			j.Config["tool"] = tool
+			if strings.TrimSpace(j.Name) == "" {
+				j.Name = j.Kind + ":" + tool
+			}
+		}
+		if strings.TrimSpace(j.Name) == "" {
 			j.Name = j.Kind
 		}
 		if j.Kind == JudgeLLMCustom {
