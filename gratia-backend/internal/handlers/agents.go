@@ -299,6 +299,83 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		req.CostCenter = &cc
 	}
 
+	// Validate all secondary bindings, output schema and sandbox config BEFORE writing
+	// so a 400/403 never leaves partial updates persisted.
+	dpIDs := existing.DataProductIds
+	glIDs := existing.GlossaryIds
+	if req.DataProductIDs != nil {
+		parsed, perr := parseKnowledgeIDs(*req.DataProductIDs)
+		if perr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_ids")
+			return
+		}
+		if verr, vwarn := validateDataProductBindings(ctx, queries, parsed); verr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+			return
+		} else if vwarn != "" {
+			softWarn = vwarn
+		}
+		dpIDs = parsed
+	}
+	if req.GlossaryIDs != nil {
+		parsed, perr := parseKnowledgeIDs(*req.GlossaryIDs)
+		if perr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, "invalid glossary_ids")
+			return
+		}
+		if verr := validateGlossaryBindings(ctx, queries, parsed); verr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+			return
+		}
+		glIDs = parsed
+	}
+	var schemaBytes []byte
+	if req.OutputSchema.Set {
+		var cerr error
+		schemaBytes, cerr = guardrails.CompileOutputSchemaForStore(req.OutputSchema.Raw)
+		if cerr != nil {
+			httpx.WriteError(w, http.StatusBadRequest, cerr.Error())
+			return
+		}
+	}
+	prevSbCfg := workspace.ParseConfig(existing.SandboxConfig)
+	var nextSbCfg workspace.Config
+	hasSandboxUpdate := len(req.SandboxConfig) > 0 && string(req.SandboxConfig) != "null"
+	candidateBindings := workspace.AgentContextBindings{
+		AgentID:             id,
+		AgentType:           params.AgentType,
+		KnowledgeIDs:        params.KnowledgeIds,
+		DataProductIDs:      dpIDs,
+		GlossaryIDs:         glIDs,
+		ContextPolicy:       params.ContextPolicy,
+		OrchestrationConfig: params.OrchestrationConfig,
+	}
+	if hasSandboxUpdate {
+		nextSbCfg = workspace.ParseConfig(req.SandboxConfig)
+		gs := workspace.DefaultManager(queries).LoadSettings(ctx)
+		if err := workspace.ValidateConfig(&nextSbCfg, gs); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		candidateBindings.SandboxConfig = nextSbCfg
+		if err := workspace.ValidateNoContextLeak(ctx, queries, candidateBindings); err != nil {
+			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: id.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion", "error": err.Error()}})
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if workspace.ExpandsPermissions(prevSbCfg, nextSbCfg) && !hasAgentSandboxEnablePerm(r, queries) {
+			httpx.WriteError(w, http.StatusForbidden, "permission sandboxes.agent_enable required to enable or expand agent sandbox")
+			return
+		}
+	} else {
+		candidateBindings.SandboxConfig = prevSbCfg
+		if err := workspace.ValidateNoContextLeak(ctx, queries, candidateBindings); err != nil {
+			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: id.String(), Summary: "Rejected update: agent has internet sandbox and private sources were added", Detail: map[string]any{"reason": "internet_private_sources_exclusion", "error": err.Error()}})
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
 	// avatar_url is managed exclusively by the dedicated avatar endpoints
 	// (POST/DELETE /api/v1/agents/{id}/avatar); the CRUD update must not
 	// touch it, so preserve the existing value in the params.
@@ -310,34 +387,6 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.DataProductIDs != nil || req.GlossaryIDs != nil {
-		dpIDs := agent.DataProductIds
-		glIDs := agent.GlossaryIds
-		if req.DataProductIDs != nil {
-			parsed, perr := parseKnowledgeIDs(*req.DataProductIDs)
-			if perr != nil {
-				httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_ids")
-				return
-			}
-			if verr, vwarn := validateDataProductBindings(ctx, queries, parsed); verr != nil {
-				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
-				return
-			} else if vwarn != "" {
-				softWarn = vwarn
-			}
-			dpIDs = parsed
-		}
-		if req.GlossaryIDs != nil {
-			parsed, perr := parseKnowledgeIDs(*req.GlossaryIDs)
-			if perr != nil {
-				httpx.WriteError(w, http.StatusBadRequest, "invalid glossary_ids")
-				return
-			}
-			if verr := validateGlossaryBindings(ctx, queries, parsed); verr != nil {
-				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
-				return
-			}
-			glIDs = parsed
-		}
 		agent, err = queries.UpdateAgentCatalogBindings(ctx, db.UpdateAgentCatalogBindingsParams{
 			ID:             id,
 			DataProductIds: dpIDs,
@@ -406,11 +455,6 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.OutputSchema.Set {
-		schemaBytes, cerr := guardrails.CompileOutputSchemaForStore(req.OutputSchema.Raw)
-		if cerr != nil {
-			httpx.WriteError(w, http.StatusBadRequest, cerr.Error())
-			return
-		}
 		agent, err = queries.UpdateAgentOutputSchema(ctx, db.UpdateAgentOutputSchemaParams{
 			ID:           agent.ID,
 			OutputSchema: schemaBytes,
@@ -446,40 +490,16 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if len(req.SandboxConfig) > 0 && string(req.SandboxConfig) != "null" {
-		prevCfg := workspace.ParseConfig(agent.SandboxConfig)
-		nextCfg := workspace.ParseConfig(req.SandboxConfig)
-		gs := workspace.DefaultManager(queries).LoadSettings(ctx)
-		if err := workspace.ValidateConfig(&nextCfg, gs); err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		if err := workspace.ValidateNoContextLeak(ctx, queries, workspace.BindingsFromAgent(agent, nextCfg)); err != nil {
-			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: id.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion", "error": err.Error()}})
-			httpx.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		if workspace.ExpandsPermissions(prevCfg, nextCfg) && !hasAgentSandboxEnablePerm(r, queries) {
-			httpx.WriteError(w, http.StatusForbidden, "permission sandboxes.agent_enable required to enable or expand agent sandbox")
-			return
-		}
-		if b, merr := json.Marshal(nextCfg); merr == nil {
+	if hasSandboxUpdate {
+		if b, merr := json.Marshal(nextSbCfg); merr == nil {
 			if updated, serr := queries.SetAgentSandboxConfig(ctx, db.SetAgentSandboxConfigParams{ID: id, SandboxConfig: b}); serr == nil {
 				agent = updated
-				if prevCfg.Network.Mode != nextCfg.Network.Mode {
+				if prevSbCfg.Network.Mode != nextSbCfg.Network.Mode {
 					if n, _ := workspace.DefaultManager(queries).InvalidateSnapshotsForAgent(ctx, id, "network_mode_changed"); n > 0 {
-						softWarn = fmt.Sprintf("Se eliminaron %d espacio(s) persistente(s) del sandbox por cambio de modo de red (%s -> %s).", n, prevCfg.Network.Mode, nextCfg.Network.Mode)
+						softWarn = fmt.Sprintf("Se eliminaron %d espacio(s) persistente(s) del sandbox por cambio de modo de red (%s -> %s).", n, prevSbCfg.Network.Mode, nextSbCfg.Network.Mode)
 					}
 				}
 			}
-		}
-	} else {
-		curCfg := workspace.ParseConfig(agent.SandboxConfig)
-		if err := workspace.ValidateNoContextLeak(ctx, queries, workspace.BindingsFromAgent(agent, curCfg)); err != nil {
-			// Revert sandbox network mode to none if private sources were added without updating sandbox_config.
-			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: id.String(), Summary: "Rejected update: agent has internet sandbox and private sources were added", Detail: map[string]any{"reason": "internet_private_sources_exclusion", "error": err.Error()}})
-			httpx.WriteError(w, http.StatusBadRequest, err.Error())
-			return
 		}
 	}
 
