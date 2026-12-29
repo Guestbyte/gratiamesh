@@ -84,6 +84,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(sandbox): restore persistent workspace on new sessions, avoid orphan agents on rejected create, honor graph_write_enabled on knowledge create
 
+## [0.46.0] - 2026-12-29
+
+### Features
+
+- feat(eval): persist case evidence, add tool/not_contains judges, and diff cases in compare & prompt-improve
+
 ## [Unreleased]
 
 ### Fixes
