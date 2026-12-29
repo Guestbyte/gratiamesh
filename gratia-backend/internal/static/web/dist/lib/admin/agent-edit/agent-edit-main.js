@@ -56,7 +56,19 @@
     editingAgentIndicator: '',
 
     form: { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', cost_center: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', cpProgressMode: 'off', cpProgressStyle: 'chat_bubbles', cpProgressMinDelayMs: '800', cpProgressMaxUpdates: '4',
-        sqlConnections: [], requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', sandboxEnabled: false, sandboxTemplate: 'python-data', sandboxApprovalMode: 'balanced', sandboxAttachments: true, sandboxMyDocuments: false, sandboxTimeoutSec: '120', sandboxIdleMin: '15', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+        sqlConnections: [], requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', sandboxEnabled: false, sandboxTemplate: 'default', sandboxNetworkMode: 'none', sandboxApprovalMode: 'balanced', sandboxAttachments: true, sandboxMyDocuments: false, sandboxTimeoutSec: '120', sandboxIdleMin: '15', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' },
+
+    sandboxInternetAllowed: false,
+
+    async loadSandboxPolicy() {
+      try {
+        const r = await fetch('/api/v1/admin/agent-sandboxes', { credentials: 'include' });
+        if (r.ok) {
+          const d = await r.json();
+          this.sandboxInternetAllowed = !!(d && d.settings && d.settings.internet_enabled);
+        }
+      } catch (_) {}
+    },
 
     /* ── Init: resolve mode from URL and load everything ────────────── */
     async init() {
@@ -65,6 +77,7 @@
       const from = params.get('from') || '';
       await this.loadPickers();
       await this.loadSponsors();
+      await this.loadSandboxPolicy();
       if (id === 'new') {
         if (from) {
           await this.openDuplicateById(from);
@@ -275,7 +288,7 @@
 
     /* ── Form population ────────────────────────────────────────────── */
     emptyForm() {
-      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', cost_center: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', cpProgressMode: 'off', cpProgressStyle: 'chat_bubbles', cpProgressMinDelayMs: '800', cpProgressMaxUpdates: '4', requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', sandboxEnabled: false, sandboxTemplate: 'python-data', sandboxApprovalMode: 'balanced', sandboxAttachments: true, sandboxMyDocuments: false, sandboxTimeoutSec: '120', sandboxIdleMin: '15', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
+      return { name: '', type: 'leaf', llmId: '', temperature: '', reasoningEffort: '', description: '', cost_center: '', systemPrompt: '', enabled: true, knowledgeIds: [], memoryBindings: [], dataProductIds: [], glossaryIds: [], toolIds: [], toolGroupIds: [], hasRunBudget: false, maxTokensPerRun: '', maxLlmCalls: '', maxToolRounds: '', doomLoopThreshold: '', spendCapMessage: '', hasContextPolicy: false, cpMaxToolResultChars: '', cpPruneToolRounds: '', cpSummarizeWhenGt: '', cpKeepRecent: '', cpMaxRagChars: '', cpSummarizeMode: 'extractive', cpToolRetrieval: 'off', cpToolTopK: '', cpToolCore: '', cpProgressMode: 'off', cpProgressStyle: 'chat_bubbles', cpProgressMinDelayMs: '800', cpProgressMaxUpdates: '4', requireRag: false, requireLiteralQuotes: false, outputSchema: '', streamResponses: true, showExecutionSteps: true, hitlMutating: false, hitlTools: '', hitlTtlHours: '24', hitlApproverPolicy: 'sponsor', hitlApproverUserIds: '', hitlWebhookUrl: '', toolPolicyAllow: '', toolPolicyDeny: '', sandboxEnabled: false, sandboxTemplate: 'default', sandboxNetworkMode: 'none', sandboxApprovalMode: 'balanced', sandboxAttachments: true, sandboxMyDocuments: false, sandboxTimeoutSec: '120', sandboxIdleMin: '15', piiPolicy: 'allow', sponsorId: '', sponsorInferred: false, sponsorOrphaned: false, aclEmails: '', aclGroups: '', orchChildren: [], orchSteps: [], hasTokenQuota: false, tqLimit: '', tqPeriod: 'day', tqPeriodDays: '30', tqTimezone: 'UTC' };
     },
     formatOutputSchema(raw) {
       if (raw == null || raw === '' || raw === 'null') return '';
@@ -317,7 +330,8 @@
         description: a.description || '',
         cost_center: a.cost_center || '',
         sandboxEnabled: !!(a.sandbox_config && a.sandbox_config.enabled),
-        sandboxTemplate: (a.sandbox_config && a.sandbox_config.template) || 'python-data',
+        sandboxTemplate: 'default',
+        sandboxNetworkMode: (a.sandbox_config && a.sandbox_config.network && a.sandbox_config.network.mode === 'internet') ? 'internet' : 'none',
         sandboxApprovalMode: (a.sandbox_config && a.sandbox_config.approval_mode) || 'balanced',
         sandboxAttachments: a.sandbox_config && a.sandbox_config.sources ? !!a.sandbox_config.sources.attachments : true,
         sandboxMyDocuments: !!(a.sandbox_config && a.sandbox_config.sources && a.sandbox_config.sources.my_documents),
@@ -690,9 +704,9 @@
         cost_center: (f.cost_center || '').trim(),
           sandbox_config: {
             enabled: !!f.sandboxEnabled,
-            template: f.sandboxTemplate || 'python-data',
+            template: f.sandboxTemplate || 'default',
             lifecycle: 'conversation',
-            network: { mode: 'none' },
+            network: { mode: (this.sandboxInternetAllowed && f.sandboxNetworkMode === 'internet') ? 'internet' : 'none' },
             approval_mode: f.sandboxApprovalMode || 'balanced',
             sources: {
               attachments: !!f.sandboxAttachments,

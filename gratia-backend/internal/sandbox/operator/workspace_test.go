@@ -85,3 +85,73 @@ func TestClearDirNoFollow(t *testing.T) {
 		t.Fatalf("expected empty slot dir, got %d", len(entries))
 	}
 }
+
+func TestBuildDockerWorkspaceSpecNetwork(t *testing.T) {
+	in := WorkspaceCreateInput{
+		SessionID:   "sess-1",
+		Template:    "default",
+		Image:       "docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0",
+		Slot:        1,
+		NetworkMode: "none",
+	}
+	cfg, hostCfg, netCfg, err := buildDockerWorkspaceSpec(in, "/tmp/ws", "/tmp/data", "gratiamesh_agent_sandbox_web")
+	if err != nil {
+		t.Fatalf("buildDockerWorkspaceSpec none: %v", err)
+	}
+	if string(hostCfg.NetworkMode) != "none" || netCfg != nil {
+		t.Fatalf("expected NetworkMode=none and nil netCfg, got %q / %v", hostCfg.NetworkMode, netCfg)
+	}
+	if cfg.Labels[LabelAgentNetwork] != "none" {
+		t.Fatalf("expected label network=none, got %q", cfg.Labels[LabelAgentNetwork])
+	}
+	joinedEnv := strings.Join(cfg.Env, "\n")
+	if !strings.Contains(joinedEnv, "PYTHONUSERBASE=/workspace/.local") || !strings.Contains(joinedEnv, "PIP_USER=1") {
+		t.Fatalf("expected pip user env vars in container config, got %v", cfg.Env)
+	}
+
+	in.NetworkMode = "internet"
+	cfg, hostCfg, netCfg, err = buildDockerWorkspaceSpec(in, "/tmp/ws", "/tmp/data", "gratiamesh_agent_sandbox_web")
+	if err != nil {
+		t.Fatalf("buildDockerWorkspaceSpec internet: %v", err)
+	}
+	if string(hostCfg.NetworkMode) != "gratiamesh_agent_sandbox_web" {
+		t.Fatalf("expected dedicated bridge network, got %q", hostCfg.NetworkMode)
+	}
+	if netCfg == nil || netCfg.EndpointsConfig["gratiamesh_agent_sandbox_web"] == nil {
+		t.Fatalf("expected EndpointsConfig for gratiamesh_agent_sandbox_web")
+	}
+	if len(hostCfg.DNS) == 0 || hostCfg.DNS[0] != "1.1.1.1" {
+		t.Fatalf("expected public DNS resolvers for internet sandbox, got %v", hostCfg.DNS)
+	}
+	if cfg.Labels[LabelAgentNetwork] != "internet" {
+		t.Fatalf("expected label network=internet, got %q", cfg.Labels[LabelAgentNetwork])
+	}
+}
+
+func TestBuildK8sWorkspacePodNetworkLabel(t *testing.T) {
+	pNone := buildK8sWorkspacePod("gratia-agent-sandboxes", WorkspaceCreateInput{
+		SessionID: "sess-a",
+		Image:     "docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0",
+	})
+	if pNone.Labels[K8sLabelAgentSandboxNetwork] != "none" {
+		t.Fatalf("expected k8s network label=none, got %q", pNone.Labels[K8sLabelAgentSandboxNetwork])
+	}
+
+	pNet := buildK8sWorkspacePod("gratia-agent-sandboxes", WorkspaceCreateInput{
+		SessionID:   "sess-b",
+		Image:       "docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0",
+		NetworkMode: "internet",
+	})
+	if pNet.Labels[K8sLabelAgentSandboxNetwork] != "internet" {
+		t.Fatalf("expected k8s network label=internet, got %q", pNet.Labels[K8sLabelAgentSandboxNetwork])
+	}
+	foundPip := false
+	for _, e := range pNet.Spec.Containers[0].Env {
+		if e.Name == "PYTHONUSERBASE" && e.Value == "/workspace/.local" {
+			foundPip = true
+		}
+	}
+	if !foundPip {
+		t.Fatalf("expected PYTHONUSERBASE=/workspace/.local in k8s pod env")
+	}
+}

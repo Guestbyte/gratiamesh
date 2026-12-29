@@ -4,7 +4,7 @@
     return {
     runtimeContract: null,
     activeTab: 'mcp',
-      agentSb: { runtime_enabled: false, runtime_name: 'none', active_count: 0, settings: { enabled: false, emergency_stop: false, max_concurrent: 2, max_per_user: 1, default_idle_minutes: 15, max_ttl_minutes: 60 }, sessions: [] },
+      agentSb: { runtime_enabled: false, runtime_name: 'none', active_count: 0, settings: { enabled: false, emergency_stop: false, internet_enabled: false, max_concurrent: 2, max_per_user: 1, default_idle_minutes: 15, max_ttl_minutes: 60 }, sessions: [] },
       async loadAgentSandboxes() {
         try {
           const r = await fetch('/api/v1/admin/agent-sandboxes', { credentials: 'include' });

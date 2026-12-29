@@ -28,7 +28,9 @@ func approveTool(queries *db.Queries, agent db.GratiaAgent, runID, sessionID uui
 	return func(ctx context.Context, name, tier, args, toolCallID string) error {
 		if workspace.IsSandboxTool(name) {
 			cfg := workspace.ParseConfig(agent.SandboxConfig)
-			dec, reason := workspace.ClassifyToolCall(cfg.ApprovalMode, name, args)
+			gs := workspace.DefaultManager(queries).LoadSettings(ctx)
+			netMode := gs.EffectiveNetworkMode(cfg)
+			dec, reason := workspace.ClassifyToolCallWithNetwork(cfg.ApprovalMode, netMode, name, args)
 			switch dec {
 			case workspace.DecisionBlock:
 				metrics.IncAgentSandboxApproval(cfg.ApprovalMode, "blocked")

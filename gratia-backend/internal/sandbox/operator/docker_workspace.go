@@ -16,19 +16,24 @@ import (
 	"github.com/docker/docker/api/types/filters"
 	dockerimage "github.com/docker/docker/api/types/image"
 	"github.com/docker/docker/api/types/mount"
+	"github.com/docker/docker/api/types/network"
 	"github.com/docker/docker/client"
 	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/docker/go-units"
 )
 
 const (
-	envAgentSandboxRoot     = "GRATIA_AGENT_SANDBOX_ROOT"
-	defaultAgentSandboxRoot = "/var/lib/gratiamesh/agent-sandboxes"
+	envAgentSandboxRoot            = "GRATIA_AGENT_SANDBOX_ROOT"
+	defaultAgentSandboxRoot        = "/var/lib/gratiamesh/agent-sandboxes"
+	envAgentSandboxDockerNetwork   = "GRATIA_AGENT_SANDBOX_DOCKER_NETWORK"
+	defaultAgentSandboxDockerNet   = "gratiamesh_agent_sandbox_web"
+	defaultAgentSandboxBridgeIface = "br-gratia-asb"
 )
 
 type dockerWorkspaceRuntime struct {
-	cli  *client.Client
-	root string
+	cli        *client.Client
+	root       string
+	webNetwork string
 }
 
 // NewDockerWorkspaceRuntimeFromEnv connects to the local Docker daemon (used inside sandbox-operator).
@@ -41,7 +46,28 @@ func NewDockerWorkspaceRuntimeFromEnv() (WorkspaceRuntime, error) {
 	if root == "" {
 		root = defaultAgentSandboxRoot
 	}
-	return &dockerWorkspaceRuntime{cli: cli, root: root}, nil
+	webNet := strings.TrimSpace(os.Getenv(envAgentSandboxDockerNetwork))
+	if webNet == "" {
+		webNet = defaultAgentSandboxDockerNet
+	}
+	return &dockerWorkspaceRuntime{cli: cli, root: root, webNetwork: webNet}, nil
+}
+
+func (d *dockerWorkspaceRuntime) ensureInternetNetwork(ctx context.Context) error {
+	if _, err := d.cli.NetworkInspect(ctx, d.webNetwork, network.InspectOptions{}); err == nil {
+		return nil
+	}
+	_, err := d.cli.NetworkCreate(ctx, d.webNetwork, network.CreateOptions{
+		Driver: "bridge",
+		Options: map[string]string{
+			"com.docker.network.bridge.name":       defaultAgentSandboxBridgeIface,
+			"com.docker.network.bridge.enable_icc": "false",
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("create internet sandbox network %s: %w", d.webNetwork, err)
+	}
+	return nil
 }
 
 func (d *dockerWorkspaceRuntime) Enabled() bool       { return true }
@@ -157,80 +183,20 @@ func (d *dockerWorkspaceRuntime) Create(ctx context.Context, in WorkspaceCreateI
 		return "", err
 	}
 
-	cpuQty := in.CPULimit
-	if cpuQty == "" {
-		cpuQty = "500m"
+	netMode := normalizeWorkspaceNetworkMode(in.NetworkMode)
+	if netMode == "internet" {
+		if err := d.ensureInternetNetwork(ctx); err != nil {
+			return "", err
+		}
 	}
-	memQty := in.MemoryLimit
-	if memQty == "" {
-		memQty = "512Mi"
-	}
-	nanoCPUs, err := dockerNanoCPUs(cpuQty)
+	cfg, hostCfg, netCfg, err := buildDockerWorkspaceSpec(in, wsDir, dataDir, d.webNetwork)
 	if err != nil {
 		return "", err
 	}
-	memBytes, err := dockerMemoryBytes(memQty)
-	if err != nil {
-		return "", err
-	}
-	ttl := in.TTLSeconds
-	if ttl <= 0 || ttl > 3600 {
-		ttl = 3600
-	}
-
 	name := "gratia-agent-" + sanitizeCommandID(in.SessionID)
 	_ = d.cli.ContainerRemove(ctx, name, container.RemoveOptions{Force: true})
 
-	initTrue := true
-	pidsLimit := int64(128)
-	cfg := &container.Config{
-		Image:      in.Image,
-		User:       "10001:10001",
-		WorkingDir: "/workspace",
-		Cmd:        []string{"sleep", strconv.Itoa(ttl)},
-		Env: []string{
-			"HOME=/tmp",
-			"TMPDIR=/tmp",
-			"LANG=C.UTF-8",
-			"LC_ALL=C.UTF-8",
-			"MPLCONFIGDIR=/tmp/matplotlib",
-			"PYTHONUNBUFFERED=1",
-		},
-		Labels: map[string]string{
-			LabelAgentSandbox:   "1",
-			LabelAgentSessionID: in.SessionID,
-			LabelAgentSlot:      strconv.Itoa(in.Slot),
-		},
-	}
-	hostCfg := &container.HostConfig{
-		Init:           &initTrue,
-		NetworkMode:    "none",
-		ReadonlyRootfs: true,
-		CapDrop:        []string{"ALL"},
-		SecurityOpt:    []string{"no-new-privileges:true"},
-		RestartPolicy:  container.RestartPolicy{Name: container.RestartPolicyDisabled},
-		LogConfig:      container.LogConfig{Type: "none"},
-		Tmpfs: map[string]string{
-			"/tmp": "rw,nosuid,nodev,size=64m,mode=1777",
-		},
-		Mounts: []mount.Mount{
-			{Type: mount.TypeBind, Source: wsDir, Target: "/workspace", ReadOnly: false},
-			{Type: mount.TypeBind, Source: dataDir, Target: "/data", ReadOnly: true},
-		},
-		Resources: container.Resources{
-			NanoCPUs:   nanoCPUs,
-			Memory:     memBytes,
-			MemorySwap: memBytes,
-			PidsLimit:  &pidsLimit,
-			Ulimits: []*units.Ulimit{
-				{Name: "nofile", Soft: 1024, Hard: 1024},
-				{Name: "fsize", Soft: 268435456, Hard: 268435456},
-				{Name: "core", Soft: 0, Hard: 0},
-			},
-		},
-	}
-
-	resp, err := d.cli.ContainerCreate(ctx, cfg, hostCfg, nil, nil, name)
+	resp, err := d.cli.ContainerCreate(ctx, cfg, hostCfg, netCfg, nil, name)
 	if err != nil {
 		return "", fmt.Errorf("create container: %w", err)
 	}
@@ -596,4 +562,110 @@ func (d *dockerWorkspaceRuntime) List(ctx context.Context) ([]WorkspaceInfo, err
 		})
 	}
 	return out, nil
+}
+
+func normalizeWorkspaceNetworkMode(mode string) string {
+	if strings.EqualFold(strings.TrimSpace(mode), "internet") {
+		return "internet"
+	}
+	return "none"
+}
+
+func workspaceEnvVars() []string {
+	return []string{
+		"HOME=/tmp",
+		"TMPDIR=/tmp",
+		"LANG=C.UTF-8",
+		"LC_ALL=C.UTF-8",
+		"MPLCONFIGDIR=/tmp/matplotlib",
+		"PYTHONUNBUFFERED=1",
+		"PYTHONUSERBASE=/workspace/.local",
+		"PIP_USER=1",
+		"PIP_CACHE_DIR=/workspace/.cache/pip",
+		"PIP_DISABLE_PIP_VERSION_CHECK=1",
+		"GIT_CONFIG_NOSYSTEM=1",
+		"PATH=/workspace/.local/bin:/usr/local/bin:/usr/bin:/bin",
+	}
+}
+
+func buildDockerWorkspaceSpec(in WorkspaceCreateInput, wsDir, dataDir, webNetwork string) (*container.Config, *container.HostConfig, *network.NetworkingConfig, error) {
+	cpuQty := in.CPULimit
+	if cpuQty == "" {
+		cpuQty = "500m"
+	}
+	memQty := in.MemoryLimit
+	if memQty == "" {
+		memQty = "512Mi"
+	}
+	nanoCPUs, err := dockerNanoCPUs(cpuQty)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	memBytes, err := dockerMemoryBytes(memQty)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	ttl := in.TTLSeconds
+	if ttl <= 0 || ttl > 3600 {
+		ttl = 3600
+	}
+	netMode := normalizeWorkspaceNetworkMode(in.NetworkMode)
+	if webNetwork == "" {
+		webNetwork = defaultAgentSandboxDockerNet
+	}
+
+	initTrue := true
+	pidsLimit := int64(128)
+	cfg := &container.Config{
+		Image:      in.Image,
+		User:       "10001:10001",
+		WorkingDir: "/workspace",
+		Cmd:        []string{"sleep", strconv.Itoa(ttl)},
+		Env:        workspaceEnvVars(),
+		Labels: map[string]string{
+			LabelAgentSandbox:   "1",
+			LabelAgentSessionID: in.SessionID,
+			LabelAgentSlot:      strconv.Itoa(in.Slot),
+			LabelAgentNetwork:   netMode,
+		},
+	}
+	hostCfg := &container.HostConfig{
+		Init:           &initTrue,
+		NetworkMode:    "none",
+		ReadonlyRootfs: true,
+		CapDrop:        []string{"ALL"},
+		SecurityOpt:    []string{"no-new-privileges:true"},
+		RestartPolicy:  container.RestartPolicy{Name: container.RestartPolicyDisabled},
+		LogConfig:      container.LogConfig{Type: "none"},
+		Tmpfs: map[string]string{
+			"/tmp": "rw,nosuid,nodev,size=64m,mode=1777",
+		},
+		Mounts: []mount.Mount{
+			{Type: mount.TypeBind, Source: wsDir, Target: "/workspace", ReadOnly: false},
+			{Type: mount.TypeBind, Source: dataDir, Target: "/data", ReadOnly: true},
+		},
+		Resources: container.Resources{
+			NanoCPUs:   nanoCPUs,
+			Memory:     memBytes,
+			MemorySwap: memBytes,
+			PidsLimit:  &pidsLimit,
+			Ulimits: []*units.Ulimit{
+				{Name: "nofile", Soft: 1024, Hard: 1024},
+				{Name: "fsize", Soft: 268435456, Hard: 268435456},
+				{Name: "core", Soft: 0, Hard: 0},
+			},
+		},
+	}
+	var netCfg *network.NetworkingConfig
+	if netMode == "internet" {
+		hostCfg.NetworkMode = container.NetworkMode(webNetwork)
+		// Public resolvers prevent leaking or resolving internal Docker/host names.
+		hostCfg.DNS = []string{"1.1.1.1", "8.8.8.8"}
+		netCfg = &network.NetworkingConfig{
+			EndpointsConfig: map[string]*network.EndpointSettings{
+				webNetwork: {},
+			},
+		}
+	}
+	return cfg, hostCfg, netCfg, nil
 }

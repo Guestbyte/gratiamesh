@@ -5,6 +5,16 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.41.0] - 2026-12-29
+
+### Changed
+- **Agent Workspace Sandboxes (Simplified Phase 2):**
+  - Replaced dual `general` / `python-data` images with a single minimal image (`docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0`: Bash, Python 3.12 + pip, Git, curl, and basic CLI utilities, without Node.js or preinstalled heavy data libraries). Legacy agent configs with `template: general|python-data` automatically map to `default`.
+  - Added an all-or-nothing global admin internet switch (`agent_sandbox_settings.internet_enabled`, default `false`) plus per-agent opt-in (`sandbox_config.network.mode: none|internet`). Turning off the global switch forces new sessions to `none` and closes active internet sessions.
+  - Added isolated internet egress: dedicated Docker bridge `agent_sandbox_web` (`br-gratia-asb`, ICC disabled, public DNS) with host `DOCKER-USER` firewall script (`deploy/compose/agent-sandbox-firewall.sh`) blocking RFC1918/loopback/CGNAT/metadata, and Kubernetes `allow-agent-sandbox-internet` NetworkPolicy.
+  - Configured `pip install` into `/workspace/.local` (with read-only rootfs) and public `git clone`; updated the deterministic classifier so network/install commands require HITL approval when internet is enabled and stay blocked with a clear message otherwise.
+  - Updated admin and agent-editor UI, audit events (`agent_sandbox.settings_updated`, `agent_sandbox.session_created`), and embedded frontend.
+
 ## [0.38.1] - 2026-12-26
 
 ### Fixes

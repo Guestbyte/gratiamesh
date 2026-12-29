@@ -147,6 +147,8 @@ func (m *Manager) EnsureSession(
 	if !cfg.Enabled {
 		return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("sandbox is not enabled on this agent")
 	}
+	// Admin switch always wins: downgrade to none if global internet was turned off.
+	cfg.Network.Mode = gs.EffectiveNetworkMode(cfg)
 	if err := ValidateConfig(&cfg, gs); err != nil {
 		return db.GratiaAgentSandboxSession{}, gs, cfg, err
 	}
@@ -207,6 +209,7 @@ func (m *Manager) EnsureSession(
 		Template:    cfg.Template,
 		Image:       img,
 		Slot:        slot,
+		NetworkMode: cfg.Network.Mode,
 		CPULimit:    gs.CPULimit,
 		MemoryLimit: gs.MemoryLimit,
 		TTLSeconds:  gs.MaxTTLMinutes * 60,
@@ -232,18 +235,24 @@ func (m *Manager) EnsureSession(
 	}
 
 	metrics.AddAgentSandboxActive(cfg.Template, m.Runtime.RuntimeName(), 1)
+	netLabel := ""
+	if cfg.Network.Mode == NetworkModeInternet {
+		netLabel = ", internet"
+	}
 	audit.Record(ctx, m.Queries, audit.Event{
 		Action:       "agent_sandbox.session_created",
 		ResourceType: "agent_sandbox_session",
 		ResourceID:   sess.ID.String(),
 		ResourceName: agent.Name,
-		Summary:      fmt.Sprintf("Started %s sandbox (slot %d)", cfg.Template, slot),
+		Summary:      fmt.Sprintf("Started %s sandbox (slot %d%s)", cfg.Template, slot, netLabel),
 		Detail: map[string]any{
-			"chat_session_id": chatSessionID.String(),
-			"agent_id":        agent.ID.String(),
-			"agent_version":   agent.LiveVersionNumber,
-			"template":        cfg.Template,
-			"runtime":         m.Runtime.RuntimeName(),
+			"chat_session_id":  chatSessionID.String(),
+			"agent_id":         agent.ID.String(),
+			"agent_version":    agent.LiveVersionNumber,
+			"template":         cfg.Template,
+			"network_mode":     cfg.Network.Mode,
+			"internet_enabled": cfg.Network.Mode == NetworkModeInternet,
+			"runtime":          m.Runtime.RuntimeName(),
 		},
 	})
 
@@ -509,6 +518,25 @@ func (m *Manager) EmergencyStop(ctx context.Context, agentID uuid.UUID) (int, er
 	closed := 0
 	for _, s := range sessions {
 		if err := m.CloseSessionByID(ctx, s.ID, "emergency_stop"); err == nil {
+			closed++
+		}
+	}
+	return closed, nil
+}
+
+// CloseInternetSessions destroys all active sessions that were created with internet access.
+func (m *Manager) CloseInternetSessions(ctx context.Context) (int, error) {
+	sessions, err := m.Queries.ListActiveAgentSandboxSessions(ctx)
+	if err != nil {
+		return 0, err
+	}
+	closed := 0
+	for _, s := range sessions {
+		cfg := ParseConfig(s.ConfigSnapshot)
+		if cfg.Network.Mode != NetworkModeInternet {
+			continue
+		}
+		if err := m.CloseSessionByID(ctx, s.ID, "internet_disabled"); err == nil {
 			closed++
 		}
 	}

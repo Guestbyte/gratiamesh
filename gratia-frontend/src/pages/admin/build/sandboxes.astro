@@ -40,7 +40,7 @@ export const prerender = true;
     <div x-show="activeTab === 'agent'" x-cloak class="g2-card" style="padding:1rem;margin-bottom:1rem;" data-testid="v2-agent-sandboxes-panel">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;margin-bottom:1rem;">
         <div>
-          <h3 style="margin:0;font-size:1rem;font-weight:600;">Entornos Linux de agentes (Fase 1 MVP)</h3>
+          <h3 style="margin:0;font-size:1rem;font-weight:600;">Entornos Linux de agentes</h3>
           <p style="margin:.25rem 0 0;font-size:.85rem;opacity:.75;">
             Runtime: <strong x-text="agentSb.runtime_enabled ? agentSb.runtime_name : 'desactivado'"></strong> ·
             Activos: <strong x-text="agentSb.active_count || 0"></strong> / <span x-text="agentSb.settings.max_concurrent || 2"></span>
@@ -57,9 +57,16 @@ export const prerender = true;
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.75rem;margin-bottom:1rem;">
         <label class="g2-field">
           <span class="g2-field__label">Habilitado globalmente</span>
-          <select x-model="agentSb.settings.enabled" class="g2-input g2-input--select" @change="agentSb.settings.enabled = ($event.target.value === 'true')">
+          <select x-model="agentSb.settings.enabled" class="g2-input g2-input--select" @change="agentSb.settings.enabled = ($event.target.value === 'true')" data-testid="v2-agent-sb-enabled">
             <option :value="true">Sí</option>
             <option :value="false">No</option>
+          </select>
+        </label>
+        <label class="g2-field">
+          <span class="g2-field__label">Acceso a Internet</span>
+          <select x-model="agentSb.settings.internet_enabled" class="g2-input g2-input--select" @change="agentSb.settings.internet_enabled = ($event.target.value === 'true')" data-testid="v2-agent-sb-internet">
+            <option :value="false">Desactivado (sin red)</option>
+            <option :value="true">Permitido (opt-in por agente)</option>
           </select>
         </label>
         <label class="g2-field">
@@ -85,13 +92,14 @@ export const prerender = true;
 
       <table class="g2-table" style="width:100%;" x-show="agentSb.sessions.length > 0">
         <thead>
-          <tr><th>Estado</th><th>Plantilla</th><th>Modo</th><th>Slot</th><th>Última actividad</th><th>Acción</th></tr>
+          <tr><th>Estado</th><th>Plantilla</th><th>Red</th><th>Modo</th><th>Slot</th><th>Última actividad</th><th>Acción</th></tr>
         </thead>
         <tbody>
           <template x-for="s in agentSb.sessions" :key="s.id">
             <tr>
               <td><span class="g2-badge" x-text="s.status"></span></td>
               <td x-text="s.template"></td>
+              <td><span class="g2-badge" x-text="s.network_mode === 'internet' ? 'internet' : 'sin red'"></span></td>
               <td x-text="s.approval_mode"></td>
               <td x-text="s.slot || '-'"></td>
               <td x-text="s.last_active_at ? new Date(s.last_active_at).toLocaleString() : '-'"></td>

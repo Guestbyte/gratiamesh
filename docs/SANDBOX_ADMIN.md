@@ -309,24 +309,33 @@ Requires `api.sandboxOperator.enabled: true` in `values-prod.yaml`. NetworkPolic
 
 See [`docs/PROD_LOCAL_SMOKE.md`](PROD_LOCAL_SMOKE.md).
 
-## Agent Linux Workspace Sandboxes (Phase 1 MVP, v0.40.0)
+## Agent Linux Workspace Sandboxes (Phase 2 Simplified, v0.41.0)
 
-In addition to admin-authored MCP runner sandboxes, GratiaMesh 0.40.0 supports ephemeral per-conversation Linux workspaces for agents (`agents.sandbox_config.enabled = true`).
+In addition to admin-authored MCP runner sandboxes, GratiaMesh supports ephemeral per-conversation Linux workspaces for agents (`agents.sandbox_config.enabled = true`).
 
-### Security & Isolation Defaults (MVP)
-- **Non-root:** UID/GID `10001:10001`, `--cap-drop=ALL`, `no-new-privileges:true`, read-only rootfs.
-- **No network:** `--network=none` in Docker; default deny-all `NetworkPolicy` in Kubernetes namespace `gratia-agent-sandboxes`.
+### Single Minimal Image & Security Defaults
+- **Image:** single minimal template `default` (`docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0`) with Bash, Python 3.12 + `pip`, Git, `curl`, and basic CLI utilities (no Node.js, no heavy preinstalled data libraries). Legacy agent configs referencing `general` or `python-data` automatically map to `default`.
+- **Non-root & immutable rootfs:** UID/GID `10001:10001`, `--cap-drop=ALL`, `no-new-privileges:true`, read-only rootfs. `pip install` writes to `/workspace/.local` (`PYTHONUSERBASE=/workspace/.local`, `PIP_USER=1`, `PIP_CACHE_DIR=/workspace/.cache/pip`).
 - **Resource limits:** `0.5 CPU`, `512 MB RAM` (no swap), `128 PIDs`, `/tmp` 64 MB tmpfs, `/workspace` 512 MB, `/data` 256 MB (read-only for the agent).
 - **Quotas (VPS default):** 2 concurrent workspaces globally, 1 per user, 15 min idle timeout, 60 min max TTL, 30-day artifact retention in SeaweedFS (1 GB cap).
-- **Templates:** `general` (`guestbyte/gratiamesh-agent-general:0.40.0`) and `python-data` (`guestbyte/gratiamesh-agent-python-data:0.40.0`).
+
+### All-or-Nothing Internet Access (Admin-Controlled, No Vault)
+- **Global switch:** `agent_sandbox_settings.internet_enabled` (default `false`), controlled in **Build → Sandboxes → Entornos de agentes**.
+- **Agent opt-in:** `agents.sandbox_config.network.mode` (`none` | `internet`). Effective only when the global admin switch is enabled. Turning the global switch off immediately closes active internet sessions and forces new sessions to `none`.
+- **No Vault / credentials:** no secrets are injected into the sandbox; only public `git clone` and public package installs (`pip install`) are supported.
+- **HITL classifier:** without internet, network and package install commands are blocked with a clear message. With internet enabled, `pip install`, `git clone`, `curl`, etc. require owner HITL approval in both `balanced` and `strict` modes; privilege escalation commands remain always blocked.
+- **Docker egress isolation:** internet-enabled containers attach to the dedicated bridge `gratiamesh_agent_sandbox_web` (interface `br-gratia-asb`, `enable_icc=false`, public DNS `1.1.1.1`/`8.8.8.8`). Run `sudo ./deploy/compose/agent-sandbox-firewall.sh apply` on the Docker host to enforce `DOCKER-USER` and `INPUT` iptables rules blocking private ranges (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `169.254/16`, `127/8`) and host ports.
+- **Kubernetes egress isolation:** namespace `gratia-agent-sandboxes` applies `default-deny-all` plus `allow-agent-sandbox-internet` NetworkPolicy (DNS + `0.0.0.0/0` excluding private/loopback/metadata CIDRs) scoped to pods with label `gratiamesh.io/agent-sandbox-network: internet`.
 
 ### Environment Variables
 - `GRATIA_SANDBOX_OPERATOR=docker|k8s` (must be set on both `api` and `worker` so HITL resume works).
 - `GRATIA_SANDBOX_OPERATOR_URL=http://sandbox-operator:8090` and `GRATIA_SANDBOX_OPERATOR_TOKEN`.
 - `GRATIA_AGENT_SANDBOX_ROOT=/var/lib/gratiamesh/agent-sandboxes` (mounted on `sandbox-operator`).
-- `GRATIA_AGENT_SANDBOX_IMAGE_GENERAL` and `GRATIA_AGENT_SANDBOX_IMAGE_PYTHON_DATA` (optional image/digest overrides).
+- `GRATIA_AGENT_SANDBOX_IMAGE` (optional image/digest override; defaults to `docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0`).
+- `GRATIA_AGENT_SANDBOX_DOCKER_NETWORK=gratiamesh_agent_sandbox_web` (Docker internet bridge).
 - `GRATIA_AGENT_SANDBOX_NAMESPACE=gratia-agent-sandboxes` (Kubernetes).
 
-### Admin Controls
-- **Build → Sandboxes → Entornos de agentes:** enable globally, adjust quotas, inspect/close active sessions, or trigger global **Emergency Stop** (`PUT /api/v1/admin/agent-sandboxes/settings`).
-- **RBAC:** enabling or expanding an agent's sandbox configuration requires `sandboxes.agent_enable`.
+### Admin Controls & Audit
+- **Build → Sandboxes → Entornos de agentes:** enable globally, toggle global internet access, adjust quotas, inspect/close active sessions, or trigger global **Emergency Stop** (`PUT /api/v1/admin/agent-sandboxes/settings`).
+- **RBAC:** enabling or expanding an agent's sandbox configuration (including enabling internet) requires `sandboxes.agent_enable`.
+- **Audit:** `agent_sandbox.settings_updated` records internet toggle changes and closed sessions; `agent_sandbox.session_created` records `network_mode` and `internet_enabled`.

@@ -8,15 +8,28 @@ import (
 )
 
 const (
-	TemplateGeneral    = "general"
-	TemplatePythonData = "python-data"
+	TemplateDefault    = "default"
+	TemplateGeneral    = "general"     // legacy Phase 1 alias -> TemplateDefault
+	TemplatePythonData = "python-data" // legacy Phase 1 alias -> TemplateDefault
+
+	NetworkModeNone     = "none"
+	NetworkModeInternet = "internet"
 
 	ApprovalBalanced = "balanced"
 	ApprovalStrict   = "strict"
 
-	DefaultImageGeneral    = "docker.io/guestbyte/gratiamesh-agent-general:0.40.0"
-	DefaultImagePythonData = "docker.io/guestbyte/gratiamesh-agent-python-data:0.40.0"
+	DefaultImage = "docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0"
 )
+
+// NormalizeTemplate maps empty and legacy Phase 1 template names (general, python-data) to default.
+func NormalizeTemplate(tpl string) string {
+	switch strings.ToLower(strings.TrimSpace(tpl)) {
+	case "", TemplateDefault, TemplateGeneral, TemplatePythonData:
+		return TemplateDefault
+	default:
+		return strings.TrimSpace(tpl)
+	}
+}
 
 // Config is stored in gratia.agents.sandbox_config (and versioned in agent_versions).
 type Config struct {
@@ -30,7 +43,7 @@ type Config struct {
 }
 
 type NetworkConfig struct {
-	Mode string `json:"mode,omitempty"` // MVP: "none" only
+	Mode string `json:"mode,omitempty"` // "none" (default) or "internet" (requires admin internet_enabled)
 }
 
 type SourcesConfig struct {
@@ -49,6 +62,7 @@ type LimitsConfig struct {
 type GlobalSettings struct {
 	Enabled                  bool              `json:"enabled"`
 	EmergencyStop            bool              `json:"emergency_stop"`
+	InternetEnabled          bool              `json:"internet_enabled"`
 	MaxConcurrent            int               `json:"max_concurrent"`
 	MaxPerUser               int               `json:"max_per_user"`
 	DefaultIdleMinutes       int               `json:"default_idle_minutes"`
@@ -62,11 +76,12 @@ type GlobalSettings struct {
 	Images                   map[string]string `json:"images,omitempty"`
 }
 
-// DefaultGlobalSettings returns VPS-safe defaults (2 slots, 1/user, 0.5 CPU, 512 MB, 15m idle, 60m TTL).
+// DefaultGlobalSettings returns VPS-safe defaults (2 slots, 1/user, 0.5 CPU, 512 MB, 15m idle, 60m TTL, no internet).
 func DefaultGlobalSettings() GlobalSettings {
 	return GlobalSettings{
 		Enabled:                  false,
 		EmergencyStop:            false,
+		InternetEnabled:          false,
 		MaxConcurrent:            2,
 		MaxPerUser:               1,
 		DefaultIdleMinutes:       15,
@@ -75,7 +90,7 @@ func DefaultGlobalSettings() GlobalSettings {
 		CPULimit:                 "500m",
 		MemoryLimit:              "512Mi",
 		MaxArtifactTotalBytes:    1024 * 1024 * 1024, // 1 GiB
-		AllowedTemplates:         []string{TemplateGeneral, TemplatePythonData},
+		AllowedTemplates:         []string{TemplateDefault},
 		BlockedAgentIDs:          []string{},
 		Images:                   map[string]string{},
 	}
@@ -111,13 +126,32 @@ func ParseGlobalSettings(raw []byte) GlobalSettings {
 	if gs.MaxArtifactTotalBytes <= 0 {
 		gs.MaxArtifactTotalBytes = 1024 * 1024 * 1024
 	}
-	if len(gs.AllowedTemplates) == 0 {
-		gs.AllowedTemplates = []string{TemplateGeneral, TemplatePythonData}
+	// Normalize legacy AllowedTemplates (general, python-data) -> default.
+	seen := map[string]bool{}
+	var normTpls []string
+	for _, t := range gs.AllowedTemplates {
+		nt := NormalizeTemplate(t)
+		if !seen[nt] {
+			seen[nt] = true
+			normTpls = append(normTpls, nt)
+		}
 	}
+	if len(normTpls) == 0 {
+		normTpls = []string{TemplateDefault}
+	}
+	gs.AllowedTemplates = normTpls
 	if gs.Images == nil {
 		gs.Images = map[string]string{}
 	}
 	return gs
+}
+
+// EffectiveNetworkMode returns "internet" only when both the global admin switch and the agent opt-in are enabled.
+func (g GlobalSettings) EffectiveNetworkMode(cfg Config) string {
+	if g.InternetEnabled && strings.EqualFold(strings.TrimSpace(cfg.Network.Mode), NetworkModeInternet) {
+		return NetworkModeInternet
+	}
+	return NetworkModeNone
 }
 
 // IsAgentBlocked returns true if the agent is on the admin emergency-stop list.
@@ -132,52 +166,49 @@ func (g GlobalSettings) IsAgentBlocked(agentID string) bool {
 
 // TemplateAllowed reports whether template is enabled in global settings.
 func (g GlobalSettings) TemplateAllowed(tpl string) bool {
+	nt := NormalizeTemplate(tpl)
 	for _, t := range g.AllowedTemplates {
-		if t == tpl {
+		if NormalizeTemplate(t) == nt {
 			return true
 		}
 	}
 	return false
 }
 
-// ResolveImage returns the container image for a template (env override > global settings > default).
+// ResolveImage returns the container image for the sandbox (env override > global settings > default).
 func (g GlobalSettings) ResolveImage(tpl string) string {
-	switch tpl {
-	case TemplateGeneral:
-		if v := strings.TrimSpace(os.Getenv("GRATIA_AGENT_SANDBOX_IMAGE_GENERAL")); v != "" {
+	for _, envKey := range []string{
+		"GRATIA_AGENT_SANDBOX_IMAGE",
+		"GRATIA_AGENT_SANDBOX_IMAGE_DEFAULT",
+		"GRATIA_AGENT_SANDBOX_IMAGE_PYTHON_DATA",
+		"GRATIA_AGENT_SANDBOX_IMAGE_GENERAL",
+	} {
+		if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
 			return v
 		}
-		if v := strings.TrimSpace(g.Images[TemplateGeneral]); v != "" {
-			return v
-		}
-		return DefaultImageGeneral
-	case TemplatePythonData:
-		if v := strings.TrimSpace(os.Getenv("GRATIA_AGENT_SANDBOX_IMAGE_PYTHON_DATA")); v != "" {
-			return v
-		}
-		if v := strings.TrimSpace(g.Images[TemplatePythonData]); v != "" {
-			return v
-		}
-		return DefaultImagePythonData
-	default:
-		return DefaultImageGeneral
 	}
+	nt := NormalizeTemplate(tpl)
+	for _, k := range []string{nt, tpl, TemplateDefault} {
+		if v := strings.TrimSpace(g.Images[k]); v != "" {
+			return v
+		}
+	}
+	return DefaultImage
 }
 
-// ParseConfig decodes agents.sandbox_config with defaults normalized.
+// ParseConfig decodes agents.sandbox_config with defaults and legacy template aliases normalized.
 func ParseConfig(raw []byte) Config {
 	var cfg Config
 	if len(raw) > 0 && string(raw) != "null" {
 		_ = json.Unmarshal(raw, &cfg)
 	}
-	if cfg.Template == "" {
-		cfg.Template = TemplatePythonData
-	}
+	cfg.Template = NormalizeTemplate(cfg.Template)
 	if cfg.Lifecycle == "" {
 		cfg.Lifecycle = "conversation"
 	}
+	cfg.Network.Mode = strings.ToLower(strings.TrimSpace(cfg.Network.Mode))
 	if cfg.Network.Mode == "" {
-		cfg.Network.Mode = "none"
+		cfg.Network.Mode = NetworkModeNone
 	}
 	if cfg.ApprovalMode == "" {
 		cfg.ApprovalMode = ApprovalBalanced
@@ -205,18 +236,14 @@ func IsEnabled(raw []byte) bool {
 	return c.Enabled
 }
 
-// ValidateConfig checks MVP invariants and clamps agent limits to global maxima.
+// ValidateConfig checks invariants and clamps agent limits to global maxima.
 func ValidateConfig(cfg *Config, gs GlobalSettings) error {
 	if cfg == nil {
 		return nil
 	}
-	if cfg.Template == "" {
-		cfg.Template = TemplatePythonData
-	}
-	switch cfg.Template {
-	case TemplateGeneral, TemplatePythonData:
-	default:
-		return fmt.Errorf("unsupported sandbox template %q (MVP supports general, python-data)", cfg.Template)
+	cfg.Template = NormalizeTemplate(cfg.Template)
+	if cfg.Template != TemplateDefault {
+		return fmt.Errorf("unsupported sandbox template %q (supported: default)", cfg.Template)
 	}
 	if cfg.Enabled && !gs.TemplateAllowed(cfg.Template) {
 		return fmt.Errorf("sandbox template %q is disabled by platform policy", cfg.Template)
@@ -225,13 +252,20 @@ func ValidateConfig(cfg *Config, gs GlobalSettings) error {
 		cfg.Lifecycle = "conversation"
 	}
 	if cfg.Lifecycle != "conversation" {
-		return fmt.Errorf("unsupported lifecycle %q (MVP supports conversation only)", cfg.Lifecycle)
+		return fmt.Errorf("unsupported lifecycle %q (supported: conversation)", cfg.Lifecycle)
 	}
+	cfg.Network.Mode = strings.ToLower(strings.TrimSpace(cfg.Network.Mode))
 	if cfg.Network.Mode == "" {
-		cfg.Network.Mode = "none"
+		cfg.Network.Mode = NetworkModeNone
 	}
-	if cfg.Network.Mode != "none" {
-		return fmt.Errorf("network mode %q is not available in Phase 1 MVP (must be none)", cfg.Network.Mode)
+	switch cfg.Network.Mode {
+	case NetworkModeNone:
+	case NetworkModeInternet:
+		if cfg.Enabled && !gs.InternetEnabled {
+			return fmt.Errorf("internet access is disabled by platform administrator")
+		}
+	default:
+		return fmt.Errorf("unsupported network mode %q (must be none or internet)", cfg.Network.Mode)
 	}
 	if cfg.ApprovalMode == "" {
 		cfg.ApprovalMode = ApprovalBalanced
@@ -265,7 +299,10 @@ func ExpandsPermissions(prev, next Config) bool {
 	if prev.ApprovalMode == ApprovalStrict && next.ApprovalMode == ApprovalBalanced {
 		return true
 	}
-	if prev.Template != next.Template {
+	if NormalizeTemplate(prev.Template) != NormalizeTemplate(next.Template) {
+		return true
+	}
+	if prev.Network.Mode != NetworkModeInternet && next.Network.Mode == NetworkModeInternet {
 		return true
 	}
 	if (!prev.Sources.Attachments && next.Sources.Attachments) ||

@@ -435,6 +435,7 @@ func AdminListAgentSandboxes(w http.ResponseWriter, r *http.Request) {
 			"agent_id":        s.AgentID.String(),
 			"agent_version":   s.AgentVersion,
 			"template":        cfg.Template,
+			"network_mode":    cfg.Network.Mode,
 			"approval_mode":   cfg.ApprovalMode,
 			"runtime":         s.Runtime,
 			"runtime_id":      s.RuntimeID.String,
@@ -484,6 +485,10 @@ func AdminUpdateAgentSandboxSettings(w http.ResponseWriter, r *http.Request) {
 	if norm.EmergencyStop && !prev.EmergencyStop {
 		closedCount, _ = mgr.EmergencyStop(ctx, uuid.Nil)
 	} else {
+		if prev.InternetEnabled && !norm.InternetEnabled {
+			n, _ := mgr.CloseInternetSessions(ctx)
+			closedCount += n
+		}
 		for _, aid := range norm.BlockedAgentIDs {
 			if !prev.IsAgentBlocked(aid) {
 				if parsed, perr := uuid.Parse(strings.TrimSpace(aid)); perr == nil {
@@ -498,7 +503,16 @@ func AdminUpdateAgentSandboxSettings(w http.ResponseWriter, r *http.Request) {
 		Action:       "agent_sandbox.settings_updated",
 		ResourceType: "app_settings",
 		ResourceID:   "agent_sandbox_settings",
-		Summary:      fmt.Sprintf("enabled=%v emergency_stop=%v max_concurrent=%d closed=%d", norm.Enabled, norm.EmergencyStop, norm.MaxConcurrent, closedCount),
+		Summary:      fmt.Sprintf("enabled=%v internet_enabled=%v emergency_stop=%v max_concurrent=%d closed=%d", norm.Enabled, norm.InternetEnabled, norm.EmergencyStop, norm.MaxConcurrent, closedCount),
+		Detail: map[string]any{
+			"enabled":               norm.Enabled,
+			"internet_enabled":      norm.InternetEnabled,
+			"prev_internet_enabled": prev.InternetEnabled,
+			"internet_toggled":      prev.InternetEnabled != norm.InternetEnabled,
+			"emergency_stop":        norm.EmergencyStop,
+			"max_concurrent":        norm.MaxConcurrent,
+			"sessions_closed":       closedCount,
+		},
 	})
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"settings":        norm,

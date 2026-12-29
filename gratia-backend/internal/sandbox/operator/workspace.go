@@ -19,8 +19,10 @@ const (
 	// LabelAgentSandbox identifies Docker containers managed as agent workspaces.
 	LabelAgentSandbox    = "gratiamesh.agent-sandbox"
 	LabelAgentSessionID  = "gratiamesh.agent-sandbox.session-id"
-	LabelAgentSlot       = "gratiamesh.agent-sandbox.slot"
-	K8sLabelAgentSandbox = "gratiamesh.io/agent-sandbox"
+	LabelAgentSlot              = "gratiamesh.agent-sandbox.slot"
+	LabelAgentNetwork           = "gratiamesh.agent-sandbox.network"
+	K8sLabelAgentSandbox        = "gratiamesh.io/agent-sandbox"
+	K8sLabelAgentSandboxNetwork = "gratiamesh.io/agent-sandbox-network"
 
 	DefaultWorkspaceMaxOutputBytes = 256 * 1024
 	DefaultWorkspaceMaxFileBytes   = 25 * 1024 * 1024
@@ -33,6 +35,7 @@ type WorkspaceCreateInput struct {
 	Template    string `json:"template"`
 	Image       string `json:"image"`
 	Slot        int    `json:"slot"`
+	NetworkMode string `json:"network_mode,omitempty"` // "none" (default) or "internet"
 	CPULimit    string `json:"cpu_limit,omitempty"`
 	MemoryLimit string `json:"memory_limit,omitempty"`
 	TTLSeconds  int    `json:"ttl_seconds,omitempty"`

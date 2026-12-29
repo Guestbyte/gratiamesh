@@ -211,8 +211,7 @@ services:
       GRATIA_SANDBOX_OPERATOR: ${GRATIA_SANDBOX_OPERATOR:-}
       GRATIA_SANDBOX_OPERATOR_URL: ${GRATIA_SANDBOX_OPERATOR_URL:-http://sandbox-operator:8090}
       GRATIA_SANDBOX_OPERATOR_TOKEN: ${GRATIA_SANDBOX_OPERATOR_TOKEN:-}
-      GRATIA_AGENT_SANDBOX_IMAGE_GENERAL: ${GRATIA_AGENT_SANDBOX_IMAGE_GENERAL:-docker.io/guestbyte/gratiamesh-agent-general:0.40.0}
-      GRATIA_AGENT_SANDBOX_IMAGE_PYTHON_DATA: ${GRATIA_AGENT_SANDBOX_IMAGE_PYTHON_DATA:-docker.io/guestbyte/gratiamesh-agent-python-data:0.40.0}
+      GRATIA_AGENT_SANDBOX_IMAGE: ${GRATIA_AGENT_SANDBOX_IMAGE:-docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0}
       GRATIA_API_INTERNAL_BASE_URL: ${GRATIA_API_INTERNAL_BASE_URL:-http://api:8080}
       GRATIA_METRICS_SCRAPE_TOKEN: ${GRATIA_METRICS_SCRAPE_TOKEN:-}
       GRATIA_AI_MEMORY_URL: http://ai-memory:49374
@@ -254,6 +253,7 @@ services:
       GRATIA_MCP_DOCKER_NETWORK_WEB: gratiamesh_mcp_web
       GRATIA_MCP_DOCKER_BUNDLE_ROOT: ${GRATIA_MCP_DOCKER_BUNDLE_ROOT:-/var/lib/gratiamesh/mcp-bundles}
       GRATIA_AGENT_SANDBOX_ROOT: ${GRATIA_AGENT_SANDBOX_ROOT:-/var/lib/gratiamesh/agent-sandboxes}
+      GRATIA_AGENT_SANDBOX_DOCKER_NETWORK: gratiamesh_agent_sandbox_web
       GRATIA_MCP_GO_IMAGE: ${GRATIA_MCP_GO_IMAGE:-docker.io/guestbyte/gratiamesh:mcp-go}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8090/health >/dev/null 2>&1 || exit 1"]
@@ -557,3 +557,11 @@ networks:
   mcp_isolated:
     internal: true
   mcp_web:
+  # Agent workspace sandboxes with admin-enabled internet access.
+  # Dedicated bridge with ICC disabled; pair with deploy/compose/agent-sandbox-firewall.sh
+  # on the host (DOCKER-USER + INPUT) to block RFC1918, loopback, CGNAT, and metadata ranges.
+  agent_sandbox_web:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-gratia-asb
+      com.docker.network.bridge.enable_icc: "false"
