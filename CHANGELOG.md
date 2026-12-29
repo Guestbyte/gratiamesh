@@ -108,6 +108,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(tools): announce tabular and document kinds in list_certified_objects
 
+## [0.47.0] - 2026-12-29
+
+### Features
+
+- feat(eval): add case-to-dataset review flow from failed runs and negative feedback
+
+### Fixes
+
+- fix(pii): mask PII in document search and record tools when agent pii_policy is deny
+- fix(agents): validate bindings, output schema, and sandbox config before persisting PUT /agents
+- fix(ci): stabilize DNS/duckdb tests and bump spdystream to v0.5.1 (CVE-2026-35469)
+
 ## [Unreleased]
 
 ### Fixes
