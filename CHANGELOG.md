@@ -78,6 +78,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(ontology): enforce graph entity types, document mutate_graph, add catalog gaps and negative feedback view
 
+## [0.45.1] - 2026-12-29
+
+### Fixes
+
+- fix(sandbox): restore persistent workspace on new sessions, avoid orphan agents on rejected create, honor graph_write_enabled on knowledge create
+
 ## [Unreleased]
 
 ### Fixes
