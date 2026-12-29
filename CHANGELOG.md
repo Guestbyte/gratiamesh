@@ -126,6 +126,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(llm): delete playground sessions when deleting an LLM
 
+## [0.48.0] - 2026-12-29
+
+### Features
+
+- feat(router): add Model Router phase 2 auto strategy with System-1 selector
+
 ## [Unreleased]
 
 ### Fixes
