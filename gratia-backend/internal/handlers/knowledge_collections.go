@@ -44,6 +44,7 @@ type CreateKnowledgeCollectionRequest struct {
 	SyncSchedule               string          `json:"sync_schedule,omitempty"`
 	EmbeddingLLMID             string          `json:"embedding_llm_id"`
 	GraphConfig                json.RawMessage `json:"graph_config,omitempty"`
+	GraphWriteEnabled          *bool           `json:"graph_write_enabled,omitempty"`
 	Microsoft365ConnectionMode string          `json:"microsoft365_connection_mode,omitempty"`
 	Microsoft365InlineConfig   json.RawMessage `json:"microsoft365_inline_config,omitempty"`
 	Microsoft365FolderPath     string          `json:"microsoft365_folder_path,omitempty"`
@@ -132,6 +133,15 @@ func CreateKnowledgeCollection(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
 			return
+		}
+		if req.GraphWriteEnabled != nil && *req.GraphWriteEnabled {
+			k, err = queries.UpdateGraphKnowledgeSettings(ctx, db.UpdateGraphKnowledgeSettingsParams{
+				ID: k.ID, Name: k.Name, Description: k.Description, GraphWriteEnabled: true, GraphConfig: k.GraphConfig,
+			})
+			if err != nil {
+				httpx.WriteInternalError(w, "handlers/knowledge_collections", err)
+				return
+			}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)

@@ -190,13 +190,9 @@ func (m *Manager) EnsureSession(
 			_ = m.destroySessionUnlocked(ctx, sess, "permission_revoked")
 			return db.GratiaAgentSandboxSession{}, gs, cfg, verr
 		}
-		// Hydrate any new attachments or requested inputs.
-		if cfg.Lifecycle == LifecyclePersistent {
-		if rerr := m.RestoreSessionSnapshot(ctx, sess, cfg, gs); rerr != nil {
-			log.Printf("[workspace] restore snapshot warning session=%s: %v", sess.ID, rerr)
-		}
-	}
-	if herr := m.hydrate(ctx, sess, agent, userID, cfg, requestedInputs); herr != nil {
+		// Hydrate any new attachments or requested inputs. A live session is not
+		// restored again: that would overwrite files written since it started.
+		if herr := m.hydrate(ctx, sess, agent, userID, cfg, requestedInputs); herr != nil {
 			return db.GratiaAgentSandboxSession{}, gs, cfg, herr
 		}
 		if refreshed, rerr := m.Queries.GetAgentSandboxSessionByID(ctx, sess.ID); rerr == nil {
@@ -285,6 +281,19 @@ func (m *Manager) EnsureSession(
 			"runtime":          m.Runtime.RuntimeName(),
 		},
 	})
+
+	// New persistent session: bring back the user's saved workspace for this agent.
+	if cfg.Lifecycle == LifecyclePersistent {
+		if rerr := m.RestoreSessionSnapshot(ctx, sess, cfg, gs); rerr != nil {
+			// Keep the stored snapshot: closing must not save this unrestored workspace over it.
+			_, _ = m.Pool.Exec(ctx, `UPDATE gratia.agent_sandbox_sessions SET config_snapshot = config_snapshot || '{"snapshot_restore_failed":true}'::jsonb WHERE id = $1`, sess.ID)
+			if refreshed, gerr := m.Queries.GetAgentSandboxSessionByID(ctx, sess.ID); gerr == nil {
+				sess = refreshed
+			}
+			_ = m.destroySessionUnlocked(ctx, sess, "snapshot_restore_failed")
+			return db.GratiaAgentSandboxSession{}, gs, cfg, fmt.Errorf("no se pudo restaurar el espacio persistente del sandbox: %w", rerr)
+		}
+	}
 
 	if herr := m.hydrate(ctx, sess, agent, userID, cfg, requestedInputs); herr != nil {
 		return db.GratiaAgentSandboxSession{}, gs, cfg, herr
@@ -600,7 +609,11 @@ func (m *Manager) destroySessionUnlocked(ctx context.Context, sess db.GratiaAgen
 		if sampled, serr := m.Runtime.Stats(ctx, sess.RuntimeID.String); serr == nil {
 			st = sampled
 		}
-		if cfg.Lifecycle == LifecyclePersistent {
+		var snapMark struct {
+			RestoreFailed bool `json:"snapshot_restore_failed"`
+		}
+		_ = json.Unmarshal(sess.ConfigSnapshot, &snapMark)
+		if cfg.Lifecycle == LifecyclePersistent && !snapMark.RestoreFailed && reason != "snapshot_restore_failed" {
 			gs := m.LoadSettings(ctx)
 			n, serr := m.SaveSessionSnapshot(ctx, sess, cfg, gs)
 			if serr != nil {

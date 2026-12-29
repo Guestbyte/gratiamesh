@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"log"
 	"time"
 
 	"gratia/internal/audit"
@@ -260,8 +259,7 @@ func (m *Manager) RestoreSessionSnapshot(ctx context.Context, sess db.GratiaAgen
 	}
 	data, _, err := storage.Default().GetLimited(ctx, snap.StorageKey, maxBytes)
 	if err != nil {
-		log.Printf("[workspace] restore snapshot get %s failed: %v", snap.StorageKey, err)
-		return nil
+		return fmt.Errorf("restore persistent workspace: get %s: %w", snap.StorageKey, err)
 	}
 	if err := m.Runtime.ImportWorkspaceTar(ctx, sess.RuntimeID.String, data); err != nil {
 		return fmt.Errorf("restore persistent workspace: %w", err)

@@ -3,8 +3,8 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -16,8 +16,8 @@ import (
 	"gratia/internal/eval"
 	"gratia/internal/guardrails"
 	"gratia/internal/httpx"
-	"gratia/internal/sandbox/workspace"
 	"gratia/internal/resourceacl"
+	"gratia/internal/sandbox/workspace"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -66,16 +66,40 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Validate the sandbox config before inserting so a 400 never leaves a half-created agent.
+	hasSandboxCfg := len(req.SandboxConfig) > 0 && string(req.SandboxConfig) != "null"
+	var sbCfg workspace.Config
+	if hasSandboxCfg {
+		sbCfg = workspace.ParseConfig(req.SandboxConfig)
+		if err := workspace.ValidateConfig(&sbCfg, workspace.DefaultManager(queries).LoadSettings(ctx)); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if sbCfg.Enabled && !hasAgentSandboxEnablePerm(r, queries) {
+			httpx.WriteError(w, http.StatusForbidden, "permission sandboxes.agent_enable required to enable agent sandbox")
+			return
+		}
+	}
+
 	agent, err := queries.CreateAgent(ctx, params)
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/agents", err)
 		return
 	}
+	// The context-leak check needs the stored bindings, so it runs after the insert;
+	// a rejected create deletes the new row instead of leaving it behind.
+	rejectCreated := func(status int, msg string) {
+		if derr := queries.DeleteAgent(ctx, agent.ID); derr != nil {
+			httpx.WriteInternalError(w, "handlers/agents", derr)
+			return
+		}
+		httpx.WriteError(w, status, msg)
+	}
 
 	if req.ToolIDs != nil {
 		if err := applyAgentToolBindings(ctx, agent.ID, req.ToolIDs); err != nil {
 			if err == ErrInvalidToolID {
-				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_id")
+				rejectCreated(http.StatusBadRequest, "invalid tool_id")
 				return
 			}
 			httpx.WriteInternalError(w, "handlers/agents", err)
@@ -85,7 +109,7 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 	if req.ToolGroupIDs != nil {
 		if err := applyAgentToolGroupBindings(ctx, agent.ID, req.ToolGroupIDs); err != nil {
 			if err == ErrInvalidToolGroupID {
-				httpx.WriteError(w, http.StatusBadRequest, "invalid tool_group_id")
+				rejectCreated(http.StatusBadRequest, "invalid tool_group_id")
 				return
 			}
 			httpx.WriteInternalError(w, "handlers/agents", err)
@@ -100,11 +124,11 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		if req.DataProductIDs != nil {
 			parsed, perr := parseKnowledgeIDs(*req.DataProductIDs)
 			if perr != nil {
-				httpx.WriteError(w, http.StatusBadRequest, "invalid data_product_ids")
+				rejectCreated(http.StatusBadRequest, "invalid data_product_ids")
 				return
 			}
 			if verr, vwarn := validateDataProductBindings(ctx, queries, parsed); verr != nil {
-				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				rejectCreated(http.StatusBadRequest, verr.Error())
 				return
 			} else if vwarn != "" {
 				softWarn = vwarn
@@ -114,11 +138,11 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 		if req.GlossaryIDs != nil {
 			parsed, perr := parseKnowledgeIDs(*req.GlossaryIDs)
 			if perr != nil {
-				httpx.WriteError(w, http.StatusBadRequest, "invalid glossary_ids")
+				rejectCreated(http.StatusBadRequest, "invalid glossary_ids")
 				return
 			}
 			if verr := validateGlossaryBindings(ctx, queries, parsed); verr != nil {
-				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				rejectCreated(http.StatusBadRequest, verr.Error())
 				return
 			}
 			glIDs = parsed
@@ -142,20 +166,10 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if len(req.SandboxConfig) > 0 && string(req.SandboxConfig) != "null" {
-		sbCfg := workspace.ParseConfig(req.SandboxConfig)
-		gs := workspace.DefaultManager(queries).LoadSettings(ctx)
-		if err := workspace.ValidateConfig(&sbCfg, gs); err != nil {
-			httpx.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
+	if hasSandboxCfg {
 		if err := workspace.ValidateNoContextLeak(ctx, queries, workspace.BindingsFromAgent(agent, sbCfg)); err != nil {
 			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agent.ID.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion", "error": err.Error()}})
-			httpx.WriteError(w, http.StatusBadRequest, err.Error())
-			return
-		}
-		if sbCfg.Enabled && !hasAgentSandboxEnablePerm(r, queries) {
-			httpx.WriteError(w, http.StatusForbidden, "permission sandboxes.agent_enable required to enable agent sandbox")
+			rejectCreated(http.StatusBadRequest, err.Error())
 			return
 		}
 		if b, merr := json.Marshal(sbCfg); merr == nil {
@@ -167,7 +181,7 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 
 	agent, err = assignCreatedSponsor(ctx, queries, agent, req.SponsorID)
 	if err != nil {
-		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		rejectCreated(http.StatusBadRequest, err.Error())
 		return
 	}
 
