@@ -72,6 +72,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - feat(agent-sandbox): add quotas, cgroup usage costs, FinOps view, and v0.43.0 docs (block C)
 - feat(agent-sandbox): add optional per-user persistent workspace snapshots (block B)
 
+## [0.45.0] - 2026-12-29
+
+### Features
+
+- feat(ontology): enforce graph entity types, document mutate_graph, add catalog gaps and negative feedback view
+
 ## [Unreleased]
 
 ### Fixes
