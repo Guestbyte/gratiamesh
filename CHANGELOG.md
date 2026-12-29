@@ -144,6 +144,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(catalog): add autonomous agent data products, durable S3 attachment archival, chat PDF text, and write HITL classification
 
+## [0.51.0] - 2026-12-29
+
+### Features
+
+- feat(catalog): system data product tools, column lifecycle, mandatory HITL, My Documents archival, and /app threads & attachment preview
+
 ## [Unreleased]
 
 ### Fixes
