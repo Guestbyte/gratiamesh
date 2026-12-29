@@ -31,6 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(agent-runs): preserve trace tools across HITL pauses and resumptions
 
+## [0.42.0] - 2026-12-29
+
+### Features
+
+- feat(agent-sandbox): exclude private sources from internet sessions and add security doctor
+
 ## [Unreleased]
 
 ### Fixes
