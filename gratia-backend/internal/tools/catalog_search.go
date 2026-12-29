@@ -99,6 +99,11 @@ func SearchDataProductTool(ctx context.Context, deps CatalogToolDeps, piiPolicy 
 			if err != nil {
 				return "", err
 			}
+			if guardrails.NormalizePIIPolicy(piiPolicy) == "deny" {
+				for i := range res.Chunks {
+					res.Chunks[i].Content = dataproducts.MaskTextPII(res.Chunks[i].Content)
+				}
+			}
 			dataproducts.AuditDPSearch(ctx, deps.Queries, dp.ID, "agent", res, 0, true)
 			out, err := json.Marshal(res)
 			return string(out), err

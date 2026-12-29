@@ -98,7 +98,7 @@ func BuildToolset(
 	subAgents = map[string]*agents.SubAgent{}
 
 	if retriever != nil {
-		toolList = append(toolList, tools.DefaultSearchTool(queries, retriever))
+		toolList = append(toolList, tools.DefaultSearchToolWithPII(queries, retriever, primary.PiiPolicy))
 	}
 
 	if visibleKnowledgeIDs, kerr := resourceacl.FilterKnowledgeIDs(ctx, queries, primary.KnowledgeIds); kerr == nil && len(visibleKnowledgeIDs) > 0 {
@@ -137,6 +137,7 @@ func BuildToolset(
 			DataProductIDs:         visibleDPIDs,
 			GlossaryIDs:            primary.GlossaryIds,
 			WritableDataProductIDs: writableDPIDs,
+			PIIPolicy:              primary.PiiPolicy,
 		}
 		toolList = append(toolList, tools.CatalogTools(catDeps)...)
 		toolList = append(toolList, tools.RecordTools(catDeps)...)

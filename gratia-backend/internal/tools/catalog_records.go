@@ -11,6 +11,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -137,7 +138,7 @@ func withDPResolution(t agents.Tool) agents.Tool {
 	return t
 }
 
-func storeForDP(ctx context.Context, q *db.Queries, dp db.GratiaDataProduct) (dataproducts.RecordStore, error) {
+func storeForDP(ctx context.Context, q *db.Queries, dp db.GratiaDataProduct, piiPolicy string) (dataproducts.RecordStore, error) {
 	if !dp.RecordsRelation.Valid || dp.RecordsRelation.String == "" {
 		return dataproducts.RecordStore{}, fmt.Errorf("data product has no records table")
 	}
@@ -152,6 +153,12 @@ func storeForDP(ctx context.Context, q *db.Queries, dp db.GratiaDataProduct) (da
 	scope, err := dataproducts.BuildRecordScope(ctx, db.Pool, q, dp, schema)
 	if err != nil {
 		return dataproducts.RecordStore{}, err
+	}
+	if guardrails.NormalizePIIPolicy(piiPolicy) == "deny" {
+		scope, err = dataproducts.ForceMaskPII(ctx, db.Pool, dp, schema, scope)
+		if err != nil {
+			return dataproducts.RecordStore{}, err
+		}
 	}
 	return dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema, Scope: scope}, nil
 }
@@ -197,7 +204,7 @@ func listRecordsTool(deps CatalogToolDeps) agents.Tool {
 			if refusal, refused := contractRefusal(dp, "list_records"); refused {
 				return refusal, nil
 			}
-			store, err := storeForDP(ctx, deps.Queries, dp)
+			store, err := storeForDP(ctx, deps.Queries, dp, deps.PIIPolicy)
 			if err != nil {
 				return "", err
 			}
@@ -256,7 +263,7 @@ func getRecordTool(deps CatalogToolDeps) agents.Tool {
 			if refusal, refused := contractRefusal(dp, "get_record"); refused {
 				return refusal, nil
 			}
-			store, err := storeForDP(ctx, deps.Queries, dp)
+			store, err := storeForDP(ctx, deps.Queries, dp, deps.PIIPolicy)
 			if err != nil {
 				return "", err
 			}
@@ -316,7 +323,7 @@ func aggregateRecordsTool(deps CatalogToolDeps) agents.Tool {
 			if refusal, refused := contractRefusal(dp, "aggregate_records"); refused {
 				return refusal, nil
 			}
-			store, err := storeForDP(ctx, deps.Queries, dp)
+			store, err := storeForDP(ctx, deps.Queries, dp, deps.PIIPolicy)
 			if err != nil {
 				return "", err
 			}
@@ -399,7 +406,7 @@ func upsertRecordTool(deps CatalogToolDeps) agents.Tool {
 			if refusal, refused := contractRefusal(dp, "upsert_record"); refused {
 				return refusal, nil
 			}
-			store, err := storeForDP(ctx, deps.Queries, dp)
+			store, err := storeForDP(ctx, deps.Queries, dp, deps.PIIPolicy)
 			if err != nil {
 				return "", err
 			}
@@ -451,7 +458,7 @@ func deleteRecordTool(deps CatalogToolDeps) agents.Tool {
 			if refusal, refused := contractRefusal(dp, "delete_record"); refused {
 				return refusal, nil
 			}
-			store, err := storeForDP(ctx, deps.Queries, dp)
+			store, err := storeForDP(ctx, deps.Queries, dp, deps.PIIPolicy)
 			if err != nil {
 				return "", err
 			}

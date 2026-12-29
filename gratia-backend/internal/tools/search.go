@@ -7,11 +7,18 @@ import (
 	"github.com/cloudwego/eino/components/retriever"
 	"github.com/cloudwego/eino/schema"
 	"gratia/internal/agents"
+	"gratia/internal/dataproducts"
 	"gratia/internal/db"
+	"gratia/internal/guardrails"
 )
 
 func DefaultSearchTool(queries *db.Queries, vectors retriever.Retriever) agents.Tool {
+	return DefaultSearchToolWithPII(queries, vectors, "")
+}
+
+func DefaultSearchToolWithPII(queries *db.Queries, vectors retriever.Retriever, piiPolicy string) agents.Tool {
 	_ = queries
+	denyPII := guardrails.NormalizePIIPolicy(piiPolicy) == "deny"
 	return agents.Tool{
 		Name:        "search_knowledge",
 		Description: "Search the knowledge base for relevant documents using semantic + lexical hybrid retrieval.",
@@ -35,6 +42,18 @@ func DefaultSearchTool(queries *db.Queries, vectors retriever.Retriever) agents.
 			docs, err := vectors.Retrieve(ctx, params.Query)
 			if err != nil {
 				return "", err
+			}
+			if denyPII {
+				masked := make([]*schema.Document, len(docs))
+				for i, d := range docs {
+					if d == nil {
+						continue
+					}
+					cp := *d
+					cp.Content = dataproducts.MaskTextPII(d.Content)
+					masked[i] = &cp
+				}
+				docs = masked
 			}
 			agents.RecordKnowledgeDocs(ctx, docs, agents.KnowledgeViaTool, agents.MinVectorScoreTool)
 			result, _ := json.Marshal(docs)

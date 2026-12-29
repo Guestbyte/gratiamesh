@@ -1,6 +1,7 @@
 package dataproducts
 
 import (
+	"gratia/internal/db"
 	"context"
 	"errors"
 	"fmt"
@@ -260,5 +261,54 @@ func TestRecordsScope_DB_RLS_PII_AntiInference(t *testing.T) {
 	}
 	if err := scoped.SoftDelete(ctx, "r5"); err != nil {
 		t.Fatalf("expected SoftDelete on visible r5 to succeed, got %v", err)
+	}
+}
+
+func TestMaskTextPII(t *testing.T) {
+	in := "Policyholder PH-00041 (COM-0000053, claim C-1077, premium €2.000) Codice Fiscale (national identifier) OBRHDO27Z88T579X, email martino@meridian.example, SSN 123-45-6789, IBAN IT60X0542811101000000123456."
+	got := MaskTextPII(in)
+	if strings.Contains(got, "OBRHDO27Z88T579X") {
+		t.Fatalf("codice fiscale leaked: %s", got)
+	}
+	if !strings.Contains(got, "***579X") {
+		t.Fatalf("expected last-4 masked codice fiscale ***579X, got: %s", got)
+	}
+	if strings.Contains(got, "martino@meridian.example") || !strings.Contains(got, "m***@meridian.example") {
+		t.Fatalf("email not masked properly: %s", got)
+	}
+	if strings.Contains(got, "123-45-6789") || !strings.Contains(got, "***6789") {
+		t.Fatalf("SSN not masked properly: %s", got)
+	}
+	if strings.Contains(got, "IT60X0542811101000000123456") || !strings.Contains(got, "***3456") {
+		t.Fatalf("IBAN not masked properly: %s", got)
+	}
+	for _, keep := range []string{"PH-00041", "COM-0000053", "C-1077", "€2.000"} {
+		if !strings.Contains(got, keep) {
+			t.Fatalf("non-PII token %q was corrupted: %s", keep, got)
+		}
+	}
+}
+
+func TestForceMaskPII_EnforcesMaskingEvenWhenScopeNil(t *testing.T) {
+	schema := AttributeSchema{
+		Fields: []AttributeField{
+			{Name: "policyholder_id", Type: "string"},
+			{Name: "national_id", Type: "string", PIIHandling: "mask"},
+		},
+	}
+	scope, err := ForceMaskPII(context.Background(), nil, db.GratiaDataProduct{}, schema, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if scope == nil || scope.MaskedCols["national_id"] != "mask" {
+		t.Fatalf("expected national_id=mask, got %+v", scope)
+	}
+	row := map[string]any{"policyholder_id": "PH-00041", "national_id": "OBRHDO27Z88T579X"}
+	scope.MaskRecord(row)
+	if row["national_id"] != "***579X" {
+		t.Fatalf("expected ***579X, got %v", row["national_id"])
+	}
+	if row["policyholder_id"] != "PH-00041" {
+		t.Fatalf("expected PH-00041 intact, got %v", row["policyholder_id"])
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -510,4 +511,75 @@ func MaskValue(v any, handling string) any {
 	default:
 		return v
 	}
+}
+
+var (
+	// High-confidence structured PII patterns for unstructured document/RAG text when agent pii_policy=deny.
+	reCodiceFiscale = regexp.MustCompile(`\b[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]\b`)
+	reUSSSN         = regexp.MustCompile(`\b\d{3}-\d{2}-\d{4}\b`)
+	reEmailPII      = regexp.MustCompile(`\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b`)
+	reIBANPII       = regexp.MustCompile(`\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b`)
+)
+
+// MaskTextPII masks high-confidence PII identifiers (Italian Codice Fiscale, SSN, email, IBAN)
+// inside unstructured document chunks using the standard MaskValue(..., "mask") convention
+// (last 4 characters visible, e.g. ***579X; emails as a***@domain).
+func MaskTextPII(text string) string {
+	if strings.TrimSpace(text) == "" {
+		return text
+	}
+	maskMatch := func(m string) string {
+		if s, ok := MaskValue(m, "mask").(string); ok {
+			return s
+		}
+		return "***"
+	}
+	out := reCodiceFiscale.ReplaceAllStringFunc(text, maskMatch)
+	out = reUSSSN.ReplaceAllStringFunc(out, maskMatch)
+	out = reEmailPII.ReplaceAllStringFunc(out, maskMatch)
+	out = reIBANPII.ReplaceAllStringFunc(out, maskMatch)
+	return out
+}
+
+// ForceMaskPII ensures all PII columns declared in schema or gratia.pii_registry are masked
+// in scope regardless of caller role (used when an agent has pii_policy=deny).
+func ForceMaskPII(ctx context.Context, pool *pgxpool.Pool, dp db.GratiaDataProduct, schema AttributeSchema, scope *RecordScope) (*RecordScope, error) {
+	handlingByCol := map[string]string{}
+	for _, f := range UserFieldsExcludingSystem(schema) {
+		if piiRank(f.PIIHandling) > 0 {
+			handlingByCol[strings.ToLower(strings.TrimSpace(f.Name))] = strings.ToLower(strings.TrimSpace(f.PIIHandling))
+		}
+	}
+	if pool != nil {
+		var knowledgeID *uuid.UUID
+		if dp.KnowledgeID.Valid {
+			k := dp.KnowledgeID.UUID
+			knowledgeID = &k
+		}
+		entries, err := LoadPIIEntries(ctx, pool, dp.ID, knowledgeID)
+		if err != nil {
+			return scope, err
+		}
+		for _, e := range entries {
+			col := strings.ToLower(strings.TrimSpace(e.ColumnName))
+			h := strings.ToLower(strings.TrimSpace(e.Handling))
+			if col != "" && piiRank(h) > piiRank(handlingByCol[col]) {
+				handlingByCol[col] = h
+			}
+		}
+	}
+	if len(handlingByCol) == 0 {
+		return scope, nil
+	}
+	if scope == nil {
+		scope = &RecordScope{MaskedCols: map[string]string{}}
+	} else if scope.MaskedCols == nil {
+		scope.MaskedCols = map[string]string{}
+	}
+	for col, h := range handlingByCol {
+		if piiRank(h) > piiRank(scope.MaskedCols[col]) {
+			scope.MaskedCols[col] = h
+		}
+	}
+	return scope, nil
 }

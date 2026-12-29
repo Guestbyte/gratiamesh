@@ -24,6 +24,8 @@ type CatalogToolDeps struct {
 	AllowRecordWrite bool
 	// WritableDataProductIDs grants upsert_record/delete_record per data product from resource_acl access_level='write'.
 	WritableDataProductIDs map[uuid.UUID]bool
+	// PIIPolicy is the agent-level PII policy ("allow" | "deny"). When "deny", PII columns are masked even for admins.
+	PIIPolicy string
 }
 
 // CatalogTools returns lookup_definition and list_certified_objects when the
