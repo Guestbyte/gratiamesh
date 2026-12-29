@@ -102,6 +102,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(sqlaccess): list available columns when SQL references unknown columns or tables
 
+## [0.46.3] - 2026-12-29
+
+### Fixes
+
+- fix(tools): announce tabular and document kinds in list_certified_objects
+
 ## [Unreleased]
 
 ### Fixes
