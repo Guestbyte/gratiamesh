@@ -19,7 +19,7 @@ const (
 	ApprovalBalanced = "balanced"
 	ApprovalStrict   = "strict"
 
-	DefaultImage = "docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0"
+	DefaultImage = "docker.io/guestbyte/gratiamesh-agent-sandbox:0.42.0"
 )
 
 // NormalizeTemplate maps empty and legacy Phase 1 template names (general, python-data) to default.

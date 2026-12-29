@@ -56,7 +56,7 @@ func startDoctorBox(t *testing.T, mode string) doctorBox {
 	}
 	img := os.Getenv("GRATIA_AGENT_SANDBOX_IMAGE")
 	if img == "" {
-		img = "guestbyte/gratiamesh-agent-sandbox:0.41.0"
+		img = "guestbyte/gratiamesh-agent-sandbox:0.42.0"
 	}
 	if mode == "internet" {
 		if err := rt.ensureInternetNetwork(ctx); err != nil {

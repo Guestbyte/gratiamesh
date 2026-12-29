@@ -314,7 +314,7 @@ See [`docs/PROD_LOCAL_SMOKE.md`](PROD_LOCAL_SMOKE.md).
 In addition to admin-authored MCP runner sandboxes, GratiaMesh supports ephemeral per-conversation Linux workspaces for agents (`agents.sandbox_config.enabled = true`).
 
 ### Single Minimal Image & Security Defaults
-- **Image:** single minimal template `default` (`docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0`) with Bash, Python 3.12 + `pip`, Git, `curl`, and basic CLI utilities (no Node.js, no heavy preinstalled data libraries). Legacy agent configs referencing `general` or `python-data` automatically map to `default`.
+- **Image:** single minimal template `default` (`docker.io/guestbyte/gratiamesh-agent-sandbox:0.42.0`) with Bash, Python 3.12 + `pip`, Git, `curl`, and basic CLI utilities (no Node.js, no heavy preinstalled data libraries). Legacy agent configs referencing `general` or `python-data` automatically map to `default`.
 - **Non-root & immutable rootfs:** UID/GID `10001:10001`, `--cap-drop=ALL`, `no-new-privileges:true`, read-only rootfs. `pip install` writes to `/workspace/.local` (`PYTHONUSERBASE=/workspace/.local`, `PIP_USER=1`, `PIP_CACHE_DIR=/workspace/.cache/pip`).
 - **Resource limits:** `0.5 CPU`, `512 MB RAM` (no swap), `128 PIDs`, `/tmp` 64 MB tmpfs, `/workspace` 512 MB, `/data` 256 MB (read-only for the agent).
 - **Quotas (VPS default):** 2 concurrent workspaces globally, 1 per user, 15 min idle timeout, 60 min max TTL, 30-day artifact retention in SeaweedFS (1 GB cap).
@@ -344,7 +344,7 @@ In addition to admin-authored MCP runner sandboxes, GratiaMesh supports ephemera
 - `GRATIA_SANDBOX_OPERATOR=docker|k8s` (must be set on both `api` and `worker` so HITL resume works).
 - `GRATIA_SANDBOX_OPERATOR_URL=http://sandbox-operator:8090` and `GRATIA_SANDBOX_OPERATOR_TOKEN`.
 - `GRATIA_AGENT_SANDBOX_ROOT=/var/lib/gratiamesh/agent-sandboxes` (mounted on `sandbox-operator`).
-- `GRATIA_AGENT_SANDBOX_IMAGE` (optional image/digest override; defaults to `docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0`).
+- `GRATIA_AGENT_SANDBOX_IMAGE` (optional image/digest override; defaults to `docker.io/guestbyte/gratiamesh-agent-sandbox:0.42.0`).
 - `GRATIA_AGENT_SANDBOX_DOCKER_NETWORK=gratiamesh_agent_sandbox_web` (Docker internet bridge).
 - `GRATIA_AGENT_SANDBOX_NAMESPACE=gratia-agent-sandboxes` (Kubernetes).
 

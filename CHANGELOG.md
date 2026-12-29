@@ -33,6 +33,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [0.42.0] - 2026-12-29
 
+### Fixed
+- **Agent Workspace Sandboxes:** approved tools now resume after HITL with the same chat session scope and context as tools executed during a normal run. Pending approval steps close as approved, rejected or expired, and failures of approved tools are recorded as error steps.
+
+### Added
+- **Agent Workspace Sandboxes:** iproute2 (the ip command) is included in the default image docker.io/guestbyte/gratiamesh-agent-sandbox:0.42.0.
+- **Audit:** the audit list and NDJSON export include network_mode for agent_sandbox.session_created events.
+
 ### Features
 
 - feat(agent-sandbox): exclude private sources from internet sessions and add security doctor

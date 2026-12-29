@@ -79,16 +79,7 @@ func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Op
 			attachLiteralQuotes(ctx, queries, agent, &result)
 		}
 	}()
-	scope := agents.ToolInvocationScope{
-		AgentID:   agent.ID,
-		RunID:     opts.RunID,
-		SessionID: opts.SessionID,
-	}
-	if reqID := middleware.GetReqID(ctx); reqID != "" {
-		scope.RequestID = reqID
-	}
-	ctx = agents.WithToolInvocationScope(ctx, scope)
-	ctx = sqlaccess.WithTurnCounter(ctx)
+	ctx = withToolScope(ctx, agent, opts)
 	if err := hitlgate.CheckPII(ctx, queries, agent); err != nil {
 		return Result{AgentIndicator: agent.Indicator}, err
 	}
@@ -105,4 +96,19 @@ func Run(ctx context.Context, queries *db.Queries, agent db.GratiaAgent, opts Op
 	default:
 		return runLeaf(ctx, queries, agent, opts, nil)
 	}
+}
+
+// withToolScope is shared by Run and by approved tools executed on HITL resume.
+func withToolScope(ctx context.Context, agent db.GratiaAgent, opts Options) context.Context {
+	scope := agents.ToolInvocationScope{
+		AgentID:   agent.ID,
+		RunID:     opts.RunID,
+		SessionID: opts.SessionID,
+	}
+	if reqID := middleware.GetReqID(ctx); reqID != "" {
+		scope.RequestID = reqID
+	}
+	ctx = agents.WithToolInvocationScope(ctx, scope)
+	ctx = sqlaccess.WithTurnCounter(ctx)
+	return ctx
 }

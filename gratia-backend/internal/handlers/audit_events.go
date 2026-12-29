@@ -57,6 +57,9 @@ func ListAuditEvents(w http.ResponseWriter, r *http.Request) {
 		if row.Summary.Valid {
 			item["summary"] = row.Summary.String
 		}
+		if mode := auditSandboxNetworkMode(row); mode != "" {
+			item["network_mode"] = mode
+		}
 		out = append(out, item)
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": out})
@@ -114,7 +117,7 @@ func ExportAuditEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	enc := json.NewEncoder(w)
 	for _, row := range rows {
-		_ = enc.Encode(map[string]string{
+		item := map[string]string{
 			"id":            row.ID.String(),
 			"created_at":    formatAuditTime(row.CreatedAt),
 			"action":        row.Action,
@@ -123,7 +126,11 @@ func ExportAuditEvents(w http.ResponseWriter, r *http.Request) {
 			"resource_name": textValue(row.ResourceName),
 			"actor_email":   textValue(row.ActorEmail),
 			"summary":       textValue(row.Summary),
-		})
+		}
+		if mode := auditSandboxNetworkMode(row); mode != "" {
+			item["network_mode"] = mode
+		}
+		_ = enc.Encode(item)
 	}
 }
 
@@ -146,4 +153,15 @@ func textOrEmpty(s string) pgtype.Text {
 		return pgtype.Text{}
 	}
 	return pgtype.Text{String: s, Valid: true}
+}
+
+func auditSandboxNetworkMode(row db.GratiaAuditEvent) string {
+	if row.Action != "agent_sandbox.session_created" {
+		return ""
+	}
+	var detail struct {
+		NetworkMode string `json:"network_mode"`
+	}
+	_ = json.Unmarshal(row.Detail, &detail)
+	return detail.NetworkMode
 }

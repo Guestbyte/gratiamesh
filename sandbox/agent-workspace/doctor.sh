@@ -7,7 +7,7 @@
 # Requirements: Docker daemon, Go, root (sudo) to read iptables counters, and the host firewall
 # applied: sudo ./deploy/compose/agent-sandbox-firewall.sh apply
 # Usage: sudo -E sandbox/agent-workspace/doctor.sh
-# Env: GRATIA_AGENT_SANDBOX_IMAGE (default guestbyte/gratiamesh-agent-sandbox:0.41.0)
+# Env: GRATIA_AGENT_SANDBOX_IMAGE (default guestbyte/gratiamesh-agent-sandbox:0.42.0)
 # Exit: 0 all checks passed (SKIP lines are reported explicitly), non-zero on any FAIL.
 #
 # Not wired into GitHub Actions yet (.github/workflows needs a token with workflow scope).

@@ -90,7 +90,7 @@ func TestBuildDockerWorkspaceSpecNetwork(t *testing.T) {
 	in := WorkspaceCreateInput{
 		SessionID:   "sess-1",
 		Template:    "default",
-		Image:       "docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0",
+		Image:       "docker.io/guestbyte/gratiamesh-agent-sandbox:0.42.0",
 		Slot:        1,
 		NetworkMode: "none",
 	}
@@ -131,7 +131,7 @@ func TestBuildDockerWorkspaceSpecNetwork(t *testing.T) {
 func TestBuildK8sWorkspacePodNetworkLabel(t *testing.T) {
 	pNone := buildK8sWorkspacePod("gratia-agent-sandboxes", WorkspaceCreateInput{
 		SessionID: "sess-a",
-		Image:     "docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0",
+		Image:     "docker.io/guestbyte/gratiamesh-agent-sandbox:0.42.0",
 	})
 	if pNone.Labels[K8sLabelAgentSandboxNetwork] != "none" {
 		t.Fatalf("expected k8s network label=none, got %q", pNone.Labels[K8sLabelAgentSandboxNetwork])
@@ -139,7 +139,7 @@ func TestBuildK8sWorkspacePodNetworkLabel(t *testing.T) {
 
 	pNet := buildK8sWorkspacePod("gratia-agent-sandboxes", WorkspaceCreateInput{
 		SessionID:   "sess-b",
-		Image:       "docker.io/guestbyte/gratiamesh-agent-sandbox:0.41.0",
+		Image:       "docker.io/guestbyte/gratiamesh-agent-sandbox:0.42.0",
 		NetworkMode: "internet",
 	})
 	if pNet.Labels[K8sLabelAgentSandboxNetwork] != "internet" {

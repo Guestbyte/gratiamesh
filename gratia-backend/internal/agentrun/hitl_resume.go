@@ -3,7 +3,9 @@ package agentrun
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -19,6 +21,7 @@ import (
 
 	"github.com/cloudwego/eino/schema"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -160,8 +163,9 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 	history = append(history, &assistant)
 	history = append(history, early...)
 
-	retriever, _ := BuildRetriever(ctx, q, agent, nil)
-	toolList, _, _ := BuildToolset(ctx, q, agent, retriever, nil, runID, "")
+	toolCtx := withToolScope(ctx, agent, Options{SessionID: sessionID, RunID: runID})
+	retriever, _ := BuildRetriever(toolCtx, q, agent, nil)
+	toolList, _, _ := BuildToolset(toolCtx, q, agent, retriever, nil, runID, "")
 	toolsByName := map[string]agents.Tool{}
 	for _, t := range toolList {
 		toolsByName[t.Name] = t
@@ -169,6 +173,8 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 
 	// Tools decided during this resume run outside Run(), so record them for the trace.
 	var decidedHits []agents.ToolExecutionHit
+	var decisions []hitlStepDecision
+	var failedSteps []persistedStep
 	for _, tc := range assistant.ToolCalls {
 		found := false
 		for _, er := range early {
@@ -183,15 +189,30 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 		d, ok := byCall[tc.ID]
 		content := hitlgate.MarshalDecision("expired", "approval expired")
 		toolStarted := time.Now()
+		decision := "expired"
 		if ok {
 			switch d.status {
 			case "approved":
-				content = runApprovedTool(ctx, toolsByName, d.cp, tc)
+				decision = "approved"
+				var toolErr error
+				content, toolErr = runApprovedTool(toolCtx, toolsByName, d.cp, tc)
+				if toolErr != nil && agent.ShowExecutionSteps {
+					name := d.cp.ToolName
+					if name == "" {
+						name = tc.Function.Name
+					}
+					failedSteps = append(failedSteps, persistedStep{
+						ID: "tool:" + tc.ID, Kind: "tool_error", Status: "error", Tool: name,
+						Label:  runstep.Label("en", runstep.Step{Kind: "tool_error", Tool: name}),
+						Detail: truncateTraceText(redactTraceText(toolErr.Error()), 140),
+					})
+				}
 				if note := strings.TrimSpace(d.reason); note != "" {
 					content = injectApprovalNote(content, note)
 				}
 				metrics.IncHITL("approved")
 			case "rejected":
+				decision = "rejected"
 				content = hitlgate.MarshalDecision("rejected", d.reason)
 				metrics.IncHITL("rejected")
 			default:
@@ -210,6 +231,7 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 				args = string(d.cp.Args)
 			}
 		}
+		decisions = append(decisions, hitlStepDecision{callID: tc.ID, tool: name, decision: decision})
 		decidedHits = append(decidedHits, agents.ToolExecutionHit{
 			Name: name, Args: args, Result: truncateTraceText(content, 500),
 			LatencyMS: time.Since(toolStarted).Milliseconds(),
@@ -220,6 +242,12 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 			ToolCallID: tc.ID,
 			Name:       tc.Function.Name,
 		})
+	}
+
+	// Persist decisions now so they survive another pause or a later failure.
+	if err := closeHITLSteps(ctx, runID, decisions, failedSteps); err != nil {
+		// The approved tools may already have run; do not retry the resume because of trace metadata.
+		slog.WarnContext(ctx, "close hitl steps", "run_id", runID, "error", err)
 	}
 
 	if err := q.MarkAgentRunRunning(ctx, runID); err != nil {
@@ -275,7 +303,7 @@ func ResumeAfterHITL(ctx context.Context, q *db.Queries, runID uuid.UUID) error 
 	return nil
 }
 
-func runApprovedTool(ctx context.Context, tools map[string]agents.Tool, cp hitlgate.Checkpoint, tc schema.ToolCall) string {
+func runApprovedTool(ctx context.Context, tools map[string]agents.Tool, cp hitlgate.Checkpoint, tc schema.ToolCall) (string, error) {
 	name := cp.ToolName
 	if name == "" {
 		name = tc.Function.Name
@@ -286,13 +314,13 @@ func runApprovedTool(ctx context.Context, tools map[string]agents.Tool, cp hitlg
 	}
 	t, ok := tools[name]
 	if !ok || t.Run == nil {
-		return hitlgate.MarshalDecision("approved", "tool not available at resume")
+		return hitlgate.MarshalDecision("approved", "tool not available at resume"), fmt.Errorf("%s: tool not available at resume", name)
 	}
 	result, err := t.Run(ctx, args)
 	if err != nil {
-		return fmt.Sprintf(`{"ok":false,"error":%q}`, err.Error())
+		return fmt.Sprintf(`{"ok":false,"error":%q}`, err.Error()), err
 	}
-	return result
+	return result, nil
 }
 
 func injectApprovalNote(toolResult, note string) string {
@@ -306,4 +334,74 @@ func injectApprovalNote(toolResult, note string) string {
 		return toolResult
 	}
 	return string(b)
+}
+
+type hitlStepDecision struct {
+	callID   string
+	tool     string
+	decision string
+}
+
+func closeHITLSteps(ctx context.Context, runID uuid.UUID, decisions []hitlStepDecision, failed []persistedStep) error {
+	if db.Pool == nil {
+		return fmt.Errorf("database pool unavailable")
+	}
+	var raw []byte
+	err := db.Pool.QueryRow(ctx, "SELECT trace FROM gratia.agent_run_traces WHERE run_id=$1", runID).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var trace map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &trace); err != nil {
+		return err
+	}
+	var steps []persistedStep
+	if v, ok := trace["execution_steps"]; ok {
+		if err := json.Unmarshal(v, &steps); err != nil {
+			return err
+		}
+	}
+	for i := range steps {
+		s := &steps[i]
+		if s.Kind != "hitl_pending" || s.Status != "running" {
+			continue
+		}
+		for _, d := range decisions {
+			callID := strings.TrimSpace(d.callID)
+			if callID == "" {
+				callID = d.tool
+			}
+			if s.ID == "tool:"+callID || s.ID == "hitl:"+d.tool {
+				locale := "en"
+				if strings.HasPrefix(s.Label, "Esperando confirmación") {
+					locale = "es"
+				}
+				s.Kind = "hitl_" + d.decision
+				s.Status = "done"
+				s.Detail = d.decision
+				s.Label = runstep.Label(locale, runstep.Step{Kind: s.Kind, Tool: s.Tool})
+				break
+			}
+		}
+	}
+	for _, f := range failed {
+		if len(steps) < maxTraceSteps {
+			f.Seq = len(steps) + 1
+			steps = append(steps, f)
+		}
+	}
+	encoded, err := json.Marshal(steps)
+	if err != nil {
+		return err
+	}
+	trace["execution_steps"] = encoded
+	raw, err = json.Marshal(trace)
+	if err != nil {
+		return err
+	}
+	_, err = db.Pool.Exec(ctx, "UPDATE gratia.agent_run_traces SET trace=$2::jsonb, updated_at=now() WHERE run_id=$1", runID, raw)
+	return err
 }

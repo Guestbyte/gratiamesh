@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # =============================================================================
 # GratiaMesh Agent Workspace Sandbox — Single Minimal Image (Phase 2)
-# Includes: Bash, Python 3.12 + pip, Git, curl, and basic CLI utilities.
+# Includes: Bash, Python 3.12 + pip, Git, curl, iproute2, and basic CLI utilities.
 # No Node.js and no heavy preinstalled data libraries (installed via pip into
 # /workspace/.local when internet access is enabled by the admin).
 # =============================================================================
@@ -18,6 +18,7 @@ RUN apt-get update && \
         findutils \
         git \
         grep \
+        iproute2 \
         jq \
         procps \
         ripgrep \
