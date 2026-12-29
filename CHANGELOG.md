@@ -50,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(agent-runs): restore tool context when resuming approved sandbox tools
 
+## [0.43.0] - 2026-12-29
+
+### Features
+
+- feat(agent-sandbox): add egress allowlist proxy and block context leaks (block A)
+
 ## [Unreleased]
 
 ### Fixes
