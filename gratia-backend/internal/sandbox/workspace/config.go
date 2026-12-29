@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -284,6 +285,22 @@ func ValidateConfig(cfg *Config, gs GlobalSettings) error {
 	}
 	if cfg.Limits.IdleMinutes > gs.DefaultIdleMinutes {
 		cfg.Limits.IdleMinutes = gs.DefaultIdleMinutes
+	}
+	return nil
+}
+
+// ErrInternetPrivateSources is returned to the model when it asks for private Gratia sources in an internet session.
+var ErrInternetPrivateSources = errors.New("este entorno tiene internet; las fuentes privadas de Gratia (Knowledge, Data Products, My Documents) no se pueden cargar aquí. Usa un agente sin internet para trabajar con ellas")
+
+// HasPrivateSources reports whether the sandbox is configured to load Knowledge, Data Products or My Documents.
+func (c Config) HasPrivateSources() bool {
+	return c.Sources.MyDocuments || len(c.Sources.KnowledgeIDs) > 0 || len(c.Sources.DataProductIDs) > 0
+}
+
+// ValidateInternetExclusion enforces "internet or private data, never both" (lethal trifecta) on save/publish.
+func ValidateInternetExclusion(cfg Config) error {
+	if strings.EqualFold(strings.TrimSpace(cfg.Network.Mode), NetworkModeInternet) && cfg.HasPrivateSources() {
+		return fmt.Errorf("un agente con internet en el sandbox no puede cargar fuentes privadas (Knowledge, Data Products, My Documents); quita esas fuentes o pon la red en 'none'")
 	}
 	return nil
 }

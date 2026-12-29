@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   - Configured `pip install` into `/workspace/.local` (with read-only rootfs) and public `git clone`; updated the deterministic classifier so network/install commands require HITL approval when internet is enabled and stay blocked with a clear message otherwise.
   - Updated admin and agent-editor UI, audit events (`agent_sandbox.settings_updated`, `agent_sandbox.session_created`), and embedded frontend.
 
+### Security
+- **Agent Workspace Sandboxes: internet or private data, never both.** Sessions with effective network `internet` no longer load Knowledge, Data Products or My Documents into `/data`; if the model requests them through `inputs`, the tool returns a clear error. Chat attachments uploaded by the user in the conversation are still loaded. The decision uses the network mode stored in the session snapshot, which is fixed at creation. Saving, drafting, publishing or restoring an agent with `network.mode=internet` plus private sources is rejected with HTTP 400, and the agent editor clears and disables those sources when Internet is selected. Rejections are audited as `agent_sandbox.private_sources_denied`.
+- **Sandbox security doctor:** `sudo -E make sandbox-doctor` (`sandbox/agent-workspace/doctor.sh`) runs the agent sandbox image with the operator's Docker spec in modes `none` and `internet` and verifies allowed access and proven denials (read-only mounts, no Docker socket/SSH keys/credentials, non-root, `CapEff=0`, no network in `none`, public egress plus firewall DROP counters for private ranges, metadata and the Docker host in `internet`). Skipped checks exit 2. Not yet wired into GitHub Actions.
+
 ## [0.38.1] - 2026-12-26
 
 ### Fixes

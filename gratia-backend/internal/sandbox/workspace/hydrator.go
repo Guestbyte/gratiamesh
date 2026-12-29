@@ -90,9 +90,17 @@ func Hydrate(
 		}
 	}
 
+	// Internet sessions never load private Gratia sources (lethal trifecta); the mode is fixed in the session snapshot.
+	internet := ParseConfig(session.ConfigSnapshot).Network.Mode == NetworkModeInternet
+	if internet && privateInputsRequested(requestedInputs) {
+		return manifest, ErrInternetPrivateSources
+	}
+
 	// 2. Knowledge collections (configured on sandbox_config.sources.knowledge_ids and/or requested).
 	kbIDs := parseUUIDSet(cfg.Sources.KnowledgeIDs)
-	if cfg.Sources.MyDocuments {
+	if internet {
+		kbIDs = map[uuid.UUID]bool{}
+	} else if cfg.Sources.MyDocuments {
 		if ownKBs, err := queries.ListKnowledgeByOwner(ctx, db.ListKnowledgeByOwnerParams{
 			OwnerUserID: uuid.NullUUID{UUID: userID, Valid: true},
 			Limit:       50,
@@ -164,7 +172,7 @@ func Hydrate(
 	}
 
 	// 3. Linked production Data Products (RLS + PII masking enforced via BuildRecordScope & MaskRecords).
-	if len(cfg.Sources.DataProductIDs) > 0 && pool != nil {
+	if !internet && len(cfg.Sources.DataProductIDs) > 0 && pool != nil {
 		linkedSet := map[uuid.UUID]bool{}
 		for _, id := range agent.DataProductIds {
 			linkedSet[id] = true
@@ -349,4 +357,15 @@ func safeFileName(name, fallback string) string {
 		return fallback
 	}
 	return s
+}
+
+// privateInputsRequested reports whether inputs ask for anything other than chat attachments.
+func privateInputsRequested(inputs []string) bool {
+	for _, s := range inputs {
+		s = strings.ToLower(strings.TrimSpace(s))
+		if s != "" && s != "attachment" && s != "attachments" && !strings.HasPrefix(s, "attachment:") {
+			return true
+		}
+	}
+	return false
 }

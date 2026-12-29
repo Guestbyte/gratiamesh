@@ -173,6 +173,12 @@ func PublishAgent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := checkSandboxInternetExclusion(agent.DraftConfig); err != nil {
+		audit.Record(ctx, queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agentID.String(), Summary: "Rejected publish/restore: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
+		httpx.WriteError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
 	res, err := agentversions.Publish(ctx, db.Pool, agentID, agentversions.PublishOpts{
 		Notes:     req.Notes,
 		CreatedBy: createdBy,
@@ -220,6 +226,14 @@ func RestoreAgentVersion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if v, verr := agentversions.GetVersion(ctx, queries, agentID, vn); verr == nil {
+		if err := checkSandboxInternetExclusion(v.ConfigSnapshot); err != nil {
+			audit.Record(ctx, queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agentID.String(), Summary: "Rejected publish/restore: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+	}
+
 	res, err := agentversions.Restore(ctx, db.Pool, agentID, vn, agentversions.PublishOpts{
 		Notes:     req.Notes,
 		CreatedBy: createdBy,
@@ -257,6 +271,11 @@ func SaveAgentDraft(w http.ResponseWriter, r *http.Request) {
 			nextCfg := workspace.ParseConfig(req.SandboxConfig)
 			gs := workspace.DefaultManager(queries).LoadSettings(ctx)
 			if verr := workspace.ValidateConfig(&nextCfg, gs); verr != nil {
+				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
+				return
+			}
+			if verr := workspace.ValidateInternetExclusion(nextCfg); verr != nil {
+				audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agentID.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
 				httpx.WriteError(w, http.StatusBadRequest, verr.Error())
 				return
 			}
@@ -324,4 +343,13 @@ func publishRestoreResponse(res agentversions.Result, action string) map[string]
 		"source":          res.Version.Source,
 		"action":          action,
 	}
+}
+
+// checkSandboxInternetExclusion rejects publishing/restoring a snapshot whose sandbox has internet plus private sources.
+func checkSandboxInternetExclusion(snapshot []byte) error {
+	snap, ok := agentversions.SnapshotFromDraft(snapshot)
+	if !ok {
+		return nil
+	}
+	return workspace.ValidateInternetExclusion(workspace.ParseConfig(snap.SandboxConfig))
 }

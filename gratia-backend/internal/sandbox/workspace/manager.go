@@ -166,8 +166,8 @@ func (m *Manager) EnsureSession(
 			return db.GratiaAgentSandboxSession{}, gs, cfg, verr
 		}
 		// Hydrate any new attachments or requested inputs.
-		if _, herr := Hydrate(ctx, m.Pool, m.Queries, m.Runtime, sess, agent, userID, cfg, requestedInputs); herr != nil {
-			log.Printf("[workspace] hydrate warning session=%s: %v", sess.ID, herr)
+		if herr := m.hydrate(ctx, sess, agent, userID, cfg, requestedInputs); herr != nil {
+			return db.GratiaAgentSandboxSession{}, gs, cfg, herr
 		}
 		if refreshed, rerr := m.Queries.GetAgentSandboxSessionByID(ctx, sess.ID); rerr == nil {
 			sess = refreshed
@@ -256,13 +256,32 @@ func (m *Manager) EnsureSession(
 		},
 	})
 
-	if _, herr := Hydrate(ctx, m.Pool, m.Queries, m.Runtime, sess, agent, userID, cfg, requestedInputs); herr != nil {
-		log.Printf("[workspace] initial hydrate warning session=%s: %v", sess.ID, herr)
+	if herr := m.hydrate(ctx, sess, agent, userID, cfg, requestedInputs); herr != nil {
+		return db.GratiaAgentSandboxSession{}, gs, cfg, herr
 	}
 	if refreshed, rerr := m.Queries.GetAgentSandboxSessionByID(ctx, sess.ID); rerr == nil {
 		sess = refreshed
 	}
 	return sess, gs, cfg, nil
+}
+
+// hydrate loads /data inputs; a private-source request in an internet session is audited and returned to the model.
+func (m *Manager) hydrate(ctx context.Context, sess db.GratiaAgentSandboxSession, agent db.GratiaAgent, userID uuid.UUID, cfg Config, inputs []string) error {
+	if _, err := Hydrate(ctx, m.Pool, m.Queries, m.Runtime, sess, agent, userID, cfg, inputs); err != nil {
+		if errors.Is(err, ErrInternetPrivateSources) {
+			audit.Record(ctx, m.Queries, audit.Event{
+				Action:       "agent_sandbox.private_sources_denied",
+				ResourceType: "agent_sandbox_session",
+				ResourceID:   sess.ID.String(),
+				ResourceName: agent.Name,
+				Summary:      "Denied private Gratia sources in an internet sandbox session",
+				Detail:       map[string]any{"agent_id": agent.ID.String(), "inputs": inputs, "reason": "internet_private_sources_exclusion"},
+			})
+			return err
+		}
+		log.Printf("[workspace] hydrate warning session=%s: %v", sess.ID, err)
+	}
+	return nil
 }
 
 func (m *Manager) waitForSlot(ctx context.Context, userID uuid.UUID, gs GlobalSettings) (int, error) {
@@ -431,12 +450,12 @@ func (m *Manager) ExecCommand(
 
 	metrics.IncAgentSandboxCommand(cfg.Template, m.Runtime.RuntimeName(), metricResult)
 	runstep.Emit(ctx, runstep.Step{
-		Kind:       "tool",
-		Status:     stepStatus,
-		ID:         stepID,
-		Tool:       ToolExec,
-		Display:    "Sandbox: " + truncateStr(command, 60),
-		Detail:     truncateStr(fmt.Sprintf("exit=%d (%dms)", res.ExitCode, res.DurationMs), 140),
+		Kind:    "tool",
+		Status:  stepStatus,
+		ID:      stepID,
+		Tool:    ToolExec,
+		Display: "Sandbox: " + truncateStr(command, 60),
+		Detail:  truncateStr(fmt.Sprintf("exit=%d (%dms)", res.ExitCode, res.DurationMs), 140),
 	})
 	audit.Record(ctx, m.Queries, audit.Event{
 		Action:       "agent_sandbox.command_finished",

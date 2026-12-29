@@ -148,6 +148,11 @@ func CreateAgent(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
+		if err := workspace.ValidateInternetExclusion(sbCfg); err != nil {
+			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: agent.ID.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		if sbCfg.Enabled && !hasAgentSandboxEnablePerm(r, queries) {
 			httpx.WriteError(w, http.StatusForbidden, "permission sandboxes.agent_enable required to enable agent sandbox")
 			return
@@ -431,6 +436,11 @@ func UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		nextCfg := workspace.ParseConfig(req.SandboxConfig)
 		gs := workspace.DefaultManager(queries).LoadSettings(ctx)
 		if err := workspace.ValidateConfig(&nextCfg, gs); err != nil {
+			httpx.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		if err := workspace.ValidateInternetExclusion(nextCfg); err != nil {
+			audit.Record(r.Context(), queries, audit.Event{Action: "agent_sandbox.private_sources_denied", ResourceType: "agent", ResourceID: id.String(), Summary: "Rejected sandbox config: internet combined with private sources", Detail: map[string]any{"reason": "internet_private_sources_exclusion"}})
 			httpx.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}

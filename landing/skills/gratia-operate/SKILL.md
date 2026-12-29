@@ -72,3 +72,8 @@ Then authenticate and `GET /api/v1/auth/me` (CLI: `gratiamesh auth whoami`). Rep
 - **Hybrid SQL + RAG:** link Knowledge collections to a Data Product, then `POST /api/v1/data-products/{id}/search` with `{"query":"...","top_k":5}` and optional `sql` + `limit` for SQL Data Products. Results require access to both the Data Product and the Knowledge collection/document. Do not materialize SQL Data Products.
 - MCP `POST /api/v1/mcp` offers `search_data_product` and `describe_data_product` (includes `knowledge_sources`). Internal agents use the dedicated `search_data_product` tool; `search_knowledge` is unchanged.
 - External apps use OAuth 2.0 + PKCE (`/.well-known/oauth-authorization-server`) or scoped API keys. The console's Data Product **Connect** tab and **Manage → Identity** configure these connections.
+
+## Agent Linux Sandboxes
+
+- Internet is all-or-nothing and admin-controlled (`agent_sandbox_settings.internet_enabled`). An agent sandbox with `network.mode=internet` cannot load private Gratia sources (Knowledge, Data Products, My Documents); saving, publishing or restoring such a config returns HTTP 400. Chat attachments uploaded by the user are still loaded.
+- Verify isolation with `sudo -E make sandbox-doctor` on the Docker host (see `docs/SANDBOX_ADMIN.md`).

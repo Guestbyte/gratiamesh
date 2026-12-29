@@ -1,4 +1,4 @@
-.PHONY: help help-advanced check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed skills-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-up-all compose-down
+.PHONY: sandbox-doctor help help-advanced check-go dev dev-down seed logs logs-dev mcp-go-image docker-build-mcp-go dev-clean dev-reset observability-up observability-down observability-sync-dashboards test test-v test-db test-llmgateway test-race fuzz lint build docker-build docker-smoke go-version go-update go-mod-tidy vet sqlc-generate postgres-clean run-binary docs trivy-fs trivy-container trivy-security frontend-install frontend-build frontend-sync frontend-embed skills-embed test-e2e test-e2e-targeted test-e2e-bare test-all verify-release build-binaries build-binaries-api build-binaries-worker build-cli install-cli test-cli clean-cli bare-dev bare-down bare-restore bare-logs bare-compose-up bare-compose-prod bare-compose-down bare-migrate-export compose-up compose-up-all compose-down
 .DEFAULT_GOAL := help
 
 # =============================================================================
@@ -422,6 +422,9 @@ lint: vet
 	@which staticcheck \u003e /dev/null 2\u003e\u00261 \
 		&& (cd $(BACK) && staticcheck ./...) \
 		|| echo "[lint] staticcheck not installed. Run: go install honnef.co/go/tools/cmd/staticcheck@latest"
+
+sandbox-doctor: ## Agent sandbox security doctor (needs Docker + root + firewall rules)
+	sandbox/agent-workspace/doctor.sh
 
 vet:
 	@echo "[vet] Running go vet..."

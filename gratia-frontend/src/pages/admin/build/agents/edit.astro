@@ -338,11 +338,13 @@ export const prerender = true;
                   <span>Montar adjuntos del chat en /data</span>
                 </label>
                 <label style="display:inline-flex;align-items:center;gap:.4rem;font-size:.875rem;">
-                  <input x-model="form.sandboxMyDocuments" type="checkbox" @change="checkDirty()" />
+                  <input x-model="form.sandboxMyDocuments" type="checkbox" @change="checkDirty()" :disabled="form.sandboxNetworkMode === 'internet'" />
                   <span>Montar My Documents en /data</span>
                 </label>
               </div>
             </div>
+
+            <p class="g2-field__hint" x-show="form.sandboxEnabled && form.sandboxNetworkMode === 'internet'" data-testid="v2-agent-edit-sandbox-internet-exclusion">Con Internet, el sandbox no carga fuentes privadas de Gratia (Knowledge, Data Products, My Documents): así los datos privados nunca coinciden con salida libre a internet. Los adjuntos que el usuario sube en el chat sí se cargan y pueden salir a internet.</p>
 
             <label class="g2-field">
               <span class="g2-field__label" x-text="t('agents.piiPolicy', 'Personal data in linked knowledge')"></span>

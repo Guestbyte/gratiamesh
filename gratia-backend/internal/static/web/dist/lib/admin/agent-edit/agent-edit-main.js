@@ -708,7 +708,13 @@
             lifecycle: 'conversation',
             network: { mode: (this.sandboxInternetAllowed && f.sandboxNetworkMode === 'internet') ? 'internet' : 'none' },
             approval_mode: f.sandboxApprovalMode || 'balanced',
-            sources: {
+            // Internet sessions never load private Gratia sources (lethal trifecta).
+            sources: (this.sandboxInternetAllowed && f.sandboxNetworkMode === 'internet') ? {
+              attachments: !!f.sandboxAttachments,
+              my_documents: false,
+              knowledge_ids: [],
+              data_product_ids: [],
+            } : {
               attachments: !!f.sandboxAttachments,
               my_documents: !!f.sandboxMyDocuments,
               knowledge_ids: (f.knowledgeIds || []).slice(),

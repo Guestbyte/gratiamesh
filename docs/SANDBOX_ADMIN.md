@@ -327,6 +327,19 @@ In addition to admin-authored MCP runner sandboxes, GratiaMesh supports ephemera
 - **Docker egress isolation:** internet-enabled containers attach to the dedicated bridge `gratiamesh_agent_sandbox_web` (interface `br-gratia-asb`, `enable_icc=false`, public DNS `1.1.1.1`/`8.8.8.8`). Run `sudo ./deploy/compose/agent-sandbox-firewall.sh apply` on the Docker host to enforce `DOCKER-USER` and `INPUT` iptables rules blocking private ranges (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `169.254/16`, `127/8`) and host ports.
 - **Kubernetes egress isolation:** namespace `gratia-agent-sandboxes` applies `default-deny-all` plus `allow-agent-sandbox-internet` NetworkPolicy (DNS + `0.0.0.0/0` excluding private/loopback/metadata CIDRs) scoped to pods with label `gratiamesh.io/agent-sandbox-network: internet`.
 
+### Internet or Private Data, Never Both (Lethal Trifecta)
+- A sandbox session with effective network `internet` never loads private Gratia sources into `/data`: Knowledge, Data Products and My Documents are skipped even if configured. If the model requests them via `inputs` of `sandbox_exec` / `sandbox_list_files`, the tool returns: "este entorno tiene internet; las fuentes privadas de Gratia (Knowledge, Data Products, My Documents) no se pueden cargar aquí...".
+- Chat attachments uploaded by the user in that conversation are still loaded (`sources.attachments`), because the user provides them explicitly. Treat them as data that can leave to the internet.
+- The network mode is fixed in the session snapshot at creation. Reusing a session never changes its network, and hydration decides by the session snapshot, not by the current agent config. A session created without internet keeps its private data and never gains network; a session created with internet never receives private sources.
+- Config validation: saving an agent (`POST`/`PUT /api/v1/agents`), saving a draft, publishing or restoring a version with `sandbox_config.network.mode=internet` plus `sources.my_documents`, `sources.knowledge_ids` or `sources.data_product_ids` is rejected with HTTP 400. The agent editor clears those private sources when Internet is selected, disables "Montar My Documents" and shows an explanation.
+- Audit: rejections are recorded as `agent_sandbox.private_sources_denied` (resource `agent_sandbox_session` for tool requests, `agent` for config save/publish/restore).
+- Why: with all-or-nothing internet, one session could otherwise combine private data, untrusted content and outbound internet (Simon Willison's "lethal trifecta"). The HITL classifier only inspects command text, so a Python script could open sockets without approval; the exclusion is enforced in the infrastructure instead.
+
+### Security Doctor
+- `sudo -E make sandbox-doctor` (or `sudo -E sandbox/agent-workspace/doctor.sh`) starts `guestbyte/gratiamesh-agent-sandbox` with the operator's own Docker spec (`buildDockerWorkspaceSpec`) in modes `none` and `internet` and checks: write `/workspace`, read `/data`, denied writes to `/data` and `/` (EROFS/EACCES), no Docker socket, SSH keys or credentials, non-root and `CapEff=0`, only `lo` and `ENETUNREACH` in mode `none`, public HTTPS reachable in mode `internet`, and private ranges, metadata IP and the Docker host denied, proven by the DROP counters of `GRATIA-AGENT-SANDBOX` and `INPUT`.
+- Requires Docker, Go, root (iptables counters) and `deploy/compose/agent-sandbox-firewall.sh apply`. If the firewall chain cannot be read, the network checks are reported as SKIP and the script exits 2 (never a silent pass).
+- Not wired into GitHub Actions yet: adding a workflow needs a token with `workflow` scope.
+
 ### Environment Variables
 - `GRATIA_SANDBOX_OPERATOR=docker|k8s` (must be set on both `api` and `worker` so HITL resume works).
 - `GRATIA_SANDBOX_OPERATOR_URL=http://sandbox-operator:8090` and `GRATIA_SANDBOX_OPERATOR_TOKEN`.
