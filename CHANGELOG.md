@@ -120,6 +120,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - fix(agents): validate bindings, output schema, and sandbox config before persisting PUT /agents
 - fix(ci): stabilize DNS/duckdb tests and bump spdystream to v0.5.1 (CVE-2026-35469)
 
+## [0.47.1] - 2026-12-29
+
+### Fixes
+
+- fix(llm): delete playground sessions when deleting an LLM
+
 ## [Unreleased]
 
 ### Fixes
