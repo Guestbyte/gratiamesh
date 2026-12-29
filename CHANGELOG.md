@@ -132,6 +132,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(router): add Model Router phase 2 auto strategy with System-1 selector
 
+## [0.49.0] - 2026-12-29
+
+### Features
+
+- feat(sandbox): add phase 3 gVisor runtime, custom image templates, scheduled routines, and Vault git proxy
+
 ## [Unreleased]
 
 ### Fixes
