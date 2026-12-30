@@ -168,6 +168,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(chat): archive chat uploads to My Documents and read scanned PDFs via OCR
 
+## [0.52.3] - 2026-12-30
+
+### Fixes
+
+- fix(jobs): ReconcileBifrost skips LLMs without provider and tolerates existing providers
+
 ## [Unreleased]
 
 ### Fixes
