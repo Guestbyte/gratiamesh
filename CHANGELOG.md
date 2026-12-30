@@ -174,6 +174,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(jobs): ReconcileBifrost skips LLMs without provider and tolerates existing providers
 
+## [0.52.4] - 2026-12-30
+
+### Fixes
+
+- fix(knowledge): close document-delete orphan chunks and Mis Documentos isolation leaks
+
 ## [Unreleased]
 
 ### Fixes
