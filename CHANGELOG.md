@@ -150,6 +150,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(catalog): system data product tools, column lifecycle, mandatory HITL, My Documents archival, and /app threads & attachment preview
 
+## [0.52.0] - 2026-12-30
+
+### Features
+
+- feat(app): async run polling, owner HITL approvals in Spanish, and compatible extra knowledge filtering
+
 ## [Unreleased]
 
 ### Fixes
