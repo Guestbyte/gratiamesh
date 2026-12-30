@@ -73,6 +73,19 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "${PGADMIN_USER}" IN SCHEMA bifrost, public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${BIFROST_DB_USER}";
 ALTER DEFAULT PRIVILEGES FOR ROLE "${PGADMIN_USER}" IN SCHEMA bifrost, public
   GRANT USAGE, SELECT ON SEQUENCES TO "${BIFROST_DB_USER}";
+-- Migration history and its sequence belong only to the migration owner.
+DO \$\$
+DECLARE
+  seq text;
+BEGIN
+  IF to_regclass('public.goose_db_version') IS NOT NULL THEN
+    EXECUTE format('REVOKE ALL ON TABLE public.goose_db_version FROM %I', '${BIFROST_DB_USER}');
+    seq := pg_get_serial_sequence('public.goose_db_version', 'id');
+    IF seq IS NOT NULL THEN
+      EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM %I', seq, '${BIFROST_DB_USER}');
+    END IF;
+  END IF;
+END \$\$;
 SQL
 
 echo "[bootstrap-roles] roles configured: ${API_DB_USER}, ${WORKER_DB_USER}, ${BIFROST_DB_USER}"

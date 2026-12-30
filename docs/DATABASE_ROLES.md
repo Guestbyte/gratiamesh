@@ -13,7 +13,9 @@ By default, Docker Compose connects `api`, `worker`, and `bifrost` to PostgreSQL
 
 ## Legacy installations: Bifrost tables in `public`
 
-On legacy installations, Bifrost stores its configuration tables in the `public` schema rather than `bifrost`. The bootstrap script therefore grants `gratia_bifrost` `USAGE` on `public`, `SELECT, INSERT, UPDATE, DELETE` on all existing tables in `public`, and `USAGE, SELECT` on all existing sequences there. Default privileges give it the same access to objects that the admin role creates later in `public`. Do not store other application data in `public`: depending on the search path, the Goose migration table `goose_db_version` may also live there and receive these grants.
+On legacy installations, Bifrost stores its configuration tables in the `public` schema rather than `bifrost`. The bootstrap script therefore grants `gratia_bifrost` `USAGE` on `public`, `SELECT, INSERT, UPDATE, DELETE` on all existing tables in `public`, and `USAGE, SELECT` on all existing sequences there. Default privileges give it the same access to objects that the admin role creates later in `public`. After these grants, the script revokes all of `gratia_bifrost`'s privileges on `public.goose_db_version` (the Goose migration history) and its ID sequence, if that table exists. Do not store other application data in `public`, because the broad grants would expose it to Bifrost.
+
+On a fresh installation, run the first migration before enabling the separate roles, or **rerun the bootstrap script after the first migration**. The migration owner creates `public.goose_db_version` during that migration, and the default privileges on `public` initially grant `gratia_bifrost` access to newly created objects. Rerunning the script removes that access. Also rerun it if the migration table is ever recreated.
 
 `gratia_api` and `gratia_worker` receive only `USAGE` on `public` (needed for PostgreSQL extensions such as pgvector), with no table or sequence grants there and no access to `bifrost`.
 
