@@ -1,15 +1,29 @@
+## [0.54.0] - 2026-12-30
+
+### Features
+
+- feat(compliance): EU medium-priority controls (AI notices, self-hosted assets, regions, ZDR/PII masking, LLM call audit, untrusted RAG, GDPR export)
+
+## [0.54.0] - 2026-12-30
+
+### Added
+- **AI transparency notices & content marking:** Added visible "You are talking to an AI assistant" notices and subtle "AI-generated" message labels in `/app` chat and the embeddable `/embed` widget, plus `X-Gratia-AI-Generated: true` headers on chat responses and AI-generated notices in user data exports.
+- **Provider & model region routing:** Added an optional nullable `region` field on LLM providers (no default value), inherited by models with optional per-model override. Model pools, the `auto` selector, embeddings, OCR, and entity extraction enforce region routing when pool `allowed_regions` or instance `allowed_llm_regions` is configured; behavior is unchanged when unconfigured.
+- **Provider/model compliance flags & reversible PII/secrets masking:** Added declarative `zdr` (Zero Data Retention) and `no_training` flags on providers and models (shown in Admin -> Models -> Providers), plus optional per-provider/model reversible PII & secrets masking (`mask_pii`, off by default) that redacts emails, phones, DNI/NIE, IBANs, Luhn-valid payment cards, and API keys/passwords in RAM before upstream calls and rehydrates responses (including streaming SSE and tool calls).
+- **Admin-only LLM destination audit:** Every upstream LLM call (chat, streaming, pools, embeddings) now records an admin-only `llm.call` event in `audit_events` with exact provider, sent model, and upstream response model (never prompt text and never shown to end users), and attaches upstream provider/model metadata to `usage_log`.
+- **Per-user GDPR data export (JSON & CSV):** Added self-service export (`GET /api/v1/users/me/data-export?format=json|csv`, exposed in `/app/settings`) and admin export (`GET /api/v1/users/{id}/data-export?format=json|csv`, exposed in Admin -> Users). My Documents (`knowledge_personal`) metadata is included only for the owner and strictly excluded when an admin exports another user.
+
+### Security
+- **Untrusted RAG context framing:** Wrapped pre-injected and `search_knowledge` retrieved RAG chunks in explicit `[untrusted_rag_context]...[/untrusted_rag_context]` delimiters with embedded-tag escaping and a clear data-not-instructions directive.
+- **Self-hosted fonts and Alpine.js:** Bundled Inter, IBM Plex Sans, and IBM Plex Mono `.woff2` fonts and Alpine.js locally so the console, `/app`, and `/embed` make zero browser requests to Google Fonts or jsDelivr.
+
+### Migrations
+- `00148_llm_region_compliance.sql`
+
 ## [0.53.1] - 2026-12-30
 
-### Fixes
-
-- fix(audit): record login events in LoginHandler
-
-# Changelog
-
-All notable changes to GratiaMesh are documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/).
+### Fixed
+- **Login audit recording:** Moved the deferred `auth.login.succeeded` / `auth.login.failed` audit block from `RegisterHandler` to `LoginHandler` so production logins are properly recorded in `gratia.audit_events`.
 
 ## [0.53.0] - 2026-12-30
 
