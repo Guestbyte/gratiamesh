@@ -186,6 +186,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(knowledge): Mis Documentos visible only to their owner, including admins
 
+## [0.53.0] - 2026-12-30
+
+### Features
+
+- feat(security): EU/ENS high-priority hardening (no fallback models, deny-by-default ACL, hash-chained audit)
+
 ## [Unreleased]
 
 ### Fixes
