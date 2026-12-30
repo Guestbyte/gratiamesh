@@ -1,3 +1,9 @@
+## [0.53.1] - 2026-12-30
+
+### Fixes
+
+- fix(audit): record login events in LoginHandler
+
 # Changelog
 
 All notable changes to GratiaMesh are documented in this file.
