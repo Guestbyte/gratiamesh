@@ -63,6 +63,7 @@ func BuildRetriever(ctx context.Context, queries *db.Queries, agent db.GratiaAge
 		if db.Pool == nil {
 			return nil, errors.New("db pool not initialised")
 		}
+		vectorIDs = filterCompatibleExtraVectorIDs(ctx, queries, agent.KnowledgeIds, vectorIDs)
 		spec, err := embedding.ResolveForAgentKnowledge(ctx, queries, vectorIDs)
 		if err != nil {
 			return nil, err
@@ -143,6 +144,43 @@ func unionUUIDs(a, b []uuid.UUID) []uuid.UUID {
 		}
 		seen[id] = struct{}{}
 		out = append(out, id)
+	}
+	return out
+}
+
+// filterCompatibleExtraVectorIDs drops user-owned extra collections (e.g. Mis Documentos)
+// whose embedding model differs from the agent's own vector collections so they never
+// break synchronous chat on agents that already use a specific embedding model.
+func filterCompatibleExtraVectorIDs(ctx context.Context, q *db.Queries, agentKnowledgeIDs, vectorIDs []uuid.UUID) []uuid.UUID {
+	if len(vectorIDs) <= 1 || len(agentKnowledgeIDs) == 0 {
+		return vectorIDs
+	}
+	owned := make(map[uuid.UUID]struct{}, len(agentKnowledgeIDs))
+	for _, id := range agentKnowledgeIDs {
+		owned[id] = struct{}{}
+	}
+	var baseKey string
+	for _, id := range vectorIDs {
+		if _, ok := owned[id]; !ok {
+			continue
+		}
+		if spec, err := embedding.ResolveForKnowledgeID(ctx, q, id); err == nil {
+			baseKey = spec.StorageKey
+			break
+		}
+	}
+	if baseKey == "" {
+		return vectorIDs
+	}
+	out := make([]uuid.UUID, 0, len(vectorIDs))
+	for _, id := range vectorIDs {
+		if _, ok := owned[id]; ok {
+			out = append(out, id)
+			continue
+		}
+		if spec, err := embedding.ResolveForKnowledgeID(ctx, q, id); err == nil && spec.StorageKey == baseKey {
+			out = append(out, id)
+		}
 	}
 	return out
 }

@@ -186,17 +186,10 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	pol, _ := contextpolicy.Parse(agent.ContextPolicy)
 	stepStream := req.Stream && (agent.ShowExecutionSteps || (pol != nil && pol.ProgressEnabled())) && !req.Async
 	sse := tokenStream || stepStream
-	if sse {
-		writeAgentStreamHeaders(w)
-	}
 
 	// Durable HITL cannot block a sync request; force async when policy can park.
 	forceAsync := req.Async || guardrails.HITLEnabled(agent.ToolHitl) || workspace.IsEnabled(agent.SandboxConfig)
 	if forceAsync {
-		if sse && !req.Async {
-			// Drop stream when auto-promoting to async for HITL.
-			sse = false
-		}
 		if req.Async && sse {
 			httpx.WriteError(w, http.StatusBadRequest, "async and stream cannot be used together")
 			return
@@ -222,6 +215,10 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 			Status:    "pending",
 		})
 		return
+	}
+
+	if sse {
+		writeAgentStreamHeaders(w)
 	}
 
 	store := memory.NewPostgresMessageStore(queries)
@@ -733,6 +730,9 @@ func GetAgentRun(w http.ResponseWriter, r *http.Request) {
 		"started_at":   run.StartedAt,
 		"completed_at": run.CompletedAt,
 		"created_at":   run.CreatedAt,
+	}
+	if pending := pendingHITLForRun(r.Context(), queries, run.ID); len(pending) > 0 {
+		out["pending_approvals"] = pending
 	}
 	if err := addRunCost(r.Context(), run.ID, out); err != nil {
 		httpx.WriteInternalError(w, "handlers/agent_run", err)

@@ -383,7 +383,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 			http.StatusUnauthorized: docs.AuthRequired(),
 		},
 	})
-	s.registerRoute(http.MethodGet, "/api/v1/hitl-requests", deps.withPerm("hitl.read")(http.HandlerFunc(handlers.ListPendingHITL)), &docs.Route{
+	s.registerRoute(http.MethodGet, "/api/v1/hitl-requests", deps.withAuth(http.HandlerFunc(handlers.ListPendingHITL)), &docs.Route{
 		Summary:     "Aprobaciones de tools pendientes",
 		Description: "Cola durable de tool calls en waiting_approval (HITL).",
 		OperationID: "listPendingHITL",
@@ -405,7 +405,7 @@ func (s *Server) registerAdminRoutes(deps routeDeps) {
 		},
 	})
 	hitlID := docs.PathParam("id", "UUID de la solicitud HITL")
-	s.registerRoute(http.MethodPost, "/api/v1/hitl-requests/{id}", deps.withPerm("hitl.decide")(http.HandlerFunc(handlers.DecideHITL)), &docs.Route{
+	s.registerRoute(http.MethodPost, "/api/v1/hitl-requests/{id}", deps.withAuth(http.HandlerFunc(handlers.DecideHITL)), &docs.Route{
 		Summary:     "Aprobar o rechazar una tool",
 		Description: "Body {decision: approve|reject, reason?}. Encola ResumeHITLJob cuando no quedan pending.",
 		OperationID: "decideHITL",

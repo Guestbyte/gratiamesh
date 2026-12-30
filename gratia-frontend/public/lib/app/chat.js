@@ -29,6 +29,9 @@
         sandboxData: { session: null, commands: [], artifacts: [], workspace_files: [], data_files: [], pending_approvals: [] },
         sandboxTimer: null,
         aborter: null,
+        pendingApprovals: [],
+        activeRunId: '',
+        runPollAborter: null,
         userName: '…',
         userEmail: '',
         userInitial: '?',
@@ -404,9 +407,11 @@
 
         /* ---- session navigation ---- */
         async newChat() {
+          this.cancelRunPoll();
           this.persistDraft();
           this.sessionId = '';
           this.messages = [];
+          this.pendingApprovals = [];
           this.hasMore = false;
           this.error = '';
           this.editingId = null;
@@ -420,12 +425,14 @@
           if (window.matchMedia('(max-width: 768px)').matches) this.sideOpen = false;
         },
         async openSession(id) {
+          this.cancelRunPoll();
           this.closeMobileSide();
           this.persistDraft();
           this.sessionId = id;
           history.replaceState({}, '', '/app/c/' + id);
           this.error = '';
           this.messages = [];
+          this.pendingApprovals = [];
           this.hasMore = false;
           this.editingId = null;
           this.draft = this.loadDraft();
@@ -440,6 +447,7 @@
               const ag = this.agents.find((x) => x.id === aid) || { id: aid };
               this.defaultAgent = ag;
             }
+            await this.loadSessionApprovals(id);
           } catch (_e) { this.error = 'Could not load conversation.'; }
           this.$nextTick(() => this.scrollBottom());
         },
@@ -545,8 +553,11 @@
             return false;
           }
           const ct = res.headers.get('content-type') || '';
-          if (ct.includes('application/json')) {
+          if (res.status === 202 || ct.includes('application/json')) {
             const data = await res.json().catch(() => ({}));
+            if (data && data.run_id && (data.status === 'pending' || data.status === 'running' || data.status === 'waiting_approval')) {
+              return await this.pollAsyncRun(data.run_id, sid);
+            }
             if (data.response) { this.streaming = true; this.messages.push({ role: 'assistant', content: data.response }); }
             return true;
           }
@@ -583,8 +594,148 @@
           }
           return true;
         },
+        cancelRunPoll() {
+          if (this.runPollAborter) { try { this.runPollAborter.abort(); } catch (_e) {} }
+          this.runPollAborter = null;
+          this.activeRunId = '';
+        },
+        _sleepAbortable(ms, signal) {
+          return new Promise((resolve) => {
+            if (signal && signal.aborted) { resolve(); return; }
+            const t = setTimeout(resolve, ms);
+            if (signal) {
+              signal.addEventListener('abort', () => { clearTimeout(t); resolve(); }, { once: true });
+            }
+          });
+        },
+        async pollAsyncRun(runId, sid) {
+          this.cancelRunPoll();
+          const ac = new AbortController();
+          this.runPollAborter = ac;
+          this.activeRunId = runId;
+          this.busy = true;
+          this.streaming = false;
+          try {
+            while (!ac.signal.aborted) {
+              await this._sleepAbortable(1200, ac.signal);
+              if (ac.signal.aborted || this.sessionId !== sid) return false;
+              const r = await fetch('/api/v1/agent-runs/' + encodeURIComponent(runId), {
+                credentials: 'include', cache: 'no-store', signal: ac.signal,
+              });
+              if (!r.ok) {
+                this.error = 'No se pudo consultar el estado de la respuesta.';
+                return false;
+              }
+              const run = await r.json().catch(() => ({}));
+              const st = run.status || '';
+              if (st === 'completed') {
+                this.pendingApprovals = [];
+                return true;
+              }
+              if (st === 'waiting_approval') {
+                if (Array.isArray(run.pending_approvals) && run.pending_approvals.length) {
+                  this.pendingApprovals = run.pending_approvals;
+                } else {
+                  await this.loadSessionApprovals(sid);
+                }
+                const data = await this._loadMessages(0);
+                if (data) {
+                  this.messages = this.normalizeMessages(data.messages || []);
+                  this.hasMore = !!data.hasMore;
+                }
+                this.busy = false;
+                this.$nextTick(() => this.scrollBottom());
+                return false;
+              }
+              if (st === 'failed' || st === 'cancelled') {
+                this.error = run.error || 'La ejecución no se pudo completar.';
+                const data = await this._loadMessages(0);
+                if (data) {
+                  this.messages = this.normalizeMessages(data.messages || []);
+                  this.hasMore = !!data.hasMore;
+                }
+                return false;
+              }
+            }
+          } catch (e) {
+            if (!ac.signal.aborted) {
+              this.error = 'Se interrumpió la espera de la respuesta.';
+            }
+            return false;
+          } finally {
+            if (this.runPollAborter === ac) {
+              this.runPollAborter = null;
+              this.activeRunId = '';
+            }
+          }
+          return false;
+        },
+        async loadSessionApprovals(sid) {
+          if (!sid) { this.pendingApprovals = []; return; }
+          try {
+            const r = await fetch('/api/v1/hitl-requests?session_id=' + encodeURIComponent(sid), {
+              credentials: 'include', cache: 'no-store',
+            });
+            if (!r.ok) return;
+            const data = await r.json().catch(() => ({}));
+            const items = Array.isArray(data.items) ? data.items : [];
+            this.pendingApprovals = items.filter((ap) => ap.canDecide !== false);
+          } catch (_e) {}
+        },
+        approvalTitle(ap) {
+          const t = String((ap && (ap.toolName || ap.tool_name)) || '').toLowerCase();
+          if (t === 'create_data_product') return 'Confirmar creación de almacén';
+          if (t === 'delete_data_product_column') return 'Confirmar eliminación de columna';
+          if (t === 'delete_record') return 'Confirmar eliminación de registro';
+          if (t === 'upsert_record') return 'Confirmar guardado de datos';
+          if (t === 'extend_data_product' || t === 'alter_data_product_column') return 'Confirmar cambio en almacén';
+          return 'Confirmar acción';
+        },
+        approvalConfirmLabel(ap) {
+          const t = String((ap && (ap.toolName || ap.tool_name)) || '').toLowerCase();
+          if (t === 'create_data_product') return 'Sí, crear';
+          if (t === 'delete_data_product_column' || t === 'delete_record') return 'Sí, eliminar';
+          if (t === 'upsert_record') return 'Sí, guardar';
+          if (t === 'extend_data_product' || t === 'alter_data_product_column') return 'Sí, aplicar';
+          return 'Sí';
+        },
+        async decideApproval(ap, decision) {
+          if (!ap || !ap.id || ap._deciding) return;
+          ap._deciding = true;
+          this.error = '';
+          const runId = ap.runId || ap.run_id || '';
+          const sid = this.sessionId;
+          try {
+            const r = await fetch('/api/v1/hitl-requests/' + encodeURIComponent(ap.id), {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ decision }),
+            });
+            if (!r.ok) {
+              const txt = await r.text().catch(() => '');
+              this.error = this.runErrorMessage(r, txt) || 'No se pudo registrar tu respuesta.';
+              ap._deciding = false;
+              return;
+            }
+            this.pendingApprovals = this.pendingApprovals.filter((x) => x.id !== ap.id);
+            const moreForRun = runId && this.pendingApprovals.some((x) => (x.runId || x.run_id) === runId);
+            if (runId && !moreForRun) {
+              const ok = await this.pollAsyncRun(runId, sid);
+              if (ok) {
+                await this.refreshAfterSend(sid);
+              } else {
+                this.busy = false;
+              }
+            }
+          } catch (_e) {
+            this.error = 'No se pudo enviar tu respuesta. Inténtalo de nuevo.';
+            ap._deciding = false;
+          }
+        },
         stopGeneration() {
           if (this.aborter) { try { this.aborter.abort(); } catch (_e) {} }
+          this.cancelRunPoll();
           this.busy = false;
           this.streaming = false;
           // keep partial assistant bubble; refresh server to persist what streamed

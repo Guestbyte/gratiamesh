@@ -25,7 +25,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const hitlSystemMessage = "An action is waiting for operator approval."
+func hitlSystemMessage(history []*schema.Message) string {
+	lastUser := ""
+	for i := len(history) - 1; i >= 0; i-- {
+		if history[i] != nil && history[i].Role == schema.User && strings.TrimSpace(history[i].Content) != "" {
+			lastUser = history[i].Content
+			break
+		}
+	}
+	if runstep.ResolveLocale(lastUser, "", "") == "es" {
+		return "Hay una acción pendiente de tu aprobación."
+	}
+	return "An action is waiting for approval."
+}
 
 // parkRun persists ToolParkedError state and marks the run waiting_approval.
 func parkRun(ctx context.Context, q *db.Queries, runID, sessionID uuid.UUID, parked *agents.ToolParkedError, agent db.GratiaAgent, result Result) error {
@@ -66,7 +78,7 @@ func parkRun(ctx context.Context, q *db.Queries, runID, sessionID uuid.UUID, par
 	store := memory.NewPostgresMessageStore(q)
 	_ = store.Append(ctx, sessionID, &schema.Message{
 		Role:    schema.System,
-		Content: hitlSystemMessage,
+		Content: hitlSystemMessage(parked.BaseHistory),
 	})
 	return nil
 }

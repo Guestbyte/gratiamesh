@@ -452,6 +452,32 @@ export const prerender = true;
             <div class="app-msg__text app-msg__text--typing"><span class="app-dots"><span>·</span><span>·</span><span>·</span></span></div>
           </div>
         </article>
+
+        <div class="app-approvals" x-show="pendingApprovals.length > 0" x-cloak data-testid="app-hitl-approvals" style="margin:.75rem 0;display:flex;flex-direction:column;gap:.65rem;">
+          <template x-for="ap in pendingApprovals" :key="ap.id">
+            <div class="app-approval-card" data-testid="app-hitl-card" style="padding:.9rem 1rem;border:1px solid #f59e0b;border-radius:.75rem;background:#fffbeb;color:#1f2937;">
+              <div style="font-weight:600;color:#92400e;margin-bottom:.35rem;" x-text="approvalTitle(ap)"></div>
+              <div style="font-size:.93rem;line-height:1.45;white-space:pre-wrap;word-break:break-word;margin-bottom:.75rem;" x-text="ap.argsPreview || ap.args_preview || ap.toolName"></div>
+              <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+                <button
+                  type="button"
+                  class="g2-btn g2-btn--sm g2-btn--primary"
+                  data-testid="app-hitl-approve"
+                  :disabled="!!ap._deciding"
+                  @click="decideApproval(ap, 'approve')"
+                  x-text="approvalConfirmLabel(ap)"
+                ></button>
+                <button
+                  type="button"
+                  class="g2-btn g2-btn--sm"
+                  data-testid="app-hitl-reject"
+                  :disabled="!!ap._deciding"
+                  @click="decideApproval(ap, 'reject')"
+                >No</button>
+              </div>
+            </div>
+          </template>
+        </div>
       </section>
 
       <footer class="app-composer" :class="{ 'app-composer--empty': !sessionId && !busy, 'app-composer--dragover': dragOver }">
