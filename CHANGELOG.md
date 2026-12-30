@@ -156,6 +156,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - feat(app): async run polling, owner HITL approvals in Spanish, and compatible extra knowledge filtering
 
+## [0.52.1] - 2026-12-30
+
+### Fixes
+
+- fix(knowledge): use default embedding model for My Documents
+
 ## [Unreleased]
 
 ### Fixes
