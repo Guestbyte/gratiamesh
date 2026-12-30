@@ -14,6 +14,7 @@ import (
 	"gratia/internal/httpx"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
+	"gratia/internal/tools"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -115,6 +116,7 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	chatmedia.LinkAttachmentsToMessage(ctx, queries, sessionID, userMsg.ID, chatmedia.ParseAttachmentIDs(req.AttachmentIDs))
+	tools.ArchiveSessionChatAttachments(ctx, queries, sessionID, chatmedia.ParseAttachmentIDs(req.AttachmentIDs))
 
 	messages, err := queries.ListChatMessages(ctx, db.ListChatMessagesParams{
 		SessionID: sessionID,

@@ -18,8 +18,9 @@ import (
 	"gratia/internal/jobqueue"
 	"gratia/internal/llmgateway"
 	"gratia/internal/runstep"
-	"gratia/internal/sandbox/workspace"
 	"gratia/internal/runtimeconfig"
+	"gratia/internal/sandbox/workspace"
+	"gratia/internal/tools"
 	"gratia/internal/webhooks"
 
 	"github.com/cloudwego/eino/schema"
@@ -158,6 +159,7 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 		if mid := chatmedia.LastMessageIDForSession(ctx, q, in.SessionID, "user"); mid != uuid.Nil {
 			chatmedia.LinkAttachmentsToMessage(ctx, q, in.SessionID, mid, ids)
 		}
+		tools.ArchiveSessionChatAttachments(ctx, q, in.SessionID, ids)
 	}
 
 	if in.TriggerKind == "routine" {

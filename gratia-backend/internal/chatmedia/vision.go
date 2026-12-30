@@ -164,7 +164,7 @@ func buildEinoParts(ctx context.Context, lister AttachmentLister, messageID uuid
 			// Expose attachment id and name so the agent can reference and archive it.
 			parts = append(parts, schema.MessageInputPart{
 				Type: schema.ChatMessagePartTypeText,
-				Text: fmt.Sprintf("[Attached image: %s (attachment_id=%s, type=%s)]", att.FileName, att.ID.String(), att.ContentType),
+				Text: fmt.Sprintf("[Attached image: %s (attachment_id=%s, type=%s)%s]", att.FileName, att.ID.String(), att.ContentType, archivedNote(ctx, att)),
 			})
 			parts = append(parts, schema.MessageInputPart{
 				Type:  schema.ChatMessagePartTypeImageURL,
@@ -174,11 +174,11 @@ func buildEinoParts(ctx context.Context, lister AttachmentLister, messageID uuid
 		}
 		if isPDFContentType(att.ContentType, att.FileName) {
 			pdfText := extractAttachmentPDFText(ctx, att)
-			header := fmt.Sprintf("[Attached file: %s (attachment_id=%s, type=%s)]", att.FileName, att.ID.String(), att.ContentType)
+			header := fmt.Sprintf("[Attached file: %s (attachment_id=%s, type=%s)%s]", att.FileName, att.ID.String(), att.ContentType, archivedNote(ctx, att))
 			if pdfText != "" {
 				header += "\n" + pdfText
 			} else {
-				header += " (no extractable digital text; scanned PDFs are OCR'd when archived to a knowledge collection)"
+				header += scannedPDFNote(ctx, att)
 			}
 			parts = append(parts, schema.MessageInputPart{
 				Type: schema.ChatMessagePartTypeText,
@@ -186,7 +186,7 @@ func buildEinoParts(ctx context.Context, lister AttachmentLister, messageID uuid
 			})
 			continue
 		}
-		note := fmt.Sprintf("[Attached file: %s (attachment_id=%s, type=%s)]", att.FileName, att.ID.String(), att.ContentType)
+		note := fmt.Sprintf("[Attached file: %s (attachment_id=%s, type=%s)%s]", att.FileName, att.ID.String(), att.ContentType, archivedNote(ctx, att))
 		parts = append(parts, schema.MessageInputPart{
 			Type: schema.ChatMessagePartTypeText,
 			Text: note,
@@ -264,4 +264,45 @@ func attachmentInputImage(ctx context.Context, att db.GratiaChatAttachment) (*sc
 			MIMEType:   ct,
 		},
 	}, nil
+}
+
+// archivedChatDocument returns the My Documents copy of a chat attachment, if archived.
+func archivedChatDocument(ctx context.Context, att db.GratiaChatAttachment) (docID uuid.UUID, text, status string, ok bool) {
+	if db.Pool == nil {
+		return uuid.Nil, "", "", false
+	}
+	err := db.Pool.QueryRow(ctx, `
+		SELECT k.id, COALESCE(d.extracted_text, ''), d.status
+		FROM gratia.knowledge k
+		JOIN gratia.knowledge_documents d ON d.knowledge_id = k.id
+		WHERE k.owner_user_id = $1 AND d.source_uri = $2
+		LIMIT 1`, att.UserID, "chat-attachment://"+att.ID.String()).Scan(&docID, &text, &status)
+	if err != nil {
+		return uuid.Nil, "", "", false
+	}
+	return docID, strings.TrimSpace(text), status, true
+}
+
+// archivedNote tells the model the attachment is already stored in My Documents.
+func archivedNote(ctx context.Context, att db.GratiaChatAttachment) string {
+	if id, _, _, ok := archivedChatDocument(ctx, att); ok {
+		return ", already saved in My Documents document_id=" + id.String()
+	}
+	return ""
+}
+
+// scannedPDFNote handles PDFs without digital text: reuse the OCR text from the
+// My Documents ingest when ready, otherwise say the OCR is still pending.
+func scannedPDFNote(ctx context.Context, att db.GratiaChatAttachment) string {
+	_, text, status, ok := archivedChatDocument(ctx, att)
+	if ok && text != "" {
+		if len(text) > maxInlinePDFChars {
+			text = text[:maxInlinePDFChars] + "\n...[truncated]"
+		}
+		return " (text from OCR)\n" + text
+	}
+	if ok && status != "ready" && status != "error" {
+		return " (no extractable digital text; OCR is in progress in My Documents, the text will be available in a few minutes)"
+	}
+	return " (no extractable digital text; scanned PDFs are OCR'd when archived to a knowledge collection)"
 }

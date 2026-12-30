@@ -10,6 +10,7 @@ import (
 	"gratia/internal/db"
 	"gratia/internal/httpx"
 	"gratia/internal/storage"
+	"gratia/internal/tools"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -98,6 +99,9 @@ func UploadChatAttachment(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/chat_attachments", err)
 		return
 	}
+
+	// Approved design: every file uploaded to a chat is kept in the user's My Documents.
+	tools.ArchiveChatAttachmentBestEffort(ctx, queries, row)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)

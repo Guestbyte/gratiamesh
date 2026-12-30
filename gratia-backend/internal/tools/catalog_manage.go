@@ -922,12 +922,25 @@ func archiveChatAttachment(ctx context.Context, deps CatalogToolDeps, attachment
 		}
 		att = atts[len(atts)-1]
 	}
+	return archiveChatAttachmentFor(ctx, deps.Queries, ownerID, att)
+}
+
+// archiveChatAttachmentFor copies att into ownerID's My Documents (userdocs/ in S3 +
+// owner_user_id knowledge row), reusing the existing copy for the same attachment
+// (source_uri chat-attachment://<id>). Used by upsert_record, chat uploads and backfill.
+func archiveChatAttachmentFor(ctx context.Context, q *db.Queries, ownerID uuid.UUID, att db.GratiaChatAttachment) (*archivedAttachment, error) {
+	if q == nil || db.Pool == nil {
+		return nil, fmt.Errorf("queries not configured")
+	}
+	if !storage.Default().Enabled() {
+		return nil, fmt.Errorf("object storage (S3) is not enabled")
+	}
 
 	// Deduplicate: reuse existing My Documents entry for this chat attachment.
 	sourceURI := "chat-attachment://" + att.ID.String()
 	var existingKID uuid.UUID
 	var existingKey pgtype.Text
-	err = db.Pool.QueryRow(ctx, `
+	err := db.Pool.QueryRow(ctx, `
 		SELECT k.id, d.storage_key
 		FROM gratia.knowledge k
 		JOIN gratia.knowledge_documents d ON d.knowledge_id = k.id
@@ -956,11 +969,11 @@ func archiveChatAttachment(ctx context.Context, deps CatalogToolDeps, attachment
 		ct = "application/octet-stream"
 	}
 
-	embeddingLLMID, err := embedding.DefaultLLMID(ctx, deps.Queries)
+	embeddingLLMID, err := embedding.DefaultLLMID(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("resolve my-document embedding: %w", err)
 	}
-	k, err := deps.Queries.CreateKnowledgeForOwner(ctx, db.CreateKnowledgeForOwnerParams{
+	k, err := q.CreateKnowledgeForOwner(ctx, db.CreateKnowledgeForOwnerParams{
 		EmbeddingLLMID: embeddingLLMID,
 		Name:           att.FileName,
 		Slug:           slugutil.FromName(att.FileName, "mydoc") + "-" + att.ID.String()[:8],
@@ -979,14 +992,14 @@ func archiveChatAttachment(ctx context.Context, deps CatalogToolDeps, attachment
 
 	objectKey := storage.Key(storage.PrefixUserDocs, ownerID.String()+"/"+k.ID.String(), att.FileName)
 	if err := storage.Default().Put(ctx, objectKey, ct, raw); err != nil {
-		_, _ = deps.Queries.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{
+		_, _ = q.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{
 			ID:          k.ID,
 			OwnerUserID: uuid.NullUUID{UUID: ownerID, Valid: true},
 		})
 		return nil, fmt.Errorf("archive file to S3: %w", err)
 	}
 
-	doc, err := deps.Queries.CreateKnowledgeDocument(ctx, db.CreateKnowledgeDocumentParams{
+	doc, err := q.CreateKnowledgeDocument(ctx, db.CreateKnowledgeDocumentParams{
 		KnowledgeID:   k.ID,
 		FileName:      att.FileName,
 		ContentType:   pgtype.Text{String: ct, Valid: true},
@@ -998,14 +1011,14 @@ func archiveChatAttachment(ctx context.Context, deps CatalogToolDeps, attachment
 	})
 	if err != nil {
 		_ = storage.Default().Delete(ctx, objectKey)
-		_, _ = deps.Queries.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{
+		_, _ = q.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{
 			ID:          k.ID,
 			OwnerUserID: uuid.NullUUID{UUID: ownerID, Valid: true},
 		})
 		return nil, fmt.Errorf("register my-document file: %w", err)
 	}
 	// Best-effort ingest/OCR; keep the archived file even if job enqueue fails.
-	_ = knowledgesvc.EnqueueDocumentIngest(ctx, deps.Queries, doc.ID)
+	_ = knowledgesvc.EnqueueDocumentIngest(ctx, q, doc.ID)
 
 	return &archivedAttachment{
 		DocumentID:  k.ID,

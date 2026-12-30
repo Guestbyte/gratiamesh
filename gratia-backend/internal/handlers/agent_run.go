@@ -25,6 +25,7 @@ import (
 	"gratia/internal/runstep"
 	"gratia/internal/runtimeconfig"
 	"gratia/internal/sandbox/workspace"
+	"gratia/internal/tools"
 	"gratia/internal/webhooks"
 
 	"github.com/cloudwego/eino/schema"
@@ -235,6 +236,7 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		if mid := chatmedia.LastMessageIDForSession(ctx, queries, sessionID, "user"); mid != uuid.Nil {
 			chatmedia.LinkAttachmentsToMessage(ctx, queries, sessionID, mid, ids)
 		}
+		tools.ArchiveSessionChatAttachments(ctx, queries, sessionID, ids)
 	}
 
 	runID := uuid.New()
