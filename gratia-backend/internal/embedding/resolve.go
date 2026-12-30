@@ -151,3 +151,32 @@ func storageKeyForLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM) stri
 	}
 	return bifrost
 }
+
+// DefaultLLMID returns the enabled embedding LLM matching the platform default
+// setting. If that legacy setting no longer matches a registered model, it uses
+// the first enabled embedding LLM, as ResolveForToolRAG does.
+func DefaultLLMID(ctx context.Context, q *db.Queries) (uuid.NullUUID, error) {
+	rows, err := q.ListLLMs(ctx)
+	if err != nil {
+		return uuid.NullUUID{}, fmt.Errorf("list embedding models: %w", err)
+	}
+	normalized := llmgateway.NormalizeBifrostEmbeddingModel(DefaultEmbeddingModel(ctx, q))
+	var fallback uuid.NullUUID
+	for _, llm := range rows {
+		if !llm.Enabled || !llmutil.IsEmbedding(llm.Extra) {
+			continue
+		}
+		model, err := BifrostModelFromLLM(ctx, q, llm)
+		if err != nil {
+			continue
+		}
+		id := uuid.NullUUID{UUID: llm.ID, Valid: true}
+		if model == normalized || llmgateway.BifrostModelID(llm.Provider, llm.ModelName) == normalized {
+			return id, nil
+		}
+		if !fallback.Valid {
+			fallback = id
+		}
+	}
+	return fallback, nil
+}

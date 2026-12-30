@@ -24,6 +24,7 @@ import (
 	"gratia/internal/docs"
 	"gratia/internal/jobs"
 	"gratia/internal/jobs/grpcserver"
+	"gratia/internal/knowledgesvc"
 	"gratia/internal/llmgateway"
 	"gratia/internal/metrics"
 	gratiamiddleware "gratia/internal/middleware"
@@ -31,9 +32,11 @@ import (
 	"gratia/internal/oidc"
 	"gratia/internal/platformassist"
 	"gratia/internal/rbac"
-	"gratia/internal/sandbox/workspace"
 	"gratia/internal/roles"
+	"gratia/internal/sandbox/workspace"
 	"gratia/internal/storage"
+
+	"github.com/google/uuid"
 )
 
 // Server bundles the chi router and the OpenAPI builder used to document
@@ -244,6 +247,9 @@ func (s *Server) startJobsAndSchedulers(ctx context.Context, role roles.Role) {
 	}
 	if err := auth.EnsureAllUsersHaveAPIKeys(ctx, queries); err != nil {
 		log.Printf("api keys backfill: %v", err)
+	}
+	if err := knowledgesvc.BackfillMyDocumentsEmbeddings(ctx, uuid.NullUUID{}); err != nil {
+		log.Printf("[boot] my documents embedding backfill: %v", err)
 	}
 	if err := platformassist.Ensure(ctx, queries); err != nil {
 		log.Printf("platformassist ensure: %v", err)

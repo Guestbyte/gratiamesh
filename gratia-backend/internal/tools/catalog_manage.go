@@ -13,6 +13,7 @@ import (
 	"gratia/internal/auth"
 	"gratia/internal/dataproducts"
 	"gratia/internal/db"
+	"gratia/internal/embedding"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/resourceacl"
 	"gratia/internal/slugutil"
@@ -955,17 +956,22 @@ func archiveChatAttachment(ctx context.Context, deps CatalogToolDeps, attachment
 		ct = "application/octet-stream"
 	}
 
+	embeddingLLMID, err := embedding.DefaultLLMID(ctx, deps.Queries)
+	if err != nil {
+		return nil, fmt.Errorf("resolve my-document embedding: %w", err)
+	}
 	k, err := deps.Queries.CreateKnowledgeForOwner(ctx, db.CreateKnowledgeForOwnerParams{
-		Name:        att.FileName,
-		Slug:        slugutil.FromName(att.FileName, "mydoc") + "-" + att.ID.String()[:8],
-		Description: pgtype.Text{String: "Archived from chat", Valid: true},
-		ContentType: pgtype.Text{String: ct, Valid: true},
-		FileName:    pgtype.Text{String: att.FileName, Valid: true},
-		FileSize:    pgtype.Int8{Int64: int64(len(raw)), Valid: true},
-		SourceType:  "files",
-		S3Prefix:    pgtype.Text{},
-		S3Bucket:    pgtype.Text{},
-		OwnerUserID: uuid.NullUUID{UUID: ownerID, Valid: true},
+		EmbeddingLLMID: embeddingLLMID,
+		Name:           att.FileName,
+		Slug:           slugutil.FromName(att.FileName, "mydoc") + "-" + att.ID.String()[:8],
+		Description:    pgtype.Text{String: "Archived from chat", Valid: true},
+		ContentType:    pgtype.Text{String: ct, Valid: true},
+		FileName:       pgtype.Text{String: att.FileName, Valid: true},
+		FileSize:       pgtype.Int8{Int64: int64(len(raw)), Valid: true},
+		SourceType:     "files",
+		S3Prefix:       pgtype.Text{},
+		S3Bucket:       pgtype.Text{},
+		OwnerUserID:    uuid.NullUUID{UUID: ownerID, Valid: true},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create my-document entry: %w", err)

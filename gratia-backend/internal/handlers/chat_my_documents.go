@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"path/filepath"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 
 	"gratia/internal/auth"
 	"gratia/internal/db"
+	"gratia/internal/embedding"
 	"gratia/internal/httpx"
 	"gratia/internal/knowledgesvc"
 	"gratia/internal/slugutil"
@@ -97,17 +99,23 @@ func UploadMyKnowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	embeddingLLMID, err := embedding.DefaultLLMID(ctx, queries)
+	if err != nil {
+		httpx.WriteInternalError(w, "handlers/my_documents:embedding", err)
+		return
+	}
 	k, err := queries.CreateKnowledgeForOwner(ctx, db.CreateKnowledgeForOwnerParams{
-		Name:        name,
-		Slug:        slugutil.FromName(name, "knowledge"),
-		Description: pgtype.Text{String: description, Valid: description != ""},
-		ContentType: pgtype.Text{String: contentType, Valid: true},
-		FileName:    pgtype.Text{String: header.Filename, Valid: true},
-		FileSize:    pgtype.Int8{Int64: int64(len(raw)), Valid: true},
-		SourceType:  "files",
-		S3Prefix:    pgtype.Text{},
-		S3Bucket:    pgtype.Text{},
-		OwnerUserID: uuid.NullUUID{UUID: userID, Valid: true},
+		EmbeddingLLMID: embeddingLLMID,
+		Name:           name,
+		Slug:           slugutil.FromName(name, "knowledge"),
+		Description:    pgtype.Text{String: description, Valid: description != ""},
+		ContentType:    pgtype.Text{String: contentType, Valid: true},
+		FileName:       pgtype.Text{String: header.Filename, Valid: true},
+		FileSize:       pgtype.Int8{Int64: int64(len(raw)), Valid: true},
+		SourceType:     "files",
+		S3Prefix:       pgtype.Text{},
+		S3Bucket:       pgtype.Text{},
+		OwnerUserID:    uuid.NullUUID{UUID: userID, Valid: true},
 	})
 	if err != nil {
 		httpx.WriteInternalError(w, "handlers/my_documents:create", err)
@@ -186,6 +194,9 @@ func ListMyKnowledge(w http.ResponseWriter, r *http.Request) {
 	}
 
 	queries := db.New(db.Pool)
+	if err := knowledgesvc.BackfillMyDocumentsEmbeddings(r.Context(), uuid.NullUUID{UUID: userID, Valid: true}); err != nil {
+		log.Printf("[handlers/my_documents] embedding backfill: %v", err)
+	}
 	rows, err := queries.ListKnowledgeByOwner(r.Context(), db.ListKnowledgeByOwnerParams{
 		OwnerUserID: uuid.NullUUID{UUID: userID, Valid: true},
 		Limit:       int32(limit),

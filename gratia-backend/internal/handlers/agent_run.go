@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -17,12 +18,13 @@ import (
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
 	"gratia/internal/guardrails"
-	"gratia/internal/sandbox/workspace"
 	"gratia/internal/httpx"
+	"gratia/internal/knowledgesvc"
 	"gratia/internal/llmgateway"
 	"gratia/internal/observability"
 	"gratia/internal/runstep"
 	"gratia/internal/runtimeconfig"
+	"gratia/internal/sandbox/workspace"
 	"gratia/internal/webhooks"
 
 	"github.com/cloudwego/eino/schema"
@@ -101,6 +103,9 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 	// por lo que un usuario no puede inyectar knowledge_ids ajenos.
 	var extraUserKnowledgeIDs []uuid.UUID
 	if userID != uuid.Nil {
+		if err := knowledgesvc.BackfillMyDocumentsEmbeddings(ctx, uuid.NullUUID{UUID: userID, Valid: true}); err != nil {
+			log.Printf("[handlers/agent_run] my documents embedding backfill: %v", err)
+		}
 		if ids, err := queries.ListKnowledgeOwnerIDs(ctx, uuid.NullUUID{UUID: userID, Valid: true}); err == nil {
 			extraUserKnowledgeIDs = ids
 		}
