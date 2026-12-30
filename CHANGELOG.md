@@ -1,3 +1,8 @@
+## [0.55.2] - 2026-12-30
+
+### Security
+- **Protected migration history:** The optional PostgreSQL role bootstrap script now removes `gratia_bifrost`'s access to the `public.goose_db_version` migration table and its sequence. Installations using separate database roles should rerun the script; on a fresh installation, rerun it after the first migration.
+
 ## [0.55.1] - 2026-12-30
 
 ### Fixed
