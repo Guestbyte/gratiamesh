@@ -162,6 +162,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(knowledge): use default embedding model for My Documents
 
+## [0.52.2] - 2026-12-30
+
+### Fixes
+
+- fix(chat): archive chat uploads to My Documents and read scanned PDFs via OCR
+
 ## [Unreleased]
 
 ### Fixes
