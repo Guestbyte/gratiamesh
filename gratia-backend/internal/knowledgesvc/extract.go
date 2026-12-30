@@ -203,11 +203,11 @@ func extractText(ctx context.Context, q *db.Queries, knowledgeID uuid.UUID, cont
 		enabled, reason := ResolveOCREnabled(k, settings.ExtractionOcrEnabled, ocrCfg, fileName, sourceURI, jobSkipOCR)
 		opts.OCREnabled = enabled
 		opts.OCRConfig = ocrCfg
-		if opts.OCREnabled && strings.TrimSpace(opts.OCRConfig.Model) == "" {
+		if opts.OCREnabled && ocrCfg.Mode == extraction.OCRModeVisionOnly && strings.TrimSpace(opts.OCRConfig.Model) == "" {
 			opts.OCREnabled = false
 			reason = extraction.OCRSkipDisabled
 		}
-		if opts.OCREnabled && extraction.LooksLikeImageFile(fileName) {
+		if opts.OCREnabled && ocrCfg.Mode == extraction.OCRModeVisionOnly && extraction.LooksLikeImageFile(fileName) {
 			if !extraction.TryConsumeOCRDayBudget(1, ocrCfg.MaxImagesPerDay) {
 				opts.OCREnabled = false
 				reason = extraction.OCRSkipDayBudget

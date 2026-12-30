@@ -134,3 +134,47 @@ func parsePdftoppmPage(name string) int {
 	}
 	return n
 }
+
+// rasterizePDFSinglePage renders one PDF page to grayscale PGM ("gray") or PNG ("png")
+// using poppler pdftoppm. Caller removes the returned file after use.
+func rasterizePDFSinglePage(ctx context.Context, inPath, dir string, pageNum, dpi int, format string) (string, error) {
+	if dpi <= 0 {
+		dpi = defaultPDFRasterDPI
+	}
+	bin, err := exec.LookPath("pdftoppm")
+	if err != nil {
+		return "", fmt.Errorf("pdftoppm not found (install poppler-utils for scanned PDF OCR): %w", err)
+	}
+	flag := "-gray"
+	fileExt := ".pgm"
+	if format == "png" {
+		flag = "-png"
+		fileExt = ".png"
+	}
+	outPrefix := filepath.Join(dir, fmt.Sprintf("single-%s-%d", format, pageNum))
+	pageStr := strconv.Itoa(pageNum)
+	cmd := exec.CommandContext(ctx, bin,
+		flag,
+		"-singlefile",
+		"-r", strconv.Itoa(dpi),
+		"-f", pageStr,
+		"-l", pageStr,
+		inPath,
+		outPrefix,
+	)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return "", fmt.Errorf("pdftoppm: %s", msg)
+	}
+	outPath := outPrefix + fileExt
+	st, err := os.Stat(outPath)
+	if err != nil || st.Size() == 0 {
+		return "", fmt.Errorf("pdftoppm produced no output for page %d", pageNum)
+	}
+	return outPath, nil
+}

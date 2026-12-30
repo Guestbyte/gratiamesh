@@ -34,7 +34,14 @@ type ExtractOptions struct {
 	OCRConfig  OCRConfig
 }
 
-// OCRConfig describes a Bifrost multimodal call for image description.
+// OCRMode selects the OCR engine pipeline for scanned PDFs and images.
+const (
+	OCRModeTesseractThenVision = "tesseract_then_vision"
+	OCRModeTesseractOnly       = "tesseract_only"
+	OCRModeVisionOnly          = "vision_only"
+)
+
+// OCRConfig describes OCR execution (local Tesseract and/or Bifrost vision).
 type OCRConfig struct {
 	// BifrostBaseURL is kept for symmetry (future per-tenant routing) but
 	// ignored: the URL comes from the global BIFROST_BASE_URL to honour
@@ -50,7 +57,10 @@ type OCRConfig struct {
 	// Fase 5c cost caps (0 = unlimited for day/sync).
 	MaxImagesPerSync int
 	MaxImagesPerDay  int
-	SkipGlobs        []string
+	SkipGlobs              []string
+	Mode                   string  // tesseract_then_vision (default) | tesseract_only | vision_only
+	TesseractLang          string  // default "spa"
+	TesseractMinConfidence float64 // default 65
 	// CallChat overrides the default Bifrost transport (e.g. for Model Pools with vision filtering & FinOps logging).
 	CallChat func(ctx context.Context, req llmgateway.ChatRequest) ([]byte, error)
 }

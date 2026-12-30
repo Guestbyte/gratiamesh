@@ -26,7 +26,7 @@ const defaultOCRPromptImage = `You are indexing an image for a knowledge-base se
 Respond in Markdown with exactly these sections (use the headings verbatim):
 
 ### Visible text (OCR)
-Transcribe all readable text. If none, write "(none)".
+Transcribe all readable text literally and completely, preserving numbers, amounts, tables, dates, and identifiers verbatim. Do not summarize. If none, write "(none)".
 
 ### Objects / entities
 List concrete objects, people, logos, UI elements, and diagram labels.
@@ -69,11 +69,11 @@ func (i *ImageExtractor) Extract(ctx context.Context, r io.Reader, opts ExtractO
 		mime = mimePNG
 	}
 
-	if !opts.OCREnabled || strings.TrimSpace(opts.OCRConfig.Model) == "" {
+	cfg := DefaultOCRConfig(opts.OCRConfig)
+	if !opts.OCREnabled || (cfg.Mode == OCRModeVisionOnly && strings.TrimSpace(cfg.Model) == "") {
 		return nil, fmt.Errorf("image OCR requires extraction_ocr_enabled and a vision LLM in Settings")
 	}
 
-	cfg := DefaultOCRConfig(opts.OCRConfig)
 	cfg.Prompt = ResolveImageOCRPrompt(cfg)
 
 	img := ImageBuffer{
@@ -86,11 +86,54 @@ func (i *ImageExtractor) Extract(ctx context.Context, r io.Reader, opts ExtractO
 		img.Name = "image"
 	}
 
-	gw := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
-	body, err := describeImageBifrost(ctx, gw, cfg, img)
 	var warnings []string
-	if err != nil {
-		warnings = append(warnings, fmt.Sprintf("ocr image (%s): %v", img.Name, err))
+	var body string
+	var ocrErr error
+
+	if cfg.Mode != OCRModeVisionOnly {
+		res, tessErr := RunTesseractBytes(ctx, raw, filepath.Ext(img.Name), cfg)
+		valid := false
+		reason := ""
+		if tessErr != nil {
+			reason = tessErr.Error()
+		} else {
+			valid, reason = ValidateOCRText(res.Text, res.MeanConfidence, cfg.TesseractMinConfidence)
+		}
+		if valid {
+			body = "### Visible text (OCR)\n" + res.Text
+		} else if cfg.Mode == OCRModeTesseractThenVision && strings.TrimSpace(cfg.Model) != "" {
+			warnings = append(warnings, fmt.Sprintf("ocr image (%s) tesseract fallback to vision (%s)", img.Name, reason))
+			if !TryConsumeOCRDayBudget(1, cfg.MaxImagesPerDay) {
+				warnings = append(warnings, fmt.Sprintf("ocr image (%s): vision fallback skipped (%s, per worker process)", img.Name, OCRSkipDayBudget))
+				if strings.TrimSpace(res.Text) != "" {
+					body = "### Visible text (OCR)\n" + res.Text
+				} else {
+					ocrErr = fmt.Errorf("vision fallback skipped (%s)", OCRSkipDayBudget)
+				}
+			} else {
+				gw := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
+				body, ocrErr = describeImageBifrost(ctx, gw, cfg, img)
+				if ocrErr != nil && strings.TrimSpace(res.Text) != "" {
+					warnings = append(warnings, fmt.Sprintf("ocr image (%s) vision fallback failed: %v", img.Name, ocrErr))
+					body = "### Visible text (OCR)\n" + res.Text
+					ocrErr = nil
+				}
+			}
+		} else {
+			warnings = append(warnings, fmt.Sprintf("ocr image (%s) tesseract validation: %s", img.Name, reason))
+			if strings.TrimSpace(res.Text) != "" {
+				body = "### Visible text (OCR)\n" + res.Text
+			} else {
+				ocrErr = fmt.Errorf("tesseract: %s", reason)
+			}
+		}
+	} else {
+		gw := llmgateway.NewBifrostClient(llmgateway.BifrostHTTPBase())
+		body, ocrErr = describeImageBifrost(ctx, gw, cfg, img)
+	}
+
+	if ocrErr != nil {
+		warnings = append(warnings, fmt.Sprintf("ocr image (%s): %v", img.Name, ocrErr))
 		// Soft-fail: keep ingest/sync alive; empty text yields no chunks.
 		return &ExtractionResult{
 			Text:          "",

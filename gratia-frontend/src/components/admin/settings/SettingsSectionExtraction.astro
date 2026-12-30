@@ -51,6 +51,24 @@
             </div>
             <div class="g2-row">
               <div class="g2-row__label">
+                <span data-i18n="settings.ocrMode">OCR engine mode</span>
+                <small data-i18n="settings.ocrModeHint">Local Tesseract runs first by default and falls back to vision LLM only when confidence or validation fails.</small>
+              </div>
+              <div class="g2-row__control">
+                <select
+                  x-model="form.ocr_mode"
+                  :disabled="!form.extraction_ocr_enabled"
+                  class="g2-input g2-input--select"
+                  data-testid="v2-settings-extr-ocr-mode"
+                >
+                  <option value="tesseract_then_vision">Local Tesseract → Vision fallback (default)</option>
+                  <option value="tesseract_only">Local Tesseract only (no external LLM)</option>
+                  <option value="vision_only">Vision LLM only</option>
+                </select>
+              </div>
+            </div>
+            <div class="g2-row">
+              <div class="g2-row__label">
                 <span data-i18n="settings.maxFileSize">Max file size</span>
                 <small data-i18n="settings.maxFileSizeHint">Bytes; 0 means the engine default.</small>
               </div>

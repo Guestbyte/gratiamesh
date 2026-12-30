@@ -452,6 +452,7 @@
             cfg.max_images_per_sync == null ? 50 : Number(cfg.max_images_per_sync);
           this.form.ocr_max_images_per_day =
             cfg.max_images_per_day == null ? 0 : Number(cfg.max_images_per_day);
+          this.form.ocr_mode = cfg.mode || 'tesseract_then_vision';
         },
         ocrConfigPayload() {
           const prev = this.form.extraction_ocr_config && typeof this.form.extraction_ocr_config === 'object'
@@ -461,6 +462,9 @@
           const day = parseInt(this.form.ocr_max_images_per_day, 10);
           prev.max_images_per_sync = Number.isFinite(sync) && sync >= 0 ? sync : 50;
           prev.max_images_per_day = Number.isFinite(day) && day >= 0 ? day : 0;
+          prev.mode = ['tesseract_then_vision', 'tesseract_only', 'vision_only'].includes(this.form.ocr_mode)
+            ? this.form.ocr_mode
+            : 'tesseract_then_vision';
           return prev;
         },
         hydrateEvalOps(data) {

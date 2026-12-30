@@ -27,6 +27,16 @@ func DatabaseURL() string {
 	return "postgres://gratia:gratia@localhost:5432/gratia?sslmode=disable&search_path=gratia,public"
 }
 
+// MigrateDatabaseURL returns MIGRATE_DATABASE_URL when set (so runtime processes can
+// use a least-privilege DATABASE_URL while migrations run as the schema owner),
+// falling back to DatabaseURL() for single-user deployments.
+func MigrateDatabaseURL() string {
+	if url := strings.TrimSpace(os.Getenv("MIGRATE_DATABASE_URL")); url != "" {
+		return url
+	}
+	return DatabaseURL()
+}
+
 // AutoMigrateEnabled is true unless GRATIA_AUTO_MIGRATE=false.
 func AutoMigrateEnabled() bool {
 	v := strings.TrimSpace(strings.ToLower(os.Getenv("GRATIA_AUTO_MIGRATE")))
@@ -67,7 +77,7 @@ func RunMigrations(ctx context.Context) error {
 		return nil
 	}
 
-	dbConn, err := sql.Open("pgx", DatabaseURL())
+	dbConn, err := sql.Open("pgx", MigrateDatabaseURL())
 	if err != nil {
 		return fmt.Errorf("open db for migrate: %w", err)
 	}

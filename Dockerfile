@@ -103,7 +103,8 @@ FROM debian:bookworm-slim AS runtime-worker
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
-        ca-certificates tzdata libstdc++6 poppler-utils && \
+        ca-certificates tzdata libstdc++6 poppler-utils \
+        tesseract-ocr tesseract-ocr-spa tesseract-ocr-eng && \
     rm -rf /var/lib/apt/lists/*
 
 # Usuario no-root compatible con distroless (uid 65532).
@@ -113,6 +114,8 @@ RUN groupadd -g 65532 gratia && \
 COPY --from=go-builder-worker /usr/share/zoneinfo /usr/share/zoneinfo
 COPY --from=go-builder-worker /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=go-builder-worker /bin/gratia /usr/bin/gratia
+
+ENV OMP_THREAD_LIMIT=1
 
 USER 65532:65532
 

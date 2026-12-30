@@ -82,7 +82,8 @@ services:
         condition: service_healthy
     environment:
       BIFROST_ENCRYPTION_KEY: changeme
-      BIFROST_DB_PASSWORD: gratiamesh
+      BIFROST_DB_USER: ${BIFROST_DB_USER:-gratiamesh}
+      BIFROST_DB_PASSWORD: ${BIFROST_DB_PASSWORD:-gratiamesh}
       LOG_LEVEL: info
     ports:
       - "127.0.0.1:18080:8080"
@@ -197,7 +198,9 @@ services:
       GRATIA_PUBLIC_BASE_URL: ${GRATIA_PUBLIC_BASE_URL:-}
       GRATIA_GRAFANA_PUBLIC_URL: ${GRATIA_GRAFANA_PUBLIC_URL:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
-      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      DATABASE_URL: ${API_DATABASE_URL:-postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public}
+      MIGRATE_DATABASE_URL: ${MIGRATE_DATABASE_URL:-}
+      GRATIA_AUTO_MIGRATE: ${GRATIA_AUTO_MIGRATE:-true}
       BIFROST_BASE_URL: http://bifrost:8080
       BIFROST_ENCRYPTION_KEY: changeme
       S3_ENDPOINT: http://seaweedfs:8333
@@ -356,7 +359,8 @@ services:
       GRATIA_RATE_LIMIT_ENABLED: ${GRATIA_RATE_LIMIT_ENABLED:-false}
       APP_ENV: ${APP_ENV:-}
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
-      DATABASE_URL: postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public
+      DATABASE_URL: ${WORKER_DATABASE_URL:-postgres://gratiamesh:gratiamesh@postgres:5432/gratiamesh?sslmode=disable&search_path=gratia,public}
+      GRATIA_AUTO_MIGRATE: ${WORKER_AUTO_MIGRATE:-false}
       BIFROST_BASE_URL: http://bifrost:8080
       BIFROST_ENCRYPTION_KEY: changeme
       S3_ENDPOINT: http://seaweedfs:8333
@@ -534,7 +538,7 @@ configs:
           "config": {
             "host": "postgres",
             "port": "5432",
-            "user": "gratiamesh",
+            "user": "env.BIFROST_DB_USER",
             "password": "env.BIFROST_DB_PASSWORD",
             "db_name": "gratiamesh",
             "ssl_mode": "disable",

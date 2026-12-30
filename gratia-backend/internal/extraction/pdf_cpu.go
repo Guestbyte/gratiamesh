@@ -127,40 +127,37 @@ func extractPDF(ctx context.Context, raw []byte, opts ExtractOptions) (string, [
 }
 
 func appendPDFOCR(ctx context.Context, raw []byte, text string, pageCount int, opts ExtractOptions, warnings []string) (string, []string) {
-	ocrText, ocrWarn, ocrErr := describePDFImages(ctx, raw, opts.OCRConfig)
-	warnings = append(warnings, ocrWarn...)
-	if ocrErr != nil {
-		warnings = append(warnings, fmt.Sprintf("ocr: %v", ocrErr))
-	}
-	if strings.TrimSpace(ocrText) != "" {
-		if text != "" {
-			text += "\n\n"
+	cfg := DefaultOCRConfig(opts.OCRConfig)
+
+	// Scanned/image-only PDFs: run page-by-page OCR (Tesseract first with rule
+	// validation and selective vision fallback, or vision_only).
+	if PDFNeedsPageRasterOCR(text, pageCount) {
+		pageOCR, pageWarn, pageErr := ocrScannedPDFPages(ctx, raw, pageCount, cfg)
+		warnings = append(warnings, pageWarn...)
+		if pageErr != nil {
+			warnings = append(warnings, fmt.Sprintf("pdf page OCR: %v", pageErr))
 		}
-		text += ocrText
+		if strings.TrimSpace(pageOCR) != "" {
+			if text != "" {
+				text += "\n\n"
+			}
+			text += pageOCR
+		}
+		return text, warnings
 	}
 
-	// Scanned PDFs: rasterize pages with poppler and run vision OCR.
-	if PDFNeedsPageRasterOCR(text, pageCount) {
-		cfg := DefaultOCRConfig(opts.OCRConfig)
-		maxPages := cfg.MaxImages
-		if maxPages <= 0 {
-			maxPages = defaultPDFRasterMaxPages
+	// Digital PDFs with embedded figures: describe embedded images via vision when allowed.
+	if cfg.Mode != OCRModeTesseractOnly && strings.TrimSpace(cfg.Model) != "" {
+		ocrText, ocrWarn, ocrErr := describePDFImages(ctx, raw, cfg)
+		warnings = append(warnings, ocrWarn...)
+		if ocrErr != nil {
+			warnings = append(warnings, fmt.Sprintf("ocr: %v", ocrErr))
 		}
-		rasterImgs, rastErr := RasterizePDFPages(ctx, raw, maxPages, defaultPDFRasterDPI)
-		if rastErr != nil {
-			warnings = append(warnings, fmt.Sprintf("pdf page raster OCR skipped: %v", rastErr))
-		} else {
-			pageOCR, pageWarn, pageErr := describeRasterPDFPages(ctx, cfg, rasterImgs)
-			warnings = append(warnings, pageWarn...)
-			if pageErr != nil {
-				warnings = append(warnings, fmt.Sprintf("pdf page raster OCR: %v", pageErr))
+		if strings.TrimSpace(ocrText) != "" {
+			if text != "" {
+				text += "\n\n"
 			}
-			if strings.TrimSpace(pageOCR) != "" {
-				if text != "" {
-					text += "\n\n"
-				}
-				text += pageOCR
-			}
+			text += ocrText
 		}
 	}
 	return text, warnings
