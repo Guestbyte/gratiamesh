@@ -131,6 +131,9 @@ func BifrostProviderName(provider string) string {
 // BifrostProviderCleanupNames lists provider ids to purge keys from (canonical + legacy aliases).
 func BifrostProviderCleanupNames(provider string) []string {
 	canonical := BifrostProviderName(provider)
+	if canonical == "" {
+		return nil
+	}
 	seen := map[string]struct{}{canonical: {}}
 	out := []string{canonical}
 	for legacy, target := range bifrostProviderAliases {

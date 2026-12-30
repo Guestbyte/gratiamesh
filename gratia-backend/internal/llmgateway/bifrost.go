@@ -70,6 +70,12 @@ func (c *BifrostClient) withCache(cache ModelCache) *BifrostClient {
 }
 
 func (c *BifrostClient) doRequest(ctx context.Context, method, path string, body []byte) (*http.Response, error) {
+	if rest, ok := strings.CutPrefix(path, "/api/providers/"); ok {
+		name, _, _ := strings.Cut(rest, "/")
+		if strings.TrimSpace(name) == "" {
+			return nil, fmt.Errorf("bifrost request: provider is required")
+		}
+	}
 	ctx, span := observability.StartSpan(ctx, "bifrost.request",
 		attribute.String("bifrost.method", method),
 		attribute.String("bifrost.path", path),
@@ -181,6 +187,9 @@ func (c *BifrostClient) ListModels(ctx context.Context) ([]Model, error) {
 }
 
 func (c *BifrostClient) EnsureProvider(ctx context.Context, p ProviderSpec) error {
+	if strings.TrimSpace(p.Provider) == "" {
+		return fmt.Errorf("ensure provider: provider is required")
+	}
 	// Bifrost v1.5 only instantiates its built-in provider set; any other
 	// name must be declared as a custom provider with a supported base
 	// type, otherwise every key write fails with "unsupported provider".

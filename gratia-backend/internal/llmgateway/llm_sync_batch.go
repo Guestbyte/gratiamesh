@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"sync"
 
 	"gratia/internal/db"
@@ -72,9 +73,31 @@ func (c *BifrostClient) SyncAllLLMs(ctx context.Context, q *db.Queries, opts Syn
 		return res, nil
 	}
 
+	providers, err := q.ListLLMProviders(ctx)
+	if err != nil {
+		return res, err
+	}
+	disabled := map[string]bool{}
+	for _, p := range providers {
+		if !p.Enabled {
+			disabled[BifrostProviderName(p.Name)] = true
+		}
+	}
+
 	realLLMs := make([]db.GratiaLLM, 0, len(llms))
 	for _, llm := range llms {
-		if IsPoolLLM(llm) {
+		provider := BifrostProviderName(llm.Provider)
+		reason := ""
+		switch {
+		case IsPoolLLM(llm):
+			reason = "virtual pool model"
+		case provider == "":
+			reason = "no provider"
+		case disabled[provider]:
+			reason = "provider is disabled"
+		}
+		if reason != "" {
+			log.Printf("WARN [Bifrost] skipping llm %s (%q): %s", llm.ID, llm.Name, reason)
 			res.Skipped++
 			continue
 		}

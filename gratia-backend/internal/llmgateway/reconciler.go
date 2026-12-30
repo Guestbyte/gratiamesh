@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
+	"strings"
 	"time"
 
 	"gratia/internal/db"
@@ -19,6 +21,11 @@ func (c *BifrostClient) ReconcileAll(ctx context.Context, q *db.Queries) ([]Prov
 
 	statuses := make([]ProviderStatus, 0, len(providers))
 	for _, p := range providers {
+		if !p.Enabled || strings.TrimSpace(p.Name) == "" {
+			log.Printf("WARN [Bifrost] skipping provider %s (%q): disabled or unnamed", p.ID, p.Name)
+			statuses = append(statuses, ProviderStatus{Name: p.Name, Kind: p.Kind, Enabled: p.Enabled})
+			continue
+		}
 		if normalizeUpstream(p.Upstream) == UpstreamDirect {
 			statuses = append(statuses, ProviderStatus{
 				Name:     p.Name,
