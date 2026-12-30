@@ -130,3 +130,81 @@ Esfuerzo orientativo en días de trabajo de una persona. **[E]** = decisión est
 5. Registro de respuestas en tabla nueva de solo añadir: sin decisión todavía (aparcado).
 6. Enmascarado reversible de datos personales antes de proveedores externos: sí, opcional por proveedor.
 7. Memoria a largo plazo del agente: configurable por agente, por usuario o compartida.
+
+## 6. Proveedores LLM externos
+
+> Análisis del 30-12-2026 sobre `main` `b3f580b5` (0.52.5). Rutas de código relativas a `gratia-backend/`. Hoy los modelos salen por Bifrost hacia Azure Foundry. OpenRouter no se usa; su código de compatibilidad sigue en el repo, y lo que aquí se propone para él solo aplica **si algún día vuelve**. No se propone reintroducirlo.
+
+| # | Requisito | Veredicto | Motivo en una línea |
+|---|-----------|-----------|---------------------|
+| 6.1 | Fijar los proveedores permitidos | **Parcial** | Solo se usan proveedores y modelos dados de alta por el admin, y los pools eligen entre sus miembros; no hay lista blanca global y algunos caminos de reserva o de la API pueden saltarse el catálogo. |
+| 6.2 | Exigir cero retención (ZDR) y no entrenamiento | **No cumple** | No hay metadatos ni comprobación de retención o entrenamiento; solo un filtro opcional de región por pool. |
+| 6.3 | Filtro de datos personales y secretos antes del proveedor | **Parcial** | Enmascarado parcial y no reversible en dos herramientas de búsqueda; nada se aplica de forma central antes de enviar. |
+| 6.4 | Enrutamiento híbrido por sensibilidad | **No cumple** | Las colecciones ya se pueden clasificar y existe el tipo de proveedor Ollama, pero la clasificación no cambia el modelo. |
+| 6.5 | Auditar el proveedor y modelo reales | **Parcial** | FinOps guarda el modelo resuelto de los pools, pero no de forma sistemática el proveedor ni lo que devuelve el proveedor final; `audit_events` no registra las llamadas. |
+
+### Detalle
+
+| Punto | Estado | Evidencia | Hueco |
+|-------|--------|-----------|-------|
+| 6.1 Proveedores | Parcial | `llm_providers.enabled` y `llms.enabled`; `llmgateway/llm_sync.go` registra en Bifrost cada proveedor con su `base_url` y una clave limitada al modelo; `llmgateway/models.go` `BifrostModelID` envía `proveedor/modelo`. `llmgateway/provider_credentials.go` rechaza proveedores desactivados | Cualquier admin puede dar de alta cualquier tipo de proveedor. No hay una lista blanca de la instancia ni por agente. |
+| 6.1 Model Router | Parcial | `llmgateway/pool.go`: al menos 2 miembros explícitos, `pinned_llm_id`, `allowed_regions`; estrategias `priority` (por defecto), `weighted`, `fastest`, `cost`, `auto`. `llmgateway/pool_engine.go` `EvaluatePoolMembers`: filtros duros que tampoco se saltan en los reintentos; si un modelo fijado no es elegible, falla | El selector de `auto` (`llmgateway/pool_selector.go`) recibe hasta 500 caracteres de la consulta y **no** pasa por el filtro de regiones del pool. Los modelos asignados directamente, sin pool, tampoco pasan por ese filtro. |
+| 6.1 Reservas y API | Parcial | `llmgateway/upstream.go` `ResolveLLMUpstreamRoute`: si no existe la fila del proveedor, envía igualmente a Bifrost. `jobs/entity_extraction_model.go`: si falta el modelo configurado, usa el primer LLM activo y, al final, `openrouter/deepseek/deepseek-v4-flash` (`textgraphsvc/http.go`). `handlers/chat_upstream.go` `prepareChatBifrost` y `handlers/responses_upstream.go`: solo reescriben `model` del cuerpo recibido | La API `/v1` conserva los demás campos del cliente (por ejemplo `provider` o `fallbacks`), que podrían llegar a Bifrost. Azure Foundry con el modelo `model-router` elige por sí mismo el modelo subyacente. OpenRouter, por defecto, reparte entre proveedores según precio y disponibilidad. |
+| 6.1 OpenRouter (condicional) | No cumple | `llmgateway/direct_chat.go`: `defaultOpenRouterBase = https://openrouter.ai/api/v1`; la URL se puede cambiar con `config.base_url` | No se envía ningún objeto `provider` de enrutamiento ni se exige `eu.openrouter.ai`. |
+| 6.2 ZDR | **No cumple** | `llmutil/type.go` `RegionFromExtra`: `llms.extra.gm.region` es declarativo; `llm_providers.config` es JSONB libre (`00001`) | Gratia no sabe si un proveedor retiene prompts o entrena con ellos. Gratia no impone a los proveedores ninguna condición de retención (como `zdr` o `data_collection`). En Azure, la retención y la región dependen del contrato y del tipo de despliegue (Global, Data Zone EU o regional); Gratia no lo verifica. |
+| 6.3 Datos personales | Parcial | `dataproducts/records_scope.go` `MaskTextPII`: correo, IBAN, código fiscal italiano y SSN; la usan `tools/search.go` y `tools/catalog_search.go` con `pii_policy=deny`. `hitlgate/gate.go` `CheckPII` rechaza colecciones con `contains_pii` para esos agentes | El enmascarado deja visibles los últimos caracteres, no es reversible y es opcional por agente. No detecta DNI/NIE ni teléfonos. No cubre el contexto RAG insertado directamente, mensajes del usuario, adjuntos, historial, memoria, selector, embeddings ni extracción. |
+| 6.3 Secretos | **No cumple** | `agentrun/trace.go` `redactTraceText`: redacta `password`, `api_key`, `Bearer`… solo al guardar trazas | Los patrones existen, pero no se aplican antes de enviar al proveedor. |
+| 6.4 Clasificación | No cumple | `knowledge.data_classification` (`00106`: `unclassified`, `public`, `internal`, `confidential`, `restricted`; por defecto `unclassified`) y `contains_pii`; se editan y devuelven en `handlers/knowledge.go` | Ningún camino de selección de modelo lee `data_classification`. Los documentos no tienen clasificación propia. |
+| 6.4 Modelo local | No cumple | Tipo `ollama` en `llm_providers.kind` y `bifrostBuiltinProviders`; vLLM se puede registrar como `custom` (base compatible con OpenAI) con su URL; orientación en `docs/EDUCATION_QUICKSTART.md` §8 | No hay marca que distinga un proveedor local de uno externo. `ResolveLLMAPIKey` exige clave compartida no vacía, también para Ollama: comprobarlo antes de usarlo. |
+| 6.4 Recuperación | No cumple | `retrieval/eino_adapter.go` añade a cada fragmento `knowledge_id` y `document_id`; `agentrun/retriever.go` usa embeddings de la colección, reranker Cohere si hay `COHERE_API_KEY` y Azure AI Search remoto | El contenido sale ya en la ingesta (embeddings, OCR, extracción de entidades) y en la búsqueda, antes de que responda el chat. Bloquear solo el modelo de chat no garantiza cero salida. |
+| 6.5 Uso y FinOps | Parcial | `usage_log`: `llm_id`, `provider_id`, `model`, operación, tokens, coste, `agent_id`, `run_id`. `llmgateway/usage_record.go`: con un pool, atribuye el consumo al `llm_id` resuelto y guarda en `metadata` el modelo pedido, `resolved_model`, motivo e intentos (`route_attempts`, que incluyen proveedor) | No guarda `resolved_provider` como campo propio de `metadata`. `handlers/usage_log.go` escribe `provider_id` nulo; el proveedor se deduce de la fila actual del LLM, que puede editarse o cambiar. La columna `model` suele guardar el nombre de Gratia. Si falta el modelo del agente, `agentrun/usage.go` guarda el nombre del agente. |
+| 6.5 Cobertura | Parcial | `llmgateway/usage_ctx.go`: `UsageAccumulator` conserva **solo la última** resolución de pool de la petición; `pool_selector.go` registra el selector aparte, sin `provider_id` | Si una ejecución usa varios modelos, se pierden las resoluciones anteriores. Sin acumulador en el contexto no se guarda la traza de ruta. |
+| 6.5 Respuesta del proveedor | **No cumple** | `llmgateway/usage_parse.go` y `chatmodel_codec.go` leen tokens y contenido; `observability/langfuse_attrs.go` traza `gen_ai.request.model` (el modelo pedido) y `gen_ai.system=bifrost` | No se guardan el modelo, la versión ni el proveedor final devueltos en la respuesta (Azure `model-router`, OpenRouter `provider`). |
+| 6.5 Auditoría | **No cumple** | `audit_events` / `internal/audit/record.go`: cambios de plataforma | No registra cada envío a un proveedor. `usage_log` se escribe con errores que en parte se ignoran y se borra en cascada con el usuario. |
+
+### Plan por fases para proveedores externos
+
+Esfuerzo **adicional** a las fases anteriores, salvo donde se indique que reutiliza una tarea existente. Diseño común: una sola política de salida en Gratia, aplicada en `llmgateway` antes de cada llamada, que reutiliza el modo sin salida de la consola ya decidido. No hay un único punto de paso: además de `BifrostClient`, salen por `handlers/chat_upstream.go`, `handlers/responses_upstream.go`, `textgraphsvc/http.go`, `llmgateway/direct_chat.go`, `decisions.go` y el reranker. La política debe cubrirlos a todos; el modelo y el proveedor asociados a cada llamada se pasan en el contexto.
+
+#### P0 — Cerrar rutas no controladas (≈ 1,5 días)
+
+| Tarea | Tipo | Esfuerzo |
+|-------|------|----------|
+| 6.1 Rechazar la llamada si el proveedor del LLM no existe en Gratia; quitar la reserva de extracción al "primer LLM activo" y a OpenRouter por defecto: fallar con un error claro | Corrección | 0,5 |
+| 6.1 En `/v1/chat/completions` y `/v1/responses`, eliminar los campos de enrutamiento del cliente (`provider`, `fallbacks`, `models`, `route`) antes de reenviar | Corrección | 0,5 |
+| 6.1, 6.2 Inventariar los proveedores activos y verificar el contrato de encargo (DPA), la región y el tipo de despliegue de Azure, la configuración de moderación/retención y los subencargados; anotarlo en `docs/DATA_PROCESSING.md` | [D] | 0,5 |
+
+#### P1 — Política de proveedores, trazabilidad y datos confidenciales (≈ 9–11 días)
+
+| Tarea | Tipo | Esfuerzo |
+|-------|------|----------|
+| 6.1, 6.2 Metadatos de política en `llm_providers.config` (sin tabla nueva): `local`, `region`, `zdr`, `no_training` y una referencia/fecha de la verificación contractual. Editarlos en la consola y auditar cada cambio. Un proveedor sin declarar se trata como no verificado | Producto [E: metadatos nuevos] | 1,5 |
+| 6.1, 6.2 Política global en la consola: proveedores permitidos, regiones permitidas (p. ej. `eu`) y exigencia de ZDR y no entrenamiento. Aplicarla a modelos directos, pools, selector, reintentos, embeddings, OCR, extracción, evaluaciones y pruebas de conexión. Primero se filtra y después ordena la estrategia (precio, velocidad o `auto`); si no queda ningún destino permitido, la petición falla | Producto [E: obligatoriedad y valores por defecto] | 2,5–3 |
+| 6.5 Guardar por llamada, en `usage_log` (o en la tabla de registro de respuestas si se decide crearla), sin guardar el prompt: modelo y proveedor solicitados, proveedor y modelo enviados, host de destino, región declarada, modelo y proveedor devueltos por la respuesta, id de la respuesta, operación, usuario, agente, ejecución y resultado, incluidos los intentos fallidos que enviaron datos. Usar una copia textual del nombre para que sobreviva a cambios o borrados del proveedor. Mostrarlo y exportarlo desde la consola | Producto [E: dónde se guarda y si una llamada se bloquea cuando no se puede registrar] | 2–2,5 |
+| 6.4 Nivel colección: si el agente tiene alguna colección `confidential`, `restricted` o con datos personales, toda la ejecución usa el modelo local definido en la consola, desde antes de llamar al selector. Medida más simple y segura que cambiar de modelo a mitad de conversación. Aplicar lo mismo a embeddings, OCR, reranking, extracción y Azure AI Search; si no hay modelo local, el trabajo falla. Bloquear así también los derivados: historial, resúmenes, memoria y agentes delegados heredan la marca | Producto [E: diseño del enrutamiento y efecto sobre colecciones existentes] | 3–4 |
+
+#### P2 — Minimización y detalle por documento (≈ 3–4 días adicionales)
+
+| Tarea | Tipo | Esfuerzo |
+|-------|------|----------|
+| 6.3 Enmascarado reversible antes del proveedor externo, **opcional por proveedor** (decisión del 30-12-2026): la tarea ya prevista en P2 (4–5 días), ampliada con DNI/NIE validados por letra, IBAN con dígito de control, teléfonos españoles y correos. Sustituir por marcadores (`[DNI_1]`), guardar la correspondencia solo en memoria durante la petición y rehidratar la respuesta, en streaming y en llamadas a herramientas | Producto (decidido) | Incluido en P2 |
+| 6.3 Secretos (claves API, tokens, claves privadas, contraseñas): eliminarlos sin rehidratar, reutilizando los patrones de `agentrun/trace.go`; registrar solo el número y tipo de detecciones | Producto [E: filtro de secretos obligatorio o también opcional por proveedor] | 1–1,5 |
+| 6.4 Excepción por documento: un documento puede subir su clasificación por encima de la de su colección, nunca bajarla. Propagarla a `retrieval` y a las herramientas de búsqueda. Solo si hace falta una clasificación más fina que la de colección | Producto [E: clasificación por documento] | 2–2,5 |
+| 6.1, 6.2, 6.5 **Solo si vuelve OpenRouter**: forzar `https://eu.openrouter.ai` para el cliente europeo; enviar en cada petición `provider.only` con la lista permitida y `require_parameters: true`; con ZDR exigir `zdr: true` y `data_collection: "deny"`; bloquear modelos automáticos del propio agregador; guardar el campo `provider` de la respuesta. Antes, comprobar que la versión instalada de Bifrost reenvía esos campos y devuelve el proveedor; si no, usar la ruta directa existente o no habilitarlo | Producto (condicional) | 1,5–2 |
+
+### Decisiones pendientes para el product owner
+
+1. **[E]** ¿La lista blanca global de proveedores, la región UE y la exigencia de ZDR y no entrenamiento son obligatorias por defecto, o se activan desde la consola? Propuesta: activarlas desde la consola tras declarar los proveedores actuales, sin interrumpir el servicio al actualizar.
+2. **[E]** ¿Se admite alguna excepción para un proveedor sin ZDR, con aceptación explícita y auditada del admin?
+3. **[E]** Datos confidenciales: ¿toda la ejecución pasa a un modelo local, o el agente externo simplemente excluye las colecciones confidenciales? ¿`restricted` y `confidential` se tratan igual, y una colección con `contains_pii` cuenta como confidencial?
+4. **[E]** Colecciones `unclassified` (valor actual por defecto): ¿se tratan como generales o como confidenciales? ¿Las colecciones personales de Mis Documentos son confidenciales por defecto?
+5. **[E]** ¿Se clasifica solo por colección o también por documento? ¿Qué hacer con Azure `model-router`, que impide fijar de antemano el modelo subyacente?
+6. **[E]** ¿El filtro de secretos es obligatorio para todos los proveedores externos? El enmascarado de datos personales sigue siendo opcional por proveedor, como ya se decidió.
+7. **[E]** Registro del destino: ¿basta `usage_log`, se duplica en `audit_events` o entra en la tabla de registro de respuestas, todavía sin decidir? ¿Se bloquea la llamada si no se puede registrar?
+
+### Notas
+
+- **Seudonimización no es anonimización.** Si el enmascarado es reversible (o permite identificar a la persona combinándolo con otros datos), los datos siguen siendo personales según el RGPD (art. 4.5 y considerando 26). El envío al proveedor externo sigue necesitando contrato de encargo, base jurídica y, si hay transferencia internacional, las garantías del capítulo V.
+- Los metadatos de ZDR son una declaración del admin basada en el contrato; Gratia puede hacer que no se use un proveedor no declarado, pero no puede comprobar por sí misma lo que el proveedor hace con los datos.
+- Pasar una colección ya indexada a un modelo local de embeddings obliga a reindexarla.
+- Agentes con datos confidenciales: mientras no exista un modelo local, marcar una colección como restringida dejaría sin servicio a sus agentes si se activa el control. Por eso la activación debe ser explícita.

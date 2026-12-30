@@ -172,6 +172,7 @@ GratiaMesh is self-hosted, so chats, documents, and traces stay in the operator'
 - **Access control on retrieval:** collection ACLs, per-document group filters applied inside the search query before results are limited, and row-level rules plus PII masking on data products.
 - **Private conversations:** chat sessions are checked against their owner; personal documents (My Documents) are scoped to the signed-in user in the end-user app.
 - **Retention:** admin-configurable windows for chats and attachments, usage rows, audit events, and exports, purged hourly.
+- **Controlled model routing:** model pools choose only among admin-listed models (also on retries), can be restricted to declared regions, and record the resolved model in usage data.
 - **Human approval:** durable approval requests for mutating or dangerous tools, with approver policy and expiry; a few data tools always require it.
 - **Traceability:** audit log of platform changes, run traces with retrieved chunks and citations, agent version and prompt hash; optional citation and literal-quote checks.
 - **No external telemetry** unless the operator configures an OTLP destination. Secrets are encrypted at rest.
