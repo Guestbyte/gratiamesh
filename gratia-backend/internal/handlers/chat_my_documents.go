@@ -122,6 +122,12 @@ func UploadMyKnowledge(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if _, err := db.Pool.Exec(ctx, "INSERT INTO gratia.knowledge_personal (knowledge_id) VALUES ($1) ON CONFLICT DO NOTHING", k.ID); err != nil {
+		_, _ = queries.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{ID: k.ID, OwnerUserID: uuid.NullUUID{UUID: userID, Valid: true}})
+		httpx.WriteInternalError(w, "handlers/my_documents:personal", err)
+		return
+	}
+
 	objectKey := storage.Key(storage.PrefixUserDocs, userID.String()+"/"+k.ID.String(), header.Filename)
 	if err := storage.Default().Put(ctx, objectKey, contentType, raw); err != nil {
 		_, _ = queries.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{

@@ -990,6 +990,11 @@ func archiveChatAttachmentFor(ctx context.Context, q *db.Queries, ownerID uuid.U
 		return nil, fmt.Errorf("create my-document entry: %w", err)
 	}
 
+	if _, err := db.Pool.Exec(ctx, "INSERT INTO gratia.knowledge_personal (knowledge_id) VALUES ($1) ON CONFLICT DO NOTHING", k.ID); err != nil {
+		_, _ = q.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{ID: k.ID, OwnerUserID: uuid.NullUUID{UUID: ownerID, Valid: true}})
+		return nil, fmt.Errorf("mark my-document personal: %w", err)
+	}
+
 	objectKey := storage.Key(storage.PrefixUserDocs, ownerID.String()+"/"+k.ID.String(), att.FileName)
 	if err := storage.Default().Put(ctx, objectKey, ct, raw); err != nil {
 		_, _ = q.DeleteKnowledgeByOwner(ctx, db.DeleteKnowledgeByOwnerParams{

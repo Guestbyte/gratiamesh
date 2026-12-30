@@ -210,6 +210,14 @@ func visibleFor(ctx context.Context, q *db.Queries, uid uuid.UUID, resourceType 
 		return false, err
 	}
 	if n == 0 {
+		// Personal collections (Mis Documentos) without ACL rows are owner-only;
+		// admins (users.manage) keep the access they had when no ACL meant open.
+		if resourceType == TypeKnowledge && principal != uuid.Nil && isPersonalKnowledge(ctx, resourceID) {
+			if uid == uuid.Nil {
+				return false, nil
+			}
+			return rbac.Shared(q).HasPermission(ctx, uid, "users.manage")
+		}
 		return true, nil
 	}
 	if uid == uuid.Nil {
@@ -220,6 +228,18 @@ func visibleFor(ctx context.Context, q *db.Queries, uid uuid.UUID, resourceType 
 		ResourceID:   resourceID,
 		UserID:       uid,
 	})
+}
+
+func isPersonalKnowledge(ctx context.Context, id uuid.UUID) bool {
+	if db.Pool == nil {
+		return false
+	}
+	var ok bool
+	// Fail closed: on error treat the collection as personal.
+	if err := db.Pool.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM gratia.knowledge_personal WHERE knowledge_id = $1)", id).Scan(&ok); err != nil {
+		return true
+	}
+	return ok
 }
 
 func aclRowCount(ctx context.Context, q *db.Queries, resourceType string, resourceID uuid.UUID) (int64, error) {
