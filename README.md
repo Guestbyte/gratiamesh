@@ -157,7 +157,7 @@ docker compose --profile memory --profile public down   # stop; volumes kept
 |------------|---------|
 | Install / try the product | [docs/ONBOARDING.md](docs/ONBOARDING.md) · [deploy/compose/README.md](deploy/compose/README.md) |
 | Understand the product (non-dev) | [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) · [docs/EDUCATION_QUICKSTART.md](docs/EDUCATION_QUICKSTART.md) |
-| Connect apps to Data Products | [docs/PLAN_GOVERNED_DP_API_MCP.md](docs/PLAN_GOVERNED_DP_API_MCP.md) · [docs/PLAN_HYBRID_SQL_RAG_DP.md](docs/PLAN_HYBRID_SQL_RAG_DP.md) |
+| Connect apps to Data Products | [docs/PRODUCT_MAP.md](docs/PRODUCT_MAP.md) · `/docs` (OpenAPI) |
 | Deploy / operate | [docs/DEPLOY.md](docs/DEPLOY.md) · [docs/OPERATIONS.md](docs/OPERATIONS.md) |
 | Contribute code | [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) · [docs/TESTING.md](docs/TESTING.md) |
 | Security / ethics | [SECURITY.md](SECURITY.md) · [docs/ETHICAL_USE.md](docs/ETHICAL_USE.md) |
@@ -169,19 +169,19 @@ docker compose --profile memory --profile public down   # stop; volumes kept
 
 GratiaMesh is self-hosted, so chats, documents, and traces stay in the operator's own PostgreSQL and object storage. Features that exist today and help an operator align with the GDPR/LOPDGDD and the EU AI Act:
 
-- **Access control on retrieval:** collection ACLs, per-document group filters applied inside the search query before results are limited, and row-level rules plus PII masking on data products.
+- **Access control on retrieval:** deny-by-default ACLs on shared collections, agents, and data products (owner and admins only unless explicitly shared), per-document group filters applied inside the search query before results are limited, and row-level rules plus PII masking on data products.
 - **Private conversations:** chat sessions are checked against their owner; personal documents (My Documents) are visible only to their owner.
 - **Retention:** admin-configurable windows for chats and attachments, usage rows, audit events, and exports, purged hourly.
-- **Controlled model routing:** model pools choose only among admin-listed models (also on retries), can be restricted to declared regions, and record the resolved model in usage data.
+- **Controlled model routing:** only explicitly registered, enabled providers and models are called (no hidden external fallback models); model pools choose only among admin-listed models (also on retries), can be restricted to declared regions, and record the resolved model in usage data.
 - **Human approval:** durable approval requests for mutating or dangerous tools, with approver policy and expiry; a few data tools always require it.
-- **Traceability:** audit log of platform changes, run traces with retrieved chunks and citations, agent version and prompt hash; optional citation and literal-quote checks.
+- **Traceability:** hash-chained, append-only audit log (`gratia audit-verify` CLI) covering platform changes, logins, document downloads/previews, and chat answers (SHA-256 + retrieved document/chunk IDs), restricted to admins; run traces with retrieved chunks and citations, agent version, and prompt hash; optional citation and literal-quote checks.
 - **No external telemetry** unless the operator configures an OTLP destination. Secrets are encrypted at rest.
 
 **Local or European models:** GratiaMesh can run 100% locally with Ollama or vLLM, or connect only to the providers the administrator registers, such as Scaleway, OVHcloud, or Mistral in the EU. Today only registered providers are used, and model pools can be restricted to declared EU regions. Planned: a region setting per provider (inherited by its models) and the option to require zero data retention per provider. Zero data retention depends on each customer's contract with its provider.
 
-**Spanish ENS:** GratiaMesh has measures that help an operator address parts of the Spanish Esquema Nacional de Seguridad (ENS): role-based access control, a single TLS entry point with isolated networks in Docker Compose, and audit retention configurable to two years. MFA and tamper-evident audit logs are not available yet; see [docs/PLAN_ENS.md](docs/PLAN_ENS.md).
+**Spanish ENS:** GratiaMesh includes controls that help an operator address parts of the Spanish Esquema Nacional de Seguridad (ENS): role-based access control with deny-by-default resource ACLs, a single TLS entry point with isolated networks in Docker Compose, and tamper-evident hash-chained audit logs with configurable retention up to ten years (including two-year ENS retention). MFA via OIDC is not enabled yet.
 
-This is alignment work in progress, not a certification. Gaps and the implementation plan: [docs/PLAN_EU_COMPLIANCE.md](docs/PLAN_EU_COMPLIANCE.md).
+This describes alignment features available in the software, not a certification.
 
 Architecture diagrams: [docs/architecture.mmd](docs/architecture.mmd) · [docs/C4.md](docs/C4.md). API docs appear on a running instance at `/docs` (OpenAPI).
 
@@ -219,4 +219,4 @@ You do not need this to *use* GratiaMesh. It explains why self-hosting stays ope
 
 ### Model Pools (Phase 1)
 
-GratiaMesh supports virtual **Model Pools** (`provider = "gratia"`) for chat availability and failover (`priority`, `weighted`, `fastest`, `cost`), per-member `reasoning_effort`, fail-closed region/capability filters, exact real-model FinOps attribution, and zero-token dry-run simulation. See [`docs/PLAN_MODEL_POOLS.md`](docs/PLAN_MODEL_POOLS.md).
+GratiaMesh supports virtual **Model Pools** (`provider = "gratia"`) for chat availability and failover (`priority`, `weighted`, `fastest`, `cost`), per-member `reasoning_effort`, fail-closed region/capability filters, exact real-model FinOps attribution, and zero-token dry-run simulation.

@@ -24,4 +24,4 @@ The Channels fold shows a **Messaging apps** callout with a copyable curl (`data
 
 ## Deferred
 
-Native `kind=telegram|slack|teams` (sealed bot token, provider webhook verify, sticky session, outbound client). See [`PLAN_AGENT_CHANNELS.md`](PLAN_AGENT_CHANNELS.md) §2.8.1.
+Native `kind=telegram|slack|teams` (sealed bot token, provider webhook verify, sticky session, outbound client).

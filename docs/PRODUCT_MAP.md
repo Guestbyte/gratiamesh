@@ -16,7 +16,7 @@ State of features: [`CHANGELOG.md`](../CHANGELOG.md). Public roadmap summary: [`
 | Agent channels (API `ch_*` + web embed) | Agent → Channels, `/api/v1/agents/{id}/channels`, `/embed/{id}`, `/v1/*` with channel key | Same agent runtime; scoped JWT/key |
 | Knowledge + hybrid RAG | Discover → Knowledge, `/api/v1/knowledge/*` | PostgreSQL pgvector, worker, extraction (Tika or internal) |
 | Connections + SQL ingest | Discover → Connections (`/api/v1/datasources`); Knowledge → SQL ingest (`/api/v1/data-retrievers`) | SQL probe + scheduled/sync ingest into collections |
-| Data Intelligence + Data Products | Discover → Knowledge (DI) / Data Products; `/api/v1/knowledge/.../discover`, catalog products, pending-fields | Worker DI jobs + LLM probe; Gold catalog; optional records DDL. Agent consumption: `consumption_policy` warn/refuse, `PATCH …/products/{id}/consumption`, `GET /agents/{id}/binding-health`, SLO claim vs measured ([`PLAN_DATA_PRODUCT_GAP.md`](PLAN_DATA_PRODUCT_GAP.md)) |
+| Data Intelligence + Data Products | Discover → Knowledge (DI) / Data Products; `/api/v1/knowledge/.../discover`, catalog products, pending-fields | Worker DI jobs + LLM probe; Gold catalog; optional records DDL. Agent consumption: `consumption_policy` warn/refuse, `PATCH …/products/{id}/consumption`, `GET /agents/{id}/binding-health`, SLO claim vs measured |
 | Background jobs | Operate → Jobs | PostgreSQL `background_jobs`, worker role |
 | Tool invocations (ops) | Operate → Tool invocations | `tool_invocations` audit log; agent `tool_policy` + doom-loop in run budget |
 | Web search tools | Build → Tools (`web_search`), bind per agent | Provider keys sealed; daily UTC quota; citations Knowledge\|Web; `require_citation` |
@@ -25,7 +25,7 @@ State of features: [`CHANGELOG.md`](../CHANGELOG.md). Public roadmap summary: [`
 | HTTP rate limit | Settings → Rate limit | Anonymous IP+path; valid session limited per user. |
 | Operator agent skill | `GET /skills/gratia-operate/SKILL.md` | Embedded markdown; CLI if present, else REST |
 
-External consumers use the governed Data Products API, OAuth 2.0 + PKCE, and `POST /api/v1/mcp`; the admin **Connect** tab and **Manage → Identity** configure these connections. Hybrid SQL + RAG search is available through `POST /api/v1/data-products/{id}/search` ([details](PLAN_HYBRID_SQL_RAG_DP.md)).
+External consumers use the governed Data Products API, OAuth 2.0 + PKCE, and `POST /api/v1/mcp`; the admin **Connect** tab and **Manage → Identity** configure these connections. Hybrid SQL + RAG search is available through `POST /api/v1/data-products/{id}/search`.
 
 **Minimum runtime (Compose):** PostgreSQL, Bifrost, SeaweedFS (object storage), api + worker. Tika optional when using internal extraction mode.
 

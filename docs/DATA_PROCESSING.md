@@ -48,4 +48,4 @@ Admin screens that show secrets are write-only after the first save. Export with
 
 ## EU alignment
 
-Requirement-by-requirement status against the GDPR/LOPDGDD and the EU AI Act, with gaps and plan: [`PLAN_EU_COMPLIANCE.md`](PLAN_EU_COMPLIANCE.md).
+See the EU readiness section in the root [`README.md`](../README.md) for current GDPR/LOPDGDD, EU AI Act, and Spanish ENS alignment features.

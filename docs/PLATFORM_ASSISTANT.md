@@ -155,7 +155,7 @@ Same source as dashboard/metrics HTTP (`usage_log`, sqlc counts, `metrics.BuildO
 
 ### Agent channels (API `ch_*` + web embed)
 
-REST/UI on agent detail → Channels + `/embed/{id}`. Plan: [`PLAN_AGENT_CHANNELS.md`](PLAN_AGENT_CHANNELS.md).
+REST/UI on agent detail → Channels + `/embed/{id}`.
 
 | Tool | Action | What it does |
 |------|--------|--------------|
