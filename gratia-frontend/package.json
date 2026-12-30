@@ -15,7 +15,7 @@
   "dependencies": {
     "@astrojs/alpinejs": "^1.0.0",
     "@tailwindcss/vite": "^4.3.5",
-    "alpinejs": "^3.16.2",
+    "alpinejs": "^3.17.6",
     "astro": "^7.5.3",
     "tailwindcss": "^4.3.5"
   },
