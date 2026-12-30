@@ -1,8 +1,7 @@
-## [0.55.0] - 2026-12-30
+## [0.55.1] - 2026-12-30
 
-### Features
-
-- feat(ops): local Tesseract OCR with rule validation, least-privilege DB roles, update & encryption docs
+### Fixed
+- **Dedicated Bifrost database role on legacy installations:** The optional PostgreSQL role bootstrap script now grants `gratia_bifrost` access to existing and future tables and sequences in the `public` schema, where older installations store Bifrost configuration. Fixed shell escaping that prevented the script from running. Installations using the single default database user need no changes.
 
 ## [0.55.0] - 2026-12-30
 
