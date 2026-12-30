@@ -12,11 +12,8 @@ import (
 	"time"
 )
 
-// DefaultEntityExtractionModel is the Bifrost model id used when neither
-// knowledge.graph_config.extraction_llm_id nor
-// app_settings.entity_extraction_llm_id is set. Prefer configuring those
-// settings (docs/MODEL_CATALOG.md) so this string is never hit in prod.
-const DefaultEntityExtractionModel = "openrouter/deepseek/deepseek-v4-flash"
+// ErrNoExtractionModel is returned when no extraction model is configured.
+var ErrNoExtractionModel = errors.New("textgraphsvc: no extraction model configured")
 
 // httpLLMClient implements llmClient against an OpenAI-compatible
 // /v1/chat/completions endpoint (Bifrost in production, an httptest
@@ -65,13 +62,10 @@ func (c *httpLLMClient) Complete(ctx context.Context, req CompletionRequest) (Co
 		"messages":    messages,
 		"temperature": req.Temperature,
 	}
-	if strings.TrimSpace(req.Model) != "" {
-		body["model"] = req.Model
-	} else {
-		// Last-resort Bifrost id when app_settings / graph_config omit an LLM.
-		// Prefer wiring entity_extraction_llm_id (see docs/MODEL_CATALOG.md).
-		body["model"] = DefaultEntityExtractionModel
+	if strings.TrimSpace(req.Model) == "" {
+		return CompletionResponse{}, perm(ErrNoExtractionModel, ErrPermanent)
 	}
+	body["model"] = strings.TrimSpace(req.Model)
 	if req.JSONMode {
 		body["response_format"] = map[string]string{"type": "json_object"}
 	}

@@ -132,6 +132,7 @@ func TestHybridDataProductSearch(t *testing.T) {
 		cleanup("DELETE FROM gratia.resource_acl WHERE resource_id=$1", id)
 		return id
 	}
+	exec("INSERT INTO gratia.llm_providers (name, kind, enabled) VALUES ('openai', 'openai', true) ON CONFLICT (name) DO UPDATE SET enabled = true")
 	k1 := knowledge("linked-first", m1, admin)
 	k2 := knowledge("linked-second", m2, admin)
 	kPrivate := knowledge("private-collection", m1, admin)
@@ -143,6 +144,8 @@ func TestHybridDataProductSearch(t *testing.T) {
 	addDoc(kPrivate, "privatedoc", m1)
 	addDoc(kUnlinked, "unlinkeddoc", m1)
 	exec("INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id, access_level) VALUES ('knowledge',$1,'user',$2,'read')", kPrivate, admin)
+	exec("INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id, access_level) VALUES ('knowledge',$1,'user',$2,'read')", k1, reader)
+	exec("INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id, access_level) VALUES ('knowledge',$1,'user',$2,'read')", k2, reader)
 
 	// Separate database so the SQL Data Product is an external datasource.
 	extName := "hybrid_ext_" + suffix
@@ -224,6 +227,7 @@ func TestHybridDataProductSearch(t *testing.T) {
 		exec("INSERT INTO gratia.knowledge_data_products (knowledge_id, data_product_id) VALUES ($1,$2)", k, dpID)
 	}
 	exec("INSERT INTO gratia.data_product_row_rules (data_product_id, subject_type, subject_id, column_name, operator, value) VALUES ($1,'user',$2,'region','eq','ES')", dpID, reader)
+	exec("INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id, access_level) VALUES ('data_product',$1,'user',$2,'read')", dpID, reader)
 	resourceacl.InvalidateAllResourceACL()
 
 	loadDP := func() db.GratiaDataProduct {

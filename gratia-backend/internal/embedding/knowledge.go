@@ -49,13 +49,13 @@ func IndexKnowledgeChunks(ctx context.Context, q *db.Queries, vec *vectorrepo.Ve
 	return nil
 }
 
-// DefaultEmbeddingModel reads app settings or falls back.
+// DefaultEmbeddingModel reads app settings; returns "" when none is configured.
 func DefaultEmbeddingModel(ctx context.Context, q *db.Queries) string {
 	settings, err := q.GetAppSettings(ctx)
 	if err == nil && settings.CurrentEmbeddingModel.Valid && settings.CurrentEmbeddingModel.String != "" {
 		return settings.CurrentEmbeddingModel.String
 	}
-	return "openai/text-embedding-3-small/1536"
+	return ""
 }
 
 // NewEmbedderFromGateway builds a Bifrost embedder for the given model id string.

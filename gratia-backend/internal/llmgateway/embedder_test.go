@@ -27,7 +27,7 @@ func TestNormalizeBifrostEmbeddingModel(t *testing.T) {
 		{"openai/text-embedding-3-small/1536", "openai/text-embedding-3-small"},
 		{"openai/text-embedding-3-small", "openai/text-embedding-3-small"},
 		{"text-embedding-3-small", "openai/text-embedding-3-small"},
-		{"", "openai/text-embedding-3-small"},
+		{"", ""},
 	}
 	for _, tc := range tests {
 		if got := NormalizeBifrostEmbeddingModel(tc.in); got != tc.want {

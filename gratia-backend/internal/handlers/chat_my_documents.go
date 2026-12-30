@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/embedding"
@@ -281,9 +282,16 @@ func GetMyKnowledgeFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	disposition := "inline"
+	action := "my_documents.preview"
 	if r.URL.Query().Get("download") != "" {
 		disposition = "attachment"
+		action = "my_documents.download"
 	}
+	audit.Record(ctx, queries, audit.Event{
+		Action:       action,
+		ResourceType: "knowledge",
+		ResourceID:   k.ID.String(),
+	})
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Content-Disposition", disposition+"; filename=\""+filepath.Base(k.Name)+"\"")
 	_, _ = w.Write(data)

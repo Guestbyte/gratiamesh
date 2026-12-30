@@ -79,6 +79,11 @@ func (w *extractEntitiesWorker) Work(ctx context.Context, job *Job) error {
 	userPrompt := textgraphsvc.RenderUserMessage(promptTemplate, knowledgeName, schemaHint, entityTypes, relTypes, chunkText)
 
 	llmClient, modelID := w.resolveLLM(ctx, sourceID, extractionLLMID)
+	if strings.TrimSpace(modelID) == "" {
+		log.Printf("[ExtractEntities] job_id=%d graph=%s chunk=%s skipped: no extraction LLM configured",
+			job.ID, args.GraphKnowledgeID, args.ChunkID)
+		return fmt.Errorf("%w: no extraction LLM configured", ErrPermanent)
+	}
 	result, resp, err := textgraphsvc.Extract(ctx, llmClient, textgraphsvc.CompletionRequest{
 		SystemPrompt: systemPrompt,
 		UserPrompt:   userPrompt,

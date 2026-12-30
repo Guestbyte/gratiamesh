@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gratia/internal/alerts"
+	platformaudit "gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/db"
 	"gratia/internal/httpx"
@@ -73,6 +74,33 @@ func RegisterHandler(queries *db.Queries, tokenSvc *auth.TokenService) http.Hand
 		// El middleware RegisterAuditLogger inyecta el slot de auditoría en el
 		// contexto. Aquí lo poblamos para que aparezca en el log.
 		audit := gratiamiddleware.LoginAuditFromContext(r.Context())
+		if audit == nil {
+			audit = &gratiamiddleware.LoginAudit{}
+		}
+		defer func() {
+			if queries == nil {
+				return
+			}
+			outcome := audit.Outcome
+			if outcome == "" {
+				outcome = gratiamiddleware.LoginOutcomeInvalidBody
+			}
+			action := "auth.login.failed"
+			if outcome == gratiamiddleware.LoginOutcomeSuccess {
+				action = "auth.login.succeeded"
+			}
+			detail := map[string]interface{}{"outcome": outcome}
+			if e := strings.ToLower(strings.TrimSpace(audit.Email)); e != "" {
+				detail["email_sha256"] = platformaudit.SHA256Hex(e)
+			}
+			platformaudit.Record(r.Context(), queries, platformaudit.Event{
+				Action:       action,
+				ResourceType: "user",
+				ResourceID:   audit.UserID,
+				Detail:       detail,
+				SkipOutbound: outcome != gratiamiddleware.LoginOutcomeSuccess,
+			})
+		}()
 		var emailForAudit string
 
 		var req AuthRequest

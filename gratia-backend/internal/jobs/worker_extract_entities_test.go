@@ -60,10 +60,15 @@ func TestExtractEntitiesWorker_enqueuesMutation(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	llmID := uuid.New()
+	_, _ = pool.Exec(ctx, "INSERT INTO gratia.llm_providers (name, kind, enabled) VALUES ('testprov', 'openai', true) ON CONFLICT (name) DO UPDATE SET enabled = true")
+	_, _ = pool.Exec(ctx, "INSERT INTO gratia.llms (id, name, provider, model_name, enabled) VALUES ($1, $2, 'testprov', 'test-model', true)", llmID, "extract-test-"+llmID.String()[:8])
+	defer func() { _, _ = pool.Exec(ctx, "DELETE FROM gratia.llms WHERE id = $1", llmID) }()
+
 	w := &extractEntitiesWorker{
 		q: q,
 		load: func(_ context.Context, graphKnowledgeID, sourceKnowledgeID, chunkID uuid.UUID) (string, string, string, string, string, []string, []string, error) {
-			return "Alice works at Acme Corp.", "TestGraph", "", "", "", nil, nil, nil
+			return "Alice works at Acme Corp.", "TestGraph", "", "", llmID.String(), nil, nil, nil
 		},
 		llm: func() textgraphsvc.LLMClient {
 			return stubExtractLLM{content: `{"entities":[{"name":"Alice","label":"Person","properties":{}}],"relationships":[]}`}

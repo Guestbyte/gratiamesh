@@ -177,13 +177,14 @@ func TestMyDocumentsIsolation_OtherUsersDenied(t *testing.T) {
 	}
 
 	// Retrieval filter used by agents: owner keeps own Mis Documentos, others (incl. admin/root) lose them;
-	// a shared owned collection stays visible to everyone as before.
+	// a shared no-ACL collection is visible only to owner and admin/root (deny by default for other roles).
 	qs := db.New(pool)
 	for _, c := range []struct {
-		name string
-		id   uuid.UUID
-		want bool
-	}{{"owner", owner, true}, {"admin", admin, false}, {"root", root, false}, {"developer", mkUser("dev2", "developer"), false}} {
+		name      string
+		id        uuid.UUID
+		wantP     bool
+		wantS     bool
+	}{{"owner", owner, true, true}, {"admin", admin, false, true}, {"root", root, false, true}, {"developer", mkUser("dev2", "developer"), false, false}} {
 		got, err := resourceacl.FilterKnowledgeIDs(auth.ContextWithUserID(ctx, c.id), qs, []uuid.UUID{personal, shared})
 		if err != nil {
 			t.Fatal(err)
@@ -193,11 +194,11 @@ func TestMyDocumentsIsolation_OtherUsersDenied(t *testing.T) {
 			hasP = hasP || id == personal
 			hasS = hasS || id == shared
 		}
-		if hasP != c.want {
-			t.Errorf("%s: FilterKnowledgeIDs personal = %v, want %v", c.name, hasP, c.want)
+		if hasP != c.wantP {
+			t.Errorf("%s: FilterKnowledgeIDs personal = %v, want %v", c.name, hasP, c.wantP)
 		}
-		if !hasS {
-			t.Errorf("%s: shared owned collection filtered out", c.name)
+		if hasS != c.wantS {
+			t.Errorf("%s: FilterKnowledgeIDs shared = %v, want %v", c.name, hasS, c.wantS)
 		}
 	}
 }

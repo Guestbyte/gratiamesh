@@ -61,7 +61,9 @@ func LLMClientForUUID(ctx context.Context, q *db.Queries, llmID uuid.UUID) (text
 	return &routeLLMClient{gw: route.Gateway, modelID: route.ModelID, direct: route.Direct}, route.ModelID, nil
 }
 
-// LLMClientForKnowledgeDI picks the knowledge DI LLM (or settings / first chat).
+// LLMClientForKnowledgeDI picks the explicitly configured knowledge DI LLM
+// (collection di_llm_id or app_settings.entity_extraction_llm_id). Never falls
+// back to an arbitrary enabled LLM.
 func LLMClientForKnowledgeDI(ctx context.Context, q *db.Queries, k db.GratiaKnowledge) (client textgraphsvc.LLMClient, model string, err error) {
 	defer func() { setPoolClientOwner(client, k.OwnerUserID) }()
 	if q == nil {
@@ -73,25 +75,7 @@ func LLMClientForKnowledgeDI(ctx context.Context, q *db.Queries, k db.GratiaKnow
 	if s, err := q.GetAppSettings(ctx); err == nil && s.EntityExtractionLLMID.Valid {
 		return LLMClientForUUID(ctx, q, s.EntityExtractionLLMID.UUID)
 	}
-	llms, err := q.ListLLMs(ctx)
-	if err != nil {
-		return nil, "", err
-	}
-	for _, llm := range llms {
-		if !llm.Enabled {
-			continue
-		}
-		mn := strings.ToLower(llm.ModelName + " " + llm.Name)
-		if strings.Contains(mn, "embed") {
-			continue
-		}
-		extra := strings.ToLower(string(llm.Extra))
-		if strings.Contains(extra, `"type":"embeddings"`) || strings.Contains(extra, `"type": "embeddings"`) {
-			continue
-		}
-		return LLMClientForUUID(ctx, q, llm.ID)
-	}
-	return nil, "", fmt.Errorf("no enabled chat LLM for DI")
+	return nil, "", fmt.Errorf("no DI LLM configured for knowledge %s", k.ID)
 }
 
 func setPoolClientOwner(client textgraphsvc.LLMClient, owner uuid.NullUUID) {

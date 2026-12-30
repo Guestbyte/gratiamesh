@@ -107,9 +107,9 @@ func TestResourceACLV1AgilDB(t *testing.T) {
 	dpOpenID = createDP("dp_open_"+suffix, nil)
 	dpRestrictedID = createDP("dp_restricted_"+suffix, &uOwner)
 
-	// 1. Unrestricted DP stays open even without a user in context.
-	if ok, err := Visible(ctx, q, TypeDataProduct, dpOpenID, uuid.Nil); err != nil || !ok {
-		t.Fatalf("unrestricted DP without user: ok=%v err=%v", ok, err)
+	// 1. Deny by default: DP without ACL rows is closed to anonymous and non-owner users.
+	if ok, err := Visible(ctx, q, TypeDataProduct, dpOpenID, uuid.Nil); err != nil || ok {
+		t.Fatalf("no-ACL DP without user must fail closed: ok=%v err=%v", ok, err)
 	}
 
 	// 2. Add ACL entries to dpRestrictedID: uReader=read, uWriter=write, grpID=write.
@@ -129,18 +129,18 @@ func TestResourceACLV1AgilDB(t *testing.T) {
 		t.Fatalf("restricted DP without user must fail closed: ok=%v err=%v", ok, err)
 	}
 	gotAnon, err := FilterDataProductIDs(ctx, q, []uuid.UUID{dpOpenID, dpRestrictedID})
-	if err != nil || len(gotAnon) != 1 || gotAnon[0] != dpOpenID {
-		t.Fatalf("FilterDataProductIDs without user = %v, err=%v (want only open DP)", gotAnon, err)
+	if err != nil || len(gotAnon) != 0 {
+		t.Fatalf("FilterDataProductIDs without user = %v, err=%v (want empty under deny-by-default)", gotAnon, err)
 	}
 	if w, err := CanWriteDataProduct(ctx, q, dpRestrictedID); err != nil || w {
 		t.Fatalf("CanWriteDataProduct without user must be false: w=%v err=%v", w, err)
 	}
 
-	// 4. Outsider sees only open DP, cannot write.
+	// 4. Outsider sees neither no-ACL DP nor restricted DP, cannot write.
 	outsiderCtx := auth.ContextWithUserID(ctx, uOutsider)
 	gotOut, err := FilterDataProductIDs(outsiderCtx, q, []uuid.UUID{dpOpenID, dpRestrictedID})
-	if err != nil || len(gotOut) != 1 || gotOut[0] != dpOpenID {
-		t.Fatalf("outsider DPs = %v err=%v", gotOut, err)
+	if err != nil || len(gotOut) != 0 {
+		t.Fatalf("outsider DPs = %v err=%v (want empty)", gotOut, err)
 	}
 	if w, err := CanWriteDataProduct(outsiderCtx, q, dpRestrictedID); err != nil || w {
 		t.Fatalf("outsider write must be false: w=%v err=%v", w, err)

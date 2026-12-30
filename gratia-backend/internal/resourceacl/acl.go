@@ -1,6 +1,6 @@
-// Package resourceacl is an optional allow-list on agents, knowledge, and data products.
-// No rows means the caller's existing role permission is enough.
-// When rows exist and no caller user is present in context, access is denied (fail-closed).
+// Package resourceacl is a deny-by-default allow-list on agents, knowledge, and data products.
+// No rows means only the owner/sponsor and rbac.manage (admin/root) may access the resource.
+// Personal collections (knowledge_personal) stay owner-only even for rbac.manage.
 package resourceacl
 
 import (
@@ -23,9 +23,8 @@ const (
 )
 
 // Visible reports whether the caller may use this resource.
-// Unrestricted resources (0 ACL rows) remain open even when no user is in context.
-// Restricted resources (>0 ACL rows) fail closed when no user is in context.
-// rbac.manage bypasses the list. The resource principal (sponsor/owner) always passes.
+// Deny by default: 0 ACL rows allows only the resource principal (sponsor/owner) and rbac.manage.
+// Fails closed when no user is in context. Personal collections stay owner-only.
 func Visible(ctx context.Context, q *db.Queries, resourceType string, resourceID, principal uuid.UUID) (bool, error) {
 	if q == nil || resourceID == uuid.Nil {
 		return true, nil
@@ -205,9 +204,15 @@ func callerScope(ctx context.Context, q *db.Queries) (uid uuid.UUID, manage bool
 	if !ok {
 		return uuid.Nil, false, nil
 	}
-	manage, err = rbac.Shared(q).HasPermission(ctx, uid, "rbac.manage")
+	manage, err = rbac.Shared(q).HasPermission(ctx, uid, rbac.PermRBACManage)
 	if err != nil {
 		return uuid.Nil, false, err
+	}
+	if !manage {
+		manage, err = rbac.Shared(q).HasPermission(ctx, uid, rbac.PermUsersManage)
+		if err != nil {
+			return uuid.Nil, false, err
+		}
 	}
 	return uid, manage, nil
 }
@@ -225,7 +230,7 @@ func visibleFor(ctx context.Context, q *db.Queries, uid uuid.UUID, resourceType 
 		return false, nil
 	}
 	if n == 0 {
-		return true, nil
+		return false, nil
 	}
 	if uid == uuid.Nil {
 		return false, nil

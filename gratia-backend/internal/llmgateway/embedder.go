@@ -45,7 +45,7 @@ func NewBifrostEmbedder(client *BifrostClient, model string) *BifrostEmbedder {
 func NormalizeBifrostEmbeddingModel(model string) string {
 	model = strings.TrimSpace(model)
 	if model == "" {
-		return "openai/text-embedding-3-small"
+		return ""
 	}
 	if i := strings.LastIndex(model, "/"); i > 0 {
 		suffix := model[i+1:]
@@ -80,6 +80,9 @@ const embedBatchRetries = 5
 func (e *BifrostEmbedder) EmbedBatch(ctx context.Context, texts []string) ([]pgvector.Vector, error) {
 	if e == nil || e.client == nil {
 		return nil, fmt.Errorf("embedder not configured")
+	}
+	if strings.TrimSpace(e.model) == "" {
+		return nil, fmt.Errorf("embedding model not configured")
 	}
 	if len(texts) == 0 {
 		return nil, nil

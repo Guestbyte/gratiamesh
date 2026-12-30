@@ -176,6 +176,13 @@ func TestRBACV2_HTTP_EndToEnd(t *testing.T) {
 		t.Fatalf("PUT pii: %d %s", rec.Code, rec.Body.String())
 	}
 
+	for _, uid := range []uuid.UUID{uES, uUnmask} {
+		_, _ = pool.Exec(ctx, "INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id, access_level) VALUES ('data_product', $1, 'user', $2, 'write') ON CONFLICT DO NOTHING", dpID, uid)
+		_, _ = pool.Exec(ctx, "INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id, access_level) VALUES ('knowledge', $1, 'user', $2, 'read') ON CONFLICT DO NOTHING", knID, uid)
+	}
+	resourceacl.InvalidateResourceACL(resourceacl.TypeDataProduct, dpID)
+	resourceacl.InvalidateResourceACL(resourceacl.TypeKnowledge, knID)
+
 	// 3. GET records as uES -> 1 row (ES), email masked
 	rec = doReq("GET", "/api/v1/data-products/"+dpID.String()+"/records", uES, nil)
 	if rec.Code != http.StatusOK {

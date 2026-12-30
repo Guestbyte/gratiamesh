@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
@@ -234,6 +235,13 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	audit.RecordChatAnswer(ctx, queries, audit.ChatAnswer{
+		SessionID:  sessionID,
+		LLMID:      llm.ID,
+		Model:      llm.Name,
+		AnswerText: assistantText,
+		Channel:    "app_llm",
+	})
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(ChatSessionRunResponse{
 		Response:    assistantText,

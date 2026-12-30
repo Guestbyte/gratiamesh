@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"gratia/internal/auth"
 	"gratia/internal/db"
 
 	"github.com/google/uuid"
@@ -45,6 +46,10 @@ func TestPlatformDataProductPolicyTools(t *testing.T) {
 		_, _ = pool.Exec(context.Background(), `DELETE FROM gratia.audit_events WHERE resource_id = $1`, dpID.String())
 		_, _ = pool.Exec(context.Background(), `DELETE FROM gratia.data_products WHERE id = $1`, dpID.String())
 	})
+	var adminID uuid.UUID
+	if err := pool.QueryRow(ctx, "SELECT id FROM gratia.users ORDER BY (email = 'root') DESC, created_at ASC LIMIT 1").Scan(&adminID); err == nil {
+		ctx = auth.ContextWithUserID(ctx, adminID)
+	}
 	idArg := `"id":"` + dpID.String() + `"`
 
 	auditCount := func(action string) int {

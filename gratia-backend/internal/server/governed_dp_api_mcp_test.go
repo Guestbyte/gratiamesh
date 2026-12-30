@@ -21,6 +21,7 @@ import (
 	"gratia/internal/db"
 	gratiamiddleware "gratia/internal/middleware"
 	"gratia/internal/rbac"
+	"gratia/internal/resourceacl"
 
 	"github.com/google/uuid"
 )
@@ -156,6 +157,8 @@ func TestGovernedDPAPI_OAuthPKCE_CORS_And_MCP_E2E(t *testing.T) {
 		t.Fatalf("insert row rule: %v", err)
 	}
 
+	_, _ = db.Pool.Exec(ctx, "INSERT INTO gratia.resource_acl (resource_type, resource_id, subject_type, subject_id, access_level) VALUES ('data_product', $1, 'user', $2, 'write') ON CONFLICT DO NOTHING", dpID, euUserID)
+	resourceacl.InvalidateResourceACL(resourceacl.TypeDataProduct, dpID)
 	adminStore := dataproducts.RecordStore{Pool: db.Pool, Relation: rel, Schema: schema}
 	if _, err := adminStore.UpsertRecord(ctx, "es-1", map[string]any{"region": "ES", "email": "ana@acme.com", "amount": 100}, "api", nil, &adminID); err != nil {
 		t.Fatalf("seed es-1: %v", err)

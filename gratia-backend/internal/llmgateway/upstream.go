@@ -3,15 +3,12 @@ package llmgateway
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"gratia/internal/db"
-
-	"github.com/jackc/pgx/v5"
 )
 
 const (
@@ -116,14 +113,10 @@ func ResolveLLMUpstreamRoute(ctx context.Context, q *db.Queries, llm db.GratiaLL
 	}
 	prov, err := providerForLLM(ctx, q, llm)
 	if err != nil {
-		if q == nil || errors.Is(err, pgx.ErrNoRows) {
-			return LLMUpstreamRoute{
-				Gateway: NewBifrostClient(BifrostHTTPBase()),
-				ModelID: BifrostModelID(llm.Provider, modelName),
-				Direct:  false,
-			}, nil
-		}
-		return LLMUpstreamRoute{}, err
+		return LLMUpstreamRoute{}, fmt.Errorf("llm %q: provider %q not registered: %w", llm.Name, llm.Provider, err)
+	}
+	if !prov.Enabled {
+		return LLMUpstreamRoute{}, fmt.Errorf("llm %q: provider %q is disabled", llm.Name, prov.Name)
 	}
 	if normalizeUpstream(prov.Upstream) == UpstreamDirect {
 		if !DirectUpstreamAvailable(prov.Kind) {

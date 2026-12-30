@@ -37,6 +37,7 @@ func TestMyDocumentsDefaultEmbeddings(t *testing.T) {
 	setDefault := func(model string) {
 		exec("UPDATE gratia.app_settings SET current_embedding_model = $1", model)
 	}
+	exec("INSERT INTO gratia.llm_providers (name, kind, enabled) VALUES ('azure', 'azure', true) ON CONFLICT (name) DO UPDATE SET enabled = true")
 	addLLM := func(kind string, enabled bool) (uuid.UUID, string) {
 		t.Helper()
 		id := uuid.New()

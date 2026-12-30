@@ -187,10 +187,14 @@ func MaterializeLink(
 	if err != nil {
 		return out, fmt.Errorf("list docs: %w", err)
 	}
+	modelID := resolveEntityExtractionModel(ctx, q, "")
 	if llmClient == nil {
+		if strings.TrimSpace(modelID) == "" {
+			log.Printf("[MaterializeRecordsJob] dp=%s skipped: no entity extraction LLM configured", dp.ID)
+			return out, fmt.Errorf("%w: no entity extraction LLM configured", ErrPermanent)
+		}
 		llmClient = defaultExtractLLMClient()
 	}
-	modelID := resolveEntityExtractionModel(ctx, q, "")
 
 	for _, doc := range docs {
 		out.DocsTotal++

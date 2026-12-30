@@ -23,9 +23,8 @@ WHERE last_active_at < $1;
 DELETE FROM gratia.usage_log
 WHERE created_at < $1;
 
--- name: PurgeAuditEventsOlderThan :execrows
-DELETE FROM gratia.audit_events
-WHERE created_at < $1;
+-- name: PurgeAuditEventsOlderThan :one
+SELECT gratia.purge_audit_events_older_than($1)::bigint;
 
 -- name: ListExpiredConfigExports :many
 SELECT id, s3_key

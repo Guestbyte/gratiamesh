@@ -14,6 +14,7 @@ import (
 	"gratia/internal/agents/contextpolicy"
 	"gratia/internal/agents/memory"
 	"gratia/internal/alerts"
+	"gratia/internal/audit"
 	"gratia/internal/auth"
 	"gratia/internal/chatmedia"
 	"gratia/internal/db"
@@ -298,6 +299,25 @@ func RunAgent(w http.ResponseWriter, r *http.Request) {
 		tokensOut = usageAcc.CompletionTokens
 	}
 	webhooks.EmitAgentRunCompletedSync(ctx, agentID, runID, "sync", tokensIn, tokensOut, time.Since(start).Milliseconds())
+	{
+		ans := ""
+		if result.Message != nil {
+			ans = result.Message.Content
+		}
+		var llmID uuid.UUID
+		if agent.LLMID.Valid {
+			llmID = agent.LLMID.UUID
+		}
+		audit.RecordChatAnswer(ctx, queries, audit.ChatAnswer{
+			AgentID:    agent.ID,
+			SessionID:  sessionID,
+			LLMID:      llmID,
+			Model:      agent.Indicator,
+			AnswerText: ans,
+			Citations:  result.Citations,
+			Channel:    "app_sync",
+		})
+	}
 
 	if userIDStr, err := auth.CurrentUserID(ctx); err == nil {
 		if userID, parseErr := uuid.Parse(userIDStr); parseErr == nil {

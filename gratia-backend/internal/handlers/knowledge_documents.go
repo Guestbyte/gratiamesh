@@ -281,6 +281,12 @@ func DownloadKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 		asciiName,
 		url.PathEscape(doc.FileName),
 	))
+	audit.Record(ctx, queries, audit.Event{
+		Action:       "knowledge.document.download",
+		ResourceType: "knowledge_document",
+		ResourceID:   doc.ID.String(),
+		Detail:       map[string]interface{}{"knowledge_id": knowledgeID.String()},
+	})
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(raw)
 }
@@ -317,6 +323,12 @@ func PreviewKnowledgeDocument(w http.ResponseWriter, r *http.Request) {
 	if doc.ContentType.Valid {
 		ct = doc.ContentType.String
 	}
+	audit.Record(ctx, queries, audit.Event{
+		Action:       "knowledge.document.preview",
+		ResourceType: "knowledge_document",
+		ResourceID:   doc.ID.String(),
+		Detail:       map[string]interface{}{"knowledge_id": knowledgeID.String()},
+	})
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(knowledgeDocumentPreviewResponse{
 		FileName:    doc.FileName,

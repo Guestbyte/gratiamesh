@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gratia/internal/agents"
+	"gratia/internal/audit"
 	"gratia/internal/agents/memory"
 	"gratia/internal/alerts"
 	"gratia/internal/auth"
@@ -252,6 +253,21 @@ func ExecuteStoredRun(ctx context.Context, q *db.Queries, runID uuid.UUID) error
 	})
 	if err != nil {
 		return fmt.Errorf("update run completed: %w", err)
+	}
+	{
+		var llmID uuid.UUID
+		if agent.LLMID.Valid {
+			llmID = agent.LLMID.UUID
+		}
+		audit.RecordChatAnswer(ctx, q, audit.ChatAnswer{
+			AgentID:    agent.ID,
+			SessionID:  in.SessionID,
+			LLMID:      llmID,
+			Model:      agent.Indicator,
+			AnswerText: out.Response,
+			Citations:  result.Citations,
+			Channel:    "app_async",
+		})
 	}
 	syncWebhookDelivery(ctx, q, in, "succeeded", "")
 	if updated, gerr := q.GetAgentRunByID(ctx, runID); gerr == nil {

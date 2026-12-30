@@ -530,31 +530,11 @@ func TestLLMProviderConnection(w http.ResponseWriter, r *http.Request) {
 		}
 		lastMsg = msg
 	}
-	if fallback := defaultProviderProbeModel(provider); fallback != "" {
-		probeReq := req
-		probeReq.ModelName = fallback
-		okProbe, msg := probeOne(probeReq)
-		httpxWriteLLMTestConnection(w, http.StatusOK, okProbe, msg)
-		return
-	}
 	if lastMsg != "" {
 		httpxWriteLLMTestConnection(w, http.StatusOK, false, lastMsg)
 		return
 	}
 	httpxWriteLLMTestConnection(w, http.StatusOK, false, "no registered chat model for this provider; create a model or pass model_name to probe")
-}
-
-// defaultProviderProbeModel is used when Test has no registered LLM yet —
-// still validates the shared key against the upstream (esp. direct OpenRouter).
-func defaultProviderProbeModel(p db.GratiaLLMProvider) string {
-	switch strings.ToLower(strings.TrimSpace(p.Kind)) {
-	case "openrouter":
-		return "openai/gpt-4o-mini"
-	case "openai":
-		return "gpt-4o-mini"
-	default:
-		return ""
-	}
 }
 
 // pickLLMsForProviderProbe returns enabled non-embedding LLMs for a provider,

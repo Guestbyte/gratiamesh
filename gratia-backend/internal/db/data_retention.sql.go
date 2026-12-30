@@ -248,17 +248,14 @@ func (q *Queries) ListUserStorageKeys(ctx context.Context, userID uuid.UUID) ([]
 	return items, nil
 }
 
-const purgeAuditEventsOlderThan = `-- name: PurgeAuditEventsOlderThan :execrows
-DELETE FROM gratia.audit_events
-WHERE created_at < $1
+const purgeAuditEventsOlderThan = `-- name: PurgeAuditEventsOlderThan :one
+SELECT gratia.purge_audit_events_older_than($1)::bigint
 `
 
 func (q *Queries) PurgeAuditEventsOlderThan(ctx context.Context, createdAt pgtype.Timestamptz) (int64, error) {
-	result, err := q.db.Exec(ctx, purgeAuditEventsOlderThan, createdAt)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var deleted int64
+	err := q.db.QueryRow(ctx, purgeAuditEventsOlderThan, createdAt).Scan(&deleted)
+	return deleted, err
 }
 
 const purgeChatSessionsOlderThan = `-- name: PurgeChatSessionsOlderThan :execrows

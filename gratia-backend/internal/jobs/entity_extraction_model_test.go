@@ -1,14 +1,10 @@
 package jobs
 
-import (
-	"testing"
-
-	"gratia/internal/textgraphsvc"
-)
+import "testing"
 
 func TestResolveEntityExtractionModel_nilQueries(t *testing.T) {
 	got := resolveEntityExtractionModel(t.Context(), nil, "")
-	if got != textgraphsvc.DefaultEntityExtractionModel {
-		t.Fatalf("got %q want %q", got, textgraphsvc.DefaultEntityExtractionModel)
+	if got != "" {
+		t.Fatalf("got %q want empty string when unconfigured", got)
 	}
 }

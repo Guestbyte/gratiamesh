@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gratia/internal/agentrun"
+	"gratia/internal/audit"
 	"gratia/internal/agents/memory"
 	"gratia/internal/chatprotocol"
 	"gratia/internal/db"
@@ -294,6 +295,24 @@ func runAgentChatCompletions(ctx context.Context, rawBody []byte) ([]byte, int, 
 		return nil, http.StatusBadGateway, err
 	}
 
+	{
+		ans := ""
+		if result.Message != nil {
+			ans = result.Message.Content
+		}
+		var llmID uuid.UUID
+		if agent.LLMID.Valid {
+			llmID = agent.LLMID.UUID
+		}
+		audit.RecordChatAnswer(ctx, db.New(db.Pool), audit.ChatAnswer{
+			AgentID:    agent.ID,
+			LLMID:      llmID,
+			Model:      publicModelID,
+			AnswerText: ans,
+			Citations:  result.Citations,
+			Channel:    "api_chat",
+		})
+	}
 	body, err := marshalAgentChatCompletion(agent, result, publicModelID, usageAcc)
 	if err != nil {
 		return nil, http.StatusInternalServerError, err
@@ -457,6 +476,20 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	finishReason := "stop"
 	if len(result.ToolCalls) > 0 || (result.Message != nil && len(result.Message.ToolCalls) > 0) {
 		finishReason = "tool_calls"
+	}
+	{
+		var llmID uuid.UUID
+		if agent.LLMID.Valid {
+			llmID = agent.LLMID.UUID
+		}
+		audit.RecordChatAnswer(ctx, db.New(db.Pool), audit.ChatAnswer{
+			AgentID:    agent.ID,
+			LLMID:      llmID,
+			Model:      publicModelID,
+			AnswerText: content,
+			Citations:  result.Citations,
+			Channel:    "api_chat_stream",
+		})
 	}
 	writeOpenAIChatStreamChunk(w, flusher, genID, publicModelID, map[string]interface{}{}, finishReason)
 	writeAgentChatStreamDone(w, flusher, genID, publicModelID, usageAcc, agentrun.BuildGratiaExtension(result))

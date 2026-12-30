@@ -39,7 +39,7 @@ type resourceACLEntryResponse struct {
 	AccessLevel string `json:"access_level"`
 }
 
-// GetResourceACL returns the allow-list. An empty list means the resource is still open.
+// GetResourceACL returns the allow-list. An empty list means only owner/sponsor and admins have access (deny by default).
 func GetResourceACL(w http.ResponseWriter, r *http.Request) {
 	resourceType := r.URL.Query().Get("resource_type")
 	resourceID, err := uuid.Parse(r.URL.Query().Get("resource_id"))
@@ -61,7 +61,7 @@ func GetResourceACL(w http.ResponseWriter, r *http.Request) {
 	writeACL(w, r, queries, resourceType, resourceID)
 }
 
-// PutResourceACL replaces the allow-list. Empty emails, groups, and entries make the resource open again.
+// PutResourceACL replaces the allow-list. Empty emails, groups, and entries restrict access to owner/sponsor and admins.
 func PutResourceACL(w http.ResponseWriter, r *http.Request) {
 	var req resourceACLRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

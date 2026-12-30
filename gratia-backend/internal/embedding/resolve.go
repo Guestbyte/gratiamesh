@@ -55,8 +55,11 @@ func ResolveForKnowledge(ctx context.Context, q *db.Queries, k db.GratiaKnowledg
 			StorageKey:   storageKeyForLLM(ctx, q, llm),
 		}, nil
 	}
-	// Legacy rows: app_settings default
+	// Legacy rows: app_settings default (must be explicitly configured)
 	storageKey := DefaultEmbeddingModel(ctx, q)
+	if storageKey == "" {
+		return ModelSpec{}, fmt.Errorf("no embedding model configured")
+	}
 	return ModelSpec{
 		BifrostModel: llmgateway.NormalizeBifrostEmbeddingModel(storageKey),
 		StorageKey:   storageKey,

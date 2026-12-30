@@ -53,6 +53,7 @@ func TestArchiveChatAttachmentUsesDefaultEmbedding(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	exec("INSERT INTO gratia.llm_providers (name, kind, enabled) VALUES ('azure', 'azure', true) ON CONFLICT (name) DO UPDATE SET enabled = true")
 	exec("INSERT INTO gratia.llms (id,name,provider,model_name,enabled,extra,created_at) VALUES ($1,$2,'azure',$2,true,'{\"gm\":{\"type\":\"embeddings\"}}',now()+interval '1 hour')", llm, model)
 	var previous *string
 	if err := pool.QueryRow(ctx, "SELECT current_embedding_model FROM gratia.app_settings LIMIT 1").Scan(&previous); err != nil {
