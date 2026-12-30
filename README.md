@@ -170,12 +170,16 @@ docker compose --profile memory --profile public down   # stop; volumes kept
 GratiaMesh is self-hosted, so chats, documents, and traces stay in the operator's own PostgreSQL and object storage. Features that exist today and help an operator align with the GDPR/LOPDGDD and the EU AI Act:
 
 - **Access control on retrieval:** collection ACLs, per-document group filters applied inside the search query before results are limited, and row-level rules plus PII masking on data products.
-- **Private conversations:** chat sessions are checked against their owner; personal documents (My Documents) are scoped to the signed-in user in the end-user app.
+- **Private conversations:** chat sessions are checked against their owner; personal documents (My Documents) are visible only to their owner.
 - **Retention:** admin-configurable windows for chats and attachments, usage rows, audit events, and exports, purged hourly.
 - **Controlled model routing:** model pools choose only among admin-listed models (also on retries), can be restricted to declared regions, and record the resolved model in usage data.
 - **Human approval:** durable approval requests for mutating or dangerous tools, with approver policy and expiry; a few data tools always require it.
 - **Traceability:** audit log of platform changes, run traces with retrieved chunks and citations, agent version and prompt hash; optional citation and literal-quote checks.
 - **No external telemetry** unless the operator configures an OTLP destination. Secrets are encrypted at rest.
+
+**Local or European models:** GratiaMesh can run 100% locally with Ollama or vLLM, or connect only to the providers the administrator registers, such as Scaleway, OVHcloud, or Mistral in the EU. Today only registered providers are used, and model pools can be restricted to declared EU regions. Planned: a region setting per provider (inherited by its models) and the option to require zero data retention per provider. Zero data retention depends on each customer's contract with its provider.
+
+**Spanish ENS:** GratiaMesh has measures that help an operator address parts of the Spanish Esquema Nacional de Seguridad (ENS): role-based access control, a single TLS entry point with isolated networks in Docker Compose, and audit retention configurable to two years. MFA and tamper-evident audit logs are not available yet; see [docs/PLAN_ENS.md](docs/PLAN_ENS.md).
 
 This is alignment work in progress, not a certification. Gaps and the implementation plan: [docs/PLAN_EU_COMPLIANCE.md](docs/PLAN_EU_COMPLIANCE.md).
 
