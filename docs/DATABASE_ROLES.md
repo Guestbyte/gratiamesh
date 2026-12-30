@@ -9,7 +9,15 @@ By default, Docker Compose connects `api`, `worker`, and `bifrost` to PostgreSQL
 | `gratiamesh` (owner) | Schema migrations & maintenance | Owner of `gratia`, `gratia_metrics`, `gratia_records`. Used only via `MIGRATE_DATABASE_URL` (or manual migration runs). |
 | `gratia_api` | `api` | `SELECT, INSERT, UPDATE, DELETE` on `gratia`, `gratia_metrics`, `gratia_records` and sequence `USAGE`. No DDL, no superuser. `UPDATE/DELETE/TRUNCATE` revoked on `gratia.audit_events`. |
 | `gratia_worker` | `worker` | Same runtime DML grants as `gratia_api`, `GRATIA_AUTO_MIGRATE=false`. `UPDATE/DELETE/TRUNCATE` revoked on `gratia.audit_events`. |
-| `gratia_bifrost` | `bifrost` | `USAGE, CREATE` on `bifrost` and `public` for Bifrost's own config store. No access to `gratia`, `gratia_metrics`, or `gratia_records`. |
+| `gratia_bifrost` | `bifrost` | `USAGE, CREATE` on `bifrost` and `public`, plus read/write access to tables and sequences in those schemas (see below). No access to `gratia`, `gratia_metrics`, or `gratia_records`. |
+
+## Legacy installations: Bifrost tables in `public`
+
+On legacy installations, Bifrost stores its configuration tables in the `public` schema rather than `bifrost`. The bootstrap script therefore grants `gratia_bifrost` `USAGE` on `public`, `SELECT, INSERT, UPDATE, DELETE` on all existing tables in `public`, and `USAGE, SELECT` on all existing sequences there. Default privileges give it the same access to objects that the admin role creates later in `public`. Do not store other application data in `public`: depending on the search path, the Goose migration table `goose_db_version` may also live there and receive these grants.
+
+`gratia_api` and `gratia_worker` receive only `USAGE` on `public` (needed for PostgreSQL extensions such as pgvector), with no table or sequence grants there and no access to `bifrost`.
+
+If you already set up separate roles with an earlier version, update your `docker-compose.yml`, rerun the same idempotent bootstrap script, and recreate the Bifrost container. In the repository's `deploy/compose/docker-compose.yml`, the `bifrost` service sets `BIFROST_DB_USER` and the `config_store` section of `bifrost_config` uses `"user": "env.BIFROST_DB_USER"`. If `BIFROST_DB_USER` is unset, Bifrost keeps using the single default user.
 
 ## Setup (new or existing installation)
 

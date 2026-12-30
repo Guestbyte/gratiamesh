@@ -29,7 +29,7 @@ CREATE SCHEMA IF NOT EXISTS bifrost;
 
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 
-DO $$
+DO \$\$
 DECLARE
   r text;
 BEGIN
@@ -38,7 +38,7 @@ BEGIN
       EXECUTE format('CREATE ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT', r);
     END IF;
   END LOOP;
-END $$;
+END \$\$;
 
 ALTER ROLE "${API_DB_USER}" WITH PASSWORD '${API_PW}';
 ALTER ROLE "${WORKER_DB_USER}" WITH PASSWORD '${WORKER_PW}';
@@ -57,20 +57,22 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "${PGADMIN_USER}" IN SCHEMA gratia, gratia_met
   GRANT USAGE, SELECT ON SEQUENCES TO "${API_DB_USER}", "${WORKER_DB_USER}";
 
 -- Defense-in-depth on append-only audit log (triggers also enforce immutability).
-DO $$
+DO \$\$
 BEGIN
   IF to_regclass('gratia.audit_events') IS NOT NULL THEN
     EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON gratia.audit_events FROM %I, %I', '${API_DB_USER}', '${WORKER_DB_USER}');
   END IF;
-END $$;
+END \$\$;
 
--- Bifrost: isolated to bifrost (and public for its own config_store tables); no access to gratia schemas.
+-- Bifrost: isolated to bifrost and public (legacy config_store tables); no access to gratia schemas.
 REVOKE ALL ON SCHEMA gratia, gratia_metrics, gratia_records FROM "${BIFROST_DB_USER}";
 GRANT USAGE, CREATE ON SCHEMA bifrost, public TO "${BIFROST_DB_USER}";
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA bifrost TO "${BIFROST_DB_USER}";
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA bifrost TO "${BIFROST_DB_USER}";
-ALTER DEFAULT PRIVILEGES FOR ROLE "${PGADMIN_USER}" IN SCHEMA bifrost
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA bifrost, public TO "${BIFROST_DB_USER}";
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA bifrost, public TO "${BIFROST_DB_USER}";
+ALTER DEFAULT PRIVILEGES FOR ROLE "${PGADMIN_USER}" IN SCHEMA bifrost, public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${BIFROST_DB_USER}";
+ALTER DEFAULT PRIVILEGES FOR ROLE "${PGADMIN_USER}" IN SCHEMA bifrost, public
+  GRANT USAGE, SELECT ON SEQUENCES TO "${BIFROST_DB_USER}";
 SQL
 
 echo "[bootstrap-roles] roles configured: ${API_DB_USER}, ${WORKER_DB_USER}, ${BIFROST_DB_USER}"
