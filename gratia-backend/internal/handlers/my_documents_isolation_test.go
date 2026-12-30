@@ -42,6 +42,7 @@ func TestMyDocumentsIsolation_OtherUsersDenied(t *testing.T) {
 	}
 	owner := mkUser("owner", "operator")
 	admin := mkUser("admin", "admin")
+	root := mkUser("root", "superadmin")
 
 	mkPersonal := func(name string, aclUsers ...uuid.UUID) (uuid.UUID, uuid.UUID) {
 		var kid uuid.UUID
@@ -64,6 +65,14 @@ func TestMyDocumentsIsolation_OtherUsersDenied(t *testing.T) {
 		}
 		return kid, did
 	}
+	// Shared collection with an owner (like prod "Personal"): not Mis Documentos, ACL unchanged.
+	var shared uuid.UUID
+	if err := pool.QueryRow(ctx, "INSERT INTO gratia.knowledge (name, slug, source_type, owner_user_id) VALUES ($1, $2, 'files', $3) RETURNING id",
+		"Personal shared "+suffix, "personal-shared-"+suffix, owner).Scan(&shared); err != nil {
+		t.Fatalf("insert shared knowledge: %v", err)
+	}
+	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), "DELETE FROM gratia.knowledge WHERE id = $1", shared) })
+
 	personal, doc := mkPersonal("Mis Documentos iso")
 	// Prod shape: collection Personal with explicit ACL (root + owner).
 	personalACL, docACL := mkPersonal("Personal iso", admin, owner)
@@ -121,11 +130,37 @@ func TestMyDocumentsIsolation_OtherUsersDenied(t *testing.T) {
 		}
 	}
 
-	// Owner and admin keep access.
+	// Decision 2026-12-30: only the owner sees Mis Documentos; admin and root do not.
 	for _, as := range []struct {
 		name string
 		id   uuid.UUID
-	}{{"owner", owner}, {"admin", admin}} {
+	}{{"admin", admin}, {"root", root}} {
+		for _, tc := range []struct {
+			kid uuid.UUID
+			did uuid.UUID
+		}{{personal, doc}, {personalACL, docACL}} {
+			if listed(as.id, tc.kid) {
+				t.Errorf("%s: sees another user's Mis Documentos in GET /api/v1/knowledge", as.name)
+			}
+			base := "/api/v1/knowledge/" + tc.kid.String()
+			for _, ep := range []struct{ method, path, body string }{
+				{http.MethodGet, base, ""},
+				{http.MethodGet, base + "/documents", ""},
+				{http.MethodGet, base + "/documents/" + tc.did.String() + "/file", ""},
+				{http.MethodGet, base + "/documents/" + tc.did.String() + "/preview", ""},
+				{http.MethodPost, base + "/search", `{"query":"finiquito"}`},
+			} {
+				if rec := do(ep.method, ep.path, as.id, ep.body); rec.Code != http.StatusForbidden {
+					t.Errorf("%s: %s %s = %d, want 403", as.name, ep.method, ep.path, rec.Code)
+				}
+			}
+		}
+	}
+
+	for _, as := range []struct {
+		name string
+		id   uuid.UUID
+	}{{"owner", owner}} {
 		for _, kid := range []uuid.UUID{personal, personalACL} {
 			if !listed(as.id, kid) {
 				t.Errorf("%s: personal collection %s missing from list", as.name, kid)
@@ -138,6 +173,31 @@ func TestMyDocumentsIsolation_OtherUsersDenied(t *testing.T) {
 		did := doc
 		if rec := do(http.MethodGet, "/api/v1/knowledge/"+personal.String()+"/documents/"+did.String()+"/preview", as.id, ""); rec.Code != http.StatusOK {
 			t.Errorf("%s: preview = %d, want 200", as.name, rec.Code)
+		}
+	}
+
+	// Retrieval filter used by agents: owner keeps own Mis Documentos, others (incl. admin/root) lose them;
+	// a shared owned collection stays visible to everyone as before.
+	qs := db.New(pool)
+	for _, c := range []struct {
+		name string
+		id   uuid.UUID
+		want bool
+	}{{"owner", owner, true}, {"admin", admin, false}, {"root", root, false}, {"developer", mkUser("dev2", "developer"), false}} {
+		got, err := resourceacl.FilterKnowledgeIDs(auth.ContextWithUserID(ctx, c.id), qs, []uuid.UUID{personal, shared})
+		if err != nil {
+			t.Fatal(err)
+		}
+		hasP, hasS := false, false
+		for _, id := range got {
+			hasP = hasP || id == personal
+			hasS = hasS || id == shared
+		}
+		if hasP != c.want {
+			t.Errorf("%s: FilterKnowledgeIDs personal = %v, want %v", c.name, hasP, c.want)
+		}
+		if !hasS {
+			t.Errorf("%s: shared owned collection filtered out", c.name)
 		}
 	}
 }

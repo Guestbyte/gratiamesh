@@ -39,7 +39,7 @@
 | Permisos por documento antes de buscar | Cumple | `internal/repository/vectorrepo/repo.go` `SearchHybridChunksWithDocACL`: condición `allowed_groups` en las tres ramas (vector, trigramas, texto) antes de cada `LIMIT`; `hnsw.iterative_scan=relaxed_order`. `allowed_groups` en `00134`. Usado por `agentrun/retriever.go`, `handlers/knowledge_search.go`, `dataproducts/search.go` | La condición `kc.document_id IS NULL OR …` deja pasar fragmentos sin documento (ver 2a). Azure AI Search remoto no aplica `allowed_groups`. |
 | Datos estructurados | Cumple | Reglas de fila `data_product_row_rules` y registro PII (`00134`); `sqlaccess` enmascara columnas | — |
 | Fragmentos de documentos borrados | **Corregido** (0.52.4) | `handlers/knowledge_documents.go` `DeleteKnowledgeDocument`: borra la fila; `knowledge_chunks.document_id` pasa a NULL (`00118`, `ON DELETE SET NULL`); el reindexado va en cola | Hasta que corre `ReindexKnowledge`, el texto del documento borrado sigue buscable y visible para cualquiera con acceso a la colección, aunque el documento tuviera grupos. Si el reindexado falla, se queda así. **Corregido:** la migración 00143 cambia la FK a ON DELETE CASCADE, así que los fragmentos y sus embeddings se borran con el documento. |
-| Mis Documentos | **Corregido** (0.52.4) | `migrations/00070_my_documents.sql` dice que solo el dueño puede listar/descargar. Pero las colecciones personales se crean sin filas en `resource_acl` (`handlers/chat_my_documents.go`, `tools/catalog_manage.go`), y `visibleFor` devuelve "visible" si no hay filas. `GET /api/v1/knowledge`, descarga y vista previa usan esa comprobación; `developer`, `analyst` y `readonly` tienen `knowledge.read` (`00071`) | Un rol de consola podría listar y descargar documentos personales de otros usuarios. **Corregido:** fuga reproducida con prueba; las colecciones personales se marcan en knowledge_personal (00144, con relleno de las existentes por userdocs/) y sin ACL solo las ven su dueño y admin/superadmin (users.manage). Con ACL explícita se mantiene el comportamiento anterior. |
+| Mis Documentos | **Corregido** (0.52.4) | `migrations/00070_my_documents.sql` dice que solo el dueño puede listar/descargar. Pero las colecciones personales se crean sin filas en `resource_acl` (`handlers/chat_my_documents.go`, `tools/catalog_manage.go`), y `visibleFor` devuelve "visible" si no hay filas. `GET /api/v1/knowledge`, descarga y vista previa usan esa comprobación; `developer`, `analyst` y `readonly` tienen `knowledge.read` (`00071`) | Un rol de consola podría listar y descargar documentos personales de otros usuarios. **Corregido:** fuga reproducida con prueba; las colecciones personales se marcan en knowledge_personal (00144, con relleno de las existentes por userdocs/) y solo las ve su dueño, tampoco admin ni root (decisión del 30-12-2026), tengan o no ACL. Las colecciones compartidas con dueño, como "Personal", no cambian. |
 | Sesiones de chat | Cumple | `handlers/chat_session_auth.go` `requireSessionOwner` (19 usos); `ListChatSessions` filtra por `user_id` | — |
 | Memoria a largo plazo | Parcial | `agent_memories` / `agent_memory_members` (`00101`): memoria por agente, compartida entre agentes miembros | Todos los usuarios de un agente comparten su memoria. Entre clientes se aísla por instancia. |
 | TLS externo | Cumple (*despliegue*) | Caddy con perfil `public` en `deploy/compose/docker-compose.yml` | — |
@@ -92,7 +92,7 @@ Esfuerzo orientativo en días de trabajo de una persona. **[E]** = decisión est
 | Tarea | Tipo | Esfuerzo |
 |-------|------|----------|
 | ~~Borrar los fragmentos y embeddings de un documento en la misma transacción que el documento~~ **Hecho (0.52.4):** FK knowledge_chunks.document_id a ON DELETE CASCADE (migración 00143), cubre todos los caminos de borrado | Corrección | 1 |
-| ~~Cerrar Mis Documentos~~ **Hecho (0.52.4):** colecciones personales solo para su dueño y admin/superadmin (tabla knowledge_personal, migración 00144). Sigue pendiente decidir si admin debe conservar ese acceso | Corrección [E si cambia acceso de admin] | 1 |
+| ~~Cerrar Mis Documentos~~ **Hecho (0.52.4):** colecciones personales solo para su dueño, sin acceso de admin ni root (tabla knowledge_personal, migración 00144) | Corrección [E si cambia acceso de admin] | 1 |
 | Al borrar un usuario, borrar también sus colecciones personales y objetos | Corrección | 0,5 |
 | Aviso visible "Estás hablando con una IA" en `/app`, chat incrustado y playground | Producto | 0,5 |
 | Alojar Google Fonts y Alpine en el propio binario | Producto | 0,5 |
@@ -121,12 +121,12 @@ Esfuerzo orientativo en días de trabajo de una persona. **[E]** = decisión est
 | SSE en SeaweedFS activado por defecto en instalaciones nuevas | [D] | 0,5 |
 | Memoria de agente separada por usuario, si se quiere | Producto [E] | 2 |
 
-## Decisiones que corresponden al product owner
+## Decisiones del product owner (30-12-2026)
 
-1. ¿Los administradores pueden ver Mis Documentos de otros usuarios?
-2. ¿HITL activo por defecto en agentes nuevos?
-3. ¿Citas obligatorias por defecto?
-4. ¿Modo sin salida como variable de entorno o ajuste de consola?
-5. ¿Registro de respuestas en tabla nueva de solo añadir?
-6. ¿Enmascarado reversible antes de proveedores externos?
-7. ¿Memoria de agente por usuario o compartida como ahora?
+1. Mis Documentos: solo su dueño puede verlos. Admin y root no ven los documentos personales de otros usuarios (listar, buscar, descargar, vista previa). No afecta a colecciones compartidas como "Personal".
+2. HITL: sigue desactivado por defecto, como ahora.
+3. Citas: siguen siendo opcionales, como ahora.
+4. Modo sin salida a internet: será un ajuste de la consola.
+5. Registro de respuestas en tabla nueva de solo añadir: sin decisión todavía (aparcado).
+6. Enmascarado reversible de datos personales antes de proveedores externos: sí, opcional por proveedor.
+7. Memoria a largo plazo del agente: configurable por agente, por usuario o compartida.

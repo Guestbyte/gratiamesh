@@ -35,6 +35,10 @@ func Visible(ctx context.Context, q *db.Queries, resourceType string, resourceID
 		return false, err
 	}
 	if manage {
+		// Mis Documentos stay owner-only even for rbac.manage (root).
+		if resourceType == TypeKnowledge && isPersonalKnowledge(ctx, resourceID) {
+			return uid != uuid.Nil && principal == uid, nil
+		}
 		return true, nil
 	}
 	return visibleFor(ctx, q, uid, resourceType, resourceID, principal)
@@ -80,14 +84,17 @@ func FilterKnowledge(ctx context.Context, q *db.Queries, items []db.GratiaKnowle
 		return items, nil
 	}
 	uid, manage, err := callerScope(ctx, q)
-	if err != nil || manage {
+	if err != nil {
 		return items, err
 	}
 	out := make([]db.GratiaKnowledge, 0, len(items))
 	for _, item := range items {
-		ok, err := visibleFor(ctx, q, uid, TypeKnowledge, item.ID, uuidOrNil(item.OwnerUserID))
-		if err != nil {
-			return nil, err
+		ok := manage && !isPersonalKnowledge(ctx, item.ID)
+		if !ok {
+			var err error
+			if ok, err = visibleFor(ctx, q, uid, TypeKnowledge, item.ID, uuidOrNil(item.OwnerUserID)); err != nil {
+				return nil, err
+			}
 		}
 		if ok {
 			out = append(out, item)
@@ -103,11 +110,15 @@ func FilterKnowledgeIDs(ctx context.Context, q *db.Queries, ids []uuid.UUID) ([]
 		return ids, nil
 	}
 	uid, manage, err := callerScope(ctx, q)
-	if err != nil || manage {
+	if err != nil {
 		return ids, err
 	}
 	out := make([]uuid.UUID, 0, len(ids))
 	for _, id := range ids {
+		if manage && !isPersonalKnowledge(ctx, id) {
+			out = append(out, id)
+			continue
+		}
 		row, err := q.GetKnowledgeByID(ctx, id)
 		if err != nil {
 			continue
@@ -209,15 +220,11 @@ func visibleFor(ctx context.Context, q *db.Queries, uid uuid.UUID, resourceType 
 	if err != nil {
 		return false, err
 	}
+	// Mis Documentos: owner-only, even with ACL rows (non-owners returned above).
+	if resourceType == TypeKnowledge && isPersonalKnowledge(ctx, resourceID) {
+		return false, nil
+	}
 	if n == 0 {
-		// Personal collections (Mis Documentos) without ACL rows are owner-only;
-		// admins (users.manage) keep the access they had when no ACL meant open.
-		if resourceType == TypeKnowledge && principal != uuid.Nil && isPersonalKnowledge(ctx, resourceID) {
-			if uid == uuid.Nil {
-				return false, nil
-			}
-			return rbac.Shared(q).HasPermission(ctx, uid, "users.manage")
-		}
 		return true, nil
 	}
 	if uid == uuid.Nil {
