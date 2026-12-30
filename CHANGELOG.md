@@ -1,3 +1,19 @@
+## [0.55.0] - 2026-12-30
+
+### Features
+
+- feat(ops): local Tesseract OCR with rule validation, least-privilege DB roles, update & encryption docs
+
+## [0.55.0] - 2026-12-30
+
+### Added
+- **Local Tesseract OCR in worker with rule validation:** The worker image now includes `tesseract-ocr` (`spa` and `eng`) with `OMP_THREAD_LIMIT=1`, grayscale PGM rasterization (`pdftoppm -gray`) at 150 DPI, a worker-wide single-page OCR semaphore, and the existing 16-page cap. Scanned PDFs and standalone images run local Tesseract first and fall back per page to the vision LLM only when mean confidence or deterministic content rules fail (low character count, high garbage ratio, missing financial amounts on invoices, or corrupt IBAN/NIF/CIF/DNI). Added the OCR engine mode setting (`tesseract_then_vision` default, `tesseract_only`, `vision_only`) in Settings -> Document extraction. The API image does not include Tesseract.
+- **Optional least-privilege PostgreSQL roles per process:** Added `MIGRATE_DATABASE_URL` support in Goose migrations, `deploy/compose/postgres/bootstrap-roles.sh`, backward-compatible per-process overrides in `deploy/compose/docker-compose.yml` (`API_DATABASE_URL`, `WORKER_DATABASE_URL`, `BIFROST_DB_USER`, `BIFROST_DB_PASSWORD`), and `docs/DATABASE_ROLES.md`. Single-user deployments continue working unchanged.
+- **Update runbook and Dependabot automation:** Added `docs/UPDATING.md` (pre-flight, backup, pull, migrations, verification, rollback) and weekly `.github/dependabot.yml` updates for Go modules, frontend npm packages, and Docker.
+- **Encryption at rest and backup guidance:** Expanded `docs/BACKUP_POLICY.md` to document host/volume encryption, encrypted off-host backups, operator responsibility, and optional SeaweedFS S3 Server-Side Encryption (SSE, off by default).
+
+### Changed
+- **Literal vision OCR prompt:** Updated the default vision OCR fallback prompt to request literal verbatim transcription of text, numbers, amounts, tables, dates, and identifiers instead of general visual descriptions.
 ## [0.54.0] - 2026-12-30
 
 ### Features
