@@ -180,6 +180,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - fix(knowledge): close document-delete orphan chunks and Mis Documentos isolation leaks
 
+## [0.52.5] - 2026-12-30
+
+### Fixes
+
+- fix(knowledge): Mis Documentos visible only to their owner, including admins
+
 ## [Unreleased]
 
 ### Fixes
