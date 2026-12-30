@@ -1,11 +1,13 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
 	"gratia/internal/db"
 	"gratia/internal/llmgateway"
+	"gratia/internal/llmutil"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -35,7 +37,15 @@ type llmResponse struct {
 	AgentCount      int64              `json:"agent_count,omitempty"`
 	KnowledgeCount  int64              `json:"knowledge_count,omitempty"`
 	PoolCount       int64              `json:"pool_count,omitempty"`
-	CanDelete       bool               `json:"can_delete,omitempty"`
+	CanDelete           bool               `json:"can_delete,omitempty"`
+	Region              string             `json:"region,omitempty"`
+	EffectiveRegion     string             `json:"effective_region,omitempty"`
+	ZDR                 *bool              `json:"zdr,omitempty"`
+	NoTraining          *bool              `json:"no_training,omitempty"`
+	MaskPII             *bool              `json:"mask_pii,omitempty"`
+	EffectiveZDR        bool               `json:"effective_zdr"`
+	EffectiveNoTraining bool               `json:"effective_no_training"`
+	EffectiveMaskPII    bool               `json:"effective_mask_pii"`
 }
 
 func newLLMResponse(l db.GratiaLLM) llmResponse {
@@ -60,6 +70,24 @@ func newLLMResponse(l db.GratiaLLM) llmResponse {
 	if len(l.Extra) > 0 {
 		r.Extra = json.RawMessage(l.Extra)
 	}
+	r.Region = llmutil.RegionFromExtra(l.Extra)
+	r.ZDR = llmutil.ZDRFromExtra(l.Extra)
+	r.NoTraining = llmutil.NoTrainingFromExtra(l.Extra)
+	r.MaskPII = llmutil.MaskPIIFromExtra(l.Extra)
+	var provRegion string
+	var provZDR, provNoTrain, provMask bool
+	if !r.IsPool && db.Pool != nil {
+		if p, err := db.New(db.Pool).GetLLMProviderByName(context.Background(), llmgateway.BifrostProviderName(l.Provider)); err == nil {
+			provRegion = p.Region.String
+			provZDR = p.Zdr
+			provNoTrain = p.NoTraining
+			provMask = p.MaskPii
+		}
+	}
+	r.EffectiveRegion = llmutil.EffectiveRegion(l.Extra, provRegion)
+	r.EffectiveZDR = llmutil.EffectiveBool(r.ZDR, provZDR)
+	r.EffectiveNoTraining = llmutil.EffectiveBool(r.NoTraining, provNoTrain)
+	r.EffectiveMaskPII = llmutil.EffectiveBool(r.MaskPII, provMask)
 	return r
 }
 

@@ -37,8 +37,12 @@ type LLMProviderRequest struct {
 	Upstream    string                 `json:"upstream,omitempty"`
 	Config      map[string]interface{} `json:"config,omitempty"`
 	Enabled     *bool                  `json:"enabled,omitempty"`
-	APIKey        string `json:"api_key,omitempty"`
-	VaultSecretID string `json:"vault_secret_id,omitempty"`
+	APIKey        string  `json:"api_key,omitempty"`
+	VaultSecretID string  `json:"vault_secret_id,omitempty"`
+	Region        *string `json:"region,omitempty"`
+	ZDR           *bool   `json:"zdr,omitempty"`
+	NoTraining    *bool   `json:"no_training,omitempty"`
+	MaskPII       *bool   `json:"mask_pii,omitempty"`
 }
 
 type llmProviderResponse struct {
@@ -50,6 +54,10 @@ type llmProviderResponse struct {
 	Config       json.RawMessage    `json:"config,omitempty"`
 	Enabled      bool               `json:"enabled"`
 	HasAPIKey    bool               `json:"has_api_key"`
+	Region       string             `json:"region,omitempty"`
+	ZDR          bool               `json:"zdr"`
+	NoTraining   bool               `json:"no_training"`
+	MaskPII      bool               `json:"mask_pii"`
 	LastSyncedAt pgtype.Timestamptz `json:"lastSyncedAt"`
 	CreatedAt    pgtype.Timestamptz `json:"createdAt"`
 	UpdatedAt    pgtype.Timestamptz `json:"updatedAt"`
@@ -142,14 +150,27 @@ func CreateLLMProvider(w http.ResponseWriter, r *http.Request) {
 
 	ctx := r.Context()
 	queries := db.New(db.Pool)
+	var regionVal pgtype.Text
+	if req.Region != nil {
+		if nr := llmutil.NormalizeRegion(*req.Region); nr != "" {
+			regionVal = pgtype.Text{String: nr, Valid: true}
+		}
+	}
+	zdrVal := req.ZDR != nil && *req.ZDR
+	noTrainVal := req.NoTraining != nil && *req.NoTraining
+	maskPIIVal := req.MaskPII != nil && *req.MaskPII
 	row, err := queries.CreateLLMProvider(ctx, db.CreateLLMProviderParams{
-		Name:      name,
-		Kind:      kind,
-		Config:    configJSON,
-		Enabled:   enabled,
-		APIKey:    apiKey,
-		APIKeyEnc: apiKeyEnc,
-		Upstream:  upstream,
+		Name:       name,
+		Kind:       kind,
+		Config:     configJSON,
+		Enabled:    enabled,
+		APIKey:     apiKey,
+		APIKeyEnc:  apiKeyEnc,
+		Upstream:   upstream,
+		Region:     regionVal,
+		Zdr:        zdrVal,
+		NoTraining: noTrainVal,
+		MaskPii:    maskPIIVal,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -268,15 +289,39 @@ func UpdateLLMProvider(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	regionVal := existing.Region
+	if req.Region != nil {
+		if nr := llmutil.NormalizeRegion(*req.Region); nr != "" {
+			regionVal = pgtype.Text{String: nr, Valid: true}
+		} else {
+			regionVal = pgtype.Text{}
+		}
+	}
+	zdrVal := existing.Zdr
+	if req.ZDR != nil {
+		zdrVal = *req.ZDR
+	}
+	noTrainVal := existing.NoTraining
+	if req.NoTraining != nil {
+		noTrainVal = *req.NoTraining
+	}
+	maskPIIVal := existing.MaskPii
+	if req.MaskPII != nil {
+		maskPIIVal = *req.MaskPII
+	}
 	row, err := queries.UpdateLLMProvider(ctx, db.UpdateLLMProviderParams{
-		ID:        id,
-		Name:      name,
-		Kind:      kind,
-		Config:    configJSON,
-		Enabled:   enabled,
-		APIKey:    apiKey,
-		APIKeyEnc: apiKeyEnc,
-		Upstream:  upstream,
+		ID:         id,
+		Name:       name,
+		Kind:       kind,
+		Config:     configJSON,
+		Enabled:    enabled,
+		APIKey:     apiKey,
+		APIKeyEnc:  apiKeyEnc,
+		Upstream:   upstream,
+		Region:     regionVal,
+		Zdr:        zdrVal,
+		NoTraining: noTrainVal,
+		MaskPii:    maskPIIVal,
 	})
 	if err != nil {
 		if db.IsUniqueViolation(err) {
@@ -433,6 +478,10 @@ func newLLMProviderResponse(p db.GratiaLLMProvider) llmProviderResponse {
 		Upstream:     llmgateway.NormalizeUpstreamPublic(p.Upstream),
 		Enabled:      p.Enabled,
 		HasAPIKey:    llmProviderHasAPIKey(p),
+		Region:       p.Region.String,
+		ZDR:          p.Zdr,
+		NoTraining:   p.NoTraining,
+		MaskPII:      p.MaskPii,
 		LastSyncedAt: p.LastSyncedAt,
 		CreatedAt:    p.CreatedAt,
 		UpdatedAt:    p.UpdatedAt,

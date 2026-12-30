@@ -10,7 +10,7 @@
     gratiaProviderEditing: false,
     gratiaProviderEditingId: '',
     gratiaProviderTestingId: '',
-    gratiaProviderForm: { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true, azureEndpoint: '', azureAliasesJson: '' },
+    gratiaProviderForm: { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true, azureEndpoint: '', azureAliasesJson: '', region: '', zdr: false, no_training: false, mask_pii: false },
     gratiaProviderKeyMask: '••••••••••••',
     gratiaProviderFormError: '',
     gratiaProviderTestMsg: {},
@@ -40,7 +40,7 @@
     openGratiaProviderCreate() {
       this.gratiaProviderEditing = false;
       this.gratiaProviderEditingId = '';
-      this.gratiaProviderForm = { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true, azureEndpoint: '', azureAliasesJson: '' };
+      this.gratiaProviderForm = { displayName: '', name: '', kind: '', upstream: 'bifrost', apiKey: '', enabled: true, azureEndpoint: '', azureAliasesJson: '', region: '', zdr: false, no_training: false, mask_pii: false };
       this.gratiaProviderFormError = '';
       this.gratiaProviderModalOpen = true;
     },
@@ -63,6 +63,10 @@
         enabled: p.enabled !== false,
         azureEndpoint: cfg.base_url || cfg.endpoint || '',
         azureAliasesJson: aliases ? JSON.stringify(aliases, null, 2) : '',
+        region: p.region || '',
+        zdr: !!p.zdr,
+        no_training: !!p.no_training,
+        mask_pii: !!p.mask_pii,
       };
       this.gratiaProviderFormError = '';
       this.gratiaProviderModalOpen = true;
@@ -126,6 +130,10 @@
         kind,
         upstream: (this.gratiaProviderForm.upstream || 'bifrost').trim(),
         enabled: !!this.gratiaProviderForm.enabled,
+        region: (this.gratiaProviderForm.region || '').trim(),
+        zdr: !!this.gratiaProviderForm.zdr,
+        no_training: !!this.gratiaProviderForm.no_training,
+        mask_pii: !!this.gratiaProviderForm.mask_pii,
       };
       const apiKey = (this.gratiaProviderForm.apiKey || '').trim();
       if (apiKey && apiKey !== this.gratiaProviderKeyMask) body.api_key = apiKey;

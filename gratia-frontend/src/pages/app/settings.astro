@@ -90,6 +90,21 @@ export const prerender = true;
         </div>
       </section>
 
+      
+      <section class="app-settings__card" data-testid="app-gdpr-export">
+        <h2>Your data (GDPR export)</h2>
+        <div class="app-settings__row">
+          <div class="app-settings__row-label">
+            <span>Download a copy of your data</span>
+            <small>Includes your profile, chat sessions, messages, feedback, and My Documents metadata.</small>
+          </div>
+          <div class="app-settings__row-control" style="display:flex;gap:0.5rem;justify-content:flex-end;">
+            <a href="/api/v1/users/me/data-export?format=json" download class="app-settings__save" style="text-decoration:none;font-size:0.82rem;" data-testid="app-export-json">Export JSON</a>
+            <a href="/api/v1/users/me/data-export?format=csv" download class="app-settings__save" style="text-decoration:none;font-size:0.82rem;background:var(--surface-2,var(--border));color:var(--text);" data-testid="app-export-csv">Export CSV</a>
+          </div>
+        </div>
+      </section>
+
       <p x-show="error" x-cloak class="app-settings__error" role="alert" x-text="error"></p>
     </div>
   </div>

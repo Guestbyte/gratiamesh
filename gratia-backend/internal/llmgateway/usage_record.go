@@ -77,6 +77,26 @@ func RecordUsageLog(ctx context.Context, q *db.Queries, p db.InsertUsageLogParam
 		}
 		p.Metadata = MergePoolTraceIntoMetadata(p.Metadata, trace)
 	}
+	if acc := UsageAccumulatorFromContext(ctx); acc != nil {
+		if prov, sent, resp := acc.LastUpstream(); prov != "" || sent != "" || resp != "" {
+			meta := map[string]any{}
+			if len(p.Metadata) > 0 {
+				_ = json.Unmarshal(p.Metadata, &meta)
+			}
+			if prov != "" {
+				meta["provider_name"] = prov
+			}
+			if sent != "" {
+				meta["model_sent"] = sent
+			}
+			if resp != "" {
+				meta["model_response"] = resp
+			}
+			if b, merr := json.Marshal(meta); merr == nil {
+				p.Metadata = b
+			}
+		}
+	}
 
 	info, err := q.GetUsagePricingContext(ctx, db.GetUsagePricingContextParams{AgentID: p.AgentID, LLMID: p.LLMID})
 	costCenter := ""

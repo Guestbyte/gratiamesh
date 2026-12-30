@@ -165,7 +165,7 @@ func TestResolveLLMUpstreamRoute_directStripsGratiaPrefix(t *testing.T) {
 	if !route.Direct || route.ModelID != "openai/gpt-4o" {
 		t.Fatalf("direct=%v model=%q", route.Direct, route.ModelID)
 	}
-	client, ok := route.Gateway.(*BifrostClient)
+	client, ok := unwrapBifrostClient(route.Gateway)
 	if !ok || client.BaseURL() != "https://openrouter.ai/api" || client.APIKey() != "sk-direct" {
 		t.Fatalf("base=%q key=%q", client.BaseURL(), client.APIKey())
 	}

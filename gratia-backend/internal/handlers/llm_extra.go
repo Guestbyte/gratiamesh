@@ -50,6 +50,22 @@ func buildLLMExtraJSON(req LLMRequest, existing []byte) ([]byte, error) {
 		env = map[string]interface{}{}
 	}
 	env["type"] = typ
+	if req.Region != nil {
+		if nr := llmutil.NormalizeRegion(*req.Region); nr != "" {
+			env["region"] = nr
+		} else {
+			delete(env, "region")
+		}
+	}
+	if req.ZDR != nil {
+		env["zdr"] = *req.ZDR
+	}
+	if req.NoTraining != nil {
+		env["no_training"] = *req.NoTraining
+	}
+	if req.MaskPII != nil {
+		env["mask_pii"] = *req.MaskPII
+	}
 	root[extraEnvelopeKey] = env
 	return json.Marshal(root)
 }

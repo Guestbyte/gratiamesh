@@ -179,10 +179,35 @@ func EvaluatePoolMembers(
 	}
 	allowedReg := make(map[string]struct{}, len(cfg.AllowedRegions))
 	for _, r := range cfg.AllowedRegions {
-		if nr := strings.ToLower(strings.TrimSpace(r)); nr != "" {
+		if nr := llmutil.NormalizeRegion(r); nr != "" {
 			allowedReg[nr] = struct{}{}
 		}
 	}
+	if q != nil {
+		if instRegions, rerr := q.GetAllowedLLMRegions(ctx); rerr == nil {
+			normInst := llmutil.NormalizeRegions(instRegions)
+			if len(normInst) > 0 {
+				instSet := make(map[string]struct{}, len(normInst))
+				for _, r := range normInst {
+					instSet[r] = struct{}{}
+				}
+				if len(allowedReg) == 0 {
+					allowedReg = instSet
+				} else {
+					for r := range allowedReg {
+						if _, ok := instSet[r]; !ok {
+							delete(allowedReg, r)
+						}
+					}
+					if len(allowedReg) == 0 {
+						// Sentinel: pool and instance allowed_regions are disjoint -> allow none.
+						allowedReg["__none__"] = struct{}{}
+					}
+				}
+			}
+		}
+	}
+	provRegionCache := make(map[string]string)
 
 	var prices map[string]costestimate.ModelPrice
 	if q != nil && cfg.Strategy == PoolStrategyCost {
@@ -228,7 +253,14 @@ func EvaluatePoolMembers(
 		ev.Name = row.Name
 		ev.Provider = row.Provider
 		ev.ModelName = EffectiveModelName(row.ModelName, row.Name)
-		ev.Region = llmutil.RegionFromExtra(row.Extra)
+		provReg, seenProv := provRegionCache[row.Provider]
+		if !seenProv && q != nil {
+			if p, perr := q.GetLLMProviderByName(ctx, BifrostProviderName(row.Provider)); perr == nil && p.Region.Valid {
+				provReg = p.Region.String
+			}
+			provRegionCache[row.Provider] = provReg
+		}
+		ev.Region = llmutil.EffectiveRegion(row.Extra, provReg)
 		ev.Capabilities = llmutil.CapabilitiesFromExtra(row.Extra)
 		effEffort := m.ReasoningEffort
 		if effEffort == "" && row.ReasoningEffort.Valid {

@@ -240,13 +240,20 @@ func (g *SupervisorGraph) Invoke(ctx context.Context, input SupervisorInput) (*S
 			RecordKnowledgeDocs(ctx, docs, KnowledgeViaPreinject, MinVectorScorePreinject)
 			log.Printf("[agents/supervisor] retrieval ok agent=%s query_chars=%d docs=%d context_chars=%d knowledge_ids=%v attributed=%v",
 				g.config.AgentID, len(retrievalQuery), len(docs), totalChars, knowledgeIDs, RunTraceFromContext(ctx).KnowledgeIDsCopy())
-			ctxText := "Retrieved context:\n"
+			var body strings.Builder
 			for _, d := range docs {
-				ctxText += "- " + d.Content + "\n"
+				if d == nil {
+					continue
+				}
+				body.WriteString("- ")
+				body.WriteString(d.Content)
+				body.WriteByte('\n')
 			}
+			rawCtx := body.String()
 			if pol := g.config.ContextPolicy; pol != nil {
-				ctxText = contextpolicy.CapRAGContextWithMetric(ctxText, pol.MaxRAGChars, metrics.AddContextPolicyRAGTruncated)
+				rawCtx = contextpolicy.CapRAGContextWithMetric(rawCtx, pol.MaxRAGChars, metrics.AddContextPolicyRAGTruncated)
 			}
+			ctxText := WrapUntrustedRAG(rawCtx)
 			msgs = append(msgs, &schema.Message{
 				Role:    schema.System,
 				Content: ctxText,

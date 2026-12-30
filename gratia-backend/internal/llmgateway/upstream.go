@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"gratia/internal/db"
+	"gratia/internal/llmutil"
 )
 
 const (
@@ -22,10 +23,11 @@ var directUpstreamKinds = map[string]struct{}{
 
 // LLMUpstreamRoute is the gateway and model id for one gratia.llms row.
 type LLMUpstreamRoute struct {
-	Gateway Gateway
-	ModelID string
-	Direct  bool
-	Kind    string
+	Gateway    Gateway
+	ModelID    string
+	Direct     bool
+	Kind       string
+	Compliance LLMComplianceMeta
 }
 
 func normalizeUpstream(v string) string {
@@ -118,6 +120,21 @@ func ResolveLLMUpstreamRoute(ctx context.Context, q *db.Queries, llm db.GratiaLL
 	if !prov.Enabled {
 		return LLMUpstreamRoute{}, fmt.Errorf("llm %q: provider %q is disabled", llm.Name, prov.Name)
 	}
+	effRegion := llmutil.EffectiveRegion(llm.Extra, prov.Region.String)
+	if err := CheckInstanceRegionAllowed(ctx, q, effRegion, llm.Name); err != nil {
+		return LLMUpstreamRoute{}, err
+	}
+	meta := LLMComplianceMeta{
+		Queries:      q,
+		LLMID:        llm.ID,
+		LLMName:      llm.Name,
+		ProviderName: prov.Name,
+		ProviderKind: prov.Kind,
+		Region:       effRegion,
+		ZDR:          llmutil.EffectiveBool(llmutil.ZDRFromExtra(llm.Extra), prov.Zdr),
+		NoTraining:   llmutil.EffectiveBool(llmutil.NoTrainingFromExtra(llm.Extra), prov.NoTraining),
+		MaskPII:      llmutil.EffectiveBool(llmutil.MaskPIIFromExtra(llm.Extra), prov.MaskPii),
+	}
 	if normalizeUpstream(prov.Upstream) == UpstreamDirect {
 		if !DirectUpstreamAvailable(prov.Kind) {
 			return LLMUpstreamRoute{}, fmt.Errorf("provider %q: direct upstream unavailable for kind %q", prov.Name, prov.Kind)
@@ -127,19 +144,25 @@ func ResolveLLMUpstreamRoute(ctx context.Context, q *db.Queries, llm db.GratiaLL
 			return LLMUpstreamRoute{}, kerr
 		}
 		base := openRouterDirectBase(prov)
-		gw := NewOpenAICompatDirectGateway(base, key.Value)
+		modelID := directUpstreamModelID(llm.Provider, modelName)
+		meta.ModelSent = modelID
+		gw := newComplianceGateway(NewOpenAICompatDirectGateway(base, key.Value), meta)
 		return LLMUpstreamRoute{
-			Gateway: gw,
-			ModelID: directUpstreamModelID(llm.Provider, modelName),
-			Direct:  true,
-			Kind:    prov.Kind,
+			Gateway:    gw,
+			ModelID:    modelID,
+			Direct:     true,
+			Kind:       prov.Kind,
+			Compliance: meta,
 		}, nil
 	}
+	modelID := BifrostModelID(llm.Provider, modelName)
+	meta.ModelSent = modelID
 	return LLMUpstreamRoute{
-		Gateway: NewBifrostClient(BifrostHTTPBase()),
-		ModelID: BifrostModelID(llm.Provider, modelName),
-		Direct:  false,
-		Kind:    prov.Kind,
+		Gateway:    newComplianceGateway(NewBifrostClient(BifrostHTTPBase()), meta),
+		ModelID:    modelID,
+		Direct:     false,
+		Kind:       prov.Kind,
+		Compliance: meta,
 	}, nil
 }
 

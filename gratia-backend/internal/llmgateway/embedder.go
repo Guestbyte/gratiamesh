@@ -19,8 +19,9 @@ import (
 
 // BifrostEmbedder calls OpenAI-compatible /v1/embeddings via Bifrost.
 type BifrostEmbedder struct {
-	client *BifrostClient
-	model  string
+	client     *BifrostClient
+	model      string
+	compliance LLMComplianceMeta
 }
 
 // NewBifrostEmbedderFromBase builds an embedder from a Bifrost base URL.
@@ -88,8 +89,24 @@ func (e *BifrostEmbedder) EmbedBatch(ctx context.Context, texts []string) ([]pgv
 		return nil, nil
 	}
 
+	redactions := 0
+	if e.compliance.MaskPII {
+		scrubber := NewPIIScrubber()
+		masked := make([]string, len(texts))
+		for i, t := range texts {
+			masked[i] = scrubber.Mask(t)
+		}
+		texts = masked
+		redactions = scrubber.Count()
+	}
 	if len(texts) <= EmbedBatchSize {
-		return e.embedBatchSingleWithRetry(ctx, texts)
+		vecs, err := e.embedBatchSingleWithRetry(ctx, texts)
+		st := "ok"
+		if err != nil {
+			st = "error"
+		}
+		RecordLLMCallAudit(ctx, e.compliance, "embeddings", e.model, "", st, redactions)
+		return vecs, err
 	}
 
 	numBatches := (len(texts) + EmbedBatchSize - 1) / EmbedBatchSize
@@ -142,8 +159,10 @@ func (e *BifrostEmbedder) EmbedBatch(ctx context.Context, texts []string) ([]pgv
 		out = append(out, results[i]...)
 	}
 	if err := validateEmbeddingBatch(out, e.model); err != nil {
+		RecordLLMCallAudit(ctx, e.compliance, "embeddings", e.model, "", "error", redactions)
 		return nil, err
 	}
+	RecordLLMCallAudit(ctx, e.compliance, "embeddings", e.model, "", "ok", redactions)
 	return out, nil
 }
 

@@ -20,7 +20,10 @@ type UsageAccumulator struct {
 	runID      uuid.UUID
 	agentID    uuid.UUID
 	costCenter string
-	routeTrace *PoolRouteTrace
+	routeTrace        *PoolRouteTrace
+	lastProvider      string
+	lastModelSent     string
+	lastModelResponse string
 }
 
 // WithUsageAccumulator attaches a per-request usage accumulator to ctx.
@@ -91,4 +94,33 @@ func LastPoolResolution(ctx context.Context) *PoolRouteTrace {
 		cp.Selector = &selCopy
 	}
 	return &cp
+}
+
+// RecordUpstreamResolution remembers the exact provider and model from the latest upstream LLM call.
+func RecordUpstreamResolution(ctx context.Context, provider, modelSent, modelResponse string) {
+	acc := UsageAccumulatorFromContext(ctx)
+	if acc == nil {
+		return
+	}
+	acc.mu.Lock()
+	if provider != "" {
+		acc.lastProvider = provider
+	}
+	if modelSent != "" {
+		acc.lastModelSent = modelSent
+	}
+	if modelResponse != "" {
+		acc.lastModelResponse = modelResponse
+	}
+	acc.mu.Unlock()
+}
+
+// LastUpstream returns the latest recorded (provider, modelSent, modelResponse).
+func (a *UsageAccumulator) LastUpstream() (string, string, string) {
+	if a == nil {
+		return "", "", ""
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.lastProvider, a.lastModelSent, a.lastModelResponse
 }

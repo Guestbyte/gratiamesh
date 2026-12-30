@@ -130,3 +130,73 @@ func RegionFromExtra(extra []byte) string {
 	r, _ := env["region"].(string)
 	return strings.ToLower(strings.TrimSpace(r))
 }
+
+// NormalizeRegion trims and lowercases a region code ("" means unset).
+func NormalizeRegion(r string) string {
+	return strings.ToLower(strings.TrimSpace(r))
+}
+
+// NormalizeRegions deduplicates, trims and lowercases a list of region codes.
+func NormalizeRegions(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(in))
+	out := make([]string, 0, len(in))
+	for _, r := range in {
+		nr := NormalizeRegion(r)
+		if nr == "" {
+			continue
+		}
+		if _, ok := seen[nr]; ok {
+			continue
+		}
+		seen[nr] = struct{}{}
+		out = append(out, nr)
+	}
+	return out
+}
+
+// EffectiveRegion returns the model's gm.region override when set, otherwise the provider's region.
+func EffectiveRegion(extra []byte, providerRegion string) string {
+	if r := RegionFromExtra(extra); r != "" {
+		return r
+	}
+	return NormalizeRegion(providerRegion)
+}
+
+func boolFromExtra(extra []byte, key string) *bool {
+	if len(extra) == 0 {
+		return nil
+	}
+	var root map[string]interface{}
+	if err := json.Unmarshal(extra, &root); err != nil {
+		return nil
+	}
+	env := extraEnvelope(root)
+	if env == nil {
+		return nil
+	}
+	b, ok := env[key].(bool)
+	if !ok {
+		return nil
+	}
+	return &b
+}
+
+// ZDRFromExtra returns optional gm.zdr override on a model (nil = inherit from provider).
+func ZDRFromExtra(extra []byte) *bool { return boolFromExtra(extra, "zdr") }
+
+// NoTrainingFromExtra returns optional gm.no_training override on a model (nil = inherit from provider).
+func NoTrainingFromExtra(extra []byte) *bool { return boolFromExtra(extra, "no_training") }
+
+// MaskPIIFromExtra returns optional gm.mask_pii override on a model (nil = inherit from provider).
+func MaskPIIFromExtra(extra []byte) *bool { return boolFromExtra(extra, "mask_pii") }
+
+// EffectiveBool returns the model override when non-nil, else the provider default.
+func EffectiveBool(override *bool, providerDefault bool) bool {
+	if override != nil {
+		return *override
+	}
+	return providerDefault
+}

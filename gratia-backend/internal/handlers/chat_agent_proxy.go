@@ -420,6 +420,7 @@ func streamAgentChatCompletions(w http.ResponseWriter, ctx context.Context, rawB
 	}
 
 	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Gratia-AI-Generated", "true")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -577,6 +578,7 @@ func splitStreamReplay(content string) []string {
 
 func writeAgentChatCompletion(w http.ResponseWriter, body []byte) {
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Gratia-AI-Generated", "true")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
 }

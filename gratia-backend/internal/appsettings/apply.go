@@ -43,6 +43,7 @@ type Patch struct {
 	DefaultAgentTokenQuota    *json.RawMessage `json:"default_agent_token_quota"`
 	DefaultLLMTokenQuota      *json.RawMessage `json:"default_llm_token_quota"`
 	TokenQuotaTimezone        *string          `json:"token_quota_timezone"`
+	AllowedLLMRegions         *[]string        `json:"allowed_llm_regions"`
 	// Extraction (Fase 1 of PLAN_EXTRACTION_INTERNAL.md).
 	ExtractionMode       *string          `json:"extraction_mode"`
 	ExtractionOCREnabled *bool            `json:"extraction_ocr_enabled"`

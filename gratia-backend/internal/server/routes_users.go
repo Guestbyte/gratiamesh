@@ -18,6 +18,7 @@ func (s *Server) registerUserRoutes(deps routeDeps) {
 
 	// Self-service profile/preferences (not admin) — registered before /{id}
 	// so chi's longest-prefix match resolves /me to the own-profile handler.
+	s.registerRoute(http.MethodGet, "/api/v1/users/me/data-export", deps.withAuth(http.HandlerFunc(handlers.ExportMyData)), nil)
 	s.registerRoute(http.MethodPatch, "/api/v1/users/me", deps.withAuth(http.HandlerFunc(handlers.PatchCurrentUser)), &docs.Route{
 		Summary:     "Actualizar perfil propio",
 		Description: "Actualiza nombre, password y preferencias de chat del usuario autenticado (self-service).",
@@ -72,6 +73,7 @@ func (s *Server) registerUserRoutes(deps routeDeps) {
 		},
 	})
 
+	s.registerRoute(http.MethodGet, "/api/v1/users/{id}/data-export", deps.withPerm("users.read")(http.HandlerFunc(handlers.ExportUserData)), nil)
 	s.registerRoute(http.MethodGet, "/api/v1/users/{id}/usage", deps.withPerm("users.read")(http.HandlerFunc(handlers.UserUsage)), nil)
 
 	s.registerRoute(http.MethodGet, "/api/v1/users/{id}", deps.withPerm("users.read")(http.HandlerFunc(handlers.GetUser)), &docs.Route{

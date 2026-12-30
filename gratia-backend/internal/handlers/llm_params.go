@@ -33,6 +33,10 @@ type LLMRequest struct {
 	ReasoningEffort *string                `json:"reasoning_effort,omitempty"`
 	Extra           map[string]interface{} `json:"extra,omitempty"`
 	TokenQuota      OptionalQuota          `json:"token_quota"`
+	Region          *string                `json:"region,omitempty"`
+	ZDR             *bool                  `json:"zdr,omitempty"`
+	NoTraining      *bool                  `json:"no_training,omitempty"`
+	MaskPII         *bool                  `json:"mask_pii,omitempty"`
 }
 
 // normalizeForCreate trims and normalises the request fields before

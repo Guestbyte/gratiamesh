@@ -57,7 +57,7 @@ func DefaultSearchToolWithPII(queries *db.Queries, vectors retriever.Retriever, 
 			}
 			agents.RecordKnowledgeDocs(ctx, docs, agents.KnowledgeViaTool, agents.MinVectorScoreTool)
 			result, _ := json.Marshal(docs)
-			return string(result), nil
+			return agents.WrapUntrustedRAG(string(result)), nil
 		},
 	}
 }

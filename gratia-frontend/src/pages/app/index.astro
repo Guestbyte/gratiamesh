@@ -295,6 +295,7 @@ export const prerender = true;
                     </template>
                   </div>
                   <div class="app-msg__markdown" x-show="m.content" x-html="renderMarkdown(m.content || '')"></div>
+                  <span class="app-msg__ai-badge" x-show="m.role !== 'user' && m.content" x-cloak data-testid="app-ai-badge" style="display:inline-block;margin-top:4px;font-size:11px;color:var(--text-muted);">AI-generated</span>
                   <div class="app-activity" x-show="timelineSteps(m).length" x-cloak>
                     <div class="app-activity__title">Activity</div>
                     <template x-for="s in timelineSteps(m)" :key="s.id || s.seq">
@@ -627,6 +628,7 @@ export const prerender = true;
           </div>
         </div>
         <p class="app-composer__error" x-show="error" x-cloak x-text="error" role="alert"></p>
+        <p class="app-composer__ai-notice" data-testid="app-ai-notice" style="margin:6px 0 0;font-size:11px;color:var(--text-muted);text-align:center;">You are talking to an AI assistant. Responses are AI-generated and may be inaccurate.</p>
         <p class="app-composer__powered" x-show="showPoweredBy" x-cloak>Powered by GratiaMesh</p>
       </footer>
     </main>

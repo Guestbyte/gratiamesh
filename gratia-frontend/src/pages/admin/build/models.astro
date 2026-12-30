@@ -356,6 +356,12 @@ export const prerender = true;
                 <td>
                   <span class="g2-cell-name" x-text="providerLabel(p)"></span>
                   <span class="g2-cell-muted" x-show="p.display_name && p.display_name !== p.name" x-text="p.name"></span>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;">
+                    <span class="g2-badge" x-show="p.region" x-text="p.region"></span>
+                    <span class="g2-badge" x-show="p.zdr" title="Zero Data Retention">ZDR</span>
+                    <span class="g2-badge" x-show="p.no_training" title="No training on data">No-Train</span>
+                    <span class="g2-badge" x-show="p.mask_pii" title="Reversible PII/secrets masking enabled">PII Mask</span>
+                  </div>
                   <p
                     class="g2-field__hint"
                     style="margin:0.25rem 0 0"
@@ -733,6 +739,25 @@ export const prerender = true;
             <span class="g2-field__label" x-text="t('models.providersColKind', 'Kind')"></span>
             <input x-model="gratiaProviderForm.kind" type="text" class="g2-input" :placeholder="t('models.providerKindPlaceholder', 'openrouter, openai, gemini…')" data-testid="v2-providers-form-kind" />
           </label>
+          <label class="g2-field">
+            <span class="g2-field__label">Region (optional)</span>
+            <input x-model="gratiaProviderForm.region" type="text" class="g2-input" placeholder="e.g. eu-west, eu-central, local" data-testid="v2-providers-form-region" />
+            <p class="g2-field__hint">Free region code inherited by models (no default). Models can override it.</p>
+          </label>
+          <div class="g2-field g2-field--span" style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;">
+            <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.85rem;">
+              <input type="checkbox" x-model="gratiaProviderForm.zdr" data-testid="v2-providers-form-zdr" />
+              <span>Zero Data Retention (ZDR)</span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.85rem;">
+              <input type="checkbox" x-model="gratiaProviderForm.no_training" data-testid="v2-providers-form-no-training" />
+              <span>No-training guarantee</span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:0.4rem;font-size:0.85rem;">
+              <input type="checkbox" x-model="gratiaProviderForm.mask_pii" data-testid="v2-providers-form-mask-pii" />
+              <span>Reversible PII &amp; secrets masking</span>
+            </label>
+          </div>
           <div class="g2-form-grid" style="grid-column:1/-1" x-show="showProviderEndpointFields()" x-cloak data-testid="v2-providers-endpoint-fields">
             <label class="g2-field g2-field--span">
               <span class="g2-field__label" x-text="providerKindIsAzure() ? t('models.azureEndpoint', 'Azure / Foundry endpoint') : t('models.directBaseUrl', 'API base URL')"></span>

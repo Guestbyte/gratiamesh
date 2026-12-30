@@ -243,6 +243,7 @@ func RunChatSession(w http.ResponseWriter, r *http.Request) {
 		Channel:    "app_llm",
 	})
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Gratia-AI-Generated", "true")
 	_ = json.NewEncoder(w).Encode(ChatSessionRunResponse{
 		Response:    assistantText,
 		Attachments: attachments,

@@ -17,6 +17,7 @@ import (
 	"gratia/internal/httpx"
 	"gratia/internal/jobs"
 	"gratia/internal/llmgateway"
+	"gratia/internal/llmutil"
 	"gratia/internal/rbac"
 	"gratia/internal/retention"
 	"gratia/internal/secretskek"
@@ -73,6 +74,7 @@ type AppSettingsResponse struct {
 	AutoscalingConfig     json.RawMessage `json:"autoscaling_config"`
 	BrandTheme            json.RawMessage `json:"brand_theme,omitempty"`
 	ShowPoweredBy         bool            `json:"show_powered_by"`
+	AllowedLLMRegions     []string        `json:"allowed_llm_regions"`
 	// Alerts / SMTP (password never returned).
 	SMTPHost               string          `json:"smtp_host"`
 	SMTPPort               int32           `json:"smtp_port"`
@@ -354,6 +356,21 @@ func PatchAppSettings(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteInternalError(w, "handlers/app_settings", err)
 		return
 	}
+	if patch.AllowedLLMRegions != nil {
+		norm := llmutil.NormalizeRegions(*patch.AllowedLLMRegions)
+		if norm == nil {
+			norm = []string{}
+		}
+		if _, rerr := queries.UpdateAllowedLLMRegions(r.Context(), norm); rerr != nil {
+			httpx.WriteInternalError(w, "handlers/app_settings", rerr)
+			return
+		}
+		audit.Record(r.Context(), queries, audit.Event{
+			Action: "settings.allowed_llm_regions", ResourceType: "app_settings",
+			Summary: "updated allowed LLM regions",
+			Detail:  map[string]any{"allowed_llm_regions": norm},
+		})
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(decorateAppSettings(r.Context(), queries, appSettingsFromRow(updated)))
@@ -375,6 +392,12 @@ func decorateAppSettings(ctx context.Context, queries *db.Queries, resp AppSetti
 	}
 	if ok, err := llmgateway.AnyProviderRequiresBifrost(ctx, queries); err == nil {
 		resp.BifrostMirrorRequired = ok
+	}
+	if regions, err := queries.GetAllowedLLMRegions(ctx); err == nil {
+		if regions == nil {
+			regions = []string{}
+		}
+		resp.AllowedLLMRegions = regions
 	}
 	return resp
 }

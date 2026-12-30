@@ -151,7 +151,8 @@ export const prerender = true;
                   ✏️
                 </button>
                 <button type="button" class="g2-icon-btn" data-i18n-title="users.regenerateKey" title="Regenerate API key" @click="openRegenerate(u)" data-testid="v2-users-apikey">🔑</button>
-                <button type="button" class="g2-icon-btn g2-icon-btn--danger" data-i18n-title="users.delete" title="Delete" @click="openDelete(u)" data-testid="v2-users-delete">🗑</button>
+                <a :href="'/api/v1/users/' + u.id + '/data-export?format=json'" download class="g2-icon-btn" title="Export user data JSON (GDPR, excludes My Documents)" data-testid="v2-users-export-json" style="text-decoration:none;">⬇</a>
+                  <button type="button" class="g2-icon-btn g2-icon-btn--danger" data-i18n-title="users.delete" title="Delete" @click="openDelete(u)" data-testid="v2-users-delete">🗑</button>
               </td>
             </tr>
           </template>

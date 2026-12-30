@@ -1182,6 +1182,10 @@ type GratiaLLMProvider struct {
 	// LLM call route for this provider: bifrost (gateway) or direct (upstream OpenAI-compatible API).
 	Upstream      string        `db:"upstream" json:"upstream"`
 	VaultSecretID uuid.NullUUID `db:"vault_secret_id" json:"vaultSecretId"`
+	Region        pgtype.Text   `db:"region" json:"region"`
+	Zdr           bool          `db:"zdr" json:"zdr"`
+	NoTraining    bool          `db:"no_training" json:"noTraining"`
+	MaskPii       bool          `db:"mask_pii" json:"maskPii"`
 }
 
 type GratiaMCPServer struct {

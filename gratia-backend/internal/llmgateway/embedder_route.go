@@ -16,7 +16,7 @@ func NewEmbedderForLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM, mod
 	if err != nil {
 		return nil, err
 	}
-	client, ok := route.Gateway.(*BifrostClient)
+	client, ok := unwrapBifrostClient(route.Gateway)
 	if !ok || client == nil {
 		return nil, fmt.Errorf("embedder client unavailable")
 	}
@@ -28,5 +28,6 @@ func NewEmbedderForLLM(ctx context.Context, q *db.Queries, llm db.GratiaLLM, mod
 	if emb == nil {
 		return nil, fmt.Errorf("embedder not configured")
 	}
+	emb.compliance = route.Compliance
 	return emb, nil
 }
