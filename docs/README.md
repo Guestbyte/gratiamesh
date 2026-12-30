@@ -87,3 +87,6 @@ Published documentation for GratiaMesh OSS.
 | [`../SECURITY.md`](../SECURITY.md) | Vulnerability reporting |
 | [`ETHICAL_USE.md`](ETHICAL_USE.md) | Responsible use |
 | [`GUARDRAILS_RULES.md`](GUARDRAILS_RULES.md) | Guardrails schema |
+| [`PLAN_EU_COMPLIANCE.md`](PLAN_EU_COMPLIANCE.md) | GDPR / LOPDGDD and EU AI Act alignment: verdict per requirement and plan |
+| [`DATA_PROCESSING.md`](DATA_PROCESSING.md) | What data is stored, retention, subprocessors |
+| [`CRYPTO_POLICY.md`](CRYPTO_POLICY.md) | Encryption of secrets and object storage |

@@ -45,3 +45,7 @@ Outbound calls happen only to systems the operator configures: the LLM providers
 ## Access
 
 Admin screens that show secrets are write-only after the first save. Export with secrets mode `omit` drops them. Export with `encrypted_payload` keeps them inside a passphrase-sealed bundle so a restore can probe the same datasource.
+
+## EU alignment
+
+Requirement-by-requirement status against the GDPR/LOPDGDD and the EU AI Act, with gaps and plan: [`PLAN_EU_COMPLIANCE.md`](PLAN_EU_COMPLIANCE.md).

@@ -165,6 +165,19 @@ docker compose --profile memory --profile public down   # stop; volumes kept
 | Why the name / learn-it-all | [docs/WHY_GRATIAMESH.md](docs/WHY_GRATIAMESH.md) |
 | Full index | [docs/README.md](docs/README.md) |
 
+## EU readiness (GDPR and AI Act)
+
+GratiaMesh is self-hosted, so chats, documents, and traces stay in the operator's own PostgreSQL and object storage. Features that exist today and help an operator align with the GDPR/LOPDGDD and the EU AI Act:
+
+- **Access control on retrieval:** collection ACLs, per-document group filters applied inside the search query before results are limited, and row-level rules plus PII masking on data products.
+- **Private conversations:** chat sessions are checked against their owner; personal documents (My Documents) are scoped to the signed-in user in the end-user app.
+- **Retention:** admin-configurable windows for chats and attachments, usage rows, audit events, and exports, purged hourly.
+- **Human approval:** durable approval requests for mutating or dangerous tools, with approver policy and expiry; a few data tools always require it.
+- **Traceability:** audit log of platform changes, run traces with retrieved chunks and citations, agent version and prompt hash; optional citation and literal-quote checks.
+- **No external telemetry** unless the operator configures an OTLP destination. Secrets are encrypted at rest.
+
+This is alignment work in progress, not a certification. Gaps and the implementation plan: [docs/PLAN_EU_COMPLIANCE.md](docs/PLAN_EU_COMPLIANCE.md).
+
 Architecture diagrams: [docs/architecture.mmd](docs/architecture.mmd) · [docs/C4.md](docs/C4.md). API docs appear on a running instance at `/docs` (OpenAPI).
 
 ---
